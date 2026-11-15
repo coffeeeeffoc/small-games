@@ -1,0 +1,12 @@
+{
+  "version": "1.1.16",
+  "apiUrl": "https://nas.hc2a5c9f0.nyat.app:29549/api/competition/v1",
+  "resourceUrl": "https://nas.hc2a5c9f0.nyat.app:29549/night-wechat/1.1.16/",
+  "publicRoot": "F:\\playground\\playground-ai\\small-games\\.scratch\\night-overwatch-selftest\\wechat-public",
+  "resources": 105,
+  "gatewayId": "562511a53bf9074426df7acac742d6951aadf71bea598c499f85af56d55b25df",
+  "resourceContainer": "night-overwatch-wechat-resources",
+  "gatewayConfig": "F:\\playground\\playground-ai\\small-games\\.scratch\\night-overwatch-selftest\\night-1794334935236-11ae\\nginx.conf",
+  "preservedApiAndInternalDenials": true,
+  "initialResourceHashVerified": true
+}

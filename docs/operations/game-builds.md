@@ -106,6 +106,8 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 
 微信目标可用 `latestDirs[gameId]` 配置开发者工具固定导入的主包目录，支持绝对路径和相对于工作树根的路径。批次成功输出后，脚本用该游戏最后一个变体的主包替换固定目录，保留已有 `project.private.config.json`，并输出 `GAME_BUILD_WECHAT_LATEST`。远程资源与发布清单仍从批次目录获取。
 
+微信主包同步成功不代表可启动：每个新版本还须部署该批次的`-remote`目录、逐项核对HTTPS下载和清单摘要，并在微信后台配置实际`request`／`downloadFile`合法域名；联网包另须登记准确的`service.release`。后台配置后仍报`url not in domain list`时，在开发者工具「详情→域名信息」刷新后重新编译，保持域名校验开启。开发者工具自动补写项目配置后，固定编辑目录可能不再与原始清单逐字一致，制品校验使用未修改的批次目录。夜航的实际排障证据见[微信接入说明](../../games/local/night-overwatch/docs/wechat.md#2026-11-16-当前包启动排障)。
+
 `--dry-run` 只校验并列出计划，不创建输出。正式构建串行执行，允许未提交源码，不自动上传、提审、部署或提交代码。`qualityChecks: "not-run"` 与 `platformAcceptance: "not-run"` 表示本命令未执行质量和平台验收；仍需实际检查功能、宿主广告和真机表现。
 
 首次执行需使用仓库规定的 Node / pnpm，并运行 `pnpm install --frozen-lockfile`。其他游戏沿用自身构建入口；`games:build` / `build` 是工作区编译命令，不替代 H5 渠道包交付。

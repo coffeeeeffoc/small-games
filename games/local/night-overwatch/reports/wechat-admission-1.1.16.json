@@ -1,0 +1,67 @@
+{
+  "checkedAt": "2026-11-15T18:12:17.955Z",
+  "version": "1.1.16",
+  "buildId": "night-wechat-44afb7a14c5ab72537b906d72c64fd0b6a9d90e0bf19931303a62fa001f0ea67",
+  "localControlPublished": true,
+  "verifiedMainFiles": 25,
+  "checks": [
+    {
+      "apiUrl": "http://127.0.0.1:43003/api/competition/v1",
+      "release": {
+        "currentBuildId": "night-wechat-44afb7a14c5ab72537b906d72c64fd0b6a9d90e0bf19931303a62fa001f0ea67",
+        "currentVersion": "1.1.16",
+        "backendVersion": "1.1.0",
+        "latestBuildId": null,
+        "latestVersion": null,
+        "update": "none",
+        "canStartNewGames": true,
+        "admissions": {
+          "ranked": true,
+          "multiplayer": true
+        },
+        "action": "reopen"
+      },
+      "clientRules": {
+        "ranked": "night-input-replay-v18",
+        "multiplayer": "night-duel-v12"
+      },
+      "metadata": 200,
+      "roomList": 200,
+      "createRun": 200,
+      "resumeRun": 200,
+      "cancelRun": 200
+    },
+    {
+      "apiUrl": "https://nas.hc2a5c9f0.nyat.app:29549/api/competition/v1",
+      "release": {
+        "currentBuildId": "night-wechat-44afb7a14c5ab72537b906d72c64fd0b6a9d90e0bf19931303a62fa001f0ea67",
+        "currentVersion": "1.1.16",
+        "backendVersion": "1.1.0",
+        "latestBuildId": null,
+        "latestVersion": null,
+        "update": "none",
+        "canStartNewGames": true,
+        "admissions": {
+          "ranked": true,
+          "multiplayer": true
+        },
+        "action": "reopen"
+      },
+      "clientRules": {
+        "ranked": "night-input-replay-v18",
+        "multiplayer": "night-duel-v12"
+      },
+      "metadata": 200,
+      "roomList": 200,
+      "createRun": 200,
+      "resumeRun": 200,
+      "cancelRun": 200
+    }
+  ],
+  "qaSessionLoggedOut": true,
+  "qaRunsCancelled": true,
+  "realDevice": false,
+  "packagedApiUrl": "https://nas.hc2a5c9f0.nyat.app:29549/api/competition/v1",
+  "packagedResourceUrl": "https://nas.hc2a5c9f0.nyat.app:29549/night-wechat/1.1.16/",
+  "httpsPackagedClient": true
+}

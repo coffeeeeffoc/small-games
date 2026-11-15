@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-11-15T18:31:55.162Z",
+  "version": "1.1.16",
+  "actualDeliveredBootstrap": true,
+  "sdkTransport": "wx.request adapter to live HTTPS API; no Creator renderer",
+  "release": {
+    "currentBuildId": "night-wechat-44afb7a14c5ab72537b906d72c64fd0b6a9d90e0bf19931303a62fa001f0ea67",
+    "currentVersion": "1.1.16",
+    "backendVersion": "1.1.0",
+    "latestBuildId": null,
+    "latestVersion": null,
+    "update": "none",
+    "canStartNewGames": true,
+    "admissions": {
+      "ranked": true,
+      "multiplayer": true
+    },
+    "action": "reopen"
+  },
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/api/competition/v1/sessions/guest",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/competition/v1/games/night-overwatch",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/competition/v1/games/night-overwatch/rooms",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/competition/v1/sessions/logout",
+      "status": 200
+    }
+  ],
+  "qaSessionLoggedOut": true
+}

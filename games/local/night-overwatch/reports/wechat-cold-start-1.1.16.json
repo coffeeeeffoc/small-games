@@ -1,0 +1,588 @@
+{
+  "checkedAt": "2026-11-15T18:54:12.0343691Z",
+  "source": "resource container access log after official cleanFileCache and simulator_refresh",
+  "userAgent": "wechatdevtools/2.02.2608080",
+  "requestCount": 96,
+  "uniquePaths": 96,
+  "totalBytes": 50115563.0,
+  "allHttp200": true,
+  "requests": [
+    {
+      "time": "15/Nov/2026:18:52:43 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/config.4e9b8.json",
+      "status": 200,
+      "bytes": 6732
+    },
+    {
+      "time": "15/Nov/2026:18:52:43 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/cb/cbb09dc8-160d-5dc7-aa32-e9ff198a42fc.68c6f.json",
+      "status": 200,
+      "bytes": 339766
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/99/99a5dca5-3252-46be-91d2-add2261578c3.b3f44.json",
+      "status": 200,
+      "bytes": 7876
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/0d/0d06d0bdc.5155c.json",
+      "status": 200,
+      "bytes": 564408
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/01/011b23414.43db9.json",
+      "status": 200,
+      "bytes": 1065
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/d8/d8f845c1-8e31-4a30-95e2-03ab61594da6.76b29.json",
+      "status": 200,
+      "bytes": 119
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/a3/a3fc2b8f-a7f7-4e23-a948-d9d9a1626101.2f347.json",
+      "status": 200,
+      "bytes": 116
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/c7/c7a1373e-3adc-44ca-a871-9c606908fe71.f258b.json",
+      "status": 200,
+      "bytes": 117
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/c2/c253bfd6-a731-413a-bc79-a8a28b9d3d48.c8150.json",
+      "status": 200,
+      "bytes": 116
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/28/28d4755b-4c96-43b4-b6fc-b1ace9563621.b2045.json",
+      "status": 200,
+      "bytes": 115
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/0d/0dfa0de3-9278-4b2f-9164-48c32b0e36fe.98190.json",
+      "status": 200,
+      "bytes": 116
+    },
+    {
+      "time": "15/Nov/2026:18:52:44 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/9e/9e989304-6bc7-41b4-be36-112c0e3dedb9.1e8b0.json",
+      "status": 200,
+      "bytes": 123
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/29/29d09819-679e-4834-82fa-5477b703c3e4.e9e38.json",
+      "status": 200,
+      "bytes": 123
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/9e/9e9b862c-ee70-4dda-a915-c5e66c3c9d0e.b9ab0.json",
+      "status": 200,
+      "bytes": 115
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/0a/0ad837f2-9af2-423c-90c2-09b54ea78e05.63e08.json",
+      "status": 200,
+      "bytes": 123
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/ff/ff75d517-1acf-47b2-b92e-4f8ace7f73d4.1a2ba.json",
+      "status": 200,
+      "bytes": 121
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/a0/a08c959a-623f-5f48-8fe7-5f7364a2a32f.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/dc/dcdfc66f-e331-51cf-b920-818490814b2f.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/65/65a1e6cb-482b-5c77-9e97-737a50da495c.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/d8/d8f845c1-8e31-4a30-95e2-03ab61594da6.23050/night-ui-serif.ttf",
+      "status": 200,
+      "bytes": 288232
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/bd/bd973a8c-3c51-4def-a45d-a8fa6c71f65c@bcca5.8eea4.bin",
+      "status": 200,
+      "bytes": 264
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/c7/c7a1373e-3adc-44ca-a871-9c606908fe71.2c3ef.wav",
+      "status": 200,
+      "bytes": 18566
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/a3/a3fc2b8f-a7f7-4e23-a948-d9d9a1626101.1fc97.wav",
+      "status": 200,
+      "bytes": 4454
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/c2/c253bfd6-a731-413a-bc79-a8a28b9d3d48.9f50e.wav",
+      "status": 200,
+      "bytes": 35324
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/28/28d4755b-4c96-43b4-b6fc-b1ace9563621.58817.wav",
+      "status": 200,
+      "bytes": 7100
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/0d/0dfa0de3-9278-4b2f-9164-48c32b0e36fe.20b54.wav",
+      "status": 200,
+      "bytes": 8864
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/9e/9e989304-6bc7-41b4-be36-112c0e3dedb9.de622.wav",
+      "status": 200,
+      "bytes": 28708
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/29/29d09819-679e-4834-82fa-5477b703c3e4.03f1f.wav",
+      "status": 200,
+      "bytes": 50758
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/9e/9e9b862c-ee70-4dda-a915-c5e66c3c9d0e.464d7.wav",
+      "status": 200,
+      "bytes": 88244
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/0a/0ad837f2-9af2-423c-90c2-09b54ea78e05.0d4cc.wav",
+      "status": 200,
+      "bytes": 7100
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/ff/ff75d517-1acf-47b2-b92e-4f8ace7f73d4.d54b1.wav",
+      "status": 200,
+      "bytes": 211724
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/a0/a08c959a-623f-5f48-8fe7-5f7364a2a32f.f59c7.png",
+      "status": 200,
+      "bytes": 2318607
+    },
+    {
+      "time": "15/Nov/2026:18:52:45 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/dc/dcdfc66f-e331-51cf-b920-818490814b2f.7bb55.png",
+      "status": 200,
+      "bytes": 1630462
+    },
+    {
+      "time": "15/Nov/2026:18:52:46 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/65/65a1e6cb-482b-5c77-9e97-737a50da495c.7d7c4.png",
+      "status": 200,
+      "bytes": 1943105
+    },
+    {
+      "time": "15/Nov/2026:18:52:46 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/1c/1c7c6aff-d4a7-41b4-9faf-fbbc0cc57365.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:46 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/9c/9c2633b6-8d33-4044-ad48-d852268f2769.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:46 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/d4/d410f453-e2d5-4864-807a-f109cdf2f0f3.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:46 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/d0/d0a865a0-f169-4742-bb48-1de59c6620a4.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:46 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/27/27266968-ef20-4030-b553-e5a6a7deaa57.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:46 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/38/38989d00-6469-4a9f-955c-6c5999bb332b.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:46 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/91/915cd0a4-5da8-58e2-8002-f0b697833d21.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/0d/0d5c7b39-4553-4a2d-aed6-850a5aceb79d.04034.json",
+      "status": 200,
+      "bytes": 130
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/1e/1e74e37f-7aef-458a-8a7b-c13cd91bc33f.32af9.json",
+      "status": 200,
+      "bytes": 130
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/23/235be37c-736a-4a0a-8ad9-efa3f45ccb3f.4e03e.json",
+      "status": 200,
+      "bytes": 133
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/df/df6980cb-5806-42c8-ae3b-a429349d946c.082fd.json",
+      "status": 200,
+      "bytes": 133
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/eb/eb74b015-bff7-4807-857d-3e9976cff47d.b2f2f.json",
+      "status": 200,
+      "bytes": 133
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/1c/1c7c6aff-d4a7-41b4-9faf-fbbc0cc57365.9cc2c.png",
+      "status": 200,
+      "bytes": 1110698
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/9c/9c2633b6-8d33-4044-ad48-d852268f2769.88bad.png",
+      "status": 200,
+      "bytes": 1689252
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/d4/d410f453-e2d5-4864-807a-f109cdf2f0f3.24089.png",
+      "status": 200,
+      "bytes": 1882742
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/d0/d0a865a0-f169-4742-bb48-1de59c6620a4.82694.png",
+      "status": 200,
+      "bytes": 3615566
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/38/38989d00-6469-4a9f-955c-6c5999bb332b.a7077.png",
+      "status": 200,
+      "bytes": 1407594
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/27/27266968-ef20-4030-b553-e5a6a7deaa57.367dc.png",
+      "status": 200,
+      "bytes": 2915693
+    },
+    {
+      "time": "15/Nov/2026:18:52:47 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/91/915cd0a4-5da8-58e2-8002-f0b697833d21.3efa9.png",
+      "status": 200,
+      "bytes": 2235322
+    },
+    {
+      "time": "15/Nov/2026:18:52:52 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/0d/0d5c7b39-4553-4a2d-aed6-850a5aceb79d.e3a81.wav",
+      "status": 200,
+      "bytes": 214788
+    },
+    {
+      "time": "15/Nov/2026:18:52:53 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/1e/1e74e37f-7aef-458a-8a7b-c13cd91bc33f.1c12d.wav",
+      "status": 200,
+      "bytes": 209668
+    },
+    {
+      "time": "15/Nov/2026:18:52:55 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/23/235be37c-736a-4a0a-8ad9-efa3f45ccb3f.d6f70.wav",
+      "status": 200,
+      "bytes": 225588
+    },
+    {
+      "time": "15/Nov/2026:18:52:55 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/df/df6980cb-5806-42c8-ae3b-a429349d946c.d4c7c.wav",
+      "status": 200,
+      "bytes": 243756
+    },
+    {
+      "time": "15/Nov/2026:18:52:56 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/eb/eb74b015-bff7-4807-857d-3e9976cff47d.5728e.wav",
+      "status": 200,
+      "bytes": 243450
+    },
+    {
+      "time": "15/Nov/2026:18:52:57 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/17/17da67e2-4e64-4775-88d0-7cfdad3e3900.dc15d.json",
+      "status": 200,
+      "bytes": 133
+    },
+    {
+      "time": "15/Nov/2026:18:52:57 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/24/243a044f-eb0e-4397-b5eb-7a6edfcd0e1d.00e98.json",
+      "status": 200,
+      "bytes": 130
+    },
+    {
+      "time": "15/Nov/2026:18:52:58 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/57/57ae365c-c984-4863-a4b4-77818f6e4492.c0dbc.json",
+      "status": 200,
+      "bytes": 130
+    },
+    {
+      "time": "15/Nov/2026:18:52:58 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/76/76f3eac4-82d8-4101-a828-3a54aaa388e2.d96e0.json",
+      "status": 200,
+      "bytes": 128
+    },
+    {
+      "time": "15/Nov/2026:18:52:58 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/2e/2e72e80e-3e46-48b3-9d6a-74248895ecdd.c57f0.json",
+      "status": 200,
+      "bytes": 127
+    },
+    {
+      "time": "15/Nov/2026:18:52:58 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/a4/a497ce04-bc6e-45f0-9c32-b2d8eafc37b5.808e1.json",
+      "status": 200,
+      "bytes": 132
+    },
+    {
+      "time": "15/Nov/2026:18:52:58 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/50/509fdb70-b58f-4338-a59f-c95d63c73632.44acd.json",
+      "status": 200,
+      "bytes": 133
+    },
+    {
+      "time": "15/Nov/2026:18:52:58 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/17/17da67e2-4e64-4775-88d0-7cfdad3e3900.df67d.wav",
+      "status": 200,
+      "bytes": 246924
+    },
+    {
+      "time": "15/Nov/2026:18:52:58 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/76/76d4a2a8-1c11-412d-8ec5-cb79e843879e.41101.json",
+      "status": 200,
+      "bytes": 125
+    },
+    {
+      "time": "15/Nov/2026:18:52:58 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/24/243a044f-eb0e-4397-b5eb-7a6edfcd0e1d.78224.wav",
+      "status": 200,
+      "bytes": 272110
+    },
+    {
+      "time": "15/Nov/2026:18:52:59 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/57/57ae365c-c984-4863-a4b4-77818f6e4492.d5e20.wav",
+      "status": 200,
+      "bytes": 298440
+    },
+    {
+      "time": "15/Nov/2026:18:52:59 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/76/76f3eac4-82d8-4101-a828-3a54aaa388e2.5a282.wav",
+      "status": 200,
+      "bytes": 269906
+    },
+    {
+      "time": "15/Nov/2026:18:52:59 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/2e/2e72e80e-3e46-48b3-9d6a-74248895ecdd.9691c.wav",
+      "status": 200,
+      "bytes": 280584
+    },
+    {
+      "time": "15/Nov/2026:18:52:59 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/a4/a497ce04-bc6e-45f0-9c32-b2d8eafc37b5.ef522.wav",
+      "status": 200,
+      "bytes": 161652
+    },
+    {
+      "time": "15/Nov/2026:18:53:00 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/50/509fdb70-b58f-4338-a59f-c95d63c73632.53cb4.wav",
+      "status": 200,
+      "bytes": 193820
+    },
+    {
+      "time": "15/Nov/2026:18:53:01 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/76/76d4a2a8-1c11-412d-8ec5-cb79e843879e.ceaf5.wav",
+      "status": 200,
+      "bytes": 37530
+    },
+    {
+      "time": "15/Nov/2026:18:53:02 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/db/db8e8a05-1a56-5932-abc1-ca06ee0cec5d.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:02 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/da/da17d436-d00e-5268-9e84-ac34e9114a96.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:02 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/db/db8e8a05-1a56-5932-abc1-ca06ee0cec5d.dbdf5.png",
+      "status": 200,
+      "bytes": 2462146
+    },
+    {
+      "time": "15/Nov/2026:18:53:02 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/da/da17d436-d00e-5268-9e84-ac34e9114a96.92c31.png",
+      "status": 200,
+      "bytes": 2400035
+    },
+    {
+      "time": "15/Nov/2026:18:53:07 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/36/36b78e06-b34a-54d4-8c6b-2a70e91d97e8.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:07 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/34/34a287de-76d1-461d-b744-e63666a99c73.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:07 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/36/36b78e06-b34a-54d4-8c6b-2a70e91d97e8.f89aa.png",
+      "status": 200,
+      "bytes": 2343718
+    },
+    {
+      "time": "15/Nov/2026:18:53:07 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/34/34a287de-76d1-461d-b744-e63666a99c73.8ed98.png",
+      "status": 200,
+      "bytes": 2288638
+    },
+    {
+      "time": "15/Nov/2026:18:53:10 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/86/869cc2d7-a3ce-5705-854a-936119829490.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:10 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/86/869cc2d7-a3ce-5705-854a-936119829490.9f0ff.png",
+      "status": 200,
+      "bytes": 2251169
+    },
+    {
+      "time": "15/Nov/2026:18:53:11 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/f3/f38a38cd-1af8-5b70-a661-6ab333c42860.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:11 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/f3/f38a38cd-1af8-5b70-a661-6ab333c42860.ce8ab.png",
+      "status": 200,
+      "bytes": 2418701
+    },
+    {
+      "time": "15/Nov/2026:18:53:13 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/4e/4e4c0e03-4b9f-4cbc-b28b-41e2c6c6fa1a.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:14 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/4e/4e4c0e03-4b9f-4cbc-b28b-41e2c6c6fa1a.c7c51.png",
+      "status": 200,
+      "bytes": 2409856
+    },
+    {
+      "time": "15/Nov/2026:18:53:14 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/c0/c02f3f97-bf63-56eb-86d8-9026390152ac.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:15 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/c0/c02f3f97-bf63-56eb-86d8-9026390152ac.82541.png",
+      "status": 200,
+      "bytes": 2082910
+    },
+    {
+      "time": "15/Nov/2026:18:53:17 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/2f/2fafb38b-1d5b-587a-84ce-027a038a71f6.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:17 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/2f/2fafb38b-1d5b-587a-84ce-027a038a71f6.a4354.png",
+      "status": 200,
+      "bytes": 2254565
+    },
+    {
+      "time": "15/Nov/2026:18:53:18 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/41/41d56301-cdb5-5b0e-9e3a-050a715e9f67.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:18 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/41/41d56301-cdb5-5b0e-9e3a-050a715e9f67.087b2.png",
+      "status": 200,
+      "bytes": 2246020
+    },
+    {
+      "time": "15/Nov/2026:18:53:20 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/import/9c/9c8bee6a-77c0-415f-8259-1d1893c62362.a2533.json",
+      "status": 200,
+      "bytes": 72
+    },
+    {
+      "time": "15/Nov/2026:18:53:21 +0000",
+      "path": "/night-wechat/1.1.16/remote/resources/native/9c/9c8bee6a-77c0-415f-8259-1d1893c62362.581d4.png",
+      "status": 200,
+      "bytes": 1636850
+    }
+  ],
+  "downloadedSizesMatchManifest": true
+}

@@ -2,6 +2,33 @@
 
 微信使用 Creator 3.8.8 官方 `wechatgame` 导出、同一套玩法与 Cocos 输入／音频／生命周期。构建时在独立暂存工程把 `resources` 设为远程 Asset Bundle，脚本保留在主包。未配置 API 或广告位时，对应能力关闭。
 
+## 2026-11-16 当前包启动排障
+
+固定导入目录中的 **1.1.16** 在微信开发者工具 2.02.2608080／基础库 3.18.0 停留在加载页，控制台实际报错为 `downloadFile:fail createDownloadTask:fail url not in domain list`。同时，包内资源地址的 `remote/resources/config.4e9b8.json` 返回404；测试后端也尚未登记该包的准确构建标识。这三项分别检查，重新打包不能代替资源部署、合法域名配置和版本准入。
+
+本轮保留原包与版本，完成以下修复和验证：
+
+| 检查 | 当前结果 |
+| --- | --- |
+| 源码和批次产物 | `aef609ba888adc65759c9167a2d941c7a2fa61fb`；原始批次 `20261115T174757785Z-f800f5` 的源码、主包和远程资源清单校验通过，无运行代码改动 |
+| HTTPS资源 | 启动本地只读资源容器并接入现有测试网关；`/night-wechat/1.1.16/` 下105个文件共56,313,998字节全部返回200，逐项大小和SHA-256吻合；原API健康检查及内部路由拒绝仍通过。见[资源校验](../reports/wechat-resources-1.1.16.json)和[部署回执](../reports/wechat-resources-deployment.json) |
+| 后端准入 | 正常后管草稿／发布流程基于配置26发布，仅登记微信1.1.16，保留旧包、旧映射及TapTap推荐。回环和Sakura HTTPS均识别当前版本，单人／双人准入为true，房间列表及创建、恢复、取消单人局均200；QA局已取消、会话已退出。见[接口验证](../reports/wechat-admission-1.1.16.json)和[后管画面](../reports/wechat-1.1.16-admission.png) |
+| 微信运行契约 | 两项真实bootstrap bundle回归通过：无DOM、URL、fetch、IndexedDB时的请求、存储、会话复用及聊天参数；离线时无网络和伪造广告奖励 |
+| 固定导入目录 | 24个代码／资源文件摘要与批次一致；开发者工具给`project.config.json`补写默认选项和格式，`urlCheck`仍为true。该编辑目录不再与原始不可变清单逐字一致，交付校验以批次目录为准 |
+| 上架资料 | 既有八类43个文件大小及SHA-256一致；本轮未改玩法和视觉，保留原H5采集身份 |
+
+用户已确认后台域名配置，并手动验证“开始行动”可以进入选关页。随后用户完成官方诊断接口授权，`wechatide-skill` 0.3.11登录／版本检查通过。通过明确指定固定导入目录的官方接口，从模拟器文件系统读取清单，确认运行项目为1.1.16及上述准确buildId。此前另一个独立模拟器的联网首页和版本提示不计入本包验收。
+
+官方画布触摸验证通过联网首页→开始行动→单人选关→001关卡→开火（弹药120→119）→战斗设置暂停→确认退出→首页。关闭音效后重新编译，设置仍为关闭，验证后已恢复开启。桌面自动化的输入故障没有在官方画布接口复现；进入战斗时截图接口短暂超时，后续截图成功。见[开发者工具验收记录](../reports/wechat-devtools-1.1.16.json)、[开火前](../reports/wechat-before-fire-1.1.16.jpg)、[开火后](../reports/wechat-after-fire-1.1.16.jpg)、[设置保留](../reports/wechat-settings-persisted-1.1.16.jpg)及[当前项目首页](../reports/wechat-simulator-home-2026-11-16.jpg)。
+
+**域名问题已解决。** AppID `wx8f283351143d2dd3` 的`request`／`downloadFile`均使用`https://nas.hc2a5c9f0.nyat.app:29549`。后台配置后，开发者工具仍保留旧列表；用户在当前项目「详情→域名信息」刷新后，原生`wx.downloadFile`返回200。实际游戏的100次原生API请求均携带准确buildId，对应接口响应均200，包括元数据、创建单人局、动作上报和退出取消；当前版本为1.1.16、`update: none`，单人／双人准入均开启，QA局已取消。见[原生网络验收](../reports/wechat-native-network-1.1.16.json)。公共和私有配置的`urlCheck`均保留true。
+
+另执行官方`cleanFileCache`并重新编译：资源站日志确认微信开发者工具重新下载96个启动文件、50,115,563字节，全部200，最终显示联网首页；重新编译和冷启动后的控制台均无error匹配。见[冷启动资源证据](../reports/wechat-cold-start-1.1.16.json)。这96个文件是该次启动实际使用的资源，完整105个文件的HTTPS大小／摘要验证另见上表。
+
+当前交付的`night-wechat.js`另经无浏览器全局的VM加载，并通过`wx.request`适配器请求实际HTTPS测试API，确认1.1.16、`update: none`及新局准入，游客／元数据／房间列表／退出请求均200，见[交付启动脚本联网证据](../reports/wechat-live-bootstrap-1.1.16.json)。这项检查不包含真实微信域名校验或Creator渲染。
+
+本轮完成1.1.16开发者工具联网启动、首关交互和设置持久化验收；双人完整对局、实体手机、真实广告和正式API尚未验收，未上传或提审。测试资源由本机Docker及Sakura隧道提供，电脑或隧道停止会影响该测试包；这不是正式资源站部署。新版本仍须部署其同批远程目录并登记新的`service.release`，本次1.1.16部署不覆盖未来版本。
+
 ## 统一打包
 
 从仓库根目录运行 `pnpm build:games --target wechat-minigame --dry-run` 查看计划，去掉 `--dry-run` 构建。根配置中的微信目标默认使用 FRP 测试 API，广告关闭。微信开发者工具可固定导入 `F:/playground/playground-ai/outputs-night-overwatch/wechat-mini-game`，每次统一打包成功后会更新该目录。`builds.json` 记录实际版本、资源 URL 和主包／资源目录，将批次中的 `-remote` 目录内容上传到本次资源 URL，保留 `remote/resources` 层级。根配置字段见[统一构建指南](../../../../docs/operations/game-builds.md#夜航微信目标与发布版本号)。下方独立预览命令使用游戏自己的 `release-config.local.json`。

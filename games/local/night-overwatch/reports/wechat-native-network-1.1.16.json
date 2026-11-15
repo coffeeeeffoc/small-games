@@ -1,0 +1,33 @@
+{
+  "checkedAt": "2026-11-15T18:51:23.087Z",
+  "source": "official WeChat DevTools simulator network log",
+  "release": {
+    "currentBuildId": "night-wechat-44afb7a14c5ab72537b906d72c64fd0b6a9d90e0bf19931303a62fa001f0ea67",
+    "currentVersion": "1.1.16",
+    "backendVersion": "1.1.0",
+    "latestBuildId": null,
+    "latestVersion": null,
+    "update": "none",
+    "canStartNewGames": true,
+    "admissions": {
+      "ranked": true,
+      "multiplayer": true
+    },
+    "action": "reopen"
+  },
+  "nativeRequestsWithExactBuildId": 100,
+  "apiResponseStatuses": [
+    200
+  ],
+  "createRunStatus": 200,
+  "actionUploadStatuses": [
+    200,
+    200,
+    200,
+    200,
+    200,
+    200
+  ],
+  "cancelRunStatus": 200,
+  "qaRunCancelled": true
+}

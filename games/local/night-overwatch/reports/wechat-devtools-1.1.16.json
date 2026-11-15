@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-11-15T18:54:12Z",
+  "project": "F:/playground/playground-ai/outputs-night-overwatch/wechat-mini-game",
+  "appId": "wx8f283351143d2dd3",
+  "devtoolsVersion": "2.02.2608080",
+  "baseLibraryVersion": "3.18.0",
+  "diagnosticSkillVersion": "0.3.11",
+  "clientAuthorizationConfirmedByUser": true,
+  "loginExpired": false,
+  "versionRelation": "equal",
+  "runtimeManifest": {
+    "source": "wx.getFileSystemManager().readFileSync(wechat-manifest.json) in the specified simulator",
+    "version": "1.1.16",
+    "backendVersion": "1.1.0",
+    "channel": "wechat",
+    "buildId": "night-wechat-44afb7a14c5ab72537b906d72c64fd0b6a9d90e0bf19931303a62fa001f0ea67",
+    "resourceUrl": "https://nas.hc2a5c9f0.nyat.app:29549/night-wechat/1.1.16/"
+  },
+  "interaction": {
+    "method": "official automation_game_action with observed screenshot coordinates",
+    "passed": ["online home", "start action", "single-player level selection", "online level 001 renders", "fire reduces ammo 120 to 119", "pause settings", "confirm exit and cancel server run", "return home", "sound setting persists after recompile", "sound restored to on", "home after clearing file cache"],
+    "ammoBefore": 120,
+    "ammoAfter": 119,
+    "beforeFireScreenshot": "wechat-before-fire-1.1.16.jpg",
+    "afterFireScreenshot": "wechat-after-fire-1.1.16.jpg",
+    "persistedSettingsScreenshot": "wechat-settings-persisted-1.1.16.jpg",
+    "userAlsoConfirmedManualStartAction": true,
+    "firstCombatScreenshotTimedOutThenNextSucceeded": true,
+    "homeScreenshot": "wechat-simulator-home-2026-11-16.jpg"
+  },
+  "network": {
+    "backendDomainConfiguredByUser": true,
+    "projectUrlCheck": true,
+    "privateUrlCheck": true,
+    "domainInformationRefreshedByUser": true,
+    "freshWxRequest": "actual game metadata, creation, action upload and cancel all HTTP 200; see native network report",
+    "freshWxDownloadFile": {"statusCode": 200, "errMsg": "downloadFile:ok"},
+    "nativeNetworkReport": "wechat-native-network-1.1.16.json",
+    "coldStart": {"cacheAction": "cleanFileCache", "resourceRequests": 96, "bytes": 50115563, "allHttp200": true, "homeReached": true, "evidence": "wechat-cold-start-1.1.16.json"},
+    "consoleErrorMatchesAfterRecompileAndColdStart": 0
+  },
+  "notVerified": ["complete multiplayer match", "physical devices", "real ads", "production API", "upload and platform review"]
+}
