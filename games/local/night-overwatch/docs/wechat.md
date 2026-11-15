@@ -1,6 +1,10 @@
 # 微信小游戏
 
-微信使用 Creator 3.8.8 官方 `wechatgame` 导出、同一套玩法与 Cocos 输入／音频／生命周期。构建时在独立暂存工程把 `resources` 设为远程 Asset Bundle，脚本保留在主包；原工程的本地分包默认值继续供 B站、快手转换源等消费者使用。未配置 API 或广告位时，对应能力关闭；本机当前配置为本地 Docker 联网、无广告。
+微信使用 Creator 3.8.8 官方 `wechatgame` 导出、同一套玩法与 Cocos 输入／音频／生命周期。构建时在独立暂存工程把 `resources` 设为远程 Asset Bundle，脚本保留在主包。未配置 API 或广告位时，对应能力关闭。
+
+## 统一打包
+
+从仓库根目录运行 `pnpm build:games --target wechat-minigame --dry-run` 查看计划，去掉 `--dry-run` 构建。根配置中的微信目标默认使用 FRP 测试 API，广告关闭。微信开发者工具可固定导入 `F:/playground/playground-ai/outputs-night-overwatch/wechat-mini-game`，每次统一打包成功后会更新该目录。`builds.json` 记录实际版本、资源 URL 和主包／资源目录，将批次中的 `-remote` 目录内容上传到本次资源 URL，保留 `remote/resources` 层级。根配置字段见[统一构建指南](../../../../docs/operations/game-builds.md#夜航微信目标与发布版本号)。下方独立预览命令使用游戏自己的 `release-config.local.json`。
 
 ## 本地预览
 
@@ -15,7 +19,7 @@ pnpm --filter @coffeeeeffoc/night-overwatch dev:wechat
 
 资源服务监听 `127.0.0.1:4320`，根目录是 `build/wechatgame-remote`，引擎访问 `/remote/resources/...`。主包和远程资源必须来自同一次构建。
 
-本机已在忽略提交的 `release-config.local.json` 配置公开 AppID `wx8f283351143d2dd3`，以及 `wechatApiUrl: "http://127.0.0.1:43003/api/competition/v1"`。这是现有 `night-overwatch-taptap-test` Docker 测试服务；沿用数据库和鉴权，没有切换生产后端。资源和 API 的回环地址仅供电脑开发者工具使用，不能填作手机访问地址或微信后台的正式合法域名。
+使用本机 Docker 联调时，在忽略提交的 `release-config.local.json` 配置公开 AppID `wx8f283351143d2dd3` 和 `wechatApiUrl: "http://127.0.0.1:43003/api/competition/v1"`。该地址对应 `night-overwatch-taptap-test` Docker 测试服务。资源和 API 的回环地址仅供电脑开发者工具使用。
 
 联网新包还需在本地后管「夜航版本」登记 `build/wechatgame/wechat-manifest.json` 内的 `service.release` 六个字段并发布，不能仅以健康检查、登录成功代替新局准入。后管现有清单导入接受顶层 release 对象，故可导入提取的 `reports/wechat-release.json`；不要将整个微信清单伪装为 H5 清单。保持其他渠道、旧包及最新版本指针不变。
 

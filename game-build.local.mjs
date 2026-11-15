@@ -1,8 +1,10 @@
-/** Public H5 target identifiers only.
+/** 仅填写公开的渠道配置。
  * pnpm build:games --dry-run validates; pnpm build:games builds without uploading.
  */
 export default {
   version: 2,
+  // 构建批次放在仓库外，工作树只保留编译所需的临时文件。
+  outputRoot: '../small-games-artifacts/outputs',
   games: [
     // 'cops-robbers',
     // 'cops-robbers-realtime',
@@ -76,6 +78,21 @@ export default {
           appId: 'tapmcyzizzcvo4amav',
           leaderboardId: 'mdgzfvle71ugtv1ird',
         },
+      },
+    },
+    {
+      platform: 'wechat',
+      type: 'minigame',
+      games: ['night-overwatch'],
+      buildType: 'test',
+      ads: [false],
+      backend: [true],
+      appIds: { 'night-overwatch': 'wx8f283351143d2dd3' },
+      resourceUrls: {
+        'night-overwatch': 'https://nas.hc2a5c9f0.nyat.app:29549/night-wechat/{version}/',
+      },
+      latestDirs: {
+        'night-overwatch': '../outputs-night-overwatch/wechat-mini-game',
       },
     },
   ],

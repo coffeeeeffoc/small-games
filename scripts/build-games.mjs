@@ -1,6 +1,17 @@
 import { validateTapServices, tapServicesVariable } from './taptap-services-config.mjs';
 import assert from 'node:assert/strict';
-import { readFile, mkdir, writeFile, realpath } from 'node:fs/promises';
+import {
+  cp,
+  readFile,
+  mkdir,
+  writeFile,
+  realpath,
+  lstat,
+  readdir,
+  mkdtemp,
+  rename,
+  rm,
+} from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -17,9 +28,26 @@ import { competitionService } from './competition-service-config.mjs';
 import { h5BasicServiceGames } from './h5-game-services.mjs';
 import { packageModes } from './h5-taptap-matrix.mjs';
 import { buildTypes } from './h5-build-type.mjs';
+import { reserveNightVersion } from './night-build-version.mjs';
+import { wechatConfiguration } from '../games/local/night-overwatch/scripts/wechat-build.mjs';
+import { buildPlatform as buildWechat } from '../games/local/night-overwatch/platforms/build.mjs';
 
 export const localConfig = 'game-build.local.mjs';
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+const supportedTargets = new Map([
+  ['taptap-h5', { games: h5PackageGames }],
+  ['wechat-minigame', { games: ['night-overwatch'], plan: planWechatJob, build: buildWechatJobs }],
+]);
+const targetKey = ({ platform, type }) => `${platform}-${type}`;
+const supportedGames = [...new Set([...supportedTargets.values()].flatMap(({ games }) => games))];
+function validGames(games, allowed) {
+  return (
+    Array.isArray(games) &&
+    games.length &&
+    new Set(games).size === games.length &&
+    Array.from(games).every((game) => allowed.includes(game))
+  );
+}
 function validateApiUrls(value = {}, local = false) {
   assert(record(value), 'BUILD_API_URLS');
   for (const [type, apiUrl] of Object.entries(value)) {
@@ -33,10 +61,10 @@ function validateApiUrls(value = {}, local = false) {
     }
   }
 }
-export function gameBuildSettings(config, game) {
-  if (!config.buildType) return {};
+export function gameBuildSettings(config, game, target, cliBuildType) {
   const override = config.gameOverrides?.[game];
-  const buildType = override?.buildType ?? config.buildType;
+  const buildType = override?.buildType ?? cliBuildType ?? target?.buildType ?? config.buildType;
+  if (!buildType) return {};
   const urls = { ...config.apiUrls, ...override?.apiUrls };
   if (buildType !== 'production' && urls.test && urls.production)
     assert(
@@ -47,7 +75,7 @@ export function gameBuildSettings(config, game) {
   return {
     buildType,
     devMode: buildType === 'development',
-    apiUrl: urls[buildType === 'production' ? 'production' : 'test'] ?? '',
+    apiUrl: urls[buildType === 'production' ? 'production' : 'test'] ?? config.apiUrl ?? '',
   };
 }
 function validateService(config, local = Boolean(config.localBackend)) {
@@ -104,7 +132,7 @@ export function parseGameBuildConfig(config) {
     'backend',
     'apiUrl',
     'localBackend',
-    ...(config.version === 2 ? ['buildType', 'apiUrls', 'gameOverrides'] : []),
+    ...(config.version === 2 ? ['buildType', 'apiUrls', 'gameOverrides', 'outputRoot'] : []),
     config.version === 1 ? 'adUnits' : 'targets',
   ];
   assert(
@@ -112,10 +140,7 @@ export function parseGameBuildConfig(config) {
     'BUILD_CONFIG',
   );
   assert(
-    Array.isArray(config.games) &&
-      config.games.length &&
-      new Set(config.games).size === config.games.length &&
-      Array.from(config.games).every((game) => h5PackageGames.includes(game)),
+    validGames(config.games, config.version === 1 ? h5PackageGames : supportedGames),
     'BUILD_GAMES',
   );
   const modes = variants(config.ads, config.backend);
@@ -124,6 +149,13 @@ export function parseGameBuildConfig(config) {
     'BUILD_CONFIG',
   );
   assert(config.apiUrl === undefined || typeof config.apiUrl === 'string', 'BUILD_CONFIG');
+  assert(
+    config.outputRoot === undefined ||
+      (typeof config.outputRoot === 'string' &&
+        config.outputRoot.trim() &&
+        !config.outputRoot.includes('\0')),
+    'BUILD_OUTPUT_ROOT',
+  );
   if (config.buildType !== undefined) {
     assert(buildTypes.includes(config.buildType), 'BUILD_TYPE');
     assert(config.apiUrl === undefined, 'BUILD_API_URL_CONFLICT: use apiUrls with buildType');
@@ -133,7 +165,7 @@ export function parseGameBuildConfig(config) {
       'BUILD_GAME_OVERRIDES',
     );
     for (const [game, override] of Object.entries(config.gameOverrides ?? {})) {
-      assert(h5PackageGames.includes(game) && record(override), 'BUILD_GAME_OVERRIDE');
+      assert(supportedGames.includes(game) && record(override), 'BUILD_GAME_OVERRIDE');
       assert(
         Object.keys(override).every((key) => ['buildType', 'apiUrls'].includes(key)),
         'BUILD_GAME_OVERRIDE',
@@ -165,37 +197,76 @@ export function parseGameBuildConfig(config) {
   const seen = new Set();
   const targets = Array.from(config.targets, (target) => {
     assert(
-      record(target) &&
-        Object.keys(target).every((key) =>
-          [
-            'platform',
-            'type',
-            'release',
-            'ads',
-            'backend',
-            'appIds',
-            'adUnits',
-            'tapServices',
-            'tapIdentityAppIds',
-          ].includes(key),
-        ),
+      record(target) && typeof target.platform === 'string' && typeof target.type === 'string',
       'BUILD_TARGET',
     );
     const { platform, type } = target;
-    assert(type === 'h5' && platform === 'taptap', 'BUILD_PLATFORM_TYPE');
-    const key = `${platform}-${type}`;
+    const key = targetKey(target);
+    const allowedGames = supportedTargets.get(key)?.games;
+    assert(allowedGames, 'BUILD_PLATFORM_TYPE');
     assert(!seen.has(key), 'BUILD_DUPLICATE_TARGET');
     seen.add(key);
-    if (type === 'h5')
-      assert(
-        target.release === undefined && target.appIds === undefined,
-        'H5 upload identity is configured in the platform console, not appIds/release',
-      );
-    assert(target.release === undefined || typeof target.release === 'boolean', 'BUILD_RELEASE');
     assert(
-      !target.tapServices || platform === 'taptap',
-      'TapTap services cannot be used on another platform',
+      Object.keys(target).every((field) =>
+        [
+          'platform',
+          'type',
+          'games',
+          'buildType',
+          'ads',
+          'backend',
+          'adUnits',
+          ...(type === 'h5'
+            ? ['tapServices', 'tapIdentityAppIds']
+            : ['release', 'appIds', 'resourceUrls', 'latestDirs']),
+        ].includes(field),
+      ),
+      'BUILD_TARGET',
     );
+    const games = target.games === undefined ? config.games : target.games;
+    assert(
+      validGames(
+        games,
+        allowedGames.filter((game) => config.games.includes(game)),
+      ),
+      `BUILD_TARGET_GAMES: ${key}`,
+    );
+    assert(target.buildType === undefined || buildTypes.includes(target.buildType), 'BUILD_TYPE');
+    const common = {
+      ...target,
+      games,
+      adUnits: identifiers(target.adUnits, allowedGames, 'AD_UNITS'),
+      modes: variants(target.ads ?? config.ads, target.backend ?? config.backend),
+    };
+    if (type === 'minigame') {
+      assert(target.release === undefined || typeof target.release === 'boolean', 'BUILD_RELEASE');
+      const resourceUrls = target.resourceUrls === undefined ? {} : target.resourceUrls;
+      const latestDirs = target.latestDirs === undefined ? {} : target.latestDirs;
+      assert(
+        record(resourceUrls) &&
+          Object.entries(resourceUrls).every(
+            ([game, url]) => allowedGames.includes(game) && typeof url === 'string' && url.length,
+          ),
+        'BUILD_RESOURCE_URLS',
+      );
+      assert(
+        record(latestDirs) &&
+          Object.entries(latestDirs).every(
+            ([game, directory]) =>
+              games.includes(game) &&
+              typeof directory === 'string' &&
+              directory.trim() &&
+              !directory.includes('\0'),
+          ),
+        'BUILD_LATEST_DIRS',
+      );
+      return {
+        ...common,
+        appIds: identifiers(target.appIds, allowedGames, 'APP_IDS'),
+        resourceUrls,
+        latestDirs,
+      };
+    }
     const tapServices = Object.fromEntries(
       Object.entries(target.tapServices || {}).map(([game, value]) => {
         assert(h5AdGames.includes(game), 'Unknown TapTap services game');
@@ -204,45 +275,72 @@ export function parseGameBuildConfig(config) {
       }),
     );
     return {
-      ...target,
+      ...common,
       tapServices,
       tapIdentityAppIds: validateTapIdentityAppIds(target.tapIdentityAppIds),
       release: false,
-      adUnits: identifiers(target.adUnits, h5PackageGames, 'AD_UNITS'),
-      modes: variants(target.ads ?? config.ads, target.backend ?? config.backend),
     };
   });
   return { ...config, modes, targets };
 }
 
-export function gameBuildPlan(config) {
+function planWechatJob(job, target, settings, config) {
+  const { game, ads, backend, release } = job;
+  const resourceUrl = target.resourceUrls[game];
+  const apiUrl = backend ? (settings.apiUrl ?? config.apiUrl) : '';
+  if (backend) assert(apiUrl, 'BUILD_API_URL_REQUIRED: backend=true requires apiUrl');
+  if (ads) assert(target.adUnits[game], `BUILD_AD_UNIT_REQUIRED: ${game}/wechat/minigame`);
+  let wechat;
+  try {
+    wechat = wechatConfiguration(
+      {
+        wechatAppId: target.appIds[game],
+        wechatResourceUrl: resourceUrl?.replaceAll('{version}', '0.0.0'),
+        wechatApiUrl: apiUrl,
+        wechatAdUnitId: ads ? target.adUnits[game] : '',
+      },
+      {},
+      release,
+    );
+  } catch (error) {
+    assert.fail(`${game}/wechat/minigame: ${error.message}`);
+  }
+  return {
+    ...job,
+    ...(settings.buildType ? { buildType: settings.buildType, devMode: false } : {}),
+    appId: wechat.appId,
+    apiUrl: wechat.apiUrl,
+    adUnitId: wechat.adUnitId,
+    resourceUrl: resourceUrl ?? wechat.resourceUrl,
+    delivery: 'main-and-remote-directories',
+    effectiveAdsEnabled: Boolean(wechat.adUnitId),
+  };
+}
+
+export function gameBuildPlan(config, cliBuildType) {
   return config.targets.flatMap((target) =>
-    config.games.flatMap((game) =>
+    (target.games ?? config.games).flatMap((game) =>
       target.modes.map(([ads, backend]) => {
-        const settings = gameBuildSettings(config, game);
+        const settings = gameBuildSettings(config, game, target, cliBuildType);
         const job = {
           game,
           platform: target.platform,
           type: target.type,
-          release: Boolean(target.release),
+          release: target.release ?? settings.buildType === 'production',
           ads,
           backend,
         };
-        if (
-          config.version === 2 &&
-          ads &&
-          !(target.type === 'h5' && additionalH5Games.includes(game))
-        )
+        const plan = supportedTargets.get(targetKey(target)).plan;
+        if (plan) return plan(job, target, settings, config);
+        if (config.version === 2 && ads && !additionalH5Games.includes(game))
           assert(
             target.adUnits[game],
             `BUILD_AD_UNIT_REQUIRED: ${game}/${target.platform}/${target.type}`,
           );
         if (backend)
           validateService(
-            config.buildType ? settings : config,
-            settings.buildType !== 'production' &&
-              target.type === 'h5' &&
-              Boolean(config.localBackend),
+            settings.buildType ? settings : config,
+            settings.buildType !== 'production' && Boolean(config.localBackend),
           );
         assert(
           !backend || h5AdGames.includes(game) || h5BasicServiceGames.includes(game),
@@ -250,7 +348,7 @@ export function gameBuildPlan(config) {
         );
         return {
           ...job,
-          ...(config.buildType ? { ...settings, apiUrl: backend ? settings.apiUrl : '' } : {}),
+          ...(settings.buildType ? { ...settings, apiUrl: backend ? settings.apiUrl : '' } : {}),
           delivery: 'upload-zip',
           effectiveAdsEnabled: ads && Boolean(target.adUnits[game]),
           ...(backend && target.tapIdentityAppIds?.[game]
@@ -265,14 +363,125 @@ export function gameBuildPlan(config) {
   );
 }
 
+async function syncWechatMain(source, destination) {
+  const parent = path.dirname(destination);
+  await mkdir(parent, { recursive: true });
+  assert.equal(
+    path.relative(await realpath(parent), parent),
+    '',
+    'WeChat latest parent cannot be a link',
+  );
+  const stage = await mkdtemp(path.join(parent, '.wechat-sync-'));
+  const next = path.join(stage, 'next');
+  const previous = path.join(stage, 'previous');
+  const privateConfig = 'project.private.config.json';
+  let displaced = false;
+  try {
+    await cp(source, next, { recursive: true, force: false, errorOnExist: true });
+    const existing = await lstat(destination).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (existing) {
+      assert(
+        existing.isDirectory() && !existing.isSymbolicLink(),
+        'WeChat latest must be a regular directory',
+      );
+      const files = await readdir(destination);
+      assert(
+        files.every((file) => file === privateConfig) || files.includes('wechat-manifest.json'),
+        'WeChat latest must be empty or contain a WeChat build',
+      );
+      if (files.includes(privateConfig)) {
+        const localSettings = path.join(destination, privateConfig);
+        assert(
+          (await lstat(localSettings)).isFile(),
+          'WeChat private config must be a regular file',
+        );
+        await cp(localSettings, path.join(next, privateConfig));
+      }
+      await rename(destination, previous);
+      displaced = true;
+    }
+    try {
+      await rename(next, destination);
+      displaced = false;
+    } catch (error) {
+      if (displaced) {
+        await rename(previous, destination);
+        displaced = false;
+      }
+      throw error;
+    }
+  } catch (error) {
+    const backup = displaced ? ` Previous copy: ${previous}.` : '';
+    assert.fail(`WeChat latest sync failed for ${destination}: ${error.message}.${backup}`);
+  } finally {
+    if (!displaced) await rm(stage, { recursive: true, force: true });
+  }
+}
+
+async function buildWechatJobs(jobs, output, { workspace, env, buildNative = buildWechat }) {
+  const variants = [];
+  for (const job of jobs) {
+    const gameRoot = path.join(workspace, 'games/local', job.game);
+    const version = await reserveNightVersion(gameRoot);
+    const resourceUrl = job.resourceUrl
+      .replaceAll('{version}', version.version)
+      .replace(/\/*$/, '/');
+    const directory = `${job.game}-${job.ads ? 'ads' : 'no-ads'}-${job.backend ? 'online' : 'offline'}`;
+    const mode = job.release ? 'release' : 'preview';
+    const result = await buildNative(job.platform, {
+      mode,
+      inheritEnv: false,
+      env: {
+        ...compilerEnvironment(env),
+        ...(env.NIGHT_NATIVE_STAGE_DIR
+          ? { NIGHT_NATIVE_STAGE_DIR: env.NIGHT_NATIVE_STAGE_DIR }
+          : {}),
+        WECHAT_APP_ID: job.appId,
+        NIGHT_WECHAT_API_URL: job.apiUrl,
+        NIGHT_WECHAT_AD_UNIT_ID: job.adUnitId,
+        NIGHT_WECHAT_RESOURCE_URL: resourceUrl,
+        NIGHT_BUILD_VERSION: version.version,
+        NIGHT_BACKEND_VERSION: version.backendVersion,
+      },
+    });
+    assert(
+      result.directory && result.remoteDirectory,
+      'WeChat build must return main and remote directories',
+    );
+    await cp(result.directory, path.join(output, directory), {
+      recursive: true,
+      force: false,
+      errorOnExist: true,
+    });
+    const remoteDirectory = directory + '-remote';
+    await cp(result.remoteDirectory, path.join(output, remoteDirectory), {
+      recursive: true,
+      force: false,
+      errorOnExist: true,
+    });
+    variants.push({ ...job, ...version, mode, resourceUrl, directory, remoteDirectory });
+  }
+  return variants;
+}
+
 export async function main(
   args = process.argv.slice(2),
-  { workspace = root, build = buildH5Packages, read = readFile, env = process.env } = {},
+  {
+    workspace = root,
+    build = buildH5Packages,
+    buildNative,
+    read = readFile,
+    env = process.env,
+  } = {},
 ) {
   const { values } = parseArgs({
     args,
     options: {
       config: { type: 'string' },
+      target: { type: 'string' },
       'build-type': { type: 'string' },
       help: { type: 'boolean' },
       'dry-run': { type: 'boolean' },
@@ -280,7 +489,7 @@ export async function main(
   });
   if (values.help) {
     console.log(
-      'pnpm build:games [--config path.mjs] [--build-type development|test|production] [--dry-run]\n按 game-build.local.mjs 选择 TapTap H5 包；单游戏 buildType 优先于命令行全局默认。\n兼容 --config path.js / path.json；默认 mjs 不存在时才读取旧 game-build.local.json。\n--dry-run 仅校验并列出构建计划。构建串行执行，不自动上传、提审或部署。\n说明：docs/operations/game-builds.md；模板：infra/builds/games.example.mjs。',
+      'pnpm build:games [--config path.mjs] [--target <平台-类型>] [--build-type development|test|production] [--dry-run]\n按 game-build.local.mjs 选择游戏平台包；单游戏 buildType 优先于命令行，命令行优先于目标与全局默认。\n兼容 --config path.js / path.json；默认 mjs 不存在时才读取旧 game-build.local.json。\n--dry-run 仅校验并列出构建计划。构建串行执行，不自动上传、提审或部署。\n说明：docs/operations/game-builds.md；模板：infra/builds/games.example.mjs。',
     );
     return;
   }
@@ -311,9 +520,15 @@ export async function main(
   const config = parseGameBuildConfig(
     values['build-type'] === undefined ? raw : { ...raw, buildType: values['build-type'] },
   );
-  const jobs = gameBuildPlan(config);
+  if (values.target !== undefined) {
+    config.targets = config.targets.filter((target) => targetKey(target) === values.target);
+    assert(config.targets.length, 'BUILD_TARGET_NOT_CONFIGURED');
+  }
+  const jobs = gameBuildPlan(config, values['build-type']);
+  const configuredOutput = config.outputRoot && path.resolve(workspace, config.outputRoot);
   if (values['dry-run']) {
     const plan = {
+      ...(configuredOutput ? { outputRoot: configuredOutput } : {}),
       jobs,
     };
     console.log(JSON.stringify(plan, null, 2));
@@ -322,21 +537,28 @@ export async function main(
   const batch = `${new Date().toISOString().replace(/[-:.]/g, '')}-${randomBytes(3).toString('hex')}`;
   if (config.version === 2) {
     workspace = await realpath(workspace);
-    const output = path.join(workspace, 'outputs/game-builds', batch);
-    await ordinaryDirectory(workspace, path.dirname(output));
+    let outputRoot = path.join(workspace, 'outputs');
+    if (configuredOutput) {
+      await mkdir(configuredOutput, { recursive: true });
+      outputRoot = await realpath(configuredOutput);
+    }
+    const output = path.join(outputRoot, 'game-builds', batch);
+    await ordinaryDirectory(configuredOutput ? outputRoot : workspace, path.dirname(output));
     await mkdir(output);
     const targets = [];
     for (const target of config.targets) {
-      const key = `${target.platform}-${target.type}`;
-      const targetOutput = path.relative(workspace, path.join(output, key));
-      const selected = jobs.filter(
-        (job) => job.platform === target.platform && job.type === target.type,
-      );
+      const key = targetKey(target);
+      const targetOutput = path.join(output, key);
+      const selected = jobs.filter((job) => targetKey(job) === key);
       console.log(
-        `GAME_BUILD_SCOPE ${config.games.join(',')} target=${key} packages=${selected.length} quality_checks=not-run deployment=none`,
+        `GAME_BUILD_SCOPE ${target.games.join(',')} target=${key} packages=${selected.length} quality_checks=not-run deployment=none`,
       );
-      let result;
-      {
+      let variants;
+      const nativeBuilder = supportedTargets.get(key).build;
+      if (nativeBuilder) {
+        await mkdir(targetOutput);
+        variants = await nativeBuilder(selected, targetOutput, { workspace, env, buildNative });
+      } else {
         const buildEnv = {
           ...compilerEnvironment(env),
           COMPETITION_PUBLIC_API_URL: config.apiUrl ?? '',
@@ -353,30 +575,41 @@ export async function main(
           buildEnv[tapServicesVariable(game)] = JSON.stringify(
             target.tapServices?.[game] || { enabled: false },
           );
-        result = await build(
+        const result = await build(
           {
-            games: config.games,
+            games: target.games,
             modes: target.modes,
             local: Boolean(config.localBackend),
-            output: targetOutput,
+            output: configuredOutput ? targetOutput : path.relative(workspace, targetOutput),
             batch,
             tapIdentityAppIds: target.tapIdentityAppIds,
-            ...(config.buildType
+            ...(config.buildType || target.buildType
               ? {
                   gameSettings: Object.fromEntries(
-                    config.games.map((game) => [game, gameBuildSettings(config, game)]),
+                    target.games.map((game) => [
+                      game,
+                      gameBuildSettings(config, game, target, values['build-type']),
+                    ]),
                   ),
                 }
               : {}),
           },
-          { workspace, env: buildEnv, allowDirty: true, perGame: true, buildOnly: true },
+          {
+            workspace,
+            env: buildEnv,
+            allowDirty: true,
+            perGame: !configuredOutput,
+            buildOnly: true,
+            ...(configuredOutput ? { outputRoot } : {}),
+          },
         );
+        variants = result.variants;
       }
       targets.push({
         platform: target.platform,
         type: target.type,
         directory: key,
-        variants: result.variants,
+        variants,
       });
     }
     const summary = {
@@ -390,6 +623,17 @@ export async function main(
       flag: 'wx',
     });
     console.log(`GAME_BUILD_OUTPUT ${output}`);
+    for (const target of config.targets) {
+      const key = targetKey(target);
+      for (const [game, directory] of Object.entries(target.latestDirs ?? {})) {
+        const latest = targets
+          .find(({ directory }) => directory === key)
+          .variants.findLast((variant) => variant.game === game);
+        const destination = path.resolve(workspace, directory);
+        await syncWechatMain(path.join(output, key, latest.directory), destination);
+        console.log(`GAME_BUILD_WECHAT_LATEST ${latest.version} ${destination}`);
+      }
+    }
     return { output, ...summary };
   }
   const buildEnv = {

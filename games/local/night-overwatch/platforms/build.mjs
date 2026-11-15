@@ -8,7 +8,9 @@ export async function buildPlatform(channel, options = {}) {
   else if (options.mode && options.mode !== 'preview') throw Error('mode must be preview or release');
   if (options.configOnly) args.push('--config-only');
   if (options.prepareSource) args.push('--prepare-source');
-  const result = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, ...(options.env || {}) } });
+  const env = options.inheritEnv === false ? options.env : { ...process.env, ...options.env };
+  const result = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env });
+  if (result.error) throw result.error;
   if (result.status !== 0) throw Error(result.stderr || result.stdout || 'Native build CLI failed.');
   return JSON.parse(result.stdout.trim().split('\n').at(-1));
 }

@@ -3,6 +3,7 @@
  */
 export default {
   version: 2,
+  // outputRoot: '../small-games-artifacts/outputs', // 可相对工作树，也可填绝对路径。
   games: ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'],
   targets: [
     {
@@ -13,6 +14,12 @@ export default {
       // 可选云存档、排行榜与好友对战，使用各 H5 应用自己的公开配置。
       tapServices: {},
     },
+    // 将 'night-overwatch' 加入根 games 后可启用微信目标，并按需给 H5 目标填写 games。
+    // {
+    //   platform: 'wechat', type: 'minigame', games: ['night-overwatch'], buildType: 'test',
+    //   appIds: { 'night-overwatch': 'wx0123456789abcdef' },
+    //   resourceUrls: { 'night-overwatch': 'https://cdn.example/night-wechat/{version}/' },
+    // },
   ],
   ads: [false], // [false, true] 同时生成两种广告变体。
   backend: [false], // [false, true] 同时生成离线和在线变体。

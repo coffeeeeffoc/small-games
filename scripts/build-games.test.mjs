@@ -468,6 +468,147 @@ async function workspaceFixture() {
   await writeFile(path.join(game, 'dist/h5-packages/old-batch/keep.txt'), 'OLD_BATCH');
   return { folder, game };
 }
+
+test('a mixed batch uses per-target games and writes H5 and WeChat packages outside the worktree', async () => {
+  const { folder, game } = await workspaceFixture();
+  const external = await mkdtemp(path.join(tmpdir(), 'game-delivery-'));
+  const wechatLatest = path.join(external, 'wechat-mini-game');
+  try {
+    const versions = path.join(folder, 'games/local/night-overwatch/publishing/versions.json');
+    await mkdir(path.dirname(versions), { recursive: true });
+    await writeFile(versions, JSON.stringify({ nextVersion: '1.2.3', backendVersion: '1.0.0' }));
+    const raw = {
+      ...h5Configuration,
+      outputRoot: path.relative(folder, external),
+      games: ['cops-robbers', 'night-overwatch'],
+      buildType: 'production',
+      apiUrls: { production: 'https://production.example/v1' },
+      gameOverrides: { 'night-overwatch': { apiUrls: { test: 'https://test.example/v1' } } },
+      targets: [
+        { platform: 'taptap', type: 'h5', games: ['cops-robbers'] },
+        {
+          platform: 'wechat',
+          type: 'minigame',
+          games: ['night-overwatch'],
+          buildType: 'test',
+          backend: [false, true],
+          appIds: { 'night-overwatch': 'wx0123456789abcdef' },
+          resourceUrls: { 'night-overwatch': 'https://cdn.example.test/night/{version}/' },
+          latestDirs: { 'night-overwatch': path.relative(folder, wechatLatest) },
+        },
+      ],
+    };
+    const args = ['--config', 'config.json'];
+    const read = async () => JSON.stringify(raw);
+    const plan = await main([...args, '--target', 'wechat-minigame', '--dry-run'], {
+      workspace: folder,
+      read,
+    });
+    assert.equal(plan.outputRoot, external);
+    assert.deepEqual(
+      plan.jobs.map(({ game, apiUrl, release }) => [game, apiUrl, release]),
+      [
+        ['night-overwatch', '', false],
+        ['night-overwatch', 'https://test.example/v1', false],
+      ],
+    );
+    assert.deepEqual(await readdir(external), []);
+    assert.equal(JSON.parse(await readFile(versions)).nextVersion, '1.2.3');
+    await mkdir(wechatLatest);
+    await writeFile(path.join(wechatLatest, 'wechat-manifest.json'), '{}');
+    await writeFile(path.join(wechatLatest, 'old-file.js'), 'old package');
+    await writeFile(path.join(wechatLatest, 'project.private.config.json'), '{"setting":{}}');
+
+    const result = await main(args, {
+      workspace: folder,
+      read,
+      env: {
+        NIGHT_WECHAT_API_URL: 'ignored',
+        NIGHT_WECHAT_AD_UNIT_ID: 'ignored',
+        SERVER_SECRET: 'ignored',
+      },
+      build: (values, options) =>
+        buildH5Packages(values, {
+          ...options,
+          compile: async ({ buildOutput }) => {
+            await rm(buildOutput, { recursive: true, force: true });
+            await mkdir(buildOutput);
+            await writeFile(
+              path.join(buildOutput, 'index.html'),
+              '<html><head></head><body>fixture</body></html>',
+            );
+          },
+        }),
+      buildNative: async (platform, { mode, env, inheritEnv }) => {
+        assert.equal(platform, 'wechat');
+        assert.equal(mode, 'preview');
+        assert.equal(inheritEnv, false);
+        assert(!Object.hasOwn(env, 'SERVER_SECRET'));
+        assert.equal(env.NIGHT_WECHAT_AD_UNIT_ID, '');
+        assert.equal(
+          env.NIGHT_WECHAT_RESOURCE_URL,
+          `https://cdn.example.test/night/${env.NIGHT_BUILD_VERSION}/`,
+        );
+        assert.equal(
+          env.NIGHT_WECHAT_API_URL,
+          env.NIGHT_BUILD_VERSION === '1.2.3' ? '' : 'https://test.example/v1',
+        );
+        const directory = await mkdtemp(path.join(folder, 'wechat-fixture-'));
+        const remoteDirectory = directory + '-remote';
+        await mkdir(path.join(remoteDirectory, 'remote/resources'), { recursive: true });
+        await writeFile(path.join(directory, 'game.js'), env.NIGHT_BUILD_VERSION);
+        await writeFile(path.join(directory, 'wechat-manifest.json'), env.NIGHT_BUILD_VERSION);
+        await writeFile(
+          path.join(remoteDirectory, 'remote/resources/test'),
+          env.NIGHT_BUILD_VERSION,
+        );
+        return { directory, remoteDirectory };
+      },
+    });
+    const [h5, wechat] = result.targets;
+    assert.equal(h5.variants[0].game, 'cops-robbers');
+    assert((await readFile(path.join(result.output, h5.directory, h5.variants[0].zip))).length > 0);
+    assert.deepEqual(await readdir(path.join(game, 'dist/h5-packages')), ['old-batch']);
+    assert.equal(
+      await readFile(path.join(game, 'dist/h5-packages/old-batch/keep.txt'), 'utf8'),
+      'OLD_BATCH',
+    );
+    assert.deepEqual(
+      wechat.variants.map(({ version }) => version),
+      ['1.2.3', '1.2.4'],
+    );
+    for (const variant of wechat.variants) {
+      const delivery = path.join(result.output, wechat.directory);
+      assert.equal(
+        await readFile(path.join(delivery, variant.directory, 'game.js'), 'utf8'),
+        variant.version,
+      );
+      assert.equal(
+        await readFile(
+          path.join(delivery, variant.remoteDirectory, 'remote/resources/test'),
+          'utf8',
+        ),
+        variant.version,
+      );
+    }
+    assert.equal(JSON.parse(await readFile(versions)).nextVersion, '1.2.5');
+    assert.equal(await readFile(path.join(wechatLatest, 'game.js'), 'utf8'), '1.2.4');
+    assert.equal(await readFile(path.join(wechatLatest, 'wechat-manifest.json'), 'utf8'), '1.2.4');
+    assert.equal(
+      await readFile(path.join(wechatLatest, 'project.private.config.json'), 'utf8'),
+      '{"setting":{}}',
+    );
+    await assert.rejects(readFile(path.join(wechatLatest, 'old-file.js')), { code: 'ENOENT' });
+    assert.deepEqual(
+      JSON.parse(await readFile(path.join(result.output, 'builds.json'))).targets,
+      result.targets,
+    );
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+    await rm(external, { recursive: true, force: true });
+  }
+});
+
 test('dirty/ungitted source builds selected variants, survives a compiler clearing dist and retains both locations', async () => {
   const { folder, game } = await workspaceFixture();
   try {

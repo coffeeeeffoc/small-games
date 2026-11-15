@@ -1,8 +1,8 @@
-# 统一 H5 游戏包构建
+# 统一游戏包构建
 
 本文件维护当前批量入口的配置与产物边界。通用产品要求见[游戏开发规范](../game-development.md)，广告接口与多渠道接线见[广告指南](taptap-rewarded-ads.md)，上架资料在各游戏 `publishing/` 中按[统一规范](../game-publishing.md)维护。可扩展多平台不表示当前命令已经支持所有目标。
 
-`pnpm build:games` 按根目录 `game-build.local.mjs` 打包围捕小队、街区追捕与象五子棋的 TapTap H5 版本。带注释的模板见 `infra/builds/games.example.mjs`。三款游戏只保留 H5，原生小游戏目标会在编译前报错。
+`pnpm build:games` 按根目录 `game-build.local.mjs` 串行构建。根配置目前启用夜航守望的 TapTap H5 正式包和微信原生联网测试包。`targets[].games` 可给各平台选择不同的游戏，省略时沿用根 `games`。构建器按平台、包类型和游戏校验支持范围。带注释的模板见 `infra/builds/games.example.mjs`。
 
 五款游戏的广告＋统一基础服务使用 `infra/builds/five-taptap-h5.mjs`，通过 `pnpm build:games --config infra/builds/five-taptap-h5.mjs` 构建。AppID、广告位和注意事项见 [TapTap 广告指南](taptap-rewarded-ads.md)。
 
@@ -10,6 +10,9 @@
 pnpm build:games --dry-run
 pnpm build:games
 pnpm build:games --config path/to/config.mjs
+pnpm build:games --target taptap-h5
+pnpm build:games --target wechat-minigame --dry-run
+pnpm build:games --target wechat-minigame
 ```
 
 配置随 Git 管理，保留各 H5 应用的公开广告位与 Tap 服务信息。JavaScript 配置使用 `export default`，支持注释；显式配置也可为 `.js` / `.json`。默认 `.mjs` 缺失时才读取旧 `game-build.local.json`；语法或导入错误直接终止。
@@ -63,7 +66,7 @@ pnpm build:games --build-type test
 pnpm build:games --build-type production
 ```
 
-优先级为单游戏 `gameOverrides[game].buildType` → `--build-type` → 根 `buildType`。API 按单游戏 `apiUrls.test/production` 覆盖全局同名字段，开发测试与测试共用 `test`；未配置对应地址的联网包在编译前报错。`backend: false` 仍清空包内 API，目标级广告／后端布尔组合保持原语义。配置指定的测试地址不得与该游戏有效正式地址相同；正式地址拒绝回环地址和 HTTP，不能用 `localBackend` 绕过。
+优先级为单游戏 `gameOverrides[game].buildType` → `--build-type` → `targets[].buildType` → 根 `buildType`。API 按单游戏 `apiUrls.test/production` 覆盖全局同名字段，开发测试与测试共用 `test`；未配置对应地址的联网包在编译前报错。`backend: false` 仍清空包内 API，目标级广告／后端布尔组合保持原语义。配置指定的测试地址不得与该游戏有效正式地址相同；正式地址拒绝回环地址和 HTTP，不能用 `localBackend` 绕过。开发按钮规则适用于 H5。
 
 Runtime 源码按 game ID 隔离服务、可供多游戏共用；**当前上述 FRP 网关只放行夜航守望**，因此根配置将它登记为夜航专用测试地址。其他游戏需配置已接通的测试地址；若日后网关和测试部署支持多款，才可移到全局 `apiUrls.test`。仅更改打包参数不会扩展服务器白名单。
 
@@ -81,9 +84,9 @@ export default {
 };
 ```
 
-`games` 显式选择游戏，空数组不会自动全选；可选名单以 `scripts/build-games.mjs` 及 `scripts/h5-ad-config.mjs` 的校验为准，上面的六款预设不是全部支持名单，当前也有归途站、神机合阵等后续调用者。目标仅支持 `taptap` / `h5`，重复目标、原生 `appIds` / `release` 和未知字段均拒绝。应用归属由 H5 上传后台关联；原三款可选 `tapServices` 按游戏保存 `enabled` 和 H5 应用公开的 `appConsoleId`、`appId`、`leaderboardId`，与统一后端及广告开关分别控制。
+`games` 显式选择游戏，目标的 `games` 必须是根名单的非空子集。可选名单以 `scripts/build-games.mjs` 及 `scripts/h5-ad-config.mjs` 的校验为准。TapTap H5 支持多款游戏，`wechat` / `minigame` 当前支持夜航守望。每种 `platform` / `type` 组合只登记一次。TapTap H5 的应用归属由 H5 上传后台关联，`tapServices` 按游戏保存公开配置，独立于统一后端及广告开关。
 
-广告配置按 `targets[].adUnits[gameId]` 传入，构建器转为 `H5_ADS_ENABLED` 与 `TAPTAP_<GAME>_AD_UNIT_ID`，由 `prepareH5Ads()` 生成运行配置；游戏只消费公共奖励端口。新增目标沿现有构建描述和校验扩展，不在游戏页面中拼装 SDK／广告位。Cocos 原生自动注入的实际范围及独立转换流程见[广告指南](taptap-rewarded-ads.md#平台扩展与实际支持2026-10-22-核对)，不属于本 H5 配置 schema。
+TapTap H5 的广告配置按 `targets[].adUnits[gameId]` 传入，由 `prepareH5Ads()` 生成运行配置。微信目标使用该游戏的微信 `adunit-…`，启用广告时必须填写。游戏通过公共奖励端口使用广告。新增目标沿现有构建描述和校验扩展。Cocos 原生注入范围见[广告指南](taptap-rewarded-ads.md#平台扩展与实际支持2026-10-22-核对)。
 
 `ads` 与 `backend` 为布尔数组，按所有组合生成包；目标内可覆盖全局值。原三款广告开启时必须填写所选游戏的 H5 广告位；新增六款的空广告位会关闭奖励入口。后端关闭会清空产物的 API 地址，开启时要求公开 HTTPS；`localBackend: true` 只允许本机 H5 的 loopback HTTP。缺失配置会在首款编译前报错。
 
@@ -97,7 +100,11 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 
 ## 输出与验证
 
-版本 2 输出到 `outputs/game-builds/<batch>/taptap-h5/`，批次根的 `builds.json` 汇总交付文件。每款各变体有独立 ZIP 和 JSON 清单，并在游戏内 `dist/h5-packages/<batch>/` 保留副本。历史批次不会覆盖，ZIP 保留 `dist/index.html` 结构，选择单款 ZIP 上传至 TapTap H5 入口。
+版本 2 可用 `outputRoot` 指定仓库外的产物目录，支持绝对路径或相对于工作树根的路径。当前根配置使用 `../small-games-artifacts/outputs`，批次位于 `<outputRoot>/game-builds/<batch>/`。显式配置时，新的 H5 渠道包也只保留一份在批次目录。省略时默认使用 `outputs/`，H5 另在游戏内 `dist/h5-packages/<batch>/` 保留副本。批次子目录须是普通目录。
+
+批次根的 `builds.json` 汇总各目标的交付文件。TapTap H5 在 `taptap-h5/` 下输出 ZIP 和 JSON，ZIP 入口为 `dist/index.html`。微信在 `wechat-minigame/` 下每个变体输出主包和同级 `-remote` 目录。历史批次单独保留。
+
+微信目标可用 `latestDirs[gameId]` 配置开发者工具固定导入的主包目录，支持绝对路径和相对于工作树根的路径。批次成功输出后，脚本用该游戏最后一个变体的主包替换固定目录，保留已有 `project.private.config.json`，并输出 `GAME_BUILD_WECHAT_LATEST`。远程资源与发布清单仍从批次目录获取。
 
 `--dry-run` 只校验并列出计划，不创建输出。正式构建串行执行，允许未提交源码，不自动上传、提审、部署或提交代码。`qualityChecks: "not-run"` 与 `platformAcceptance: "not-run"` 表示本命令未执行质量和平台验收；仍需实际检查功能、宿主广告和真机表现。
 
@@ -111,11 +118,11 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 
 灰烬防线`ashfall-front`新增Creator 3.8.8 Web Mobile H5编译，横屏。它接受统一配置中的单游戏选择和广告开关，不支持`backend:true`；缺广告位时默认关闭。当前应用为1000862，2026-10-27已核实广告生效，但MCP方向读取失败，尚未取得正式广告位；旧998795映射不再使用。五款当前映射与阻塞见[广告核对记录](taptap-rewarded-ads.md#五款应用核对与-mcp-阻塞2026-10-27)。源码匹配预构建变量为`ASHFALL_FRONT_PREBUILT_DIR`，实际交付和素材见游戏README与publishing/STATUS.md。
 
-## 夜航的前后端发布版本号
+## 夜航微信目标与发布版本号
 
-夜航微信原生构建使用 `pnpm --filter @coffeeeeffoc/night-overwatch build:wechat`（正式配置加 `--release`），主包与同级 `-remote` 资源独立交付。它不使用 H5 ZIP 入口。微信公开配置、资源站部署和工具验收见[微信接入说明](../../games/local/night-overwatch/docs/wechat.md)。
+`wechat` / `minigame` 目标通过 `appIds[gameId]` 填微信 AppID，通过 `resourceUrls[gameId]` 填资源站根地址。URL 中的 `{version}` 在实际打包时替换为该变体预留的版本号，部署时以 `builds.json` 记录为准。`production` 默认走原生发布模式，需要有效 AppID 和 HTTPS 资源地址。也可用目标的 `release` 显式控制 Creator 预览／发布模式。正式发布前应为目标配置该版本的正式资源站。独立命令 `pnpm --filter @coffeeeeffoc/night-overwatch build:wechat` 继续使用单游戏配置。产物验证和导入流程见[微信接入说明](../../games/local/night-overwatch/docs/wechat.md)。
 
-夜航每次实际前端编译/打包先从 `games/local/night-overwatch/publishing/versions.json` 预留 `nextVersion`，再将补丁位加一；必须显式维护 `major.minor.patch` 格式的起始版本和 `backendVersion` 兼容绑定。每个广告/后端变体分别分配编号，失败的构建也消耗编号，避免重用已生成过的包身份。普通 Creator 构建和统一 H5 入口共用这项规则；Turbo 不缓存该游戏构建。
+夜航每次实际前端编译/打包先从 `games/local/night-overwatch/publishing/versions.json` 预留 `nextVersion`，再将补丁位加一；必须显式维护 `major.minor.patch` 格式的起始版本和 `backendVersion` 兼容绑定。每个目标的广告/后端变体分别分配编号，失败的构建也消耗编号，避免重用已生成过的包身份。普通 Creator 构建和统一打包入口共用这项规则；Turbo 不缓存该游戏构建。
 
 H5 配套 JSON 清单的 `release` 与包内 `game-service-config.js` 同时保留人类可读的前端版本、后端兼容版本、内容构建 ID 和两个规则版本。重盖章或更换 API 配置保留已分配版本，内容变化仍重新计算构建 ID；旧包重打标不虚构历史版本号。编译器内的版本环境变量由统一打包入口传递，不作为人工跳过自增的工作流。
 

@@ -199,8 +199,13 @@ async function pathInfo(file) {
   }
 }
 
-export async function recoverRetainedPackages(workspace, gameRoot, game) {
-  const recovery = path.join(workspace, 'outputs', '.h5-package-recovery');
+export async function recoverRetainedPackages(
+  workspace,
+  gameRoot,
+  game,
+  storageRoot = path.join(workspace, 'outputs'),
+) {
+  const recovery = path.join(storageRoot, '.h5-package-recovery');
   await ordinaryDirectory(workspace, recovery);
   const record = path.join(recovery, game + '.json'),
     info = await pathInfo(record);
@@ -229,8 +234,7 @@ export async function recoverRetainedPackages(workspace, gameRoot, game) {
   const holding = path.resolve(workspace, value.holding),
     original = path.join(gameRoot, 'dist', retained);
   assert(
-    inside(path.join(workspace, 'outputs'), holding) &&
-      path.basename(holding) === '.retained-' + game,
+    inside(storageRoot, holding) && path.basename(holding) === '.retained-' + game,
     'Invalid retained output path',
   );
   const held = await pathInfo(holding),
@@ -239,7 +243,7 @@ export async function recoverRetainedPackages(workspace, gameRoot, game) {
     !held ||
       (held.isDirectory() &&
         !held.isSymbolicLink() &&
-        inside(path.join(workspace, 'outputs'), await realpath(holding))),
+        inside(storageRoot, await realpath(holding))),
     'Invalid retained output path',
   );
   assert(!old || (old.isDirectory() && !old.isSymbolicLink()), 'Invalid retained output directory');
@@ -253,8 +257,8 @@ export async function recoverRetainedPackages(workspace, gameRoot, game) {
   return record;
 }
 
-async function retainPackages(workspace, gameRoot, output, game) {
-  const record = await recoverRetainedPackages(workspace, gameRoot, game);
+async function retainPackages(workspace, gameRoot, output, game, storageRoot) {
+  const record = await recoverRetainedPackages(workspace, gameRoot, game, storageRoot);
   const original = path.join(gameRoot, 'dist', retained),
     holding = path.join(output, '.retained-' + game);
   try {
@@ -297,6 +301,7 @@ export async function buildH5Packages(
     allowDirty = false,
     perGame = false,
     buildOnly = false,
+    outputRoot,
     compile,
     zip = writeH5Zip,
   } = {},
@@ -373,8 +378,11 @@ export async function buildH5Packages(
     workspace,
     values.output || `outputs/h5-taptap/${sourceSHA?.slice(0, 12) || 'uncommitted'}-${Date.now()}`,
   );
-  assert(inside(path.join(workspace, 'outputs'), output), 'Package output must be under outputs');
-  await ordinaryDirectory(workspace, path.dirname(output));
+  assert(
+    inside(outputRoot ?? path.join(workspace, 'outputs'), output),
+    'Package output must be under outputs',
+  );
+  await ordinaryDirectory(outputRoot ?? workspace, path.dirname(output));
   await mkdir(output, { recursive: false });
   const modes = selection?.modes ?? values.modes ?? packageModes(values, env),
     manifests = [];
@@ -447,7 +455,15 @@ export async function buildH5Packages(
           path.join(prebuilt, 'cc.d.ts'),
         );
     }
-    const restorePackages = await retainPackages(workspace, gameRoot, output, game);
+    // Older in-tree packages stay on the workspace volume during external builds.
+    const storageRoot = outputRoot && path.join(workspace, '.scratch/h5-build-retained');
+    const restorePackages = await retainPackages(
+      workspace,
+      gameRoot,
+      storageRoot ?? output,
+      game,
+      storageRoot,
+    );
     const gameManifests = [];
     try {
       for (const [ads, service] of modes) {
