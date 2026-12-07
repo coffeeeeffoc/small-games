@@ -1,35 +1,66 @@
 import { expect } from '@playwright/test';
 
-export async function assertCarromGameplay(frame, mobile) {
-  const click = (locator) => (mobile ? locator.tap() : locator.click());
-  const board = frame.locator('#board');
-  await expect(board).toBeVisible();
-  await click(frame.locator('#pause'));
-  await expect(frame.locator('#pause-screen')).toBeVisible();
-  await click(frame.locator('#resume'));
-  const box = await board.boundingBox(),
-    page = board.page();
-  const start = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.79 };
-  const end = { x: start.x, y: start.y + box.height * 0.16 };
-  if (mobile) {
-    const touch = await page.context().newCDPSession(page);
-    try {
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-      await expect(board).toHaveAttribute('data-shots', '0');
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    } finally {
-      await touch.detach();
-    }
-  } else {
-    await page.mouse.move(start.x, start.y);
-    await page.mouse.down();
-    await page.mouse.move(end.x, end.y, { steps: 8 });
-    await page.mouse.up();
+export function carromInput(frame, mobile = false) {
+  const canvas = frame.locator('#GameCanvas'),
+    page = canvas.page();
+  const state = () => canvas.evaluate((el) => el.ownerDocument.defaultView.__carromView?.());
+  async function point(x, y) {
+    const s = await state(),
+      box = await canvas.boundingBox();
+    return {
+      x: (((s.width - (s.layoutWidth || 390) * s.scale) / 2 + x * s.scale) / s.width) * box.width,
+      y: (((s.height - s.h * s.scale) / 2 + y * s.scale) / s.height) * box.height,
+    };
   }
-  await expect(board).toHaveAttribute('data-shots', '1');
-  await expect(board).toHaveAttribute('data-phase', 'moving');
+  async function tap(name) {
+    await expect.poll(async () => (await state())?.targets.some((t) => t.name === name)).toBe(true);
+    const t = (await state()).targets.find((t) => t.name === name),
+      position = await point(t.x + t.w / 2, t.y + t.h / 2);
+    if (mobile) await canvas.tap({ position });
+    else await canvas.click({ position });
+  }
+  async function stroke(from, to, cancel = false) {
+    const rect = await canvas.boundingBox();
+    const at = async (p) => {
+      const xy = await point(p.x, p.y);
+      return { x: rect.x + xy.x, y: rect.y + xy.y };
+    };
+    const a = await at(from),
+      b = await at(to);
+    if (mobile) {
+      const touch = await page.context().newCDPSession(page);
+      try {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [b] });
+        await touch.send('Input.dispatchTouchEvent', {
+          type: cancel ? 'touchCancel' : 'touchEnd',
+          touchPoints: [],
+        });
+      } finally {
+        await touch.detach();
+      }
+    } else {
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y);
+      if (cancel) await page.mouse.move(a.x, a.y);
+      await page.mouse.up();
+    }
+  }
+  return { state, point, tap, stroke };
+}
+export async function assertCarromGameplay(frame, mobile) {
+  const ui = carromInput(frame, mobile);
+  await expect.poll(async () => (await ui.state())?.screen, { timeout: 90000 }).toBe('home');
+  const button = (await ui.state()).targets[0];
+  await ui.tap(button.name);
+  await ui.tap('暂停');
+  await ui.tap('继续出杆');
+  const b = (await ui.state()).board,
+    from = { x: b.x + b.size * 0.5, y: b.y + b.size * 0.79 },
+    to = { x: from.x, y: from.y + b.size * 0.16 };
+  await ui.stroke(from, to, true);
+  await expect.poll(async () => (await ui.state()).shots).toBe(0);
+  await ui.stroke(from, to);
+  await expect.poll(async () => (await ui.state()).shots).toBe(1);
 }

@@ -1,5 +1,17 @@
+export const carromModes = [
+  'singles',
+  'doubles',
+  'colors',
+  'classic',
+  'classic-doubles',
+  'count',
+  'points',
+  'hikone',
+  'mixer',
+  'polarity',
+] as const;
 export type Settings = {
-  mode: 'singles' | 'doubles' | 'colors';
+  mode: (typeof carromModes)[number];
   board: 'ordinary' | 'level' | 'random';
   levelId: string | null;
   maxPlayers: number;
@@ -29,6 +41,7 @@ export type Engine = {
 };
 export type Level = { id: string; title: string; playerCounts: number[] };
 export type Member = {
+  rulesRevision?: number;
   id: string;
   name: string;
   ready: boolean;
@@ -77,6 +90,7 @@ export type Repository = {
   name(playerId: string): Promise<string>;
 };
 export type Input = {
+  rulesRevision?: number;
   revision?: number;
   settings?: Partial<Settings>;
   ready?: boolean;

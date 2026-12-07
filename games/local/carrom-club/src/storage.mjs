@@ -1,5 +1,5 @@
-import { LEVELS } from './content.mjs';
-import { createGame, placeStriker, remaining } from './core.mjs';
+import { LEVELS, LAB_MODES } from './content.mjs';
+import { createGame, createDisk, positionField, placeStriker, remaining } from './core.mjs';
 export const SAVE_KEY = 'carrom-club:v1';
 export const freshSave = () => ({
   version: 1,
@@ -18,16 +18,28 @@ export function validMatch(value) {
   )
     return null;
   const level = LEVELS.find((entry) => entry.id === value.levelId);
+  const variant = value.variant ?? (level ? 'practice' : 'legacy');
+  if (
+    level
+      ? variant !== 'practice'
+      : !['classic', 'legacy', ...Object.keys(LAB_MODES)].includes(variant)
+  )
+    return null;
+  const lab = !level && LAB_MODES[variant];
+  const template = createGame(value.levelId, level ? 'legacy' : variant);
+  if (level?.legacyShots && (!value.variant || value.shotLimit === level.legacyShots))
+    template.shotLimit = level.legacyShots;
   if (
     value.playerShots > value.shots ||
     value.fouls > value.playerShots ||
-    (level && (value.playerShots !== value.shots || value.playerShots >= level.shots))
+    ((level || lab) &&
+      (value.playerShots !== value.shots ||
+        (template.shotLimit && value.playerShots >= template.shotLimit)))
   )
     return null;
-  const template = createGame(value.levelId);
   if (
     ![0, 1].includes(value.turn) ||
-    (value.levelId && value.turn !== 0) ||
+    ((level || lab) && value.turn !== 0) ||
     !['board', 'none', 'covered', 'pending-0', 'pending-1'].includes(value.queen) ||
     ![null, 0, 1].includes(value.queenOwner)
   )
@@ -44,6 +56,32 @@ export function validMatch(value) {
     value.debt.some((n) => !Number.isInteger(n) || n < 0 || n > 1e6)
   )
     return null;
+  if (variant === 'orbit') {
+    if (
+      !Number.isFinite(value.fieldTime) ||
+      value.fieldTime < 0 ||
+      value.fieldTime > value.shots * 30
+    )
+      return null;
+    template.fieldTime = value.fieldTime;
+    positionField(template);
+  }
+  if (variant === 'endless') {
+    if (
+      !Number.isInteger(value.endlessScore) ||
+      value.endlessScore < 0 ||
+      value.endlessScore > value.shots * 12 ||
+      !Number.isInteger(value.lives) ||
+      value.lives < 1 ||
+      value.lives > 3
+    )
+      return null;
+    template.endlessScore = value.endlessScore;
+    template.lives = value.lives;
+    const count = Math.min(12, 4 + Math.floor(value.endlessScore / 5));
+    while (template.coins.length < count)
+      template.coins.push(createDisk(`lab-${template.coins.length}`, 'white', 0, 0));
+  }
   if (!Array.isArray(value.coins) || value.coins.length !== template.coins.length) return null;
   for (let i = 0; i < value.coins.length; i++) {
     const c = value.coins[i],
@@ -56,6 +94,10 @@ export function validMatch(value) {
       ![c.x, c.y].every((n) => Number.isFinite(n) && n >= 65 && n <= 935)
     )
       return null;
+    if (lab?.ice) {
+      if (!Number.isInteger(c.ice) || c.ice < 0 || c.ice > base.ice) return null;
+      base.ice = c.ice;
+    }
     Object.assign(base, { x: c.x, px: c.x, y: c.y, py: c.y, pocketed: c.pocketed });
   }
   for (const k of ['turn', 'queen', 'queenOwner', 'shots', 'playerShots', 'fouls', 'debt'])
@@ -67,7 +109,7 @@ export function validMatch(value) {
     (value.queen === 'covered' ? value.queenOwner === null : value.queenOwner !== null) ||
     (value.queen.startsWith('pending') && value.queen !== `pending-${value.turn}`) ||
     ((value.queen === 'none' || value.queen === 'covered') &&
-      (remaining(template, 0) === 0 || (!level && remaining(template, 1) === 0)))
+      (remaining(template, 0) === 0 || (!level && !lab && remaining(template, 1) === 0)))
   )
     return null;
   template.message = '对局已恢复 · 从这一杆继续';

@@ -5,7 +5,7 @@ export const markers = {
   'skybound-odyssey': '#start-game',
   'porcelain-puzzle': 'body[data-screen="home"]',
   'ashfall-front': '#GameCanvas',
-  'carrom-club': '#start',
+  'carrom-club': '#GameCanvas',
   'place-and-clear': '#GameCanvas',
   'cage-rescue': '#start',
   'flick-arena': '#start',
@@ -53,7 +53,6 @@ export const markers = {
 export const homeControls = {
   'skybound-odyssey': '#start-game',
   'porcelain-puzzle': '[data-action="start"]',
-  'carrom-club': '#start',
   'cage-rescue': '#start',
   'flick-arena': ['#start', '#play-level'],
   'wulong-city': '#start-game',
@@ -74,6 +73,7 @@ export const homeControls = {
 
 // Explicit compatibility list: these existing assertions still own their setup flow.
 export const legacyEntryIds = [
+  'carrom-club',
   'ashfall-front',
   'vibeJam-myself-nullrange',
   'castle-cannon',

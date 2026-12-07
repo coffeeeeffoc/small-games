@@ -17,7 +17,7 @@
     "id": "carrom-club",
     "source": "games/local/carrom-club",
     "title": "克朗棋 · Carrom Club",
-    "description": "回拉指尖，听见落袋。在木质棋盘上摆位、瞄准、击球，与阿洛切磋一局，或挑战120关手感练习。",
+    "description": "在木棋桌上回拉出杆。与电脑切磋、和 2–4 名棋友约桌，或挑战 120 关、流动磁极与冰封棋阵。",
     "output": "dist"
   },
   {

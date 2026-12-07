@@ -7,7 +7,7 @@ import { LEVELS, CHAPTER_SIZE } from '../src/content.mjs';
 
 const output = new URL('../outputs/no-fullscreen/', import.meta.url);
 await mkdir(output, { recursive: true });
-const server = spawn(process.execPath, ['server.mjs', '--dist', '--port', '4429'], {
+const server = spawn(process.execPath, ['server.mjs', '--legacy', '--port', '4429'], {
   cwd: new URL('../', import.meta.url),
   stdio: ['ignore', 'pipe', 'inherit'],
 });

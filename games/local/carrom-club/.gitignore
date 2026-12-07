@@ -1,0 +1,11 @@
+/temp/
+/library/
+/local/
+/profiles/
+/build/
+/.prebuilt/
+/cc.d.ts
+/reports/typecheck.json
+/reports/engine.d.ts
+/reports/build-*.log
+/reports/creator-*/

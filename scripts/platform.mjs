@@ -32,6 +32,7 @@ if (mode === 'stop') {
     '016-night-chat.sql',
     '017-night-presence.sql',
     '018-night-direct-messages.sql',
+    '019-carrom-club.sql',
   ])
     await run(
       'docker',

@@ -13,6 +13,7 @@ export const additionalH5Games = [
   'porcelain-puzzle',
   'ashfall-front',
   'carding-car',
+  'carrom-club',
   'merge-front',
   'tetracube',
   'place-and-clear',

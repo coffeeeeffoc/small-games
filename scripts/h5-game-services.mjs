@@ -8,6 +8,7 @@ import { nightVersionMetadata } from './night-build-version.mjs';
 
 export const h5BasicServiceGames = [
   'carding-car',
+  'carrom-club',
   'vibeJam-myself-history-guess',
   'wulong-city',
   'night-overwatch',
@@ -37,6 +38,20 @@ export async function prepareGameServices(
 ) {
   if (!h5BasicServiceGames.includes(game)) throw Error('Unsupported basic service game');
   const config = { game, platform: 'h5', ...competitionService({ env, local }) };
+  if (game === 'carrom-club') {
+    // The game installs its own room client (including the same-origin standalone case).
+    await writeFile(
+      path.join(directory, 'carrom-service.js'),
+      'globalThis.__COMPETITION_CONFIG__ = Object.freeze(' +
+        JSON.stringify({ ...config, enabled: config.competitionEnabled }) +
+        ');\n',
+    );
+    const index = path.join(directory, 'index.html');
+    const page = await readFile(index, 'utf8');
+    const tag = '<script src="./carrom-service.js"></script>';
+    await writeFile(index, page.replace(tag, '').replace('</head>', tag + '</head>'));
+    return config;
+  }
   if (tapAppId && (game !== 'night-overwatch' || !/^tap[A-Za-z0-9_-]{4,96}$/.test(tapAppId)))
     throw Error('Invalid TapTap identity application');
   if (tapAppId) Object.assign(config, { appId: tapAppId, identityProvider: 'taptap' });

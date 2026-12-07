@@ -182,10 +182,11 @@ try {
         await expect(page.getByRole('link', { name: '独立打开' })).toHaveCount(0);
       } else if (game.id === 'carrom-club') {
         await expect(page.locator('.standalone-page nav')).toBeHidden();
-        await frame.locator('#pause').click();
-        await expect(frame.locator('#pause-screen')).toBeVisible();
-        await frame.locator('#pause-home').click();
-        await expect(frame.locator('#home')).toBeVisible();
+        const { carromInput } = await import('./game-checks/carrom-club.mjs');
+        const controls = carromInput(frame);
+        await controls.tap('暂停');
+        await controls.tap('回到会所');
+        await expect.poll(async () => (await controls.state()).screen).toBe('home');
         await expect(page.locator('.standalone-page nav')).toBeVisible();
         await expect(page.getByRole('link', { name: '独立打开' })).toHaveCount(0);
       } else if (game.id === 'place-and-clear') {

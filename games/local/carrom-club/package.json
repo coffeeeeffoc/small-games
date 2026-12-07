@@ -1,17 +1,27 @@
 {
   "name": "@coffeeeeffoc/carrom-club",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "克朗棋：回拉指尖，听见落袋。木质棋盘上的人机对局与 120 关手感练习。",
   "scripts": {
-    "dev": "node server.mjs",
-    "build": "node build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs web-mobile",
     "preview": "node server.mjs --dist",
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/creator-browser.mjs",
+    "build:wechat": "node build.mjs wechatgame",
+    "build:taptap": "node ../../../scripts/build-games.mjs --config infra/builds/carrom-club.mjs --target taptap-h5",
+    "typecheck": "node scripts/typecheck.mjs"
   },
   "coffeeeeffoc": {
     "role": "game"
+  },
+  "uuid": "d6750671-e7cc-43c3-bfa6-1500533eb613",
+  "creator": {
+    "version": "3.8.8"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
   }
 }

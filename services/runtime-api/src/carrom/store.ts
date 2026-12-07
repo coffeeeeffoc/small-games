@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import type { openDatabase } from '@coffeeeeffoc/service-kit';
 import { CompetitionError } from '../competition/types.js';
+import { createClubStore } from './community.js';
 import { createCarromRooms } from './rooms.js';
 import type { Engine, Level, Repository, Room } from './types.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
@@ -80,5 +81,8 @@ export function createCarromStore(
       });
     },
   };
-  return createCarromRooms(repository, engine, levels, now);
+  return {
+    ...createCarromRooms(repository, engine, levels, now),
+    club: createClubStore(db, now, control),
+  };
 }

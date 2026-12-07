@@ -191,3 +191,29 @@ test('a timeout clears an unaccepted pending gesture before the player receives 
   assert.equal(shots, 1);
   friends.destroy();
 });
+
+test('every room call advertises current rules, including resume, refresh, retry and actions', async () => {
+  const paths = [],
+    storage = memory(),
+    room = snapshot();
+  const api = async (path) => {
+    paths.push(path);
+    return structuredClone(room);
+  };
+  const first = createFriendsClient(options(api, { storage, rulesRevision: 2 }));
+  await first.create({ mode: 'count' });
+  await first.refresh();
+  await first.ready();
+  await first.shoot({ position: 500, dx: 0, dy: -1, power: 0.5 });
+  await first.retry();
+  first.destroy();
+  const second = createFriendsClient(options(api, { storage, rulesRevision: 2 }));
+  await second.resume();
+  await second.join(code);
+  await second.start();
+  await second.settings({ mode: 'count' });
+  await second.leave();
+  assert(paths.every((p) => p.endsWith('?rules=2') && p.indexOf('?') === p.lastIndexOf('?')));
+  assert(paths.includes(`/carrom/rooms/${code}?rules=2`));
+  second.destroy();
+});

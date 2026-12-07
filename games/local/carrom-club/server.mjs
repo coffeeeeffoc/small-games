@@ -10,9 +10,10 @@ const { values } = parseArgs({
     port: { type: 'string' },
     host: { type: 'string', default: '0.0.0.0' },
     dist: { type: 'boolean', default: false },
+    legacy: { type: 'boolean', default: false },
   },
 });
-const root = fileURLToPath(new URL(values.dist ? './dist/' : './', import.meta.url));
+const root = fileURLToPath(new URL(values.legacy ? './' : './dist/', import.meta.url));
 const port = Number(values.port ?? process.env.PORT ?? 4428);
 if (!Number.isInteger(port) || port < 1 || port > 65535 || !values.host.trim()) {
   throw new Error('Invalid preview host or port');
@@ -43,7 +44,7 @@ const server = http.createServer(async (request, response) => {
       response.writeHead(400).end('Invalid path');
       return;
     }
-    if (!values.dist && pathname === '/competition-client.js') {
+    if (values.legacy && pathname === '/competition-client.js') {
       const body = await multiplayerClientSource();
       response.writeHead(200, { 'Content-Type': types['.js'], 'Cache-Control': 'no-store' });
       response.end(request.method === 'HEAD' ? undefined : body);

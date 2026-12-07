@@ -7,15 +7,15 @@ import { createRequire } from 'node:module';
 import { clearOutput } from '../../carding-car/scripts/clear-output.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-export function wechatConfiguration(release = {}, env = process.env, production = false) {
+export function wechatConfiguration(release = {}, env = process.env, production = false, { bundledResources = false } = {}) {
   const appId = env.WECHAT_APP_ID || release.wechatAppId || 'touristappid';
   assert(appId === 'touristappid' || /^wx[\da-f]{16}$/i.test(appId), 'Use a public WeChat wx AppID');
   if (production) assert(appId !== 'touristappid', 'WeChat release requires WECHAT_APP_ID');
-  const resourceUrl = env.NIGHT_WECHAT_RESOURCE_URL || release.wechatResourceUrl ||
+  const resourceUrl = bundledResources ? '' : env.NIGHT_WECHAT_RESOURCE_URL || release.wechatResourceUrl ||
     (production ? '' : 'http://127.0.0.1:4320/');
   const apiUrl = env.NIGHT_WECHAT_API_URL ?? release.wechatApiUrl ?? '';
   for (const [name, value] of [['resource', resourceUrl], ['API', apiUrl]]) {
-    if (name === 'API' && !value) continue;
+    if ((name === 'API' && !value) || (name === 'resource' && bundledResources)) continue;
     let url;
     try { url = new URL(value); } catch { throw Error(`WeChat ${name} URL is required`); }
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
@@ -26,7 +26,7 @@ export function wechatConfiguration(release = {}, env = process.env, production 
   const adUnitId = env.NIGHT_WECHAT_AD_UNIT_ID ?? release.wechatAdUnitId ?? '';
   assert(typeof adUnitId === 'string' && (!adUnitId || /^adunit-[\da-f]+$/i.test(adUnitId)),
     'Use this WeChat game’s rewarded adunit ID; TapTap IDs are not accepted');
-  return { appId, resourceUrl: resourceUrl.replace(/\/*$/, '/'), apiUrl: apiUrl.replace(/\/+$/, ''),
+  return { appId, resourceUrl: resourceUrl && resourceUrl.replace(/\/*$/, '/'), apiUrl: apiUrl.replace(/\/+$/, ''),
     adUnitId, production };
 }
 

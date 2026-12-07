@@ -42,8 +42,9 @@ export async function verifyNativeOutput(directory, descriptor, expectedSourceHa
   await readFile(path.join(directory, 'game.js'), 'utf8');
   if (project.appid !== descriptor.outputAppId)
     throw new Error(`Native output AppID does not match ${descriptor.variable}.`);
-  if (game.deviceOrientation !== 'landscape')
-    throw new Error('Native game must keep the landscape touch-control layout.');
+  const orientation = descriptor.orientation ?? 'landscape';
+  if (game.deviceOrientation !== orientation)
+    throw new Error('Native game must keep the ' + orientation + ' touch-control layout.');
   if (expectedSourceHash) {
     const info = JSON.parse(await readFile(path.join(directory, 'build-info.json'), 'utf8'));
     if (info.creator !== '3.8.8' || info.sourceHash !== expectedSourceHash)

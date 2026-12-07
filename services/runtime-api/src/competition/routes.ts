@@ -4,6 +4,7 @@ import { readCompetitionCors } from '../config.js';
 import rateLimit from '@fastify/rate-limit';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import { registerClubRoutes } from '../carrom/community.js';
 import { registerCarromRoutes } from '../carrom/routes.js';
 import type { createCarromStore } from '../carrom/store.js';
 import { CompetitionError } from './types.js';
@@ -116,7 +117,10 @@ export async function registerCompetition(
       registerRunRoutes(routes, store, player);
       if (ranked) registerGameRoutes(routes, store, ranked, player);
       if (threeChooseTwo) registerThreeChooseTwoRoutes(routes, threeChooseTwo, player);
-      if (carrom) registerCarromRoutes(routes, carrom, player);
+      if (carrom) {
+        registerCarromRoutes(routes, carrom, player);
+        registerClubRoutes(routes, carrom.club, player);
+      }
       routes.post('/rooms', { bodyLimit: 2048 }, async (request) => {
         const input = z
           .object({

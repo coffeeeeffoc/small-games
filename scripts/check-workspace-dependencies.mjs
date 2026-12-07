@@ -23,6 +23,17 @@ const DEPENDENCY_FIELDS = [
 // rules on the authoritative server, or exercise those rules from repository tests.
 // Runtime game code must still never import service implementations.
 const REPOSITORY_IMPORTS = new Set([
+  'games/local/carrom-club/tests/creator-browser.mjs -> apps/shell-web/scripts/game-checks/carrom-club.mjs',
+  'games/local/carrom-club/scripts/typecheck.mjs -> games/local/carding-car/scripts/toolchain.mjs',
+  'games/local/carrom-club/scripts/build-platform.mjs -> games/local/carding-car/scripts/toolchain.mjs',
+  'games/local/carrom-club/scripts/build-platform.mjs -> games/local/carding-car/scripts/clear-output.mjs',
+  'games/local/carrom-club/scripts/build-platform.mjs -> games/local/carding-car/scripts/native-targets.mjs',
+  'games/local/carrom-club/scripts/build-platform.mjs -> games/local/carding-car/scripts/cocos-branding.mjs',
+  'games/local/carrom-club/scripts/build-platform.mjs -> games/local/night-overwatch/scripts/wechat-build.mjs',
+  'games/local/carrom-club/scripts/build-platform.mjs -> scripts/h5-ad-config.mjs',
+  'games/local/carrom-club/scripts/wechat-host.mjs -> platforms/competition/legacy-polyfills.js',
+  'games/local/carrom-club/scripts/wechat-host.mjs -> platforms/competition/client.js',
+  'games/local/carrom-club/scripts/wechat-host.mjs -> packages/native-game-shell/src/creator-ads.ts',
   'games/local/night-overwatch/scripts/artifact.mjs -> platforms/competition/night-storage/manifest.mjs',
   'games/local/night-overwatch/tests/artifact.test.ts -> platforms/competition/night-storage/manifest.mjs',
   'apps/shell-minigame/scripts/night-native-project.mjs -> platforms/competition/night-storage/manifest.mjs',

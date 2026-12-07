@@ -1,5 +1,6 @@
 import {
   createGame,
+  useLegacyGeometry,
   placeStriker,
   shoot,
   step,
@@ -95,7 +96,7 @@ export default {
   pollMs: 800,
   description,
   initial() {
-    return { game: createGame(), lastShot: null, elapsedMs: 0, reason: null };
+    return { game: useLegacyGeometry(createGame()), lastShot: null, elapsedMs: 0, reason: null };
   },
   advance,
   action,

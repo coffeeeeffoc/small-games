@@ -794,3 +794,26 @@ test('Ashfall H5 uses its own optional configuration and rejects unavailable bac
     /BUILD_SERVICE_UNSUPPORTED/,
   );
 });
+
+test('Carrom native resources stay in the project; explicit release requires a WeChat identity', () => {
+  const plan = (release, appIds, adUnits = {}, ads = [false]) =>
+    gameBuildPlan(
+      parseGameBuildConfig({
+        version: 2,
+        games: ['carrom-club'],
+        targets: [{ platform: 'wechat', type: 'minigame', release, appIds, adUnits }],
+        ads,
+        backend: [false],
+      }),
+    );
+  const [preview] = plan(false, {});
+  assert.equal(preview.delivery, 'minigame-directory');
+  assert.equal(preview.appId, 'touristappid');
+  assert.equal(preview.effectiveAdsEnabled, false);
+  assert.ok(!('resourceUrl' in preview));
+  assert.throws(() => plan(true, {}), /WeChat release requires/);
+  const appIds = { 'carrom-club': 'wx0123456789abcdef' };
+  assert.throws(() => plan(true, appIds, { 'carrom-club': '12345' }, [true]), /adunit/);
+  const [release] = plan(true, appIds, { 'carrom-club': 'adunit-123abc' }, [true]);
+  assert.equal(release.effectiveAdsEnabled, true);
+});

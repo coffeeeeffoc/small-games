@@ -143,7 +143,12 @@ function advancedLesson(number) {
     id: `practice-${String(number).padStart(3, '0')}`,
     title: ['借位入袋', '分线轻击', '转角寻袋', '稳杆收尾'][lesson % 4],
     subtitle: `${CHAPTERS[chapter].title} · 第 ${lesson + 1} 练`,
-    shots: count * 3 + (queen ? 5 : 3) + blockers,
+    // Later chapters give progressively less margin for misses and queen returns.
+    shots:
+      chapter >= 6
+        ? count + (queen ? 2 : 1) + Math.max(1, 10 - chapter)
+        : count * 3 + (queen ? 5 : 3) + blockers,
+    ...(chapter >= 6 ? { legacyShots: count * 3 + (queen ? 5 : 3) + blockers } : {}),
     par: count + (queen ? 2 : 1),
     ...(queen ? { queen: true } : {}),
     coins,
@@ -196,3 +201,113 @@ export function validateLevels(levels = LEVELS) {
   }
   return true;
 }
+
+// Practice layouts use the same coordinates and shot replay as local matches.
+export const LAB_MODES = {
+  magnet: {
+    title: '双极引力',
+    tip: '运动中的棋子靠近 S 会被吸引，靠近 N 会被推开。六杆进三子。',
+    shots: 6,
+    coins: [
+      [310, 285],
+      [710, 350],
+      [480, 480],
+    ],
+    obstacles: [
+      { kind: 'magnet', x: 350, y: 410, r: 150, pole: 'N' },
+      { kind: 'magnet', x: 680, y: 455, r: 145, pole: 'S' },
+    ],
+  },
+  orbit: {
+    title: '巡航磁极',
+    tip: '磁极会沿亮环公转；N 推、S 吸，只改变滑行中的棋子。八杆清三子。',
+    shots: 8,
+    coins: [
+      [305, 285],
+      [712, 330],
+      [490, 460],
+    ],
+    obstacles: [
+      {
+        kind: 'magnet',
+        pole: 'N',
+        x: 392,
+        y: 401,
+        r: 150,
+        orbit: { cx: 340, cy: 401, r: 52, speed: 0.9, phase: 0 },
+      },
+      {
+        kind: 'magnet',
+        pole: 'S',
+        x: 605,
+        y: 460,
+        r: 160,
+        orbit: { cx: 665, cy: 460, r: 60, speed: -0.72, phase: Math.PI },
+      },
+    ],
+  },
+  glacier: {
+    title: '破冰港',
+    tip: '带冰纹的棋子要被有效撞击两次才解冻。八杆清台。',
+    shots: 8,
+    coins: [
+      [330, 305],
+      [690, 350],
+      [470, 455],
+    ],
+    ice: [2, 2, 0],
+  },
+  rebound: {
+    title: '弹射回廊',
+    tip: '圆柱与弹库保留更多速度，可用折线绕过障碍。七杆清三子。',
+    shots: 7,
+    coins: [
+      [325, 310],
+      [690, 330],
+      [515, 515],
+    ],
+    wall: 0.98,
+    obstacles: [
+      { kind: 'bumper', x: 360, y: 485, r: 42 },
+      { kind: 'bumper', x: 650, y: 460, r: 36 },
+    ],
+  },
+  marsh: {
+    title: '流沙慢场',
+    tip: '沙区强烈减速，右侧软库会吸收弹力。七杆内清台。',
+    shots: 7,
+    coins: [
+      [280, 320],
+      [695, 350],
+      [480, 470],
+    ],
+    softRail: 'right',
+    obstacles: [
+      { kind: 'sand', x: 330, y: 465, r: 110 },
+      { kind: 'sand', x: 685, y: 525, r: 100 },
+    ],
+  },
+  longboard: {
+    title: '卡拉奇远台',
+    tip: '扩台后棋子与袋口相对更小，低阻长滑；八杆清四子。',
+    shots: 8,
+    coins: [
+      [240, 220],
+      [780, 260],
+      [330, 400],
+      [655, 490],
+    ],
+    scale: 0.72,
+    drag: 310,
+  },
+  endless: {
+    title: '无尽续台',
+    tip: '每进一子得一分并补子，每五分增加一子。空杆或犯规失去一颗心。',
+    coins: [
+      [260, 260],
+      [735, 305],
+      [390, 395],
+      [650, 525],
+    ],
+  },
+};

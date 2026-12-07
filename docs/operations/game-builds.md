@@ -84,7 +84,7 @@ export default {
 };
 ```
 
-`games` 显式选择游戏，目标的 `games` 必须是根名单的非空子集。可选名单以 `scripts/build-games.mjs` 及 `scripts/h5-ad-config.mjs` 的校验为准。TapTap H5 支持多款游戏，`wechat` / `minigame` 当前支持夜航守望。每种 `platform` / `type` 组合只登记一次。TapTap H5 的应用归属由 H5 上传后台关联，`tapServices` 按游戏保存公开配置，独立于统一后端及广告开关。
+`games` 显式选择游戏，目标的 `games` 必须是根名单的非空子集。可选名单以 `scripts/build-games.mjs` 及 `scripts/h5-ad-config.mjs` 的校验为准。TapTap H5 支持多款游戏，`wechat` / `minigame` 支持夜航守望与克朗棋。每种 `platform` / `type` 组合只登记一次。TapTap H5 的应用归属由 H5 上传后台关联，`tapServices` 按游戏保存公开配置，独立于统一后端及广告开关。
 
 TapTap H5 的广告配置按 `targets[].adUnits[gameId]` 传入，由 `prepareH5Ads()` 生成运行配置。微信目标使用该游戏的微信 `adunit-…`，启用广告时必须填写。游戏通过公共奖励端口使用广告。新增目标沿现有构建描述和校验扩展。Cocos 原生注入范围见[广告指南](taptap-rewarded-ads.md#平台扩展与实际支持2026-10-22-核对)。
 
@@ -102,7 +102,7 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 
 版本 2 可用 `outputRoot` 指定仓库外的产物目录，支持绝对路径或相对于工作树根的路径。当前根配置使用 `../small-games-artifacts/outputs`，批次位于 `<outputRoot>/game-builds/<batch>/`。显式配置时，新的 H5 渠道包也只保留一份在批次目录。省略时默认使用 `outputs/`，H5 另在游戏内 `dist/h5-packages/<batch>/` 保留副本。批次子目录须是普通目录。
 
-批次根的 `builds.json` 汇总各目标的交付文件。TapTap H5 在 `taptap-h5/` 下输出 ZIP 和 JSON，ZIP 入口为 `dist/index.html`。微信在 `wechat-minigame/` 下每个变体输出主包和同级 `-remote` 目录。历史批次单独保留。
+批次根的 `builds.json` 汇总各目标的交付文件。TapTap H5 在 `taptap-h5/` 下输出 ZIP 和 JSON，ZIP 入口为 `dist/index.html`。微信在 `wechat-minigame/` 下输出每个变体的小游戏工程。夜航另附同级 `-remote` 目录；克朗棋的棋面与音频随工程内的 `resources` 分包分发。历史批次单独保留。
 
 微信目标可用 `latestDirs[gameId]` 配置开发者工具固定导入的主包目录，支持绝对路径和相对于工作树根的路径。批次成功输出后，脚本用该游戏最后一个变体的主包替换固定目录，保留已有 `project.private.config.json`，并输出 `GAME_BUILD_WECHAT_LATEST`。远程资源与发布清单仍从批次目录获取。
 
@@ -131,3 +131,7 @@ H5 配套 JSON 清单的 `release` 与包内 `game-service-config.js` 同时保�
 版本配置随源码提交。工作区内并发分配使用独占锁与原子替换；多个分支或多台机器打包前应先同步这份配置并分配互不冲突的编号。本地锁不提供跨机器全局编号。编号分配不等于发布，后管登记和渠道上传仍是独立动作。
 
 后端定向发布必须显式传入版本，例如 `pnpm deploy:backend --services=runtime --version=1.0.0 --prepare`。预备包和镜像标签记录版本、源码和规则；实际成功部署后才追加上线回执。后管的运行状态、兼容开关与快速回退语义见[配置中心说明](../admin-console/control-center.md#夜航公告补偿与游戏版本)。
+
+## 克朗棋双端构建
+
+`pnpm build:games --config infra/builds/carrom-club.mjs` 使用同一 Creator 3.8.8 场景构建 TapTap H5 ZIP 和可直接导入微信开发者工具的小游戏工程。模板默认离线、关闭广告、微信游客预览。启用联网时指定该游戏可访问的 competition API；启用奖励广告时分别填写两个渠道属于本应用的广告位。微信发布模式还需有效的微信 AppID。棋盘和音频使用本地分包，无需配置远程素材 URL。

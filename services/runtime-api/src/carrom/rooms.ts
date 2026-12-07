@@ -1,9 +1,11 @@
+import { carromModes } from './types.js';
 import { publicCarromRoom } from './view.js';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { CompetitionError } from '../competition/types.js';
 import type { Engine, Input, Level, Repository, Room, Settings } from './types.js';
 import { assertGameScope, playerIdOf, type PlayerAuth } from '../competition/auth.js';
 
+const classicProtocol = (mode: Settings['mode']) => ['singles', 'doubles', 'colors'].includes(mode);
 const offlineMs = 15_000;
 const hostGraceMs = 45_000;
 const turnMs = 45_000;
@@ -21,13 +23,15 @@ export function createCarromRooms(
   function settings(input: Partial<Settings> = {}): Settings {
     const mode = input.mode ?? 'colors';
     const board = input.board ?? 'ordinary';
-    if (
-      !['singles', 'doubles', 'colors'].includes(mode) ||
-      !['ordinary', 'level', 'random'].includes(board)
-    )
+    if (!carromModes.includes(mode) || !['ordinary', 'level', 'random'].includes(board))
       reject('INVALID_MODE', 422);
-    if (mode !== 'colors' && board !== 'ordinary') reject('CLASSIC_BOARD_ONLY', 422);
-    const maxPlayers = mode === 'singles' ? 2 : mode === 'doubles' ? 4 : (input.maxPlayers ?? 4);
+    if (!['colors', 'polarity'].includes(mode) && board !== 'ordinary')
+      reject('CLASSIC_BOARD_ONLY', 422);
+    const maxPlayers = ['singles', 'classic', 'hikone'].includes(mode)
+      ? 2
+      : ['doubles', 'classic-doubles'].includes(mode)
+        ? 4
+        : (input.maxPlayers ?? 4);
     if (![2, 3, 4].includes(maxPlayers)) reject('INVALID_INPUT', 422);
     let levelId = board === 'ordinary' ? null : (input.levelId ?? null);
     if (board === 'random') levelId = levels[randomInt(levels.length)]!.id;
@@ -81,9 +85,11 @@ export function createCarromRooms(
       settle(room);
     }
   }
-  async function create(auth: PlayerAuth, options: Partial<Settings> = {}) {
+  async function create(auth: PlayerAuth, options: Partial<Settings> = {}, rulesRevision = 1) {
     assertGameScope(auth, 'carrom-club');
     const playerId = playerIdOf(auth);
+    const selected = settings(options);
+    if (!classicProtocol(selected.mode) && rulesRevision < 2) reject('RULE_VERSION_CHANGED');
     const room: Room = {
       code: randomBytes(6).toString('hex').toUpperCase(),
       game: 'carrom-club',
@@ -93,13 +99,14 @@ export function createCarromRooms(
       players: [
         {
           id: playerId,
+          rulesRevision,
           name: await repository.name(playerId),
           ready: false,
           seq: 0,
           lastSeen: now(),
         },
       ],
-      settings: settings(options),
+      settings: selected,
       revision: 1,
       readyRevision: 1,
       round: 0,
@@ -122,10 +129,19 @@ export function createCarromRooms(
       code,
       (room) => {
         if (room.game !== 'carrom-club') reject('WRONG_GAME');
-        if (room.version !== engine.multiplayerVersion) reject('RULE_VERSION_CHANGED');
         let member = room.players.find((p) => p.id === playerId);
         if (!member && operation === 'leave') return { left: true };
         if (!member && operation !== 'join') reject('NOT_A_MEMBER', 403);
+        const rulesRevision = input.rulesRevision ?? 1;
+        // Check before replaying an already accepted shot or returning a finished board.
+        // Legacy-named modes can still use new pocket geometry when all seats support it.
+        const modernBoard = room.state?.pocketRadius != null && !room.state.legacyGeometry;
+        if (
+          operation !== 'leave' &&
+          (room.version !== engine.multiplayerVersion ||
+            (rulesRevision < 2 && (!classicProtocol(room.settings.mode) || modernBoard)))
+        )
+          reject('RULE_VERSION_CHANGED');
         if (operation === 'get' && room.status === 'finished') return view(room, playerId);
         if (
           operation === 'shoot' &&
@@ -149,7 +165,14 @@ export function createCarromRooms(
         if (!member && operation === 'join') {
           if (room.status !== 'waiting') reject('MATCH_STARTED');
           if (room.players.length >= room.settings.maxPlayers) reject('ROOM_FULL');
-          member = { id: playerId, name: name!, ready: false, seq: 0, lastSeen: now() };
+          member = {
+            id: playerId,
+            name: name!,
+            ready: false,
+            seq: 0,
+            lastSeen: now(),
+            rulesRevision: input.rulesRevision ?? 1,
+          };
           room.players.push(member);
           room.players.forEach((p) => {
             p.ready = false;
@@ -159,6 +182,10 @@ export function createCarromRooms(
           room.readyRevision = room.revision;
         }
         if (!member) reject('NOT_A_MEMBER', 403);
+        // A player may resume from a different build while waiting. Choose the next
+        // board using the build that is actually present at each seat.
+        if (room.status === 'waiting' && operation !== 'leave')
+          member.rulesRevision = rulesRevision;
         member.lastSeen = now();
         if (operation === 'get' || operation === 'join') return view(room, playerId);
         if (operation === 'leave') {
@@ -187,6 +214,8 @@ export function createCarromRooms(
         if (operation === 'settings') {
           if (room.status !== 'waiting') reject('MATCH_STARTED');
           const next = settings(input.settings);
+          if (!classicProtocol(next.mode) && room.players.some((p) => (p.rulesRevision ?? 1) < 2))
+            reject('RULE_VERSION_CHANGED');
           if (room.players.length > next.maxPlayers) reject('TOO_MANY_PLAYERS');
           if (next.mode !== room.settings.mode) resetSeries(room);
           room.settings = next;
@@ -208,8 +237,8 @@ export function createCarromRooms(
           const count = room.players.length;
           if (
             count < 2 ||
-            (room.settings.mode === 'doubles' && count !== 4) ||
-            (room.settings.mode === 'singles' && count !== 2)
+            (['doubles', 'classic-doubles'].includes(room.settings.mode) && count !== 4) ||
+            (['singles', 'classic', 'hikone'].includes(room.settings.mode) && count !== 2)
           )
             reject('PLAYER_COUNT');
           if (room.players.some((p) => !p.ready || now() - p.lastSeen >= offlineMs))
@@ -222,6 +251,9 @@ export function createCarromRooms(
           room.round++;
           room.state = engine.createMultiplayerMatch({
             ...room.settings,
+            legacyGeometry:
+              classicProtocol(room.settings.mode) &&
+              room.players.some((p) => (p.rulesRevision ?? 1) < 2),
             players: room.players.map(({ id, name }) => ({ id, name })),
             round: room.round,
             seed: randomInt(0x7fffffff),

@@ -661,7 +661,11 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
-  games/local/carrom-club: {}
+  games/local/carrom-club:
+    devDependencies:
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
 
   games/local/chase-thief: {}
 

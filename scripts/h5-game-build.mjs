@@ -31,6 +31,7 @@ if (
   });
 } else if (
   [
+    'carrom-club',
     'porcelain-puzzle',
     'wulong-city',
     'letters-words2',

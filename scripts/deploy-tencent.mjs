@@ -402,6 +402,7 @@ async function main() {
     '016-night-chat.sql',
     '017-night-presence.sql',
     '018-night-direct-messages.sql',
+    '019-carrom-club.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));
   await writeFile(

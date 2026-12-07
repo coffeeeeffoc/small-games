@@ -101,6 +101,7 @@ jobs:
       CASTLE_CANNON_PREBUILT_DIR: ${{ github.workspace }}/games/local/game-castle-cannon/.prebuilt
       ASHFALL_FRONT_PREBUILT_DIR: ${{ github.workspace }}/games/local/ashfall-front/.prebuilt
       NULLRANGE_PREBUILT_DIR: ${{ github.workspace }}/games/local/vibeJam-myself-nullrange/.prebuilt
+      CARROM_CLUB_PREBUILT_DIR: ${{ github.workspace }}/games/local/carrom-club/.prebuilt
       TURBO_SCM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
       TURBO_SCM_HEAD: ${{ github.sha }}
       CI_VALIDATION_PLAN: ${{ needs.plan.outputs.plan }}
@@ -201,6 +202,11 @@ jobs:
         with:
           name: vibeJam-myself-nullrange-${{ github.sha }}
           path: games/local/vibeJam-myself-nullrange/.prebuilt
+      - uses: actions/download-artifact@v8
+        if: needs.plan.outputs.cocos == 'true'
+        with:
+          name: carrom-club-${{ github.sha }}
+          path: games/local/carrom-club/.prebuilt
 
       - name: Check all game registrations
         run: pnpm check:games

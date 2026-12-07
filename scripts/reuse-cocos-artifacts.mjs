@@ -16,6 +16,7 @@ export const games = [
   'game-castle-cannon',
   'ashfall-front',
   'vibeJam-myself-nullrange',
+  'carrom-club',
 ];
 const creator = '3.8.8';
 const platform = 'web-mobile';

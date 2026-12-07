@@ -20,6 +20,7 @@ export const h5Orientations = Object.freeze({
   'cops-robbers-realtime': 'preserve',
   'xiangqi-five': 'portrait',
   'carding-car': 'landscape',
+  'carrom-club': 'portrait',
   'vibeJam-myself-history-guess': 'portrait',
   'wulong-city': 'landscape',
   'night-overwatch': 'landscape',

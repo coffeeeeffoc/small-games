@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { chromium, expect } from '@playwright/test';
 import { chooseShot } from '../src/core.mjs';
 import {
@@ -27,17 +27,11 @@ const output = new URL('../docs/design/multiplayer-2026-10-11/validation/', impo
 await mkdir(output, { recursive: true });
 const cwd = new URL('../', import.meta.url),
   env = { ...process.env, COMPETITION_PUBLIC_API_URL: api };
-const sourceMode = process.env.CARROM_FRIENDS_SOURCE === '1';
-if (
-  !sourceMode &&
-  spawnSync(process.execPath, ['build.mjs'], { cwd, env, stdio: 'inherit' }).status !== 0
-)
-  throw new Error('Build failed');
 const port = process.env.CARROM_FRIENDS_PORT || '43010',
   origin = `http://127.0.0.1:${port}/`;
 const server = spawn(
   process.execPath,
-  ['server.mjs', ...(sourceMode ? [] : ['--dist']), '--port', port],
+  ['server.mjs', '--legacy', '--port', port],
   { cwd, env, stdio: ['ignore', 'pipe', 'inherit'] },
 );
 await new Promise((resolve, reject) => {
@@ -668,7 +662,7 @@ try {
       {
         passed,
         browser: browser.version(),
-        artifact: sourceMode ? 'source diagnostic' : 'production dist',
+        artifact: 'legacy Web compatibility fixture',
         environment:
           'Desktop Chromium; emulated 390×844, 320×844, 844×390 touch viewports; real HTTP Runtime API + isolated PostgreSQL competition_test',
         actualPhonesTested: false,

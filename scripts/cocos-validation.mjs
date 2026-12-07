@@ -3,6 +3,7 @@ import { stat, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const prebuiltVariables = {
+  'games/local/carrom-club': 'CARROM_CLUB_PREBUILT_DIR',
   'games/local/carding-car': 'KART_PREBUILT_DIR',
   'games/local/night-overwatch': 'NIGHT_OVERWATCH_PREBUILT_DIR',
   'games/local/merge-front': 'MERGE_FRONT_PREBUILT_DIR',

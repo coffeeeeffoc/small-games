@@ -1,10 +1,20 @@
 {
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
     "build": {
       "cache": false,
-      "env": ["COMPETITION_PUBLIC_API_URL", "COMPETITION_RELEASE_CONFIG"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/platforms/competition/client.js"]
+      "env": [
+        "COMPETITION_PUBLIC_API_URL",
+        "COMPETITION_RELEASE_CONFIG",
+        "CARROM_CLUB_PREBUILT_DIR",
+        "COCOS_CREATOR"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/platforms/competition/client.js"
+      ]
     }
   }
 }

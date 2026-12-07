@@ -151,9 +151,19 @@ jobs:
           path: .scratch/ci-cocos/vibeJam-myself-nullrange
           run-id: ${{ steps.producer.outputs.run_id }}
           github-token: ${{ github.token }}
+      - name: Download CI carrom-club artifact
+        id: carrom
+        if: steps.producer.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: carrom-club-${{ github.sha }}
+          path: .scratch/ci-cocos/carrom-club
+          run-id: ${{ steps.producer.outputs.run_id }}
+          github-token: ${{ github.token }}
       - name: Verify all downloaded artifacts or rebuild
         id: verify
-        if: steps.kart.outcome == 'success' && steps.night.outcome == 'success' && steps.tianxia.outcome == 'success' && steps.homebound.outcome == 'success' && steps.merge.outcome == 'success' && steps.garden.outcome == 'success' && steps.tower.outcome == 'success' && steps.tetra.outcome == 'success' && steps.three.outcome == 'success' && steps.castle.outcome == 'success' && steps.ashfall.outcome == 'success' && steps.nullrange.outcome == 'success'
+        if: steps.kart.outcome == 'success' && steps.night.outcome == 'success' && steps.tianxia.outcome == 'success' && steps.homebound.outcome == 'success' && steps.merge.outcome == 'success' && steps.garden.outcome == 'success' && steps.tower.outcome == 'success' && steps.tetra.outcome == 'success' && steps.three.outcome == 'success' && steps.castle.outcome == 'success' && steps.ashfall.outcome == 'success' && steps.nullrange.outcome == 'success' && steps.carrom.outcome == 'success'
         continue-on-error: true
         env:
           PRODUCER_RUN_ID: ${{ steps.producer.outputs.run_id }}
@@ -171,6 +181,7 @@ jobs:
           node scripts/reuse-cocos-artifacts.mjs verify game-castle-cannon .scratch/ci-cocos/game-castle-cannon
           node scripts/reuse-cocos-artifacts.mjs verify ashfall-front .scratch/ci-cocos/ashfall-front
           node scripts/reuse-cocos-artifacts.mjs verify vibeJam-myself-nullrange .scratch/ci-cocos/vibeJam-myself-nullrange
+          node scripts/reuse-cocos-artifacts.mjs verify carrom-club .scratch/ci-cocos/carrom-club
       - uses: actions/upload-artifact@v7
         if: steps.verify.outcome == 'success'
         with:
@@ -243,6 +254,12 @@ jobs:
           name: vibeJam-myself-nullrange-${{ github.sha }}
           path: .scratch/ci-cocos/vibeJam-myself-nullrange
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: steps.verify.outcome == 'success'
+        with:
+          name: carrom-club-${{ github.sha }}
+          path: .scratch/ci-cocos/carrom-club
+          if-no-files-found: error
   creator:
     needs: reuse
     if: always() && !cancelled() && (needs.reuse.result == 'skipped' || (needs.reuse.result == 'success' && needs.reuse.outputs.available != 'true'))
@@ -263,6 +280,7 @@ jobs:
             game-castle-cannon,
             ashfall-front,
             vibeJam-myself-nullrange,
+            carrom-club,
           ]
     runs-on: windows-latest
     env:
@@ -327,6 +345,7 @@ jobs:
           CASTLE_CANNON_PREBUILT_DIR: ${{ steps.artifact.outputs.cache-hit == 'true' && format('{0}/games/local/game-castle-cannon', github.workspace) || '' }}
           ASHFALL_FRONT_PREBUILT_DIR: ${{ steps.artifact.outputs.cache-hit == 'true' && format('{0}/games/local/ashfall-front', github.workspace) || '' }}
           NULLRANGE_PREBUILT_DIR: ${{ steps.artifact.outputs.cache-hit == 'true' && format('{0}/games/local/vibeJam-myself-nullrange', github.workspace) || '' }}
+          CARROM_CLUB_PREBUILT_DIR: ${{ steps.artifact.outputs.cache-hit == 'true' && format('{0}/games/local/carrom-club', github.workspace) || '' }}
       - run: pnpm --dir games/local/${{ matrix.game }} run test
       - run: pnpm --dir games/local/${{ matrix.game }} run build
         if: steps.artifact.outputs.cache-hit != 'true'

@@ -29,6 +29,7 @@ export function createFriendsClient({
   client,
   loadClient,
   storage,
+  rulesRevision = 1,
   onRoom = () => {},
   onError = () => {},
   setTimer = setTimeout,
@@ -75,6 +76,7 @@ export function createFriendsClient({
     return room;
   };
   const errors = {
+    RULE_VERSION_CHANGED: '此桌使用新版玩法，请更新游戏后再加入。',
     ROOM_CHANGED: '房间设置或准备状态已更新，请同步后重试。',
     MATCH_STARTED: '本局已开始，请下一局加入。',
     HOST_ONLY: '此操作由房主进行。',
@@ -87,11 +89,13 @@ export function createFriendsClient({
     SHOT_MOVING: '请等待棋子停稳。',
     MATCH_NOT_FINISHED: '本局尚未结束。',
   };
+  const revisionQuery = rulesRevision >= 2 ? '?rules=2' : '';
   const request = async (path, body) => {
     try {
+      const url = path.startsWith('/carrom/rooms') ? path + revisionQuery : path;
       return await (
         await api()
-      ).request(path, body === undefined ? undefined : { body: JSON.stringify(body) });
+      ).request(url, body === undefined ? undefined : { body: JSON.stringify(body) });
     } catch (error) {
       if (errors[error.code]) error.message = errors[error.code];
       throw error;
