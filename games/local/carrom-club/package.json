@@ -3,7 +3,7 @@
   "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "克朗棋：回拉指尖，听见落袋。木质棋盘上的人机对局与 自由练习与 120 关限杆挑战。",
+  "description": "克朗棋：在木质棋盘上自由练习、与电脑对局，或挑战 120 个限杆棋局。",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs web-mobile",
