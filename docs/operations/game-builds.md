@@ -134,4 +134,4 @@ H5 配套 JSON 清单的 `release` 与包内 `game-service-config.js` 同时保�
 
 ## 克朗棋双端构建
 
-`pnpm build:games --config infra/builds/carrom-club.mjs` 使用同一 Creator 3.8.8 场景构建 TapTap H5 ZIP 和可直接导入微信开发者工具的小游戏工程。模板默认离线、关闭广告、微信游客预览。启用联网时指定该游戏可访问的 competition API；启用奖励广告时分别填写两个渠道属于本应用的广告位。微信发布模式还需有效的微信 AppID。棋盘和音频使用本地分包，无需配置远程素材 URL。
+`pnpm build:games --config infra/builds/carrom-club.mjs` 使用同一 Creator 3.8.8 场景构建 TapTap H5 ZIP 和微信小游戏工程。模板默认离线、关闭广告。微信模拟器请从「小游戏 → 导入」打开工程，并在提示游客身份受限时选择「使用测试号」。也可在构建前设置 `CARROM_WECHAT_TEST_APP_ID` 直接生成测试号预览包。启用联网时指定该游戏可访问的 competition API；启用奖励广告时分别填写两个渠道属于本应用的广告位。微信发布模式还需有效的微信 AppID。棋盘和音频使用本地分包，无需配置远程素材 URL。

@@ -15,6 +15,7 @@ import { multiplayerClientSource } from '../network-config.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const scene = 'ed412916-1e4e-4872-acd5-a60584ee95b0';
+const gameGuestAppId = 'wx6ac3f5090a6b99c5';
 const repo = path.resolve(root, '../../..');
 const engineModules = [
   'base',
@@ -28,6 +29,14 @@ const engineModules = [
   'audio',
   'profiler',
 ];
+
+export function carromWechatConfiguration(settings, production) {
+  const config = wechatConfiguration(settings, {}, production, { bundledResources: true });
+  // DevTools selects the simulator type from the AppID even for compileType "game".
+  const configured = !['touristappid', gameGuestAppId].includes(config.appId.toLowerCase());
+  if (production) assert(configured, 'WeChat release requires WECHAT_APP_ID');
+  return { ...config, appId: configured ? config.appId : gameGuestAppId, configured };
+}
 
 async function wechatHost(config) {
   const { build } = await import('vite');
@@ -106,15 +115,13 @@ export async function buildPlatform(target = 'web-mobile', options = {}) {
   await access(editor);
   const wx =
     native &&
-    wechatConfiguration(
+    carromWechatConfiguration(
       {
         wechatAppId: env.WECHAT_APP_ID,
         wechatApiUrl: env.COMPETITION_PUBLIC_API_URL || '',
         wechatAdUnitId: env.CARROM_WECHAT_AD_UNIT_ID || '',
       },
-      {},
       Boolean(options.production),
-      { bundledResources: true },
     );
   const stage = path.join(root, 'reports', 'creator-' + target);
   await stageProject(root, stage);
@@ -154,7 +161,7 @@ export async function buildPlatform(target = 'web-mobile', options = {}) {
     const budget = await verifyNativeOutput(out, {
       outputAppId: wx.appId,
       orientation: 'portrait',
-      configured: wx.appId !== 'touristappid',
+      configured: wx.configured,
       variable: 'WECHAT_APP_ID',
     });
     const project = JSON.parse(await readFile(path.join(out, 'project.config.json')));

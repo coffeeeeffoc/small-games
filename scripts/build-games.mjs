@@ -28,7 +28,10 @@ import { competitionService } from './competition-service-config.mjs';
 import { h5BasicServiceGames } from './h5-game-services.mjs';
 import { packageModes } from './h5-taptap-matrix.mjs';
 import { buildTypes } from './h5-build-type.mjs';
-import { buildPlatform as buildCarrom } from '../games/local/carrom-club/scripts/build-platform.mjs';
+import {
+  buildPlatform as buildCarrom,
+  carromWechatConfiguration,
+} from '../games/local/carrom-club/scripts/build-platform.mjs';
 import { reserveNightVersion } from './night-build-version.mjs';
 import { wechatConfiguration } from '../games/local/night-overwatch/scripts/wechat-build.mjs';
 import { buildPlatform as buildWechat } from '../games/local/night-overwatch/platforms/build.mjs';
@@ -296,17 +299,16 @@ function planWechatJob(job, target, settings, config) {
   if (ads) assert(target.adUnits[game], `BUILD_AD_UNIT_REQUIRED: ${game}/wechat/minigame`);
   let wechat;
   try {
-    wechat = wechatConfiguration(
-      {
-        wechatAppId: target.appIds[game],
-        wechatResourceUrl: resourceUrl?.replaceAll('{version}', '0.0.0'),
-        wechatApiUrl: apiUrl,
-        wechatAdUnitId: ads ? target.adUnits[game] : '',
-      },
-      {},
-      release,
-      { bundledResources: game === 'carrom-club' },
-    );
+    const options = {
+      wechatAppId: target.appIds[game],
+      wechatResourceUrl: resourceUrl?.replaceAll('{version}', '0.0.0'),
+      wechatApiUrl: apiUrl,
+      wechatAdUnitId: ads ? target.adUnits[game] : '',
+    };
+    wechat =
+      game === 'carrom-club'
+        ? carromWechatConfiguration(options, release)
+        : wechatConfiguration(options, {}, release);
   } catch (error) {
     assert.fail(`${game}/wechat/minigame: ${error.message}`);
   }

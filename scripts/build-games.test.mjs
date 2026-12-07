@@ -808,11 +808,17 @@ test('Carrom native resources stay in the project; explicit release requires a W
     );
   const [preview] = plan(false, {});
   assert.equal(preview.delivery, 'minigame-directory');
-  assert.equal(preview.appId, 'touristappid');
+  const gameGuestAppId = 'wx6ac3f5090a6b99c5';
+  assert.equal(preview.appId, gameGuestAppId);
   assert.equal(preview.effectiveAdsEnabled, false);
   assert.ok(!('resourceUrl' in preview));
   assert.throws(() => plan(true, {}), /WeChat release requires/);
+  for (const appId of ['touristappid', gameGuestAppId]) {
+    assert.equal(plan(false, { 'carrom-club': appId })[0].appId, gameGuestAppId);
+    assert.throws(() => plan(true, { 'carrom-club': appId }), /WeChat release requires/);
+  }
   const appIds = { 'carrom-club': 'wx0123456789abcdef' };
+  assert.equal(plan(false, appIds)[0].appId, appIds['carrom-club']);
   assert.throws(() => plan(true, appIds, { 'carrom-club': '12345' }, [true]), /adunit/);
   const [release] = plan(true, appIds, { 'carrom-club': 'adunit-123abc' }, [true]);
   assert.equal(release.effectiveAdsEnabled, true);

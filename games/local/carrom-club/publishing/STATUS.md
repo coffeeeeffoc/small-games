@@ -17,3 +17,5 @@
 | 游戏内视频 | 已提供 | [经典单打](gameplay/videos/经典单打-浏览器触屏.mp4)，780×1624 H.264，24.00 秒。连续真实输入、开球和人机轮转，静音，无额外字幕或设备界面 |
 
 2026-12-06 已解码核验 PNG/JPG、比例及体积，复看视频分镜与实际操作画面，使用 FFprobe 检查视频轨道，并用 FFmpeg 完整解码两份 MP4。规格依据[仓库上架规范](../../../../docs/game-publishing.md)。旧版浏览器验收图留在原设计目录，未作为本版实机素材。
+
+2026-12-08，微信开发者工具 2.02.2608080 使用当前账号的小游戏测试号运行离线预览批次 `20261207T160559166Z-6c1fba`。重新编译后显示[棋社会所首页](../docs/design/creator-validation/wechat-simulator-home.jpg)，点「开始经典单打」进入[等候玩家出杆的棋桌](../docs/design/creator-validation/wechat-simulator-classic.jpg)。以上为开发者工具模拟器截图，手机扫码预览仍待实测。

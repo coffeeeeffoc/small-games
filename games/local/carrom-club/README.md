@@ -40,7 +40,11 @@ pnpm --filter @coffeeeeffoc/carrom-club test:browser
 node scripts/build-games.mjs --config infra/builds/carrom-club.mjs
 ```
 
-统一构建产出 TapTap H5 ZIP、微信小游戏工程与批次清单。默认配置使用离线和无广告变体，微信以游客 AppID 预览。设置本游戏自己的公开 `CARROM_API_URL` 可构建联网变体；`CARROM_WECHAT_APP_ID`、`CARROM_WECHAT_AD_UNIT_ID` 和 `CARROM_TAPTAP_AD_UNIT_ID` 分别指定本应用的渠道值。微信需要在后台登记该 API 合法域名。引擎与资源随本地包分发。
+统一构建产出 TapTap H5 ZIP、微信小游戏工程与批次清单。默认离线、关闭广告。请在微信开发者工具的项目列表选「小游戏 → 导入」，选择仓库下的 `games/local/carrom-club/build/wechatgame`。未配置账号时，工程会填写小游戏游客标识。若导入页提示「游客 AppID 无法使用此功能」，点 AppID 右侧的「使用测试号」，再点「创建」和「编译」，模拟器就会显示「克朗棋会所」。旧包使用普通小程序游客标识 `touristappid`，请重新构建后导入固定目录。
+
+经常在同一账号下调试时，可在运行上述统一构建前设置 `CARROM_WECHAT_TEST_APP_ID` 为自己的小游戏测试号 AppID，构建器会生成带该测试号的预览包。
+
+手机扫码预览请配置本游戏的 `CARROM_WECHAT_APP_ID` 后重新构建，再点开发者工具的「预览」。设置本游戏自己的公开 `CARROM_API_URL` 可构建联网变体；`CARROM_WECHAT_AD_UNIT_ID` 和 `CARROM_TAPTAP_AD_UNIT_ID` 分别指定本应用的渠道广告位。微信需要在后台登记该 API 合法域名。引擎与资源随本地包分发。
 
 `assets/scenes/Table.scene` 与 `assets/scripts/CarromTable.ts` 为实际场景入口。`src/` 下纯规则供 Creator 和 Runtime 共用。旧 Canvas 界面只供 `server.mjs --legacy` 运行历史兼容用例。正常 dev、preview、Shell 和渠道制品运行 Creator。默认本地端口 4428，Shell 路由 `#/games/carrom-club`。
 
