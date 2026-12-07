@@ -184,8 +184,7 @@ try {
         await expect(page.locator('.standalone-page nav')).toBeHidden();
         const { carromInput } = await import('./game-checks/carrom-club.mjs');
         const controls = carromInput(frame);
-        await controls.tap('暂停');
-        await controls.tap('回到会所');
+        await controls.tap('返回主页');
         await expect.poll(async () => (await controls.state()).screen).toBe('home');
         await expect(page.locator('.standalone-page nav')).toBeVisible();
         await expect(page.getByRole('link', { name: '独立打开' })).toHaveCount(0);

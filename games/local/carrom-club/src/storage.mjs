@@ -1,4 +1,4 @@
-import { LEVELS, LAB_MODES } from './content.mjs';
+import { endlessRules, LEVELS, LAB_MODES } from './content.mjs';
 import { createGame, createDisk, positionField, placeStriker, remaining } from './core.mjs';
 export const SAVE_KEY = 'carrom-club:v1';
 export const freshSave = () => ({
@@ -27,6 +27,10 @@ export function validMatch(value) {
     return null;
   const lab = !level && LAB_MODES[variant];
   const template = createGame(value.levelId, level ? 'legacy' : variant);
+  if (level && value.lessonEdition !== 2) {
+    template.obstacles = [];
+    template.lessonEdition = 1;
+  }
   if (level?.legacyShots && (!value.variant || value.shotLimit === level.legacyShots))
     template.shotLimit = level.legacyShots;
   if (
@@ -67,18 +71,40 @@ export function validMatch(value) {
     positionField(template);
   }
   if (variant === 'endless') {
-    if (
-      !Number.isInteger(value.endlessScore) ||
-      value.endlessScore < 0 ||
-      value.endlessScore > value.shots * 12 ||
-      !Number.isInteger(value.lives) ||
-      value.lives < 1 ||
-      value.lives > 3
-    )
-      return null;
+    const legacy = value.endlessRules === undefined;
+    if (!Number.isSafeInteger(value.endlessScore) || value.endlessScore < 0) return null;
+    if (legacy) {
+      if (
+        value.endlessScore > value.shots * 12 ||
+        !Number.isInteger(value.lives) ||
+        value.lives < 1 ||
+        value.lives > 3
+      )
+        return null;
+    } else {
+      try {
+        template.endlessRules = endlessRules(value.endlessRules);
+      } catch {
+        return null;
+      }
+      if (
+        !Number.isSafeInteger(value.combo) ||
+        value.combo < 0 ||
+        value.combo > value.shots ||
+        !Number.isInteger(value.misses) ||
+        value.misses < 0 ||
+        value.misses >= template.endlessRules.missLimit ||
+        (value.combo && value.misses)
+      )
+        return null;
+      template.misses = value.misses;
+      template.combo = value.combo;
+    }
     template.endlessScore = value.endlessScore;
-    template.lives = value.lives;
-    const count = Math.min(12, 4 + Math.floor(value.endlessScore / 5));
+    const count = legacy
+      ? Math.min(12, 4 + Math.floor(value.endlessScore / 5))
+      : value.coins?.length;
+    if (!Number.isInteger(count) || count < 4 || count > 12) return null;
     while (template.coins.length < count)
       template.coins.push(createDisk(`lab-${template.coins.length}`, 'white', 0, 0));
   }

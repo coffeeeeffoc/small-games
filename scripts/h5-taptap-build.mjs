@@ -537,7 +537,12 @@ export async function buildH5Packages(
                   tapAppId: service ? tapIdentityAppIds[game] || '' : '',
                 })
               : { apiUrl: '' };
-        if (settings) await prepareBuildType(dist, settings.buildType);
+        if (settings)
+          await prepareBuildType(
+            dist,
+            settings.buildType,
+            settings.endlessRules ? { endlessRules: settings.endlessRules } : {},
+          );
         const release =
           game === 'night-overwatch'
             ? await stampNightBuild(dist, 'taptap-h5', version)
@@ -564,7 +569,11 @@ export async function buildH5Packages(
           game,
           ...(release ? { release } : {}),
           ...(settings
-            ? { buildType: settings.buildType, devMode: settings.buildType === 'development' }
+            ? {
+                buildType: settings.buildType,
+                devMode: settings.buildType === 'development',
+                ...(settings.endlessRules ? { endlessRules: settings.endlessRules } : {}),
+              }
             : {}),
           platform: 'taptap-h5',
           packageType: 'h5',

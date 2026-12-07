@@ -2,7 +2,7 @@
 
 本文件维护当前批量入口的配置与产物边界。通用产品要求见[游戏开发规范](../game-development.md)，广告接口与多渠道接线见[广告指南](taptap-rewarded-ads.md)，上架资料在各游戏 `publishing/` 中按[统一规范](../game-publishing.md)维护。可扩展多平台不表示当前命令已经支持所有目标。
 
-`pnpm build:games` 按根目录 `game-build.local.mjs` 串行构建。根配置目前启用夜航守望的 TapTap H5 正式包和微信原生联网测试包。`targets[].games` 可给各平台选择不同的游戏，省略时沿用根 `games`。构建器按平台、包类型和游戏校验支持范围。带注释的模板见 `infra/builds/games.example.mjs`。
+`pnpm build:games` 按根目录 `game-build.local.mjs` 串行构建。根配置默认构建克朗棋的 H5 和微信离线开发包。设置环境变量 `SMALL_GAMES_BUILD_PROFILE=night-overwatch` 可使用原有夜航守望配置。`targets[].games` 可给各平台选择不同的游戏，省略时沿用根 `games`。构建器按平台、包类型和游戏校验支持范围。带注释的模板见 `infra/builds/games.example.mjs`。
 
 五款游戏的广告＋统一基础服务使用 `infra/builds/five-taptap-h5.mjs`，通过 `pnpm build:games --config infra/builds/five-taptap-h5.mjs` 构建。AppID、广告位和注意事项见 [TapTap 广告指南](taptap-rewarded-ads.md)。
 
@@ -134,4 +134,4 @@ H5 配套 JSON 清单的 `release` 与包内 `game-service-config.js` 同时保�
 
 ## 克朗棋双端构建
 
-`pnpm build:games --config infra/builds/carrom-club.mjs` 使用同一 Creator 3.8.8 场景构建 TapTap H5 ZIP 和微信小游戏工程。模板默认离线、关闭广告。微信模拟器请从「小游戏 → 导入」打开工程，并在提示游客身份受限时选择「使用测试号」。也可在构建前设置 `CARROM_WECHAT_TEST_APP_ID` 直接生成测试号预览包。启用联网时指定该游戏可访问的 competition API；启用奖励广告时分别填写两个渠道属于本应用的广告位。微信发布模式还需有效的微信 AppID。棋盘和音频使用本地分包，无需配置远程素材 URL。
+`pnpm build:games --config infra/builds/carrom-club.mjs` 使用同一 Creator 3.8.8 场景构建 TapTap H5 ZIP 和微信小游戏工程。根配置管理平台、包类型、广告位、后端与无尽模式计分。默认离线、关闭广告；开发包在两端均提供调试面板。兼容预设读取同一根配置，并沿用环境变量切换渠道广告与联网。微信模拟器请从「小游戏 → 导入」打开工程，并在提示游客身份受限时选择「使用测试号」。也可在构建前设置 `CARROM_WECHAT_TEST_APP_ID` 直接生成测试号预览包。启用联网时指定该游戏可访问的 competition API；启用奖励广告时分别填写两个渠道属于本应用的广告位。微信发布模式还需有效的微信 AppID。棋盘和音频使用本地分包，无需配置远程素材 URL。

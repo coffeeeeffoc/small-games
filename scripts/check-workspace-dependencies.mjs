@@ -23,6 +23,8 @@ const DEPENDENCY_FIELDS = [
 // rules on the authoritative server, or exercise those rules from repository tests.
 // Runtime game code must still never import service implementations.
 const REPOSITORY_IMPORTS = new Set([
+  'games/local/carrom-club/assets/scripts/CarromTable.ts -> platforms/dev-tools/session.mjs',
+  'games/local/carrom-club/assets/scripts/ClubMenus.ts -> platforms/dev-tools/session.mjs',
   'games/local/carrom-club/tests/creator-browser.mjs -> apps/shell-web/scripts/game-checks/carrom-club.mjs',
   'games/local/carrom-club/scripts/typecheck.mjs -> games/local/carding-car/scripts/toolchain.mjs',
   'games/local/carrom-club/scripts/build-platform.mjs -> games/local/carding-car/scripts/toolchain.mjs',

@@ -23,6 +23,7 @@ export async function sourceHash() {
     'network-config.mjs',
     'favicon.svg',
     'dev-mode.js',
+    '../../../platforms/dev-tools/session.mjs',
     '../../../platforms/competition/client.js',
     '../../../platforms/competition/legacy-polyfills.js',
     '../../../scripts/h5-ad-config.mjs',

@@ -13,7 +13,7 @@ import {
   pocketsFor,
   useLegacyGeometry,
 } from '../src/core.mjs';
-import { LAB_MODES } from '../src/content.mjs';
+import { LAB_MODES, endlessRules, pointsPerCoin } from '../src/content.mjs';
 import {
   createMultiplayerMatch,
   chooseFriendsShot,
@@ -146,20 +146,72 @@ test('all limited-stroke lab layouts can be completed using real collisions', ()
     assert.equal(g.winner, 0, id);
   }
 });
-test('endless refills at rest, increases pressure every five pots, and ends after three misses', () => {
-  const g = createGame(null, 'endless');
-  for (let i = 0; i < 5; i++) {
-    const c = g.coins[0];
-    c.pocketed = true;
-    g.shotPots = [c.id];
+test('endless scores each disk at the scoring stroke tier, restores its streak and refills every disk', () => {
+  const rules = endlessRules();
+  assert.deepEqual(
+    [1, 2, 3, 5, 6, 10, 11, 15, 16, 100].map((k) => pointsPerCoin(rules, k)),
+    [1, 1, 2, 2, 3, 3, 4, 4, 5, 21],
+  );
+  let g = createGame(null, 'endless');
+  function stroke(n, foul = false) {
+    g.shots++;
+    g.playerShots++;
+    g.shotFoul = foul;
+    g.shotPots = g.coins.slice(0, n).map((c) => {
+      c.pocketed = true;
+      return c.id;
+    });
     resolveShot(g);
+    assert(
+      g.coins.every(
+        (c, i) =>
+          !c.pocketed && g.coins.slice(0, i).every((o) => Math.hypot(o.x - c.x, o.y - c.y) >= 36),
+      ),
+    );
   }
-  assert.equal(g.endlessScore, 5);
-  assert.equal(g.coins.filter((c) => !c.pocketed).length, 5);
-  g.shotPots = [];
-  for (let i = 0; i < 3; i++) resolveShot(g);
+  stroke(2);
+  stroke(1);
+  stroke(4, true);
+  assert.equal(g.combo, 3);
+  assert.equal(g.endlessScore, 11);
+  g = validMatch(g);
+  assert.equal(g.combo, 3);
+  assert.equal(g.endlessScore, 11);
+  stroke(0);
+  assert.equal(g.combo, 0);
+  stroke(2);
+  assert.equal(g.endlessScore, 13);
+  assert.equal(g.misses, 0);
+  stroke(0);
+  assert.equal(g.phase, 'ready');
+  stroke(0);
   assert.equal(g.phase, 'over');
-  assert.equal(g.lives, 0);
+});
+test('endless respects custom thresholds, rejects malformed rules and migrates an expanded old table', () => {
+  const custom = {
+    ...endlessRules(),
+    missLimit: 4,
+    tiers: [{ through: 1, points: 4 }],
+    extraEvery: 2,
+    extraPoints: 3,
+  };
+  const g = createGame(null, 'endless', custom);
+  assert.deepEqual(validMatch(g).endlessRules, custom);
+  assert.equal(pointsPerCoin(custom, 4), 10);
+  assert.throws(() => createGame(null, 'endless', { ...custom, extraEvery: 0 }));
+  for (let i = 0; i < 3; i++) resolveShot(g);
+  assert.equal(g.phase, 'ready');
+  resolveShot(g);
+  assert.equal(g.phase, 'over');
+  const old = createGame(null, 'endless');
+  delete old.endlessRules;
+  Object.assign(old, { shots: 5, playerShots: 5, endlessScore: 5, lives: 1 });
+  old.coins.push({ ...old.coins[0], id: 'lab-4', x: 500 });
+  const restored = validMatch(old);
+  assert.equal(restored.coins.length, 5);
+  assert.equal(restored.endlessScore, 5);
+  assert.equal(restored.combo, 0);
+  assert(validMatch(restored));
 });
 
 test('earlier in-progress lessons keep their former stroke budget on resume', () => {

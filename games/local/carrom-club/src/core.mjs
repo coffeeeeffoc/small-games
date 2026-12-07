@@ -1,4 +1,4 @@
-import { LEVELS, LAB_MODES } from './content.mjs';
+import { LEVELS, LAB_MODES, endlessRules, pointsPerCoin } from './content.mjs';
 
 export const SIZE = 1000;
 export const STEP = 1 / 240;
@@ -63,7 +63,7 @@ const disk = (id, kind, x, y) => ({
   pocketed: false,
 });
 
-export function createGame(levelId = null, variant = 'legacy') {
+export function createGame(levelId = null, variant = 'legacy', rules = undefined) {
   const level = levelId ? LEVELS.find((l) => l.id === levelId) : null;
   if (levelId && !level) throw new Error('Unknown level');
   if (!['legacy', 'classic', ...Object.keys(LAB_MODES)].includes(variant))
@@ -106,10 +106,13 @@ export function createGame(levelId = null, variant = 'legacy') {
     version: 1,
     variant: level ? 'practice' : variant,
     pocketRadius: POCKET_RADIUS * (lab?.scale ?? 1),
-    obstacles: lab?.obstacles?.map((item) => ({ ...item })) ?? [],
+    obstacles: (level?.obstacles ?? lab?.obstacles)?.map((item) => ({ ...item })) ?? [],
     ...(variant === 'orbit' ? { fieldTime: 0 } : {}),
-    ...(level ? { shotLimit: level.shots } : {}),
-    ...(lab ? { shotLimit: lab.shots ?? null, endlessScore: 0, lives: 3 } : {}),
+    ...(level ? { shotLimit: level.shots, lessonEdition: 2 } : {}),
+    ...(lab ? { shotLimit: lab.shots ?? null } : {}),
+    ...(variant === 'endless'
+      ? { endlessRules: endlessRules(rules), endlessScore: 0, combo: 0, misses: 0 }
+      : {}),
     levelId,
     coins,
     striker: disk('striker', 'striker', 500, 790),
@@ -494,39 +497,45 @@ export function resolveShot(game) {
 
 function resolveLabShot(game) {
   const pots = game.coins.filter((coin) => game.shotPots.includes(coin.id));
-  if (game.shotFoul) {
-    game.fouls++;
-    for (const coin of pots) returnCoin(game, coin);
-  }
   if (game.variant === 'endless') {
-    if (!pots.length || game.shotFoul) game.lives--;
-    else game.endlessScore += pots.length;
-    // Recycling settled pieces keeps a long run bounded in memory.
-    const count = Math.min(12, 4 + Math.floor(game.endlessScore / 5));
-    while (game.coins.length < count) {
-      const coin = disk(`lab-${game.coins.length}`, 'white', 0, 0);
-      coin.pocketed = true;
-      game.coins.push(coin);
-    }
-    for (const coin of game.coins) {
-      if (!coin.pocketed) continue;
-      const n = Number(coin.id.slice(4)) + game.endlessScore * 17;
-      for (let attempt = 0; attempt < 128; attempt++) {
-        const x = 170 + ((n * 167 + attempt * 93) % 660);
-        const y = 180 + ((n * 263 + attempt * 131) % 485);
-        if (
-          game.coins.every((other) => other.pocketed || Math.hypot(other.x - x, other.y - y) >= 40)
-        ) {
-          Object.assign(coin, disk(coin.id, 'white', x, y));
-          break;
+    if (game.shotFoul) game.fouls++;
+    // Only object disks count. Every pocketed disk returns, even on a scratch.
+    if (pots.length) {
+      game.combo++;
+      game.misses = 0;
+      const gained = pots.length * pointsPerCoin(game.endlessRules, game.combo);
+      game.endlessScore += gained;
+      game.message = `进 ${pots.length} 子，+${gained} 分`;
+      for (const coin of pots) {
+        // The shuffled starting slot and coprime stride visit every safe slot once.
+        const start = Math.floor(Math.random() * 120);
+        for (let i = 0; i < 120; i++) {
+          const slot = (start + i * 37) % 120;
+          const x = 170 + (slot % 12) * 60,
+            y = 175 + Math.floor(slot / 12) * 60;
+          if (
+            game.coins.every(
+              (other) => other.pocketed || Math.hypot(other.x - x, other.y - y) >= 40,
+            )
+          ) {
+            Object.assign(coin, disk(coin.id, 'white', x, y));
+            break;
+          }
         }
       }
-      if (coin.pocketed) returnCoin(game, coin);
+    } else {
+      game.combo = 0;
+      game.misses++;
+      game.message = `连续 ${game.misses} 杆未进球`;
     }
-    game.phase = game.lives <= 0 ? 'over' : 'ready';
-    game.winner = game.lives <= 0 ? 1 : null;
-    game.message = `累计 ${game.endlessScore} 分 · 剩余 ${game.lives} 心`;
+    const over = game.misses >= game.endlessRules.missLimit;
+    game.phase = over ? 'over' : 'ready';
+    game.winner = over ? 1 : null;
   } else {
+    if (game.shotFoul) {
+      game.fouls++;
+      for (const coin of pots) returnCoin(game, coin);
+    }
     const left = remaining(game, 0);
     const won = left === 0;
     game.phase = won || game.playerShots >= game.shotLimit ? 'over' : 'ready';
@@ -539,16 +548,15 @@ function resolveLabShot(game) {
   game.events.push({ type: 'settled' });
 }
 
-export function aimPreview(game, dx, dy) {
+export function aimPreview(game, dx, dy, s = game.striker) {
   const length = Math.hypot(dx, dy);
   if (!length) return null;
   const nx = dx / length,
-    ny = dy / length,
-    s = game.striker;
+    ny = dy / length;
   let distance = 1200,
     hit = null;
   for (const c of [...game.coins, ...(game.obstacles ?? []).filter((ob) => ob.kind === 'bumper')]) {
-    if (c.pocketed) continue;
+    if (c === s || c.pocketed) continue;
     const ax = c.x - s.x,
       ay = c.y - s.y,
       projection = ax * nx + ay * ny;
@@ -566,7 +574,7 @@ export function aimPreview(game, dx, dy) {
     [s.y, ny],
   ]) {
     if (Math.abs(dir) < 0.00001) continue;
-    const t = ((dir > 0 ? 906 : 94) - pos) / dir;
+    const t = ((dir > 0 ? 930 - s.r : 70 + s.r) - pos) / dir;
     if (t > 0 && t < distance) {
       distance = t;
       hit = null;

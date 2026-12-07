@@ -823,3 +823,45 @@ test('Carrom native resources stay in the project; explicit release requires a W
   const [release] = plan(true, appIds, { 'carrom-club': 'adunit-123abc' }, [true]);
   assert.equal(release.effectiveAdsEnabled, true);
 });
+
+test('Carrom targets share configured endless scoring and development controls', () => {
+  const rules = { missLimit: 4, tiers: [{ through: 3, points: 2 }], extraEvery: 4, extraPoints: 2 };
+  const config = {
+    version: 2,
+    games: ['carrom-club'],
+    backend: [false],
+    ads: [false],
+    buildType: 'development',
+    gameOverrides: { 'carrom-club': { endlessRules: rules } },
+    targets: [
+      { platform: 'taptap', type: 'h5' },
+      { platform: 'wechat', type: 'minigame', release: false },
+    ],
+  };
+  for (const buildType of ['development', 'test', 'production']) {
+    const jobs = gameBuildPlan(parseGameBuildConfig({ ...config, buildType }));
+    assert.equal(jobs.length, 2);
+    for (const job of jobs) {
+      assert.deepEqual(job.endlessRules, rules);
+      assert.equal(job.devMode, buildType === 'development');
+    }
+  }
+  assert.throws(
+    () =>
+      parseGameBuildConfig({
+        ...config,
+        gameOverrides: {
+          'carrom-club': {
+            endlessRules: {
+              ...rules,
+              tiers: [
+                { through: 3, points: 1 },
+                { through: 3, points: 2 },
+              ],
+            },
+          },
+        },
+      }),
+    /无尽规则/,
+  );
+});

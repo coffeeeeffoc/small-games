@@ -4,7 +4,8 @@ const INTRO_LEVELS = [
     id: 'first-touch',
     title: '轻轻一击',
     subtitle: '感受一杆的分量',
-    shots: 5,
+    shots: 2,
+    legacyShots: 5,
     par: 1,
     coins: [['white', 250, 280]],
     tip: '滑轨移到右侧，瞄向左上袋口，再往后拉。',
@@ -13,7 +14,8 @@ const INTRO_LEVELS = [
     id: 'diagonal',
     title: '斜线入袋',
     subtitle: '让角度替你说话',
-    shots: 6,
+    shots: 3,
+    legacyShots: 6,
     par: 2,
     coins: [
       ['white', 710, 300],
@@ -25,7 +27,8 @@ const INTRO_LEVELS = [
     id: 'two-wings',
     title: '左右开弓',
     subtitle: '换个位置，豁然开朗',
-    shots: 7,
+    shots: 4,
+    legacyShots: 7,
     par: 3,
     coins: [
       ['white', 270, 300],
@@ -38,19 +41,22 @@ const INTRO_LEVELS = [
     id: 'cushion',
     title: '借库一弹',
     subtitle: '沿着木边寻找机会',
-    shots: 9,
+    shots: 4,
+    legacyShots: 9,
     par: 3,
     coins: [
       ['white', 310, 580],
       ['white', 760, 260],
     ],
-    tip: '尝试擦边或借库；直击也能完成练习。',
+    obstacles: [{ kind: 'bumper', x: 520, y: 700, r: 30 }],
+    tip: '侧移击球子绕过中央弹柱，也可以借柱反弹。',
   },
   {
     id: 'queen',
     title: '红后之约',
     subtitle: '进红后，再补一子',
-    shots: 10,
+    shots: 5,
+    legacyShots: 10,
     par: 3,
     queen: true,
     coins: [
@@ -64,7 +70,8 @@ const INTRO_LEVELS = [
     id: 'finish',
     title: '清台时刻',
     subtitle: '把每一杆串成一局',
-    shots: 14,
+    shots: 8,
+    legacyShots: 14,
     par: 5,
     queen: true,
     coins: [
@@ -79,13 +86,12 @@ const INTRO_LEVELS = [
   },
 ];
 
-// The six published lessons stay byte-for-byte compatible with v1 saves. Later
-// chapters compose the same physical rules with different targets and spacing.
+// Keep lesson and disk IDs stable so existing progress and board positions restore.
 export const CHAPTER_SIZE = 12;
 const CHAPTER_PROFILES = [
   ['初识手感', 1, 2, false, 0, '瞄准背向袋口的一侧，轻拉也能落袋。'],
   ['斜线进阶', 2, 3, false, 0, '移到另一侧摆位，让击球线正对袋口。'],
-  ['长台分量', 3, 3, false, 0, '长距离需要更足的力度，先观察首碰虚线。'],
+  ['长台分量', 3, 3, false, 0, '长距离需要更足的力度，先选好入袋角度。'],
   ['沿边寻路', 3, 4, false, 0, '靠边的白子也可以换袋口或借库处理。'],
   ['红后补进', 2, 3, true, 0, '先留下补进的白子，再规划红后的下一杆。'],
   ['让路取巧', 3, 4, false, 1, '黑子只作挡路子，不用清空；换摆位绕开它。'],
@@ -139,20 +145,35 @@ function advancedLesson(number) {
   }
   for (let i = 0; i < blockers; i++)
     coins.push(['black', i ? 565 + lesson * 3 : 430 - lesson * 3, i ? 650 : 510]);
+  const par = count + (queen ? 2 : 1);
+  const previous = count * 3 + (queen ? 5 : 3) + blockers;
+  const obstacle =
+    lesson % 6 === 5
+      ? chapter % 2
+        ? { kind: 'bumper', x: 520, y: 700, r: 30 }
+        : { kind: 'sand', x: 390, y: 715, r: 95 }
+      : null;
   return {
     id: `practice-${String(number).padStart(3, '0')}`,
-    title: ['借位入袋', '分线轻击', '转角寻袋', '稳杆收尾'][lesson % 4],
+    title: obstacle
+      ? obstacle.kind === 'sand'
+        ? '穿越沙带'
+        : '绕柱清台'
+      : ['借位入袋', '分线轻击', '转角寻袋', '稳杆收尾'][lesson % 4],
     subtitle: `${CHAPTERS[chapter].title} · 第 ${lesson + 1} 练`,
     // Later chapters give progressively less margin for misses and queen returns.
     shots:
-      chapter >= 6
-        ? count + (queen ? 2 : 1) + Math.max(1, 10 - chapter)
-        : count * 3 + (queen ? 5 : 3) + blockers,
-    ...(chapter >= 6 ? { legacyShots: count * 3 + (queen ? 5 : 3) + blockers } : {}),
-    par: count + (queen ? 2 : 1),
+      chapter >= 6 ? count + (queen ? 2 : 1) + Math.max(1, 10 - chapter) : par + (obstacle ? 1 : 2),
+    legacyShots: previous,
+    obstacles: obstacle ? [obstacle] : [],
+    par,
     ...(queen ? { queen: true } : {}),
     coins,
-    tip,
+    tip: obstacle
+      ? obstacle.kind === 'sand'
+        ? '沙带会让棋子减速，试试侧面切入。'
+        : '底线前有弹柱，移动击球子绕开或借它反弹。'
+      : tip,
   };
 }
 export const LEVELS = [
@@ -302,7 +323,7 @@ export const LAB_MODES = {
   },
   endless: {
     title: '无尽续台',
-    tip: '每进一子得一分并补子，每五分增加一子。空杆或犯规失去一颗心。',
+    tip: '每进一子随机补回一子，连续有进球的杆数越多，每子分值越高。',
     coins: [
       [260, 260],
       [735, 305],
@@ -311,3 +332,47 @@ export const LAB_MODES = {
     ],
   },
 };
+
+export const defaultEndlessRules = {
+  missLimit: 2,
+  tiers: [
+    { through: 2, points: 1 },
+    { through: 5, points: 2 },
+    { through: 10, points: 3 },
+  ],
+  extraEvery: 5,
+  extraPoints: 1,
+};
+
+export function endlessRules(value = defaultEndlessRules) {
+  const positive = (n) => Number.isSafeInteger(n) && n > 0 && n <= 10000;
+  if (
+    !value ||
+    !positive(value.missLimit) ||
+    !positive(value.extraEvery) ||
+    !positive(value.extraPoints) ||
+    !Array.isArray(value.tiers) ||
+    !value.tiers.length ||
+    !value.tiers.every(
+      (tier, i, tiers) =>
+        tier &&
+        positive(tier.through) &&
+        positive(tier.points) &&
+        (!i || (tier.through > tiers[i - 1].through && tier.points >= tiers[i - 1].points)),
+    )
+  )
+    throw Error('无尽规则的空杆上限、计分阶梯或延伸步长无效');
+  return {
+    missLimit: value.missLimit,
+    tiers: value.tiers.map(({ through, points }) => ({ through, points })),
+    extraEvery: value.extraEvery,
+    extraPoints: value.extraPoints,
+  };
+}
+
+export function pointsPerCoin(rules, combo) {
+  const tier = rules.tiers.find((entry) => combo <= entry.through);
+  if (tier) return tier.points;
+  const last = rules.tiers[rules.tiers.length - 1];
+  return last.points + Math.ceil((combo - last.through) / rules.extraEvery) * rules.extraPoints;
+}

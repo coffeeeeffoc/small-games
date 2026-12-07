@@ -51,3 +51,7 @@ if (window.SmallGamesDev.isEnabled()) {
 新增游戏仍按 `docs/standalone-games.md` 注册。新增游戏或修改入口、开发功能及构建流程时，运行 `pnpm check:dev-mode`、`pnpm test:dev-mode`，并对相应生产构建执行 `pnpm test:dev-mode:browser`；检查实际支持的独立、Shell 内置与 iframe 入口。同步公共副本，接入入口及独立构建，并根据玩法注册有用的附加动作或快照。自定义入口或构建格式应同时扩展 `scripts/sync-game-dev-mode.mjs` 的发现与检查逻辑。
 
 `pnpm check:games` 已包含开发模式一致性检查，扫描实际游戏目录；漏接入口、独立构建或副本不同步会失败。`pnpm test:dev-mode` 检查开关语义、iframe 优先级、禁用存储、跨域父页面及新增游戏漏接。生产构建的手机浏览器检查使用 `pnpm test:dev-mode:browser`，覆盖每款游戏的独立页面及 Shell 入口，验证 URL、存储、默认关闭和显式关闭，以及可拖动面板、触点取消和已有开发功能。
+
+## 跨平台游戏内调试
+
+`platforms/dev-tools/session.mjs` 提供按会话管理的布尔开关、控制台与请求记录，以及 `drawDevPages` 面板。游戏将包类型解析得到的开发开关和自己的权益/限制定义传给 `createDevSession`，在规则入口用 `session.get(id)` 读取开关，通过已有菜单组件绘制页面，场景销毁时调用 `dispose()`。记录保留最近 60 条。请求记录显示方法、路径、状态与耗时，覆盖 H5 fetch 和微信 wx.request。克朗棋在两个渠道均从齿轮进入，正式与普通测试包关闭入口及采集。

@@ -15,7 +15,11 @@
     "typecheck": "node scripts/typecheck.mjs"
   },
   "coffeeeeffoc": {
-    "role": "game"
+    "role": "game",
+    "devMode": {
+      "runtime": "dev-mode.js",
+      "buildSource": "scripts/build-platform.mjs"
+    }
   },
   "uuid": "d6750671-e7cc-43c3-bfa6-1500533eb613",
   "creator": {

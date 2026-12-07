@@ -1,3 +1,5 @@
+import { controlRanges } from '../../src/aim.mjs';
+import { drawDevPages } from '../../../../../platforms/dev-tools/session.mjs';
 import { LEVELS } from '../../src/content.mjs';
 import { GOODS } from '../../src/club-wallet.mjs';
 import { FRIEND_LEVELS } from '../../src/friends-content.mjs';
@@ -8,7 +10,7 @@ export const TABLES = [
   ['classic', '经典单打', '2人 · 先进本色再盖红后，盖后先清本色胜。', 2, 2],
   ['classic-doubles', '经典双打', '4人 · 对坐组队，共用本色棋子与胜负。', 4, 4],
   ['count', '家庭抢子', '2–4人 · 任意普通子一枚一分，清台比总数。', 2, 4],
-  ['points', '积分抢子', '2–4人 · 黑1分、白2分，红后盖住得5分。', 2, 4],
+  ['points', '分值对战', '2–4人 · 黑1分、白2分，红后盖住得5分。', 2, 4],
   ['colors', '彩色个人战', '2–4人 · 每人一种标记，率先清完本色获胜。', 2, 4],
   ['hikone', '彦根收王', '2人 · 先清自己的十二枚，再单独打进王。', 2, 2],
   ['polarity', '冰封争色', '2–4人 · 击球子碰库并进本色，可冻住下家一子。', 2, 4],
@@ -23,7 +25,7 @@ export const TRICKS = [
   ['rebound', '回弹工坊', '借助弹柱和库边，规划第二次碰撞。'],
   ['marsh', '沙洲慢台', '沙区减速，右侧软库吸力，七杆清三子。'],
   ['longboard', '长台远射', '大台、小袋、低阻力，八杆清四子。'],
-  ['endless', '无尽球房', '进袋补子，每五分加子；三次空杆或犯规结束。'],
+  ['endless', '无尽球房', '进袋随机补子，连续进球提高每子得分。'],
 ] as const;
 
 export function drawMenu(c: CarromTable) {
@@ -45,33 +47,37 @@ export function drawMenu(c: CarromTable) {
   const tip = (t: string, y: number) => v.text(t, 24, y, 342, 44, 15, muted, true);
   switch (c.screen) {
     case 'home': {
-      v.plaque();
-      v.text('克朗棋会所', 18, 32, 354, 64, 38, gold);
-      v.text('CARROM   CLUB', 30, 99, 330, 24, 15, gold);
-      const size = Math.min(350, h - 382);
-      v.makeBoard((390 - size) / 2, 128, size, w.equipped['棋桌'] === 'walnut');
-      v.scenery(c.home);
-      v.pieces(c.home, 0, null, w.equipped, []);
-      row(
+      v.text('克朗棋会所', 20, 23, 277, 59, 40, ink, true);
+      v.settingsButton(321, 25, () => c.openSettings());
+      const y = Math.min(155, 82 + (h - 700) * 0.32);
+      v.hero(y);
+      const menuY = y + 252;
+      v.button(
         d.table || d.legacy.match ? '继续棋局' : '开始经典单打',
-        h - 234,
+        19,
+        menuY,
+        352,
+        60,
         () => c.continueGame(),
-        '白棋先行 · 与阿洛下一盘',
         true,
+        '',
+        0,
       );
-      half('选桌对战', 0, h - 157, go('tables'));
-      half('关卡挑战', 1, h - 157, go('levels'));
-      half('全局大厅', 0, h - 103, go('lobby'));
-      half('我的会所', 1, h - 103, go('club'));
-      v.text(
-        c.notice || c.save.warning || '拖动底线摆位，从击球子向后拉，松手出杆',
-        20,
-        h - 51,
-        350,
-        31,
-        14,
-        muted,
+      v.button('无尽模式', 19, menuY + 72, 352, 54, () => c.newSolo(null, 'endless'), false, '', 4);
+      ['选桌对战', '关卡挑战', '全局大厅', '我的会所'].forEach((name, i) =>
+        v.button(
+          name,
+          19 + (i % 2) * 181,
+          menuY + 141 + Math.floor(i / 2) * 70,
+          171,
+          58,
+          go(['tables', 'levels', 'lobby', 'club'][i]),
+          false,
+          '',
+          i,
+        ),
       );
+      if (c.notice || c.save.warning) tip(c.notice || c.save.warning, h - 47);
       break;
     }
     case 'tables':
@@ -158,25 +164,100 @@ export function drawMenu(c: CarromTable) {
       });
       break;
     }
-    case 'pause':
-      v.header('暂停', '可以调整反馈，或回棋桌继续。', () => c.go('play'));
-      row('继续出杆', 154, go('play'), '', true);
-      row('声音  ·  ' + (d.legacy.sound ? '开启' : '关闭'), 214, () => c.setting('sound'));
-      row('触感  ·  ' + (d.legacy.haptics ? '开启' : '关闭'), 272, () => c.setting('haptics'));
-      row('减弱动态  ·  ' + (d.reduced ? '开启' : '关闭'), 330, () => c.setting('reduced'));
-      row('操作与规则', 388, go('help'));
-      row('回到会所', 446, () => c.exitPlay());
+    case 'dev':
+    case 'console':
+    case 'requests':
+      drawDevPages(c.dev, c.screen, c.page, {
+        header: (title: string, hint: string, parent: string) => v.header(title, hint, go(parent)),
+        row,
+        actions: [['引导线长度', go('guideLengths')]],
+        tip,
+        nav,
+        go,
+        line: (text: string, y: number) => v.text(text, 22, y, 346, 50, 14, ink, true),
+        refresh: () => c.render(),
+        setPage: (p: number) => {
+          c.page = p;
+          c.render();
+        },
+      });
       break;
-    case 'help':
-      v.header('棋桌手册', '摆位、瞄准、出杆', () => c.go('pause'));
-      [
-        '① 拖动棋盘下的底线滑轨，避开遮挡。',
-        '② 按住击球子，沿目标的反方向回拉。',
-        '③ 虚线预览首碰，拉得越远力度越大。',
-        '④ 松手发射；拉回起点松手可以取消。',
-        c.ruleText(),
-      ].forEach((s, i) => tip(s, 150 + i * 64));
+    case 'pause': {
+      v.header('全局设置', '', go(c.settingsFrom));
+      row('声音  ·  ' + (d.legacy.sound ? '开启' : '关闭'), 122, () => c.setting('sound'));
+      row('触感  ·  ' + (d.legacy.haptics ? '开启' : '关闭'), 179, () => c.setting('haptics'));
+      row('减弱动态  ·  ' + (d.reduced ? '开启' : '关闭'), 236, () => c.setting('reduced'));
+      const label = '球路提示  ·  ' + (c.guideVisible ? '开启' : '关闭');
+      v.button(
+        label,
+        22,
+        293,
+        346,
+        47,
+        c.guideAvailable ? () => c.toggleGuide() : null,
+        false,
+        '',
+        c.guideEntitled ? 'book' : 'video',
+      );
+      row('击球手感', 350, go('tuning'));
+      row('操作与规则', 407, go('help'));
+      if (c.dev.enabled) row('开发调试', 464, go('dev'));
       break;
+    }
+    case 'tuning':
+    case 'guideLengths': {
+      const guides = c.screen === 'guideLengths';
+      v.header(
+        guides ? '引导线长度' : '击球手感',
+        guides ? '0% 为短线，100% 延伸到下一次接触。' : '100% 跟随原始拖动，向右调高灵敏度。',
+        go(guides ? 'dev' : 'pause'),
+      );
+      (guides ? ['cue', 'object'] : ['power', 'rotation']).forEach((key, i) => {
+        const range = controlRanges[key as keyof typeof controlRanges];
+        v.range(key, range.label, 22, 157 + i * 98, 346, range.min, range.max, c.controls[key]);
+      });
+      break;
+    }
+    case 'help': {
+      const rules = c.rules;
+      v.header('操作与规则', '', go('pause'));
+      tip('拖动底线滑轨摆位。反向拉动击球子，弹簧拉得越长，击球越重。', 113);
+      tip('松手击球。要重新摆位，拖到红色垃圾桶内松手取消。', 171);
+      tip('开启球路提示后，可查看首碰位置和目标子的运动方向。', 229);
+      tip(
+        c.settingsFrom === 'play'
+          ? c.ruleText()
+          : '经典单打先收本色，再收红后并补进一枚本色子，最后清完本色获胜。',
+        300,
+      );
+      tip(
+        '无尽模式每进一子随机补一子。每杆有进球就续连击，连续 ' +
+          rules.missLimit +
+          ' 杆未进球结束。',
+        368,
+      );
+      let from = 1;
+      const tiers = rules.tiers.map((t: any) => {
+        const label = from + '–' + t.through + ' 连击：每子 ' + t.points + ' 分';
+        from = t.through + 1;
+        return label;
+      });
+      v.text(
+        tiers.join('　') +
+          '。此后每 ' +
+          rules.extraEvery +
+          ' 连击，每子再加 ' +
+          rules.extraPoints +
+          ' 分。',
+        24,
+        430,
+        342,
+        94,
+        15,
+        gold,
+      );
+      break;
+    }
     case 'result': {
       v.header('本局结算', c.game.message, () => c.exitPlay());
       v.text(c.resultTitle(), 18, 157, 354, 65, 30, gold);
@@ -185,7 +266,18 @@ export function drawMenu(c: CarromTable) {
         tip('本关星级   ' + ('★'.repeat(c.stars()) || '尚未获得'), 307);
       else tip('累计完成棋局   ' + w.games, 307);
       if (c.canBonus())
-        row('额外 10 棋票', 377, () => c.claimBonus(), '完整观看一次激励视频后领取');
+        v.button(
+          '额外 10 棋票',
+          22,
+          377,
+          346,
+          49,
+          () => c.claimBonus(),
+          false,
+          '',
+          'video',
+          '+10 棋票',
+        );
       row(c.online ? '回到好友桌' : '再来一局', 466, () => c.again(), '', true);
       row('回到会所', 525, () => c.exitPlay());
       break;

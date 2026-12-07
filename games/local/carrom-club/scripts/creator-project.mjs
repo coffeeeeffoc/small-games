@@ -19,6 +19,7 @@ export async function stageProject(root, stage) {
   const modules = path.join(assets, 'scripts', 'rules');
   await mkdir(modules, { recursive: true });
   const sourceRoot = path.join(root, 'src');
+  const devSession = path.resolve(root, '../../../platforms/dev-tools/session.mjs');
   const visited = new Set();
   async function materialize(file, dest) {
     if (visited.has(file)) return;
@@ -29,11 +30,14 @@ export async function stageProject(root, stage) {
     for (const match of text.matchAll(dependencies)) {
       const dependency = path.resolve(path.dirname(file), match[2]);
       assert(
-        dependency.startsWith(sourceRoot + path.sep),
+        dependency === devSession || dependency.startsWith(sourceRoot + path.sep),
         'Unsupported Creator rule dependency: ' + dependency,
       );
       const output = path
-        .join(modules, path.relative(sourceRoot, dependency))
+        .join(
+          modules,
+          dependency === devSession ? 'dev-session.mjs' : path.relative(sourceRoot, dependency),
+        )
         .replace(/\.mjs$/, '.ts');
       await materialize(dependency, output);
       const relative = path

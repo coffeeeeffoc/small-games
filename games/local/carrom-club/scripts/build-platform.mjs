@@ -38,7 +38,7 @@ export function carromWechatConfiguration(settings, production) {
   return { ...config, appId: configured ? config.appId : gameGuestAppId, configured };
 }
 
-async function wechatHost(config) {
+async function wechatHost(config, options) {
   const { build } = await import('vite');
   const ads = {
     platform: 'wechat',
@@ -80,7 +80,16 @@ async function wechatHost(config) {
     chunks.length === 1 && chunks[0].type === 'chunk' && !chunks[0].imports.length,
     'Invalid WeChat bootstrap',
   );
-  return chunks[0].code + '\nCarromWechat.install(' + JSON.stringify({ service, ads }) + ');\n';
+  return (
+    chunks[0].code +
+    '\nCarromWechat.install(' +
+    JSON.stringify({
+      service,
+      ads,
+      build: { type: options.buildType, endlessRules: options.endlessRules },
+    }) +
+    ');\n'
+  );
 }
 
 async function configureClient(directory, env) {
@@ -156,7 +165,7 @@ export async function buildPlatform(target = 'web-mobile', options = {}) {
   const bootstrap = await readFile(entry, 'utf8');
   if (native) {
     await brandCocos(out, path.join(root, 'scripts/startup.png'));
-    await writeFile(path.join(out, 'carrom-host.js'), await wechatHost(wx));
+    await writeFile(path.join(out, 'carrom-host.js'), await wechatHost(wx, options));
     await writeFile(entry, "require('./carrom-host.js');\n" + (await readFile(entry, 'utf8')));
     const budget = await verifyNativeOutput(out, {
       outputAppId: wx.appId,
@@ -177,6 +186,8 @@ export async function buildPlatform(target = 'web-mobile', options = {}) {
           version: '1.1.0',
           ...budget,
           appId: project.appid,
+          buildType: options.buildType,
+          endlessRules: options.endlessRules,
           previewOnly: !options.production,
           serviceEnabled: Boolean(wx.apiUrl),
           adsEnabled: Boolean(wx.adUnitId),

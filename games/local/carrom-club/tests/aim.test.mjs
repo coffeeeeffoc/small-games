@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAimGesture, updateAimGesture, settleAimGesture } from '../src/aim.mjs';
+import {
+  createAimGesture,
+  updateAimGesture,
+  settleAimGesture,
+  readControls,
+  guideSegment,
+} from '../src/aim.mjs';
 import { aimPreview } from '../src/core.mjs';
 
 const degrees = (shot) => (Math.atan2(shot.dx, -shot.dy) * 180) / Math.PI;
@@ -110,4 +116,34 @@ test('resting free aim also rejects release jitter and settles a held change onl
   const accepted = settleAimGesture(g, 230);
   assert(Math.abs(degrees(accepted)) > 2.5);
   assert.equal(settleAimGesture(g, 2000), accepted);
+});
+
+test('control settings scale the launch angle and force even when aimed at a disk', () => {
+  const turn = (power, rotation) => {
+    const { g, point } = gesture();
+    g.tuning = readControls({ power, rotation });
+    updateAimGesture(g, point(0, 38), 10);
+    return updateAimGesture(g, point(38, 0), 20);
+  };
+  assert.ok(Math.abs(degrees(turn(100, 100)) + 90) < 1e-8);
+  assert.ok(Math.abs(degrees(turn(100, 50)) + 45) < 1e-8);
+  assert.ok(turn(160, 100).power > turn(100, 100).power);
+  assert.deepEqual(readControls({ power: -5, rotation: 300, cue: NaN, object: 25 }), {
+    power: 50,
+    rotation: 200,
+    cue: 42,
+    object: 25,
+  });
+});
+test('guide length spans the short line through the next disk or cushion and never overshoots', () => {
+  const { game } = gesture();
+  const s = game.striker,
+    ray = aimPreview(game, 0, -1);
+  assert.equal(ray.hit, game.coins[0]);
+  assert.deepEqual(guideSegment(s, ray, 0, 65), { x: s.x, y: s.y - 65 });
+  assert.equal(guideSegment(s, ray, 100, 65).y, ray.y);
+  const next = aimPreview(game, 0, -1, ray.hit);
+  assert.equal(next.hit, null);
+  assert.ok(next.y < ray.hit.y);
+  assert.deepEqual(guideSegment({ x: 0, y: 0 }, { x: 0, y: 9 }, 0, 65), { x: 0, y: 9 });
 });

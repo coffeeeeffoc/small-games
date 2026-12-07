@@ -31,7 +31,10 @@ export async function devModeTargets(root = ROOT) {
         : 'static-site/index.html';
       targets.push({
         source,
-        runtime: generated ? 'scripts/dev-mode.js' : entry.replace('index.html', 'dev-mode.js'),
+        runtime:
+          pkg.coffeeeeffoc?.devMode?.runtime ??
+          (generated ? 'scripts/dev-mode.js' : entry.replace('index.html', 'dev-mode.js')),
+        buildSource: pkg.coffeeeeffoc?.devMode?.buildSource,
         entry: generated ? null : entry,
         vite,
         build: pkg.scripts?.build,
@@ -72,7 +75,7 @@ export async function syncGameDevMode({ root = ROOT, check = false } = {}) {
           errors.push(`${target.source}: 网页入口未加载 ./dev-mode.js。`);
       }
       if (!target.vite && target.build) {
-        const build = target.build.match(/\bnode\s+(\S+)/)?.[1];
+        const build = target.buildSource ?? target.build.match(/\bnode\s+(\S+)/)?.[1];
         const content =
           build && (await exists(path.join(root, target.source, build)))
             ? await readFile(path.join(root, target.source, build), 'utf8')

@@ -1,3 +1,4 @@
+import { readControls } from '../../src/aim.mjs';
 import { GOODS, newWallet, transact } from '../../src/club-wallet.mjs';
 import { readSave, validMatch } from '../../src/storage.mjs';
 const KEY = 'club-house-v2';
@@ -12,7 +13,15 @@ function fresh() {
   } catch {
     legacy = readSave(null);
   }
-  return { wallet: newWallet(), legacy, table: null, best: 0, reduced: false, roomCache: {} };
+  return {
+    controls: readControls(null),
+    wallet: newWallet(),
+    legacy,
+    table: null,
+    best: 0,
+    reduced: false,
+    roomCache: {},
+  };
 }
 function restore(value: any, fallback: any) {
   if (!value || typeof value !== 'object') return fallback;
@@ -60,6 +69,7 @@ function restore(value: any, fallback: any) {
     ? readSave({ getItem: () => JSON.stringify(value.legacy) })
     : fallback.legacy;
   return {
+    controls: readControls(value.controls),
     wallet,
     legacy,
     table,
@@ -97,6 +107,27 @@ export class ClubSave {
       this.memoryOnly();
     }
     return this;
+  }
+  readHandControls() {
+    try {
+      const key = KEY + '/controls';
+      const raw = host.wx ? host.wx.getStorageSync(key) : host.localStorage.getItem(key);
+      if (raw) return readControls(JSON.parse(raw));
+    } catch {}
+    return readControls(this.data.controls);
+  }
+  async storeHandControl(name: string, value: number) {
+    const next = { ...this.readHandControls(), [name]: value };
+    try {
+      const key = KEY + '/controls',
+        raw = JSON.stringify(next);
+      if (host.wx) host.wx.setStorageSync(key, raw);
+      else host.localStorage.setItem(key, raw);
+    } catch {
+      await this.edit((d) => {
+        d.controls = { ...readControls(d.controls), [name]: value };
+      });
+    }
   }
   private memoryOnly() {
     this.db?.close();

@@ -1,7 +1,7 @@
 /** 仅填写公开的渠道配置。
  * pnpm build:games --dry-run validates; pnpm build:games builds without uploading.
  */
-export default {
+const nightBuild = {
   version: 2,
   // 构建批次放在仓库外，工作树只保留编译所需的临时文件。
   outputRoot: '../small-games-artifacts/outputs',
@@ -112,3 +112,57 @@ export default {
   },
   localBackend: false,
 };
+
+// 修改此处即可切换默认项目，也可用 SMALL_GAMES_BUILD_PROFILE 临时选择。
+const profiles = {
+  'night-overwatch': nightBuild,
+  'carrom-club': {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: ['carrom-club'],
+    buildType: 'development', // development 显示调试入口；test / production 关闭。
+    localBackend: true, // 允许 H5 开发包连接本机。微信联网需可访问的 HTTPS 地址。
+    apiUrls: {
+      test: process.env.CARROM_API_URL || 'http://127.0.0.1:43002/api/competition/v1',
+      ...(process.env.CARROM_PRODUCTION_API_URL
+        ? { production: process.env.CARROM_PRODUCTION_API_URL }
+        : {}),
+    },
+    ads: [false],
+    backend: [false],
+    targets: [
+      {
+        platform: 'taptap',
+        type: 'h5',
+        adUnits: { 'carrom-club': process.env.CARROM_TAPTAP_AD_UNIT_ID || '' },
+      },
+      {
+        platform: 'wechat',
+        type: 'minigame',
+        appIds: {
+          'carrom-club':
+            process.env.CARROM_WECHAT_APP_ID || process.env.CARROM_WECHAT_TEST_APP_ID || '',
+        },
+        adUnits: { 'carrom-club': process.env.CARROM_WECHAT_AD_UNIT_ID || '' },
+      },
+    ],
+    gameOverrides: {
+      'carrom-club': {
+        endlessRules: {
+          missLimit: 2,
+          tiers: [
+            { through: 2, points: 1 },
+            { through: 5, points: 2 },
+            { through: 10, points: 3 },
+          ],
+          extraEvery: 5,
+          extraPoints: 1,
+        },
+      },
+    },
+  },
+};
+export const carromBuild = profiles['carrom-club'];
+const selected = process.env.SMALL_GAMES_BUILD_PROFILE || 'carrom-club';
+if (!Object.hasOwn(profiles, selected)) throw Error('未知打包配置 ' + selected);
+export default profiles[selected];

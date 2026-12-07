@@ -1,3 +1,4 @@
+import { endlessRules } from '../games/local/carrom-club/src/content.mjs';
 import { validateTapServices, tapServicesVariable } from './taptap-services-config.mjs';
 import assert from 'node:assert/strict';
 import {
@@ -81,6 +82,7 @@ export function gameBuildSettings(config, game, target, cliBuildType) {
     );
   return {
     buildType,
+    ...(game === 'carrom-club' ? { endlessRules: endlessRules(override?.endlessRules) } : {}),
     devMode: buildType === 'development',
     apiUrl: urls[buildType === 'production' ? 'production' : 'test'] ?? config.apiUrl ?? '',
   };
@@ -174,13 +176,18 @@ export function parseGameBuildConfig(config) {
     for (const [game, override] of Object.entries(config.gameOverrides ?? {})) {
       assert(supportedGames.includes(game) && record(override), 'BUILD_GAME_OVERRIDE');
       assert(
-        Object.keys(override).every((key) => ['buildType', 'apiUrls'].includes(key)),
+        Object.keys(override).every(
+          (key) =>
+            ['buildType', 'apiUrls'].includes(key) ||
+            (key === 'endlessRules' && game === 'carrom-club'),
+        ),
         'BUILD_GAME_OVERRIDE',
       );
       assert(
         override.buildType === undefined || buildTypes.includes(override.buildType),
         'BUILD_TYPE',
       );
+      if (override.endlessRules !== undefined) endlessRules(override.endlessRules);
       validateApiUrls(override.apiUrls, Boolean(config.localBackend));
     }
   } else {
@@ -314,7 +321,13 @@ function planWechatJob(job, target, settings, config) {
   }
   return {
     ...job,
-    ...(settings.buildType ? { buildType: settings.buildType, devMode: false } : {}),
+    ...(settings.buildType
+      ? {
+          buildType: settings.buildType,
+          devMode: game === 'carrom-club' && settings.devMode,
+          ...(settings.endlessRules ? { endlessRules: settings.endlessRules } : {}),
+        }
+      : {}),
     appId: wechat.appId,
     apiUrl: wechat.apiUrl,
     adUnitId: wechat.adUnitId,
@@ -438,6 +451,8 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
     if (job.game === 'carrom-club') {
       const result = await buildCarrom('wechatgame', {
         production: job.release,
+        buildType: job.buildType,
+        endlessRules: job.endlessRules,
         env: {
           ...compilerEnvironment(env),
           WECHAT_APP_ID: job.appId,

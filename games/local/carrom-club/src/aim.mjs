@@ -5,13 +5,14 @@ const RETURN_RADIUS = 6;
 const SETTLE_MS = 70;
 const QUIET_MS = 100;
 
-export function createAimGesture(id, x, y, pixelsPerUnit, now, game = null) {
+export function createAimGesture(id, x, y, pixelsPerUnit, now, game = null, tuning = null) {
   return {
     id,
     x,
     y,
     pixelsPerUnit,
     game,
+    tuning,
     point: { x, y },
     rawAngle: null,
     angle: null,
@@ -52,29 +53,36 @@ export function updateAimGesture(gesture, point, now, settled = false) {
       Math.sin(rawAngle - gesture.rawAngle),
       Math.cos(rawAngle - gesture.rawAngle),
     );
-    const previousPull = Math.hypot(x - gesture.point.x, y - gesture.point.y);
-    // Slow down only while the displayed ray actually hits a live coin. Keep
-    // incremental rotation in both modes, so acquiring/leaving a target never
-    // snaps the aim back to the finger's absolute angle.
-    const target =
-      gesture.game &&
-      gesture.shot.power > 0.015 &&
-      aimPreview(gesture.game, gesture.shot.dx, gesture.shot.dy)?.hit;
-    // A minimum effective lever length still protects short pulls from jitter.
-    const gain =
-      (target ? 0.22 : 1) *
-      Math.min((((pull + previousPull) / 2) * pixelsPerUnit) / (target ? 70 : 36), 1);
-    gesture.angle += delta * gain;
+    if (gesture.tuning) gesture.angle += (delta * gesture.tuning.rotation) / 100;
+    else {
+      const previousPull = Math.hypot(x - gesture.point.x, y - gesture.point.y);
+      // Slow down only while the displayed ray actually hits a live coin. Keep
+      // incremental rotation in both modes, so acquiring/leaving a target never
+      // snaps the aim back to the finger's absolute angle.
+      const target =
+        gesture.game &&
+        gesture.shot.power > 0.015 &&
+        aimPreview(gesture.game, gesture.shot.dx, gesture.shot.dy)?.hit;
+      // A minimum effective lever length still protects short pulls from jitter.
+      const legacyGain =
+        (target ? 0.22 : 1) *
+        Math.min((((pull + previousPull) / 2) * pixelsPerUnit) / (target ? 70 : 36), 1);
+      gesture.angle += delta * legacyGain;
+    }
   }
   gesture.rawAngle = rawAngle;
   gesture.point = point;
   gesture.acceptedAt = now;
   gesture.pending = null;
+  const power = Math.pow(
+    clamp(((pull - 12) / 195) * ((gesture.tuning?.power ?? 100) / 100), 0, 1),
+    1.35,
+  );
   gesture.shot = {
     dx: Math.cos(gesture.angle),
     dy: Math.sin(gesture.angle),
     pull: Math.min(pull, 207),
-    power: Math.pow(clamp((pull - 12) / 195, 0, 1), 1.35),
+    power: power >= 0.025 ? power : 0,
   };
   return gesture.shot;
 }
@@ -83,4 +91,28 @@ export function settleAimGesture(gesture, now) {
   if (gesture.pending && now - gesture.pending.at >= SETTLE_MS)
     return updateAimGesture(gesture, gesture.pending.point, now, true);
   return gesture.shot;
+}
+
+export const controlRanges = {
+  power: { label: '力度灵敏度', min: 50, max: 200, initial: 100 },
+  rotation: { label: '旋转灵敏度', min: 50, max: 200, initial: 100 },
+  cue: { label: '母球引导线', min: 0, max: 100, initial: 42 },
+  object: { label: '子球引导线', min: 0, max: 100, initial: 50 },
+};
+export function readControls(value) {
+  return Object.fromEntries(
+    Object.entries(controlRanges).map(([key, range]) => [
+      key,
+      Number.isFinite(value?.[key])
+        ? clamp(Math.round(value[key]), range.min, range.max)
+        : range.initial,
+    ]),
+  );
+}
+export function guideSegment(start, end, percent, minimum) {
+  const length = Math.hypot(end.x - start.x, end.y - start.y);
+  const short = Math.min(length, minimum);
+  const ratio =
+    length > 0 ? (short + ((length - short) * clamp(percent, 0, 100)) / 100) / length : 0;
+  return { x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio };
 }
