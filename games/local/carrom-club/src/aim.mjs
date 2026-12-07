@@ -1,4 +1,4 @@
-import { aimPreview, clamp } from './core.mjs';
+import { aimPreview, clamp, pocketsFor } from './core.mjs';
 
 const DEAD_ZONE = 1.75;
 const RETURN_RADIUS = 6;
@@ -115,4 +115,48 @@ export function guideSegment(start, end, percent, minimum) {
   const ratio =
     length > 0 ? (short + ((length - short) * clamp(percent, 0, 100)) / 100) / length : 0;
   return { x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio };
+}
+
+// The solver returns the moving disk's center. Keep that point on its travel
+// axis and draw the last radius separately to show the actual contact patch.
+export function guidePath(game, disk, dx, dy, percent, short) {
+  const collision = aimPreview(game, dx, dy, disk);
+  if (!collision) return null;
+  const length = Math.hypot(dx, dy);
+  dx /= length;
+  dy /= length;
+  let end = collision;
+  let distance = Math.hypot(end.x - disk.x, end.y - disk.y);
+  let pocket = false;
+  for (const [x, y] of pocketsFor(game)) {
+    const ax = x - disk.x,
+      ay = y - disk.y;
+    const along = ax * dx + ay * dy;
+    const across = ax * dy - ay * dx;
+    const radius = game.pocketRadius ?? 32;
+    if (along < 0 || Math.abs(across) >= radius) continue;
+    const entry = Math.max(0, along - Math.sqrt(radius * radius - across * across));
+    if (entry < distance) {
+      distance = entry;
+      end = { x: disk.x + dx * entry, y: disk.y + dy * entry, hit: null };
+      pocket = true;
+    }
+  }
+  let nx = 0,
+    ny = 0;
+  if (end.hit) {
+    const span = Math.hypot(end.hit.x - end.x, end.hit.y - end.y);
+    nx = (end.hit.x - end.x) / span;
+    ny = (end.hit.y - end.y) / span;
+  } else if (!pocket) {
+    if (Math.abs(end.x - (dx > 0 ? 930 - disk.r : 70 + disk.r)) < 0.001) nx = Math.sign(dx);
+    else ny = Math.sign(dy);
+  }
+  return {
+    tip: guideSegment(disk, end, percent, short),
+    contact: percent === 100 ? { x: end.x + nx * disk.r, y: end.y + ny * disk.r } : null,
+    hit: end.hit,
+    nx,
+    ny,
+  };
 }

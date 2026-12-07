@@ -108,7 +108,7 @@ export function createGame(levelId = null, variant = 'legacy', rules = undefined
     pocketRadius: POCKET_RADIUS * (lab?.scale ?? 1),
     obstacles: (level?.obstacles ?? lab?.obstacles)?.map((item) => ({ ...item })) ?? [],
     ...(variant === 'orbit' ? { fieldTime: 0 } : {}),
-    ...(level ? { shotLimit: level.shots, lessonEdition: 2 } : {}),
+    ...(level ? { shotLimit: level.shots, lessonEdition: 3 } : {}),
     ...(lab ? { shotLimit: lab.shots ?? null } : {}),
     ...(variant === 'endless'
       ? { endlessRules: endlessRules(rules), endlessScore: 0, combo: 0, misses: 0 }
@@ -538,11 +538,14 @@ function resolveLabShot(game) {
     }
     const left = remaining(game, 0);
     const won = left === 0;
-    game.phase = won || game.playerShots >= game.shotLimit ? 'over' : 'ready';
+    game.phase =
+      won || (game.shotLimit != null && game.playerShots >= game.shotLimit) ? 'over' : 'ready';
     game.winner = game.phase === 'over' ? (won ? 0 : 1) : null;
     game.message = won
       ? '清台成功！'
-      : `剩 ${left} 子 · 余 ${game.shotLimit - game.playerShots} 杆`;
+      : game.variant === 'training'
+        ? `剩 ${left} 子`
+        : `剩 ${left} 子 · 余 ${game.shotLimit - game.playerShots} 杆`;
   }
   if (game.phase === 'ready') placeStriker(game, 500);
   game.events.push({ type: 'settled' });
@@ -553,7 +556,7 @@ export function aimPreview(game, dx, dy, s = game.striker) {
   if (!length) return null;
   const nx = dx / length,
     ny = dy / length;
-  let distance = 1200,
+  let distance = Infinity,
     hit = null;
   for (const c of [...game.coins, ...(game.obstacles ?? []).filter((ob) => ob.kind === 'bumper')]) {
     if (c === s || c.pocketed) continue;
@@ -564,8 +567,8 @@ export function aimPreview(game, dx, dy, s = game.striker) {
     const radius = s.r + c.r;
     if (projection < 0 || perpendicular > radius * radius) continue;
     const t = projection - Math.sqrt(Math.max(0, radius * radius - perpendicular));
-    if (t >= 0 && t < distance) {
-      distance = t;
+    if (t >= -0.01 && t < distance) {
+      distance = Math.max(0, t);
       hit = c;
     }
   }
@@ -575,8 +578,8 @@ export function aimPreview(game, dx, dy, s = game.striker) {
   ]) {
     if (Math.abs(dir) < 0.00001) continue;
     const t = ((dir > 0 ? 930 - s.r : 70 + s.r) - pos) / dir;
-    if (t > 0 && t < distance) {
-      distance = t;
+    if (t >= -0.01 && t < distance) {
+      distance = Math.max(0, t);
       hit = null;
     }
   }

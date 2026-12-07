@@ -18,6 +18,8 @@ export function carromInput(frame, mobile = false) {
       position = await point(t.x + t.w / 2, t.y + t.h / 2);
     if (mobile) await canvas.tap({ position });
     else await canvas.click({ position });
+    // A page crossfade temporarily removes its input targets.
+    await expect.poll(async () => (await state())?.targets.length).toBeGreaterThan(0);
   }
   async function stroke(from, to, cancel = false) {
     const rect = await canvas.boundingBox();

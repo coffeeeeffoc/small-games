@@ -428,7 +428,7 @@ try {
     const saved = (await state()).game;
     await page.reload();
     await advance(100);
-    await expect(page.locator('#start')).toContainText('继续练习');
+    await expect(page.locator('#start')).toContainText('继续挑战');
     await tap('#start');
     assert.equal((await state()).game.levelId, 'practice-120');
     assert.equal((await state()).game.striker.x, saved.striker.x);
@@ -439,7 +439,7 @@ try {
     }
     await expect(page.locator('#result')).toBeVisible();
     assert.equal((await state()).game.winner, 0);
-    await expect(page.locator('#result-description')).toContainText('120 关练习已完成');
+    await expect(page.locator('#result-description')).toContainText('120 关挑战已完成');
     await expect(page.locator('#next')).toBeHidden();
     assert((await state()).save.stars['practice-120'] > 0);
     await screenshot('actual-final-win-390');

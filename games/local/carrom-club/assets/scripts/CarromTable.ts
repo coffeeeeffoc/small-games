@@ -99,12 +99,25 @@ export class CarromTable extends Component {
   private editBack = '';
   private editAction: ((s: string) => void) | null = null;
   dev: any;
+  guideLengthsFrom = 'pause';
+  showLengths(from: string) {
+    this.guideLengthsFrom = from;
+    this.go('guideLengths');
+  }
   settingsFrom = 'home';
   controls = readControls(null);
   private baseline = 500;
-  guideEnabled = false;
+  private guideEnabled: boolean | null = null;
+  private get freeGuide() {
+    return (
+      (this.variant === 'training' &&
+        (this.screen === 'play' || (this.screen === 'pause' && this.settingsFrom === 'play')) &&
+        !this.online) ||
+      (!host.SmallGamesPublishingConfig?.adsEnabled && !host.SmallGamesRewardAds?.available)
+    );
+  }
   get guideEntitled() {
-    return this.guideUnlocked || this.dev?.get('guide');
+    return this.freeGuide || this.guideUnlocked || this.dev?.get('guide');
   }
   private guideUnlocked = false;
   private devCleanup?: () => void;
@@ -115,17 +128,17 @@ export class CarromTable extends Component {
     return this.game?.endlessRules ?? endlessRules(host.__SMALL_GAMES_BUILD__?.endlessRules);
   }
   get guideAvailable() {
-    return this.guideUnlocked || this.dev?.get('guide') || host.SmallGamesRewardAds?.available;
+    return this.guideEntitled || host.SmallGamesRewardAds?.available;
   }
   get guideVisible() {
-    return this.guideEnabled && (this.guideUnlocked || this.dev?.get('guide'));
+    return !!this.guideEntitled && (this.guideEnabled ?? true);
   }
   openSettings() {
     this.settingsFrom = this.screen;
     this.go('pause');
   }
   toggleGuide() {
-    if (this.guideVisible || this.guideUnlocked || this.dev?.get('guide')) {
+    if (this.guideEntitled) {
       this.guideEnabled = !this.guideVisible;
       this.render();
       return;
@@ -278,6 +291,7 @@ export class CarromTable extends Component {
   }
   go(s: string) {
     if (s !== this.screen) {
+      this.v.prepareTransition(this.save.data.reduced);
       this.screenEpoch++;
       host.SmallGamesRewardAds?.cancel?.();
     }
@@ -301,7 +315,6 @@ export class CarromTable extends Component {
       this.online = false;
     }
     this.fit(true);
-    this.v.enter(this.save.data.reduced);
     if (s === 'lobby' || s === 'contacts') void this.reloadLobby();
     if (host.parent && host.parent !== host)
       host.parent.postMessage(
@@ -369,6 +382,7 @@ export class CarromTable extends Component {
     return this.game?.players ? 0 : starsFor(this.game);
   }
   resultTitle() {
+    if (this.variant === 'training') return '练习清台';
     return this.game.variant === 'endless'
       ? '本轮 ' + this.game.endlessScore + ' 分'
       : this.game.players
@@ -378,6 +392,7 @@ export class CarromTable extends Component {
           : '再试一盘';
   }
   ruleText() {
+    if (this.variant === 'training') return '不限杆数。试试从不同角度将三枚棋子送进袋口。';
     if (this.variant === 'endless')
       return '进袋后随机补子，连续 ' + this.rules.missLimit + ' 杆未进球结束。';
     return !this.game?.players && this.game?.levelId
@@ -457,7 +472,14 @@ export class CarromTable extends Component {
     } else this.newSolo(null, 'classic');
   }
   private checkpoint() {
-    if (this.online || this.freePlay || !this.game || this.game.phase !== 'ready') return;
+    if (
+      this.online ||
+      this.freePlay ||
+      this.variant === 'training' ||
+      !this.game ||
+      this.game.phase !== 'ready'
+    )
+      return;
     const t = {
       state: clone(this.game),
       id: this.matchId,
@@ -556,6 +578,7 @@ export class CarromTable extends Component {
       online = this.online,
       ai = this.ai;
     this.go('result');
+    if (this.variant === 'training') return;
     if (this.freePlay) {
       this.alert('开发试玩 · 不计入成长');
       return;
@@ -604,6 +627,7 @@ export class CarromTable extends Component {
       return g.players
         .map((p: any, i: number) => this.playerLabel(p, i) + ' ' + friendsScore(g, i) + '分')
         .join('   ');
+    if (this.variant === 'training') return '自由练习   ·   已用 ' + g.playerShots + ' 杆';
     if (g.levelId || this.variant !== 'classic')
       return this.variant === 'endless'
         ? g.endlessScore +
@@ -626,6 +650,7 @@ export class CarromTable extends Component {
       g = this.game,
       h = v.h;
     const title =
+      (this.variant === 'training' && '自由练习') ||
       (!g.players && LEVELS.find((l: any) => l.id === g.levelId)?.title) ||
       TRICKS.find((t) => t[0] === this.variant)?.[1] ||
       TABLES.find((t) => t[0] === this.mode)?.[1] ||
@@ -712,8 +737,8 @@ export class CarromTable extends Component {
       this.save.data.wallet.equipped,
       this.effects,
       this.guideVisible,
-      this.dev?.enabled ? this.controls.cue : controlRanges.cue.initial,
-      this.dev?.enabled ? this.controls.object : controlRanges.object.initial,
+      this.controls.cue,
+      this.controls.object,
     );
   }
   private controlled() {
@@ -747,7 +772,8 @@ export class CarromTable extends Component {
     this.v.setRange(key, r.min, r.max, value);
   }
   private down(e: EventTouch) {
-    if (this.hold || this.asleep || !this.uiReady || this.leavingTable) return;
+    if (this.hold || this.asleep || !this.uiReady || this.leavingTable || this.v.transitioning)
+      return;
     const pt = this.v.point(e.getUILocation()),
       target = this.v.hit(pt.x, pt.y),
       id = e.getID();
@@ -876,7 +902,7 @@ export class CarromTable extends Component {
         if (this.game.phase === 'over') this.finish();
         else {
           this.checkpoint();
-          this.render();
+          this.refreshBoard();
         }
       }
       if (this.screen === 'play') {
@@ -913,7 +939,7 @@ export class CarromTable extends Component {
       )
         this.effects.push({ x: hit.x, y: hit.y, life: 0.32 });
       if (!['strike', 'wall', 'pocket', 'collision'].includes(hit.type)) continue;
-      if (pocket && this.save.data.legacy.haptics) {
+      if (hit.type === 'strike' && this.save.data.legacy.haptics) {
         try {
           if (host.wx) host.wx.vibrateShort?.({ type: 'light' });
           else host.navigator?.vibrate?.(12);
@@ -943,7 +969,9 @@ export class CarromTable extends Component {
       width: s.width,
       height: s.height,
       h: this.v.h,
-      targets: this.v.targets.map(({ name, x, y, w, h }) => ({ name, x, y, w, h })),
+      targets: this.v.transitioning
+        ? []
+        : this.v.targets.map(({ name, x, y, w, h }) => ({ name, x, y, w, h })),
       controls: { ...this.controls },
       cancelZone: { ...this.v.cancelZone },
       cancelReady: !!this.hold?.gesture?.cancelReady,
@@ -1080,7 +1108,17 @@ export class CarromTable extends Component {
     }
     if (this.game.phase === 'over') this.finish();
     else if (entering || this.screen === 'room') this.go('play');
-    else if (this.screen === 'play') this.render();
+    else if (this.screen === 'play') this.refreshBoard();
+  }
+  private refreshBoard() {
+    const needsRetry = !!(this.online && this.community.rooms.pending);
+    if (needsRetry !== this.v.targets.some((t) => t.name === '重试上一杆')) {
+      this.render();
+      return;
+    }
+    this.v.scenery(this.game, this.viewSeat());
+    this.paint();
+    this.hud();
   }
   drawSocial() {
     const v = this.v,

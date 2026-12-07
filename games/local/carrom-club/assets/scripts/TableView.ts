@@ -12,18 +12,17 @@ import {
   HorizontalTextAlignment,
   VerticalTextAlignment,
   Layers,
-  Rect,
   tween,
   Tween,
   UIOpacity,
 } from 'cc';
-import { pocketsFor, aimPreview } from '../../src/core.mjs';
-import { guideSegment } from '../../src/aim.mjs';
+import { pocketsFor } from '../../src/core.mjs';
+import { guidePath } from '../../src/aim.mjs';
 import { worldToSeat } from '../../src/friends-core.mjs';
 
-export const ink = '#18354a',
-  muted = '#45625f',
-  gold = '#94501c';
+export const ink = '#18392f',
+  muted = '#486459',
+  gold = '#955b24';
 const color = (hex: string) => new Color().fromHEX(hex);
 export function node(parent: Node, name: string, x = 0, y = 0, w = 1, h = 1) {
   const n = new Node(name);
@@ -86,10 +85,8 @@ export class TableView {
   wide = false;
   scale = 1;
   board = { x: 0, y: 0, size: 0 };
-  private sprite: Sprite | null = null;
-  private art: SpriteFrame | null = null;
-  private decals: SpriteFrame[] = [];
-  private waiting: { sprite: Sprite; index: number }[] = [];
+  private frames = new Map<string, SpriteFrame>();
+  private waiting: { sprite: Sprite; key: string }[] = [];
   private surface: Graphics | null = null;
   private inkLayer: Graphics | null = null;
   private knob: Node | null = null;
@@ -103,34 +100,20 @@ export class TableView {
   knobPosition = 500;
   constructor(private host: Node) {
     this.layer = node(host, 'Club');
-    const load = (key: string, first: number, cols: number, rows: number) =>
-      resources.load(key + '/texture', Texture2D, (err, tex) => {
-        if (err || !this.layer.isValid) return;
-        const w = tex.width / cols,
-          h = tex.height / rows;
-        for (let i = 0; i < cols * rows; i++) {
-          const frame = new SpriteFrame();
-          frame.texture = tex;
-          frame.rect = new Rect((i % cols) * w, Math.floor(i / cols) * h, w, h);
-          this.decals[first + i] = frame;
-        }
-        this.waiting = this.waiting.filter(({ sprite, index }) => {
-          if (!sprite.isValid) return false;
-          if (!this.decals[index]) return true;
-          sprite.spriteFrame = this.decals[index];
+    for (const key of ['board', 'keyart']) {
+      resources.load(key + '/texture', Texture2D, (error, texture) => {
+        if (error || !this.layer.isValid) return;
+        const frame = new SpriteFrame();
+        frame.texture = texture;
+        this.frames.set(key, frame);
+        this.waiting = this.waiting.filter((item) => {
+          if (!item.sprite.isValid) return false;
+          if (item.key !== key) return true;
+          item.sprite.spriteFrame = frame;
           return false;
         });
       });
-    load('stickers', 0, 3, 2);
-    load('keyart', 6, 1, 1);
-    resources.load('board/texture', Texture2D, (e, texture) => {
-      if (!e) {
-        const f = new SpriteFrame();
-        f.texture = texture;
-        this.art = f;
-        if (this.sprite?.isValid) this.sprite.spriteFrame = f;
-      }
-    });
+    }
   }
   resize(w: number, h: number, play = false) {
     Tween.stopAllByTarget(this.layer);
@@ -152,53 +135,56 @@ export class TableView {
     }
     this.targets = [];
     this.knob = null;
-    this.sprite = null;
     this.surface = null;
     this.inkLayer = null;
     this.waiting = [];
     this.rangeNodes.clear();
     this.cancelNode = null;
     this.heldButton = null;
-    const g = node(this.layer, '漫画纸').addComponent(Graphics);
-    rect(g, -1500, -1000, 3400, 3000, '#a4decf');
-    rect(g, 0, 0, this.width, this.h, '#fff5df');
-    g.fillColor = color('#e5d9b9');
-    for (let x = 6; x < this.width; x += 20)
-      for (let y = 6; y < this.h; y += 20) g.circle(x, -y, 0.9);
-    g.fill();
-    g.fillColor = color('#94e4cb');
-    g.moveTo(0, 0);
-    g.lineTo(this.width, 0);
-    g.lineTo(this.width, -115);
-    g.lineTo(0, -131);
-    g.close();
-    g.fill();
-    line(g, 0, 131, this.width, 115, 2, '#64b9a6');
-    for (let x = 10; x < this.width; x += 15)
-      line(g, x, this.h - 5, x + 6, this.h - 12, 2, '#e8d9ae');
+    const g = node(this.layer, '球房背景').addComponent(Graphics);
+    rect(g, -1600, -1200, 3900, 3300, '#102a25');
+    rect(g, 0, 0, this.width, this.h, '#163d34');
+    rect(g, 0, 0, this.width, 122, '#1c473b');
+    line(g, 18, 11, this.width - 18, 11, 1, '#916f46');
+    line(g, 18, this.h - 9, this.width - 18, this.h - 9, 1, '#456354');
   }
-  picture(index: number, x: number, y: number, w: number, h: number, parent = this.layer) {
-    const sp = node(parent, '插画', x + w / 2, y + h / 2, w, h).addComponent(Sprite);
-    sp.sizeMode = Sprite.SizeMode.CUSTOM;
-    if (this.decals[index]) sp.spriteFrame = this.decals[index];
-    else this.waiting.push({ sprite: sp, index });
+  private applyArt(sprite: Sprite, key: string) {
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    const frame = this.frames.get(key);
+    if (frame) sprite.spriteFrame = frame;
+    else this.waiting.push({ sprite, key });
   }
   hero(y: number) {
     const g = node(this.layer, '主视觉画框').addComponent(Graphics);
-    rect(g, 19, y + 4, 352, 239, ink, 12);
+    rect(g, 16, y - 1, 358, 242, '#b89b68', 5);
     rect(g, 17, y, 354, 238, ink, 10);
-    this.picture(6, 20, y + 3, 348, 232);
+    const hero = node(this.layer, '棋桌主视觉', 194, y + 119, 348, 232).addComponent(Sprite);
+    this.applyArt(hero, 'keyart');
   }
-  enter(reduced: boolean) {
-    const fade = this.layer.getComponent(UIOpacity) || this.layer.addComponent(UIOpacity);
-    Tween.stopAllByTarget(fade);
-    fade.opacity = reduced ? 255 : 130;
-    if (!reduced) {
-      tween(fade).to(0.15, { opacity: 255 }, { easing: 'quadOut' }).start();
-      const rest = this.layer.position.clone();
-      this.layer.setPosition(rest.x, rest.y - 7 * this.scale, rest.z);
-      tween(this.layer).to(0.16, { position: rest }, { easing: 'quadOut' }).start();
+  private outgoing: Node | null = null;
+  get transitioning() {
+    return !!this.outgoing?.isValid;
+  }
+  prepareTransition(reduced: boolean) {
+    if (this.outgoing?.isValid) {
+      this.outgoing.removeFromParent();
+      this.outgoing.destroy();
     }
+    this.outgoing = null;
+    if (reduced || !this.layer.children.length) return;
+    const old = this.layer;
+    this.outgoing = old;
+    this.layer = node(this.host, 'Club');
+    old.setSiblingIndex(this.host.children.length - 1);
+    // Only the outgoing page animates. New controls stay at their final hit coordinates.
+    const fade = old.getComponent(UIOpacity) || old.addComponent(UIOpacity);
+    tween(fade)
+      .to(0.34, { opacity: 0 }, { easing: 'sineInOut' })
+      .call(() => {
+        if (this.outgoing === old) this.outgoing = null;
+        if (old.isValid) old.destroy();
+      })
+      .start();
   }
   press(target?: Target, reduced = false) {
     if (this.heldButton?.isValid) this.heldButton.setPosition(0, 0);
@@ -226,7 +212,7 @@ export class TableView {
       w - 6,
       27,
       16,
-      fn ? ink : muted,
+      fn ? '#18382d' : '#566459',
     );
     const size = Math.min(h - 37, 90),
       bx = x + 7,
@@ -239,8 +225,7 @@ export class TableView {
       size,
       size,
     ).addComponent(Sprite);
-    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-    if (this.art) sprite.spriteFrame = this.art;
+    this.applyArt(sprite, 'board');
     const drawing = node(this.layer, '缩图棋位').addComponent(Graphics);
     for (const [px, py] of pocketsFor(null))
       circle(
@@ -265,9 +250,9 @@ export class TableView {
       w - size - 14,
       34,
       14,
-      fn ? gold : muted,
+      fn ? '#90551e' : '#566459',
     );
-    this.text(l.shots + ' 杆', bx + size + 2, by + 31, w - size - 14, 34, 14, ink);
+    this.text(l.shots + ' 杆', bx + size + 2, by + 31, w - size - 14, 34, 14, '#18382d');
     if (fn) this.targets.push({ x, y, w, h, fn, name: index + 1 + '   ' + l.title });
   }
   slider(x: number, y: number, w: number, h: number) {
@@ -313,7 +298,8 @@ export class TableView {
     l.fontSize = size;
     l.isBold = size >= 19;
     l.lineHeight = size + 5;
-    l.color = color(c);
+    const feltColor = c === ink ? '#fff5db' : c === muted ? '#c9dacf' : c === gold ? '#f0c77e' : c;
+    l.color = color(parent === this.layer ? feltColor : c);
     l.overflow = Label.Overflow.SHRINK;
     l.enableWrapText = true;
     l.horizontalAlign = left ? HorizontalTextAlignment.LEFT : HorizontalTextAlignment.CENTER;
@@ -330,7 +316,13 @@ export class TableView {
     icon.setScale(scale, scale, 1);
     const g = icon.addComponent(Graphics);
     const bar = (a: number, b: number, c: number, d: number, t = 3) => line(g, a, b, c, d, t, ink);
-    if (id === 'settings') {
+    if (id.startsWith('settings-')) {
+      ring(g, 0, 0, 10, 2, ink);
+      if (id.endsWith('-on')) {
+        bar(-5, 0, -1, 4);
+        bar(-1, 4, 6, -5);
+      } else bar(-5, 0, 5, 0);
+    } else if (id === 'settings') {
       for (const [py, px] of [
         [-7, 5],
         [0, -4],
@@ -358,13 +350,61 @@ export class TableView {
       g.lineTo(-3, -5);
       g.close();
       g.fill();
-    } else if (id === 'sound') {
+    } else if (id === 'trophy') {
+      bar(-8, -8, 8, -8);
+      bar(-8, -8, -6, 2);
+      bar(-6, 2, 0, 5);
+      bar(0, 5, 6, 2);
+      bar(6, 2, 8, -8);
+      bar(0, 5, 0, 10);
+      bar(-5, 10, 5, 10);
+    } else if (id === 'chat') {
+      rect(g, -11, -9, 22, 15, ink, 4);
+      bar(-6, 4, -6, 10);
+      bar(-6, 10, 0, 5);
+      for (const px of [-5, 0, 5]) circle(g, px, -2, 1.3, '#fff1ca');
+    } else if (id === 'club') {
+      bar(-10, -1, 0, -9);
+      bar(0, -9, 10, -1);
+      bar(-7, -1, -7, 8);
+      bar(7, -1, 7, 8);
+      bar(-7, 8, 7, 8);
+    } else if (id === 'infinity') {
+      ring(g, -5, 0, 6, 2.6, ink);
+      ring(g, 5, 0, 6, 2.6, ink);
+    } else if (id.startsWith('haptics')) {
+      rect(g, -5, -9, 10, 18, ink, 2);
+      if (id.endsWith('-on')) {
+        bar(-9, -5, -10, 4, 2);
+        bar(9, -5, 10, 4, 2);
+      }
+    } else if (id.startsWith('motion')) {
+      circle(g, 4, 0, 6, ink);
+      if (id.endsWith('-off')) {
+        bar(-11, -4, -3, -4, 2);
+        bar(-9, 3, -4, 3, 2);
+      } else bar(-8, -6, -8, 6, 3);
+    } else if (id.startsWith('guide')) {
+      ring(g, -6, 5, 4, 2, ink);
+      if (id.endsWith('-on')) {
+        bar(-2, 1, 9, -8, 2);
+        bar(4, -8, 9, -8, 2);
+      } else {
+        bar(4, -6, 10, 0, 2);
+        bar(4, 0, 10, -6, 2);
+      }
+    } else if (id.startsWith('sound')) {
       rect(g, -10, -4, 5, 8, ink, 1);
       bar(-5, -4, 1, -9);
       bar(1, -9, 1, 9);
       bar(1, 9, -5, 4);
-      bar(6, -5, 9, 0);
-      bar(9, 0, 6, 5);
+      if (id.endsWith('-off')) {
+        bar(5, -3, 11, 3, 2);
+        bar(5, 3, 11, -3, 2);
+      } else {
+        bar(6, -5, 9, 0);
+        bar(9, 0, 6, 5);
+      }
     } else if (id === 'book') {
       rect(g, -11, -8, 22, 17, ink, 3);
       line(g, 0, -6, 0, 7, 2, '#fff4df');
@@ -406,13 +446,13 @@ export class TableView {
     const fill = !fn
       ? '#e3e2d4'
       : accent
-        ? '#ffcb56'
+        ? '#e8b970'
         : title === '无尽模式'
-          ? '#a3e9d7'
+          ? '#c8dcce'
           : '#fff9e9';
-    rect(g, x + 1, y + 4, w, h, ink, 14);
-    rect(g, x, y, w, h, ink, 14);
-    rect(g, x + 2, y + 2, w - 4, h - 4, fill, 12);
+    rect(g, x, y + 3, w, h, '#0e2a23', 9);
+    rect(g, x, y, w, h, accent ? '#f6cf8f' : '#b5b9a8', 9);
+    rect(g, x + 1, y + 1, w - 2, h - 2, fill, 8);
     const i =
       symbol ??
       (/规则/.test(title)
@@ -433,7 +473,12 @@ export class TableView {
     const iconSize = Math.min(detail ? 39 : 32, h - 12);
     if (w >= 108) {
       if (typeof i === 'number')
-        this.picture(i, x + 10, y + (h - iconSize) / 2, iconSize, iconSize, group);
+        this.glyph(
+          group,
+          ['disk', 'trophy', 'chat', 'club', 'infinity', 'settings'][i] || 'disk',
+          x + 25,
+          y + h / 2,
+        );
       else this.glyph(group, i, x + 26, y + h / 2);
     }
     const pad = w >= 108 ? iconSize + 19 : 5,
@@ -443,6 +488,20 @@ export class TableView {
       this.text(detail, x + pad, y + 29, w - pad - 9, h - 31, 14, muted, true, group);
     } else this.text(caption, x + pad, y + 1, w - pad - 6, h - 2, 18, fg, w >= 108, group);
     if (fn) this.targets.push({ name: title, x, y, w, h, fn, group });
+  }
+  toggle(title: string, id: string, y: number, on: boolean, fn: (() => void) | null, name: string) {
+    const group = node(this.layer, name),
+      g = group.addComponent(Graphics);
+    rect(g, 22, y, 346, 48, '#f3efdc', 8);
+    this.glyph(group, id === 'video' ? id : id + (on ? '-on' : '-off'), 48, y + 24);
+    this.text(title, 74, y, 201, 48, 18, ink, true, group);
+    rect(g, 305, y + 12, 46, 24, on ? '#287458' : '#687770', 12);
+    circle(g, on ? 339 : 317, y + 24, 9, '#fff8e5');
+    if (on) {
+      line(g, 335, y + 24, 338, y + 27, 1.7, ink);
+      line(g, 338, y + 27, 343, y + 21, 1.7, ink);
+    } else line(g, 313, y + 24, 321, y + 24, 1.7, ink);
+    if (fn) this.targets.push({ name, x: 22, y, w: 346, h: 48, fn, group });
   }
   range(
     key: string,
@@ -458,13 +517,13 @@ export class TableView {
     rect(g, x, y + 3, w, 74, ink, 14);
     rect(g, x, y, w, 74, ink, 14);
     rect(g, x + 2, y + 2, w - 4, 70, '#fff9e9', 12);
-    this.text(title, x + 15, y + 5, w - 100, 28, 18, ink, true);
-    const label = this.text('', x + w - 76, y + 5, 64, 28, 17, muted);
+    this.text(title, x + 15, y + 5, w - 100, 28, 18, '#18382d', true);
+    const label = this.text('', x + w - 76, y + 5, 64, 28, 17, '#506154');
     line(g, x + 18, y + 50, x + w - 18, y + 50, 6, '#79bdaa');
     const knob = node(this.layer, title + '旋钮'),
       dot = knob.addComponent(Graphics);
     circle(dot, 0, 0, 11, ink);
-    circle(dot, 0, -1, 8, '#ffcb56');
+    circle(dot, 0, -1, 8, '#e8b970');
     this.rangeNodes.set(key, { x: x + 18, y: y + 50, w: w - 36, label, knob });
     this.setRange(key, min, max, value);
     this.targets.push({
@@ -506,10 +565,8 @@ export class TableView {
     this.board = { x, y, size };
     const n = node(this.layer, '枫木棋盘', x + size / 2, y + size / 2, size, size);
     const sprite = n.addComponent(Sprite);
-    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-    if (this.art) sprite.spriteFrame = this.art;
+    this.applyArt(sprite, 'board');
     sprite.color = color(dark ? '#cc9875' : '#ffffff');
-    this.sprite = sprite;
     const overlay = node(this.layer, '棋面', x, y);
     overlay.setScale(size / 1000, size / 1000, 1);
     this.surface = node(overlay, '袋口与机关').addComponent(Graphics);
@@ -672,33 +729,40 @@ export class TableView {
         lastY = y;
       }
       circle(g, lastX, lastY, 5, ink);
-      const ray = aimPreview(game, aim.dx, aim.dy);
-      if (ray) {
-        const end = worldToSeat(guideSegment(s, ray, cueLength, 65), seat);
-        const len = Math.hypot(end.x - start.x, end.y - start.y);
-        for (let d = s.r + 6; d < len; d += 15) {
-          const t = d / len;
-          circle(
-            g,
-            start.x + (end.x - start.x) * t,
-            start.y + (end.y - start.y) * t,
-            3.2,
-            '#2c696a',
-          );
-        }
-        if (guide && ray.hit && game.coins.includes(ray.hit)) {
-          const hit = ray.hit,
-            hx = hit.x - ray.x,
-            hy = hit.y - ray.y;
-          const next = aimPreview(game, hx, hy, hit);
-          if (next) {
-            const origin = worldToSeat(hit, seat),
-              tip = worldToSeat(guideSegment(hit, next, objectLength, 56), seat);
-            line(g, origin.x, origin.y, tip.x, tip.y, 4, '#dd5643');
-            circle(g, tip.x, tip.y, 4, '#dd5643');
+      const drawPath = (disk: any, vx: number, vy: number, percent: number, object: boolean) => {
+        const path = guidePath(game, disk, vx, vy, percent, object ? 56 : 65);
+        if (!path) return null;
+        const from = worldToSeat(disk, seat),
+          tip = worldToSeat(path.tip, seat);
+        const len = Math.hypot(tip.x - from.x, tip.y - from.y);
+        const tint = object ? '#a33224' : '#1a5d58';
+        // Start at the visible rim. A dot at the exact endpoint survives any dash spacing.
+        if (len > disk.r) {
+          const ux = (tip.x - from.x) / len,
+            uy = (tip.y - from.y) / len;
+          for (let d = disk.r; d < len; d += object ? 20 : 16) {
+            const end = Math.min(d + (object ? 13 : 6), len);
+            line(
+              g,
+              from.x + ux * d,
+              from.y + uy * d,
+              from.x + ux * end,
+              from.y + uy * end,
+              4.2,
+              tint,
+            );
           }
         }
-      }
+        if (path.contact) {
+          const p = worldToSeat(path.contact, seat);
+          line(g, tip.x, tip.y, p.x, p.y, 3.3, tint);
+          circle(g, p.x, p.y, 4, tint);
+        } else circle(g, tip.x, tip.y, 3.5, tint);
+        return path;
+      };
+      const path = drawPath(s, aim.dx, aim.dy, cueLength, false);
+      if (guide && path?.hit && game.coins.includes(path.hit) && !path.hit.ice)
+        drawPath(path.hit, path.nx, path.ny, objectLength, true);
     }
     for (const e of effects) {
       const p = worldToSeat(e, seat),

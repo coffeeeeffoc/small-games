@@ -48,6 +48,18 @@ try {
     await ui.tap('继续棋局');
     assert.ok((await ui.state()).shots >= 1);
     await ui.tap('返回主页');
+    await ui.tap('自由练习');
+    await expect.poll(async () => (await ui.state()).score).toContain('自由练习');
+    await ui.tap('设置与规则');
+    await ui.tap('声音  ·  开启');
+    await ui.tap('声音  ·  关闭');
+    await ui.tap('触感  ·  开启');
+    await ui.tap('触感  ·  关闭');
+    await ui.tap('‹');
+    await ui.tap('返回主页');
+    await ui.tap('继续棋局');
+    assert.ok((await ui.state()).shots >= 1);
+    await ui.tap('返回主页');
     await ui.tap('我的会所');
     await ui.tap('每日签到');
     await expect.poll(async () => (await ui.state()).wallet).toBe(30);
@@ -121,7 +133,7 @@ try {
       .poll(async () => (await ui.state())?.wallet, { timeout: 60000 })
       .toBe(mobile ? 50 : 40);
     await ui.tap('无尽模式');
-    assert.equal((await ui.state()).guideVisible, false);
+    assert.equal((await ui.state()).guideVisible, true);
     await page.evaluate(() => {
       const outcomes = ['dismissed', 'failed', 'completed'];
       globalThis.SmallGamesRewardAds = {

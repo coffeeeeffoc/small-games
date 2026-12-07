@@ -175,7 +175,7 @@ function show(next) {
   dirty = true;
   if (next === 'home') {
     $('start').innerHTML =
-      `${save.match ? (save.match.levelId ? '继续练习' : '继续对局') : '开始对局'} <span>›</span>`;
+      `${save.match ? (save.match.levelId ? '继续挑战' : '继续对局') : '开始对局'} <span>›</span>`;
     $('practice-progress').textContent = `${Object.keys(save.stars).length} / ${LEVELS.length}`;
     $('home-progress').textContent = save.wins
       ? `已赢下 ${save.wins} 局 · 再约一场好棋`
@@ -303,7 +303,7 @@ function updateHud() {
   lastHud = key;
   const level = LEVELS.find((l) => l.id === game.levelId);
   $('opponent-name').innerHTML = level
-    ? `${level.title} <small>练习</small>`
+    ? `${level.title} <small>挑战</small>`
     : online
       ? `好友 <small>${opponent ? '黑子' : '白子'}</small>`
       : '阿洛 <small>电脑</small>';
@@ -396,7 +396,7 @@ function finish() {
       : practice
         ? '开发试玩 · 本次不记录进度'
         : win && game.levelId
-          ? `${LEVELS[index].title} · ${index < LEVELS.length - 1 ? '下一关已解锁' : `${LEVELS.length} 关练习已完成`}`
+          ? `${LEVELS[index].title} · ${index < LEVELS.length - 1 ? '下一关已解锁' : `${LEVELS.length} 关挑战已完成`}`
           : game.message;
   $('result-stars').textContent =
     win && game.levelId ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '';

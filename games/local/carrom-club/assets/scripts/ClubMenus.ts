@@ -1,6 +1,6 @@
 import { controlRanges } from '../../src/aim.mjs';
 import { drawDevPages } from '../../../../../platforms/dev-tools/session.mjs';
-import { LEVELS } from '../../src/content.mjs';
+import { LEVELS, CHAPTERS, CHAPTER_SIZE } from '../../src/content.mjs';
 import { GOODS } from '../../src/club-wallet.mjs';
 import { FRIEND_LEVELS } from '../../src/friends-content.mjs';
 import { ink, muted, gold } from './TableView';
@@ -77,6 +77,17 @@ export function drawMenu(c: CarromTable) {
           i,
         ),
       );
+      v.button(
+        '自由练习',
+        19,
+        menuY + 276,
+        352,
+        46,
+        () => c.newSolo(null, 'training'),
+        false,
+        '',
+        'guide-on',
+      );
       if (c.notice || c.save.warning) tip(c.notice || c.save.warning, h - 47);
       break;
     }
@@ -141,7 +152,24 @@ export function drawMenu(c: CarromTable) {
       const pages = Math.ceil(LEVELS.length / 6),
         p = c.levelPage;
       v.header('关卡挑战', '在限定杆数内清台，少用杆、少犯规可得三星。', back);
-      v.text('练习册  ·  ' + (p + 1) + ' / ' + pages, 22, 123, 346, 32, 17, gold, true);
+      v.text(
+        '第 ' +
+          (Math.floor((p * 6) / CHAPTER_SIZE) + 1) +
+          ' 章   ' +
+          CHAPTERS[Math.floor((p * 6) / CHAPTER_SIZE)].title +
+          '     ' +
+          (p * 6 + 1) +
+          '–' +
+          Math.min(p * 6 + 6, LEVELS.length) +
+          ' 关',
+        22,
+        123,
+        346,
+        32,
+        17,
+        gold,
+        true,
+      );
       LEVELS.slice(p * 6, p * 6 + 6).forEach((l: any, i: number) => {
         const j = p * 6 + i,
           open = c.unlocked(j),
@@ -169,8 +197,12 @@ export function drawMenu(c: CarromTable) {
     case 'requests':
       drawDevPages(c.dev, c.screen, c.page, {
         header: (title: string, hint: string, parent: string) => v.header(title, hint, go(parent)),
-        row,
-        actions: [['引导线长度', go('guideLengths')]],
+        row: (label: string, y: number, fn: () => void) => {
+          const match = label.match(/^(.*?)  ·  (开|关)$/);
+          if (match) v.toggle(match[1], 'settings', y, match[2] === '开', fn, label);
+          else row(label, y, fn);
+        },
+        actions: [['引导线长度', () => c.showLengths('dev')]],
         tip,
         nav,
         go,
@@ -184,24 +216,35 @@ export function drawMenu(c: CarromTable) {
       break;
     case 'pause': {
       v.header('全局设置', '', go(c.settingsFrom));
-      row('声音  ·  ' + (d.legacy.sound ? '开启' : '关闭'), 122, () => c.setting('sound'));
-      row('触感  ·  ' + (d.legacy.haptics ? '开启' : '关闭'), 179, () => c.setting('haptics'));
-      row('减弱动态  ·  ' + (d.reduced ? '开启' : '关闭'), 236, () => c.setting('reduced'));
-      const label = '球路提示  ·  ' + (c.guideVisible ? '开启' : '关闭');
-      v.button(
-        label,
-        22,
-        293,
-        346,
-        47,
-        c.guideAvailable ? () => c.toggleGuide() : null,
-        false,
-        '',
-        c.guideEntitled ? 'book' : 'video',
+      const switches = [
+        ['声音', 'sound', d.legacy.sound, () => c.setting('sound')],
+        ['触感', 'haptics', d.legacy.haptics, () => c.setting('haptics')],
+        ['减弱动态', 'motion', d.reduced, () => c.setting('reduced')],
+        [
+          '球路提示',
+          c.guideEntitled ? 'guide' : 'video',
+          c.guideVisible,
+          c.guideAvailable ? () => c.toggleGuide() : null,
+        ],
+      ] as const;
+      switches.forEach(([title, icon, on, fn], i) =>
+        v.toggle(
+          title === '球路提示' && !c.guideEntitled
+            ? fn
+              ? '球路提示 · 视频解锁'
+              : '球路提示 · 暂不可用'
+            : title,
+          icon,
+          124 + i * 57,
+          on,
+          fn,
+          title + '  ·  ' + (on ? '开启' : '关闭'),
+        ),
       );
-      row('击球手感', 350, go('tuning'));
-      row('操作与规则', 407, go('help'));
-      if (c.dev.enabled) row('开发调试', 464, go('dev'));
+      row('击球手感', 359, go('tuning'));
+      row('引导线长度', 416, () => c.showLengths('pause'));
+      row('操作与规则', 473, go('help'));
+      if (c.dev.enabled) row('开发调试', 530, go('dev'));
       break;
     }
     case 'tuning':
@@ -210,7 +253,7 @@ export function drawMenu(c: CarromTable) {
       v.header(
         guides ? '引导线长度' : '击球手感',
         guides ? '0% 为短线，100% 延伸到下一次接触。' : '100% 跟随原始拖动，向右调高灵敏度。',
-        go(guides ? 'dev' : 'pause'),
+        go(guides ? c.guideLengthsFrom : 'pause'),
       );
       (guides ? ['cue', 'object'] : ['power', 'rotation']).forEach((key, i) => {
         const range = controlRanges[key as keyof typeof controlRanges];
@@ -264,6 +307,7 @@ export function drawMenu(c: CarromTable) {
       tip(c.scoreLine(), 248);
       if (!c.game.players && c.game.levelId)
         tip('本关星级   ' + ('★'.repeat(c.stars()) || '尚未获得'), 307);
+      else if (c.game.variant === 'training') tip('练习桌可反复开局，自由调整角度与力度。', 307);
       else tip('累计完成棋局   ' + w.games, 307);
       if (c.canBonus())
         v.button(

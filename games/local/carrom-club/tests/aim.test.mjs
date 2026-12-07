@@ -7,6 +7,7 @@ import {
   readControls,
   guideSegment,
 } from '../src/aim.mjs';
+import { guidePath } from '../src/aim.mjs';
 import { aimPreview } from '../src/core.mjs';
 
 const degrees = (shot) => (Math.atan2(shot.dx, -shot.dy) * 180) / Math.PI;
@@ -146,4 +147,27 @@ test('guide length spans the short line through the next disk or cushion and nev
   assert.equal(next.hit, null);
   assert.ok(next.y < ray.hit.y);
   assert.deepEqual(guideSegment({ x: 0, y: 0 }, { x: 0, y: 9 }, 0, 65), { x: 0, y: 9 });
+});
+
+test('full cue and object guides touch disk rims, cushions and pocket capture boundaries', () => {
+  const s = { x: 520, y: 790, r: 24 };
+  const target = { x: 500, y: 500, r: 18 };
+  const game = { striker: s, coins: [target], pocketRadius: 26 };
+  const cut = guidePath(game, s, 0, -1, 100, 65);
+  assert.equal(cut.hit, target);
+  assert.ok(
+    Math.abs(Math.hypot(cut.contact.x - target.x, cut.contact.y - target.y) - target.r) < 1e-8,
+  );
+  assert.ok(
+    Math.abs(Math.hypot(cut.contact.x - cut.tip.x, cut.contact.y - cut.tip.y) - s.r) < 1e-8,
+  );
+  const next = guidePath(game, target, cut.nx, cut.ny, 100, 56);
+  assert.equal(next.hit, null);
+  assert.ok(Math.min(next.contact.x, next.contact.y) === 70);
+  assert.equal(guidePath(game, s, 0, -1, 50, 65).contact, null);
+  const blocker = { x: 500, y: 315, r: 18 };
+  game.coins.push(blocker);
+  assert.deepEqual(guidePath(game, target, 0, -1, 100, 56).contact, { x: 500, y: 333 });
+  const pocket = guidePath(game, target, 404, -404, 100, 56);
+  assert.ok(Math.abs(Math.hypot(pocket.tip.x - 904, pocket.tip.y - 96) - 26) < 1e-7);
 });

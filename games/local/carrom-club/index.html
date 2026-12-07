@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#092b29" />
     <meta
       name="description"
-      content="回拉指尖，听见落袋。木质克朗棋盘上的人机切磋与 120 关手感练习。"
+      content="回拉指尖，听见落袋。木质克朗棋盘上的人机切磋与 120 关限杆挑战。"
     />
     <title>克朗棋 · Carrom Club</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
@@ -48,7 +48,7 @@
           <button id="start" class="primary">开始对局 <span>›</span></button
           ><button id="friends-open" class="secondary">好友对战</button
           ><button id="levels-open" class="secondary">
-            练习选关 <span class="tiny" id="practice-progress">0 / 120</span>
+            关卡挑战 <span class="tiny" id="practice-progress">0 / 120</span>
           </button>
         </div>
         <footer class="home-footer">
@@ -125,14 +125,14 @@
         <button id="room-retry" class="secondary" hidden>重试连接</button>
       </section>
 
-      <section id="levels" class="screen menu" aria-label="练习选关" hidden>
+      <section id="levels" class="screen menu" aria-label="关卡挑战" hidden>
         <header class="page-heading">
           <button class="icon" data-home aria-label="返回主页">‹</button
           ><span class="wordmark">THE PRACTICE ROOM</span><span></span>
         </header>
-        <h2>练习选关</h2>
+        <h2>关卡挑战</h2>
         <p class="subtitle">手感，从第一杆开始</p>
-        <nav class="chapter-nav" aria-label="练习章节">
+        <nav class="chapter-nav" aria-label="挑战章节">
           <button id="chapter-prev" class="icon" aria-label="上一章">‹</button>
           <div>
             <strong id="chapter-label"></strong>
@@ -300,7 +300,7 @@
             击球子落袋会返还本杆本色及一枚已进子；不足的罚子记欠，后续进子偿还。红后未补进时，最后本色返场。
           </p>
           <p>
-            练习按杆数评星，依次解锁。对局自动保存到最近一次静止回合；关闭页面不会保存半途的击球。
+            挑战按杆数评星，依次解锁。对局自动保存到最近一次静止回合；关闭页面不会保存半途的击球。
           </p>
           <p>
             好友对战：创建房间并复制邀请，让好友在自己的手机加入；双方准备后开局。联网对局的暂停只打开菜单，对方仍可出杆；返回房间可恢复同步。

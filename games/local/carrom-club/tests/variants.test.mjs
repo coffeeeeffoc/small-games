@@ -3,6 +3,7 @@ import test from 'node:test';
 import { validMatch } from '../src/storage.mjs';
 import {
   createGame,
+  starsFor,
   advancePhysics,
   placeStriker,
   shoot,
@@ -134,7 +135,7 @@ test('every new room ruleset accepts a real seat-relative AI stroke and determin
   }
 });
 test('all limited-stroke lab layouts can be completed using real collisions', () => {
-  for (const id of Object.keys(LAB_MODES).filter((v) => v !== 'endless')) {
+  for (const id of Object.keys(LAB_MODES).filter((v) => LAB_MODES[v].shots != null)) {
     const g = createGame(null, id);
     while (g.phase !== 'over') {
       const s = chooseShot(g);
@@ -222,7 +223,16 @@ test('earlier in-progress lessons keep their former stroke budget on resume', ()
   const migrated = validMatch(old);
   assert.equal(migrated.shotLimit, 28);
   assert.equal(validMatch(migrated).shotLimit, 28);
-  assert.equal(createGame(old.levelId).shotLimit, 10);
+  assert.equal(createGame(old.levelId).shotLimit, 9);
+  const previous = {
+    ...old,
+    variant: 'practice',
+    lessonEdition: 2,
+    shotLimit: 10,
+    shots: 9,
+    playerShots: 9,
+  };
+  assert.equal(validMatch(previous).shotLimit, 10);
 });
 test('both legacy and current saves restore solo variants and remaining ice', () => {
   for (const variant of ['classic', 'legacy', ...Object.keys(LAB_MODES)]) {
@@ -295,4 +305,17 @@ test('the strike that cracks a shell rebounds; the next contact moves that disk'
   assert(g.striker.vy > 0);
   hit();
   assert(target.vy < 0);
+});
+
+test('free practice permits repeated misses and awards no challenge stars on clearing', () => {
+  const game = createGame(null, 'training');
+  for (let i = 0; i < 20; i++) {
+    game.playerShots = ++game.shots;
+    resolveShot(game);
+    assert.equal(game.phase, 'ready');
+  }
+  for (const c of game.coins) c.pocketed = true;
+  resolveShot(game);
+  assert.equal(game.phase, 'over');
+  assert.equal(starsFor(game), 0);
 });

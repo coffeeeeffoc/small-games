@@ -27,7 +27,11 @@ export function validMatch(value) {
     return null;
   const lab = !level && LAB_MODES[variant];
   const template = createGame(value.levelId, level ? 'legacy' : variant);
-  if (level && value.lessonEdition !== 2) {
+  if (level && value.lessonEdition === 2) {
+    template.lessonEdition = 2;
+    template.shotLimit = level.editionTwoShots ?? level.shots;
+  }
+  if (level && value.lessonEdition !== 2 && value.lessonEdition !== 3) {
     template.obstacles = [];
     template.lessonEdition = 1;
   }

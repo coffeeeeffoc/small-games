@@ -89,7 +89,7 @@ const INTRO_LEVELS = [
 // Keep lesson and disk IDs stable so existing progress and board positions restore.
 export const CHAPTER_SIZE = 12;
 const CHAPTER_PROFILES = [
-  ['初识手感', 1, 2, false, 0, '瞄准背向袋口的一侧，轻拉也能落袋。'],
+  ['开局破阵', 1, 2, false, 0, '瞄准背向袋口的一侧，轻拉也能落袋。'],
   ['斜线进阶', 2, 3, false, 0, '移到另一侧摆位，让击球线正对袋口。'],
   ['长台分量', 3, 3, false, 0, '长距离需要更足的力度，先选好入袋角度。'],
   ['沿边寻路', 3, 4, false, 0, '靠边的白子也可以换袋口或借库处理。'],
@@ -160,9 +160,10 @@ function advancedLesson(number) {
         ? '穿越沙带'
         : '绕柱清台'
       : ['借位入袋', '分线轻击', '转角寻袋', '稳杆收尾'][lesson % 4],
-    subtitle: `${CHAPTERS[chapter].title} · 第 ${lesson + 1} 练`,
+    subtitle: `${CHAPTERS[chapter].title} · 第 ${number} 关`,
     // Later chapters give progressively less margin for misses and queen returns.
-    shots:
+    shots: par + (chapter < 3 && !obstacle ? 2 : chapter < 9 ? 1 : 0),
+    editionTwoShots:
       chapter >= 6 ? count + (queen ? 2 : 1) + Math.max(1, 10 - chapter) : par + (obstacle ? 1 : 2),
     legacyShots: previous,
     obstacles: obstacle ? [obstacle] : [],
@@ -225,6 +226,15 @@ export function validateLevels(levels = LEVELS) {
 
 // Practice layouts use the same coordinates and shot replay as local matches.
 export const LAB_MODES = {
+  training: {
+    title: '自由练习',
+    tip: '不限杆数。移动底线滑轨，试试正碰和薄切入袋。',
+    coins: [
+      [270, 290],
+      [610, 430],
+      [725, 305],
+    ],
+  },
   magnet: {
     title: '双极引力',
     tip: '运动中的棋子靠近 S 会被吸引，靠近 N 会被推开。六杆进三子。',
