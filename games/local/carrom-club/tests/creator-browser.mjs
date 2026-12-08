@@ -67,7 +67,11 @@ try {
     await ui.tap('今日抽奖');
     await ui.tap('装扮商城');
     await ui.tap('‹');
+    await expect.poll(async () => (await ui.state()).screen).toBe('club');
     await ui.tap('‹');
+    await ui.tap('导航 · 商城');
+    await ui.tap('‹');
+    await expect.poll(async () => (await ui.state()).screen).toBe('home');
     await ui.tap('选桌对战');
     await ui.tap('家庭抢子');
     await ui.tap('3 人');

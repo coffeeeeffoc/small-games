@@ -55,4 +55,4 @@ pnpm build:games
 
 `assets/scenes/Table.scene` 与 `assets/scripts/CarromTable.ts` 为实际场景入口。`src/` 下纯规则供 Creator 和 Runtime 共用。旧 Canvas 界面只供 `server.mjs --legacy` 运行历史兼容用例。正常 dev、preview、Shell 和渠道制品运行 Creator。默认本地端口 4428，Shell 路由 `#/games/carrom-club`。
 
-[上架资料](publishing/STATUS.md) · [改版设计](docs/design/creator-club.md) · [实际画面和交互验证](docs/design/creator-validation/README.md) · [历史设计及原版素材](docs/design/product.md)
+[上架资料](publishing/STATUS.md) · [欢乐棋会界面](docs/design/arcade/README.md) · [实际画面和交互验证](docs/design/creator-validation/README.md) · [历史设计及原版素材](docs/design/product.md)

@@ -105,6 +105,7 @@ export class CarromTable extends Component {
     this.go('guideLengths');
   }
   settingsFrom = 'home';
+  shopFrom = 'club';
   controls = readControls(null);
   private baseline = 500;
   private guideEnabled: boolean | null = null;
@@ -291,6 +292,8 @@ export class CarromTable extends Component {
   }
   go(s: string) {
     if (s !== this.screen) {
+      if (s === 'shop' && (this.screen === 'home' || this.screen === 'club'))
+        this.shopFrom = this.screen;
       this.v.prepareTransition(this.save.data.reduced);
       this.screenEpoch++;
       host.SmallGamesRewardAds?.cancel?.();
@@ -356,7 +359,7 @@ export class CarromTable extends Component {
   }
   render() {
     if (!this.uiReady) return;
-    this.v.clear();
+    this.v.clear(this.screen);
     this.statusLabel = null;
     this.editor = null;
     this.displayKey = '';
@@ -392,7 +395,7 @@ export class CarromTable extends Component {
           : '再试一盘';
   }
   ruleText() {
-    if (this.variant === 'training') return '不限杆数。试试从不同角度将三枚棋子送进袋口。';
+    if (this.variant === 'training') return '不限杆数，将三枚棋子送入袋口。';
     if (this.variant === 'endless')
       return '进袋后随机补子，连续 ' + this.rules.missLimit + ' 杆未进球结束。';
     return !this.game?.players && this.game?.levelId
@@ -664,25 +667,29 @@ export class CarromTable extends Component {
       this.paint();
       const x = size + 25,
         width = 740 - x - 16;
-      v.text(title, x, 24, width - 65, 44, 24, ink, true);
+      v.art('walnut', x - 3, 17, width - 65, 54);
+      v.text(title, x + 8, 19, width - 87, 46, 22, '#fff1be');
       v.settingsButton(674, 22, () => this.openSettings());
-      v.text(this.ruleText(), x, 92, width, 68, 16, muted, true);
-      this.statusLabel = v.text('', x, 161, width, 76, 16, ink, true);
+      v.ruleHint(this.ruleText(), x, 92, width, 56);
+      v.art('walnut', x, 163, width, 68);
+      this.statusLabel = v.text('', x + 18, 166, width - 36, 59, 16, '#fff1ce');
       v.slider(x, h - 105, width, 46);
       this.paint();
       v.cancelSlot(x + (width - 168) / 2, h - 54, 168, 44);
       this.hud();
       return;
     }
-    v.text(title, 74, 24, 230, 44, 26, ink, true);
+    v.art('walnut', 62, 15, 255, 60);
+    v.text(title, 77, 20, 226, 47, 24, '#fff1be');
     v.settingsButton(322, 24, () => this.openSettings());
-    v.text(this.ruleText(), 22, 75, 348, 46, 16, muted, true);
+    v.ruleHint(this.ruleText(), 18, 79, 354, 42);
     const size = Math.min(378, h - 310),
       top = (h - size) / 2 - 16;
     v.makeBoard((390 - size) / 2, top, size, this.save.data.wallet.equipped['棋桌'] === 'walnut');
     v.scenery(g, this.viewSeat());
     this.paint();
-    this.statusLabel = v.text('', 22, top + size + 7, 346, 64, 16, ink);
+    v.art('walnut', 26, top + size + 8, 338, 61);
+    this.statusLabel = v.text('', 48, top + size + 11, 294, 53, 16, '#fff1ce');
     v.slider(34, top + size + 77, 322, 46);
     this.paint();
     v.cancelSlot(105, h - 52, 180, 44);
@@ -1016,6 +1023,7 @@ export class CarromTable extends Component {
   private drawEdit() {
     const v = this.v;
     v.header(this.editorTitle, '输入完成后点击确认。', () => this.go(this.editBack));
+    v.art('walnut', 20, 173, 350, 88);
     const n = node(v.layer, '文字输入', 195, 217, 328, 66);
     const box = n.addComponent(EditBox);
     box.maxLength = 120;

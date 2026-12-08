@@ -47,48 +47,57 @@ export function drawMenu(c: CarromTable) {
   const tip = (t: string, y: number) => v.text(t, 24, y, 342, 44, 15, muted, true);
   switch (c.screen) {
     case 'home': {
-      v.text('克朗棋会所', 20, 23, 277, 59, 40, ink, true);
-      v.settingsButton(321, 25, () => c.openSettings());
-      const y = Math.min(155, 82 + (h - 700) * 0.32);
-      v.hero(y);
-      const menuY = y + 252;
-      v.button(
-        d.table || d.legacy.match ? '继续棋局' : '开始经典单打',
-        19,
-        menuY,
-        352,
-        60,
-        () => c.continueGame(),
-        true,
-        '',
-        0,
+      const resume = !!(d.table || d.legacy.match);
+      const earnedStars = Object.values(d.legacy.stars) as number[];
+      v.homeBar(
+        w.balance,
+        earnedStars.length,
+        earnedStars.reduce((sum, n) => sum + n, 0),
+        () => c.openSettings(),
       );
-      v.button('无尽模式', 19, menuY + 72, 352, 54, () => c.newSolo(null, 'endless'), false, '', 4);
-      ['选桌对战', '关卡挑战', '全局大厅', '我的会所'].forEach((name, i) =>
-        v.button(
-          name,
-          19 + (i % 2) * 181,
-          menuY + 141 + Math.floor(i / 2) * 70,
-          171,
-          58,
-          go(['tables', 'levels', 'lobby', 'club'][i]),
-          false,
-          '',
-          i,
+      v.homeAction(
+        resume ? '继续棋局' : '开始经典单打',
+        'flame',
+        '',
+        20,
+        h * 0.431,
+        350,
+        h * 0.097,
+        () => c.continueGame(),
+        resume ? '继续棋局' : '经典单打',
+      );
+      v.homeAction('无尽模式', 'aqua', '', 48, h * 0.538, 294, h * 0.076, () =>
+        c.newSolo(null, 'endless'),
+      );
+      const cards = [
+        ['选桌对战', 'peach', 'table', 'tables'],
+        ['关卡挑战', 'lilac', 'trophy', 'levels'],
+        ['全局大厅', 'mint', 'people', 'lobby'],
+        ['我的会所', 'honey', 'house', 'club'],
+      ];
+      cards.forEach(([title, skin, icon, dest], i) =>
+        v.homeAction(
+          title,
+          skin,
+          icon,
+          12 + (i % 2) * 185,
+          h * (0.627 + Math.floor(i / 2) * 0.087),
+          181,
+          h * 0.079,
+          go(dest),
         ),
       );
-      v.button(
-        '自由练习',
-        19,
-        menuY + 276,
-        352,
-        46,
-        () => c.newSolo(null, 'training'),
-        false,
-        '',
-        'guide-on',
+      v.homeAction('自由练习', 'lilac', 'target', 13, h * 0.806, 364, h * 0.081, () =>
+        c.newSolo(null, 'training'),
       );
-      if (c.notice || c.save.warning) tip(c.notice || c.save.warning, h - 47);
+      v.homeNav([
+        { title: '首页', icon: 'house' },
+        { title: '大厅', icon: 'people', action: go('lobby') },
+        { title: '商城', icon: 'coin', action: go('shop') },
+        { title: '会所', icon: 'trophy', action: go('club') },
+      ]);
+      if (c.notice || c.save.warning)
+        v.text(c.notice || c.save.warning, 18, h * 0.889, 354, 24, 14, '#fff2ce');
       break;
     }
     case 'tables':
@@ -303,8 +312,10 @@ export function drawMenu(c: CarromTable) {
     }
     case 'result': {
       v.header('本局结算', c.game.message, () => c.exitPlay());
-      v.text(c.resultTitle(), 18, 157, 354, 65, 30, gold);
-      tip(c.scoreLine(), 248);
+      v.art('trophy', 152, 122, 86, 85);
+      v.art('walnut', 49, 198, 292, 56);
+      v.text(c.resultTitle(), 60, 200, 270, 48, 27, '#ffeab9');
+      tip(c.scoreLine(), 257);
       if (!c.game.players && c.game.levelId)
         tip('本关星级   ' + ('★'.repeat(c.stars()) || '尚未获得'), 307);
       else if (c.game.variant === 'training') tip('练习桌可反复开局，自由调整角度与力度。', 307);
@@ -328,7 +339,9 @@ export function drawMenu(c: CarromTable) {
     }
     case 'club':
       v.header('我的会所', '棋票可换装扮，所有棋桌共用相同竞技参数。', back);
-      v.text(w.balance + ' 棋票', 20, 145, 350, 62, 32, gold);
+      v.art('parchment', 45, 139, 300, 70);
+      v.art('coin', 60, 147, 54, 54);
+      v.text(w.balance + ' 棋票', 105, 148, 222, 51, 29, '#6e3714');
       tip(
         '已完成 ' +
           w.games +
@@ -350,7 +363,11 @@ export function drawMenu(c: CarromTable) {
       row('装扮商城', 431, go('shop'), '棋子、音色、碰撞动画、棋面与快捷回复');
       break;
     case 'shop':
-      v.header('装扮商城', '可用棋票 ' + w.balance + ' · 点击购买并装备，再点可卸下。', go('club'));
+      v.header(
+        '装扮商城',
+        '可用棋票 ' + w.balance + ' · 点击购买并装备，再点可卸下。',
+        go(c.shopFrom),
+      );
       GOODS.forEach((g: any, i: number) =>
         row(
           g.name +

@@ -1,32 +1,33 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>克朗棋 · 页面效果图</title><style>
-*{box-sizing:border-box}body{margin:0;background:#173548;color:#173548;font:700 17px "Microsoft YaHei",sans-serif}main{display:grid;grid-template-columns:repeat(auto-fit,390px);justify-content:center;gap:20px;padding:12px}article{width:390px;height:780px;position:relative;overflow:hidden;border-radius:16px;background:radial-gradient(#dfcfac 1px,transparent 1.5px) 0 0/14px 14px,#fff5df}article:before{content:"";position:absolute;inset:0 0 auto;height:115px;background:#94e4cb;clip-path:polygon(0 0,100% 0,100% 77%,0 100%)}.content{position:relative;padding:18px}header{height:84px;display:flex;align-items:center;gap:14px;font-size:28px;font-weight:900}.icon,.card,.hero,.bar{border:3px solid #18354a;border-radius:16px;box-shadow:0 4px #18354a}.icon{font-size:24px;background:#fff6de;width:47px;height:47px;text-align:center;line-height:40px}.right{margin-left:auto}h1{margin:0;font-size:39px;letter-spacing:-2px}.hero{width:100%;overflow:hidden;display:block;transform:rotate(-1deg);margin:22px 0 20px}.card{background:#fffaeb;padding:10px 14px;min-height:49px;margin:11px 0;display:flex;align-items:center;gap:12px}.st{width:34px;height:34px;background:url(../../../assets/resources/stickers.jpg);background-size:300% 200%;border-radius:8px;flex:none}.card b{flex:1}.heroBtn{font-size:22px;background:#ffc64a}.mint{background:#a3e9d7}.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.home .grid .card{height:68px}.home .grid .st{width:49px;height:49px}.board{width:100%;aspect-ratio:1;position:relative;background:url(../../../assets/resources/board.png) center/cover;border:3px solid #18354a;border-radius:18px;box-shadow:0 5px #173548;margin:28px 0 10px}.disk{position:absolute;width:5%;height:5%;border:2px solid #23394c;border-radius:50%;box-shadow:1px 3px #785d47}.meter{height:12px;border:2px solid #18354a;border-radius:20px;background:linear-gradient(to right,#29ad99 55%,#d3e1d9 55%);flex:1}.cancel{background:#ff877a;justify-content:center}.coil{position:absolute;left:50%;top:78%;height:70px;width:22px;transform-origin:top;transform:rotate(-27deg);background:repeating-linear-gradient(-35deg,transparent 0 6px,#164251 7px 12px,#41c5ac 13px 15px,transparent 16px 18px)}small{font-size:13px}.stats{text-align:center;margin:18px}.tag{color:#794e2b;font-size:14px}.bar{padding:12px 16px;background:#fffaeb;margin:10px 0}.range{margin:9px 0 1px;height:8px;background:linear-gradient(to right,#20ac95 48%,#d0d8d1 48%);border-radius:6px}
-article{color:#fff5db;background:#163d34;border-radius:0}article:before{background:#1c473b;clip-path:none}header{border-top:1px solid #ad9364}.card,.icon,.bar{color:#18392f;border:1px solid #b5b9a8;border-radius:8px;box-shadow:0 2px #102a25}.hero{transform:none;border:2px solid #b89b68;border-radius:4px}.heroBtn{background:#e8b970}.mint{background:#c8dcce}.st{background:none;border:2px solid #557264;border-radius:50%;width:16px;height:16px}.home .grid .st{width:16px;height:16px}.home .grid .card{height:54px}.board{border-radius:0}
-</style><main></main><script>
-const art='../../../assets/resources/', main=document.querySelector('main'), pages=[];
-const sticker=i=>'<i class="st" style="background-position:'+((i%3)*50)+'% '+(i>2?100:0)+'%"></i>';
-const card=(s,i=0,k='')=>'<div class="card '+k+'">'+sticker(i)+'<b>'+s+'</b>›</div>';
-const rows=(a,i=0)=>a.map((x,j)=>card(x,(j+i)%6)).join('');
-const slider=(s,v)=>'<div class="bar">'+s+'　'+v+'%<div class="range"></div></div>';
-function page(id,title,body,home=false){pages.push(id);main.insertAdjacentHTML('beforeend','<article id="'+id+'" class="'+(home?'home':'')+'"><div class="content"><header>'+(home?'<h1>克朗棋会所</h1><span class="icon right">☷</span>':'<span class="icon">‹</span>'+title)+'</header>'+body+'</div></article>')}
-page('home','', '<img class="hero" src="'+art+'keyart.jpg">'+card('开始经典单打',0,'heroBtn')+card('无尽模式',4,'mint')+'<div class="grid">'+rows(['选桌对战','关卡挑战','全局大厅','我的会所'])+'</div>'+card('自由练习',0),true);
-page('tables','对战棋桌',rows(['传统与家庭　　机关挑战','经典单打','经典双打','家庭抢子','分值对战','彩色个人战']));
-page('tricks','机关棋桌',rows(['传统与家庭　　机关挑战','两极引力','流动磁极','冰封棋阵','回弹工坊','沙洲慢台'],4));
-page('setup','经典单打','<div class="stats">参与人数　　②　③　④</div>'+rows(['与电脑切磋','同机轮流','创建联机桌']));
-page('levels','关卡挑战','<div class="stats">第 1 章　开局破阵　1–6 关</div><div class="grid">'+['轻轻一击','斜线入袋','左右开弓','借库一弹','红后之约','清台时刻'].map((x,i)=>'<div class="bar"><small>0'+(i+1)+'</small> '+x+'<div class="board"></div></div>').join('')+'</div>');
-const board=(charged)=>'<div class="board">'+[[25,28,'ivory'],[68,38,'#20354b'],[59,59,'#ef6952'],[48,77,'#ffd464']].map(([x,y,c])=>'<i class="disk" style="left:'+x+'%;top:'+y+'%;background:'+c+'"></i>').join('')+(charged?'<i class="coil"></i>':'')+'</div>';
-for(const [id,title,detail,charge] of [['play','经典单打','轮到你　·　白方 0　黑方 0',false],['charge','经典单打','力度 72%',true],['endless','无尽球房','8 分　·　4 连击　·　空杆 0/2',false],['lab','回弹工坊','已用 2 / 7 杆',false],['online','好友棋桌','轮到你　·　剩余 25 秒',false]])page(id,title+' <span class="icon right">☷</span>',board(charge)+'<div class="stats">'+detail+'</div><div class="card">↔ <div class="meter"></div></div>'+(charge?'<div class="card cancel">▣　拖到此处取消</div>':''));
-page('settings','全局设置',rows(['声音　●','触感　●','减弱动态　○','球路提示　●','击球手感','引导线长度','操作与规则','开发调试'],5));
-page('tuning','击球手感',slider('力度灵敏度',100)+slider('旋转灵敏度',100));
-page('guide','引导线长度',slider('母球',42)+slider('子球',50));
-page('help','操作与规则',rows(['底线摆位','回拉弹簧，松手击球','拖入红色取消区','无尽连击','红后补进']));
-page('dev','开发调试',rows(['引导线长度','解锁全部关卡','模拟广告球路权益','控制台','接口请求'],5));
-for(const [id,t] of [['console','控制台'],['requests','接口请求']])page(id,t,'<div class="bar">最近记录在前</div>'+card('刷新',5));
-page('result','本局结算','<div class="stats">'+sticker(1)+'<h1>漂亮的收官</h1>★★★</div>'+rows(['▶　+10 棋票','再来一局','回到会所'],1));
-page('club','我的会所','<div class="stats"><h1>30 棋票</h1></div>'+rows(['每日签到','今日抽奖','装扮商城'],3));
-page('shop','装扮商城',rows(['翡翠镶环','清脆木音','星芒碰撞','胡桃木棋桌','棋友回应'],3));
-page('lobby','全局大厅',rows(['发布留言','棋友与申请','输入房号','大厅留言'],2));
-page('contacts','棋友通讯录',rows(['好友申请','好友列表','邀请对战'],2));
-page('room','好友棋桌',rows(['房号　385210','1　你　　已准备','2　棋友　待准备','准备好了','房主开局','邀请好友'],2));
-page('edit','写留言', '<div class="bar" style="height:90px">点此输入…</div>'+card('确认',2,'heroBtn'));
-if(location.hash){const a=document.querySelector(location.hash);if(a)main.replaceChildren(a)}
-</script>
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>克朗棋会所 · 页面图集</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 24px auto; padding: 0 16px; max-width: 1400px; background: #103731; color: #ffe2a4; font: 16px/1.6 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 22px; }
+  figure { margin: 0; }
+  img { width: 100%; height: auto; display: block; }
+  figcaption { padding-top: 6px; }
+</style>
+<h1>克朗棋会所 · 页面图集</h1>
+<main>
+  <figure><a href="棋会参考.jpg"><img loading="lazy" src="棋会参考.jpg" alt="参考效果图"></a><figcaption>参考效果图</figcaption></figure>
+  <figure><a href="../creator-validation/欢乐棋会-微信-home.jpg"><img loading="lazy" src="../creator-validation/欢乐棋会-微信-home.jpg" alt="微信首页"></a><figcaption>微信首页</figcaption></figure>
+  <figure><a href="../creator-validation/欢乐棋会-微信-levels.jpg"><img loading="lazy" src="../creator-validation/欢乐棋会-微信-levels.jpg" alt="微信限杆挑战"></a><figcaption>微信限杆挑战</figcaption></figure>
+  <figure><a href="../creator-validation/欢乐棋会-微信-play.jpg"><img loading="lazy" src="../creator-validation/欢乐棋会-微信-play.jpg" alt="微信棋桌"></a><figcaption>微信棋桌</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/01-棋社会所.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/01-棋社会所.jpg" alt="棋社会所"></a><figcaption>棋社会所</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/02-限杆选关.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/02-限杆选关.jpg" alt="限杆选关"></a><figcaption>限杆选关</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/04-回拉瞄准.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/04-回拉瞄准.jpg" alt="回拉瞄准"></a><figcaption>回拉瞄准</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/06-传统棋桌.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/06-传统棋桌.jpg" alt="传统棋桌"></a><figcaption>传统棋桌</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/09-两极引力.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/09-两极引力.jpg" alt="两极引力"></a><figcaption>两极引力</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/14-冰封棋阵.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/14-冰封棋阵.jpg" alt="冰封棋阵"></a><figcaption>冰封棋阵</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/15-无尽模式.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/15-无尽模式.jpg" alt="无尽模式"></a><figcaption>无尽模式</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/16-全局设置.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/16-全局设置.jpg" alt="全局设置"></a><figcaption>全局设置</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/17-击球手感.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/17-击球手感.jpg" alt="击球手感"></a><figcaption>击球手感</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/18-引导线长度.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/18-引导线长度.jpg" alt="引导线长度"></a><figcaption>引导线长度</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/19-练习球路.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/19-练习球路.jpg" alt="练习球路"></a><figcaption>练习球路</figcaption></figure>
+  <figure><a href="../../../publishing/gameplay/screenshots/20-设置关闭声音.jpg"><img loading="lazy" src="../../../publishing/gameplay/screenshots/20-设置关闭声音.jpg" alt="设置关闭声音"></a><figcaption>设置关闭声音</figcaption></figure>
+</main>
+</html>
