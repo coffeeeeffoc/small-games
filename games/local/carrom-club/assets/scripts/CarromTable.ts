@@ -105,7 +105,6 @@ export class CarromTable extends Component {
     this.go('guideLengths');
   }
   settingsFrom = 'home';
-  shopFrom = 'club';
   controls = readControls(null);
   private baseline = 500;
   private guideEnabled: boolean | null = null;
@@ -292,8 +291,6 @@ export class CarromTable extends Component {
   }
   go(s: string) {
     if (s !== this.screen) {
-      if (s === 'shop' && (this.screen === 'home' || this.screen === 'club'))
-        this.shopFrom = this.screen;
       this.v.prepareTransition(this.save.data.reduced);
       this.screenEpoch++;
       host.SmallGamesRewardAds?.cancel?.();

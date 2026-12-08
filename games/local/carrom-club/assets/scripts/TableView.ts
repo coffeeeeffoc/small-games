@@ -211,19 +211,6 @@ export class TableView {
     this.text(String(balance), 263, 13, 63, 29, 18, '#ffe4a7');
     this.settingsButton(337, 4, settings);
   }
-  homeNav(entries: { title: string; icon: string; action?: () => void }[]) {
-    const y = this.h - 58;
-    this.art('walnut', 0, y, 390, 58);
-    entries.forEach(({ title, icon, action }, i) => {
-      const x = 14 + i * 91,
-        group = node(this.layer, title);
-      this.emblem(icon, x + 45, y + 17, 32, group);
-      if (i === 0) this.art('honey', x + 13, y + 32, 64, 21, group);
-      this.text(title, x, y + 30, 90, 24, 15, i === 0 ? ink : '#fff0c9', false, group);
-      if (action)
-        this.targets.push({ name: '导航 · ' + title, x, y, w: 90, h: 56, fn: action, group });
-    });
-  }
   homeAction(
     name: string,
     skin: string,

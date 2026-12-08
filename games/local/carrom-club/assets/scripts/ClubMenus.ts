@@ -90,12 +90,6 @@ export function drawMenu(c: CarromTable) {
       v.homeAction('自由练习', 'lilac', 'target', 13, h * 0.806, 364, h * 0.081, () =>
         c.newSolo(null, 'training'),
       );
-      v.homeNav([
-        { title: '首页', icon: 'house' },
-        { title: '大厅', icon: 'people', action: go('lobby') },
-        { title: '商城', icon: 'coin', action: go('shop') },
-        { title: '会所', icon: 'trophy', action: go('club') },
-      ]);
       if (c.notice || c.save.warning)
         v.text(c.notice || c.save.warning, 18, h * 0.889, 354, 24, 14, '#fff2ce');
       break;
@@ -366,7 +360,7 @@ export function drawMenu(c: CarromTable) {
       v.header(
         '装扮商城',
         '可用棋票 ' + w.balance + ' · 点击购买并装备，再点可卸下。',
-        go(c.shopFrom),
+        go('club'),
       );
       GOODS.forEach((g: any, i: number) =>
         row(
