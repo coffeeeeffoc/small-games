@@ -8,6 +8,43 @@ import {
 } from '../../../../apps/shell-web/scripts/game-checks/carrom-club.mjs';
 import { createGame, chooseShot } from '../src/core.mjs';
 
+// Some touch hosts deliver a new finger position in touchend without a final touchmove.
+async function checkReleaseDirection(page, ui) {
+  const { board } = await ui.state();
+  const center = await ui.point(board.x + board.size * 0.5, board.y + board.size * 0.79);
+  const result = await page.evaluate(async (center) => {
+    const cc = await globalThis.System.import('cc');
+    const table = cc.director.getScene().getComponentInChildren('CarromTable');
+    const canvas = document.getElementById('GameCanvas');
+    const nextFrame = () => new Promise((resolve) => cc.director.once(cc.Director.EVENT_AFTER_DRAW, resolve));
+    function send(type, dx, dy) {
+      const touch = new Touch({
+        identifier: 48, target: canvas, clientX: center.x + dx, clientY: center.y + dy,
+        pageX: center.x + dx, pageY: center.y + dy,
+      });
+      const active = type === 'touchend' ? [] : [touch];
+      canvas.dispatchEvent(new TouchEvent(type, {
+        bubbles: true, cancelable: true, changedTouches: [touch], touches: active, targetTouches: active,
+      }));
+    }
+    send('touchstart', 16, 0);
+    await nextFrame();
+    send('touchmove', 0, 44);
+    await nextFrame();
+    await nextFrame();
+    const guide = table.v.rays.cue.root.angle, pull = table.v.rays.pull.root.angle;
+    send('touchend', 32, 48);
+    await nextFrame();
+    const { vx, vy } = table.game.striker;
+    return { guide, pull, shots: table.game.shots, vx, vy };
+  }, center);
+  expect(result.guide).toBeCloseTo(90, 1);
+  expect(result.pull).toBeCloseTo(-90, 1);
+  assert.equal(result.shots, 1);
+  assert.ok(result.vx < 0 && result.vy < 0);
+  expect(result.vx / result.vy).toBeCloseTo(32 / 48, 2);
+}
+
 const server = spawn(
   process.execPath,
   ['server.mjs', '--dist', '--port', '49373', '--host', '127.0.0.1'],
@@ -44,17 +81,17 @@ try {
     await page.goto(entry);
     const ui = carromInput(page, mobile);
     await assertCarromGameplay(page, mobile);
+    assert.equal((await ui.state()).turnCue.target, '我方 · 白子');
     await ui.tap('返回主页');
     await ui.tap('继续棋局');
     assert.ok((await ui.state()).shots >= 1);
     await ui.tap('返回主页');
     await ui.tap('自由练习');
     await expect.poll(async () => (await ui.state()).score).toContain('自由练习');
+    if (mobile) await checkReleaseDirection(page, ui);
     await ui.tap('设置与规则');
     await ui.tap('声音  ·  开启');
     await ui.tap('声音  ·  关闭');
-    await ui.tap('触感  ·  开启');
-    await ui.tap('触感  ·  关闭');
     await ui.tap('‹');
     await ui.tap('返回主页');
     await ui.tap('继续棋局');
@@ -77,6 +114,10 @@ try {
     assert.ok(home.targets.every((target) => !target.name.startsWith('导航 · ')));
     await ui.tap('全局大厅');
     assert.equal((await ui.state()).screen, 'lobby');
+    if (await page.evaluate(() => globalThis.__COMPETITION_CONFIG__?.enabled)) {
+      await expect.poll(async () => (await ui.state()).targets.map((target) => target.name))
+        .toEqual(expect.arrayContaining(['好友对战', '凭房号加入']));
+    }
     await ui.tap('‹');
     assert.equal((await ui.state()).screen, 'home');
     await ui.tap('选桌对战');
@@ -84,6 +125,12 @@ try {
     await ui.tap('3 人');
     await ui.tap('同机轮流');
     await expect.poll(async () => (await ui.state()).score).toContain('玩家3');
+    assert.deepEqual((await ui.state()).turnCue, {
+      actor: '玩家1出杆',
+      seat: 0,
+      target: '黑白均可打',
+      color: '',
+    });
     await ui.tap('返回主页');
     await ui.tap('选桌对战');
     await ui.tap('机关挑战');
@@ -131,12 +178,18 @@ try {
     await ui.stroke(from,{x:from.x+best.x/px,y:from.y+best.y/px});
     await expect.poll(async () => (await ui.state()).screen, { timeout: 15000 }).toBe('result');
     await expect.poll(async () => (await ui.state()).wallet).toBe(40);
+    const clear = await ui.state();
+    assert.equal(clear.result.title, '清台成功');
+    assert.equal(clear.result.stars, 3);
+    assert.match(clear.result.reward, /10 棋票/);
+    assert.equal(clear.layoutWidth, mobile ? 390 : 740);
     if (mobile) {
       for (const expected of [40, 40, 50]) {
         await ui.tap('额外 10 棋票');
         await expect.poll(async () => (await ui.state()).wallet).toBe(expected);
       }
       assert.ok(!(await ui.state()).targets.some((t) => t.name === '额外 10 棋票'));
+      assert.match((await ui.state()).result.reward, /20 棋票/);
     }
     await ui.tap('回到会所');
     await page.reload();
@@ -171,15 +224,31 @@ try {
       board = endless.board;
     const base = { x: board.x + board.size * 0.5, y: board.y + board.size * 0.79 };
     const track = endless.cancelZone;
+    await page.evaluate(() => {
+      globalThis.cueVibrations = 0;
+      Object.defineProperty(navigator, 'vibrate', {
+        configurable: true,
+        value: () => {
+          globalThis.cueVibrations++;
+          return true;
+        },
+      });
+    });
     await ui.stroke(base, { x: track.x + track.w / 2, y: track.y + track.h / 2 });
     assert.equal((await ui.state()).shots, 0);
+    assert.equal(await page.evaluate(() => globalThis.cueVibrations), 0);
     for (let miss = 1; miss <= 2; miss++) {
       await ui.stroke(base, { x: base.x - board.size * 0.1, y: base.y });
       await expect.poll(async () => (await ui.state()).shots).toBe(miss);
       await expect.poll(async () => (await ui.state()).phase).toBe(miss === 2 ? 'over' : 'ready');
     }
     await expect.poll(async () => (await ui.state()).screen).toBe('result');
-    await ui.tap('回到会所');
+    assert.equal((await ui.state()).result.title, '0 分');
+    assert.equal(await page.evaluate(() => globalThis.cueVibrations), 0);
+    await ui.tap('再来一局');
+    await expect.poll(async () => (await ui.state()).screen).toBe('play');
+    assert.equal((await ui.state()).shots, 0);
+    await ui.tap('返回主页');
     await page.goto(entry + '?dev=1');
     await ui.tap('设置与规则');
     const setSlider = async (name, fraction) => {

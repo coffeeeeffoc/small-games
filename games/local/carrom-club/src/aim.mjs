@@ -14,6 +14,9 @@ export function createAimGesture(id, x, y, pixelsPerUnit, now, game = null, tuni
     game,
     tuning,
     point: { x, y },
+    stepX: 0,
+    stepY: 0,
+    dragging: false,
     rawAngle: null,
     angle: null,
     acceptedAt: now,
@@ -23,6 +26,35 @@ export function createAimGesture(id, x, y, pixelsPerUnit, now, game = null, tuni
 }
 
 export function updateAimGesture(gesture, point, now, settled = false) {
+  if (gesture.tuning) {
+    const s = gesture.game?.striker ?? gesture;
+    const dx = s.x - point.x,
+      dy = s.y - point.y;
+    const pull = Math.hypot(dx, dy);
+    const moved = Math.hypot(point.x - gesture.x, point.y - gesture.y) * gesture.pixelsPerUnit;
+    if (moved > RETURN_RADIUS) gesture.dragging = true;
+    const stepX = point.x - gesture.point.x,
+      stepY = point.y - gesture.point.y;
+    const dot = stepX * gesture.stepX + stepY * gesture.stepY;
+    gesture.continuous =
+      dot > 0.7 * Math.hypot(stepX, stepY) * Math.hypot(gesture.stepX, gesture.stepY);
+    gesture.stepX = stepX;
+    gesture.stepY = stepY;
+    gesture.interval = now - gesture.acceptedAt;
+    gesture.acceptedAt = now;
+    gesture.point = point;
+    const power = Math.pow(clamp((((pull - 12) / 195) * gesture.tuning.power) / 100, 0, 1), 1.35);
+    gesture.shot =
+      gesture.dragging && pull * gesture.pixelsPerUnit > RETURN_RADIUS
+        ? {
+            dx: dx / pull,
+            dy: dy / pull,
+            power: power >= 0.025 ? power : 0,
+            pull: Math.min(pull, 207),
+          }
+        : { dx: 0, dy: 0, power: 0, pull: 0 };
+    return gesture.shot;
+  }
   const { x, y, pixelsPerUnit } = gesture;
   const dx = x - point.x,
     dy = y - point.y;
@@ -53,31 +85,25 @@ export function updateAimGesture(gesture, point, now, settled = false) {
       Math.sin(rawAngle - gesture.rawAngle),
       Math.cos(rawAngle - gesture.rawAngle),
     );
-    if (gesture.tuning) gesture.angle += (delta * gesture.tuning.rotation) / 100;
-    else {
-      const previousPull = Math.hypot(x - gesture.point.x, y - gesture.point.y);
-      // Slow down only while the displayed ray actually hits a live coin. Keep
-      // incremental rotation in both modes, so acquiring/leaving a target never
-      // snaps the aim back to the finger's absolute angle.
-      const target =
-        gesture.game &&
-        gesture.shot.power > 0.015 &&
-        aimPreview(gesture.game, gesture.shot.dx, gesture.shot.dy)?.hit;
-      // A minimum effective lever length still protects short pulls from jitter.
-      const legacyGain =
-        (target ? 0.22 : 1) *
-        Math.min((((pull + previousPull) / 2) * pixelsPerUnit) / (target ? 70 : 36), 1);
-      gesture.angle += delta * legacyGain;
-    }
+    const previousPull = Math.hypot(x - gesture.point.x, y - gesture.point.y);
+    // Slow down only while the displayed ray actually hits a live coin. Keep
+    // incremental rotation in both modes, so acquiring/leaving a target never
+    // snaps the aim back to the finger's absolute angle.
+    const target =
+      gesture.game &&
+      gesture.shot.power > 0.015 &&
+      aimPreview(gesture.game, gesture.shot.dx, gesture.shot.dy)?.hit;
+    // A minimum effective lever length still protects short pulls from jitter.
+    const legacyGain =
+      (target ? 0.22 : 1) *
+      Math.min((((pull + previousPull) / 2) * pixelsPerUnit) / (target ? 70 : 36), 1);
+    gesture.angle += delta * legacyGain;
   }
   gesture.rawAngle = rawAngle;
   gesture.point = point;
   gesture.acceptedAt = now;
   gesture.pending = null;
-  const power = Math.pow(
-    clamp(((pull - 12) / 195) * ((gesture.tuning?.power ?? 100) / 100), 0, 1),
-    1.35,
-  );
+  const power = Math.pow(clamp((pull - 12) / 195, 0, 1), 1.35);
   gesture.shot = {
     dx: Math.cos(gesture.angle),
     dy: Math.sin(gesture.angle),
@@ -117,8 +143,7 @@ export function guideSegment(start, end, percent, minimum) {
   return { x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio };
 }
 
-// The solver returns the moving disk's center. Keep that point on its travel
-// axis and draw the last radius separately to show the actual contact patch.
+// The guide follows the moving center. Only a struck disk has a contact marker.
 export function guidePath(game, disk, dx, dy, percent, short) {
   const collision = aimPreview(game, dx, dy, disk);
   if (!collision) return null;
@@ -126,9 +151,18 @@ export function guidePath(game, disk, dx, dy, percent, short) {
   dx /= length;
   dy /= length;
   let end = collision;
+  let stop =
+    collision.hit ||
+    (Math.abs(collision.x - (dx > 0 ? 930 - disk.r : 70 + disk.r)) < 0.001
+      ? dx > 0
+        ? 'right'
+        : 'left'
+      : dy > 0
+        ? 'bottom'
+        : 'top');
   let distance = Math.hypot(end.x - disk.x, end.y - disk.y);
-  let pocket = false;
-  for (const [x, y] of pocketsFor(game)) {
+  for (const pocket of pocketsFor(game)) {
+    const [x, y] = pocket;
     const ax = x - disk.x,
       ay = y - disk.y;
     const along = ax * dx + ay * dy;
@@ -138,8 +172,8 @@ export function guidePath(game, disk, dx, dy, percent, short) {
     const entry = Math.max(0, along - Math.sqrt(radius * radius - across * across));
     if (entry < distance) {
       distance = entry;
+      stop = pocket;
       end = { x: disk.x + dx * entry, y: disk.y + dy * entry, hit: null };
-      pocket = true;
     }
   }
   let nx = 0,
@@ -148,15 +182,60 @@ export function guidePath(game, disk, dx, dy, percent, short) {
     const span = Math.hypot(end.hit.x - end.x, end.hit.y - end.y);
     nx = (end.hit.x - end.x) / span;
     ny = (end.hit.y - end.y) / span;
-  } else if (!pocket) {
-    if (Math.abs(end.x - (dx > 0 ? 930 - disk.r : 70 + disk.r)) < 0.001) nx = Math.sign(dx);
-    else ny = Math.sign(dy);
   }
   return {
+    stop,
     tip: guideSegment(disk, end, percent, short),
-    contact: percent === 100 ? { x: end.x + nx * disk.r, y: end.y + ny * disk.r } : null,
+    contact: end.hit && percent === 100 ? { x: end.x + nx * disk.r, y: end.y + ny * disk.r } : null,
     hit: end.hit,
     nx,
     ny,
   };
+}
+
+// Bridge sparse, continuous input for one presentation frame. The shot and collision
+// solver always use the real touch. Limit lag at every visible endpoint, including cuts.
+export function aimFrame(gesture, guide, cueLength, objectLength, frameMs, now) {
+  const shot = gesture.shot;
+  const previous = gesture.guideFrame;
+  if (previous?.shot === shot) return previous;
+  const game = gesture.game;
+  const cue = guidePath(game, game.striker, shot.dx, shot.dy, cueLength, 65);
+  const object =
+    guide && cue?.hit && !cue.hit.ice && game.coins.includes(cue.hit)
+      ? guidePath(game, cue.hit, cue.nx, cue.ny, objectLength, 56)
+      : null;
+  const current = { shot, cue, object };
+  gesture.guideFrame = current;
+  if (
+    !previous?.cue ||
+    !cue ||
+    !gesture.continuous ||
+    frameMs <= 0 ||
+    gesture.interval < frameMs * 1.35 ||
+    gesture.interval > 65 ||
+    now - gesture.acceptedAt > frameMs ||
+    previous.cue.stop !== cue.stop ||
+    previous.object?.stop !== object?.stop ||
+    previous.shot.dx * shot.dx + previous.shot.dy * shot.dy < 0.985
+  )
+    return current;
+
+  const travel = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0);
+  const distance = Math.max(
+    travel(previous.cue.tip, cue.tip),
+    travel(previous.cue.contact, cue.contact),
+    travel(previous.object?.tip, object?.tip),
+    travel(previous.object?.contact, object?.contact),
+  );
+  const lagPixels = (2 * (200 - gesture.tuning.rotation)) / 150;
+  const mix = Math.min(0.5, lagPixels / (distance * gesture.pixelsPerUnit));
+  if (!(distance > 0 && mix > 0)) return current;
+
+  const point = (p, last) =>
+    p && last ? { x: p.x + (last.x - p.x) * mix, y: p.y + (last.y - p.y) * mix } : p;
+  const blend = (path, last) =>
+    path && { ...path, tip: point(path.tip, last.tip), contact: point(path.contact, last.contact) };
+  gesture.dirty = true;
+  return { shot, cue: blend(cue, previous.cue), object: blend(object, previous.object) };
 }

@@ -71,7 +71,7 @@ export function drawMenu(c: CarromTable) {
       );
       const cards = [
         ['选桌对战', 'peach', 'table', 'tables'],
-        ['关卡挑战', 'lilac', 'trophy', 'levels'],
+        ['关卡挑战', 'honey', 'trophy', 'levels'],
         ['全局大厅', 'mint', 'people', 'lobby'],
         ['我的会所', 'honey', 'house', 'club'],
       ];
@@ -87,7 +87,7 @@ export function drawMenu(c: CarromTable) {
           go(dest),
         ),
       );
-      v.homeAction('自由练习', 'lilac', 'target', 13, h * 0.806, 364, h * 0.081, () =>
+      v.homeAction('自由练习', 'mint', 'target', 13, h * 0.806, 364, h * 0.081, () =>
         c.newSolo(null, 'training'),
       );
       if (c.notice || c.save.warning)
@@ -221,7 +221,6 @@ export function drawMenu(c: CarromTable) {
       v.header('全局设置', '', go(c.settingsFrom));
       const switches = [
         ['声音', 'sound', d.legacy.sound, () => c.setting('sound')],
-        ['触感', 'haptics', d.legacy.haptics, () => c.setting('haptics')],
         ['减弱动态', 'motion', d.reduced, () => c.setting('reduced')],
         [
           '球路提示',
@@ -244,10 +243,10 @@ export function drawMenu(c: CarromTable) {
           title + '  ·  ' + (on ? '开启' : '关闭'),
         ),
       );
-      row('击球手感', 359, go('tuning'));
-      row('引导线长度', 416, () => c.showLengths('pause'));
-      row('操作与规则', 473, go('help'));
-      if (c.dev.enabled) row('开发调试', 530, go('dev'));
+      row('击球手感', 302, go('tuning'));
+      row('引导线长度', 359, () => c.showLengths('pause'));
+      row('操作与规则', 416, go('help'));
+      if (c.dev.enabled) row('开发调试', 473, go('dev'));
       break;
     }
     case 'tuning':
@@ -255,7 +254,7 @@ export function drawMenu(c: CarromTable) {
       const guides = c.screen === 'guideLengths';
       v.header(
         guides ? '引导线长度' : '击球手感',
-        guides ? '0% 为短线，100% 延伸到下一次接触。' : '100% 跟随原始拖动，向右调高灵敏度。',
+        guides ? '0% 为短线，100% 延伸到下一次接触。' : '回拉经过球心瞄准。调高旋转灵敏度，转向更直接。',
         go(guides ? c.guideLengthsFrom : 'pause'),
       );
       (guides ? ['cue', 'object'] : ['power', 'rotation']).forEach((key, i) => {
@@ -267,8 +266,8 @@ export function drawMenu(c: CarromTable) {
     case 'help': {
       const rules = c.rules;
       v.header('操作与规则', '', go('pause'));
-      tip('拖动底线滑轨摆位。反向拉动击球子，弹簧拉得越长，击球越重。', 113);
-      tip('松手击球。要重新摆位，拖到红色垃圾桶内松手取消。', 171);
+      tip('拖动底线滑轨摆位，按住母球向后拉。上方力度条越满，击球越重。', 113);
+      tip('松手击球。要重新摆位，拖到滑轨右侧的「撤杆」再松手。', 171);
       tip('开启球路提示后，可查看首碰位置和目标子的运动方向。', 229);
       tip(
         c.settingsFrom === 'play'
@@ -305,30 +304,15 @@ export function drawMenu(c: CarromTable) {
       break;
     }
     case 'result': {
-      v.header('本局结算', c.game.message, () => c.exitPlay());
-      v.art('trophy', 152, 122, 86, 85);
-      v.art('walnut', 49, 198, 292, 56);
-      v.text(c.resultTitle(), 60, 200, 270, 48, 27, '#ffeab9');
-      tip(c.scoreLine(), 257);
-      if (!c.game.players && c.game.levelId)
-        tip('本关星级   ' + ('★'.repeat(c.stars()) || '尚未获得'), 307);
-      else if (c.game.variant === 'training') tip('练习桌可反复开局，自由调整角度与力度。', 307);
-      else tip('累计完成棋局   ' + w.games, 307);
-      if (c.canBonus())
-        v.button(
-          '额外 10 棋票',
-          22,
-          377,
-          346,
-          49,
-          () => c.claimBonus(),
-          false,
-          '',
-          'video',
-          '+10 棋票',
-        );
-      row(c.online ? '回到好友桌' : '再来一局', 466, () => c.again(), '', true);
-      row('回到会所', 525, () => c.exitPlay());
+      const hostCanRematch = room && room.hostId === room.players[room.you]?.id;
+      const replay = c.online ? (hostCanRematch ? '同桌再战' : '回到好友桌') : '再来一局';
+      v.resultCard(
+        c.resultSummary(),
+        replay,
+        () => c.again(),
+        () => c.exitPlay(),
+        c.canBonus() ? () => c.claimBonus() : null,
+      );
       break;
     }
     case 'club':
@@ -383,5 +367,6 @@ export function drawMenu(c: CarromTable) {
       c.drawSocial();
       break;
   }
-  if (c.screen !== 'home' && c.notice) v.text(c.notice, 18, h - 45, 354, 32, 14, gold);
+  if (c.screen !== 'home' && c.screen !== 'result' && c.notice)
+    v.text(c.notice, 18, h - 45, 354, 32, 14, gold);
 }

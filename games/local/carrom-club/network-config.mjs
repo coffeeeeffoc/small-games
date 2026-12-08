@@ -1,5 +1,17 @@
 import { readFile } from 'node:fs/promises';
 
+export const carromLocalApi = 'https://nas.hc2a5c9f0.nyat.app:29549/carrom-test/api/competition/v1';
+
+export function localClientEnv(env = process.env) {
+  const enabled = env.COMPETITION_SERVICE_ENABLED !== '0' && env.CARROM_OFFLINE !== '1';
+  return {
+    ...env,
+    WECHAT_APP_ID: env.WECHAT_APP_ID || env.CARROM_WECHAT_APP_ID || env.CARROM_WECHAT_TEST_APP_ID || '',
+    COMPETITION_SERVICE_ENABLED: enabled ? '1' : '0',
+    COMPETITION_PUBLIC_API_URL: enabled ? env.COMPETITION_PUBLIC_API_URL || env.CARROM_API_URL || carromLocalApi : '',
+  };
+}
+
 export async function multiplayerClientSource(env = process.env) {
   const release = env.COMPETITION_RELEASE_CONFIG
     ? JSON.parse(await readFile(env.COMPETITION_RELEASE_CONFIG, 'utf8'))

@@ -22,6 +22,7 @@ import {
   step,
   chooseShot,
   scoresFor,
+  sideColor,
   starsFor,
   STEP,
 } from '../../src/core.mjs';
@@ -31,17 +32,17 @@ import {
   stepFriends,
   placeFriendsStriker,
   friendsScore,
+  remainingFriends,
   chooseFriendsShot,
   seatToWorld,
   worldToSeat,
 } from '../../src/friends-core.mjs';
 import { readInvitation } from '../../src/friends.mjs';
-import { FRIEND_LEVELS } from '../../src/friends-content.mjs';
+import { FRIEND_COLORS, FRIEND_LEVELS } from '../../src/friends-content.mjs';
 import { createClubCommunity } from '../../src/community.mjs';
 import {
   createAimGesture,
   updateAimGesture,
-  settleAimGesture,
   controlRanges,
   readControls,
 } from '../../src/aim.mjs';
@@ -283,7 +284,7 @@ export class CarromTable extends Component {
         dy = ((win.windowHeight - top - safe.bottom) * sy) / 2;
       }
     } catch {}
-    this.v.resize(w, h, this.screen === 'play');
+    this.v.resize(w, h, this.screen === 'play' || this.screen === 'result');
     const pos = this.v.layer.position;
     this.v.layer.setPosition(pos.x + dx, pos.y + dy);
     this.cancel();
@@ -381,15 +382,87 @@ export class CarromTable extends Component {
   stars() {
     return this.game?.players ? 0 : starsFor(this.game);
   }
-  resultTitle() {
-    if (this.variant === 'training') return '练习清台';
-    return this.game.variant === 'endless'
-      ? '本轮 ' + this.game.endlessScore + ' 分'
-      : this.game.players
-        ? '棋局结束'
-        : this.game.winner === 0
-          ? '漂亮的收官'
-          : '再试一盘';
+  resultSummary() {
+    const g = this.game;
+    const level = !g.players && LEVELS.find((l: any) => l.id === g.levelId);
+    const exercise = !g.players && (level || this.variant !== 'classic');
+    const training = this.variant === 'training';
+    const endless = this.variant === 'endless';
+    const mode = training
+      ? '自由练习'
+      : level?.title ||
+        TRICKS.find((t) => t[0] === this.variant)?.[1] ||
+        TABLES.find((t) => t[0] === this.mode)?.[1] ||
+        '棋社对局';
+    const viewer = this.online ? this.community.rooms.room?.you : 0;
+    const player = g.players?.[viewer];
+    const rank = player && g.ranking?.find((r: any) => r.playerId === player.id);
+    const won = rank ? rank.won : g.winner === viewer;
+    let title = won ? '你赢了' : '对手获胜';
+    let detail = '';
+    let icon = won ? 'trophy' : 'disks';
+    let stats: { label: string; value: string }[];
+    if (endless) {
+      title = g.endlessScore + ' 分';
+      icon = 'target';
+      detail = g.message;
+      stats = [
+        { label: '本局出杆', value: g.playerShots + ' 杆' },
+        { label: '个人最高', value: Math.max(this.save.data.best || 0, g.endlessScore) + ' 分' },
+      ];
+    } else if (exercise) {
+      title = won ? '清台成功' : '挑战未通过';
+      detail = won ? '' : g.message;
+      stats = [
+        {
+          label: '本局用杆',
+          value: g.playerShots + (g.shotLimit ? ' / ' + g.shotLimit : '') + ' 杆',
+        },
+        { label: '犯规', value: g.fouls + ' 次' },
+      ];
+    } else if (g.players) {
+      const tied = g.winner == null;
+      if (tied) {
+        title =
+          (this.online || this.ai) && rank && !rank.won ? '第 ' + rank.rank + ' 名' : '并列第一';
+        icon = 'disks';
+        const tiedNames = g.players.flatMap((p: any, i: number) =>
+          g.ranking?.some((r: any) => r.playerId === p.id && r.won) ? [this.playerLabel(p, i)] : [],
+        );
+        detail = tiedNames.join('、') + ' 同分';
+      } else if ((!this.online && !this.ai) || !won) {
+        const doubles = ['classic-doubles', 'doubles'].includes(g.mode);
+        title = doubles
+          ? (g.winnerTeam === 0 ? '白队' : '黑队') + '获胜'
+          : this.playerLabel(g.players[g.winner], g.winner) + '获胜';
+        if (!this.online && !this.ai) icon = 'trophy';
+      }
+      const colors = ['colors', 'polarity'].includes(g.mode);
+      stats = g.players.map((p: any, i: number) => {
+        const side = p.color === 'white' ? ' · 白子' : p.color === 'black' ? ' · 黑子' : '';
+        return {
+          label: this.playerLabel(p, i) + side,
+          value: colors ? '余 ' + remainingFriends(g, i) + ' 子' : friendsScore(g, i) + ' 分',
+        };
+      });
+    } else {
+      if (!won && this.ai) title = '阿洛获胜';
+      stats = scoresFor(g).map((score: number, i: number) => ({
+        label: i === 0 ? '我方 · 白子' : '对方 · 黑子',
+        value: score + ' 分',
+      }));
+    }
+    if (g.message?.includes('红后尚未补进时清台')) detail = '清台方未完成红后补进，按规则判负。';
+    const receipts = this.save.data.wallet.receipts;
+    let reward = '';
+    if (!training) {
+      if (this.notice && !['已领取 10 棋票', '本局奖励已领取'].includes(this.notice))
+        reward = this.notice;
+      else if (receipts.includes('bonus/' + this.matchId)) reward = '本局所得  +20 棋票';
+      else if (receipts.includes('finish/' + this.matchId)) reward = '本局所得  +10 棋票';
+      else reward = this.freePlay ? '开发试玩 · 不计入成长' : '棋票结算中…';
+    }
+    return { title, mode, detail, icon, stats, stars: level ? this.stars() : null, reward };
   }
   ruleText() {
     if (this.variant === 'training') return '不限杆数，将三枚棋子送入袋口。';
@@ -621,6 +694,30 @@ export class CarromTable extends Component {
     if (!this.online && !this.ai) return '玩家' + (i + 1);
     return p.name;
   }
+  private turnCue() {
+    const g = this.game;
+    if (!g || (!g.players && !this.ai)) return null;
+    const shared = !this.online && !this.ai;
+    const room = this.online && this.community.rooms.room;
+    const viewer = shared ? g.turn : this.online ? (room?.you ?? 0) : 0;
+    const active = g.players?.[g.turn];
+    let name = active ? this.playerLabel(active, g.turn) : g.turn === 0 ? '你' : '阿洛';
+    if (!shared && viewer === g.turn) name = '你';
+    const actor = name + '出杆';
+    const seat = ((active?.seat ?? g.turn * 2) - (shared ? 0 : this.viewSeat()) + 4) % 4;
+    if (['count', 'points', 'mixer'].includes(g.mode))
+      return { actor, seat, target: g.mode === 'mixer' ? '争夺分值环' : '黑白均可打', color: '' };
+    if (g.mode === 'hikone' && remainingFriends(g, viewer) === 0)
+      return { actor, seat, target: '目标 · 红王', color: 'queen' };
+    const color = g.players?.[viewer]?.color ?? sideColor(viewer);
+    const palette = FRIEND_COLORS.find((entry) => entry.id === color);
+    const disk = palette
+      ? palette.name + '子 ' + palette.symbol
+      : color === 'white'
+        ? '白子'
+        : '黑子';
+    return { actor, seat, target: (shared ? '目标' : '我方') + ' · ' + disk, color };
+  }
   scoreLine() {
     const g = this.game;
     if (g.players)
@@ -667,19 +764,19 @@ export class CarromTable extends Component {
       v.art('walnut', x - 3, 17, width - 65, 54);
       v.text(title, x + 8, 19, width - 87, 46, 22, '#fff1be');
       v.settingsButton(674, 22, () => this.openSettings());
-      v.ruleHint(this.ruleText(), x, 92, width, 56);
+      v.shotHud(x, 92, width, 56, this.ruleText(), !!this.turnCue());
       v.art('walnut', x, 163, width, 68);
       this.statusLabel = v.text('', x + 18, 166, width - 36, 59, 16, '#fff1ce');
-      v.slider(x, h - 105, width, 46);
+      v.slider(x, h - 105, width - 66, 46);
+      v.cancelSlot(x + width - 60, h - 110);
       this.paint();
-      v.cancelSlot(x + (width - 168) / 2, h - 54, 168, 44);
       this.hud();
       return;
     }
     v.art('walnut', 62, 15, 255, 60);
     v.text(title, 77, 20, 226, 47, 24, '#fff1be');
     v.settingsButton(322, 24, () => this.openSettings());
-    v.ruleHint(this.ruleText(), 18, 79, 354, 42);
+    v.shotHud(18, 79, 354, 42, this.ruleText(), !!this.turnCue());
     const size = Math.min(378, h - 310),
       top = (h - size) / 2 - 16;
     v.makeBoard((390 - size) / 2, top, size, this.save.data.wallet.equipped['棋桌'] === 'walnut');
@@ -687,29 +784,21 @@ export class CarromTable extends Component {
     this.paint();
     v.art('walnut', 26, top + size + 8, 338, 61);
     this.statusLabel = v.text('', 48, top + size + 11, 294, 53, 16, '#fff1ce');
-    v.slider(34, top + size + 77, 322, 46);
+    v.slider(22, top + size + 77, 281, 46);
+    v.cancelSlot(311, top + size + 72);
     this.paint();
-    v.cancelSlot(105, h - 52, 180, 44);
     this.hud();
   }
   private hud() {
     if (!this.statusLabel) return;
-    const g = this.game,
-      gesture = this.hold?.gesture;
+    const g = this.game;
     const room = this.online && this.community.rooms.room;
-    let turn = '';
-    if (g.phase === 'ready' && (g.players || this.ai)) {
-      const player = g.players?.[g.turn];
-      const label = player ? this.playerLabel(player, g.turn) : g.turn === 0 ? '你' : '阿洛';
-      turn = label === '你' ? '轮到你' : '轮到' + label;
-      if (player && ['colors', 'polarity'].includes(g.mode)) turn += '（' + player.symbol + '）';
-      if (room)
-        turn +=
-          '  ' +
-          Math.max(0, Math.ceil((room.turnDeadline - this.serverOffset - Date.now()) / 1000)) +
-          '秒';
-    }
-    // During a shot the moving pieces already communicate the turn state.
+    const cue = this.turnCue();
+    if (cue) this.v.showTurn(cue);
+    const clock =
+      room && g.phase === 'ready'
+        ? Math.max(0, Math.ceil((room.turnDeadline - this.serverOffset - Date.now()) / 1000)) + '秒'
+        : '';
     const outcome =
       g.phase === 'ready' &&
       g.shots &&
@@ -717,13 +806,7 @@ export class CarromTable extends Component {
         /退一子|罚一子|返场|下一杆|解冻|罚五子/.test(g.message))
         ? g.message
         : '';
-    const str =
-      this.notice ||
-      (gesture
-        ? gesture.cancelReady
-          ? '松手取消'
-          : '力度 ' + Math.round(gesture.shot.power * 100) + '%'
-        : [turn, this.scoreLine(), outcome].filter(Boolean).join('\n'));
+    const str = this.notice || [this.scoreLine(), clock, outcome].filter(Boolean).join('\n');
     if (this.displayKey !== str) {
       this.statusLabel.string = str;
       this.displayKey = str;
@@ -734,15 +817,21 @@ export class CarromTable extends Component {
     if (this.game.phase === 'ready')
       this.baseline = worldToSeat(this.game.striker, this.viewSeat()).x;
     this.v.slideKnob(this.baseline);
-    this.v.pieces(
+    this.v.pieces(this.game, this.viewSeat(), this.save.data.wallet.equipped, this.effects);
+    this.paintAim();
+  }
+  private paintAim(frameMs = 0) {
+    const gesture = this.hold?.gesture;
+    if (gesture) gesture.dirty = false;
+    this.v.aimOverlay(
       this.game,
       this.viewSeat(),
-      this.hold?.gesture,
-      this.save.data.wallet.equipped,
-      this.effects,
+      gesture,
       this.guideVisible,
       this.controls.cue,
       this.controls.object,
+      this.game.players?.[this.game.turn]?.seat ?? (this.ai ? this.game.turn * 2 : undefined),
+      frameMs,
     );
   }
   private controlled() {
@@ -803,10 +892,17 @@ export class CarromTable extends Component {
     if (Math.hypot(point.x - s.x, point.y - s.y) * k > 25) return;
     this.hold = {
       id,
-      gesture: createAimGesture(id, point.x, point.y, k, Date.now(), this.game, this.controls),
+      gesture: createAimGesture(
+        id,
+        point.x,
+        point.y,
+        (k * this.v.scale * view.getScaleX()) / view.getDevicePixelRatio(),
+        Date.now(),
+        this.game,
+        this.controls,
+      ),
     };
-    this.paint();
-    this.hud();
+    this.paintAim();
   }
   private move(e: EventTouch) {
     if (!this.hold || e.getID() !== this.hold.id) return;
@@ -818,8 +914,7 @@ export class CarromTable extends Component {
         point = this.world(pt);
       updateAimGesture(gesture, point, Date.now());
       gesture.cancelReady = this.v.overBin(pt);
-      this.paint();
-      this.hud();
+      gesture.dirty = true;
     }
   }
   private up(e: EventTouch) {
@@ -845,16 +940,12 @@ export class CarromTable extends Component {
     }
     if (!held.gesture || !this.controlled()) return;
     const end = this.world(pt);
-    if (
-      this.v.overBin(pt) ||
-      Math.hypot(end.x - held.gesture.x, end.y - held.gesture.y) * held.gesture.pixelsPerUnit <= 6
-    ) {
+    if (this.v.overBin(pt)) {
       this.paint();
       this.hud();
       return;
     }
-    if (!held.gesture.shot.power) updateAimGesture(held.gesture, end, Date.now());
-    const shot = settleAimGesture(held.gesture, Date.now());
+    const shot = updateAimGesture(held.gesture, end, Date.now());
     if (!shot?.power) {
       this.paint();
       this.hud();
@@ -924,6 +1015,7 @@ export class CarromTable extends Component {
     } else if (this.effects.length) {
       this.paint();
     }
+    if (this.hold?.gesture?.dirty) this.paintAim(dt * 1000);
     if (this.online && this.screen === 'play') this.hud();
     const hadEffects = this.effects.length;
     this.effects = this.effects.filter((e) => (e.life -= dt) > 0);
@@ -943,12 +1035,6 @@ export class CarromTable extends Component {
       )
         this.effects.push({ x: hit.x, y: hit.y, life: 0.32 });
       if (!['strike', 'wall', 'pocket', 'collision'].includes(hit.type)) continue;
-      if (hit.type === 'strike' && this.save.data.legacy.haptics) {
-        try {
-          if (host.wx) host.wx.vibrateShort?.({ type: 'light' });
-          else host.navigator?.vibrate?.(12);
-        } catch {}
-      }
       if (!this.save.data.legacy.sound || (!pocket && Date.now() - this.prevSound < 65)) continue;
       this.prevSound = Date.now();
       const clip =
@@ -963,9 +1049,11 @@ export class CarromTable extends Component {
       f = this.v.scale;
     return {
       screen: this.screen,
+      result: this.screen === 'result' ? this.resultSummary() : null,
       shots: this.game?.shots || 0,
       phase: this.game?.phase,
       turn: this.game?.turn,
+      turnCue: this.game && this.screen === 'play' ? this.turnCue() : null,
       score: this.game ? this.scoreLine() : '',
       board: this.v.board,
       layoutWidth: this.v.width,
@@ -986,15 +1074,15 @@ export class CarromTable extends Component {
       wallet: this.save.data.wallet.balance,
     };
   }
-  createRoom() {
+  createRoom(mode = this.mode, maxPlayers = this.count) {
     if (this.community.rooms.room) {
       this.go('room');
       return;
     }
     void this.act(async () => {
       await this.community.rooms.create({
-        mode: this.mode,
-        maxPlayers: this.count,
+        mode,
+        maxPlayers,
         board: 'ordinary',
       });
       this.go('room');
@@ -1238,6 +1326,8 @@ export class CarromTable extends Component {
       () => this.go(r ? 'room' : 'home'),
     );
     if (!c.enabled) {
+      half('好友对战', 0, 134, null);
+      half('凭房号加入', 1, 134, null);
       row('选一张同机棋桌', 194, () => this.go('tables'));
       return;
     }
@@ -1287,7 +1377,7 @@ export class CarromTable extends Component {
       row('刷新通讯录', 555, () => this.reloadLobby());
       return;
     }
-    half('创建棋桌', 0, 134, () => this.go('tables'));
+    v.button('好友对战', 22, 134, 168, 46, () => this.createRoom('classic', 2), true);
     half('凭房号加入', 1, 134, () => this.editText('输入好友房号', join));
     half('棋友与申请', 0, 191, () => this.go('contacts'));
     half(c.rooms.recoverable ? '恢复好友桌' : '刷新留言', 1, 191, () =>

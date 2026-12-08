@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { multiplayerClientSource } from '../network-config.mjs';
+import { carromLocalApi, localClientEnv, multiplayerClientSource } from '../network-config.mjs';
 
 test('production artifact carries the shared client and the configured public API endpoint', async () => {
   const publicApi = 'https://games.example/api/competition/v1';
@@ -48,4 +48,15 @@ test('per-game H5 release settings override the shared endpoint and omitted conf
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('local debugging connects H5 and WeChat through the public test gateway, with explicit overrides', () => {
+  const local = localClientEnv({});
+  assert.equal(local.COMPETITION_PUBLIC_API_URL, carromLocalApi);
+  assert.equal(local.COMPETITION_SERVICE_ENABLED, '1');
+  assert.equal(new URL(carromLocalApi).protocol, 'https:');
+  assert.equal(localClientEnv({ CARROM_API_URL: 'https://qa.example/test' }).COMPETITION_PUBLIC_API_URL, 'https://qa.example/test');
+  assert.equal(localClientEnv({ CARROM_OFFLINE: '1' }).COMPETITION_PUBLIC_API_URL, '');
+  assert.equal(localClientEnv({ COMPETITION_SERVICE_ENABLED: '0' }).COMPETITION_SERVICE_ENABLED, '0');
+  assert.equal(localClientEnv({ CARROM_WECHAT_TEST_APP_ID: 'test-id' }).WECHAT_APP_ID, 'test-id');
 });

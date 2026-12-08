@@ -6,6 +6,7 @@ import {
   settleAimGesture,
   readControls,
   guideSegment,
+  aimFrame,
 } from '../src/aim.mjs';
 import { guidePath } from '../src/aim.mjs';
 import { aimPreview } from '../src/core.mjs';
@@ -119,7 +120,7 @@ test('resting free aim also rejects release jitter and settles a held change onl
   assert.equal(settleAimGesture(g, 2000), accepted);
 });
 
-test('control settings scale the launch angle and force even when aimed at a disk', () => {
+test('power sensitivity scales force while every rotation setting launches along the pull axis', () => {
   const turn = (power, rotation) => {
     const { g, point } = gesture();
     g.tuning = readControls({ power, rotation });
@@ -127,7 +128,8 @@ test('control settings scale the launch angle and force even when aimed at a dis
     return updateAimGesture(g, point(38, 0), 20);
   };
   assert.ok(Math.abs(degrees(turn(100, 100)) + 90) < 1e-8);
-  assert.ok(Math.abs(degrees(turn(100, 50)) + 45) < 1e-8);
+  for (const rotation of [50, 125, 175, 200])
+    assert.ok(Math.abs(degrees(turn(100, rotation)) + 90) < 1e-8);
   assert.ok(turn(160, 100).power > turn(100, 100).power);
   assert.deepEqual(readControls({ power: -5, rotation: 300, cue: NaN, object: 25 }), {
     power: 50,
@@ -149,7 +151,7 @@ test('guide length spans the short line through the next disk or cushion and nev
   assert.deepEqual(guideSegment({ x: 0, y: 0 }, { x: 0, y: 9 }, 0, 65), { x: 0, y: 9 });
 });
 
-test('full cue and object guides touch disk rims, cushions and pocket capture boundaries', () => {
+test('full guides stop at the first impact and only mark contact on a struck disk', () => {
   const s = { x: 520, y: 790, r: 24 };
   const target = { x: 500, y: 500, r: 18 };
   const game = { striker: s, coins: [target], pocketRadius: 26 };
@@ -163,11 +165,81 @@ test('full cue and object guides touch disk rims, cushions and pocket capture bo
   );
   const next = guidePath(game, target, cut.nx, cut.ny, 100, 56);
   assert.equal(next.hit, null);
-  assert.ok(Math.min(next.contact.x, next.contact.y) === 70);
+  assert.equal(next.contact, null);
+  assert.ok(Math.abs(Math.min(next.tip.x, next.tip.y) - 70 - target.r) < 1e-8);
   assert.equal(guidePath(game, s, 0, -1, 50, 65).contact, null);
   const blocker = { x: 500, y: 315, r: 18 };
   game.coins.push(blocker);
   assert.deepEqual(guidePath(game, target, 0, -1, 100, 56).contact, { x: 500, y: 333 });
   const pocket = guidePath(game, target, 404, -404, 100, 56);
   assert.ok(Math.abs(Math.hypot(pocket.tip.x - 904, pocket.tip.y - 96) - 26) < 1e-7);
+});
+
+test('fine rotation on a tuned table updates on every move, including after a pause', () => {
+  const { g, point } = gesture();
+  g.tuning = readControls(null);
+  updateAimGesture(g, point(0, 40), 0);
+  for (const [offset, time] of [
+    [1.2, 180],
+    [3.7, 420],
+    [-2, 440],
+  ]) {
+    const shot = updateAimGesture(g, point(offset, 40), time);
+    const expected = (-Math.atan2(offset, 40) * 180) / Math.PI;
+    assert.ok(Math.abs(degrees(shot) - expected) < 1e-7);
+    assert.equal(settleAimGesture(g, time + 75), shot);
+  }
+});
+test('oblique full-length aim at an empty rail ends on-axis with no perpendicular tail', () => {
+  const striker = { x: 700, y: 600, r: 24 };
+  const game = { striker, coins: [] };
+  const path = guidePath(game, striker, 900, -560, 100, 65);
+  assert.equal(path.hit, null);
+  assert.equal(path.contact, null);
+  assert.equal(path.tip.x, 906);
+  const expectedY = striker.y - ((path.tip.x - striker.x) * 560) / 900;
+  assert.ok(Math.abs(path.tip.y - expectedY) < 1e-8);
+});
+
+test('an off-centre press stays idle until dragged, then aims from the striker in every seat', () => {
+  for (const [x, y] of [
+    [500, 790],
+    [790, 500],
+    [500, 210],
+    [210, 500],
+  ]) {
+    const game = { striker: { x, y, r: 24 }, coins: [] };
+    const g = createAimGesture(1, x + 36, y, 0.4, 0, game, readControls({ rotation: 180 }));
+    assert.equal(updateAimGesture(g, { x: x + 36, y }, 10).power, 0);
+    for (const [offsetX, offsetY] of [
+      [0, 100],
+      [-70, 80],
+      [100, -10],
+    ]) {
+      const shot = updateAimGesture(g, { x: x + offsetX, y: y + offsetY }, 40);
+      const span = Math.hypot(offsetX, offsetY);
+      assert.ok(Math.abs(shot.dx + offsetX / span) < 1e-10);
+      assert.ok(Math.abs(shot.dy + offsetY / span) < 1e-10);
+    }
+    assert.equal(updateAimGesture(g, { x, y }, 50).power, 0);
+  }
+});
+
+test('sparse moves bridge at most one display frame and reverse immediately', () => {
+  const { g, point } = gesture(390, []);
+  g.tuning = readControls(null);
+  const present = (x, now) => {
+    updateAimGesture(g, point(x, 60), now);
+    return aimFrame(g, true, 100, 100, 16.7, now);
+  };
+  present(0, 0);
+  present(2, 32);
+  const between = present(4, 65);
+  assert.notEqual(between, g.guideFrame);
+  const exact = aimFrame(g, true, 100, 100, 16.7, 82);
+  assert.equal(exact, g.guideFrame);
+  const lag = Math.hypot(exact.cue.tip.x - between.cue.tip.x, exact.cue.tip.y - between.cue.tip.y);
+  assert.ok(lag > 0 && lag * g.pixelsPerUnit <= 2.001);
+  assert.equal(present(1, 99), g.guideFrame);
+  assert.equal(present(-6, 110), g.guideFrame);
 });

@@ -18,7 +18,7 @@ import {
   UIOpacity,
 } from 'cc';
 import { pocketsFor } from '../../src/core.mjs';
-import { guidePath } from '../../src/aim.mjs';
+import { aimFrame } from '../../src/aim.mjs';
 import { worldToSeat } from '../../src/friends-core.mjs';
 
 export const ink = '#502811',
@@ -81,6 +81,34 @@ const faces: Record<string, string[]> = {
 const icons = ['table', 'trophy', 'people', 'house', 'target', 'gear', 'coin', 'avatar', 'disks'];
 const skins = ['flame', 'aqua', 'peach', 'lilac', 'mint', 'honey', 'walnut', 'parchment'];
 
+type TurnCue = { seat: number; actor: string; target: string; color: string };
+
+// Each guide keeps its mesh. Dragging changes transforms only, including the round tip.
+function makeGuide(parent: Node, name: string, tint: string, dashed = false) {
+  const root = node(parent, name);
+  const body = node(root, '线').addComponent(Graphics);
+  if (dashed) {
+    for (let i = 0; i < 9; i++) rect(body, i / 9, -1.9, 0.075, 3.8, tint);
+  } else {
+    rect(body, 0, -3.1, 1, 6.2, '#fff0be');
+    rect(body, 0, -2, 1, 4, tint);
+  }
+  const tip = node(root, '端点').addComponent(Graphics);
+  circle(tip, 0, 0, 4.4, tint);
+  root.active = false;
+  return { root, body: body.node, tip: tip.node };
+}
+type GuideStroke = ReturnType<typeof makeGuide>;
+function placeGuide(ray: GuideStroke, from: { x: number; y: number }, dx: number, dy: number,
+  start: number, end: number) {
+  ray.root.active = end > start;
+  if (!ray.root.active) return;
+  ray.root.setPosition(from.x + dx * start, -from.y - dy * start);
+  ray.root.angle = -Math.atan2(dy, dx) * 180 / Math.PI;
+  ray.body.setScale(end - start, 1, 1);
+  ray.tip.setPosition(end - start, 0);
+}
+
 export class TableView {
   layer: Node;
   targets: Target[] = [];
@@ -93,8 +121,20 @@ export class TableView {
   private waiting: { sprite: Sprite; key: string }[] = [];
   private surface: Graphics | null = null;
   private inkLayer: Graphics | null = null;
+  private aimLayer: Graphics | null = null;
+  private rays: { cue: GuideStroke; object: GuideStroke; pull: GuideStroke; contact: Node } | null =
+    null;
   private knob: Node | null = null;
   private cancelNode: Node | null = null;
+  private cancelHighlight: Node | null = null;
+  private turnHud: {
+    seat: number;
+    diagram: Graphics;
+    actor: Label;
+    target: Label;
+    chip: Graphics;
+  } | null = null;
+  private chargeHud: { root: Node; fills: Node[]; value: number } | null = null;
   private heldButton: Node | null = null;
   private rangeNodes = new Map<
     string,
@@ -161,9 +201,14 @@ export class TableView {
     this.knob = null;
     this.surface = null;
     this.inkLayer = null;
+    this.aimLayer = null;
+    this.rays = null;
     this.waiting = [];
     this.rangeNodes.clear();
     this.cancelNode = null;
+    this.cancelHighlight = null;
+    this.turnHud = null;
+    this.chargeHud = null;
     this.heldButton = null;
     const g = node(this.layer, '球房背景').addComponent(Graphics);
     rect(g, -1600, -1200, 3900, 3300, '#063b35');
@@ -174,7 +219,7 @@ export class TableView {
     } else {
       const bg = this.art(this.wide ? 'courtyard-wide' : 'courtyard', 0, 0, this.width, this.h);
       bg.color = color(this.wide ? '#7c9691' : '#a2b3a2');
-      if (screen !== 'play') {
+      if (screen !== 'play' && screen !== 'result') {
         const shade = node(this.layer, '菜单衬底').addComponent(Graphics);
         rect(shade, 12, 77, this.width - 24, this.h - 96, '#073c39c9', 17);
         line(shade, 29, 80, this.width - 29, 80, 1, '#e6c17494');
@@ -428,6 +473,92 @@ export class TableView {
     rect(g, x, y, w, h, '#05372fe0', 11);
     this.text(value, x + 9, y + 1, w - 18, h - 2, 15, '#fff3ce', true);
   }
+  shotHud(x: number, y: number, w: number, h: number, rule: string, competitive: boolean) {
+    if (competitive) {
+      const panel = node(this.layer, '对局席位', x, y);
+      const g = panel.addComponent(Graphics);
+      const split = Math.floor(w * 0.54);
+      rect(g, 0, 0, w, h, '#103c38', 12);
+      rect(g, split, 3, w - split - 3, h - 6, '#ffe1a0', 9);
+      const cy = h / 2;
+      this.turnHud = {
+        seat: -1,
+        diagram: node(panel, '出杆席位图', split + 21, cy).addComponent(Graphics),
+        chip: node(panel, '目标棋子', 21, cy).addComponent(Graphics),
+        target: this.text('', 39, 0, split - 44, h, 17, '#fff5d7', true, panel),
+        actor: this.text('', split + 41, 0, w - split - 47, h, 16, '#492b12', false, panel),
+      };
+    } else this.ruleHint(rule, x, y, w, h);
+
+    const charge = node(this.layer, '击球力度', x, y);
+    const g = charge.addComponent(Graphics);
+    rect(g, 0, 0, w, h, '#103c38', 12);
+    this.text('力度', 8, 0, 47, h, 16, '#ffefce', false, charge);
+    const width = w - 73;
+    const bar = node(charge, '蓄力刻度', 58, h / 2 - 8);
+    rect(bar.addComponent(Graphics), 0, 0, width, 16, '#57716a', 5);
+    const fills = ['#65e4c6', '#ffda76', '#ff9b49'].map((tint) => {
+      const fill = node(bar, '力度').addComponent(Graphics);
+      rect(fill, 0, 0, width, 16, tint, 5);
+      line(fill, width - 1, 2, width - 1, 14, 2, '#fff6dd');
+      fill.node.active = false;
+      return fill.node;
+    });
+    const ticks = node(bar, '分格').addComponent(Graphics);
+    for (let i = 1; i < 10; i++)
+      line(ticks, (width * i) / 10, 0, (width * i) / 10, 16, 2, '#173c38');
+    this.chargeHud = { root: charge, fills, value: -1 };
+    charge.active = false;
+  }
+  showTurn(cue: TurnCue) {
+    const hud = this.turnHud;
+    if (!hud) return;
+    if (hud.seat !== cue.seat) {
+      hud.seat = cue.seat;
+      const g = hud.diagram;
+      g.clear();
+      rect(g, -14, -14, 28, 28, '#794624', 6);
+      rect(g, -10, -10, 20, 20, '#efd197', 3);
+      const dx = [0, 1, 0, -1][cue.seat],
+        dy = [1, 0, -1, 0][cue.seat];
+      circle(g, dx * 11, dy * 11, 7, '#164f49');
+      circle(g, dx * 11, dy * 11, 4, '#83f2d7');
+    }
+    if (hud.actor.string !== cue.actor) hud.actor.string = cue.actor;
+    if (hud.target.string === cue.target) return;
+    hud.target.string = cue.target;
+    const g = hud.chip;
+    g.clear();
+    if (cue.color) {
+      const [rim, face, edge] = faces[cue.color];
+      circle(g, 0, 0, 13, '#ffe4a9');
+      circle(g, 0, 0, 11.5, rim);
+      circle(g, 0, -0.7, 9.5, face);
+      ring(g, 0, -0.7, 6, 1.1, edge);
+    } else {
+      for (const [offset, kind] of [
+        [-5, 'black'],
+        [5, 'white'],
+      ] as const) {
+        circle(g, offset, 0, 8.5, '#ffe4a9');
+        circle(g, offset, 0, 7, faces[kind][1]);
+      }
+    }
+  }
+  private showCharge(gesture: any) {
+    const hud = this.chargeHud;
+    if (!hud) return;
+    hud.root.active = !!gesture;
+    if (!gesture) return;
+    const power = gesture.cancelReady ? 0 : gesture.shot.power;
+    if (hud.value === power) return;
+    hud.value = power;
+    const selected = power < 0.5 ? 0 : power < 0.8 ? 1 : 2;
+    hud.fills.forEach((fill, i) => {
+      fill.active = power > 0 && i === selected;
+      if (fill.active) fill.setScale(power, 1, 1);
+    });
+  }
   header(title: string, hint: string, back?: () => void) {
     if (back) this.button('‹', 16, 26, 46, 46, back);
     this.art('walnut', back ? 68 : 22, 13, back ? 307 : 346, 62);
@@ -459,12 +590,6 @@ export class TableView {
       const sign = id === 'back' ? 1 : -1;
       bar(7 * sign, -8, -3 * sign, 0);
       bar(-3 * sign, 0, 7 * sign, 8);
-    } else if (id === 'trash') {
-      rect(g, -7, -4, 14, 14, ink, 2);
-      bar(-10, -7, 10, -7);
-      bar(-4, -11, 4, -11);
-      line(g, -3, -1, -3, 7, 1.4, '#fff4df');
-      line(g, 3, -1, 3, 7, 1.4, '#fff4df');
     } else if (id === 'video') {
       rect(g, -12, -9, 24, 18, ink, 4);
       g.fillColor = color('#ffda74');
@@ -495,12 +620,6 @@ export class TableView {
     } else if (id === 'infinity') {
       ring(g, -5, 0, 6, 2.6, ink);
       ring(g, 5, 0, 6, 2.6, ink);
-    } else if (id.startsWith('haptics')) {
-      rect(g, -5, -9, 10, 18, ink, 2);
-      if (id.endsWith('-on')) {
-        bar(-9, -5, -10, 4, 2);
-        bar(9, -5, 10, 4, 2);
-      }
     } else if (id.startsWith('motion')) {
       circle(g, 4, 0, 6, ink);
       if (id.endsWith('-off')) {
@@ -538,6 +657,110 @@ export class TableView {
   }
   settingsButton(x: number, y: number, open: () => void) {
     this.iconButton('设置与规则', 'settings', x, y, open);
+  }
+  resultCard(
+    result: {
+      title: string;
+      mode: string;
+      detail: string;
+      icon: string;
+      stats: { label: string; value: string }[];
+      stars: number | null;
+      reward: string;
+    },
+    replay: string,
+    again: () => void,
+    exit: () => void,
+    bonus: (() => void) | null,
+  ) {
+    const wide = this.wide;
+    const cardW = wide ? 674 : 350;
+    const colW = wide ? 310 : cardW - 36;
+    const rows = Math.ceil(result.stats.length / 2);
+    const statsH = rows * 61 - 7;
+    const rewardH = result.reward ? 46 : 0;
+    const heroH = (wide ? 162 : 186) + (result.detail ? 43 : 0) + (result.stars !== null ? 32 : 0);
+    const bodyH = statsH + rewardH + 125 + (bonus ? 54 : 0);
+    const cardH = wide ? Math.max(heroH, bodyH) + 36 : heroH + bodyH + 28;
+    const x = (this.width - cardW) / 2,
+      y = (this.h - cardH) / 2;
+    const panel = node(this.layer, '结算记分牌').addComponent(Graphics);
+    rect(panel, x, y + 4, cardW, cardH, '#102d24', 23);
+    rect(panel, x, y, cardW, cardH, '#b99155', 23);
+    rect(panel, x + 2, y + 2, cardW - 4, cardH - 4, '#113c33', 21);
+    for (const px of [x + 13, x + cardW - 13])
+      for (const py of [y + 14, y + cardH - 14]) circle(panel, px, py, 2, '#cda466');
+
+    const heroW = wide ? cardW - colW - 43 : cardW;
+    const cx = x + heroW / 2;
+    const heroY = wide ? y + (cardH - heroH) / 2 : y + 5;
+    const artSize = wide ? 74 : 94;
+    const artY = heroY + 12;
+    circle(panel, cx, artY + artSize / 2, artSize / 2, '#285345');
+    ring(panel, cx, artY + artSize / 2, artSize / 2, 1.4, '#c3995d');
+    this.art(result.icon, cx - artSize / 2, artY, artSize, artSize);
+    const modeY = artY + artSize + 4;
+    this.text(result.mode, cx - heroW / 2 + 12, modeY, heroW - 24, 24, 16, '#e5c890');
+    const titleY = modeY + 23;
+    this.text(result.title, cx - heroW / 2 + 14, titleY, heroW - 28, 50, 35, '#fff3cf');
+    if (result.stars !== null) {
+      for (let i = 0; i < 3; i++) {
+        this.text(
+          i < result.stars ? '★' : '☆',
+          cx - 55 + 37 * i,
+          titleY + 48,
+          36,
+          32,
+          26,
+          i < result.stars ? '#ffcf69' : '#a8b9a6',
+        );
+      }
+    }
+    if (result.detail)
+      this.text(
+        result.detail,
+        cx - heroW / 2 + 22,
+        titleY + 49 + (result.stars !== null ? 32 : 0),
+        heroW - 44,
+        39,
+        16,
+        '#d6e4d7',
+      );
+
+    const colX = wide ? x + cardW - colW - 19 : x + 18;
+    const bodyY = wide ? y + (cardH - bodyH) / 2 : y + heroH + 10;
+    if (wide) line(panel, colX - 15, y + 26, colX - 15, y + cardH - 26, 1, '#64826c');
+    const tileW = (colW - 8) / 2;
+    result.stats.forEach((stat, i) => {
+      const tx = colX + (i % 2) * (tileW + 8),
+        ty = bodyY + Math.floor(i / 2) * 61;
+      rect(panel, tx, ty, tileW, 54, '#254e42', 8);
+      this.text(stat.label, tx + 6, ty + 3, tileW - 12, 20, 14, '#d0e1cb');
+      this.text(stat.value, tx + 5, ty + 22, tileW - 10, 28, 21, '#fff1cc');
+    });
+    let actionY = bodyY + statsH + 8;
+    if (result.reward) {
+      this.art('coin', colX + 4, actionY + 4, 32, 32);
+      this.text(result.reward, colX + 42, actionY, colW - 48, 41, 16, '#ffe0a2', true);
+      actionY += rewardH;
+    }
+    if (bonus) {
+      this.button(
+        '额外 10 棋票',
+        colX,
+        actionY,
+        colW,
+        49,
+        bonus,
+        false,
+        '',
+        'video',
+        '看视频再领 10 棋票',
+      );
+      actionY += 54;
+    }
+    this.button(replay, colX, actionY, colW, 55, again, true);
+    this.button('回到会所', colX, actionY + 60, colW, 53, exit, false, '', 3);
   }
   iconButton(name: string, id: string, x: number, y: number, fn: () => void) {
     const group = node(this.layer, name),
@@ -588,7 +811,7 @@ export class TableView {
     const skin = accent
       ? 'flame'
       : motif === 1
-        ? 'lilac'
+        ? 'honey'
         : motif === 2
           ? 'mint'
           : motif === 3 || motif === 6
@@ -679,12 +902,26 @@ export class TableView {
     r.label.string = value + '%';
     r.knob.setPosition(r.x + (r.w * (value - min)) / (max - min), -r.y);
   }
-  cancelSlot(x: number, y: number, w: number, h: number) {
+  cancelSlot(x: number, y: number) {
+    const w = 60,
+      h = 56;
     this.cancelZone = { x, y, w, h };
-    const zone = node(this.layer, '取消击球');
-    this.art('lilac', x, y, w, h, zone);
-    this.glyph(zone, 'trash', x + 25, y + h / 2);
-    this.text('拖到此处取消', x + 42, y, w - 50, h, 16, ink, true, zone);
+    const zone = node(this.layer, '取消击球', x + w / 2, y + h / 2);
+    const draw = (parent: Node, armed: boolean) => {
+      const g = parent.addComponent(Graphics);
+      const fg = armed ? '#473019' : '#f7ead3';
+      rect(g, -28, -24, 56, 48, armed ? '#fff1bb' : '#d2bc8e', 12);
+      rect(g, -26.5, -22.5, 53, 45, armed ? '#ffcb74' : '#274c46', 11);
+      line(g, -8, -8, 7, -8, 2.8, fg);
+      line(g, 7, -8, 7, -2, 2.8, fg);
+      line(g, -8, -8, -2, -14, 2.8, fg);
+      line(g, -8, -8, -2, -2, 2.8, fg);
+      this.text(armed ? '松手撤杆' : '撤杆', -26, 0, 52, 21, armed ? 12 : 14, fg, false, parent);
+    };
+    draw(zone, false);
+    this.cancelHighlight = node(zone, '松手撤杆');
+    draw(this.cancelHighlight, true);
+    this.cancelHighlight.active = false;
     zone.active = false;
     this.cancelNode = zone;
   }
@@ -704,7 +941,17 @@ export class TableView {
     const overlay = node(this.layer, '棋面', x, y);
     overlay.setScale(size / 1000, size / 1000, 1);
     this.surface = node(overlay, '袋口与机关').addComponent(Graphics);
-    this.inkLayer = node(overlay, '棋子与球路').addComponent(Graphics);
+    this.inkLayer = node(overlay, '棋子').addComponent(Graphics);
+    this.aimLayer = node(overlay, '出杆提示').addComponent(Graphics);
+    const contact = node(overlay, '碰撞接触点').addComponent(Graphics);
+    circle(contact, 0, 0, 4, '#925029');
+    contact.node.active = false;
+    this.rays = {
+      cue: makeGuide(overlay, '母球路线', '#195c58'),
+      object: makeGuide(overlay, '子球路线', '#a33224', true),
+      pull: makeGuide(overlay, '回拉方向', '#a26328'),
+      contact: contact.node,
+    };
   }
   scenery(game: any, seat = 0) {
     const g = this.surface;
@@ -754,16 +1001,7 @@ export class TableView {
           line(g, x + d, y - 8, x + d + 4, y + 8, 2, '#e8c487');
     }
   }
-  pieces(
-    game: any,
-    seat: number,
-    gesture: any,
-    equipped: any,
-    effects: any[],
-    guide = false,
-    cueLength = 42,
-    objectLength = 50,
-  ) {
+  pieces(game: any, seat: number, equipped: any, effects: any[]) {
     const g = this.inkLayer;
     if (!g) return;
     g.clear();
@@ -839,66 +1077,6 @@ export class TableView {
         }
       }
     }
-    const aim = gesture?.shot;
-    if (this.cancelNode) this.cancelNode.active = !!gesture;
-    if (aim?.power > 0 && !gesture.cancelReady) {
-      const s = game.striker,
-        start = worldToSeat(s, seat);
-      const axis = worldToSeat({ x: s.x + aim.dx, y: s.y + aim.dy }, seat);
-      const dx = axis.x - start.x,
-        dy = axis.y - start.y;
-      // The spring stretches behind the striker along its actual launch axis.
-      const length = 28 + aim.power * 133,
-        turns = 6,
-        steps = turns * 8;
-      let lastX = start.x - dx * s.r,
-        lastY = start.y - dy * s.r;
-      for (let j = 1; j <= steps; j++) {
-        const t = j / steps,
-          offset = Math.sin(t * turns * Math.PI * 2) * 12;
-        const x = start.x - dx * (s.r + length * t) - dy * offset,
-          y = start.y - dy * (s.r + length * t) + dx * offset;
-        line(g, lastX, lastY, x, y, 7, ink);
-        line(g, lastX, lastY - 1, x, y - 1, 3.5, '#58e3c0');
-        lastX = x;
-        lastY = y;
-      }
-      circle(g, lastX, lastY, 5, ink);
-      const drawPath = (disk: any, vx: number, vy: number, percent: number, object: boolean) => {
-        const path = guidePath(game, disk, vx, vy, percent, object ? 56 : 65);
-        if (!path) return null;
-        const from = worldToSeat(disk, seat),
-          tip = worldToSeat(path.tip, seat);
-        const len = Math.hypot(tip.x - from.x, tip.y - from.y);
-        const tint = object ? '#a33224' : '#1a5d58';
-        // Start at the visible rim. A dot at the exact endpoint survives any dash spacing.
-        if (len > disk.r) {
-          const ux = (tip.x - from.x) / len,
-            uy = (tip.y - from.y) / len;
-          for (let d = disk.r; d < len; d += object ? 20 : 16) {
-            const end = Math.min(d + (object ? 13 : 6), len);
-            line(
-              g,
-              from.x + ux * d,
-              from.y + uy * d,
-              from.x + ux * end,
-              from.y + uy * end,
-              4.2,
-              tint,
-            );
-          }
-        }
-        if (path.contact) {
-          const p = worldToSeat(path.contact, seat);
-          line(g, tip.x, tip.y, p.x, p.y, 3.3, tint);
-          circle(g, p.x, p.y, 4, tint);
-        } else circle(g, tip.x, tip.y, 3.5, tint);
-        return path;
-      };
-      const path = drawPath(s, aim.dx, aim.dy, cueLength, false);
-      if (guide && path?.hit && game.coins.includes(path.hit) && !path.hit.ice)
-        drawPath(path.hit, path.nx, path.ny, objectLength, true);
-    }
     for (const e of effects) {
       const p = worldToSeat(e, seat),
         r = 8 + (1 - e.life / 0.32) * 28;
@@ -917,5 +1095,78 @@ export class TableView {
           );
         }
     }
+  }
+  aimOverlay(
+    game: any,
+    seat: number,
+    gesture: any,
+    guide: boolean,
+    cueLength: number,
+    objectLength: number,
+    activeSeat?: number,
+    frameMs = 0,
+  ) {
+    const g = this.aimLayer;
+    const rays = this.rays;
+    if (!g || !rays) return;
+    g.node.active = !gesture;
+    if (!gesture) g.clear();
+    const aim = gesture?.shot;
+    if (this.cancelNode) this.cancelNode.active = !!gesture;
+    if (this.cancelHighlight) this.cancelHighlight.active = !!gesture?.cancelReady;
+    this.showCharge(gesture);
+    if (activeSeat !== undefined && game.phase === 'ready' && !gesture) {
+      // A double chevron on the active baseline points at the striker from its owner's seat.
+      const p = worldToSeat(game.striker, seat);
+      const side = (activeSeat - seat + 4) % 4;
+      const dx = [0, 1, 0, -1][side],
+        dy = [1, 0, -1, 0][side];
+      ring(g, p.x, p.y, game.striker.r + 8, 6, '#236456');
+      for (const offset of [43, 66]) {
+        const x = p.x + dx * offset,
+          y = p.y + dy * offset;
+        for (const sign of [-1, 1]) {
+          const endX = x + dx * 17 + dy * 26 * sign;
+          const endY = y + dy * 17 - dx * 26 * sign;
+          line(g, x, y, endX, endY, 13, '#20493b');
+          line(g, x, y, endX, endY, 6, '#ffe19b');
+        }
+      }
+    }
+    if (!aim?.power || gesture.cancelReady) {
+      for (const ray of [rays.cue, rays.object, rays.pull]) ray.root.active = false;
+      rays.contact.active = false;
+      if (gesture) gesture.guideFrame = null;
+      return;
+    }
+    const { cue, object } = aimFrame(gesture, guide, cueLength, objectLength, frameMs, Date.now());
+    const striker = worldToSeat(game.striker, seat);
+    const tip = worldToSeat(cue.tip, seat);
+    const length = Math.hypot(tip.x - striker.x, tip.y - striker.y);
+    const forward = worldToSeat({ x: game.striker.x + aim.dx, y: game.striker.y + aim.dy }, seat);
+    const dx = length > 0 ? (tip.x - striker.x) / length : forward.x - striker.x;
+    const dy = length > 0 ? (tip.y - striker.y) / length : forward.y - striker.y;
+    placeGuide(rays.cue, striker, dx, dy, game.striker.r, length);
+    placeGuide(rays.pull, striker, -dx, -dy, game.striker.r + 4, Math.min(aim.pull, 112));
+    rays.contact.active = !!cue.contact;
+    if (cue.contact) {
+      const p = worldToSeat(cue.contact, seat);
+      rays.contact.setPosition(p.x, -p.y);
+    }
+    if (object) {
+      const disk = worldToSeat(cue.hit, seat);
+      const end = worldToSeat(object.tip, seat);
+      const span = Math.hypot(end.x - disk.x, end.y - disk.y);
+      if (span > cue.hit.r)
+        placeGuide(
+          rays.object,
+          disk,
+          (end.x - disk.x) / span,
+          (end.y - disk.y) / span,
+          cue.hit.r,
+          span,
+        );
+      else rays.object.root.active = false;
+    } else rays.object.root.active = false;
   }
 }

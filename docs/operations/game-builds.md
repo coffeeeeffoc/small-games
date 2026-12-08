@@ -68,7 +68,7 @@ pnpm build:games --build-type production
 
 优先级为单游戏 `gameOverrides[game].buildType` → `--build-type` → `targets[].buildType` → 根 `buildType`。API 按单游戏 `apiUrls.test/production` 覆盖全局同名字段，开发测试与测试共用 `test`；未配置对应地址的联网包在编译前报错。`backend: false` 仍清空包内 API，目标级广告／后端布尔组合保持原语义。配置指定的测试地址不得与该游戏有效正式地址相同；正式地址拒绝回环地址和 HTTP，不能用 `localBackend` 绕过。开发按钮规则适用于 H5。
 
-Runtime 源码按 game ID 隔离服务、可供多游戏共用；**当前上述 FRP 网关只放行夜航守望**，因此根配置将它登记为夜航专用测试地址。其他游戏需配置已接通的测试地址；若日后网关和测试部署支持多款，才可移到全局 `apiUrls.test`。仅更改打包参数不会扩展服务器白名单。
+Runtime 源码按 game ID 隔离服务、可供多游戏共用；**当前上述 FRP 网关的 /api/competition/v1 路径只放行夜航守望**，因此根配置将它登记为夜航专用测试地址。其他游戏需配置已接通的测试地址；若日后网关和测试部署支持多款，才可移到全局 `apiUrls.test`。仅更改打包参数不会扩展服务器白名单。
 
 计划、ZIP 名称和清单记录实际包类型，计划及清单记录有效 API 和客户端 `devMode`。服务器调试资产能力须另行显式启用并验证，客户端开发模式不构成授权。旧配置不指定 `buildType` 时仍支持原 `apiUrl`；新字段与旧 `apiUrl` 同时存在会报错，避免静默选错服务器。
 
@@ -134,4 +134,4 @@ H5 配套 JSON 清单的 `release` 与包内 `game-service-config.js` 同时保�
 
 ## 克朗棋双端构建
 
-`pnpm build:games --config infra/builds/carrom-club.mjs` 使用同一 Creator 3.8.8 场景构建 TapTap H5 ZIP 和微信小游戏工程。根配置管理平台、包类型、广告位、后端与无尽模式计分。默认离线、关闭广告；开发包在两端均提供调试面板。兼容预设读取同一根配置，并沿用环境变量切换渠道广告与联网。微信模拟器请从「小游戏 → 导入」打开工程，并在提示游客身份受限时选择「使用测试号」。也可在构建前设置 `CARROM_WECHAT_TEST_APP_ID` 直接生成测试号预览包。启用联网时指定该游戏可访问的 competition API；启用奖励广告时分别填写两个渠道属于本应用的广告位。微信发布模式还需有效的微信 AppID。棋盘和音频使用本地分包，无需配置远程素材 URL。
+`pnpm build:games --config infra/builds/carrom-club.mjs` 使用同一 Creator 3.8.8 场景构建 TapTap H5 ZIP 和微信小游戏工程。根配置管理平台、包类型、广告位、后端与无尽模式计分。默认通过 SakuraFrp 连接克朗棋本地 Docker 服务，关闭广告。独立测试路径与启动命令见[克朗棋运行说明](../../games/local/carrom-club/README.md#运行与打包)。开发包在两端均提供调试面板。兼容预设读取同一根配置，并沿用环境变量切换渠道广告与联网。微信模拟器请从「小游戏 → 导入」打开工程，并在提示游客身份受限时选择「使用测试号」。也可在构建前设置 `CARROM_WECHAT_TEST_APP_ID` 直接生成测试号预览包。启用联网时指定该游戏可访问的 competition API；启用奖励广告时分别填写两个渠道属于本应用的广告位。微信发布模式还需有效的微信 AppID。棋盘和音频使用本地分包，无需配置远程素材 URL。

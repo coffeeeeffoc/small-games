@@ -2,6 +2,10 @@
 
 本约定是开发模式语义、接线与验证的唯一维护入口；产品与改造要求见[通用开发规范](game-development.md)。适用于所有现有及后续新增小游戏的 Web/H5 入口，包含 Shell 内置游戏、独立页面及 iframe。
 
+## 本地联网调试
+
+本地联调默认启动 Docker Desktop 和该游戏的本地服务，再通过 SakuraFrp 的公网 HTTPS 域名访问。优先用两个独立会话在该域名上走通真实业务。各游戏使用已接通的测试路径，启动后等待 Docker 就绪并核对入口、身份和实际请求。克朗棋的启动命令及隧道配置见[克朗棋运行说明](../games/local/carrom-club/README.md#运行与打包)。
+
 ## 渠道包类型优先级
 
 统一 H5 打包配置指定 `buildType` 时，包内不可写的 `__SMALL_GAMES_BUILD__.type` 优先于所有 URL、父页面和存储开关：`development` 强制开启开发模式，按钮常驻（可拖动、可关闭面板，不能隐藏按钮或退出模式）；`test` 与 `production` 强制关闭，`?dev=1` 和旧存储不能开启。配置、服务器地址与单游戏覆盖见[构建指南](operations/game-builds.md)。`devMode` 清单字段只表示客户端开发模式，不授予服务器修改资产的权限。

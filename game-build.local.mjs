@@ -1,3 +1,5 @@
+import { carromLocalApi } from './games/local/carrom-club/network-config.mjs';
+
 /** 仅填写公开的渠道配置。
  * pnpm build:games --dry-run validates; pnpm build:games builds without uploading.
  */
@@ -106,7 +108,7 @@ const nightBuild = {
   },
   gameOverrides: {
     'night-overwatch': {
-      // 当前 FRP 网关只放行夜航；其他游戏接通后再配置其测试地址。
+      // 该 API 路径用于夜航；克朗棋使用独立的 /carrom-test/ 路径。
       apiUrls: { test: 'https://nas.hc2a5c9f0.nyat.app:29549/api/competition/v1' },
     },
   },
@@ -123,13 +125,13 @@ const profiles = {
     buildType: 'development', // development 显示调试入口；test / production 关闭。
     localBackend: true, // 允许 H5 开发包连接本机。微信联网需可访问的 HTTPS 地址。
     apiUrls: {
-      test: process.env.CARROM_API_URL || 'http://127.0.0.1:43002/api/competition/v1',
+      test: process.env.CARROM_API_URL || carromLocalApi,
       ...(process.env.CARROM_PRODUCTION_API_URL
         ? { production: process.env.CARROM_PRODUCTION_API_URL }
         : {}),
     },
     ads: [false],
-    backend: [false],
+    backend: [process.env.CARROM_OFFLINE !== '1'],
     targets: [
       {
         platform: 'taptap',
