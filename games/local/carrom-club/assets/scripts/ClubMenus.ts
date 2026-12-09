@@ -87,8 +87,8 @@ export function drawMenu(c: CarromTable) {
           go(dest),
         ),
       );
-      v.homeAction('自由练习', 'mint', 'target', 13, h * 0.806, 364, h * 0.081, () =>
-        c.newSolo(null, 'training'),
+      v.homeAction('自由练习', 'mint', 'target', 13, h * 0.806, 364, h * 0.081,
+        () => c.newSolo(null, 'training'), '自由练习 · 不限杆',
       );
       if (c.notice || c.save.warning)
         v.text(c.notice || c.save.warning, 18, h * 0.889, 354, 24, 14, '#fff2ce');
@@ -154,7 +154,7 @@ export function drawMenu(c: CarromTable) {
     case 'levels': {
       const pages = Math.ceil(LEVELS.length / 6),
         p = c.levelPage;
-      v.header('关卡挑战', '在限定杆数内清台，少用杆、少犯规可得三星。', back);
+      v.header('关卡挑战', '限杆内清台即可过关。零犯规并达到标杆可得三星。', back);
       v.text(
         '第 ' +
           (Math.floor((p * 6) / CHAPTER_SIZE) + 1) +
@@ -306,12 +306,14 @@ export function drawMenu(c: CarromTable) {
     case 'result': {
       const hostCanRematch = room && room.hostId === room.players[room.you]?.id;
       const replay = c.online ? (hostCanRematch ? '同桌再战' : '回到好友桌') : '再来一局';
+      const next = c.nextLesson();
       v.resultCard(
         c.resultSummary(),
         replay,
         () => c.again(),
         () => c.exitPlay(),
         c.canBonus() ? () => c.claimBonus() : null,
+        next ? () => c.newSolo(next.id, 'classic') : null,
       );
       break;
     }

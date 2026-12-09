@@ -19,7 +19,7 @@ function fresh() {
     legacy,
     table: null,
     best: 0,
-    reduced: false,
+    reduced: host.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true,
     roomCache: {},
   };
 }
@@ -74,7 +74,7 @@ function restore(value: any, fallback: any) {
     legacy,
     table,
     best: number(value.best),
-    reduced: value.reduced === true,
+    reduced: typeof value.reduced === 'boolean' ? value.reduced : fallback.reduced,
     roomCache: value.roomCache && typeof value.roomCache === 'object' ? value.roomCache : {},
   };
 }

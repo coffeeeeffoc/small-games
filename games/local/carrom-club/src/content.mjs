@@ -7,8 +7,8 @@ const INTRO_LEVELS = [
     shots: 2,
     legacyShots: 5,
     par: 1,
-    coins: [['white', 250, 280]],
-    tip: '滑轨移到右侧，瞄向左上袋口，再往后拉。',
+    coins: [['white', 145, 180]],
+    tip: '让母球、白子和角袋排成直线，再向后拉。',
   },
   {
     id: 'diagonal',
@@ -21,7 +21,7 @@ const INTRO_LEVELS = [
       ['white', 710, 300],
       ['white', 330, 390],
     ],
-    tip: '瞄准棋子背向袋口的一侧。',
+    tip: '先拖底线滑轨换个位置，让母球、白子和袋口对齐。',
   },
   {
     id: 'two-wings',

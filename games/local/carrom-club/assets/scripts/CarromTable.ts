@@ -52,12 +52,16 @@ import { LEVELS, endlessRules } from '../../src/content.mjs';
 import { unlocked } from '../../src/storage.mjs';
 import { transact } from '../../src/club-wallet.mjs';
 import { TableView, ink, muted, gold, node } from './TableView';
+import type { TableEffect } from './TableView';
 import { ClubSave } from './ClubSave';
 import { drawMenu, TABLES, TRICKS } from './ClubMenus';
 const { ccclass } = _decorator;
 const host = globalThis as any;
 const clone = (x: any) => JSON.parse(JSON.stringify(x));
 const newId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+const soundPriority: Record<string, number> = {
+  wall: 1, collision: 2, strike: 3, ice: 4, pocket: 5, queen: 6, scratch: 7,
+};
 
 @ccclass('CarromTable')
 export class CarromTable extends Component {
@@ -76,7 +80,7 @@ export class CarromTable extends Component {
   private matchId = '';
   private variant = 'classic';
   private hold: any = null;
-  private effects: any[] = [];
+  private effects: TableEffect[] = [];
   private fraction = 0;
   private think = 0;
   private asleep = false;
@@ -162,7 +166,7 @@ export class CarromTable extends Component {
   async start() {
     this.v = new TableView(this.node);
     this.audio = this.node.addComponent(AudioSource);
-    for (const name of ['wood', 'pocket', 'chime'])
+    for (const name of ['wood', 'pocket', 'chime', 'cushion', 'scratch', 'ice'])
       resources.load(name, AudioClip, (e, a) => {
         if (!e) this.clips[name] = a;
       });
@@ -383,6 +387,12 @@ export class CarromTable extends Component {
   stars() {
     return this.game?.players ? 0 : starsFor(this.game);
   }
+  nextLesson() {
+    const g = this.game;
+    if (this.online || this.freePlay || !g?.levelId || !this.stars()) return null;
+    const index = LEVELS.findIndex((l: any) => l.id === g.levelId);
+    return index >= 0 && unlocked(this.save.data.legacy, index + 1) ? LEVELS[index + 1] : null;
+  }
   resultSummary() {
     const g = this.game;
     const level = !g.players && LEVELS.find((l: any) => l.id === g.levelId);
@@ -413,7 +423,11 @@ export class CarromTable extends Component {
       ];
     } else if (exercise) {
       title = won ? '清台成功' : '挑战未通过';
-      detail = won ? '' : g.message;
+      detail = level && won
+        ? this.stars() === 3
+          ? '三星达成 · ' + g.playerShots + ' 杆清台，零犯规'
+          : '冲三星：' + level.par + ' 杆内清台，且零犯规'
+        : g.message;
       stats = [
         {
           label: '本局用杆',
@@ -611,6 +625,7 @@ export class CarromTable extends Component {
         if (k === 'reduced') d.reduced = !d.reduced;
         else d.legacy[k] = !d.legacy[k];
       });
+      if (k === 'reduced' && this.save.data.reduced) this.effects = [];
       this.render();
     });
   }
@@ -721,11 +736,19 @@ export class CarromTable extends Component {
   }
   scoreLine() {
     const g = this.game;
+    if (g.players && ['classic', 'classic-doubles', 'hikone', 'colors', 'polarity'].includes(g.mode))
+      return g.players
+        .filter((p: any, i: number) => g.mode !== 'classic-doubles' || i < 2)
+        .map((p: any, i: number) =>
+          (g.mode === 'classic-doubles' ? (p.color === 'white' ? '白队' : '黑队') : this.playerLabel(p, i)) +
+          '余' + remainingFriends(g, i) + '子')
+        .join('  ');
     if (g.players)
       return g.players
         .map((p: any, i: number) => this.playerLabel(p, i) + ' ' + friendsScore(g, i) + '分')
         .join('   ');
-    if (this.variant === 'training') return '自由练习   ·   已用 ' + g.playerShots + ' 杆';
+    const left = g.coins.filter((c: any) => !c.pocketed && c.kind === 'white').length;
+    if (this.variant === 'training') return '自由练习 · 剩 ' + left + ' 子 · 已用 ' + g.playerShots + ' 杆';
     if (g.levelId || this.variant !== 'classic')
       return this.variant === 'endless'
         ? g.endlessScore +
@@ -735,11 +758,13 @@ export class CarromTable extends Component {
             g.misses +
             '/' +
             g.endlessRules.missLimit
-        : '已用 ' +
+        : '剩 ' + left + ' 白子 · 已用 ' +
             g.playerShots +
             ' / ' +
             (g.shotLimit || LEVELS.find((l: any) => l.id === g.levelId)?.shots || '—') +
             ' 杆';
+    if (g.variant === 'classic') return '白方余 ' + left + ' 子   ·   黑方余 ' +
+      g.coins.filter((c: any) => !c.pocketed && c.kind === 'black').length + ' 子';
     const [a, b] = scoresFor(g);
     return '白方 ' + a + '   ·   黑方 ' + b;
   }
@@ -800,13 +825,19 @@ export class CarromTable extends Component {
       room && g.phase === 'ready'
         ? Math.max(0, Math.ceil((room.turnDeadline - this.serverOffset - Date.now()) / 1000)) + '秒'
         : '';
-    const outcome =
-      g.phase === 'ready' &&
-      g.shots &&
-      ((g.variant === 'endless' && !g.misses) ||
-        /退一子|罚一子|返场|下一杆|解冻|罚五子/.test(g.message))
-        ? g.message
-        : '';
+    let outcome = '';
+    if (g.phase === 'ready') {
+      if (this.hold?.gesture)
+        outcome = this.hold.gesture.cancelReady ? '松手撤杆，移出可继续瞄准' : '松手出杆，也可拖到「撤杆」取消';
+      else if (!g.shots && this.controlled()) outcome = '按住底线上的母球，向后拉，松手出杆';
+      else if (g.variant === 'endless' && g.misses === g.endlessRules.missLimit - 1 && g.misses)
+        outcome = '再空一杆就结束，进一子即可续局';
+      else if (g.shots && !g.players && !g.levelId && !['classic', 'legacy', 'endless'].includes(g.variant))
+        outcome = g.shotFoul ? '母球落袋，本杆进子返场'
+          : g.shotPots.length ? '本杆进 ' + g.shotPots.length + ' 子'
+          : '沿底线换个角度，再试一杆';
+      else if (g.shots) outcome = g.message;
+    }
     const str = this.notice || [this.scoreLine(), clock, outcome].filter(Boolean).join('\n');
     if (this.displayKey !== str) {
       this.statusLabel.string = str;
@@ -890,14 +921,15 @@ export class CarromTable extends Component {
     const point = this.world(pt),
       s = this.game.striker,
       k = this.v.board.size / 1000;
-    if (Math.hypot(point.x - s.x, point.y - s.y) * k > 25) return;
+    const cssScale = (this.v.scale * view.getScaleX()) / view.getDevicePixelRatio();
+    if (Math.hypot(point.x - s.x, point.y - s.y) * k > Math.max(25, 22 / cssScale)) return;
     this.hold = {
       id,
       gesture: createAimGesture(
         id,
         point.x,
         point.y,
-        (k * this.v.scale * view.getScaleX()) / view.getDevicePixelRatio(),
+        k * cssScale,
         Date.now(),
         this.game,
         this.controls,
@@ -906,6 +938,7 @@ export class CarromTable extends Component {
       ),
     };
     this.paintAim();
+    this.hud();
   }
   private move(e: EventTouch) {
     if (!this.hold || e.getID() !== this.hold.id) return;
@@ -916,7 +949,11 @@ export class CarromTable extends Component {
       const gesture = this.hold.gesture,
         point = this.world(pt);
       updateAimGesture(gesture, point, Date.now());
-      gesture.cancelReady = this.v.overBin(pt);
+      const cancelReady = this.v.overBin(pt);
+      if (gesture.cancelReady !== cancelReady) {
+        gesture.cancelReady = cancelReady;
+        this.hud();
+      }
       gesture.dirty = true;
     }
   }
@@ -1025,26 +1062,34 @@ export class CarromTable extends Component {
     if (hadEffects && !this.effects.length && this.screen === 'play') this.paint();
   }
   private feedback() {
-    const g = this.game,
-      e = g.events.splice(0);
-    for (const hit of e) {
-      const pocket = hit.type === 'pocket',
-        collide = hit.type === 'collision';
-      if (
-        (pocket || collide) &&
-        !this.save.data.reduced &&
-        Number.isFinite(hit.x) &&
-        this.effects.length < 10
-      )
-        this.effects.push({ x: hit.x, y: hit.y, life: 0.32 });
-      if (!['strike', 'wall', 'pocket', 'collision'].includes(hit.type)) continue;
-      if (!this.save.data.legacy.sound || (!pocket && Date.now() - this.prevSound < 65)) continue;
+    let best = 0, sound = '', volume = 0;
+    for (const hit of this.game.events.splice(0)) {
+      const type = hit.type === 'pocket' && hit.kind === 'striker' ? 'scratch'
+        : hit.type === 'pocket' && hit.kind === 'queen' ? 'queen' : hit.type;
+      const strength = Math.min(1, hit.strength ?? 0.7);
+      if (!this.save.data.reduced && Number.isFinite(hit.x) && Number.isFinite(hit.y) &&
+          ['pocket', 'scratch', 'queen', 'ice', 'collision'].includes(type)) {
+        if (this.effects.length === 10 && type !== 'collision') this.effects.shift();
+        if (this.effects.length < 10) {
+          const duration = type === 'collision' ? 0.18 : 0.38;
+          this.effects.push({ type, x: hit.x, y: hit.y, life: duration, duration, strength });
+        }
+      }
+      // Pick one accent per rendered frame, even when the break scatters a full rack.
+      const priority = soundPriority[type];
+      if (!priority || priority + strength <= best) continue;
+      best = priority + strength;
+      volume = type === 'wall' ? 0.16 + strength * 0.23 : 0.23 + strength * 0.42;
+      if (type === 'wall') sound = 'cushion';
+      else if (type === 'queen') sound = 'chime';
+      else if (type === 'collision' || type === 'strike')
+        sound = this.save.data.wallet.equipped['声音'] === 'chime' ? 'chime' : 'wood';
+      else sound = type;
+    }
+    const clip = this.clips[sound];
+    if (clip && this.save.data.legacy.sound && (best >= 4 || Date.now() - this.prevSound >= 65)) {
       this.prevSound = Date.now();
-      const clip =
-        this.clips[
-          pocket ? 'pocket' : this.save.data.wallet.equipped['声音'] === 'chime' ? 'chime' : 'wood'
-        ];
-      if (clip) this.audio.playOneShot(clip, 0.25 + Math.min(1, hit.strength ?? 0.6) * 0.44);
+      this.audio.playOneShot(clip, volume);
     }
   }
   private snapshot() {

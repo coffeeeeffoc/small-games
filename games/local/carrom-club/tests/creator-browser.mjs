@@ -9,6 +9,46 @@ import {
 import { createGame, chooseShot } from '../src/core.mjs';
 import { FULL_POWER_PULL, WIDE_FULL_POWER_PULL } from '../src/aim.mjs';
 
+async function checkTableSounds(page) {
+  const samples = await page.evaluate(async () => {
+    const cc = await globalThis.System.import('cc');
+    const table = cc.director.getScene().getComponentInChildren('CarromTable');
+    const played = [];
+    const original = table.audio.playOneShot;
+    const savedEffects = table.effects;
+    const settings = table.save.data;
+    const saved = [settings.legacy.sound, settings.reduced, table.prevSound];
+    table.audio.playOneShot = (clip) => played.push(clip.name);
+    function sample(events) {
+      table.prevSound = 0;
+      table.effects = [];
+      table.game.events.push(...events.map(e => ({ x: 100, y: 100, ...e })));
+      table.feedback();
+      return [played.splice(0), table.effects.map(effect => effect.type)];
+    }
+    try {
+      settings.legacy.sound = true;
+      settings.reduced = false;
+      const bank = sample([{ type: 'wall' }]);
+      const scratch = sample([{ type: 'collision' }, { type: 'pocket', kind: 'striker' }]);
+      const ice = sample([{ type: 'ice' }, { type: 'collision' }]);
+      settings.legacy.sound = false;
+      settings.reduced = true;
+      return [bank, scratch, ice, sample([{ type: 'pocket', kind: 'white' }])];
+    } finally {
+      [settings.legacy.sound, settings.reduced, table.prevSound] = saved;
+      table.effects = savedEffects;
+      table.audio.playOneShot = original;
+    }
+  });
+  assert.deepEqual(samples, [
+    [['cushion'], []],
+    [['scratch'], ['collision', 'scratch']],
+    [['ice'], ['ice', 'collision']],
+    [[], []],
+  ]);
+}
+
 // Some touch hosts deliver a new finger position in touchend without a final touchmove.
 async function checkReleaseDirection(page, ui) {
   const { board } = await ui.state();
@@ -102,6 +142,7 @@ try {
     await ui.tap('返回主页');
     await ui.tap('自由练习');
     await expect.poll(async () => (await ui.state()).score).toContain('自由练习');
+    if (!mobile) await checkTableSounds(page);
     if (mobile) await checkReleaseDirection(page, ui);
     await ui.tap('设置与规则');
     await ui.tap('声音  ·  开启');
@@ -169,14 +210,10 @@ try {
     const shot = chooseShot(createGame('first-touch')),
       s = await ui.state(),
       b = s.board;
-    const canvas = page.locator('#GameCanvas'),
-      rail = s.targets.find((t) => t.name.includes('底 线'));
-    const p = await ui.point(rail.x + ((shot.x - 235) / 530) * rail.w, rail.y + rail.h / 2);
-    if (mobile) await canvas.tap({ position: p });
-    else await canvas.click({ position: p });
+    assert.equal(shot.x, s.knobPosition, 'first lesson should be playable without positioning');
     // Mouse input lands on whole screen pixels. Use the actual baseline position
     // and pick a representable pull direction through the planned contact point.
-    const placed=(await ui.state()).knobPosition;
+    const placed=s.knobPosition;
     const from={x:b.x+b.size*placed/1000,y:b.y+b.size*0.79};
     const dx=shot.x+shot.dx-placed,dy=shot.dy;
     const origin=await ui.point(0,0), unit=await ui.point(100,0);
@@ -198,6 +235,7 @@ try {
     assert.equal(clear.result.title, '清台成功');
     assert.equal(clear.result.stars, 3);
     assert.match(clear.result.reward, /10 棋票/);
+    assert.match(clear.result.detail, /三星达成/);
     assert.equal(clear.layoutWidth, mobile ? 390 : 740);
     if (mobile) {
       for (const expected of [40, 40, 50]) {
@@ -207,7 +245,10 @@ try {
       assert.ok(!(await ui.state()).targets.some((t) => t.name === '额外 10 棋票'));
       assert.match((await ui.state()).result.reward, /20 棋票/);
     }
-    await ui.tap('回到会所');
+    await ui.tap('挑战下一关');
+    await expect.poll(async () => (await ui.state()).score).toContain('剩 2 白子');
+    assert.equal((await ui.state()).shots, 0);
+    await ui.tap('返回主页');
     await page.reload();
     await expect
       .poll(async () => (await ui.state())?.wallet, { timeout: 60000 })
@@ -257,6 +298,7 @@ try {
       await ui.stroke(base, { x: base.x - board.size * 0.1, y: base.y });
       await expect.poll(async () => (await ui.state()).shots).toBe(miss);
       await expect.poll(async () => (await ui.state()).phase).toBe(miss === 2 ? 'over' : 'ready');
+      if (miss === 1) assert.match((await ui.state()).status, /再空一杆/);
     }
     await expect.poll(async () => (await ui.state()).screen).toBe('result');
     assert.equal((await ui.state()).result.title, '0 分');

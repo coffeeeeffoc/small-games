@@ -1,5 +1,7 @@
 # 克朗棋会所上架资料
 
+最新微信开发预览为 `20261209T175829552Z-1d9812`，使用已有测试号，联网、无广告。开发者工具成功生成预览码并显示首页。本次更新了首关棋形、触屏提示、力度读数、按事件区分的音效与通关后直达下一关的入口。[首杆与连续挑战验收](../docs/design/creator-validation/README.md#2026-12-10-首杆与连续挑战)
+
 2026-12-10 的微信开发批次 `20261209T160058872Z-a7245d` 延续联网、无广告的测试号配置，去掉母球外的指示圈，并拉长竖屏蓄力行程。固定导入目录和批次内的 45 个文件逐一核对 SHA-256 一致，微信开发者工具已打开更新后的本地工程。88 项单测、类型检查以及 320×640、390×844、844×390 的 Creator 浏览器回归通过。竖屏触屏验证覆盖旧满力位置的部分蓄力、继续回拉至满力及松手出杆。实体手机手感待验。下表保留已有上架素材与录制记录。
 
 克朗棋 1.1.0 的本地开发批次 `20261208T165233121Z-38f3ae` 已生成联网、无广告的 TapTap H5 和微信测试号工程。两名浏览器玩家经 SakuraFrp 连接本地 Docker，完成建房、凭房号入座、准备、开局和换手。浏览器已验证拖拽、撤杆、贴库瞄准和横竖屏结算；微信开发者工具已显示经典单打棋桌，真机手感待验。[验收记录](../docs/design/creator-validation/README.md#2026-12-09-拖动方向与帧间隔)
@@ -11,8 +13,8 @@
 | 开发者的话 | 已提供 | [开发者的话](copy/developer-note.md)，说明摆位、家庭玩法和机关棋桌的设计。 |
 | 图标 | 已提供 | [棋手弹子](icon/红后-1024.png)，1024×1024 RGB PNG，采用与会所同款的棋手和棋子。 |
 | 宣传图 | 已提供 | [横版](promo/images/棋桌-1920x1080.jpg)与[方版](promo/images/棋桌-1440x1440.jpg)，1920×1080、1440×1440 JPEG。两幅均展示标题、棋手与棋面。 |
-| 宣传片 | 已提供 | [木桌上的四角](promo/videos/木桌上的四角.mp4)，18 秒，1280×720 H.264。庭院片头后展示真实经典单打片段、限杆选关与练习球路。 |
-| 游戏截图 | 已提供 | [截图目录](gameplay/screenshots/)，12 张 780×1624 JPEG，单张小于 300 KB。本轮重录了[回拉蓄力](gameplay/screenshots/04-回拉瞄准.jpg)、机关桌、无尽桌与[首页](gameplay/screenshots/01-棋社会所.jpg)，另有[限杆选关](gameplay/screenshots/02-限杆选关.jpg)、[练习球路](gameplay/screenshots/19-练习球路.jpg)和[设置](gameplay/screenshots/16-全局设置.jpg)。 |
-| 游戏内录屏 | 已提供 | [经典单打](gameplay/videos/经典单打-浏览器触屏.mp4)，18.24 秒，780×1624 H.264。Creator Web Mobile 浏览器触控实录，包含回拉、取消、摆位与击球。 |
+| 宣传片 | 已提供 | [木桌上的四角](promo/videos/木桌上的四角.mp4)，1280×720 H.264，保留庭院片头，随后展示新版两关的实际出杆与结算。 |
+| 游戏截图 | 已提供 | [截图目录](gameplay/screenshots/)，12 张 780×1624 JPEG，单张小于 300 KB。本轮重录了[首页](gameplay/screenshots/01-棋社会所.jpg)、[限杆选关](gameplay/screenshots/02-限杆选关.jpg)和[首关回拉](gameplay/screenshots/04-回拉瞄准.jpg)。其余为此前批次的机关、无尽、设置与练习画面。 |
+| 游戏内录屏 | 已提供 | [首杆到下一关](gameplay/videos/首杆到下一关.mp4)为本轮实录，780×1624 H.264，保留游戏声音。另有[前版经典单打](gameplay/videos/经典单打-浏览器触屏.mp4)，18.24 秒，记录回拉、取消、摆位与击球。 |
 
-图片已核对尺寸和文件大小。两份 MP4 均经 ffprobe 核对视频流，并用 FFmpeg 完整解码。上一批微信模拟器保留了[调整前的首页](../docs/design/creator-validation/欢乐棋会-微信-home.jpg)、[首关](../docs/design/creator-validation/欢乐棋会-微信-play.jpg)和[设置](../docs/design/creator-validation/欢乐棋会-微信-settings.jpg)画面。
+图片已核对尺寸和文件大小。本轮宣传片 21.61 秒，两关实录 18.59 秒。新视频均经 ffprobe 核对音视频流，并用 FFmpeg 完整解码。上一批微信模拟器保留了[调整前的首页](../docs/design/creator-validation/欢乐棋会-微信-home.jpg)、[首关](../docs/design/creator-validation/欢乐棋会-微信-play.jpg)和[设置](../docs/design/creator-validation/欢乐棋会-微信-settings.jpg)画面。

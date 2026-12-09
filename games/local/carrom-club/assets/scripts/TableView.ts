@@ -82,6 +82,14 @@ const icons = ['table', 'trophy', 'people', 'house', 'target', 'gear', 'coin', '
 const skins = ['flame', 'aqua', 'peach', 'lilac', 'mint', 'honey', 'walnut', 'parchment'];
 
 type TurnCue = { seat: number; actor: string; target: string; color: string };
+export type TableEffect = {
+  type: 'collision' | 'pocket' | 'scratch' | 'ice' | 'queen';
+  x: number;
+  y: number;
+  life: number;
+  duration: number;
+  strength: number;
+};
 
 // Each guide keeps its mesh. Dragging changes transforms only, including the round tip.
 function makeGuide(parent: Node, name: string, tint: string, dashed = false) {
@@ -134,7 +142,7 @@ export class TableView {
     target: Label;
     chip: Graphics;
   } | null = null;
-  private chargeHud: { root: Node; fills: Node[]; value: number } | null = null;
+  private chargeHud: { root: Node; fills: Node[]; value: number; percent: Label } | null = null;
   private heldButton: Node | null = null;
   private rangeNodes = new Map<
     string,
@@ -339,7 +347,7 @@ export class TableView {
     // Only the outgoing page animates. New controls stay at their final hit coordinates.
     const fade = old.getComponent(UIOpacity) || old.addComponent(UIOpacity);
     tween(fade)
-      .to(0.34, { opacity: 0 }, { easing: 'sineInOut' })
+      .to(0.16, { opacity: 0 }, { easing: 'sineOut' })
       .call(() => {
         if (this.outgoing === old) this.outgoing = null;
         if (old.isValid) old.destroy();
@@ -410,7 +418,8 @@ export class TableView {
       14,
       fn ? '#90551e' : '#566459',
     );
-    this.text(l.shots + ' 杆', bx + size + 2, by + 31, w - size - 14, 34, 14, '#18382d');
+    this.text('限 ' + l.shots + ' 杆', bx + size + 2, by + 29, w - size - 14, 22, 14, '#18382d');
+    if (fn) this.text('三星 ≤' + l.par + '杆', bx + size + 2, by + 52, w - size - 14, 22, 13, '#66411a');
     if (fn) this.targets.push({ x, y, w, h, fn, name: index + 1 + '   ' + l.title });
   }
   slider(x: number, y: number, w: number, h: number) {
@@ -494,7 +503,8 @@ export class TableView {
     const g = charge.addComponent(Graphics);
     rect(g, 0, 0, w, h, '#103c38', 12);
     this.text('力度', 8, 0, 47, h, 16, '#ffefce', false, charge);
-    const width = w - 73;
+    const width = w - 130;
+    const percent = this.text('', w - 68, 0, 62, h, 19, '#fff4d5', false, charge);
     const bar = node(charge, '蓄力刻度', 58, h / 2 - 8);
     rect(bar.addComponent(Graphics), 0, 0, width, 16, '#57716a', 5);
     const fills = ['#65e4c6', '#ffda76', '#ff9b49'].map((tint) => {
@@ -507,7 +517,7 @@ export class TableView {
     const ticks = node(bar, '分格').addComponent(Graphics);
     for (let i = 1; i < 10; i++)
       line(ticks, (width * i) / 10, 0, (width * i) / 10, 16, 2, '#173c38');
-    this.chargeHud = { root: charge, fills, value: -1 };
+    this.chargeHud = { root: charge, fills, value: -1, percent };
     charge.active = false;
   }
   showTurn(cue: TurnCue) {
@@ -551,6 +561,8 @@ export class TableView {
     hud.root.active = !!gesture;
     if (!gesture) return;
     const power = gesture.cancelReady ? 0 : gesture.shot.power;
+    const value = gesture.cancelReady ? '撤杆' : Math.round(power * 100) + '%';
+    if (hud.percent.string !== value) hud.percent.string = value;
     if (hud.value === power) return;
     hud.value = power;
     const selected = power < 0.5 ? 0 : power < 0.8 ? 1 : 2;
@@ -672,6 +684,7 @@ export class TableView {
     again: () => void,
     exit: () => void,
     bonus: (() => void) | null,
+    next: (() => void) | null,
   ) {
     const wide = this.wide;
     const cardW = wide ? 674 : 350;
@@ -759,8 +772,10 @@ export class TableView {
       );
       actionY += 54;
     }
-    this.button(replay, colX, actionY, colW, 55, again, true);
-    this.button('回到会所', colX, actionY + 60, colW, 53, exit, false, '', 3);
+    this.button(next ? '挑战下一关' : replay, colX, actionY, colW, 55, next ?? again, true);
+    const secondaryW = next ? (colW - 8) / 2 : colW;
+    if (next) this.button('再练本关', colX, actionY + 60, secondaryW, 53, again);
+    this.button('回到会所', colX + colW - secondaryW, actionY + 60, secondaryW, 53, exit, false, '', 3);
   }
   iconButton(name: string, id: string, x: number, y: number, fn: () => void) {
     const group = node(this.layer, name),
@@ -1001,7 +1016,7 @@ export class TableView {
           line(g, x + d, y - 8, x + d + 4, y + 8, 2, '#e8c487');
     }
   }
-  pieces(game: any, seat: number, equipped: any, effects: any[]) {
+  pieces(game: any, seat: number, equipped: any, effects: TableEffect[]) {
     const g = this.inkLayer;
     if (!g) return;
     g.clear();
@@ -1016,7 +1031,18 @@ export class TableView {
       ring(g, x, y - 2, r - 2, 1.6, edge);
       ring(g, x, y - 1, r * 0.72, 1.6, equipped['棋子'] === 'jade' ? '#499f8a' : edge);
       ring(g, x, y - 1, r * 0.49, 1.3, edge);
-      if (c.kind === 'striker') circle(g, x, y - 1, r * 0.14, '#ac854c');
+      if (c.kind === 'striker') {
+        line(g, x - 5, y, x, y - 5, 3, '#80552a');
+        line(g, x, y - 5, x + 5, y, 3, '#80552a');
+        line(g, x + 5, y, x, y + 5, 3, '#80552a');
+        line(g, x, y + 5, x - 5, y, 3, '#80552a');
+      }
+      if (c.kind === 'queen') {
+        line(g, x - 7, y - 3, x - 4, y + 4, 3, '#ffe6ac');
+        line(g, x - 4, y + 4, x, y - 3, 3, '#ffe6ac');
+        line(g, x, y - 3, x + 4, y + 4, 3, '#ffe6ac');
+        line(g, x + 4, y + 4, x + 7, y - 3, 3, '#ffe6ac');
+      }
       if (c.value && game.mode === 'mixer') {
         const segs = [
           [0, 0, 6, 0],
@@ -1078,10 +1104,19 @@ export class TableView {
       }
     }
     for (const e of effects) {
-      const p = worldToSeat(e, seat),
-        r = 8 + (1 - e.life / 0.32) * 28;
-      ring(g, p.x, p.y, r, 2, '#fff3bf');
-      if (equipped['碰撞'] === 'bloom')
+      const p = worldToSeat(e, seat);
+      const progress = 1 - e.life / e.duration;
+      const impact = e.type === 'collision';
+      const r = impact ? 5 + progress * (12 + 19 * e.strength) : 27 + progress * 34;
+      const alpha = Math.round(235 * (1 - progress)).toString(16).padStart(2, '0');
+      const tint = ({ collision: '#fffbe4', pocket: '#fff398', scratch: '#ff977f',
+        queen: '#ffce6b', ice: '#9decff' })[e.type] + alpha;
+      if (e.type === 'scratch') {
+        const d = 8 + progress * 8;
+        line(g, p.x - d, p.y - d, p.x + d, p.y + d, 4, tint);
+        line(g, p.x - d, p.y + d, p.x + d, p.y - d, 4, tint);
+      } else ring(g, p.x, p.y, r, impact ? 2.6 : 4, tint);
+      if (e.type !== 'scratch' && (!impact || equipped['碰撞'] === 'bloom'))
         for (let i = 0; i < 6; i++) {
           const a = (i * Math.PI) / 3;
           line(
@@ -1091,7 +1126,7 @@ export class TableView {
             p.x + Math.cos(a) * (r + 8),
             p.y + Math.sin(a) * (r + 8),
             3,
-            gold,
+            tint,
           );
         }
     }

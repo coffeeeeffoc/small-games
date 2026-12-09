@@ -431,7 +431,7 @@ export function resolveShot(game) {
     } else
       game.message = credited
         ? `漂亮！${credited > 1 ? '一杆多进 · ' : ''}继续出杆`
-        : '换个角度，再来一杆';
+        : game.levelId ? '沿底线换个角度，再试一杆' : '本杆未得分 · 换手';
   }
   if (prematureQueen) {
     keep = false;

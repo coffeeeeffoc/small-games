@@ -51,6 +51,23 @@ test('full-strength shot collides without tunnelling and ends at rest', () => {
   assert(game.events.some((e) => e.type === 'collision'));
   assert(game.events.some((e) => e.type === 'wall'));
 });
+test('opening lesson accepts a direct shot from the starting spot with small aim errors', () => {
+  for (const error of [-0.9, 0, 0.9]) {
+    const game = createGame('first-touch');
+    const coin = game.coins[0];
+    const angle = Math.atan2(coin.y - game.striker.y, coin.x - game.striker.x) + error * Math.PI / 180;
+    assert(shoot(game, Math.cos(angle), Math.sin(angle), 0.44));
+    settle(game);
+    assert.equal(starsFor(game), 3);
+  }
+});
+test('resuming an older first lesson retains the original white coin position', () => {
+  const game = createGame('first-touch');
+  Object.assign(game.coins[0], { x: 250, y: 280 });
+  const saved = validMatch(game);
+  assert.equal(saved.coins[0].x, 250);
+  assert.equal(saved.coins[0].y, 280);
+});
 test('collision preview uses the first body and striker placement avoids overlap', () => {
   const game = createGame('first-touch');
   game.coins[0].x = 500;
