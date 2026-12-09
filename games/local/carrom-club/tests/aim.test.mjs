@@ -24,11 +24,11 @@ function gesture(width = 390, coins = [coin()]) {
 test('pixel dead zone accumulates deliberate movement without short-pull angle amplification', () => {
   for (const width of [306, 376, 358]) {
     const { g, point } = gesture(width);
-    const initial = updateAimGesture(g, point(0, 12), 10);
-    for (const x of [0.5, -1, 1.5, 0]) assert.equal(updateAimGesture(g, point(x, 12), 20), initial);
-    const adjusted = updateAimGesture(g, point(4, 12), 30);
+    const initial = updateAimGesture(g, point(0, 14), 10);
+    for (const x of [0.5, -1, 1.5, 0]) assert.equal(updateAimGesture(g, point(x, 14), 20), initial);
+    const adjusted = updateAimGesture(g, point(4, 14), 30);
     assert(degrees(adjusted) < -0.5 && degrees(adjusted) > -0.8);
-    assert(Math.abs(degrees(adjusted)) < (Math.atan2(4, 12) * 180) / Math.PI / 10);
+    assert(Math.abs(degrees(adjusted)) < (Math.atan2(4, 14) * 180) / Math.PI / 10);
   }
 });
 

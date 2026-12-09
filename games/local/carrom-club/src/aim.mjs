@@ -4,8 +4,20 @@ const DEAD_ZONE = 1.75;
 const RETURN_RADIUS = 6;
 const SETTLE_MS = 70;
 const QUIET_MS = 100;
+export const FULL_POWER_PULL = 372;
+export const WIDE_FULL_POWER_PULL = 207;
+const PULL_START = 12;
 
-export function createAimGesture(id, x, y, pixelsPerUnit, now, game = null, tuning = null) {
+export function createAimGesture(
+  id,
+  x,
+  y,
+  pixelsPerUnit,
+  now,
+  game = null,
+  tuning = null,
+  fullPowerPull = FULL_POWER_PULL,
+) {
   return {
     id,
     x,
@@ -13,6 +25,7 @@ export function createAimGesture(id, x, y, pixelsPerUnit, now, game = null, tuni
     pixelsPerUnit,
     game,
     tuning,
+    fullPowerPull,
     point: { x, y },
     stepX: 0,
     stepY: 0,
@@ -23,6 +36,11 @@ export function createAimGesture(id, x, y, pixelsPerUnit, now, game = null, tuni
     pending: null,
     shot: { dx: 0, dy: 0, power: 0, pull: 0 },
   };
+}
+
+function powerForPull(pull, fullPowerPull, sensitivity = 100) {
+  const fraction = (pull - PULL_START) / (fullPowerPull - PULL_START);
+  return Math.pow(clamp((fraction * sensitivity) / 100, 0, 1), 1.35);
 }
 
 export function updateAimGesture(gesture, point, now, settled = false) {
@@ -43,7 +61,7 @@ export function updateAimGesture(gesture, point, now, settled = false) {
     gesture.interval = now - gesture.acceptedAt;
     gesture.acceptedAt = now;
     gesture.point = point;
-    const power = Math.pow(clamp((((pull - 12) / 195) * gesture.tuning.power) / 100, 0, 1), 1.35);
+    const power = powerForPull(pull, gesture.fullPowerPull, gesture.tuning.power);
     gesture.shot =
       gesture.dragging && pull * gesture.pixelsPerUnit > RETURN_RADIUS
         ? {
@@ -103,7 +121,7 @@ export function updateAimGesture(gesture, point, now, settled = false) {
   gesture.point = point;
   gesture.acceptedAt = now;
   gesture.pending = null;
-  const power = Math.pow(clamp((pull - 12) / 195, 0, 1), 1.35);
+  const power = powerForPull(pull, gesture.fullPowerPull);
   gesture.shot = {
     dx: Math.cos(gesture.angle),
     dy: Math.sin(gesture.angle),

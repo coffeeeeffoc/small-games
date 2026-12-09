@@ -7,12 +7,16 @@ import {
   assertCarromGameplay,
 } from '../../../../apps/shell-web/scripts/game-checks/carrom-club.mjs';
 import { createGame, chooseShot } from '../src/core.mjs';
+import { FULL_POWER_PULL, WIDE_FULL_POWER_PULL } from '../src/aim.mjs';
 
 // Some touch hosts deliver a new finger position in touchend without a final touchmove.
 async function checkReleaseDirection(page, ui) {
   const { board } = await ui.state();
   const center = await ui.point(board.x + board.size * 0.5, board.y + board.size * 0.79);
-  const result = await page.evaluate(async (center) => {
+  const bottom = await ui.point(board.x + board.size * 0.5, board.y + board.size);
+  const boardPixels = (bottom.y - center.y) / 0.21;
+  assert.ok(center.y + boardPixels * 0.373 < (await page.locator('#GameCanvas').boundingBox()).height);
+  const result = await page.evaluate(async ({ center, boardPixels }) => {
     const cc = await globalThis.System.import('cc');
     const table = cc.director.getScene().getComponentInChildren('CarromTable');
     const canvas = document.getElementById('GameCanvas');
@@ -33,13 +37,22 @@ async function checkReleaseDirection(page, ui) {
     await nextFrame();
     await nextFrame();
     const guide = table.v.rays.cue.root.angle, pull = table.v.rays.pull.root.angle;
+    const powers = [];
+    for (const fraction of [0.207, 0.3, 0.373]) {
+      send('touchmove', 0, fraction * boardPixels);
+      await nextFrame();
+      powers.push(table.hold.gesture.shot.power);
+    }
     send('touchend', 32, 48);
     await nextFrame();
     const { vx, vy } = table.game.striker;
-    return { guide, pull, shots: table.game.shots, vx, vy };
-  }, center);
+    return { guide, pull, powers, shots: table.game.shots, vx, vy };
+  }, { center, boardPixels });
   expect(result.guide).toBeCloseTo(90, 1);
   expect(result.pull).toBeCloseTo(-90, 1);
+  assert.ok(result.powers[0] > 0.4 && result.powers[0] < 0.5);
+  assert.ok(result.powers[1] > 0.7 && result.powers[1] < 0.8);
+  assert.equal(result.powers[2], 1);
   assert.equal(result.shots, 1);
   assert.ok(result.vx < 0 && result.vy < 0);
   expect(result.vx / result.vy).toBeCloseTo(32 / 48, 2);
@@ -62,6 +75,7 @@ const browser = await chromium.launch({
 });
 try {
   for (const [width, height, mobile] of [
+    [320, 640, true],
     [390, 844, true],
     [844, 390, false],
   ]) {
@@ -167,7 +181,9 @@ try {
     const dx=shot.x+shot.dx-placed,dy=shot.dy;
     const origin=await ui.point(0,0), unit=await ui.point(100,0);
     const px=(unit.x-origin.x)/100;
-    const normalLength=b.size*px*(12+195*Math.pow(shot.power,1/1.35))/1000;
+    const fullPowerPull = mobile ? FULL_POWER_PULL : WIDE_FULL_POWER_PULL;
+    const pull = 12 + (fullPowerPull - 12) * Math.pow(shot.power, 1 / 1.35);
+    const normalLength = (b.size * px * pull) / 1000;
     const yMin=Math.ceil(normalLength*Math.abs(dy)/Math.hypot(dx,dy));
     let best={x:0,y:0,error:Infinity};
     for(let y=yMin;y<=yMin+14;y++){

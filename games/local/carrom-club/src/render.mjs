@@ -365,8 +365,6 @@ export function createRenderer(canvas) {
       effects = [],
       time = 0,
       alpha = 1,
-      controllable = game.turn === 0,
-      active = controllable,
       seat = 0,
     } = {},
   ) => {
@@ -382,13 +380,6 @@ export function createRenderer(canvas) {
     c.rotate(rotation);
     c.translate(-500, -500);
     c.drawImage(board, 0, 0);
-    if (game.phase === 'ready' && active) {
-      c.save();
-      c.shadowColor = '#ffe39f';
-      c.shadowBlur = 18;
-      circle(c, game.striker.x, game.striker.y, 34, null, '#fff0ba99', 2);
-      c.restore();
-    }
     for (const coin of [...game.coins, game.striker])
       if (!coin.pocketed) {
         const moving = game.phase === 'moving';

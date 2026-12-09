@@ -45,6 +45,7 @@ import {
   updateAimGesture,
   controlRanges,
   readControls,
+  WIDE_FULL_POWER_PULL,
 } from '../../src/aim.mjs';
 import { createDevSession } from '../../../../../platforms/dev-tools/session.mjs';
 import { LEVELS, endlessRules } from '../../src/content.mjs';
@@ -900,6 +901,8 @@ export class CarromTable extends Component {
         Date.now(),
         this.game,
         this.controls,
+        // The landscape board sits close to the bottom of the screen.
+        this.v.wide ? WIDE_FULL_POWER_PULL : undefined,
       ),
     };
     this.paintAim();

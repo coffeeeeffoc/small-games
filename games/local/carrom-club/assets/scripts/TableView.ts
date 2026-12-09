@@ -1121,7 +1121,6 @@ export class TableView {
       const side = (activeSeat - seat + 4) % 4;
       const dx = [0, 1, 0, -1][side],
         dy = [1, 0, -1, 0][side];
-      ring(g, p.x, p.y, game.striker.r + 8, 6, '#236456');
       for (const offset of [43, 66]) {
         const x = p.x + dx * offset,
           y = p.y + dy * offset;

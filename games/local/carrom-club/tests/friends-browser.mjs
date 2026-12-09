@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { chromium, expect } from '@playwright/test';
 import { chooseShot } from '../src/core.mjs';
+import { FULL_POWER_PULL } from '../src/aim.mjs';
 import {
   applyMultiplayerShot,
   placeFriendsStriker,
@@ -169,7 +170,7 @@ async function shot(
       x: board.x + (x / 1000) * board.width,
       y: board.y + (y / 1000) * board.height,
     });
-  const pull = 12 + Math.pow(localShot.power, 1 / 1.35) * 195,
+  const pull = 12 + Math.pow(localShot.power, 1 / 1.35) * (FULL_POWER_PULL - 12),
     length = Math.hypot(localShot.dx, localShot.dy);
   await who.touch('touchStart', [point(local.x, local.y)]);
   await who.touch('touchMove', [

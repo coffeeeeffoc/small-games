@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { chromium, expect } from '@playwright/test';
 import { LEVELS, CHAPTER_SIZE } from '../src/content.mjs';
+import { FULL_POWER_PULL } from '../src/aim.mjs';
 
 const output = new URL('../outputs/no-fullscreen/', import.meta.url);
 await mkdir(output, { recursive: true });
@@ -87,7 +88,7 @@ try {
     await touch('touchEnd');
     await advance(64);
     const { game } = await state();
-    const pull = 12 + Math.pow(shot.power, 1 / 1.35) * 195;
+    const pull = 12 + Math.pow(shot.power, 1 / 1.35) * (FULL_POWER_PULL - 12);
     const length = Math.hypot(shot.dx, shot.dy);
     const start = await boardPoint(game.striker.x, game.striker.y);
     const end = await boardPoint(
