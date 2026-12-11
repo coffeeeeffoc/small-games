@@ -42,6 +42,7 @@ export type Engine = {
 export type Level = { id: string; title: string; playerCounts: number[] };
 export type Member = {
   rulesRevision?: number;
+  publicId?: string;
   id: string;
   name: string;
   ready: boolean;
@@ -87,7 +88,7 @@ export type Repository = {
     playerId?: string,
     auth?: PlayerAuth,
   ): Promise<T>;
-  name(playerId: string): Promise<string>;
+  name(playerId: string): Promise<string | { name: string; publicId: string }>;
 };
 export type Input = {
   rulesRevision?: number;

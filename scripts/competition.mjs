@@ -68,10 +68,17 @@ if (mode === 'stop') {
     await readFile(new URL('../infra/migrations/018-night-direct-messages.sql', import.meta.url)),
     mode === 'test-db' ? 'competition_test' : 'small_games',
   );
-  await psql(
-    await readFile(new URL('../infra/migrations/019-carrom-club.sql', import.meta.url)),
-    mode === 'test-db' ? 'competition_test' : 'small_games',
-  );
+  for (const file of [
+    '019-carrom-club.sql',
+    '020-carrom-community.sql',
+    '021-carrom-rankings.sql',
+    '022-carrom-wallet.sql',
+  ]) {
+    await psql(
+      await readFile(new URL('../infra/migrations/' + file, import.meta.url)),
+      mode === 'test-db' ? 'competition_test' : 'small_games',
+    );
+  }
 } else if (mode === 'dev') {
   await mkdir(new URL('../.scratch/competition/', import.meta.url), { recursive: true });
   const keyFile = new URL('../.scratch/competition/internal-key', import.meta.url);

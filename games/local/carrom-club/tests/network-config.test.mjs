@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { carromLocalApi, localClientEnv, multiplayerClientSource } from '../network-config.mjs';
+import { carromH5Client, carromLocalApi, localClientEnv, multiplayerClientSource } from '../network-config.mjs';
 
 test('production artifact carries the shared client and the configured public API endpoint', async () => {
   const publicApi = 'https://games.example/api/competition/v1';
@@ -59,4 +59,18 @@ test('local debugging connects H5 and WeChat through the public test gateway, wi
   assert.equal(localClientEnv({ CARROM_OFFLINE: '1' }).COMPETITION_PUBLIC_API_URL, '');
   assert.equal(localClientEnv({ COMPETITION_SERVICE_ENABLED: '0' }).COMPETITION_SERVICE_ENABLED, '0');
   assert.equal(localClientEnv({ CARROM_WECHAT_TEST_APP_ID: 'test-id' }).WECHAT_APP_ID, 'test-id');
+});
+
+test('local Shell and preview use the Sakura path, and explicit host settings still take priority', async () => {
+  const script = await carromH5Client(localClientEnv({}));
+  const preview = {};
+  vm.runInNewContext(script, preview);
+  assert.equal(preview.__COMPETITION_CONFIG__.apiUrl, carromLocalApi);
+  assert.equal(preview.__COMPETITION_CONFIG__.enabled, true);
+  const host = { __COMPETITION_CONFIG__: { enabled: false, apiUrl: 'https://games.example/api/competition/v1' } };
+  vm.runInNewContext(script, host);
+  assert.equal(host.__COMPETITION_CONFIG__.enabled, false);
+  assert.equal(host.__COMPETITION_CONFIG__.apiUrl, 'https://games.example/api/competition/v1');
+  const release = await carromH5Client({COMPETITION_PUBLIC_API_URL: 'https://games.example/api/competition/v1'});
+  assert.equal(release.includes(carromLocalApi), false);
 });

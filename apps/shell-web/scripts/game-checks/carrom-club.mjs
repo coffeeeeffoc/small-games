@@ -54,10 +54,12 @@ export function carromInput(frame, mobile = false) {
 export async function assertCarromGameplay(frame, mobile) {
   const ui = carromInput(frame, mobile);
   await expect.poll(async () => (await ui.state())?.screen, { timeout: 90000 }).toBe('home');
-  const button = (await ui.state()).targets.find((t) =>
-    ['继续棋局', '开始经典单打'].includes(t.name),
-  );
-  await ui.tap(button.name);
+  if ((await ui.state()).targets.some((t) => t.name === '继续棋局')) {
+    await ui.tap('继续棋局');
+  } else {
+    await ui.tap('开始对局');
+    await ui.tap('经典对战');
+  }
   await ui.tap('设置与规则');
   await ui.tap('‹');
   const b = (await ui.state()).board,

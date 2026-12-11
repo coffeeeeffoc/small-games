@@ -58,7 +58,11 @@ const url = process.env.CARROM_TEST_DATABASE_URL;
       await send('/carrom/club', other.token, undefined, 403);
       const room = await send('/carrom/rooms', a.token, { mode: 'singles' });
       rooms.push(room.code);
-      const message = { text: '排上一桌 ' + room.code, requestId: randomUUID() };
+      const message = {
+        text: '排上一桌 ' + room.code,
+        roomCode: room.code,
+        requestId: randomUUID(),
+      };
       const [first, retry] = await Promise.all([
         send('/carrom/club/messages', a.token, message),
         send('/carrom/club/messages', a.token, message),
@@ -69,11 +73,37 @@ const url = process.env.CARROM_TEST_DATABASE_URL;
       expect(wall.messages.find((m: { id: string }) => m.id === first.id).playerId).toBe(
         a.playerId,
       );
+      expect(wall.publicMessages.find((m: { id: string }) => m.id === first.id).roomCode).toBe(
+        room.code,
+      );
+      expect(wall.me.publicId).toMatch(/^\d+$/);
+      expect(wall.me.publicId).not.toBe(room.players[0].publicId);
+      await send(
+        '/carrom/club/messages',
+        spectator.token,
+        { ...message, requestId: randomUUID() },
+        403,
+      );
       expect((await send('/carrom/rooms/join', b.token, { code: room.code })).code).toBe(room.code);
       await send('/carrom/club/messages', a.token, { ...message, text: '改写' }, 409);
-      await send('/carrom/club/messages', a.token, { ...message, requestId: randomUUID() }, 429);
+      await send(
+        '/carrom/club/messages',
+        a.token,
+        { text: '另一桌', requestId: randomUUID() },
+        429,
+      );
       clock += 3500;
       const direct = { requestId: randomUUID(), text: '好友桌', recipientId: b.playerId };
+      const onlineNote = await send('/carrom/club/messages', a.token, {
+        ...direct,
+        requestId: randomUUID(),
+      });
+      const recipient = await send('/carrom/club', b.token);
+      expect(recipient.inbox.some((m: { id: string }) => m.id === onlineNote.id)).toBe(true);
+      expect(recipient.publicMessages.some((m: { id: string }) => m.id === onlineNote.id)).toBe(
+        false,
+      );
+      clock += 91000;
       await send('/carrom/club/messages', a.token, direct, 422);
       await send(
         '/carrom/club/friends',
@@ -97,6 +127,46 @@ const url = process.env.CARROM_TEST_DATABASE_URL;
           (m: { id: string }) => m.id === posted.id,
         ),
       ).toBe(false);
+      const walletPath = '/carrom/club/wallet';
+      const sign = { requestId: randomUUID(), action: 'sign' };
+      await Promise.all([send(walletPath, a.token, sign), send(walletPath, a.token, sign)]);
+      expect((await send(walletPath, a.token)).wallet.balance).toBe(30);
+      const buy = { action: 'buy', id: 'tea-stickers', requestId: randomUUID() };
+      await Promise.all([send(walletPath, a.token, buy), send(walletPath, a.token, buy)]);
+      expect((await send(walletPath, a.token)).wallet.balance).toBe(5);
+      clock += 3100;
+      const sticker = {
+        text: '好球！',
+        sticker: 'praise',
+        recipientId: b.playerId,
+        requestId: randomUUID(),
+      };
+      await send('/carrom/club/messages', b.token, { ...sticker, recipientId: a.playerId }, 403);
+      await send('/carrom/club/messages', a.token, sticker);
+      expect((await send('/carrom/club', b.token)).inbox[0].sticker).toBe('praise');
+      const path = '/carrom/club/rooms/' + room.code + '/emotes';
+      await send(path, spectator.token, undefined, 403);
+      const roomPath = '/carrom/rooms/' + room.code;
+      const r = await send(roomPath, a.token);
+      const readyA = await send(roomPath + '/ready', a.token, {
+        ready: true,
+        revision: r.revision,
+      });
+      const readyB = await send(roomPath + '/ready', b.token, {
+        ready: true,
+        revision: readyA.revision,
+      });
+      const playing = await send(roomPath + '/start', a.token, { revision: readyB.revision });
+      const emote = { emote: 'hello', round: playing.round, requestId: randomUUID() };
+      const receipt = await send(path, a.token, emote);
+      expect((await send(path, a.token, emote)).id).toBe(receipt.id);
+      expect((await send(path, b.token)).emotes[0]).toMatchObject({
+        id: receipt.id,
+        playerId: a.playerId,
+        emote: 'hello',
+      });
+      await send(path, spectator.token, { ...emote, requestId: randomUUID() }, 403);
+      await send(path, a.token, { ...emote, round: playing.round + 1 }, 409);
     } finally {
       await app.close();
       for (const code of rooms)

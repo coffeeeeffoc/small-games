@@ -41,6 +41,7 @@ const sources = {
     'games/local/carrom-club/src/content.mjs',
     'games/local/carrom-club/src/friends-core.mjs',
     'games/local/carrom-club/src/friends-content.mjs',
+    'games/local/carrom-club/src/club-wallet.mjs',
     'games/local/cops-robbers/src',
     'games/local/cops-robbers-realtime/src',
     'games/local/letters-words2/engine.js',

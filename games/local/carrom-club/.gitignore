@@ -9,3 +9,4 @@
 /reports/engine.d.ts
 /reports/build-*.log
 /reports/creator-*/
+/reports/social-ui/

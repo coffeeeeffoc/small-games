@@ -272,6 +272,7 @@ export async function prepareBackend(destination, workspace = root) {
     'games/local/carrom-club/src/content.mjs',
     'games/local/carrom-club/src/friends-core.mjs',
     'games/local/carrom-club/src/friends-content.mjs',
+    'games/local/carrom-club/src/club-wallet.mjs',
     'games/local/place-and-clear/src',
     'services/kart-server/src',
     'games/local/carding-car/assets/scripts',
@@ -403,6 +404,9 @@ async function main() {
     '017-night-presence.sql',
     '018-night-direct-messages.sql',
     '019-carrom-club.sql',
+    '020-carrom-community.sql',
+    '021-carrom-rankings.sql',
+    '022-carrom-wallet.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));
   await writeFile(

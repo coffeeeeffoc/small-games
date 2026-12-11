@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createFriendsClient, invitationURL } from '../src/friends.mjs';
+import { createFriendsClient, invitationURL, listenForInvitations } from '../src/friends.mjs';
 const code = 'ABCDEF123456';
 const snapshot = () => ({
   code,
@@ -216,4 +216,27 @@ test('every room call advertises current rules, including resume, refresh, retry
   assert(paths.every((p) => p.endsWith('?rules=2') && p.indexOf('?') === p.lastIndexOf('?')));
   assert(paths.includes(`/carrom/rooms/${code}?rules=2`));
   second.destroy();
+});
+
+test('native invites take priority at launch, accept new links on show and detach on destroy', () => {
+  const next = '000000000002';
+  const opened = [];
+  let callback;
+  const wx = {
+    getLaunchOptionsSync: () => ({ query: { pk: next } }),
+    getEnterOptionsSync: () => ({ query: { pk: code } }),
+    onShow: (listen) => { callback = listen; },
+    offShow: (listen) => { assert.equal(listen, callback); callback = undefined; },
+  };
+  const host = { wx, location: { href: invitationURL(next, 'https://example.test/carrom') } };
+  const stop = listenForInvitations(host, (value) => opened.push(value));
+  callback({ query: { pk: code } });
+  callback({ query: { pk: next } });
+  callback({ query: {} });
+  callback({ query: { pk: next } });
+  assert.deepEqual(opened, [code, next, next]);
+  stop();
+  assert.equal(callback, undefined);
+  listenForInvitations({ location: host.location }, (value) => opened.push(value))();
+  assert.equal(opened.at(-1), next);
 });

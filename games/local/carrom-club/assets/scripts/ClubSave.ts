@@ -4,6 +4,12 @@ import { readSave, validMatch } from '../../src/storage.mjs';
 const KEY = 'club-house-v2';
 const host = globalThis as any;
 const number = (v: any) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
+// The previous factory pair was persisted even when the player never tuned the guides.
+function storedControls(value: any) {
+  if (!value?.guideVersion && value?.cue === 42 && value?.object === 50)
+    return readControls({ ...value, cue: 100, object: 0 });
+  return readControls(value);
+}
 function fresh() {
   let legacy;
   try {
@@ -33,6 +39,10 @@ function restore(value: any, fallback: any) {
     wallet[key] = typeof w[key] === 'string' && /^\d{4}-\d\d-\d\d$/.test(w[key]) ? w[key] : '';
   wallet.owned = GOODS.filter((item) => Array.isArray(w.owned) && w.owned.includes(item.id)).map(
     (item) => item.id,
+  );
+  wallet.expires = Object.fromEntries(
+    GOODS.filter((item) => item.days && Number.isSafeInteger(w.expires?.[item.id]))
+      .map((item) => [item.id, w.expires[item.id]]),
   );
   wallet.equipped = Object.fromEntries(
     GOODS.filter(
@@ -69,7 +79,7 @@ function restore(value: any, fallback: any) {
     ? readSave({ getItem: () => JSON.stringify(value.legacy) })
     : fallback.legacy;
   return {
-    controls: readControls(value.controls),
+    controls: { ...storedControls(value.controls), guideVersion: 2 },
     wallet,
     legacy,
     table,
@@ -112,12 +122,12 @@ export class ClubSave {
     try {
       const key = KEY + '/controls';
       const raw = host.wx ? host.wx.getStorageSync(key) : host.localStorage.getItem(key);
-      if (raw) return readControls(JSON.parse(raw));
+      if (raw) return storedControls(JSON.parse(raw));
     } catch {}
     return readControls(this.data.controls);
   }
   async storeHandControl(name: string, value: number) {
-    const next = { ...this.readHandControls(), [name]: value };
+    const next = { ...this.readHandControls(), [name]: value, guideVersion: 2 };
     try {
       const key = KEY + '/controls',
         raw = JSON.stringify(next);
@@ -125,7 +135,7 @@ export class ClubSave {
       else host.localStorage.setItem(key, raw);
     } catch {
       await this.edit((d) => {
-        d.controls = { ...readControls(d.controls), [name]: value };
+        d.controls = { ...storedControls(d.controls), [name]: value, guideVersion: 2 };
       });
     }
   }

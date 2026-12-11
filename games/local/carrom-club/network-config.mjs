@@ -41,3 +41,11 @@ export async function multiplayerClientSource(env = process.env) {
   );
   return `globalThis.__CARROM_COMPETITION_CONFIG__=${JSON.stringify({ apiUrl })};\n${shared}`;
 }
+
+export async function carromH5Client(env) {
+  const enabled = env.COMPETITION_SERVICE_ENABLED !== '0';
+  const shared = await multiplayerClientSource(enabled ? env : {});
+  return shared + '\n' +
+    'globalThis.__COMPETITION_CONFIG__=Object.freeze({game:"carrom-club",platform:"h5",enabled:' +
+    enabled + ',apiUrl:globalThis.__CARROM_COMPETITION_CONFIG__.apiUrl,...globalThis.__COMPETITION_CONFIG__});\n';
+}

@@ -33,31 +33,53 @@ export function node(parent: Node, name: string, x = 0, y = 0, w = 1, h = 1) {
   n.setPosition(x, -y);
   return n;
 }
-function rect(g: Graphics, x: number, y: number, w: number, h: number, fill: string, r = 0) {
+export function rect(g: Graphics, x: number, y: number, w: number, h: number, fill: string, r = 0) {
   g.fillColor = color(fill);
   if (r) g.roundRect(x, -y - h, w, h, r);
   else g.rect(x, -y - h, w, h);
   g.fill();
 }
-function circle(g: Graphics, x: number, y: number, r: number, fill: string) {
+export function circle(g: Graphics, x: number, y: number, r: number, fill: string) {
   g.fillColor = color(fill);
   g.circle(x, -y, r);
   g.fill();
 }
-function ring(g: Graphics, x: number, y: number, r: number, t: number, c: string) {
+export function ring(g: Graphics, x: number, y: number, r: number, t: number, c: string) {
   g.lineWidth = t;
   g.strokeColor = color(c);
   g.circle(x, -y, r);
   g.stroke();
 }
-function line(g: Graphics, x: number, y: number, ex: number, ey: number, t: number, c: string) {
+export function line(g: Graphics, x: number, y: number, ex: number, ey: number, t: number, c: string) {
   g.lineWidth = t;
   g.strokeColor = color(c);
   g.moveTo(x, -y);
   g.lineTo(ex, -ey);
   g.stroke();
 }
-type Target = {
+export function coinInlay(g: Graphics, id: string, x: number, y: number, r: number, edge: string) {
+  const trim = id === 'jade' ? '#499f8a' : id === 'plum-rim' ? '#a44962' : edge;
+  ring(g, x, y, r * .72, 1.6, trim);
+  if (id === 'plum-rim') for (let i = 0; i < 5; i++) {
+    const a = i * 2 * Math.PI / 5;
+    circle(g, x + r*.72*Math.cos(a), y + r*.72*Math.sin(a), r*.1, trim);
+  }
+}
+export function impactSpark(g: Graphics, id: string, x: number, y: number, r: number, alpha = 'ff') {
+  const ice = id === 'ice-spark', count = ice ? 4 : 6;
+  for (let i = 0; i < count; i++) {
+    const a = i * 2 * Math.PI / count + (ice ? Math.PI/4 : 0);
+    const dx = Math.cos(a), dy = Math.sin(a);
+    if (ice) {
+      const cx = x + r*dx, cy = -y + r*dy;
+      g.fillColor = color('#87dcff' + alpha);
+      g.moveTo(cx + dx*7, cy + dy*7); g.lineTo(cx - dy*3, cy + dx*3);
+      g.lineTo(cx - dx*7, cy - dy*7); g.lineTo(cx + dy*3, cy - dx*3);
+      g.close(); g.fill();
+    } else line(g, x + dx*r, y + dy*r, x + dx*(r+8), y + dy*(r+8), 3, '#ffd574' + alpha);
+  }
+}
+export type Target = {
   x: number;
   y: number;
   w: number;
@@ -91,30 +113,44 @@ export type TableEffect = {
   strength: number;
 };
 
-// Each guide keeps its mesh. Dragging changes transforms only, including the round tip.
-function makeGuide(parent: Node, name: string, tint: string, dashed = false) {
+// Keep the cue dashes at a constant screen proportion as the target moves.
+function makeGuide(parent: Node, name: string, tint: string, kind: 'cue' | 'arrow' | 'pull') {
   const root = node(parent, name);
   const body = node(root, '线').addComponent(Graphics);
-  if (dashed) {
-    for (let i = 0; i < 9; i++) rect(body, i / 9, -1.9, 0.075, 3.8, tint);
-  } else {
-    rect(body, 0, -3.1, 1, 6.2, '#fff0be');
-    rect(body, 0, -2, 1, 4, tint);
-  }
   const tip = node(root, '端点').addComponent(Graphics);
-  circle(tip, 0, 0, 4.4, tint);
+  if (kind === 'arrow') {
+    for (const sign of [-1, 1]) {
+      line(tip, -13, sign * 8, 0, 0, 7, '#28534c');
+      line(tip, -13, sign * 8, 0, 0, 3.4, tint);
+    }
+  }
   root.active = false;
-  return { root, body: body.node, tip: tip.node };
+  return { root, body, tip: tip.node, kind, tint, drawn: -1 };
 }
 type GuideStroke = ReturnType<typeof makeGuide>;
 function placeGuide(ray: GuideStroke, from: { x: number; y: number }, dx: number, dy: number,
   start: number, end: number) {
-  ray.root.active = end > start;
+  const length = end - start;
+  ray.root.active = length > 0;
   if (!ray.root.active) return;
   ray.root.setPosition(from.x + dx * start, -from.y - dy * start);
   ray.root.angle = -Math.atan2(dy, dx) * 180 / Math.PI;
-  ray.body.setScale(end - start, 1, 1);
-  ray.tip.setPosition(end - start, 0);
+  if (Math.abs(ray.drawn - length) >= 0.5) {
+    ray.drawn = length;
+    ray.body.clear();
+    if (ray.kind === 'cue') {
+      for (let x = 0; x < length; x += 22) {
+        const to = Math.min(length, x + 14);
+        line(ray.body, x, 0, to, 0, 6, '#664a32');
+        line(ray.body, x, 0, to, 0, 3.2, ray.tint);
+      }
+    } else {
+      line(ray.body, 0, 0, length, 0, 6, ray.kind === 'arrow' ? '#28534c' : '#79532d');
+      line(ray.body, 0, 0, length, 0, 3, ray.tint);
+    }
+  }
+  ray.tip.active = length >= 14;
+  ray.tip.setPosition(length, 0);
 }
 
 export class TableView {
@@ -152,7 +188,7 @@ export class TableView {
   knobPosition = 500;
   constructor(private host: Node) {
     this.layer = node(host, 'Club');
-    for (const key of ['board', 'keyart', 'courtyard', 'club-ui']) {
+    for (const key of ['board', 'crown-court', 'timber', 'modes', 'club-ui']) {
       resources.load(key + '/texture', Texture2D, (error, texture) => {
         if (error || !this.layer.isValid) return;
         const frame = (name: string, clip?: Rect) => {
@@ -166,17 +202,9 @@ export class TableView {
             frame(name, new Rect((i % 3) * 192, Math.floor(i / 3) * 192, 192, 192)),
           );
           skins.forEach((name, i) => frame(name, new Rect(2, 578 + i * 120, 572, 116)));
-        } else if (key === 'keyart') {
-          frame('hero', new Rect(0, 0, texture.width, 904));
-          frame('leaves', new Rect(0, 904, texture.width, texture.height - 904));
-        } else {
-          frame(key);
-          if (key === 'courtyard')
-            frame(
-              'courtyard-wide',
-              new Rect(0, texture.height * 0.17, texture.width, texture.width * 0.55),
-            );
-        }
+        } else if (key === 'modes') {
+          for (let i=0;i<8;i++) frame('mode-'+i, new Rect((i%2)*640+2,Math.floor(i/2)*160+3,636,153));
+        } else frame(key);
         this.waiting = this.waiting.filter(({ sprite, key: name }) => {
           if (!sprite.isValid) return false;
           const ready = this.frames.get(name);
@@ -200,7 +228,9 @@ export class TableView {
     const p = this.layer.getComponent(UITransform)!.convertToNodeSpaceAR(new Vec3(ui.x, ui.y, 0));
     return { x: p.x, y: -p.y };
   }
-  clear(screen: string) {
+  private equipped: Record<string, string> = {};
+  clear(screen: string, equipped: Record<string, string> = {}) {
+    this.equipped = equipped;
     for (const child of [...this.layer.children]) {
       child.removeFromParent();
       child.destroy();
@@ -219,20 +249,80 @@ export class TableView {
     this.chargeHud = null;
     this.heldButton = null;
     const g = node(this.layer, '球房背景').addComponent(Graphics);
-    rect(g, -1600, -1200, 3900, 3300, '#063b35');
+    rect(g, -1600, -1200, 3900, 3300, '#40200e');
+    const wood = this.art('timber', 0, 0, this.width, this.h);
+    wood.color = color('#e0ac84');
     if (screen === 'home') {
-      const horizon = this.h * 0.54;
-      this.art('hero', 0, 0, this.width, horizon);
-      this.art('leaves', 0, horizon - 0.5, this.width, this.h - horizon + 1);
+      const hero = this.art('crown-court', 0, 0, this.width, this.h);
+      if (equipped['首页'] === 'moon-court') hero.color = color('#a3a7df');
+      else if (equipped['首页'] === 'amber-court') hero.color = color('#ffbf87');
     } else {
-      const bg = this.art(this.wide ? 'courtyard-wide' : 'courtyard', 0, 0, this.width, this.h);
-      bg.color = color(this.wide ? '#7c9691' : '#a2b3a2');
-      if (screen !== 'play' && screen !== 'result') {
-        const shade = node(this.layer, '菜单衬底').addComponent(Graphics);
-        rect(shade, 12, 77, this.width - 24, this.h - 96, '#073c39c9', 17);
-        line(shade, 29, 80, this.width - 29, 80, 1, '#e6c17494');
+      const trim = node(this.layer, '黄铜镶边').addComponent(Graphics);
+      for (const x of [5, this.width - 6]) line(trim, x, 4, x, this.h - 4, 1.4, '#d6a169');
+      rect(trim, 7, 3, this.width - 14, this.wide ? 49 : 69, '#56270dc9', 9);
+      line(trim, 9, this.wide ? 53 : 73, this.width - 9, this.wide ? 53 : 73, 1.5, '#efbd77');
+    }
+  }
+  brand(y: number) {
+    const g = node(this.layer, '桂冠').addComponent(Graphics);
+    const cx = this.width / 2;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const a = (17 + i * 9) * Math.PI / 180;
+        const x = cx + side * 105 * Math.sin(a), yy = y + 34 * Math.cos(a);
+        const leaf = node(this.layer, '金桂叶', x, yy);
+        leaf.angle = side * (12 + i * 9);
+        const b = leaf.addComponent(Graphics);
+        b.fillColor = color(i % 2 ? '#e7a238' : '#ffdc6b');
+        b.ellipse(0, 0, 4, 11); b.fill();
       }
     }
+    g.fillColor = color('#ffc232');
+    g.moveTo(cx - 18, -(y - 23)); g.lineTo(cx - 24, -(y - 39)); g.lineTo(cx - 9, -(y - 33));
+    g.lineTo(cx, -(y - 47)); g.lineTo(cx + 10, -(y - 33)); g.lineTo(cx + 24, -(y - 39));
+    g.lineTo(cx + 18, -(y - 23)); g.close(); g.fill();
+    const title = this.text('克朗棋', cx - 94, y - 32, 188, 62, 48, '#ffdd75');
+    title.enableOutline = true; title.outlineWidth = 4; title.outlineColor = color('#71320c');
+    rect(g, cx - 66, y + 26, 132, 19, '#a62e17', 7);
+    this.text('C R O W N   C H E S S', cx - 65, y + 25, 130, 20, 12, '#fff0bc');
+  }
+  shortcut(name: string, icon: string, x: number, y: number, fn: () => void) {
+    const group = node(this.layer, name);
+    const g = group.addComponent(Graphics);
+    circle(g, x + 26, y + 24, 22, '#8a481c');
+    circle(g, x + 26, y + 22, 21, '#ffe097');
+    circle(g, x + 26, y + 22, 18.5, '#ad6225');
+    if (icons.includes(icon)) this.emblem(icon, x + 26, y + 21, 40, group);
+    else this.glyph(group, icon, x + 26, y + 21);
+    rect(g, x, y + 39, 52, 19, '#683315ef', 8);
+    this.text(name, x, y + 38, 52, 20, 13, '#fff2cd', false, group);
+    this.targets.push({name, x, y, w: 52, h: 58, fn, group});
+  }
+  modeBanner(index:number,name:string,detail:string,y:number,h:number,fn:() => void) {
+    const group=node(this.layer,name);
+    this.art('mode-'+index,16,y,358,h,group);
+    const title=this.text(name,38,y+3,194,h*.55,24,'#fff4d0',true,group);
+    title.enableOutline=true; title.outlineWidth=1.7; title.outlineColor=color('#5d351b');
+    const sub=this.text(detail,39,y+h*.51,217,h*.39,15,'#fff8e2',true,group);
+    sub.enableOutline=true; sub.outlineWidth=1.2; sub.outlineColor=color('#704319');
+    this.targets.push({name,x:16,y,w:358,h,fn,group});
+  }
+  modeCard(name: string, detail: string, icon: string, tint: string, x: number, y: number,
+      w: number, h: number, fn: () => void) {
+    const group = node(this.layer, name), g = group.addComponent(Graphics);
+    rect(g, x, y + 3, w, h, '#54270f', 12);
+    rect(g, x, y, w, h, '#ffd894', 12);
+    rect(g, x + 2, y + 2, w - 4, h - 4, tint, 11);
+    rect(g, x + 5, y + 4, w - 10, h * .39, '#ffffff23', 9);
+    const single = !detail, inset = w < 200 ? 51 : 82;
+    this.text(name, x + 13, y + (single ? h * .46 : 2), w - (single ? 25 : inset), single ? h * .5 : h * .55,
+      single ? 18 : 22, '#fff9dd', !single, group);
+    if (single) this.emblem(icon, x + w/2, y + h*.27, h*.57, group);
+    else {
+      this.text(detail, x + 14, y + h * .52, w - 24, h * .42, 14, '#fff3dc', true, group);
+      this.emblem(icon, x + w - (w < 200 ? 26 : 39), y + (w < 200 ? h*.33 : h/2), Math.min(w < 200 ? 36 : 54,h - 2), group);
+    }
+    this.targets.push({name,x,y,w,h,fn,group});
   }
   private applyArt(sprite: Sprite, key: string) {
     sprite.sizeMode = Sprite.SizeMode.CUSTOM;
@@ -248,15 +338,73 @@ export class TableView {
   private emblem(key: string, x: number, y: number, size: number, parent = this.layer) {
     return this.art(key, x - size / 2, y - size / 2, size, size, parent);
   }
-  homeBar(balance: number, cleared: number, stars: number, settings: () => void) {
+  sticker(id: string, x: number, y: number, size: number, parent = this.layer) {
+    const badge = node(parent, '棋子表情', x + size / 2, y + size / 2);
+    badge.setScale(size / 64, size / 64, 1);
+    const g = badge.addComponent(Graphics);
+    const face = id === 'taunt' ? '#ef8d60' : id === 'praise' ? '#ffcf66' : '#9edcc5';
+    circle(g, 0, 2, 24, '#613b29');
+    circle(g, 0, -1, 22, face);
+    ring(g, 0, -1, 19, 1.4, '#fff0c4');
+    for (const side of [-1, 1]) {
+      if (id === 'praise') {
+        line(g, side * 8 - 3, -3, side * 8, -6, 2.5, ink);
+        line(g, side * 8, -6, side * 8 + 3, -3, 2.5, ink);
+      } else {
+        circle(g, side * 8, -4, 2.5, ink);
+        if (id === 'taunt') line(g, side * 13, -11, side * 5, -7, 2.5, ink);
+      }
+    }
+    line(g, -6, 4, -1, 8, 2.4, ink);
+    line(g, -1, 8, 7, 4, 2.4, ink);
+    if (id === 'praise') {
+      for (const side of [-1, 1]) {
+        line(g, side * 24, -24, side * 24, -15, 2.5, '#ffe4a4');
+        line(g, side * 20, -20, side * 28, -20, 2.5, '#ffe4a4');
+      }
+    } else if (id === 'hello') {
+      circle(g, 21, 1, 6, '#f9d399');
+      for (let i = 0; i < 3; i++) line(g, 17 + 3*i, 0, 16 + 4*i, -8, 2.7, '#ffe0aa');
+      line(g, 26, -14, 30, -18, 2, '#ffe9af');
+    } else {
+      line(g, 23, -10, 30, -17, 3, '#efad56');
+      line(g, 28, -6, 31, -8, 2, '#ffe8a4');
+    }
+    return badge;
+  }
+  portraitMark(avatar: string, frame: string, x: number, y: number, r: number, parent = this.layer) {
+    const g = node(parent, '棋手装扮').addComponent(Graphics);
+    if (avatar === 'red-queen') {
+      circle(g, x, y, r, '#842f25');
+      circle(g, x, y, r * .87, '#b94437');
+      ring(g, x, y, r * .78, 1.6, '#ffd597');
+      this.text('后', x-r, y-r, 2*r, 2*r, r, '#ffe6ae', false, parent);
+    } else if (avatar === 'jade-seal') {
+      rect(g, x-r, y-r, r*2, r*2, '#cdae6c', 6);
+      rect(g, x-r+2, y-r+2, r*2-4, r*2-4, '#24675c', 5);
+      this.text('弈', x-r, y-r, 2*r, 2*r, r, '#ffedb6', false, parent);
+    }
+    if (frame === 'laurel') {
+      ring(g, x, y, r, 2, '#f5ca63');
+      ring(g, x, y, r-3, 1, '#ffeeb9');
+    } else if (frame === 'coral-frame') {
+      ring(g, x, y, r, 1.7, '#df8d6b');
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        circle(g, x+r*Math.cos(a), y+r*Math.sin(a), r*.115, '#ee846c');
+      }
+    }
+  }
+  homeBar(balance: number | string, cleared: number, stars: number, settings: () => void, player = '棋社棋手') {
     const g = node(this.layer, '棋友状态').addComponent(Graphics);
-    rect(g, 15, 8, 125, 38, '#15392be5', 19);
+    rect(g, 15, 8, 125, 38, '#53280ee5', 19);
     rect(g, 147, 12, 81, 32, '#80512d', 16);
-    rect(g, 149, 14, 77, 28, '#24342a', 14);
+    rect(g, 149, 14, 77, 28, '#55290f', 14);
     rect(g, 234, 12, 96, 32, '#583315', 16);
-    rect(g, 236, 14, 92, 28, '#24342a', 14);
-    this.emblem('avatar', 32, 29, 50);
-    this.text('棋社棋手', 62, 6, 120, 22, 17, '#fff2c8', true);
+    rect(g, 236, 14, 92, 28, '#55290f', 14);
+    this.emblem('avatar', 32, 29, 46);
+    this.portraitMark(this.equipped['头像'], this.equipped['装饰'], 32, 29, 23);
+    this.text(player, 60, 6, 83, 23, 16, '#fff2c8', true);
     this.text('已通关 ' + cleared + ' / 120', 62, 27, 116, 15, 12, '#ffe3a0', true);
     this.emblem('trophy', 162, 28, 28);
     this.text(String(stars), 176, 13, 48, 29, 16, '#ffdf88');
@@ -264,70 +412,21 @@ export class TableView {
     this.text(String(balance), 263, 13, 63, 29, 18, '#ffe4a7');
     this.settingsButton(337, 4, settings);
   }
-  homeAction(
-    name: string,
-    skin: string,
-    icon: string,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    fn: () => void,
-    caption = name,
-  ) {
-    const group = node(this.layer, name);
-    this.art(skin, x, y, w, h, group);
-    const large = skin === 'flame' || skin === 'aqua';
-    if (large) {
-      const circleX = x + w * 0.275,
-        cy = y + h / 2;
-      const stamp = node(group, '按钮徽章').addComponent(Graphics);
-      const radius = Math.min(19, h * 0.3);
-      circle(stamp, circleX, cy, radius + 1, skin === 'flame' ? '#ffe694' : '#8af4e5');
-      circle(stamp, circleX, cy, radius, skin === 'flame' ? '#b3500b' : '#087484');
-      this.text(
-        skin === 'flame' ? '▶' : '∞',
-        circleX - radius,
-        cy - radius - 1,
-        radius * 2,
-        radius * 2,
-        skin === 'flame' ? 23 : 31,
-        '#fff5d3',
-        false,
-        group,
-      );
-      const label = this.text(
-        caption,
-        x + w * 0.35,
-        y - 1,
-        w * 0.45,
-        h,
-        skin === 'flame' ? 30 : 27,
-        '#fff4ce',
-        false,
-        group,
-      );
-      label.enableOutline = true;
-      label.outlineColor = color(skin === 'flame' ? '#9b390b' : '#09616a');
-      label.outlineWidth = 2;
-    } else {
-      const sz = Math.min(w > 200 ? 64 : 55, h);
-      this.emblem(icon, x + sz * 0.6, y + h / 2, sz, group);
-      if (w > 200) this.emblem('disks', x + w - 33, y + h * 0.54, 49, group);
-      this.text(
-        caption,
-        x + sz + 4,
-        y,
-        w - sz - (w > 200 ? 66 : 12),
-        h,
-        w > 200 ? 23 : 19,
-        ink,
-        w < 200,
-        group,
-      );
-      if (w < 200) this.text('›', x + w - 19, y, 17, h, 22, '#ab7347', false, group);
-    }
-    this.targets.push({ name, x, y, w, h, fn, group });
+  primaryPlate(parent:Node,x:number,y:number,w:number,h:number) {
+    const g=node(parent,'鎏金按钮').addComponent(Graphics);
+    rect(g,x,y+4,w,h,'#682b0d',h*.36);
+    rect(g,x,y,w,h,'#aa5a14',h*.36);
+    rect(g,x+1,y+1,w-2,h-4,'#fff2bb',h*.34);
+    rect(g,x+3,y+3,w-6,h-8,'#ecab15',h*.32);
+    rect(g,x+5,y+4,w-10,h*.52,'#ffd34e',h*.23);
+    line(g,x+h*.37,y+5,x+w-h*.37,y+5,1.2,'#fff4bc');
+  }
+  homeAction(name:string, x:number, y:number, w:number, h:number, fn:() => void) {
+    const group=node(this.layer,name);
+    this.primaryPlate(group,x,y,w,h);
+    this.text('▶',x+w*.13,y,w*.13,h,27,'#6b310a',false,group);
+    this.text(name,x+w*.28,y-2,w*.57,h,29,'#562707',false,group);
+    this.targets.push({name,x,y,w,h,fn,group});
   }
   private outgoing: Node | null = null;
   get transitioning() {
@@ -426,7 +525,7 @@ export class TableView {
     this.art('parchment', x, y, w, h);
     const g = node(this.layer, '铜制摆位轨道').addComponent(Graphics);
 
-    line(g, x + 16, y + h / 2, x + w - 16, y + h / 2, 4, '#5da994');
+    line(g, x + 16, y + h / 2, x + w - 16, y + h / 2, 4, '#c07b27');
     for (let i = 0; i <= 16; i++) {
       const px = x + 16 + (i * (w - 32)) / 16;
       line(g, px, y + h / 2 - 3, px, y + h / 2 + 3, 1, ink);
@@ -443,7 +542,7 @@ export class TableView {
     const rail = this.targets.find((t) => t.name.includes('底 线'));
     if (rail && this.knob)
       this.knob.setPosition(
-        rail.x + 12 + ((rail.w - 24) * (position - 235)) / 530,
+        rail.x + 16 + ((rail.w - 32) * (position - 235)) / 530,
         -(rail.y + rail.h / 2),
       );
   }
@@ -464,12 +563,12 @@ export class TableView {
     l.fontSize = size;
     l.isBold = size >= 17;
     l.lineHeight = size + 5;
-    const feltColor = c === ink ? '#fff5db' : c === muted ? '#c9dacf' : c === gold ? '#f0c77e' : c;
+    const feltColor = c === ink ? '#fff5db' : c === muted ? '#f4d9af' : c === gold ? '#f0c77e' : c;
     l.color = color(parent === this.layer ? feltColor : c);
     if (parent === this.layer && (c === ink || c === muted || c === gold)) {
       l.enableOutline = true;
       l.outlineWidth = 1.4;
-      l.outlineColor = color('#12352b');
+      l.outlineColor = color('#50250d');
     }
     l.overflow = Label.Overflow.SHRINK;
     l.enableWrapText = true;
@@ -479,7 +578,7 @@ export class TableView {
   }
   ruleHint(value: string, x: number, y: number, w: number, h: number) {
     const g = node(this.layer, '棋桌规则').addComponent(Graphics);
-    rect(g, x, y, w, h, '#05372fe0', 11);
+    rect(g, x, y, w, h, '#662f12e0', 11);
     this.text(value, x + 9, y + 1, w - 18, h - 2, 15, '#fff3ce', true);
   }
   shotHud(x: number, y: number, w: number, h: number, rule: string, competitive: boolean) {
@@ -487,7 +586,7 @@ export class TableView {
       const panel = node(this.layer, '对局席位', x, y);
       const g = panel.addComponent(Graphics);
       const split = Math.floor(w * 0.54);
-      rect(g, 0, 0, w, h, '#103c38', 12);
+      rect(g, 0, 0, w, h, '#733814', 12);
       rect(g, split, 3, w - split - 3, h - 6, '#ffe1a0', 9);
       const cy = h / 2;
       this.turnHud = {
@@ -501,12 +600,12 @@ export class TableView {
 
     const charge = node(this.layer, '击球力度', x, y);
     const g = charge.addComponent(Graphics);
-    rect(g, 0, 0, w, h, '#103c38', 12);
+    rect(g, 0, 0, w, h, '#733814', 12);
     this.text('力度', 8, 0, 47, h, 16, '#ffefce', false, charge);
     const width = w - 130;
     const percent = this.text('', w - 68, 0, 62, h, 19, '#fff4d5', false, charge);
     const bar = node(charge, '蓄力刻度', 58, h / 2 - 8);
-    rect(bar.addComponent(Graphics), 0, 0, width, 16, '#57716a', 5);
+    rect(bar.addComponent(Graphics), 0, 0, width, 16, '#916144', 5);
     const fills = ['#65e4c6', '#ffda76', '#ff9b49'].map((tint) => {
       const fill = node(bar, '力度').addComponent(Graphics);
       rect(fill, 0, 0, width, 16, tint, 5);
@@ -516,7 +615,7 @@ export class TableView {
     });
     const ticks = node(bar, '分格').addComponent(Graphics);
     for (let i = 1; i < 10; i++)
-      line(ticks, (width * i) / 10, 0, (width * i) / 10, 16, 2, '#173c38');
+      line(ticks, (width * i) / 10, 0, (width * i) / 10, 16, 2, '#62391e');
     this.chargeHud = { root: charge, fills, value: -1, percent };
     charge.active = false;
   }
@@ -531,8 +630,8 @@ export class TableView {
       rect(g, -10, -10, 20, 20, '#efd197', 3);
       const dx = [0, 1, 0, -1][cue.seat],
         dy = [1, 0, -1, 0][cue.seat];
-      circle(g, dx * 11, dy * 11, 7, '#164f49');
-      circle(g, dx * 11, dy * 11, 4, '#83f2d7');
+      circle(g, dx * 11, dy * 11, 7, '#763d16');
+      circle(g, dx * 11, dy * 11, 4, '#ffce50');
     }
     if (hud.actor.string !== cue.actor) hud.actor.string = cue.actor;
     if (hud.target.string === cue.target) return;
@@ -573,11 +672,10 @@ export class TableView {
   }
   header(title: string, hint: string, back?: () => void) {
     if (back) this.button('‹', 16, 26, 46, 46, back);
-    this.art('walnut', back ? 68 : 22, 13, back ? 307 : 346, 62);
-    this.text(title, back ? 89 : 42, 17, back ? 266 : 306, 51, 26, '#ffe3a1');
+    this.text(title, 65, 15, this.width-130, 54, 25, '#fff0ce');
     this.text(hint, 22, 78, 347, 49, 16, muted, true);
   }
-  private glyph(parent: Node, id: string, x: number, y: number, scale = 1) {
+  glyph(parent: Node, id: string, x: number, y: number, scale = 1) {
     const icon = node(parent, id, x, y);
     icon.setScale(scale, scale, 1);
     const g = icon.addComponent(Graphics);
@@ -618,6 +716,32 @@ export class TableView {
       bar(6, 2, 8, -8);
       bar(0, 5, 0, 10);
       bar(-5, 10, 5, 10);
+    } else if (id === 'mail') {
+      rect(g, -11, -8, 22, 16, ink, 2);
+      line(g, -9, -6, 0, 1, 1.8, '#ffe4af');
+      line(g, 0, 1, 9, -6, 1.8, '#ffe4af');
+    } else if (id === 'bulletin') {
+      bar(-8, -4, -3, -4); bar(-8, 3, -3, 3);
+      bar(-3, -4, 9, -9); bar(-3, 3, 9, 8); bar(9, -9, 9, 8);
+      bar(-8, -4, -8, 3); bar(-6, 3, -4, 10);
+    } else if (id === 'online' || id === 'friend') {
+      circle(g, -3, -6, 4, ink);
+      rect(g, -11, 0, 16, 9, ink, 4);
+      if (id === 'online') {
+        circle(g, 7, -5, 3, ink); rect(g, 6, 1, 6, 7, ink, 3);
+      } else { bar(9, -1, 9, 7, 2); bar(5, 3, 13, 3, 2); }
+    } else if (id === 'close') {
+      bar(-6, -6, 6, 6, 2.7); bar(6, -6, -6, 6, 2.7);
+    } else if (id === 'refresh') {
+      g.strokeColor = color(ink); g.lineWidth = 2.4;
+      g.arc(0, 0, 8, 0.6, Math.PI * 1.93, false); g.stroke();
+      bar(8, -6, 8, 0, 2); bar(8, 0, 2.5, -1, 2);
+    } else if (id === 'sticker') {
+      ring(g, 0, 0, 9, 2, ink); circle(g, -3, -2, 1.5, ink); circle(g, 3, -2, 1.5, ink);
+      bar(-4, 3, 0, 5, 1.8); bar(0, 5, 4, 3, 1.8);
+    } else if (id === 'invite') {
+      circle(g, -5, 5, 5.5, ink); ring(g, 5, -5, 5, 2, ink);
+      bar(-1, 1, 1, -1, 2);
     } else if (id === 'chat') {
       rect(g, -11, -9, 22, 15, ink, 4);
       bar(-6, 4, -6, 10);
@@ -700,7 +824,7 @@ export class TableView {
     const panel = node(this.layer, '结算记分牌').addComponent(Graphics);
     rect(panel, x, y + 4, cardW, cardH, '#102d24', 23);
     rect(panel, x, y, cardW, cardH, '#b99155', 23);
-    rect(panel, x + 2, y + 2, cardW - 4, cardH - 4, '#113c33', 21);
+    rect(panel, x + 2, y + 2, cardW - 4, cardH - 4, '#88451e', 21);
     for (const px of [x + 13, x + cardW - 13])
       for (const py of [y + 14, y + cardH - 14]) circle(panel, px, py, 2, '#cda466');
 
@@ -709,13 +833,15 @@ export class TableView {
     const heroY = wide ? y + (cardH - heroH) / 2 : y + 5;
     const artSize = wide ? 74 : 94;
     const artY = heroY + 12;
-    circle(panel, cx, artY + artSize / 2, artSize / 2, '#285345');
+    circle(panel, cx, artY + artSize / 2, artSize / 2, '#ac5824');
     ring(panel, cx, artY + artSize / 2, artSize / 2, 1.4, '#c3995d');
     this.art(result.icon, cx - artSize / 2, artY, artSize, artSize);
     const modeY = artY + artSize + 4;
     this.text(result.mode, cx - heroW / 2 + 12, modeY, heroW - 24, 24, 16, '#e5c890');
     const titleY = modeY + 23;
-    this.text(result.title, cx - heroW / 2 + 14, titleY, heroW - 28, 50, 35, '#fff3cf');
+    rect(panel, cx - heroW * .39, titleY + 3, heroW * .78, 45, '#ffcf73', 13);
+    rect(panel, cx - heroW * .39 + 2, titleY + 5, heroW * .78 - 4, 41, '#a7341b', 12);
+    this.text(result.title, cx - heroW * .37, titleY, heroW * .74, 50, 33, '#ffe69b');
     if (result.stars !== null) {
       for (let i = 0; i < 3; i++) {
         this.text(
@@ -737,7 +863,7 @@ export class TableView {
         heroW - 44,
         39,
         16,
-        '#d6e4d7',
+        '#fff1d0',
       );
 
     const colX = wide ? x + cardW - colW - 19 : x + 18;
@@ -747,9 +873,9 @@ export class TableView {
     result.stats.forEach((stat, i) => {
       const tx = colX + (i % 2) * (tileW + 8),
         ty = bodyY + Math.floor(i / 2) * 61;
-      rect(panel, tx, ty, tileW, 54, '#254e42', 8);
-      this.text(stat.label, tx + 6, ty + 3, tileW - 12, 20, 14, '#d0e1cb');
-      this.text(stat.value, tx + 5, ty + 22, tileW - 10, 28, 21, '#fff1cc');
+      rect(panel, tx, ty, tileW, 54, '#ffebc6', 8);
+      this.text(stat.label, tx + 6, ty + 3, tileW - 12, 20, 14, '#88572f');
+      this.text(stat.value, tx + 5, ty + 22, tileW - 10, 28, 21, '#552c14');
     });
     let actionY = bodyY + statsH + 8;
     if (result.reward) {
@@ -759,7 +885,7 @@ export class TableView {
     }
     if (bonus) {
       this.button(
-        '额外 10 棋票',
+        '额外 10 金币',
         colX,
         actionY,
         colW,
@@ -768,7 +894,7 @@ export class TableView {
         false,
         '',
         'video',
-        '看视频再领 10 棋票',
+        '看视频再领 10 金币',
       );
       actionY += 54;
     }
@@ -816,24 +942,18 @@ export class TableView {
             ? 1
             : /商城|装扮|会所/.test(title)
               ? 3
-              : /签到|棋票/.test(title)
+              : /签到|金币/.test(title)
                 ? 6
                 : /好友|大厅|联机|通讯|邀请|留言/.test(title)
                   ? 2
                   : /机关|冰|流沙|练习/.test(title)
                     ? 4
                     : 0);
-    const skin = accent
-      ? 'flame'
-      : motif === 1
-        ? 'honey'
-        : motif === 2
-          ? 'mint'
-          : motif === 3 || motif === 6
-            ? 'honey'
-            : 'peach';
-    const plate = this.art(skin, x, y, w, h, group);
-    if (!fn) plate.color = color('#b4b6b0');
+    if (accent && fn) this.primaryPlate(group,x,y,w,h);
+    else {
+      const plate = this.art('parchment',x,y,w,h,group);
+      if (!fn) plate.color = color('#bcb6a8');
+    }
     const hasIcon = w >= 125 && !title.includes('页') && !accent;
     const size = Math.min(h - 6, detail ? 51 : 41);
     if (hasIcon) {
@@ -842,7 +962,7 @@ export class TableView {
       else this.glyph(group, motif, x + 25, y + h / 2);
     }
     const pad = hasIcon ? size + 15 : 7,
-      fg = accent ? '#fff3c5' : fn ? ink : '#575b51';
+      fg = accent ? '#512805' : fn ? ink : '#575b51';
     if (detail) {
       this.text(caption, x + pad, y + 3, w - pad - 8, 28, 19, fg, true, group);
       this.text(
@@ -852,7 +972,7 @@ export class TableView {
         w - pad - 9,
         h - 31,
         14,
-        accent ? '#fff4d9' : muted,
+        accent ? '#74411b' : muted,
         true,
         group,
       );
@@ -860,7 +980,7 @@ export class TableView {
       const titleLabel = this.text(caption, x + pad, y, w - pad - 6, h, 18, fg, hasIcon, group);
       if (accent) {
         titleLabel.enableOutline = true;
-        titleLabel.outlineColor = color('#984217');
+        titleLabel.outlineColor = color('#ffe496');
         titleLabel.outlineWidth = 1.5;
       }
     }
@@ -926,7 +1046,7 @@ export class TableView {
       const g = parent.addComponent(Graphics);
       const fg = armed ? '#473019' : '#f7ead3';
       rect(g, -28, -24, 56, 48, armed ? '#fff1bb' : '#d2bc8e', 12);
-      rect(g, -26.5, -22.5, 53, 45, armed ? '#ffcb74' : '#274c46', 11);
+      rect(g, -26.5, -22.5, 53, 45, armed ? '#ffcb74' : '#77401e', 11);
       line(g, -8, -8, 7, -8, 2.8, fg);
       line(g, 7, -8, 7, -2, 2.8, fg);
       line(g, -8, -8, -2, -14, 2.8, fg);
@@ -952,19 +1072,31 @@ export class TableView {
     const n = node(this.layer, '枫木棋盘', x + size / 2, y + size / 2, size, size);
     const sprite = n.addComponent(Sprite);
     this.applyArt(sprite, 'board');
-    sprite.color = color(dark ? '#cc9875' : '#ffffff');
+    sprite.color = color(this.equipped['棋桌'] === 'seaglass' ? '#9ed8c6' : dark ? '#cc9875' : '#ffffff');
     const overlay = node(this.layer, '棋面', x, y);
     overlay.setScale(size / 1000, size / 1000, 1);
     this.surface = node(overlay, '袋口与机关').addComponent(Graphics);
     this.inkLayer = node(overlay, '棋子').addComponent(Graphics);
     this.aimLayer = node(overlay, '出杆提示').addComponent(Graphics);
     const contact = node(overlay, '碰撞接触点').addComponent(Graphics);
-    circle(contact, 0, 0, 4, '#925029');
+    // Unit ghost disk, scaled to the striker radius at first contact.
+    for (let i = 0; i < 12; i++) {
+      const start = (Math.PI * i) / 6, end = start + Math.PI / 9;
+      for (const [t, tint] of [[3.6, '#705138'], [1.8, '#fff2cf']] as const) {
+        contact.lineWidth = t;
+        contact.strokeColor = color(tint);
+        contact.moveTo(24 * Math.cos(start), 24 * Math.sin(start));
+        const mid = (start + end) / 2;
+        contact.lineTo(24 * Math.cos(mid), 24 * Math.sin(mid));
+        contact.lineTo(24 * Math.cos(end), 24 * Math.sin(end));
+        contact.stroke();
+      }
+    }
     contact.node.active = false;
     this.rays = {
-      cue: makeGuide(overlay, '母球路线', '#195c58'),
-      object: makeGuide(overlay, '子球路线', '#a33224', true),
-      pull: makeGuide(overlay, '回拉方向', '#a26328'),
+      cue: makeGuide(overlay, '母球路线', '#fff1c9', 'cue'),
+      object: makeGuide(overlay, '子球路线', '#a4f1e0', 'arrow'),
+      pull: makeGuide(overlay, '回拉方向', '#ffd18d', 'pull'),
       contact: contact.node,
     };
   }
@@ -1029,7 +1161,7 @@ export class TableView {
       circle(g, x, y, r, rim);
       circle(g, x, y - 2, r - 2, face);
       ring(g, x, y - 2, r - 2, 1.6, edge);
-      ring(g, x, y - 1, r * 0.72, 1.6, equipped['棋子'] === 'jade' ? '#499f8a' : edge);
+      coinInlay(g, equipped['棋子'], x, y - 1, r, edge);
       ring(g, x, y - 1, r * 0.49, 1.3, edge);
       if (c.kind === 'striker') {
         line(g, x - 5, y, x, y - 5, 3, '#80552a');
@@ -1116,7 +1248,9 @@ export class TableView {
         line(g, p.x - d, p.y - d, p.x + d, p.y + d, 4, tint);
         line(g, p.x - d, p.y + d, p.x + d, p.y - d, 4, tint);
       } else ring(g, p.x, p.y, r, impact ? 2.6 : 4, tint);
-      if (e.type !== 'scratch' && (!impact || equipped['碰撞'] === 'bloom'))
+      if (e.type !== 'scratch' && ['ice-spark', 'bloom'].includes(equipped['碰撞']))
+        impactSpark(g, equipped['碰撞'], p.x, p.y, r, alpha);
+      else if (e.type !== 'scratch' && !impact)
         for (let i = 0; i < 6; i++) {
           const a = (i * Math.PI) / 3;
           line(
@@ -1180,12 +1314,12 @@ export class TableView {
     const forward = worldToSeat({ x: game.striker.x + aim.dx, y: game.striker.y + aim.dy }, seat);
     const dx = length > 0 ? (tip.x - striker.x) / length : forward.x - striker.x;
     const dy = length > 0 ? (tip.y - striker.y) / length : forward.y - striker.y;
-    placeGuide(rays.cue, striker, dx, dy, game.striker.r, length);
+    placeGuide(rays.cue, striker, dx, dy, game.striker.r, length - (cue.contact ? game.striker.r : 0));
     placeGuide(rays.pull, striker, -dx, -dy, game.striker.r + 4, Math.min(aim.pull, 112));
     rays.contact.active = !!cue.contact;
     if (cue.contact) {
-      const p = worldToSeat(cue.contact, seat);
-      rays.contact.setPosition(p.x, -p.y);
+      rays.contact.setPosition(tip.x, -tip.y);
+      rays.contact.setScale(game.striker.r / 24, game.striker.r / 24, 1);
     }
     if (object) {
       const disk = worldToSeat(cue.hit, seat);

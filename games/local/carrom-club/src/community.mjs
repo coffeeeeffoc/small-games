@@ -41,14 +41,44 @@ export function createClubCommunity({ storage, onRoom, onError, host = globalThi
     enabled,
     rooms,
     lobby: () => send(''),
-    async post(text, recipientId) {
+    async wallet(action, id = '') {
+      if (!action) return send('/wallet');
+      const key = JSON.stringify(['wallet', action, id]);
+      const saved = storage?.getItem(key);
+      const operation = saved || pending.get(key) || requestId();
+      pending.set(key, operation);
+      storage?.setItem(key, operation);
+      const result = await send('/wallet', {action, id, requestId: operation});
+      pending.delete(key);
+      storage?.removeItem(key);
+      return result;
+    },
+    startLesson: (body) => send('/lessons/start', body),
+    finishLesson: (body) => send('/lessons/finish', body),
+    presence: () => send('/presence', {}),
+    rankings: (board, levelId) =>
+      send(
+        '/rankings?board=' +
+          encodeURIComponent(board) +
+          (levelId ? '&levelId=' + encodeURIComponent(levelId) : ''),
+      ),
+    emotes: (code) => send('/rooms/' + code + '/emotes'),
+    react: (code, round, emote, id = requestId()) =>
+      send('/rooms/' + code + '/emotes', { requestId: id, emote, round }),
+    async post(text, recipientId, roomCode, sticker) {
       text = String(text).trim();
       if (!text || Array.from(text).length > 120) throw new Error('留言限 1–120 个字');
-      const key = JSON.stringify([text, recipientId ?? null]);
+      const key = JSON.stringify([text, recipientId ?? null, roomCode ?? null, sticker ?? null]);
       const id = pending.get(key) ?? requestId();
       pending.set(key, id);
       try {
-        const receipt = await send('/messages', { requestId: id, text, recipientId });
+        const receipt = await send('/messages', {
+          requestId: id,
+          text,
+          recipientId,
+          roomCode,
+          sticker,
+        });
         pending.delete(key);
         return receipt;
       } catch (error) {

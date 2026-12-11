@@ -6,9 +6,39 @@ import {
   step,
   STEP,
   scoresFor,
+  starsFor,
+  LEVELS,
 } from '../../../games/local/carrom-club/src/core.mjs';
 
 const durationMs = 30 * 60_000;
+
+/** Current lesson catalogue only. Neither placements nor scores are accepted as proof. */
+export function lessonNumber(id) {
+  return LEVELS.findIndex((level) => level.id === id) + 1;
+}
+export function verifyLesson(id, shots) {
+  const level = LEVELS[lessonNumber(id) - 1];
+  if (!level || !Array.isArray(shots) || !shots.length || shots.length > level.shots) return null;
+  const game = createGame(id);
+  let ticks = 0;
+  for (const shot of shots) {
+    if (!placeStriker(game, shot.position) || !shoot(game, shot.dx, shot.dy, shot.power))
+      return null;
+    for (let i = 0; game.phase === 'moving' && i < Math.ceil(30 / STEP); i++) {
+      step(game);
+      game.events.length = 0;
+      ticks++;
+    }
+    if (game.phase === 'moving') return null;
+  }
+  const stars = starsFor(game);
+  return stars
+    ? {
+        score: stars * 100 + level.shots - game.playerShots,
+        physicsMs: Math.ceil(ticks * STEP * 1000),
+      }
+    : null;
+}
 const description =
   '双方轮流出杆，本色棋子每枚1分，红后补进成功加3分。服务端统一模拟与计分；一方清台后按总分定胜负，同分清台方胜。30分钟未结束按当前分数结算，同分和局。好友榜胜3、和1、负0；认输或超时须双方均已出杆才计入，每对身份每天仅首场有效对局计分（UTC日）。';
 

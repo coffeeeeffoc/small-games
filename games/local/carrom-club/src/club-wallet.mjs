@@ -1,3 +1,8 @@
+export const STICKERS = [
+  { id: 'hello', text: '挥手 · 你好' },
+  { id: 'taunt', text: '接招 · 看我的' },
+  { id: 'praise', text: '鼓掌 · 好球' },
+];
 export const GOODS = [
   { id: 'jade', slot: '棋子', name: '青玉镶环', price: 70, detail: '棋面边缘增加一圈玉色嵌线' },
   { id: 'chime', slot: '声音', name: '瓷铃清音', price: 80, detail: '相撞时响起短促瓷铃声' },
@@ -10,7 +15,31 @@ export const GOODS = [
     price: 60,
     detail: '解锁棋友留言快捷语「承让了！」',
   },
+  { id: 'tea-stickers', slot: '表情', name: '茶会表情包', price: 25, days: 7, detail: '七天内可在私信和对战发送「接招」「好球」' },
+  { id: 'west-seat', slot: '布局', name: '西席棋桌', price: 45, detail: '将撤杆区移到滑杆左侧，方便左手操作' },
+  { id: 'moon-court', slot: '首页', name: '月下庭院', price: 80, detail: '以靛蓝色月夜庭院装扮首页' },
+  { id: 'red-queen', slot: '头像', name: '红后棋徽', price: 45, detail: '用绯红棋后徽章替换首页棋手头像' },
+  { id: 'laurel', slot: '装饰', name: '桂冠金环', price: 40, detail: '在棋手头像外镶上双层金环' },
+  { id: 'seaglass', slot: '棋桌', name: '青瓷棋面', price: 85, detail: '青釉棋面与原木台边' },
+  { id: 'plum-rim', slot: '棋子', name: '梅花嵌边', price: 55, detail: '棋子边缘嵌入五瓣梅花' },
+  { id: 'ice-spark', slot: '碰撞', name: '冰晶碎光', price: 65, detail: '相撞时飞出四枚蓝色冰晶' },
+  { id: 'amber-court', slot: '首页', name: '夕照庭院', price: 75, detail: '金红夕照落入庭院' },
+  { id: 'jade-seal', slot: '头像', name: '碧玉方印', price: 50, detail: '碧玉方章，阳刻一个弈字' },
+  { id: 'coral-frame', slot: '装饰', name: '珊瑚珠边', price: 35, detail: '八颗朱珠环绕棋手头像' },
 ];
+export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].includes(item.id));
+
+export function ownsGood(wallet, id, now = Date.now()) {
+  const good = GOODS.find((item) => item.id === id);
+  return !!good && wallet.owned.includes(id) && (!good.days || wallet.expires?.[id] > now);
+}
+export function equippedGoods(wallet, now = Date.now()) {
+  return Object.fromEntries(Object.entries(wallet.equipped).filter(([,id]) => ownsGood(wallet, id, now)));
+}
+function grant(wallet, item, now) {
+  if (!wallet.owned.includes(item.id)) wallet.owned.push(item.id);
+  if (item.days) (wallet.expires ??= {})[item.id] = now + item.days * 86400000;
+}
 export function newWallet() {
   return {
     balance: 0,
@@ -19,6 +48,7 @@ export function newWallet() {
     lastDraw: '',
     owned: [],
     equipped: {},
+    expires: {},
     receipts: [],
   };
 }
@@ -29,31 +59,50 @@ export function clubDay(date = new Date()) {
     String(date.getDate()).padStart(2, '0'),
   ].join('-');
 }
-export function transact(wallet, action, value, day = clubDay(), random = Math.random) {
-  const item = GOODS.find((x) => x.id === value);
+export function transact(wallet, action, value, day = clubDay(), random = Math.random, now = Date.now(), catalog = GOODS) {
+  const item = catalog.find((x) => x.id === value);
   if (action === 'sign') {
     if (wallet.lastSign >= day) return '今天已经签过到了';
     wallet.lastSign = day;
     wallet.balance += 30;
-    return '签到成功 · +30 棋票';
+    return '签到成功 · +30 金币';
   }
   if (action === 'draw') {
     if (wallet.lastDraw >= day) return '今天的礼物已领取';
     wallet.lastDraw = day;
-    const pool = GOODS.filter((x) => !wallet.owned.includes(x.id));
+    const pool = catalog.filter((x) => !ownsGood(wallet, x.id, now));
     if (!pool.length) {
       wallet.balance += 15;
-      return '全套收藏奖励 · +15 棋票';
+      return '全套收藏奖励 · +15 金币';
     }
     const prize = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
-    wallet.owned.push(prize.id);
+    grant(wallet, prize, now);
     return '抽中「' + prize.name + '」 · 可到商城装备';
   }
+  if (item && action === 'purchase') {
+    if (ownsGood(wallet, value, now)) return '已拥有「' + item.name + '」';
+    if (wallet.balance < item.price) return '金币不足';
+    wallet.balance -= item.price;
+    grant(wallet, item, now);
+    if (wallet.equipped[item.slot] === value) delete wallet.equipped[item.slot];
+    return '已购入「' + item.name + '」';
+  }
+  if (item && (action === 'equip' || action === 'unequip')) {
+    if (!ownsGood(wallet, value, now)) return '请先购入这件装扮';
+    if (action === 'equip') {
+      wallet.equipped[item.slot] = value;
+      return '已装备「' + item.name + '」';
+    }
+    if (wallet.equipped[item.slot] === value) delete wallet.equipped[item.slot];
+    return '已卸下「' + item.name + '」';
+  }
   if (action === 'buy' && item) {
-    if (!wallet.owned.includes(value)) {
-      if (wallet.balance < item.price) return '棋票不足 · 签到和完成棋局可获得';
+    if (!ownsGood(wallet, value, now)) {
+      if (wallet.balance < item.price) return '金币不足 · 签到和完成棋局可获得';
       wallet.balance -= item.price;
-      wallet.owned.push(value);
+      grant(wallet, item, now);
+      wallet.equipped[item.slot] = value;
+      return '已装备「' + item.name + '」';
     }
     if (wallet.equipped[item.slot] === value) {
       delete wallet.equipped[item.slot];
@@ -69,7 +118,7 @@ export function transact(wallet, action, value, day = clubDay(), random = Math.r
     wallet.receipts.push(key);
     wallet.balance += 10;
     if (action === 'finish') wallet.games++;
-    return '已领取 10 棋票';
+    return '已领取 10 金币';
   }
   return '当前无法领取';
 }

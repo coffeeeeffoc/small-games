@@ -1,0 +1,94 @@
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { openDatabase } from '@coffeeeeffoc/service-kit';
+import { assertResourceAuth, playerIdOf, type PlayerAuth } from '../competition/auth.js';
+import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
+import { CompetitionError } from '../competition/types.js';
+
+type Database = ReturnType<typeof openDatabase>['db'];
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+type Wallet = {
+  balance: number;
+  games: number;
+  owned: string[];
+  equipped: Record<string, string>;
+  expires: Record<string, number>;
+  receipts: string[];
+  lastSign: string;
+  lastDraw: string;
+};
+const rules = import(
+  new URL('../../../../games/local/carrom-club/src/club-wallet.mjs', import.meta.url).href
+);
+const mutation = z
+  .object({
+    requestId: z.uuid(),
+    action: z.enum(['buy', 'purchase', 'equip', 'unequip', 'sign', 'draw']),
+    id: z.string().max(32).default(''),
+  })
+  .strict();
+
+async function lockedWallet(tx: Tx, id: string): Promise<Wallet> {
+  await tx.execute(sql`insert into runtime.carrom_wallets values(${id},${JSON.stringify((await rules).newWallet())}::jsonb)
+    on conflict do nothing`);
+  const [row] = await tx.execute(
+    sql`select wallet from runtime.carrom_wallets where player_id=${id} for update`,
+  );
+  return row!.wallet as Wallet;
+}
+async function save(tx: Tx, id: string, value: Wallet) {
+  await tx.execute(
+    sql`update runtime.carrom_wallets set wallet=${JSON.stringify(value)}::jsonb where player_id=${id}`,
+  );
+}
+export async function creditClubGame(tx: Tx, playerId: string, receipt: string) {
+  const wallet = await lockedWallet(tx, playerId);
+  const rows = await tx.execute(sql`insert into runtime.carrom_wallet_receipts values(
+    ${playerId},${receipt},'finish','10') on conflict do nothing returning receipt`);
+  if (!rows.length) return;
+  wallet.balance += 10;
+  wallet.games++;
+  await save(tx, playerId, wallet);
+}
+export async function assertCarromSticker(tx: Tx, playerId: string, at: number) {
+  const [row] = await tx.execute(
+    sql`select wallet from runtime.carrom_wallets where player_id=${playerId} for share`,
+  );
+  if (!row || !(await rules).ownsGood(row.wallet, 'tea-stickers', at))
+    throw new CompetitionError('STICKER_EXPIRED', 403);
+}
+export function createCarromWallet(db: Database, now: () => number, control?: CompetitionControl) {
+  return (auth: PlayerAuth, input?: unknown) =>
+    db.transaction(async (tx) => {
+      const policy = await gamePolicy(control, tx, 'carrom-club');
+      assertGameControl(policy, policy?.killEpoch, true);
+      const at = now();
+      await assertResourceAuth(tx, auth, 'carrom-club', at);
+      const id = playerIdOf(auth),
+        wallet = await lockedWallet(tx, id);
+      if (input === undefined) return { wallet, serverNow: at };
+      const cmd = mutation.parse(input);
+      const { GOODS, transact } = await rules;
+      if (
+        ['sign', 'draw'].includes(cmd.action)
+          ? !!cmd.id
+          : !GOODS.some((g: { id: string }) => g.id === cmd.id)
+      )
+        throw new CompetitionError('INVALID_ITEM', 422);
+      const key = JSON.stringify([cmd.action, cmd.id]);
+      const [old] = await tx.execute(sql`select operation,result from runtime.carrom_wallet_receipts
+      where player_id=${id} and receipt=${cmd.requestId}`);
+      if (old) {
+        if (old.operation !== key) throw new CompetitionError('SEQUENCE_CONFLICT');
+        return { wallet, message: String(old.result), serverNow: at };
+      }
+      // Calendar rewards use Shanghai midnight in every deployment.
+      const day = new Date(at + 8 * 3600000).toISOString().slice(0, 10);
+      const message: string = transact(wallet, cmd.action, cmd.id, day, Math.random, at);
+      await save(tx, id, wallet);
+      await tx.execute(
+        sql`insert into runtime.carrom_wallet_receipts values(${id},${cmd.requestId},${key},${message})`,
+      );
+      return { wallet, message, serverNow: at };
+    });
+}

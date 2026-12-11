@@ -222,6 +222,10 @@ test('public paths cover registered game, identity, TCT and carrom endpoints and
     'games/night-overwatch/rooms/123456/actions',
     'three-choose-two/board',
     'three-choose-two/session/11111111-1111-1111-1111-111111111111/finish',
+    'carrom/club',
+    'carrom/club/lessons/finish',
+    'carrom/club/rooms/ABCDEF012345/emotes',
+    'carrom/club/wallet',
     'carrom/rooms/join',
     'carrom/rooms/ABCDEF012345/shoot',
   ])

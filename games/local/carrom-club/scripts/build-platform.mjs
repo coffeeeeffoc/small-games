@@ -11,7 +11,7 @@ import { wechatConfiguration } from '../../night-overwatch/scripts/wechat-build.
 import { prepareH5Ads } from '../../../../scripts/h5-ad-config.mjs';
 import { artifactManifest, verifyPrebuilt } from './artifact.mjs';
 import { stageProject } from './creator-project.mjs';
-import { multiplayerClientSource } from '../network-config.mjs';
+import { carromH5Client, carromLocalApi } from '../network-config.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const scene = 'ed412916-1e4e-4872-acd5-a60584ee95b0';
@@ -93,13 +93,7 @@ async function wechatHost(config, options) {
 }
 
 async function configureClient(directory, env) {
-  const enabled = env.COMPETITION_SERVICE_ENABLED !== '0';
-  const client = await multiplayerClientSource(enabled ? env : {});
-  const setup =
-    'globalThis.__COMPETITION_CONFIG__ = Object.freeze({game:"carrom-club",platform:"h5",enabled:' +
-    enabled +
-    ',apiUrl:globalThis.__CARROM_COMPETITION_CONFIG__.apiUrl});\n';
-  await writeFile(path.join(directory, 'competition-client.js'), client + setup);
+  await writeFile(path.join(directory, 'competition-client.js'), await carromH5Client(env));
 }
 
 export async function buildPlatform(target = 'web-mobile', options = {}) {
@@ -174,6 +168,11 @@ export async function buildPlatform(target = 'web-mobile', options = {}) {
       variable: 'WECHAT_APP_ID',
     });
     const project = JSON.parse(await readFile(path.join(out, 'project.config.json')));
+    // WeChat test AppIDs may have no registered request domains. This applies only to
+    // the local Sakura preview in DevTools. Release packages keep domain validation on.
+    project.setting ??= {};
+    project.setting.urlCheck = !(options.buildType === 'development' && !options.production && wx.apiUrl === carromLocalApi);
+    await writeFile(path.join(out, 'project.config.json'), JSON.stringify(project, null, 2) + '\n');
     const game = JSON.parse(await readFile(path.join(out, 'game.json')));
     assert.equal(project.appid, wx.appId);
     assert.equal(game.deviceOrientation, 'portrait');

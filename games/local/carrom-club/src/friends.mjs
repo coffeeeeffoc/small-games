@@ -15,6 +15,22 @@ export function readInvitation(value = globalThis.location?.href ?? '') {
   }
 }
 
+/** Read native launch and foreground invites; a normal foreground event rearms the same link. */
+export function listenForInvitations(host, open) {
+  const wx = host.wx;
+  let previous = '';
+  function accept(value) {
+    const code = readInvitation(value || '');
+    if (code && code !== previous) open(code);
+    previous = code;
+  }
+  const onShow = (options) => accept(options?.query?.pk);
+  wx?.onShow?.(onShow);
+  const entry = wx?.getEnterOptionsSync?.() ?? wx?.getLaunchOptionsSync?.();
+  accept(entry?.query?.pk || host.location?.href);
+  return () => wx?.offShow?.(onShow);
+}
+
 export function invitationURL(code, href = globalThis.location?.href) {
   if (!CODE.test(code)) throw new Error('房间码无效');
   const url = new URL(href);

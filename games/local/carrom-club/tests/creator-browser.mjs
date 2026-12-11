@@ -125,6 +125,10 @@ try {
       isMobile: mobile,
       deviceScaleFactor: 1,
     });
+    const offlineEconomy = width === 390;
+    if (offlineEconomy) await ctx.addInitScript(() => {
+      globalThis.__COMPETITION_CONFIG__ = {game:'carrom-club', platform:'h5', enabled:false};
+    });
     const page = await ctx.newPage(),
       errors = [];
     page.on('pageerror', (e) => {
@@ -140,6 +144,7 @@ try {
     await ui.tap('继续棋局');
     assert.ok((await ui.state()).shots >= 1);
     await ui.tap('返回主页');
+    await ui.tap('选择玩法');
     await ui.tap('自由练习');
     await expect.poll(async () => (await ui.state()).score).toContain('自由练习');
     if (!mobile) await checkTableSounds(page);
@@ -156,7 +161,9 @@ try {
     await ui.tap('每日签到');
     await expect.poll(async () => (await ui.state()).wallet).toBe(30);
     await ui.tap('每日签到');
+    await ui.tap('幸运转盘');
     await ui.tap('今日抽奖');
+    await ui.tap('‹');
     await ui.tap('装扮商城');
     assert.equal((await ui.state()).screen, 'shop');
     await ui.tap('‹');
@@ -164,18 +171,38 @@ try {
     await ui.tap('‹');
     const home = await ui.state();
     assert.equal(home.screen, 'home');
-    assert.equal(home.targets.filter((target) => target.name === '全局大厅').length, 1);
+    assert.equal(home.targets.filter((target) => target.name === '对局大厅').length, 1);
     assert.equal(home.targets.filter((target) => target.name === '我的会所').length, 1);
-    assert.ok(home.targets.every((target) => !target.name.startsWith('导航 · ')));
-    await ui.tap('全局大厅');
-    assert.equal((await ui.state()).screen, 'lobby');
-    if (await page.evaluate(() => globalThis.__COMPETITION_CONFIG__?.enabled)) {
-      await expect.poll(async () => (await ui.state()).targets.map((target) => target.name))
-        .toEqual(expect.arrayContaining(['好友对战', '凭房号加入']));
+    const destinations = {
+      '对局大厅': 'rooms', '棋友': 'contacts', '排行榜': 'ranks',
+      '商城': 'shop', '背包': 'bag', '转盘': 'wheel', '任务': 'tasks', '我的会所': 'club',
+    };
+    for (const [name, panel] of [['在线玩家','online'], ['信箱','mail'], ['棋社公告','announcements']]) {
+      await ui.tap(name);
+      assert.equal((await ui.state()).screen, 'home');
+      assert.equal((await ui.state()).socialPanel, panel);
+      await ui.tap('关闭');
+      assert.equal((await ui.state()).socialPanel, null);
     }
-    await ui.tap('‹');
-    assert.equal((await ui.state()).screen, 'home');
-    await ui.tap('选桌对战');
+    for (const [name, destination] of Object.entries(destinations)) {
+      await ui.tap(name);
+      assert.equal((await ui.state()).screen, destination);
+      if (destination === 'shop') {
+        await ui.tap('下一页 ›');
+        await ui.tap('‹ 上一页');
+      }
+      if (destination === 'rooms' && (await ui.state()).targets.some(t => t.name === '棋友与申请')) {
+        await ui.tap('棋友与申请');
+        assert.equal((await ui.state()).screen, 'contacts');
+        await ui.tap('‹');
+        assert.equal((await ui.state()).screen, 'rooms');
+      }
+      await ui.tap('‹');
+      assert.equal((await ui.state()).screen, 'home');
+      assert.ok((await ui.state()).targets.some((t) => t.name === '信箱'));
+    }
+    await ui.tap('选择玩法');
+    await ui.tap('同机对战');
     await ui.tap('家庭抢子');
     await ui.tap('3 人');
     await ui.tap('同机轮流');
@@ -187,14 +214,14 @@ try {
       color: '',
     });
     await ui.tap('返回主页');
-    await ui.tap('选桌对战');
+    await ui.tap('选择玩法');
     await ui.tap('机关挑战');
     await ui.tap('冰封棋阵');
     await expect.poll(async () => (await ui.state()).score).toContain('/ 8 杆');
     await ui.tap('返回主页');
     await ui.tap('关卡挑战');
     // Exercise the real result UI against a controlled reward port.
-    if (mobile)
+    if (offlineEconomy)
       await page.evaluate(() => {
         const outcomes = ['dismissed', 'failed', 'completed'];
         globalThis.SmallGamesRewardAds = {
@@ -232,18 +259,20 @@ try {
     await expect.poll(async () => (await ui.state()).screen, { timeout: 15000 }).toBe('result');
     await expect.poll(async () => (await ui.state()).wallet).toBe(40);
     const clear = await ui.state();
+    if (width === 390 && process.env.CARROM_RESULT_SCREENSHOT)
+      await page.screenshot({path:process.env.CARROM_RESULT_SCREENSHOT});
     assert.equal(clear.result.title, '清台成功');
     assert.equal(clear.result.stars, 3);
-    assert.match(clear.result.reward, /10 棋票/);
+    assert.match(clear.result.reward, /10 金币/);
     assert.match(clear.result.detail, /三星达成/);
     assert.equal(clear.layoutWidth, mobile ? 390 : 740);
-    if (mobile) {
+    if (offlineEconomy) {
       for (const expected of [40, 40, 50]) {
-        await ui.tap('额外 10 棋票');
+        await ui.tap('额外 10 金币');
         await expect.poll(async () => (await ui.state()).wallet).toBe(expected);
       }
-      assert.ok(!(await ui.state()).targets.some((t) => t.name === '额外 10 棋票'));
-      assert.match((await ui.state()).result.reward, /20 棋票/);
+      assert.ok(!(await ui.state()).targets.some((t) => t.name === '额外 10 金币'));
+      assert.match((await ui.state()).result.reward, /20 金币/);
     }
     await ui.tap('挑战下一关');
     await expect.poll(async () => (await ui.state()).score).toContain('剩 2 白子');
@@ -252,7 +281,8 @@ try {
     await page.reload();
     await expect
       .poll(async () => (await ui.state())?.wallet, { timeout: 60000 })
-      .toBe(mobile ? 50 : 40);
+      .toBe(offlineEconomy ? 50 : 40);
+    await ui.tap((await ui.state()).targets.some(t => t.name === '选择玩法') ? '选择玩法' : '开始对局');
     await ui.tap('无尽模式');
     assert.equal((await ui.state()).guideVisible, true);
     await page.evaluate(() => {
@@ -347,6 +377,26 @@ try {
     await ui.tap('‹');
     await ui.tap('关卡挑战');
     await ui.tap('3   左右开弓');
+    if (!offlineEconomy) {
+      await ui.tap('返回主页'); await ui.tap('商城');
+      await ui.tap('下一页 ›'); await ui.tap('下一页 ›'); await ui.tap('珊瑚珠边');
+      const beforePurchase = (await ui.state()).wallet;
+      if ((await ui.state()).targets.some(t => t.name === '购买 · 35 金币')) {
+        await ui.tap('购买 · 35 金币');
+        await expect.poll(async () => (await ui.state()).wallet).toBe(beforePurchase - 35);
+      }
+      await ui.tap('装备');
+      await expect.poll(async () => (await ui.state()).targets.some(t => t.name === '卸下')).toBe(true);
+      await ui.tap('‹');
+      const worn = () => page.evaluate(async () => {
+        const cc = await System.import('cc');
+        return cc.director.getScene().getComponentInChildren('CarromTable').clubWallet.equipped['装饰'] || '';
+      });
+      assert.equal(await worn(), 'coral-frame');
+      await ui.tap('‹'); await ui.tap('背包');
+      await ui.tap('珊瑚珠边'); await ui.tap('卸下');
+      await expect.poll(worn).toBe('');
+    }
     assert.deepEqual(errors, []);
     console.log(
       width +

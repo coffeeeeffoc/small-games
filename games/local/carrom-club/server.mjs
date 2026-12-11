@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { multiplayerClientSource } from './network-config.mjs';
+import { carromH5Client, localClientEnv, multiplayerClientSource } from './network-config.mjs';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ const { values } = parseArgs({
     port: { type: 'string' },
     host: { type: 'string', default: '0.0.0.0' },
     dist: { type: 'boolean', default: false },
+    local: { type: 'boolean', default: false },
     legacy: { type: 'boolean', default: false },
   },
 });
@@ -44,8 +45,8 @@ const server = http.createServer(async (request, response) => {
       response.writeHead(400).end('Invalid path');
       return;
     }
-    if (values.legacy && pathname === '/competition-client.js') {
-      const body = await multiplayerClientSource();
+    if ((values.local || values.legacy) && pathname === '/competition-client.js') {
+      const body = values.legacy ? await multiplayerClientSource() : await carromH5Client(localClientEnv());
       response.writeHead(200, { 'Content-Type': types['.js'], 'Cache-Control': 'no-store' });
       response.end(request.method === 'HEAD' ? undefined : body);
       return;

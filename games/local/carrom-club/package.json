@@ -7,9 +7,11 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs web-mobile",
-    "preview": "node server.mjs --dist",
+    "preview": "node server.mjs --dist --local",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/creator-browser.mjs",
+    "backend:rebuild": "node ../../../scripts/carrom-local-backend.mjs --rebuild",
+    "test:community": "node tests/community-live-browser.mjs",
     "build:wechat": "node build.mjs wechatgame",
     "build:taptap": "node ../../../scripts/build-games.mjs --config infra/builds/carrom-club.mjs --target taptap-h5",
     "typecheck": "node scripts/typecheck.mjs"

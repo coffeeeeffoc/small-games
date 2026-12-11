@@ -1,9 +1,11 @@
+import { Graphics, Color, tween } from 'cc';
+import { drawShop } from './ClubShop';
 import { controlRanges } from '../../src/aim.mjs';
 import { drawDevPages } from '../../../../../platforms/dev-tools/session.mjs';
 import { LEVELS, CHAPTERS, CHAPTER_SIZE } from '../../src/content.mjs';
-import { GOODS } from '../../src/club-wallet.mjs';
+import { LOCAL_GOODS, GOODS, ownsGood } from '../../src/club-wallet.mjs';
 import { FRIEND_LEVELS } from '../../src/friends-content.mjs';
-import { ink, muted, gold } from './TableView';
+import { circle, node, ring, ink, muted, gold } from './TableView';
 import type { CarromTable } from './CarromTable';
 
 export const TABLES = [
@@ -32,10 +34,11 @@ export function drawMenu(c: CarromTable) {
   const v = c.v,
     h = v.h,
     d = c.save.data,
-    w = d.wallet,
+    w = c.clubWallet,
+    goods = c.community.enabled ? GOODS : LOCAL_GOODS,
     room = c.community.rooms.room;
   const go = (s: string) => () => c.go(s),
-    back = go('home');
+    back = () => c.back();
   const row = (t: string, y: number, fn: (() => void) | null, info = '', hi = false) =>
     v.button(t, 22, y, 346, info ? 64 : 47, fn, hi, info);
   const half = (t: string, i: number, y: number, fn: (() => void) | null, hi = false) =>
@@ -50,48 +53,99 @@ export function drawMenu(c: CarromTable) {
       const resume = !!(d.table || d.legacy.match);
       const earnedStars = Object.values(d.legacy.stars) as number[];
       v.homeBar(
-        w.balance,
+        c.coinsKnown ? w.balance : '—',
         earnedStars.length,
         earnedStars.reduce((sum, n) => sum + n, 0),
         () => c.openSettings(),
+        c.lobbyData?.me ? c.lobbyData.me.name : undefined,
       );
-      v.homeAction(
-        resume ? '继续棋局' : '开始经典单打',
-        'flame',
-        '',
-        20,
-        h * 0.431,
-        350,
-        h * 0.097,
-        () => c.continueGame(),
-        resume ? '继续棋局' : '经典单打',
-      );
-      v.homeAction('无尽模式', 'aqua', '', 48, h * 0.538, 294, h * 0.076, () =>
-        c.newSolo(null, 'endless'),
-      );
-      const cards = [
-        ['选桌对战', 'peach', 'table', 'tables'],
-        ['关卡挑战', 'honey', 'trophy', 'levels'],
-        ['全局大厅', 'mint', 'people', 'lobby'],
-        ['我的会所', 'honey', 'house', 'club'],
+      const announcement = c.lobbyData?.announcements?.[0]?.title;
+      v.button('棋社公告', 17, 56, 356, 44, () => c.overlay.open('announcements'), false, '',
+        'bulletin', announcement || '棋社公告　·　查看公告');
+      v.brand(h * .255);
+      const side = (name: string, icon: string, right: boolean, i: number, fn: () => void) =>
+        v.shortcut(name, icon, right ? 331 : 7, h * .365 + i * h * .102, fn);
+      side('棋友', 'people', false, 0, go('contacts'));
+      side('信箱', 'mail', false, 1, () => c.overlay.open('mail'));
+      side('任务', 'target', false, 2, go('tasks'));
+      side('商城', 'coin', true, 0, go('shop'));
+      side('背包', 'disks', true, 1, go('bag'));
+      side('转盘', 'trophy', true, 2, go('wheel'));
+      v.targets.push({name:'我的会所',x:8,y:3,w:134,h:46,fn:go('club')});
+      const roomResume = c.community.enabled && (room || c.community.rooms.recoverable);
+      const play = roomResume ? '回到好友桌' : resume ? '继续棋局' : '开始对局';
+      v.homeAction(play, 41, h * .695, 308, h * .086,
+        roomResume ? (room ? go('room') : () => c.resumeRoom()) : resume ? () => c.continueGame() : go('modes'));
+      if (roomResume && resume) {
+        v.button('继续本机棋局',42,h*.785,150,44,() => c.continueGame());
+        v.button('选择玩法',200,h*.785,149,44,go('modes'));
+      } else if (resume || roomResume) v.button('选择玩法',128,h*.785,134,44,go('modes'));
+      const bottom = h * .866;
+      [['对局大厅','rooms','#6c40a1','house'],['排行榜','ranks','#9753ad','trophy'],['关卡挑战','levels','#d56b1f','target']]
+        .forEach(([label,dest,tint,icon],i) => v.modeCard(label, '', icon, tint, 10 + i * 125, bottom, 120, 56, go(dest)));
+      if (c.notice || c.save.warning) v.text(c.notice || c.save.warning, 14, h - 27, 362, 25, 14, '#fff2ce');
+      break;
+    }
+    case 'modes': {
+      v.header('开始对局', '选择玩法', back);
+      const modes: [string,string,() => void][] = [
+        ['经典对战','与阿洛单打，收本色、盖红后', () => c.newSolo(null,'classic')],
+        ['人机对战','选择桌规、人数，与电脑切磋', () => c.chooseTable('ai')],
+        ['同机对战','共用一部手机，轮流出杆', () => c.chooseTable('local')],
+        ['好友联机','创建棋桌，或凭房号加入', go('rooms')],
+        ['自由练习','不限杆数，自由试打', () => c.newSolo(null,'training')],
+        ['关卡挑战','十章棋谱，挑战三星', go('levels')],
+        ['无尽模式','连续进球，挑战自己的纪录', () => c.newSolo(null,'endless')],
+        ['机关挑战','磁极、冰层与回弹棋桌',go('tricks')],
       ];
-      cards.forEach(([title, skin, icon, dest], i) =>
-        v.homeAction(
-          title,
-          skin,
-          icon,
-          12 + (i % 2) * 185,
-          h * (0.627 + Math.floor(i / 2) * 0.087),
-          181,
-          h * 0.079,
-          go(dest),
-        ),
-      );
-      v.homeAction('自由练习', 'mint', 'target', 13, h * 0.806, 364, h * 0.081,
-        () => c.newSolo(null, 'training'), '自由练习 · 不限杆',
-      );
-      if (c.notice || c.save.warning)
-        v.text(c.notice || c.save.warning, 18, h * 0.889, 354, 24, 14, '#fff2ce');
+      const gap = Math.min(79,(h - 150) / modes.length);
+      modes.forEach(([name,detail,fn],i) => v.modeBanner(i,name,detail,119+i*gap,gap-4,fn));
+      break;
+    }
+    case 'tasks': {
+      v.header('任务', '每日领取与关卡进度', back);
+      row('每日签到', 146, () => c.wallet('sign'), '每日首次签到领取 30 金币', true);
+      row('每日装扮', 224, go('wheel'), '每日转盘可领取一次收藏');
+      const cleared = Object.keys(d.legacy.stars).length;
+      row('关卡挑战', 319, go('levels'), '已通关 ' + cleared + ' / ' + LEVELS.length + '　·　查看棋谱与星级');
+      row('我的收藏', 397, go('bag'), '查看已拥有和已装备的物品');
+      break;
+    }
+    case 'wheel': {
+      v.header('幸运转盘','每日一次，从尚未拥有的装扮中抽取。',back);
+      const cx = 195, cy = h * .435, rad = 133;
+      const wheel = node(v.layer,'黄铜转盘').addComponent(Graphics);
+      circle(wheel,cx,cy+5,rad+8,'#4c240f'); circle(wheel,cx,cy,rad+8,'#ffc856');
+      const pool=c.wheelPool || goods.filter(g => !ownsGood(w,g.id,c.walletNow)).map(g => g.slot);
+      const slots=pool.length ? pool : ['金币'];
+      const names=Array.from(new Set<string>(slots));
+      let angleStart=0,selectedAngle=90;
+      const tints=['#bd5b42','#e3a33b','#9068a6','#558f88','#d37f42'];
+      names.forEach((slot,i) => {
+        const a=angleStart, b=a+2*Math.PI*slots.filter(s => s===slot).length/slots.length;
+        angleStart=b;
+        if (slot===c.wheelPrize) selectedAngle=(a+b)*90/Math.PI;
+        wheel.fillColor=new Color().fromHEX(tints[i % tints.length]);
+        wheel.arc(cx,-cy,rad,a,b,true); wheel.lineTo(cx,-cy); wheel.close(); wheel.fill();
+        const mid=(a+b)/2;
+        v.text(slot,cx+Math.cos(mid)*94-27,cy-Math.sin(mid)*94-16,54,32,17,'#fff6d9');
+      });
+      ring(wheel,cx,cy,rad-2,2,'#ffdf82');
+      for (let i=0; i<30;i++) {
+        const a=2*Math.PI*i/30;circle(wheel,cx+(rad+4)*Math.cos(a),cy+(rad+4)*Math.sin(a),2.3,'#fff3b5');
+      }
+      circle(wheel,cx,cy,40,'#8b4220'); circle(wheel,cx,cy,36,'#ffcd5e');
+      v.art('trophy',cx-31,cy-30,62,60);
+      const pointer=node(v.layer,'转盘指针',cx,cy);
+      const arrow=pointer.addComponent(Graphics);
+      arrow.fillColor=new Color().fromHEX('#ffeaa0');
+      arrow.moveTo(40,-8);arrow.lineTo(78,0);arrow.lineTo(40,8);arrow.close();arrow.fill();
+      const angle=selectedAngle;
+      if (c.wheelAnimate && !d.reduced) tween(pointer).to(1.4,{angle:angle+720},{easing:'cubicOut'}).start();
+      else pointer.angle=angle;
+      c.wheelAnimate=false;
+      v.button('今日抽奖', 64, cy+rad+34, 262, 56, () => c.wallet('draw'), true, '', '','领取今日装扮');
+      v.button('我的背包', 105, cy+rad+103, 180, 46, go('bag'));
       break;
     }
     case 'tables':
@@ -103,8 +157,8 @@ export function drawMenu(c: CarromTable) {
         traditional ? '先选一张桌，再选对手与人数。' : '每桌一个新规则，棋面会标出机关。',
         back,
       );
-      half('传统与家庭', 0, 136, go('tables'), traditional);
-      half('机关挑战', 1, 136, go('tricks'), !traditional);
+      half('传统与家庭', 0, 136, () => c.go('tables', true), traditional);
+      half('机关挑战', 1, 136, () => c.go('tricks', true), !traditional);
       const page = c.page;
       all
         .slice(page * 5, page * 5 + 5)
@@ -124,7 +178,7 @@ export function drawMenu(c: CarromTable) {
     }
     case 'setup': {
       const t = TABLES.find((a) => a[0] === c.mode)!;
-      v.header(t[1], t[2], go('tables'));
+      v.header(t[1], t[2], back);
       tip('参与人数', 142);
       for (let i = 2; i <= 4; i++)
         v.button(
@@ -141,9 +195,9 @@ export function drawMenu(c: CarromTable) {
               },
           c.count === i,
         );
-      row('与电脑切磋', 268, () => c.startTable(true), '你先手，阿洛与其他电脑按顺序出杆。', true);
-      row('同机轮流', 344, () => c.startTable(false), '轮到谁，就把设备交给谁。');
-      row(
+      if (c.tableIntent !== 'local') row('与电脑切磋', 268, () => c.startTable(true), '你先手，阿洛与其他电脑按顺序出杆。', true);
+      if (c.tableIntent !== 'ai') row('同机轮流', c.tableIntent === 'local' ? 268 : 344, () => c.startTable(false), '轮到谁，就把设备交给谁。');
+      if (!c.tableIntent) row(
         '创建联机桌',
         420,
         c.community.enabled ? () => c.createRoom() : null,
@@ -199,13 +253,13 @@ export function drawMenu(c: CarromTable) {
     case 'console':
     case 'requests':
       drawDevPages(c.dev, c.screen, c.page, {
-        header: (title: string, hint: string, parent: string) => v.header(title, hint, go(parent)),
+        header: (title: string, hint: string) => v.header(title, hint, back),
         row: (label: string, y: number, fn: () => void) => {
           const match = label.match(/^(.*?)  ·  (开|关)$/);
           if (match) v.toggle(match[1], 'settings', y, match[2] === '开', fn, label);
           else row(label, y, fn);
         },
-        actions: [['引导线长度', () => c.showLengths('dev')]],
+        actions: [['引导线长度', () => c.showLengths()]],
         tip,
         nav,
         go,
@@ -218,7 +272,7 @@ export function drawMenu(c: CarromTable) {
       });
       break;
     case 'pause': {
-      v.header('全局设置', '', go(c.settingsFrom));
+      v.header('全局设置', '', back);
       const switches = [
         ['声音', 'sound', d.legacy.sound, () => c.setting('sound')],
         ['减弱动态', 'motion', d.reduced, () => c.setting('reduced')],
@@ -244,7 +298,7 @@ export function drawMenu(c: CarromTable) {
         ),
       );
       row('击球手感', 302, go('tuning'));
-      row('引导线长度', 359, () => c.showLengths('pause'));
+      row('引导线长度', 359, () => c.showLengths());
       row('操作与规则', 416, go('help'));
       if (c.dev.enabled) row('开发调试', 473, go('dev'));
       break;
@@ -255,7 +309,7 @@ export function drawMenu(c: CarromTable) {
       v.header(
         guides ? '引导线长度' : '击球手感',
         guides ? '0% 为短线，100% 延伸到下一次接触。' : '回拉经过球心瞄准。调高旋转灵敏度，转向更直接。',
-        go(guides ? c.guideLengthsFrom : 'pause'),
+        back,
       );
       (guides ? ['cue', 'object'] : ['power', 'rotation']).forEach((key, i) => {
         const range = controlRanges[key as keyof typeof controlRanges];
@@ -265,7 +319,7 @@ export function drawMenu(c: CarromTable) {
     }
     case 'help': {
       const rules = c.rules;
-      v.header('操作与规则', '', go('pause'));
+      v.header('操作与规则', '', back);
       tip('拖动底线滑轨摆位，按住母球向后拉。上方力度条越满，击球越重。', 113);
       tip('松手击球。要重新摆位，拖到滑轨右侧的「撤杆」再松手。', 171);
       tip('开启球路提示后，可查看首碰位置和目标子的运动方向。', 229);
@@ -318,56 +372,64 @@ export function drawMenu(c: CarromTable) {
       break;
     }
     case 'club':
-      v.header('我的会所', '棋票可换装扮，所有棋桌共用相同竞技参数。', back);
+      v.header('我的会所', '', back);
       v.art('parchment', 45, 139, 300, 70);
       v.art('coin', 60, 147, 54, 54);
-      v.text(w.balance + ' 棋票', 105, 148, 222, 51, 29, '#6e3714');
+      v.text((c.coinsKnown ? String(w.balance) : '—'), 105, 148, 222, 51, 29, '#6e3714');
+      if (c.community.enabled && c.lobbyData?.me) {
+        const me = c.lobbyData.me;
+        v.text(me.name + '#' + (me.publicId ?? me.id) + '　·　' + (me.points ?? 0) + ' 积分', 22, 112, 346, 33, 18, gold);
+      }
       tip(
         '已完成 ' +
           w.games +
           ' 局   ·   无尽最高 ' +
           d.best +
           '   ·   收藏 ' +
-          w.owned.length +
+          goods.filter((item: any) => ownsGood(w, item.id, c.walletNow)).length +
           ' / ' +
-          GOODS.length,
+          goods.length,
         217,
       );
-      row('每日签到', 281, () => c.wallet('sign'), '每日领取 30 棋票');
-      row(
-        '今日抽奖',
-        356,
-        () => c.wallet('draw'),
-        '每日一次，等概率抽取未拥有装扮；集齐后得15票。',
-      );
-      row('装扮商城', 431, go('shop'), '棋子、音色、碰撞动画、棋面与快捷回复');
+      row('每日签到', 281, () => c.wallet('sign'));
+      row('幸运转盘', 356, go('wheel'));
+      row('装扮商城', 431, go('shop'));
+      if (c.community.enabled)
+        row('修改昵称', 506, () => c.editText('修改昵称（2–16 字，可重名）', (name) =>
+          c.act(async () => {
+            await c.community.rooms.profile(name);
+            await c.reloadLobby();
+            c.alert('昵称已更新');
+          })));
       break;
+    case 'goodsDetail':
+    case 'bag':
     case 'shop':
-      v.header(
-        '装扮商城',
-        '可用棋票 ' + w.balance + ' · 点击购买并装备，再点可卸下。',
-        go('club'),
-      );
-      GOODS.forEach((g: any, i: number) =>
-        row(
-          g.name +
-            '   ' +
-            (w.equipped[g.slot] === g.id
-              ? '已装备'
-              : w.owned.includes(g.id)
-                ? '已拥有'
-                : g.price + ' 票'),
-          146 + i * 77,
-          () => c.wallet('buy', g.id),
-          g.detail,
-        ),
-      );
+      drawShop(c);
       break;
-    case 'lobby':
-    case 'contacts':
+    case 'joinRoom': {
+      v.header('加入房间', '输入房号，也可以粘贴棋友发来的邀请链接。', back);
+      const code = c.joinCode;
+      const step=51;
+      for (let i=0;i<12;i++) {
+        const x=43+(i%6)*step,y=192+Math.floor(i/6)*58;
+        v.art('parchment',x,y,46,51);
+        v.text(code[i] || '·',x,y,46,51,24,code[i] ? '#47250f' : '#c9a57a');
+      }
+      const edit = () => c.editText('输入房号或邀请链接',text => c.setJoinCode(text));
+      v.targets.push({name:'输入房号',x:40,y:188,w:310,h:114,fn:edit});
+      v.button(code ? '修改房号' : '填写房号',66,339,258,52,edit);
+      v.button('加入房间',49,444,292,58,code ? () => c.joinRoom(code) : null,true);
+      break;
+    }
+    case 'roomSetup':
+      c.drawRoomSetup();
+      break;
     case 'room':
-      c.drawSocial();
+      c.drawRoom();
       break;
+    default:
+      c.social.draw();
   }
   if (c.screen !== 'home' && c.screen !== 'result' && c.notice)
     v.text(c.notice, 18, h - 45, 354, 32, 14, gold);

@@ -20,6 +20,10 @@ export function createCarromRooms(
   levels: Level[],
   now = Date.now,
 ) {
+  async function memberName(playerId: string) {
+    const profile = await repository.name(playerId);
+    return typeof profile === 'string' ? { name: profile } : profile;
+  }
   function settings(input: Partial<Settings> = {}): Settings {
     const mode = input.mode ?? 'colors';
     const board = input.board ?? 'ordinary';
@@ -100,7 +104,7 @@ export function createCarromRooms(
         {
           id: playerId,
           rulesRevision,
-          name: await repository.name(playerId),
+          ...(await memberName(playerId)),
           ready: false,
           seq: 0,
           lastSeen: now(),
@@ -124,7 +128,7 @@ export function createCarromRooms(
   async function action(auth: PlayerAuth, code: string, operation: string, input: Input = {}) {
     assertGameScope(auth, 'carrom-club');
     const playerId = playerIdOf(auth);
-    const name = operation === 'join' ? await repository.name(playerId) : undefined;
+    const profile = operation === 'join' ? await memberName(playerId) : undefined;
     return repository.mutate(
       code,
       (room) => {
@@ -167,7 +171,7 @@ export function createCarromRooms(
           if (room.players.length >= room.settings.maxPlayers) reject('ROOM_FULL');
           member = {
             id: playerId,
-            name: name!,
+            ...profile!,
             ready: false,
             seq: 0,
             lastSeen: now(),

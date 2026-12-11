@@ -39,6 +39,10 @@ function fixture() {
   }));
   const engine = { multiplayerVersion: 1, skipMultiplayerTurn: skip } as unknown as Engine;
   const memory = controlDatabase((text, params) => {
+    if (text.includes('select wallet from runtime.carrom_wallets'))
+      return [{ wallet: { balance: 0, games: 0 } }];
+    if (text.startsWith('insert into runtime.carrom_wallet_receipts'))
+      return [{ receipt: params[1] }];
     if (text.includes('from runtime.competition_rooms')) {
       gate.events.push('room-lock');
       return [{ data: structuredClone(persisted) }];

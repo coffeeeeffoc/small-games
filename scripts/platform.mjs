@@ -33,6 +33,9 @@ if (mode === 'stop') {
     '017-night-presence.sql',
     '018-night-direct-messages.sql',
     '019-carrom-club.sql',
+    '020-carrom-community.sql',
+    '021-carrom-rankings.sql',
+    '022-carrom-wallet.sql',
   ])
     await run(
       'docker',

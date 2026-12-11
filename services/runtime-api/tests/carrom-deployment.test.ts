@@ -81,6 +81,7 @@ it('packages an executable carrom rule with its engine and content, without ship
       'games/local/carrom-club/src/content.mjs',
       'games/local/carrom-club/src/friends-core.mjs',
       'games/local/carrom-club/src/friends-content.mjs',
+      'games/local/carrom-club/src/club-wallet.mjs',
     ]) {
       const target = path.join(workspace, name);
       await mkdir(path.dirname(target), { recursive: true });
@@ -107,6 +108,7 @@ it('packages an executable carrom rule with its engine and content, without ship
     const carromDirectory = path.join(destination, 'games/local/carrom-club');
     expect((await readdir(carromDirectory)).sort()).toEqual(['package.json', 'src']);
     expect((await readdir(path.join(carromDirectory, 'src'))).sort()).toEqual([
+      'club-wallet.mjs',
       'content.mjs',
       'core.mjs',
       'friends-content.mjs',

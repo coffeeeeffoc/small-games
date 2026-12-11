@@ -134,7 +134,7 @@ test('power sensitivity scales force while every rotation setting launches along
   assert.deepEqual(readControls({ power: -5, rotation: 300, cue: NaN, object: 25 }), {
     power: 50,
     rotation: 200,
-    cue: 42,
+    cue: 100,
     object: 25,
   });
 });

@@ -13,9 +13,10 @@ export function publicCarromRoom(room: Room, playerId: string, now: number) {
     round: room.round,
     state: room.state,
     you: room.players.findIndex((p) => p.id === playerId),
-    players: room.players.map(({ id, name, ready, lastSeen }) => ({
+    players: room.players.map(({ id, name, publicId, ready, lastSeen }) => ({
       id,
       name,
+      ...(publicId ? { publicId } : {}),
       ready,
       connected: now - lastSeen < 15000,
     })),

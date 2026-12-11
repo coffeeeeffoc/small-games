@@ -1,4 +1,5 @@
 import { LEVELS, LAB_MODES, endlessRules, pointsPerCoin } from './content.mjs';
+export { LEVELS };
 
 export const SIZE = 1000;
 export const STEP = 1 / 240;

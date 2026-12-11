@@ -67,6 +67,9 @@ test('the deployment staging loop copies every migration including generic draft
       '017-night-presence.sql',
       '018-night-direct-messages.sql',
       '019-carrom-club.sql',
+      '020-carrom-community.sql',
+      '021-carrom-rankings.sql',
+      '022-carrom-wallet.sql',
     ];
     assert.deepEqual((await readdir(path.join(directory, 'migrations'))).sort(), expected);
     for (const file of expected)

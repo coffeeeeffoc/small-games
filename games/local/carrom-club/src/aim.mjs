@@ -140,8 +140,8 @@ export function settleAimGesture(gesture, now) {
 export const controlRanges = {
   power: { label: '力度灵敏度', min: 50, max: 200, initial: 100 },
   rotation: { label: '旋转灵敏度', min: 50, max: 200, initial: 100 },
-  cue: { label: '母球引导线', min: 0, max: 100, initial: 42 },
-  object: { label: '子球引导线', min: 0, max: 100, initial: 50 },
+  cue: { label: '母球引导线', min: 0, max: 100, initial: 100 },
+  object: { label: '子球引导线', min: 0, max: 100, initial: 0 },
 };
 export function readControls(value) {
   return Object.fromEntries(
@@ -204,7 +204,7 @@ export function guidePath(game, disk, dx, dy, percent, short) {
   return {
     stop,
     tip: guideSegment(disk, end, percent, short),
-    contact: end.hit && percent === 100 ? { x: end.x + nx * disk.r, y: end.y + ny * disk.r } : null,
+    contact: end.hit && (percent === 100 || distance <= short) ? { x: end.x + nx * disk.r, y: end.y + ny * disk.r } : null,
     hit: end.hit,
     nx,
     ny,
@@ -221,7 +221,7 @@ export function aimFrame(gesture, guide, cueLength, objectLength, frameMs, now) 
   const cue = guidePath(game, game.striker, shot.dx, shot.dy, cueLength, 65);
   const object =
     guide && cue?.hit && !cue.hit.ice && game.coins.includes(cue.hit)
-      ? guidePath(game, cue.hit, cue.nx, cue.ny, objectLength, 56)
+      ? guidePath(game, cue.hit, cue.nx, cue.ny, objectLength, 120)
       : null;
   const current = { shot, cue, object };
   gesture.guideFrame = current;

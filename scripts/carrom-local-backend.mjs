@@ -107,7 +107,16 @@ preview.volumes = [
   path.join(game, 'dist') + ':/srv/carrom:ro',
 ];
 const origins = [new URL(carromLocalApi).origin, 'https://ma-h5-al.tapimg.com'];
-for (const port of [4428, 5173, 4173, 49373, ...(process.env.PORT ? [process.env.PORT] : [])])
+const localPorts = new Set([
+  4428,
+  5173,
+  4173,
+  43003,
+  49373,
+  process.env.COMPETITION_GATEWAY_PORT || 43010,
+]);
+if (process.env.PORT) localPorts.add(process.env.PORT);
+for (const port of localPorts)
   for (const hostname of ['localhost', '127.0.0.1'])
     origins.push('http://' + hostname + ':' + port);
 cfg.services.runtime.environment.COMPETITION_ORIGINS = origins.join(',');
@@ -206,6 +215,8 @@ for (const file of migrations) {
   );
 }
 compose(['up', '-d', '--no-build', '--wait', 'runtime', 'carrom-preview']);
+compose(['exec', '-T', 'carrom-preview', 'nginx', '-t']);
+compose(['exec', '-T', 'carrom-preview', 'nginx', '-s', 'reload']);
 await writeFile(pointer, bundle);
 if (sharedEdge) {
   if (docker('inspect', '--format', '{{.State.Running}}', edge) !== 'true') docker('start', edge);

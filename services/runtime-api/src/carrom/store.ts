@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { openDatabase } from '@coffeeeeffoc/service-kit';
 import { CompetitionError } from '../competition/types.js';
 import { createClubStore } from './community.js';
+import { createRankings, recordDuelRound } from './rankings.js';
 import { createCarromRooms } from './rooms.js';
 import type { Engine, Level, Repository, Room } from './types.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
@@ -20,10 +21,10 @@ export function createCarromStore(
   const repository: Repository = {
     async name(playerId) {
       const rows = await db.execute(
-        sql`select coalesce(display_name,'棋友') as name from runtime.competition_players where id=${playerId}`,
+        sql`select carrom_public_id, coalesce(display_name,'棋友') as name from runtime.competition_players where id=${playerId}`,
       );
       if (!rows[0]) throw new CompetitionError('SESSION_EXPIRED', 401);
-      return String(rows[0].name);
+      return { name: String(rows[0].name), publicId: String(rows[0].carrom_public_id) };
     },
     async create(room, auth) {
       await db.transaction(async (tx) => {
@@ -40,13 +41,14 @@ export function createCarromStore(
       return db.transaction(async (tx) => {
         const policy =
           operation === 'leave' ? undefined : await gamePolicy(control, tx, 'carrom-club');
+        // Community invitations and emotes take identity before the room lock too.
+        if (auth) await assertResourceAuth(tx, auth, 'carrom-club', now());
         const rows = await tx.execute(
           sql`select data from runtime.competition_rooms where code=${code} for update`,
         );
         if (!rows[0]) throw new CompetitionError('INVITATION_NOT_FOUND', 404);
         const room = rows[0].data as Room;
         if (room.game !== 'carrom-club') throw new CompetitionError('WRONG_GAME');
-        if (auth) await assertResourceAuth(tx, auth, room.game, now());
         const finishedRead = operation === 'get' && room.status === 'finished';
         const shotHash =
           operation === 'shoot'
@@ -72,8 +74,10 @@ export function createCarromStore(
             room.killEpoch ?? 0,
             ['join', 'ready', 'start', 'rematch'].includes(operation ?? ''),
           );
+        const previouslySettled = room.settledRound;
         const result = change(room);
         if (duplicate || finishedRead) return result;
+        await recordDuelRound(tx, room, previouslySettled);
         await tx.execute(
           sql`update runtime.competition_rooms set data=${JSON.stringify(room)}::jsonb,expires_at=${room.deadline} where code=${code}`,
         );
@@ -84,5 +88,6 @@ export function createCarromStore(
   return {
     ...createCarromRooms(repository, engine, levels, now),
     club: createClubStore(db, now, control),
+    rankings: createRankings(db, now, control),
   };
 }
