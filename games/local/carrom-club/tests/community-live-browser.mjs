@@ -132,15 +132,15 @@ try {
   await a.tap('每日签到');
   await wait(async () => (await a.read()).balance).toBe(30);
   await Promise.all([a.tap('装扮商城'), b.tap('装扮商城')]);
-  await a.tap('金箔星芒');
+  await a.tap('特效'); await a.tap('金箔星芒');
   await wait(async () => (await a.read()).shop).toBe('bloom');
   assert.equal((await a.read()).balance, 30);
   await png(a.page, '02-碰撞特效预览');
-  await a.back('shop'); await a.tap('下一页 ›'); await a.tap('下一页 ›');
+  await a.back('shop');
   await a.tap('冰晶碎光');
   assert.equal((await a.read()).shop, 'ice-spark');
   assert.equal((await a.read()).balance, 30);
-  await a.back('shop'); await a.tap('‹ 上一页'); await a.tap('‹ 上一页');
+  await a.back('shop'); await a.tap('表情');
   await a.tap('茶会表情包');
   assert.equal((await a.read()).sticker, undefined);
   assert.equal((await a.read()).balance, 30);

@@ -379,7 +379,7 @@ try {
     await ui.tap('3   左右开弓');
     if (!offlineEconomy) {
       await ui.tap('返回主页'); await ui.tap('商城');
-      await ui.tap('下一页 ›'); await ui.tap('下一页 ›'); await ui.tap('珊瑚珠边');
+      await ui.tap('装饰'); await ui.tap('下一页 ›'); await ui.tap('珊瑚珠边');
       const beforePurchase = (await ui.state()).wallet;
       if ((await ui.state()).targets.some(t => t.name === '购买 · 35 金币')) {
         await ui.tap('购买 · 35 金币');

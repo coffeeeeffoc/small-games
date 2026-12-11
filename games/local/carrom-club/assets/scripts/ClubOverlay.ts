@@ -2,7 +2,7 @@ import { Color, EditBox, Graphics, Label, Node } from 'cc';
 import { node, rect, circle, type Target } from './TableView';
 import type { CarromTable } from './CarromTable';
 import { STICKERS, ownsGood } from '../../src/club-wallet.mjs';
-import { playerTag } from './ClubSocial';
+import { playerHead, playerTag } from './ClubSocial';
 
 type Person = { id: string; publicId: string; name: string };
 type Route = {
@@ -13,7 +13,7 @@ const titles = {
   online: '在线玩家', mail: '我的信箱', announcements: '棋社公告',
   peer: '棋友名片', message: '私信', bulletin: '公告详情', compose: '写私信', stickers: '选择表情',
 };
-const mint = '#ffead2', cream = '#ffe8b5';
+const cocoa = '#60391f', cream = '#fff0c9';
 const num = (n: number) => n > 99 ? '99+' : String(n);
 const byMessage = (m: any): Person => ({ id: m.playerId, publicId: m.publicId, name: m.name });
 const receiver = (m: any): Person => ({ id: m.recipientId, publicId: m.recipientPublicId, name: m.recipientName });
@@ -156,7 +156,7 @@ export class ClubOverlay {
       if (this.c.isValid) this.draw();
     }
   }
-  private text(label: string, x: number, y: number, w: number, h: number, size = 16, color = mint, left = false) {
+  private text(label: string, x: number, y: number, w: number, h: number, size = 16, color = cocoa, left = false) {
     this.c.v.text(label, x, y, w, h, size, color, left, this.root!);
   }
   private box(x: number, y: number, w: number, h: number, fill: string, r: number) {
@@ -165,11 +165,15 @@ export class ClubOverlay {
   }
   private action(name: string, icon: string, x: number, y: number, w: number, fn: (() => void) | null,
       caption = '', dark = false, badge?: string) {
-    // Visible brass plate sits within a larger hit area.
-    this.box(x + 2, y + 3, w - 4, 38, dark ? '#977345' : '#ac824d', 14);
-    this.box(x + 3, y + 4, w - 6, 35, fn ? '#f0d295' : '#abaf9d', 12);
-    if (icon) this.c.v.glyph(this.root!, icon, x + (caption ? 19 : w / 2), y + 21, .9);
-    if (caption) this.text(caption, x + (icon ? 33 : 4), y + 2, w - (icon ? 38 : 8), 39, 16, '#482a1b');
+    const active=!!fn && !dark;
+    if (active && caption) this.c.v.primaryPlate(this.root!,x+1,y+2,w-2,38);
+    else {
+      this.box(x+1,y+4,w-2,37,'#7e471f',15);
+      this.box(x+2,y+2,w-4,37,dark ? '#b47733' : '#ce9852',14);
+      this.box(x+4,y+4,w-8,32,dark ? '#8a481c' : '#ffe9bd',12);
+    }
+    if (icon) this.c.v.glyph(this.root!,icon,x+(caption ? 19 : w/2),y+21,.86);
+    if (caption) this.text(caption,x+(icon ? 33 : 4),y+1,w-(icon ? 38 : 8),38,16,dark ? '#fff0c9' : '#532b0e');
     if (badge) {
       const bw = Math.max(18, badge.length * 9 + 7);
       this.box(x + w - bw, y, bw, 17, '#a83729', 8);
@@ -186,15 +190,14 @@ export class ClubOverlay {
     this.root = node(v.layer.parent, '棋社快捷栏');
     this.pose();
     if (!this.modal) {
-      const y = home ? 101 : screen === 'play' && v.wide ? 5 : screen === 'result' ? 2 : 23;
-      const x = v.wide && screen === 'play' ? 68 : screen === 'play' ? 167 : v.width - 162;
+      const y = home ? v.h*.22 : screen === 'play' ? (v.wide ? 5 : v.h-65) : 18;
+      const x = v.wide ? 68 : 16;
       const count = this.data && !this.c.serviceStatus ? num(this.data.onlineCount ?? (this.data.online?.length ?? 0) + 1) : '—';
       if (home) {
-        this.action('在线玩家','online', 15, y, 62, () => this.open('online'), count);
         if (this.unreadCount) {
-          const sy = v.h * .467;
-          this.box(41,sy,21,18,'#b23920',9);
-          this.text(num(this.unreadCount),41,sy,21,18,12,'#fff5dd');
+          const sy = v.h*(.245+.124);
+          this.box(46,sy,21,18,'#b23920',9);
+          this.text(num(this.unreadCount),46,sy,21,18,12,'#fff5dd');
         }
       } else if (screen === 'play') {
       this.action('在线玩家', 'online', x, y, 62, () => this.open('online'), count);
@@ -202,34 +205,35 @@ export class ClubOverlay {
         this.unreadCount ? num(this.unreadCount) : undefined);
       this.action('棋社公告', 'bulletin', x + 107, y, 45, () => this.open('announcements'));
        } else {
-        this.action('我的信箱','mail',v.width-58,18,45,() => this.open('mail'),'',false,
+        this.action('我的信箱','mail',v.wide && screen==='result' ? 14 : v.width-58,18,45,() => this.open('mail'),'',false,
           this.unreadCount ? num(this.unreadCount) : undefined);
       }
       if (home && this.c.serviceStatus) {
         const status = this.c.serviceStatus;
-        this.box(206, y + 5, 168, 33, '#643319ed', 16);
-        this.text(status, 210, y + 4, 106, 35, 14, cream);
-        this.action('重试棋社服务', 'refresh', 329, y, 44, this.c.community.enabled ? () => this.c.retryService() : null);
+        const retryY=v.h*.665;
+        this.box(96,retryY+4,198,35,'#643319ed',16);
+        this.text(status,100,retryY+3,138,35,15,cream);
+        this.action('重试棋社服务','refresh',244,retryY,44, this.c.community.enabled ? () => this.c.retryService() : null);
       }
-      if (this.bubbleUntil && this.unread) this.notification(y + 46);
+      if (this.bubbleUntil && this.unread) this.notification(screen==='play' && !v.wide ? y-75 : y+46);
       return;
     }
     this.panel();
   }
   private notification(y: number) {
     const m = this.unread, w = Math.min(348, this.c.v.width - 22), x = (this.c.v.width - w) / 2;
-    this.box(x, y, w, 54, '#b99960', 14);
-    this.box(x + 1, y + 1, w - 2, 52, '#703711', 13);
-    this.text(playerTag(byMessage(m)) + (this.unreadCount > 1 ? '　·　' + this.unreadCount + ' 条未读' : ''), x + 12, y + 2, w - 117, 24, 15, cream, true);
-    this.text(String(m.text).slice(0, 32), x + 12, y + 26, w - 117, 23, 13, mint, true);
+    this.c.v.sheet(x,y,w,62,this.root!);
+    this.c.v.art(playerHead(byMessage(m)),x+8,y+9,43,43,this.root!);
+    this.text(m.name+(this.unreadCount>1 ? '　·　'+this.unreadCount+' 条未读' : ''),x+57,y+5,w-165,25,16,cocoa,true);
+    this.text(String(m.text).slice(0,32),x+57,y+30,w-165,24,14,'#845635',true);
     this.action('快捷回复', 'chat', x + w - 93, y + 6, 44, () => {
       this.open('mail'); this.showMessage(m); this.compose(byMessage(m));
     });
     this.action('稍后查看', 'close', x + w - 47, y + 6, 44, () => { this.bubbleUntil = 0; this.draw(); });
-    this.targets.push({name:'查看新私信', x, y, w:w - 95, h:54, fn: () => { this.open('mail'); this.showMessage(m); }});
+    this.targets.push({name:'查看新私信', x, y, w:w - 95, h:62, fn: () => { this.open('mail'); this.showMessage(m); }});
   }
   private get threadSize() {
-    return Math.max(1,Math.min(3,Math.floor((Math.min(495,this.c.v.h-16)-224)/73)));
+    return Math.max(1,Math.min(3,Math.floor((Math.min(578,this.c.v.h-16)-224)/73)));
   }
   private showMessage(m: any) {
     this.mark([m]); this.bubbleUntil = 0;
@@ -243,27 +247,37 @@ export class ClubOverlay {
     this.push({ kind: 'compose', person, page: 0 });
   }
   private panel() {
-    const route = this.route!, v = this.c.v, h = Math.min(495, v.h - 16);
-    const w = Math.min(352, v.width - 24), x = (v.width - w) / 2, y = (v.h - h) / 2;
-    this.box(-10, -10, v.width + 20, v.h + 20, '#241006b8', 0);
-    this.box(x, y, w, h, '#c69a59', 19);
-    this.box(x + 2, y + 2, w - 4, h - 4, '#824420', 18);
-    const left = x + 15, width = w - 30, bottom = y + h - 54;
-    let top = y + 67;
+    const route=this.route!,v=this.c.v;
+    const compact=route.kind==='peer' || route.kind==='compose' || route.kind==='stickers';
+    const h=Math.min(compact ? 391 : 578,v.h-16);
+    const w=Math.min(360,v.width-20),x=(v.width-w)/2,y=(v.h-h)/2;
+    this.box(-10,-10,v.width+20,v.h+20,'#231004be',0);
+    this.box(x,y+4,w,h,'#4f260e',17);
+    this.box(x,y,w,h,'#f0bd75',16);
+    this.box(x+2,y+2,w-4,h-4,'#773c18',15);
+    v.art('timber',x+7,y+6,w-14,h-13,this.root!);
+    v.sheet(x+7,y+59,w-14,h-67,this.root!);
+    const left=x+17,width=w-34,bottom=y+h-57;
+    let top=y+73;
     if (this.stack.length > 1) this.action('返回', 'back', x + 7, y + 8, 44, () => this.back());
-    this.text(titles[route.kind], x + 56, y + 9, w - 147, 43, 21, cream, true);
+    const heading=route.kind==='online' && this.data ? '在线玩家（'+this.data.onlineCount+'）' :
+      route.kind==='message' && route.person ? '与 '+route.person.name+' 的私信' : titles[route.kind];
+    this.text(heading,x+54,y+8,w-143,42,21,cream);
     if (['mail','online','announcements'].includes(route.kind))
       this.action('刷新', 'refresh', x + w - 97, y + 7, 44, () => this.refresh());
     this.action('关闭', 'close', x + w - 51, y + 7, 44, () => this.close());
-    if (this.status) this.text(this.status, left, y + 49, width, 22, 13, '#f9cd83');
+    if (this.status) {
+      this.text(this.status,left,top-8,width,22,14,'#89531e');
+      top+=18;
+    }
     if (route.kind === 'online' || route.kind === 'mail' || route.kind === 'announcements') {
       const kinds=['online','mail','announcements'] as const;
       kinds.forEach((kind,i) => this.action('查看'+titles[kind],'',left+i*width/3,top,width/3-3,
-        route.kind === kind ? null : () => this.open(kind),titles[kind]));
+        () => { if (route.kind!==kind) this.open(kind); },titles[kind],route.kind!==kind));
       top+=55;
       const mail = route.kind === 'mail', online = route.kind === 'online';
       const all = online ? this.data?.online || [] : mail ? this.data?.inbox || [] : this.data?.announcements || [];
-      const available = Math.max(2, Math.floor((bottom - top - 6) / 56));
+      const available = Math.max(1, Math.floor((bottom - top - 6) / 56));
       const pages = Math.max(1, Math.ceil(all.length / available));
       route.page = Math.min(route.page, pages - 1);
       if (!all.length) this.text(online ? '暂时没有其他在线棋友' : mail ? '暂无私信' : '暂无公告', left, top + 44, width, 68);
@@ -271,14 +285,21 @@ export class ClubOverlay {
         const mine = item.playerId === this.owner;
         const title = online ? playerTag(item) : mail ? (mine ? '发给 ' + playerTag(receiver(item)) : playerTag(byMessage(item))) : item.title;
         const yy = top + i * 56;
-        this.box(left, yy, width, 50, '#f9e4c2', 9);
+        this.box(left+4,yy+53,width-8,1,'#d4af81',0);
+        if (online || mail) {
+          const peer=online ? item : mine ? receiver(item) : byMessage(item);
+          this.c.v.art(playerHead(peer),left+3,yy+4,43,43,this.root!);
+        } else this.c.v.glyph(this.root!,'bulletin',left+25,yy+27,1.12);
         if (mail && !mine && !this.read.has(item.id)) {
-          const g = node(this.root!, '未读').addComponent(Graphics);
-          circle(g, left + 9, yy + 14, 3, '#f1ba62');
+          const g=node(this.root!,'未读').addComponent(Graphics);
+          circle(g,left+43,yy+7,5,'#cf3c20');
         }
-        this.text(title, left + 18, yy + 1, width - 48, online ? 49 : 26, 17, '#532b13', true);
-        if (!online) this.text(mail ? item.text : new Date(item.startsAt).toLocaleDateString(), left + 18, yy + 26, width - 51, 22, 13, '#79522d', true);
-        this.text('›', left + width - 31, yy, 22, 49, 25, '#834516');
+        const name=online ? item.name : mail ? (mine ? '发给 '+item.recipientName : item.name) : item.title;
+        this.text(name,left+52,yy+3,width-121,24,17,'#532b13',true);
+        const sub=online ? '在线　#'+item.publicId : mail ? item.text : new Date(item.startsAt).toLocaleDateString();
+        this.text(sub,left+52,yy+27,width-121,22,13,online ? '#4c792e' : '#79522d',true);
+        this.c.v.primaryPlate(this.root!,left+width-60,yy+13,55,29);
+        this.text(online ? '名片' : '查看',left+width-60,yy+12,55,28,14,'#683512');
         this.targets.push({ name: title, x: left, y: yy, w: width, h: 50,
           fn: () => online ? this.openPeer(item) : mail ? this.showMessage(item) : this.push({kind:'bulletin',item,page:0}) });
       });
@@ -291,19 +312,26 @@ export class ClubOverlay {
     const person = route.person!;
     if (route.kind === 'bulletin') {
       const item = route.item;
-      this.text(item.title, left, top + 7, width, 40, 20, cream, true);
+      this.text(item.title,left,top+7,width,40,20,cocoa,true);
       const lines = String(item.body).split(/\r?\n/).flatMap(line => line.match(/.{1,16}/gu) || ['']);
       const count = Math.max(1, Math.floor((bottom - top - 50) / 24));
-      this.text(lines.slice(route.page * count, (route.page + 1) * count).join('\n'), left, top + 50, width, count * 24, 16, mint, true);
+      this.text(lines.slice(route.page * count, (route.page + 1) * count).join('\n'), left, top + 50, width, count * 24, 16, cocoa, true);
       this.pager(route, Math.ceil(lines.length / count), left + width - 98, bottom);
       return;
     }
     if (route.kind === 'peer') {
-      this.box(left,top,width,121,'#f6dfb6',13);
-      v.art('avatar',left+12,top+17,78,78,this.root!);
-      this.text(person.name,left+99,top+16,width-108,40,24,'#582a14',true);
-      this.text('棋手 #'+person.publicId,left+101,top+60,width-110,34,16,'#855527',true);
-    } else this.text(playerTag(person), left, top + 3, width, 41, 20, cream, true);
+      const online=this.data?.online?.some((p:any) => p.id===person.id) || person.id===this.owner;
+      this.box(left,top,width,123,'#bc8748',12);
+      this.box(left+2,top+2,width-4,119,'#f9dfac',11);
+      this.c.v.art(playerHead(person),left+13,top+15,84,84,this.root!);
+      this.text(person.name,left+107,top+12,width-115,40,23,'#582a14',true);
+      this.text('ID  '+person.publicId,left+108,top+52,width-116,27,15,'#704423',true);
+      this.box(left+107,top+84,71,24,online ? '#b5cf78' : '#e2c18f',12);
+      this.text(online ? '在线' : '离线',left+107,top+83,71,24,14,online ? '#36501d' : '#79583b');
+    } else if (route.kind!=='message') {
+      this.c.v.art(playerHead(person),left+4,top,40,40,this.root!);
+      this.text(person.name,left+53,top,width-60,41,19,cocoa,true);
+    }
     if (route.kind === 'message') {
       const m = route.item;
       const thread = (this.data?.inbox || []).filter((it:any) =>
@@ -315,13 +343,17 @@ export class ClubOverlay {
       const visible = thread.slice(route.page*count,(route.page+1)*count).reverse();
       this.mark(visible);
       visible.forEach((it:any,i:number) => {
-        const mine=it.playerId===this.owner, xx=left+(mine ? 35 : 1), yy=top+55+i*73;
-        const widthChat=width-36;
-        this.box(xx,yy,widthChat,65,mine ? '#d4e49e' : '#fff0d8',12);
-        const indent=it.sticker ? 48 : 0;
-        if (it.sticker) v.sticker(it.sticker,xx+4,yy+11,43,this.root!);
-        this.text(it.text,xx+indent+10,yy+3,widthChat-indent-20,59,16,'#543215',true);
+        const mine=it.playerId===this.owner, indent=it.sticker ? 47 : 0;
+        const widthChat=Math.min(width-40,Math.max(96,String(it.text).length*16+indent+24));
+        const xx=left+(mine ? width-widthChat-5 : 5), yy=top+27+i*73;
+        this.box(xx,yy+2,widthChat,63,mine ? '#a8b960' : '#d5ae7e',12);
+        this.box(xx+1,yy,widthChat-2,62,mine ? '#d9e99e' : '#fff8e9',11);
+        if (it.sticker) v.sticker(it.sticker,xx+4,yy+9,43,this.root!);
+        this.text(it.text,xx+indent+10,yy+2,widthChat-indent-20,57,16,'#543215',true);
       });
+      if (visible.length && visible[0].createdAt) {
+        this.text(new Date(visible[0].createdAt).toLocaleDateString(),left,top-2,width,22,13,'#98734f');
+      }
       this.pager(route,pages,left+width-98,bottom-45);
       this.action('回复私信','chat',left,bottom,101,() => this.compose(person),'回复');
       this.action('查看名片','online',left + 108,bottom,101,() => this.openPeer(person),'名片');
@@ -346,14 +378,14 @@ export class ClubOverlay {
       STICKERS.forEach((s: any, i: number) => {
         const active = s.id === 'hello' || this.c.ownsOnlineGood('tea-stickers');
         const px = left + i * 107, yy = top + 64;
-        this.box(px, yy, 99, 98, active ? '#8a5632' : '#6f503c', 13);
+        this.box(px,yy,99,98,active ? '#f9ddaa' : '#e3d0b3',11);
         v.sticker(s.id, px + 21, yy + 5, 56, this.root!);
-        this.text(s.text, px + 4, yy + 61, 91, 24, 14, cream);
+        this.text(s.text, px + 4, yy + 61, 91, 24, 14, cocoa);
         if (active) this.targets.push({name:s.text,x:px,y:yy,w:99,h:98,fn:() => {
           if (s.id !== 'hello' && !this.c.ownsOnlineGood('tea-stickers')) { this.status = '此表情包已到期'; this.draw(); return; }
           void this.run(() => this.c.community.post('【' + s.text + '】', person.id, undefined, s.id), '私信已发送', () => this.stack.pop());
         }});
-        else this.text('未解锁',px,yy + 82,99,16,11,'#e6d2b1');
+        else this.text('未解锁',px,yy + 82,99,16,11,'#7c6043');
       });
       return;
     }
@@ -361,7 +393,7 @@ export class ClubOverlay {
     const data = this.data;
     const friend = data?.friends?.some((p: any) => p.id === person.id);
     const available = friend || data?.online?.some((p: any) => p.id === person.id);
-    const yy = top + 148;
+    const yy = top + 134;
     this.action('写私信','chat',left,yy,151,available ? () => this.compose(person) : null,'留言');
     this.action('发表情','sticker',left + 165,yy,151,available ? () => this.push({kind:'stickers',person,page:0}) : null,'表情');
     const incoming = data?.incoming?.some((p: any) => p.id === person.id);

@@ -97,6 +97,7 @@ export class CarromTable extends Component {
   private viewKey = '';
   private displayKey = '';
   private statusLabel: Label | null = null;
+  private boardScore: Label | null = null;
   private busy = false;
   private screenEpoch = 0;
   private leavingTable = false;
@@ -447,6 +448,7 @@ export class CarromTable extends Component {
     this.reactionNode = null;
     this.v.clear(this.screen, equippedGoods(this.clubWallet, this.walletNow));
     this.statusLabel = null;
+    this.boardScore = null;
     this.editor = null;
     this.displayKey = '';
     if (this.screen === 'play') {
@@ -978,19 +980,22 @@ export class CarromTable extends Component {
       this.hud();
       return;
     }
-    v.art('walnut', 59, 15, 108, 60);
-    v.text(title, 67, 20, 93, 47, 19, '#fff1be');
-    v.settingsButton(322, 24, () => this.openSettings());
-    v.shotHud(18, 79, 354, 42, this.ruleText(), !!this.turnCue());
-    const size = Math.min(378, h - 310),
-      top = (h - size) / 2 - 16;
+    v.text(title,72,9,246,47,22,'#fff2d4');
+    v.settingsButton(331,5,() => this.openSettings());
+    v.plate('blue',27,75,183,46);
+    v.plate('red',195,75,166,46);
+    v.art('head-boy',11,71,51,51);
+    v.art(g.levelId||this.variant==='training'?'gold-crown':'head-girl',329,71,50,51);
+    this.boardScore = v.text('',65,75,258,44,16,'#fff7da');
+    const size=Math.min(378,h-361), top=Math.max(175,(h-size)*.39);
+    v.shotHud(20,top-49,350,42,this.ruleText(),!!this.turnCue());
     v.makeBoard((390 - size) / 2, top, size, this.clubWallet.equipped['棋桌'] === 'walnut');
     v.scenery(g, this.viewSeat());
     this.paint();
-    v.art('walnut', 26, top + size + 8, 338, 61);
-    this.statusLabel = v.text('', 48, top + size + 11, 294, 53, 16, '#fff1ce');
-    v.slider(77, top + size + 77, 236, 46);
-    v.cancelSlot(this.clubWallet.equipped['布局'] === 'west-seat' ? 11 : 319, top + size + 72);
+    v.plate('copper', 26, top + size + 63, 338, 51);
+    this.statusLabel = v.text('', 36, top + size + 64, 318, 48, 16, '#fff1ce');
+    v.slider(77, top + size + 9, 236, 46);
+    v.cancelSlot(this.clubWallet.equipped['布局'] === 'west-seat' ? 11 : 319, top + size + 4);
     this.paint();
     this.hud();
   }
@@ -1018,7 +1023,9 @@ export class CarromTable extends Component {
       else if (g.shots) outcome = g.message;
     }
     const emote = this.online && Date.now() < this.reactionUntil ? this.reactionText : '';
-    const str = this.notice || [this.scoreLine(), clock, emote || outcome].filter(Boolean).join('\n');
+    const score=this.scoreLine();
+    if (this.boardScore && this.boardScore.string!==score) this.boardScore.string=score;
+    const str = this.notice || [this.boardScore ? '' : score, clock, emote || outcome].filter(Boolean).join('\n');
     if (this.displayKey !== str) {
       this.statusLabel.string = str;
       this.displayKey = str;
@@ -1499,19 +1506,24 @@ export class CarromTable extends Component {
     }, false, '', '', '表情');
     if (!this.pickingReaction) return;
     const stickers = STICKERS.filter((s: any) => s.id === 'hello' || this.ownsOnlineGood('tea-stickers'));
-    stickers.forEach((sticker: any, i: number) => {
-      const y = v.wide ? 84 + i * 48 : v.board.y + v.board.size - (stickers.length - i) * 47;
-      const left = v.wide ? x : 118;
-      v.button(sticker.text, left, y, 170, 45, () => {
-        this.pickingReaction = false;
-        this.render();
-        if (sticker.id !== 'hello' && !this.ownsOnlineGood('tea-stickers')) return;
+    const left=v.wide ? v.board.x+12 : 24, top=v.wide ? 75 : v.board.y+18;
+    const width=Math.min(342,v.board.size-24);
+    v.sheet(left,top,width,207);
+    v.text('对局表情',left+12,top+5,width-24,43,22,'#643818');
+    const cell=(width-20)/stickers.length;
+    stickers.forEach((sticker:any,i:number) => {
+      const x=left+10+i*cell;
+      const size=Math.min(84,cell-6);
+      v.sticker(sticker.id,x+(cell-size)/2,top+54,size);
+      v.text(sticker.text.split(' · ').pop(),x+2,top+143,cell-4,39,17,'#714228');
+      v.targets.push({name:sticker.text,x,y:top+49,w:cell,h:144,fn:() => {
+        this.pickingReaction=false; this.render();
+        if(sticker.id!=='hello' && !this.ownsOnlineGood('tea-stickers')) return;
         void this.act(async () => {
-          await this.community.react(room.code, room.round, sticker.id);
-          this.reactionsIn = 0;
+          await this.community.react(room.code,room.round,sticker.id);
+          this.reactionsIn=0;
         });
-      });
-      v.sticker(sticker.id, left + 10, y + 3, 38);
+      }});
     });
   }
   private roomDraft = { index: 0, count: 2, code: '', levelId: null as string | null };
@@ -1525,34 +1537,40 @@ export class CarromTable extends Component {
     const v = this.v, draft = this.roomDraft, r = this.community.rooms.room, table = TABLES[draft.index];
     const valid = !draft.code || (r?.code === draft.code && r.status === 'waiting' && r.hostId === r.players[r.you]?.id);
     v.header(draft.code ? '房间设置' : '创建房间','',() => this.back());
-    v.text('对战模式',28,111,320,37,19,gold,true);
-    const cycle = (delta:number) => {
-      draft.index = (draft.index + delta + TABLES.length) % TABLES.length;
-      const t = TABLES[draft.index];
-      draft.count = Math.max(t[3], Math.min(t[4],draft.count)); draft.levelId = null;
-      this.render();
+    const top=v.h*.147, rh=64;
+    v.sheet(17,top,356,rh*5+94);
+    const rows=[['房间名称','好友切磋房'],['对战模式',''],['棋盘布局','普通棋盘'],['玩家人数',''],['开局方式','就绪后由房主开局']];
+    rows.forEach(([label,value],i) => {
+      const y=top+8+i*rh;
+      v.text(label,33,y,109,rh,17,'#693d23',true);
+      v.text(value,150,y,201,rh,18,'#4c2814');
+      if (i) v.plate('cream',29,y-2,331,2);
+    });
+    const cycle=(delta:number) => {
+      draft.index=(draft.index+delta+TABLES.length)%TABLES.length;
+      const t=TABLES[draft.index]; draft.count=Math.max(t[3],Math.min(t[4],draft.count));
+      draft.levelId=null; this.render();
     };
-    v.button('上一桌规',22,158,55,53,() => cycle(-1),false,'','','‹');
-    v.art('parchment',82,157,226,55);
-    v.text(table[1],88,158,214,51,22,'#562e14');
-    v.button('下一桌规',313,158,55,53,() => cycle(1),false,'','','›');
-    v.text(table[2],26,221,338,48,16,muted,true);
-    v.text('玩家人数',28,294,330,38,19,gold,true);
-    for (let n=2; n<=4; n++) v.button(n+' 人',22+(n-2)*117,343,110,48,
-      n>=table[3] && n<=table[4] && n >= (draft.code ? r?.players?.length || 0 : 0)
-        ? () => { draft.count=n; draft.levelId=null; this.render(); } : null,n===draft.count);
+    const modeY=top+rh+17;
+    v.button('上一桌规',141,modeY,43,45,() => cycle(-1),false,'','','‹');
+    v.text(table[1],183,modeY,123,44,17,'#4c2814');
+    v.button('下一桌规',308,modeY,45,45,() => cycle(1),false,'','','›');
     if (['colors','polarity'].includes(table[0])) {
-      const levels = FRIEND_LEVELS.filter((l:any) => l.playerCounts.includes(draft.count));
-      v.button('棋盘布局',22,414,346,60,() => {
+      const levels=FRIEND_LEVELS.filter((l:any) => l.playerCounts.includes(draft.count));
+      v.button('棋盘布局',142,modeY+rh,211,45,() => {
         const ids=[null,...levels.map((l:any) => l.id)];
         draft.levelId=ids[(ids.indexOf(draft.levelId)+1)%ids.length]; this.render();
-      },false,levels.find((l:any) => l.id === draft.levelId)?.title || '普通棋盘');
+      },false,'','',levels.find((l:any) => l.id===draft.levelId)?.title || '普通棋盘 ›');
     }
-    v.button(draft.code ? '保存设置' : '创建房间',46,v.h - 157,298,57,
+    for (let n=2;n<=4;n++) v.button(n+' 人',142+(n-2)*71,modeY+rh*2,67,44,
+      n>=table[3] && n<=table[4] && n >= (draft.code ? r?.players?.length || 0 : 0)
+        ? () => {draft.count=n; draft.levelId=null; this.render();} : null,n===draft.count);
+    v.text(table[2],33,top+rh*5+8,324,71,16,'#825032',true);
+    v.button(draft.code ? '保存设置' : '创建房间',70,Math.min(v.h-92,top+rh*5+115),250,60,
       valid && draft.count >= (draft.code ? r?.players?.length || 0 : 0) ? () => this.act(async () => {
-        const settings = {mode:table[0],maxPlayers:draft.count,board:draft.levelId ? 'level' : 'ordinary',levelId:draft.levelId};
-        if (draft.code) { await this.community.rooms.settings(settings); this.back(); }
-        else { await this.community.rooms.create(settings); this.go('room',true); }
+        const settings={mode:table[0],maxPlayers:draft.count,board:draft.levelId ? 'level' : 'ordinary',levelId:draft.levelId};
+        if (draft.code) {await this.community.rooms.settings(settings); this.back();}
+        else {await this.community.rooms.create(settings); this.go('room',true);}
       }) : null,true);
     if (!valid) v.text('棋桌状态已变化，请返回房间查看。',22,490,346,40,16,gold);
   }
@@ -1568,50 +1586,46 @@ export class CarromTable extends Component {
       const me = r.players[r.you],
         owner = r.hostId === me?.id,
         t = TABLES.find((t) => t[0] === r.settings.mode);
-      v.header(
-        t?.[1] || '好友棋桌',
-        '房号 ' + r.code + '   ·   第 ' + Math.max(1, r.round) + ' 局',
-        () => this.back(),
-      );
-      const seats = r.settings.maxPlayers;
-      const step = 346 / seats;
+      v.header('房间等待','',() => this.back());
+      v.text('房号　'+r.code,48,66,294,33,18,'#ffdda1');
+      const seats=r.settings.maxPlayers, step=354/seats, seatY=v.h*.18;
       for (let i=0;i<seats;i++) {
-        const px=22+i*step, cy=168, player=r.players[i];
-        v.art('parchment',px+3,cy-35,step-6,111);
-        if (player) v.art('avatar', px+step/2-22,cy-31,44,44);
-        else v.text('＋',px,cy-29,step,44,30,'#ba863f');
-        v.text(player?.name || '空席',px+4,cy+14,step-8,24,16,'#532d15');
-        const role=player?.id === r.hostId ? '房主 · ' : '';
-        v.text(player ? role + (!player.connected ? '离线' : player.ready ? '已准备' : '待准备') : '等待棋友',
-          px+4,cy+40,step-8,26,13,'#80532b');
+        const x=18+(i+.5)*step, player=r.players[i];
+        if (player) v.art(i%2?'head-girl':'head-boy',x-29,seatY,58,58);
+        else {
+          v.plate('copper',x-25,seatY+2,50,51);
+          v.text('＋',x-24,seatY,48,52,27,'#fff3cf');
+          v.targets.push({name:'邀请入座 '+(i+1),x:x-30,y:seatY,w:60,h:59,fn:()=>this.go('contacts')});
+        }
+        v.text(player?.name || '邀请',x-step/2+2,seatY+59,step-4,26,16,'#fff0ce');
+        if (player) v.text((player.id===r.hostId?'房主 · ':'')+
+          (!player.connected?'离线':player.ready?'已准备':'待准备'),x-step/2,seatY+86,step,20,13,'#ffe195');
       }
-      if (r.status === 'waiting') {
-        half(me.ready ? '取消准备' : '准备好了', 0, 275, () =>
-          this.act(() => c.rooms.ready(!me.ready)),
-        );
-        half(
-          '房主开局',
-          1,
-          275,
-          owner &&
-            r.players.length >= (t?.[3] || 2) &&
-            r.players.every((p: any) => p.ready && p.connected)
-            ? () => this.act(() => c.rooms.start())
-            : null,
-        );
-        if (owner) row('房间设置', 337, () => this.openRoomSetup(true));
-      } else if (r.status === 'playing')
-        row('回到对局', 275, () => {
-          this.roomAttached = true;
-          this.roomKey = '';
-          this.receive(r);
-          this.go('play');
-        });
-      else if (r.status === 'finished' || r.status === 'abandoned')
-        row('同桌再战', 275, owner ? () => this.act(() => c.rooms.rematch()) : null);
-      row('邀请好友', 401, () => this.go('contacts'), '选择好友，把当前房号发送给对方');
-      v.iconButton('同步棋桌', 'refresh', 319, 474, () => this.act(() => c.rooms.retry()));
-      row('离开棋桌', 538, () => this.act(() => c.rooms.leave()));
+      const top=seatY+122, rows=[
+        ['房间信息',owner?'我的房间':'好友房间'],['对战模式',t?.[1]||'好友棋桌'],
+        ['玩家人数',r.players.length+' / '+seats+' 人'],['棋盘布局',FRIEND_LEVELS.find((l:any)=>l.id===r.settings.levelId)?.title||'普通棋盘'],
+        ['当前局数','第 '+Math.max(1,r.round)+' 局'],
+      ];
+      v.sheet(18,top,354,rows.length*43+17);
+      rows.forEach(([label,value],i) => {
+        const y=top+9+i*43;
+        if(i) v.plate('cream',29,y-1,331,2);
+        v.text(label,35,y,132,43,17,'#61381e',true);
+        v.text(value,166,y,184,43,18,'#4d2d1a');
+      });
+      const y=top+rows.length*43+31;
+      if (r.status==='waiting') {
+        v.button(me.ready?'取消准备':'准备好了',18,y,171,48,()=>this.act(()=>c.rooms.ready(!me.ready)),!me.ready);
+        v.button('房主开局',201,y,171,48,owner && r.players.length >= (t?.[3]||2) &&
+          r.players.every((p:any)=>p.ready && p.connected) ? ()=>this.act(()=>c.rooms.start()):null,true);
+      } else if(r.status==='playing') row('回到对局',y,()=>{
+        this.roomAttached=true;this.roomKey='';this.receive(r);this.go('play');
+      });
+      else if (r.status==='finished'||r.status==='abandoned') row('同桌再战',y,owner?()=>this.act(()=>c.rooms.rematch()):null);
+      half('邀请好友',0,y+59,()=>this.go('contacts'));
+      if(owner && r.status==='waiting') half('房间设置',1,y+59,()=>this.openRoomSetup(true));
+      v.iconButton('同步棋桌','refresh',321,69,()=>this.act(()=>c.rooms.retry()));
+      v.button('离开棋桌',131,y+115,128,42,()=>this.act(()=>c.rooms.leave()));
       return;
     }
     v.header('好友棋桌', '连接棋桌中…', () => this.back());

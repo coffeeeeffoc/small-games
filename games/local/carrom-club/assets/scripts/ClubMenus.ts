@@ -3,9 +3,9 @@ import { drawShop } from './ClubShop';
 import { controlRanges } from '../../src/aim.mjs';
 import { drawDevPages } from '../../../../../platforms/dev-tools/session.mjs';
 import { LEVELS, CHAPTERS, CHAPTER_SIZE } from '../../src/content.mjs';
-import { LOCAL_GOODS, GOODS, ownsGood } from '../../src/club-wallet.mjs';
+import { LOCAL_GOODS, GOODS, ownsGood, clubDay } from '../../src/club-wallet.mjs';
 import { FRIEND_LEVELS } from '../../src/friends-content.mjs';
-import { circle, node, ring, ink, muted, gold } from './TableView';
+import { circle, node, ring, line, rect, ink, muted, gold } from './TableView';
 import type { CarromTable } from './CarromTable';
 
 export const TABLES = [
@@ -60,34 +60,31 @@ export function drawMenu(c: CarromTable) {
         c.lobbyData?.me ? c.lobbyData.me.name : undefined,
       );
       const announcement = c.lobbyData?.announcements?.[0]?.title;
-      v.button('棋社公告', 17, 56, 356, 44, () => c.overlay.open('announcements'), false, '',
-        'bulletin', announcement || '棋社公告　·　查看公告');
-      v.brand(h * .255);
-      const side = (name: string, icon: string, right: boolean, i: number, fn: () => void) =>
-        v.shortcut(name, icon, right ? 331 : 7, h * .365 + i * h * .102, fn);
-      side('棋友', 'people', false, 0, go('contacts'));
-      side('信箱', 'mail', false, 1, () => c.overlay.open('mail'));
-      side('任务', 'target', false, 2, go('tasks'));
-      side('商城', 'coin', true, 0, go('shop'));
-      side('背包', 'disks', true, 1, go('bag'));
-      side('转盘', 'trophy', true, 2, go('wheel'));
+      v.bulletin('棋社公告', announcement || '【公告】棋社公告', h*.092, () => c.overlay.open('announcements'));
+      const side = (name: string, icon: string, right: boolean, i: number, fn: () => void, caption=name) =>
+        v.shortcut(name, icon, right ? 326 : 8, h * .245 + i * h * .124, fn, caption);
+      side('转盘','wheel-icon',false,0,go('wheel'),'幸运转盘');
+      side('信箱','messages',false,1,() => c.overlay.open('mail'),'我的信箱');
+      side('棋友','friends',false,2,go('contacts'),'好友');
+      side('任务','missions',false,3,go('tasks'));
+      side('商城','present',true,0,go('shop'));
+      side('背包','wardrobe',true,1,go('bag'),'装扮');
+      side('在线玩家','friends',true,2,() => c.overlay.open('online'));
+      side('选择玩法','more',true,3,go('modes'),'更多玩法');
       v.targets.push({name:'我的会所',x:8,y:3,w:134,h:46,fn:go('club')});
       const roomResume = c.community.enabled && (room || c.community.rooms.recoverable);
       const play = roomResume ? '回到好友桌' : resume ? '继续棋局' : '开始对局';
-      v.homeAction(play, 41, h * .695, 308, h * .086,
+      v.homeAction(play, 73, h*.738, 244, h*.088,
         roomResume ? (room ? go('room') : () => c.resumeRoom()) : resume ? () => c.continueGame() : go('modes'));
-      if (roomResume && resume) {
-        v.button('继续本机棋局',42,h*.785,150,44,() => c.continueGame());
-        v.button('选择玩法',200,h*.785,149,44,go('modes'));
-      } else if (resume || roomResume) v.button('选择玩法',128,h*.785,134,44,go('modes'));
-      const bottom = h * .866;
-      [['对局大厅','rooms','#6c40a1','house'],['排行榜','ranks','#9753ad','trophy'],['关卡挑战','levels','#d56b1f','target']]
-        .forEach(([label,dest,tint,icon],i) => v.modeCard(label, '', icon, tint, 10 + i * 125, bottom, 120, 56, go(dest)));
-      if (c.notice || c.save.warning) v.text(c.notice || c.save.warning, 14, h - 27, 362, 25, 14, '#fff2ce');
+      if (roomResume && resume) v.button('继续本机棋局',125,h*.83,140,32,() => c.continueGame());
+      const bottom = h * .861;
+      [['对局大厅','rooms','purple','house'],['排行榜','ranks','purple','trophy'],['关卡挑战','levels','orange','target']]
+        .forEach(([label,dest,tint,icon],i) => v.modeCard(label, '', icon, tint, 9+i*125, bottom, 122, h*.129, go(dest)));
+      if (c.notice || c.save.warning) v.text(c.notice || c.save.warning, 10, h*.828, 370, 29, 14, '#fff2ce');
       break;
     }
     case 'modes': {
-      v.header('开始对局', '选择玩法', back);
+      v.header('开始对局', '', back);
       const modes: [string,string,() => void][] = [
         ['经典对战','与阿洛单打，收本色、盖红后', () => c.newSolo(null,'classic')],
         ['人机对战','选择桌规、人数，与电脑切磋', () => c.chooseTable('ai')],
@@ -98,54 +95,83 @@ export function drawMenu(c: CarromTable) {
         ['无尽模式','连续进球，挑战自己的纪录', () => c.newSolo(null,'endless')],
         ['机关挑战','磁极、冰层与回弹棋桌',go('tricks')],
       ];
-      const gap = Math.min(79,(h - 150) / modes.length);
-      modes.forEach(([name,detail,fn],i) => v.modeBanner(i,name,detail,119+i*gap,gap-4,fn));
+      const gap=(h-83)/9;
+      modes.forEach(([name,detail,fn],i) => v.modeBanner(i,name,detail,69+i*gap,gap-1,fn));
+      v.modeCard('更多规则','查看击球操作与各类玩法规则','scroll','purple',12,69+8*gap,366,gap-1,go('help'));
       break;
     }
     case 'tasks': {
-      v.header('任务', '每日领取与关卡进度', back);
-      row('每日签到', 146, () => c.wallet('sign'), '每日首次签到领取 30 金币', true);
-      row('每日装扮', 224, go('wheel'), '每日转盘可领取一次收藏');
-      const cleared = Object.keys(d.legacy.stars).length;
-      row('关卡挑战', 319, go('levels'), '已通关 ' + cleared + ' / ' + LEVELS.length + '　·　查看棋谱与星级');
-      row('我的收藏', 397, go('bag'), '查看已拥有和已装备的物品');
+      v.header('任务','',back);
+      const today=c.community.enabled ? new Date(c.walletNow+8*3600000).toISOString().slice(0,10) : clubDay(new Date(c.walletNow));
+      const cleared=Object.keys(d.legacy.stars).length;
+      const page=Math.min(c.page,2);
+      const select=(n:number) => {c.page=n; c.render();};
+      const top=h*.147;
+      [['全部任务',0],['每日任务',1],['成长任务',2]].forEach(([name,n],i) =>
+        v.button(String(name),9,top+8+i*62,88,55,() => select(Number(n)),i===page));
+      type TaskRow = [string,string,string,number,string,() => void];
+      const daily: TaskRow[] = [
+        ['每日签到','签到领取 30 金币',w.lastSign===today ? '1/1':'0/1',w.lastSign===today ? 1:0,w.lastSign===today?'已领取':'领取',() => c.wallet('sign')],
+        ['每日装扮','幸运转盘抽取赠礼',w.lastDraw===today?'1/1':'0/1',w.lastDraw===today ? 1:0,'去转盘',go('wheel')],
+      ];
+      const progress: TaskRow[] = [
+        ['关卡挑战','完成棋谱挑战',cleared+'/'+LEVELS.length,cleared/LEVELS.length,'去挑战',go('levels')],
+        ['本机对局','已完成的对局',String(w.games)+' 局',0,'去对局',go('modes')],
+        ['我的收藏','已拥有的装扮',w.owned.length+'/'+goods.length,w.owned.length/goods.length,'去查看',go('bag')],
+      ];
+      const rows = page===0 ? [...daily, ...progress] : page===1 ? daily : progress;
+      v.sheet(101,top,281,rows.length*100+19);
+      rows.forEach(([name,info,value,progress,action,fn],i) => {
+        const y=top+9+i*100, g=node(v.layer,'任务进度').addComponent(Graphics);
+        if (i) line(g,111,y-2,371,y-2,1,'#e5c8a3');
+        v.art(i===0?'currency':'gift-box',111,y+14,37,37);
+        v.text(name,151,y+2,144,29,18,'#502d18',true);
+        v.text(info,151,y+33,140,24,13,'#875331',true);
+        rect(g,151,y+72,78,8,'#dabb91',4);
+        if (progress>0) rect(g,151,y+72,Math.max(8,78*progress),8,'#edae27',4);
+        v.text(value,228,y+60,53,31,13,'#704522');
+        v.button(name,288,y+21,82,45,fn,true,'','',action);
+      });
       break;
     }
     case 'wheel': {
-      v.header('幸运转盘','每日一次，从尚未拥有的装扮中抽取。',back);
-      const cx = 195, cy = h * .435, rad = 133;
-      const wheel = node(v.layer,'黄铜转盘').addComponent(Graphics);
-      circle(wheel,cx,cy+5,rad+8,'#4c240f'); circle(wheel,cx,cy,rad+8,'#ffc856');
+      v.header('幸运转盘','',back);
+      const cy=h*.44, cx=122, rad=107;
+      const wheel=node(v.layer,'鎏金奖盘').addComponent(Graphics);
+      circle(wheel,cx,cy+5,rad+9,'#64300c'); circle(wheel,cx,cy,rad+9,'#f7ae26');
+      ring(wheel,cx,cy,rad+8,2,'#ffe99a');
       const pool=c.wheelPool || goods.filter(g => !ownsGood(w,g.id,c.walletNow)).map(g => g.slot);
-      const slots=pool.length ? pool : ['金币'];
-      const names=Array.from(new Set<string>(slots));
+      const slots=pool.length ? pool : ['金币'], names=Array.from(new Set<string>(slots));
       let angleStart=0,selectedAngle=90;
-      const tints=['#bd5b42','#e3a33b','#9068a6','#558f88','#d37f42'];
+      const tints=['#e57251','#b871cc','#6f80db','#f6b23a','#82aa69','#d98bc7'];
+      const prizes: Record<string,string>={'棋子':'currency','棋桌':'gold-lobby','头像':'head-boy','首页':'scroll','表情':'head-girl','装饰':'gold-crown','金币':'currency'};
       names.forEach((slot,i) => {
-        const a=angleStart, b=a+2*Math.PI*slots.filter(s => s===slot).length/slots.length;
+        const a=angleStart,b=a+2*Math.PI*slots.filter(s => s===slot).length/slots.length;
         angleStart=b;
         if (slot===c.wheelPrize) selectedAngle=(a+b)*90/Math.PI;
-        wheel.fillColor=new Color().fromHEX(tints[i % tints.length]);
-        wheel.arc(cx,-cy,rad,a,b,true); wheel.lineTo(cx,-cy); wheel.close(); wheel.fill();
-        const mid=(a+b)/2;
-        v.text(slot,cx+Math.cos(mid)*94-27,cy-Math.sin(mid)*94-16,54,32,17,'#fff6d9');
+        wheel.fillColor=new Color().fromHEX(tints[i%tints.length]);
+        wheel.moveTo(cx,-cy); wheel.arc(cx,-cy,rad,a,b,true); wheel.lineTo(cx,-cy); wheel.close(); wheel.fill();
+        const mid=(a+b)/2, x=cx+Math.cos(mid)*78, y=cy-Math.sin(mid)*78;
+        v.art(prizes[slot]||'gift-box',x-12,y-19,24,24);
+        v.text(slot,x-24,y+5,48,17,12,'#fff7dd');
       });
-      ring(wheel,cx,cy,rad-2,2,'#ffdf82');
-      for (let i=0; i<30;i++) {
-        const a=2*Math.PI*i/30;circle(wheel,cx+(rad+4)*Math.cos(a),cy+(rad+4)*Math.sin(a),2.3,'#fff3b5');
+      for (let i=0;i<32;i++) {
+        const a=2*Math.PI*i/32;
+        circle(wheel,cx+(rad+4)*Math.cos(a),cy+(rad+4)*Math.sin(a),2.5,'#fff0a2');
       }
-      circle(wheel,cx,cy,40,'#8b4220'); circle(wheel,cx,cy,36,'#ffcd5e');
-      v.art('trophy',cx-31,cy-30,62,60);
-      const pointer=node(v.layer,'转盘指针',cx,cy);
-      const arrow=pointer.addComponent(Graphics);
-      arrow.fillColor=new Color().fromHEX('#ffeaa0');
-      arrow.moveTo(40,-8);arrow.lineTo(78,0);arrow.lineTo(40,8);arrow.close();arrow.fill();
-      const angle=selectedAngle;
-      if (c.wheelAnimate && !d.reduced) tween(pointer).to(1.4,{angle:angle+720},{easing:'cubicOut'}).start();
-      else pointer.angle=angle;
+      const pointer=node(v.layer,'转盘指针',cx,cy),arrow=pointer.addComponent(Graphics);
+      arrow.fillColor=new Color().fromHEX('#fff0a1');
+      arrow.moveTo(20,-9);arrow.lineTo(51,0);arrow.lineTo(20,9);arrow.close();arrow.fill();
+      circle(arrow,0,0,31,'#ffdb73');circle(arrow,0,0,28,'#cc4324');
+      v.text('大奖',cx-28,cy-17,56,34,19,'#fff5cf');
+      if (c.wheelAnimate && !d.reduced) tween(pointer).to(1.4,{angle:selectedAngle+720},{easing:'cubicOut'}).start();
+      else pointer.angle=selectedAngle;
       c.wheelAnimate=false;
-      v.button('今日抽奖', 64, cy+rad+34, 262, 56, () => c.wallet('draw'), true, '', '','领取今日装扮');
-      v.button('我的背包', 105, cy+rad+103, 180, 46, go('bag'));
+      v.button('今日抽奖',243,cy-72,137,65,() => c.wallet('draw'),true,'','','领取装扮');
+      v.button('我的背包',243,cy+4,137,55,go('bag'));
+      v.text('每日可领取一次',239,cy+67,143,26,14,'#ffdfb3');
+      v.art('gift-box',24,cy+rad+4,53,53);
+      v.art('present',64,cy+rad+30,44,44);
       break;
     }
     case 'tables':
@@ -408,18 +434,19 @@ export function drawMenu(c: CarromTable) {
       drawShop(c);
       break;
     case 'joinRoom': {
-      v.header('加入房间', '输入房号，也可以粘贴棋友发来的邀请链接。', back);
+      v.header('加入房间','',back);
+      v.text('输入房间号',50,h*.16,290,42,24,'#fff0cf');
       const code = c.joinCode;
       const step=51;
       for (let i=0;i<12;i++) {
-        const x=43+(i%6)*step,y=192+Math.floor(i/6)*58;
-        v.art('parchment',x,y,46,51);
+        const x=43+(i%6)*step,y=h*.264+Math.floor(i/6)*55;
+        v.sheet(x,y,46,51);
         v.text(code[i] || '·',x,y,46,51,24,code[i] ? '#47250f' : '#c9a57a');
       }
       const edit = () => c.editText('输入房号或邀请链接',text => c.setJoinCode(text));
-      v.targets.push({name:'输入房号',x:40,y:188,w:310,h:114,fn:edit});
-      v.button(code ? '修改房号' : '填写房号',66,339,258,52,edit);
-      v.button('加入房间',49,444,292,58,code ? () => c.joinRoom(code) : null,true);
+      v.targets.push({name:'输入房号',x:40,y:h*.264,w:310,h:109,fn:edit});
+      v.button(code ? '修改房号' : '填写房号',111,h*.264+126,168,42,edit);
+      v.button('加入房间',57,h*.60,276,57,code ? () => c.joinRoom(code) : null,true);
       break;
     }
     case 'roomSetup':

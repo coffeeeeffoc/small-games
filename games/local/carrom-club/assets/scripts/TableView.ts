@@ -101,6 +101,9 @@ const faces: Record<string, string[]> = {
 };
 
 const icons = ['table', 'trophy', 'people', 'house', 'target', 'gear', 'coin', 'avatar', 'disks'];
+const badges = ['wheel-icon', 'messages', 'friends', 'missions', 'present', 'wardrobe', 'scroll',
+  'more', 'gold-crown', 'gold-lobby', 'flags', 'satchel', 'head-boy', 'head-girl', 'currency', 'gift-box'];
+const materials = ['gold', 'cream', 'copper', 'purple', 'orange', 'green', 'blue', 'red', 'mahogany'];
 const skins = ['flame', 'aqua', 'peach', 'lilac', 'mint', 'honey', 'walnut', 'parchment'];
 
 type TurnCue = { seat: number; actor: string; target: string; color: string };
@@ -188,7 +191,7 @@ export class TableView {
   knobPosition = 500;
   constructor(private host: Node) {
     this.layer = node(host, 'Club');
-    for (const key of ['board', 'crown-court', 'timber', 'modes', 'club-ui']) {
+    for (const key of ['board', 'crown-court', 'timber', 'modes', 'club-ui', 'club-icons', 'club-materials', 'join-art', 'showcase', 'victory-ribbon', 'prize-room', 'launch', 'emotes', 'products']) {
       resources.load(key + '/texture', Texture2D, (error, texture) => {
         if (error || !this.layer.isValid) return;
         const frame = (name: string, clip?: Rect) => {
@@ -196,14 +199,34 @@ export class TableView {
           f.texture = texture;
           if (clip) f.rect = clip;
           this.frames.set(name, f);
+          return f;
         };
         if (key === 'club-ui') {
           icons.forEach((name, i) =>
             frame(name, new Rect((i % 3) * 192, Math.floor(i / 3) * 192, 192, 192)),
           );
           skins.forEach((name, i) => frame(name, new Rect(2, 578 + i * 120, 572, 116)));
+        } else if (key === 'club-icons') {
+          badges.forEach((name,i) => frame(name,new Rect(i % 4 * 128, Math.floor(i / 4) * 128, 128, 128)));
+        } else if (key === 'club-materials') {
+          materials.forEach((name,i) => {
+            const skin = frame('plate-' + name, new Rect(i % 3 * 80, Math.floor(i / 3) * 80, 80, 80));
+            skin.insetLeft = skin.insetRight = skin.insetTop = skin.insetBottom = 15;
+          });
         } else if (key === 'modes') {
           for (let i=0;i<8;i++) frame('mode-'+i, new Rect((i%2)*640+2,Math.floor(i/2)*160+3,636,153));
+        } else if (key==='products') {
+          const stock=['jade','chime','bloom','walnut','salute','tea-stickers','west-seat','moon-court',
+            'red-queen','laurel','seaglass','plum-rim','ice-spark','amber-court','jade-seal','coral-frame'];
+          stock.forEach((id,i)=>frame('item-'+id,new Rect(i%4*160,Math.floor(i/4)*160,160,160)));
+        } else if (key==='emotes') {
+          ['hello','taunt','praise'].forEach((id,i)=>frame('emote-'+id,new Rect(i*128,0,128,128)));
+        } else if (key==='crown-court') {
+          frame(key);
+          const seam=Math.round(texture.height*.16), end=Math.round(texture.height*.79);
+          frame('court-top',new Rect(0,0,texture.width,seam));
+          frame('court-center',new Rect(0,seam,texture.width,end-seam));
+          frame('court-foot',new Rect(0,end,texture.width,texture.height-end));
         } else frame(key);
         this.waiting = this.waiting.filter(({ sprite, key: name }) => {
           if (!sprite.isValid) return false;
@@ -250,78 +273,67 @@ export class TableView {
     this.heldButton = null;
     const g = node(this.layer, '球房背景').addComponent(Graphics);
     rect(g, -1600, -1200, 3900, 3300, '#40200e');
-    const wood = this.art('timber', 0, 0, this.width, this.h);
-    wood.color = color('#e0ac84');
+    if (screen !== 'home') this.art(screen === 'joinRoom' ? 'join-art' : screen === 'wheel' || screen === 'result' ? 'prize-room' : 'timber', 0, 0, this.width, this.h);
     if (screen === 'home') {
-      const hero = this.art('crown-court', 0, 0, this.width, this.h);
-      if (equipped['首页'] === 'moon-court') hero.color = color('#a3a7df');
-      else if (equipped['首页'] === 'amber-court') hero.color = color('#ffbf87');
+      const centerH=Math.min(this.h*.63,this.width*1.02);
+      const top=this.h*.475-centerH*.49;
+      const tint=equipped['首页']==='moon-court'?'#a3a7df':equipped['首页']==='amber-court'?'#ffbf87':'#ffffff';
+      this.art('court-top',0,0,this.width,top+1).color=color(tint);
+      this.art('court-center',0,top,this.width,centerH).color=color(tint);
+      this.art('court-foot',0,top+centerH-1,this.width,this.h-top-centerH+1).color=color(tint);
     } else {
-      const trim = node(this.layer, '黄铜镶边').addComponent(Graphics);
-      for (const x of [5, this.width - 6]) line(trim, x, 4, x, this.h - 4, 1.4, '#d6a169');
-      rect(trim, 7, 3, this.width - 14, this.wide ? 49 : 69, '#56270dc9', 9);
-      line(trim, 9, this.wide ? 53 : 73, this.width - 9, this.wide ? 53 : 73, 1.5, '#efbd77');
-    }
-  }
-  brand(y: number) {
-    const g = node(this.layer, '桂冠').addComponent(Graphics);
-    const cx = this.width / 2;
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 7; i++) {
-        const a = (17 + i * 9) * Math.PI / 180;
-        const x = cx + side * 105 * Math.sin(a), yy = y + 34 * Math.cos(a);
-        const leaf = node(this.layer, '金桂叶', x, yy);
-        leaf.angle = side * (12 + i * 9);
-        const b = leaf.addComponent(Graphics);
-        b.fillColor = color(i % 2 ? '#e7a238' : '#ffdc6b');
-        b.ellipse(0, 0, 4, 11); b.fill();
+      if (screen !== 'result') {
+        const trim = node(this.layer, '木框标题栏').addComponent(Graphics);
+        const bottom = this.wide ? 53 : 63;
+        rect(trim, 0, 0, this.width, bottom, '#5c270e48');
+        line(trim, 0, bottom, this.width, bottom, 1, '#eeaf685c');
       }
     }
-    g.fillColor = color('#ffc232');
-    g.moveTo(cx - 18, -(y - 23)); g.lineTo(cx - 24, -(y - 39)); g.lineTo(cx - 9, -(y - 33));
-    g.lineTo(cx, -(y - 47)); g.lineTo(cx + 10, -(y - 33)); g.lineTo(cx + 24, -(y - 39));
-    g.lineTo(cx + 18, -(y - 23)); g.close(); g.fill();
-    const title = this.text('克朗棋', cx - 94, y - 32, 188, 62, 48, '#ffdd75');
-    title.enableOutline = true; title.outlineWidth = 4; title.outlineColor = color('#71320c');
-    rect(g, cx - 66, y + 26, 132, 19, '#a62e17', 7);
-    this.text('C R O W N   C H E S S', cx - 65, y + 25, 130, 20, 12, '#fff0bc');
   }
-  shortcut(name: string, icon: string, x: number, y: number, fn: () => void) {
+  plate(key: string, x: number, y: number, w: number, h: number, parent = this.layer) {
+    const sprite = this.art('plate-' + key,x,y,w,h,parent);
+    sprite.type = Sprite.Type.SLICED;
+    return sprite;
+  }
+  sheet(x: number, y: number, w: number, h: number, parent = this.layer) {
+    return this.plate('cream', x, y, w, h, parent);
+  }
+  shortcut(name: string, icon: string, x: number, y: number, fn: () => void, caption=name) {
     const group = node(this.layer, name);
-    const g = group.addComponent(Graphics);
-    circle(g, x + 26, y + 24, 22, '#8a481c');
-    circle(g, x + 26, y + 22, 21, '#ffe097');
-    circle(g, x + 26, y + 22, 18.5, '#ad6225');
-    if (icons.includes(icon)) this.emblem(icon, x + 26, y + 21, 40, group);
-    else this.glyph(group, icon, x + 26, y + 21);
-    rect(g, x, y + 39, 52, 19, '#683315ef', 8);
-    this.text(name, x, y + 38, 52, 20, 13, '#fff2cd', false, group);
-    this.targets.push({name, x, y, w: 52, h: 58, fn, group});
+    this.emblem(icon, x + 28, y + 21, 53, group);
+    const label = this.text(caption, x - 4, y + 45, 64, 22, 16, '#fff3cc', false, group);
+    label.enableOutline = true; label.outlineColor = color('#572410'); label.outlineWidth = 2;
+    this.targets.push({name, x, y, w: 56, h: 64, fn, group});
+  }
+  bulletin(name:string, title:string, y:number, fn:() => void) {
+    const group = node(this.layer, name);
+    this.plate('mahogany', 12, y, 366, 36, group);
+    this.text('◀',19,y+2,27,30,17,'#ffda53',false,group);
+    this.text(title,47,y+1,294,32,15,'#fff0cf',true,group);
+    this.text('›',345,y,24,33,24,'#ffdd93',false,group);
+    this.targets.push({name,x:12,y:y-3,w:366,h:42,fn,group});
   }
   modeBanner(index:number,name:string,detail:string,y:number,h:number,fn:() => void) {
     const group=node(this.layer,name);
-    this.art('mode-'+index,16,y,358,h,group);
-    const title=this.text(name,38,y+3,194,h*.55,24,'#fff4d0',true,group);
+    this.art('mode-'+index,12,y,366,h,group);
+    const title=this.text(name,37,y+4,220,h*.54,26,'#fff4d0',true,group);
     title.enableOutline=true; title.outlineWidth=1.7; title.outlineColor=color('#5d351b');
     const sub=this.text(detail,39,y+h*.51,217,h*.39,15,'#fff8e2',true,group);
     sub.enableOutline=true; sub.outlineWidth=1.2; sub.outlineColor=color('#704319');
     this.targets.push({name,x:16,y,w:358,h,fn,group});
   }
-  modeCard(name: string, detail: string, icon: string, tint: string, x: number, y: number,
+  modeCard(name: string, detail: string, icon: string, material: string, x: number, y: number,
       w: number, h: number, fn: () => void) {
-    const group = node(this.layer, name), g = group.addComponent(Graphics);
-    rect(g, x, y + 3, w, h, '#54270f', 12);
-    rect(g, x, y, w, h, '#ffd894', 12);
-    rect(g, x + 2, y + 2, w - 4, h - 4, tint, 11);
-    rect(g, x + 5, y + 4, w - 10, h * .39, '#ffffff23', 9);
-    const single = !detail, inset = w < 200 ? 51 : 82;
-    this.text(name, x + 13, y + (single ? h * .46 : 2), w - (single ? 25 : inset), single ? h * .5 : h * .55,
-      single ? 18 : 22, '#fff9dd', !single, group);
-    if (single) this.emblem(icon, x + w/2, y + h*.27, h*.57, group);
-    else {
-      this.text(detail, x + 14, y + h * .52, w - 24, h * .42, 14, '#fff3dc', true, group);
-      this.emblem(icon, x + w - (w < 200 ? 26 : 39), y + (w < 200 ? h*.33 : h/2), Math.min(w < 200 ? 36 : 54,h - 2), group);
-    }
+    const group = node(this.layer, name);
+    this.plate(material,x,y,w,h,group);
+    const single = !detail;
+    const iconKey = ({house:'gold-lobby',trophy:'gold-crown',target:'flags'} as Record<string,string>)[icon] || icon;
+    const size = Math.min(single ? h*.52 : h*.57, w*.55);
+    this.emblem(iconKey, single ? x+w/2 : x+w-size*.6, y+h*(single ? .30 : .34), size, group);
+    const label = this.text(name,x+8,y+(single ? h*.51 : 2),w-(single ? 16 : size+10),h*.45,
+      single ? 21 : 19,'#fff6dd',!single,group);
+    label.enableOutline=true; label.outlineWidth=1.5; label.outlineColor=color('#704020');
+    if (detail) this.text(detail,x+10,y+h*.53,w-20,h*.40,14,'#fff5dd',true,group);
     this.targets.push({name,x,y,w,h,fn,group});
   }
   private applyArt(sprite: Sprite, key: string) {
@@ -339,38 +351,7 @@ export class TableView {
     return this.art(key, x - size / 2, y - size / 2, size, size, parent);
   }
   sticker(id: string, x: number, y: number, size: number, parent = this.layer) {
-    const badge = node(parent, '棋子表情', x + size / 2, y + size / 2);
-    badge.setScale(size / 64, size / 64, 1);
-    const g = badge.addComponent(Graphics);
-    const face = id === 'taunt' ? '#ef8d60' : id === 'praise' ? '#ffcf66' : '#9edcc5';
-    circle(g, 0, 2, 24, '#613b29');
-    circle(g, 0, -1, 22, face);
-    ring(g, 0, -1, 19, 1.4, '#fff0c4');
-    for (const side of [-1, 1]) {
-      if (id === 'praise') {
-        line(g, side * 8 - 3, -3, side * 8, -6, 2.5, ink);
-        line(g, side * 8, -6, side * 8 + 3, -3, 2.5, ink);
-      } else {
-        circle(g, side * 8, -4, 2.5, ink);
-        if (id === 'taunt') line(g, side * 13, -11, side * 5, -7, 2.5, ink);
-      }
-    }
-    line(g, -6, 4, -1, 8, 2.4, ink);
-    line(g, -1, 8, 7, 4, 2.4, ink);
-    if (id === 'praise') {
-      for (const side of [-1, 1]) {
-        line(g, side * 24, -24, side * 24, -15, 2.5, '#ffe4a4');
-        line(g, side * 20, -20, side * 28, -20, 2.5, '#ffe4a4');
-      }
-    } else if (id === 'hello') {
-      circle(g, 21, 1, 6, '#f9d399');
-      for (let i = 0; i < 3; i++) line(g, 17 + 3*i, 0, 16 + 4*i, -8, 2.7, '#ffe0aa');
-      line(g, 26, -14, 30, -18, 2, '#ffe9af');
-    } else {
-      line(g, 23, -10, 30, -17, 3, '#efad56');
-      line(g, 28, -6, 31, -8, 2, '#ffe8a4');
-    }
-    return badge;
+    return this.art('emote-' + id,x,y,size,size,parent).node;
   }
   portraitMark(avatar: string, frame: string, x: number, y: number, r: number, parent = this.layer) {
     const g = node(parent, '棋手装扮').addComponent(Graphics);
@@ -402,28 +383,22 @@ export class TableView {
     rect(g, 149, 14, 77, 28, '#55290f', 14);
     rect(g, 234, 12, 96, 32, '#583315', 16);
     rect(g, 236, 14, 92, 28, '#55290f', 14);
-    this.emblem('avatar', 32, 29, 46);
+    this.emblem('head-boy', 32, 29, 46);
     this.portraitMark(this.equipped['头像'], this.equipped['装饰'], 32, 29, 23);
     this.text(player, 60, 6, 83, 23, 16, '#fff2c8', true);
     this.text('已通关 ' + cleared + ' / 120', 62, 27, 116, 15, 12, '#ffe3a0', true);
-    this.emblem('trophy', 162, 28, 28);
+    this.emblem('gold-crown', 162, 28, 28);
     this.text(String(stars), 176, 13, 48, 29, 16, '#ffdf88');
-    this.emblem('coin', 248, 28, 30);
+    this.emblem('currency', 248, 28, 30);
     this.text(String(balance), 263, 13, 63, 29, 18, '#ffe4a7');
     this.settingsButton(337, 4, settings);
   }
   primaryPlate(parent:Node,x:number,y:number,w:number,h:number) {
-    const g=node(parent,'鎏金按钮').addComponent(Graphics);
-    rect(g,x,y+4,w,h,'#682b0d',h*.36);
-    rect(g,x,y,w,h,'#aa5a14',h*.36);
-    rect(g,x+1,y+1,w-2,h-4,'#fff2bb',h*.34);
-    rect(g,x+3,y+3,w-6,h-8,'#ecab15',h*.32);
-    rect(g,x+5,y+4,w-10,h*.52,'#ffd34e',h*.23);
-    line(g,x+h*.37,y+5,x+w-h*.37,y+5,1.2,'#fff4bc');
+    this.plate('gold',x,y,w,h,parent);
   }
   homeAction(name:string, x:number, y:number, w:number, h:number, fn:() => void) {
     const group=node(this.layer,name);
-    this.primaryPlate(group,x,y,w,h);
+    this.art('launch',x,y,w,h,group);
     this.text('▶',x+w*.13,y,w*.13,h,27,'#6b310a',false,group);
     this.text(name,x+w*.28,y-2,w*.57,h,29,'#562707',false,group);
     this.targets.push({name,x,y,w,h,fn,group});
@@ -522,19 +497,17 @@ export class TableView {
     if (fn) this.targets.push({ x, y, w, h, fn, name: index + 1 + '   ' + l.title });
   }
   slider(x: number, y: number, w: number, h: number) {
-    this.art('parchment', x, y, w, h);
+    this.plate('mahogany', x, y, w, h);
     const g = node(this.layer, '铜制摆位轨道').addComponent(Graphics);
 
-    line(g, x + 16, y + h / 2, x + w - 16, y + h / 2, 4, '#c07b27');
-    for (let i = 0; i <= 16; i++) {
-      const px = x + 16 + (i * (w - 32)) / 16;
-      line(g, px, y + h / 2 - 3, px, y + h / 2 + 3, 1, ink);
-    }
-    this.knob = node(this.layer, '摆位手柄', 0, y + h / 2);
+    line(g,x+16,y+h/2,x+w-16,y+h/2,9,'#49230f');
+    line(g,x+16,y+h/2-1,x+w-16,y+h/2-1,4,'#aa651b');
+    this.knob = node(this.layer, '黄铜摆位柄', 0, y + h / 2);
     const dot = this.knob.addComponent(Graphics);
-    circle(dot, 0, 1, 13, ink);
-    circle(dot, 0, -1, 10, '#ffbd54');
-    for (const dx of [-3, 2]) line(dot, dx, -5, dx, 4, 1.5, ink);
+    circle(dot, 0, 2, 13, '#6c340f');
+    circle(dot, 0, 0, 12, '#ffeaa5');
+    circle(dot, 0, -1, 10, '#ffba33');
+    circle(dot, -2, -4, 5, '#ffe593');
     this.targets.push({ x, y, w, h, fn: () => {}, name: '底 线 摆 位' });
   }
   slideKnob(position: number) {
@@ -671,9 +644,9 @@ export class TableView {
     });
   }
   header(title: string, hint: string, back?: () => void) {
-    if (back) this.button('‹', 16, 26, 46, 46, back);
-    this.text(title, 65, 15, this.width-130, 54, 25, '#fff0ce');
-    this.text(hint, 22, 78, 347, 49, 16, muted, true);
+    if (back) this.button('‹', 8, 7, 46, 46, back);
+    this.text(title, 65, 5, this.width-130, 50, 25, '#fff0ce');
+    if (hint) this.text(hint, 22, 72, 347, 49, 16, muted, true);
   }
   glyph(parent: Node, id: string, x: number, y: number, scale = 1) {
     const icon = node(parent, id, x, y);
@@ -810,104 +783,58 @@ export class TableView {
     bonus: (() => void) | null,
     next: (() => void) | null,
   ) {
-    const wide = this.wide;
-    const cardW = wide ? 674 : 350;
-    const colW = wide ? 310 : cardW - 36;
-    const rows = Math.ceil(result.stats.length / 2);
-    const statsH = rows * 61 - 7;
-    const rewardH = result.reward ? 46 : 0;
-    const heroH = (wide ? 162 : 186) + (result.detail ? 43 : 0) + (result.stars !== null ? 32 : 0);
-    const bodyH = statsH + rewardH + 125 + (bonus ? 54 : 0);
-    const cardH = wide ? Math.max(heroH, bodyH) + 36 : heroH + bodyH + 28;
-    const x = (this.width - cardW) / 2,
-      y = (this.h - cardH) / 2;
-    const panel = node(this.layer, '结算记分牌').addComponent(Graphics);
-    rect(panel, x, y + 4, cardW, cardH, '#102d24', 23);
-    rect(panel, x, y, cardW, cardH, '#b99155', 23);
-    rect(panel, x + 2, y + 2, cardW - 4, cardH - 4, '#88451e', 21);
-    for (const px of [x + 13, x + cardW - 13])
-      for (const py of [y + 14, y + cardH - 14]) circle(panel, px, py, 2, '#cda466');
-
-    const heroW = wide ? cardW - colW - 43 : cardW;
-    const cx = x + heroW / 2;
-    const heroY = wide ? y + (cardH - heroH) / 2 : y + 5;
-    const artSize = wide ? 74 : 94;
-    const artY = heroY + 12;
-    circle(panel, cx, artY + artSize / 2, artSize / 2, '#ac5824');
-    ring(panel, cx, artY + artSize / 2, artSize / 2, 1.4, '#c3995d');
-    this.art(result.icon, cx - artSize / 2, artY, artSize, artSize);
-    const modeY = artY + artSize + 4;
-    this.text(result.mode, cx - heroW / 2 + 12, modeY, heroW - 24, 24, 16, '#e5c890');
-    const titleY = modeY + 23;
-    rect(panel, cx - heroW * .39, titleY + 3, heroW * .78, 45, '#ffcf73', 13);
-    rect(panel, cx - heroW * .39 + 2, titleY + 5, heroW * .78 - 4, 41, '#a7341b', 12);
-    this.text(result.title, cx - heroW * .37, titleY, heroW * .74, 50, 33, '#ffe69b');
+    const wide = this.wide, cw = wide ? 334 : 354, cx = wide ? 184 : this.width/2;
+    const top = wide ? 48 : Math.max(62,(this.h-552)/2);
+    this.art('victory-ribbon',cx-160,top,320,109);
+    const heading=this.text(result.title,cx-114,top+14,228,54,33,'#fff3bb');
+    heading.enableOutline=true; heading.outlineWidth=2; heading.outlineColor=color('#8a340c');
+    const crestY = top+87;
     if (result.stars !== null) {
-      for (let i = 0; i < 3; i++) {
-        this.text(
-          i < result.stars ? '★' : '☆',
-          cx - 55 + 37 * i,
-          titleY + 48,
-          36,
-          32,
-          26,
-          i < result.stars ? '#ffcf69' : '#a8b9a6',
-        );
+      for (let i=0;i<3;i++) {
+        const star=this.text(i<result.stars?'★':'☆',cx-82+i*53,crestY-(i===1?9:0),58,62,i===1?52:44,
+          i<result.stars?'#ffd13a':'#e4bc8c');
+        star.enableOutline=true; star.outlineWidth=2; star.outlineColor=color('#985017');
       }
-    }
-    if (result.detail)
-      this.text(
-        result.detail,
-        cx - heroW / 2 + 22,
-        titleY + 49 + (result.stars !== null ? 32 : 0),
-        heroW - 44,
-        39,
-        16,
-        '#fff1d0',
-      );
-
-    const colX = wide ? x + cardW - colW - 19 : x + 18;
-    const bodyY = wide ? y + (cardH - bodyH) / 2 : y + heroH + 10;
-    if (wide) line(panel, colX - 15, y + 26, colX - 15, y + cardH - 26, 1, '#64826c');
-    const tileW = (colW - 8) / 2;
-    result.stats.forEach((stat, i) => {
-      const tx = colX + (i % 2) * (tileW + 8),
-        ty = bodyY + Math.floor(i / 2) * 61;
-      rect(panel, tx, ty, tileW, 54, '#ffebc6', 8);
-      this.text(stat.label, tx + 6, ty + 3, tileW - 12, 20, 14, '#88572f');
-      this.text(stat.value, tx + 5, ty + 22, tileW - 10, 28, 21, '#552c14');
+    } else this.art('gold-crown',cx-25,crestY-4,50,50);
+    const bx=wide ? this.width-cw-19 : (this.width-cw)/2;
+    const by=wide ? 24 : crestY+76;
+    const rows=[{label:'对战模式',value:result.mode}, ...result.stats];
+    if (result.reward) rows.push({label:'奖励',value:result.reward});
+    const rh=wide ? Math.min(36,(this.h-196)/rows.length) : 43, sh=rh*rows.length+14;
+    this.sheet(bx,by,cw,sh);
+    const g=node(this.layer,'成绩明细').addComponent(Graphics);
+    rows.forEach(({label,value},i) => {
+      const y=by+7+i*rh;
+      if (i) line(g,bx+12,y,bx+cw-12,y,1,'#dfc1a3');
+      this.text(label,bx+18,y,cw*.38,rh,16,'#714225',true);
+      this.text(value,bx+cw*.42,y,cw*.54,rh,17,'#482510');
     });
-    let actionY = bodyY + statsH + 8;
-    if (result.reward) {
-      this.art('coin', colX + 4, actionY + 4, 32, 32);
-      this.text(result.reward, colX + 42, actionY, colW - 48, 41, 16, '#ffe0a2', true);
-      actionY += rewardH;
+    let y=by+sh+9;
+    if (result.detail) {
+      if (wide) this.text(result.detail,cx-155,crestY+65,310,54,16,'#ffedcc');
+      else {this.text(result.detail,bx+6,y,cw-12,34,15,'#ffedcc');y+=38;}
     }
-    if (bonus) {
-      this.button(
-        '额外 10 金币',
-        colX,
-        actionY,
-        colW,
-        49,
-        bonus,
-        false,
-        '',
-        'video',
-        '看视频再领 10 金币',
-      );
-      actionY += 54;
-    }
-    this.button(next ? '挑战下一关' : replay, colX, actionY, colW, 55, next ?? again, true);
-    const secondaryW = next ? (colW - 8) / 2 : colW;
-    if (next) this.button('再练本关', colX, actionY + 60, secondaryW, 53, again);
-    this.button('回到会所', colX + colW - secondaryW, actionY + 60, secondaryW, 53, exit, false, '', 3);
+    if (bonus) {this.button('额外 10 金币',bx+26,y,cw-52,44,bonus,true,'','video','看视频再领 10 金币');y+=48;}
+    const w=(cw-8)/2;
+    const play=next?'挑战下一关':replay;
+    const group=node(this.layer,play);
+    this.plate('green',bx,y,w,51,group);
+    this.text(play,bx+4,y,w-8,49,20,'#493310',false,group);
+    this.targets.push({name:play,x:bx,y,w,h:51,fn:next??again,group});
+    this.button('回到会所',bx+w+8,y,w,51,exit,false,'','','返回大厅');
+    if (next) this.button('再练本关',bx+cw*.25,y+57,cw*.5,42,again);
   }
   iconButton(name: string, id: string, x: number, y: number, fn: () => void) {
     const group = node(this.layer, name),
       g = group.addComponent(Graphics);
     if (id === 'settings') this.emblem('gear', x + 23, y + 22, 45, group);
-    else {
+    else if (id === 'back') {
+      circle(g,x+23,y+23,17,'#6b310e');
+      circle(g,x+23,y+21,16,'#ac611d');
+      circle(g,x+23,y+20,14,'#99501a');
+      line(g,x+26,y+13,x+18,y+20,3.2,'#fff3cf');
+      line(g,x+18,y+20,x+26,y+27,3.2,'#fff3cf');
+    } else {
       circle(g, x + 23, y + 23, 20, '#633512');
       circle(g, x + 23, y + 21, 19, '#ffc55e');
       circle(g, x + 23, y + 21, 16, '#ffe8a1');
@@ -932,34 +859,15 @@ export class TableView {
       return;
     }
     const group = node(this.layer, title);
-    const motif =
-      symbol ??
-      (/规则/.test(title)
-        ? 'book'
-        : /调试|控制台|接口|灵敏|引导线/.test(title)
-          ? 5
-          : /挑战|奖|关卡/.test(title)
-            ? 1
-            : /商城|装扮|会所/.test(title)
-              ? 3
-              : /签到|金币/.test(title)
-                ? 6
-                : /好友|大厅|联机|通讯|邀请|留言/.test(title)
-                  ? 2
-                  : /机关|冰|流沙|练习/.test(title)
-                    ? 4
-                    : 0);
-    if (accent && fn) this.primaryPlate(group,x,y,w,h);
-    else {
-      const plate = this.art('parchment',x,y,w,h,group);
-      if (!fn) plate.color = color('#bcb6a8');
-    }
-    const hasIcon = w >= 125 && !title.includes('页') && !accent;
+    const motif = symbol;
+    const plate = this.plate(accent && fn ? 'gold' : 'cream',x,y,w,h,group);
+    if (!fn) plate.color = color('#bbb1a2');
+    const hasIcon = !!motif && w >= 125;
     const size = Math.min(h - 6, detail ? 51 : 41);
     if (hasIcon) {
       if (typeof motif === 'number')
         this.emblem(icons[motif], x + size / 2 + 8, y + h / 2, size, group);
-      else this.glyph(group, motif, x + 25, y + h / 2);
+      else if (motif) this.glyph(group, motif, x + 25, y + h / 2);
     }
     const pad = hasIcon ? size + 15 : 7,
       fg = accent ? '#512805' : fn ? ink : '#575b51';
@@ -1108,9 +1016,9 @@ export class TableView {
       for (let y = 155; y <= 845; y += 21) line(g, 929, y, 929, y + 12, 8, '#56776c');
     for (const [px, py] of pocketsFor(game)) {
       const r = game.pocketRadius ?? 32;
-      circle(g, px, py, r + 4, '#f4c16d');
-      circle(g, px, py, r + 1, '#663819');
-      circle(g, px, py - 2, r - 3, '#0c1816');
+      circle(g, px, py, r + 8, '#e6a14b');
+      circle(g, px, py, r + 3, '#81451d');
+      circle(g, px, py - 2, r - 1, '#362112');
     }
     for (const ob of game.obstacles || []) {
       if (ob.orbit) {
@@ -1162,7 +1070,7 @@ export class TableView {
       circle(g, x, y - 2, r - 2, face);
       ring(g, x, y - 2, r - 2, 1.6, edge);
       coinInlay(g, equipped['棋子'], x, y - 1, r, edge);
-      ring(g, x, y - 1, r * 0.49, 1.3, edge);
+      circle(g, x-r*.26, y-r*.38, r*.21, edge+'88');
       if (c.kind === 'striker') {
         line(g, x - 5, y, x, y - 5, 3, '#80552a');
         line(g, x, y - 5, x + 5, y, 3, '#80552a');
