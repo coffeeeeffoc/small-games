@@ -9,6 +9,74 @@ import {
 import { createGame, chooseShot } from '../src/core.mjs';
 import { FULL_POWER_PULL, WIDE_FULL_POWER_PULL } from '../src/aim.mjs';
 
+async function checkRanks(page,ui) {
+  const labels = () => page.evaluate(async () => {
+    const cc = await System.import('cc');
+    const table = cc.director.getScene().getComponentInChildren('CarromTable');
+    return table.v.layer.getComponentsInChildren(cc.Label).map(l => l.string);
+  });
+  await ui.tap('关卡积分榜');
+  assert.equal((await ui.state()).screen, 'ranks');
+  assert.ok((await labels()).includes('第 1 关 · 轻轻一击'));
+  await ui.tap('上一关');
+  assert.ok((await labels()).some(l => l.startsWith('第 120 关 · ')));
+  await ui.tap('下一关');
+  await ui.tap('下一章');
+  assert.ok((await labels()).some(l => l.startsWith('第 13 关 · ')));
+  await ui.tap('上一章');
+  await ui.tap('下一关');
+  await ui.tap('关卡用时榜');
+  assert.ok((await labels()).includes('第 2 关 · 斜线入袋'));
+  assert.ok((await labels()).includes('开局破阵 · 限 3 杆'));
+  await expect.poll(() => page.evaluate(async () => {
+    const cc = await System.import('cc');
+    const data = cc.director.getScene().getComponentInChildren('CarromTable').social.rankData;
+    return [data?.board,data?.levelId];
+  }), {timeout:15000}).toEqual(['level-time','diagonal']);
+  await ui.tap('对战积分榜');
+  assert.ok(!(await ui.state()).targets.some(t => t.name === '下一关'));
+}
+
+// Exercise publish, replacement and withdrawal without changing the live operations database.
+async function checkAnnouncements(page,ui) {
+  const publish = announcements => page.evaluate(async notices => {
+    const cc = await System.import('cc');
+    const table = cc.director.getScene().getComponentInChildren('CarromTable');
+    if (!table.community.enabled) table.originalLobby = table.community.lobby;
+    table.community.enabled = true;
+    table.community.lobby = async () => ({me:{id:'reader',name:'棋手'},announcements:notices});
+    await table.reloadLobby(true);
+  },announcements);
+  const hasNotice = async () => (await ui.state()).targets.some(t => t.name === '棋社公告');
+  assert.equal(await hasNotice(), false);
+  const item = {id:'club',title:'棋社赛程',body:'周末开赛',startsAt:1};
+  const blank = [{...item,title:'  '},{...item,body:'  '}];
+  await publish(blank);
+  assert.equal(await hasNotice(), false);
+  await publish([...blank,item]);
+  assert.equal(await hasNotice(), true);
+  await ui.tap('棋社公告');
+  assert.deepEqual((await ui.state()).targets.map(t => t.name), ['刷新','关闭','棋社赛程']);
+  await ui.tap('棋社赛程');
+  assert.equal((await ui.state()).socialPanel, 'bulletin');
+  await publish([{...item,title:'活动变更',body:'本周日开赛'}]);
+  await ui.tap('返回');
+  assert.ok((await ui.state()).targets.some(t => t.name === '活动变更'));
+  await ui.tap('活动变更');
+  await publish([]);
+  assert.equal((await ui.state()).socialPanel, null);
+  assert.equal(await hasNotice(), false);
+  await page.evaluate(async () => {
+    const cc = await System.import('cc');
+    const table = cc.director.getScene().getComponentInChildren('CarromTable');
+    table.community.enabled = false;
+    table.community.lobby = table.originalLobby;
+    delete table.originalLobby;
+    table.lobbyData = null;
+    table.render();
+  });
+}
+
 async function checkTableSounds(page) {
   const samples = await page.evaluate(async () => {
     const cc = await globalThis.System.import('cc');
@@ -158,16 +226,18 @@ try {
     assert.ok((await ui.state()).shots >= 1);
     await ui.tap('返回主页');
     await ui.tap('我的会所');
+    assert.deepEqual((await ui.state()).targets.map(t => t.name).filter(n => n !== '修改昵称'), ['‹']);
+    await ui.tap('‹');
+    await ui.tap('任务');
     await ui.tap('每日签到');
     await expect.poll(async () => (await ui.state()).wallet).toBe(30);
     await ui.tap('每日签到');
-    await ui.tap('幸运转盘');
+    await ui.tap('‹');
+    await ui.tap('转盘');
     await ui.tap('今日抽奖');
     await ui.tap('‹');
-    await ui.tap('装扮商城');
+    await ui.tap('商城');
     assert.equal((await ui.state()).screen, 'shop');
-    await ui.tap('‹');
-    assert.equal((await ui.state()).screen, 'club');
     await ui.tap('‹');
     const home = await ui.state();
     assert.equal(home.screen, 'home');
@@ -177,10 +247,11 @@ try {
       '对局大厅': 'rooms', '棋友': 'contacts', '排行榜': 'ranks',
       '商城': 'shop', '背包': 'bag', '转盘': 'wheel', '任务': 'tasks', '我的会所': 'club',
     };
-    for (const [name, panel] of [['在线玩家','online'], ['信箱','mail'], ['棋社公告','announcements']]) {
+    for (const [name, panel] of [['在线玩家','online'], ['信箱','mail']]) {
       await ui.tap(name);
       assert.equal((await ui.state()).screen, 'home');
       assert.equal((await ui.state()).socialPanel, panel);
+      assert.ok(!(await ui.state()).targets.some(t => /^查看(在线玩家|我的信箱|棋社公告)$/.test(t.name)));
       await ui.tap('关闭');
       assert.equal((await ui.state()).socialPanel, null);
     }
@@ -191,16 +262,15 @@ try {
         await ui.tap('下一页 ›');
         await ui.tap('‹ 上一页');
       }
-      if (destination === 'rooms' && (await ui.state()).targets.some(t => t.name === '棋友与申请')) {
-        await ui.tap('棋友与申请');
-        assert.equal((await ui.state()).screen, 'contacts');
-        await ui.tap('‹');
-        assert.equal((await ui.state()).screen, 'rooms');
+      if (['contacts','rooms','club'].includes(destination)) {
+        assert.ok(!(await ui.state()).targets.some(t => ['在线棋手','在线玩家','我的信箱','棋友与申请'].includes(t.name)));
       }
+      if (destination === 'ranks' && !offlineEconomy) await checkRanks(page,ui);
       await ui.tap('‹');
       assert.equal((await ui.state()).screen, 'home');
       assert.ok((await ui.state()).targets.some((t) => t.name === '信箱'));
     }
+    if (offlineEconomy) await checkAnnouncements(page,ui);
     await ui.tap('选择玩法');
     await ui.tap('同机对战');
     await ui.tap('家庭抢子');

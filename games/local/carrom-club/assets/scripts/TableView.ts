@@ -17,7 +17,7 @@ import {
   Tween,
   UIOpacity,
 } from 'cc';
-import { pocketsFor } from '../../src/core.mjs';
+import { pocketsFor, POCKET_RADIUS } from '../../src/core.mjs';
 import { aimFrame } from '../../src/aim.mjs';
 import { worldToSeat } from '../../src/friends-core.mjs';
 
@@ -57,6 +57,65 @@ export function line(g: Graphics, x: number, y: number, ex: number, ey: number, 
   g.lineTo(ex, -ey);
   g.stroke();
 }
+// The simulation uses 70..930 for the playing surface, independent of the wood surround.
+// Dimensions in cm follow the Indian Carrom Federation equipment diagram, sections A.1–A.7.
+function markBoard(parent: Node, miniature = false) {
+  const cm = 860 / 73.75, black = '#2c1b14', red = '#b52620';
+  const base = 70 + 10.15 * cm, radius = 1.59 * cm;
+  const end = 500 - 23.5 * cm + radius;
+  // Prevent subpixel diagonals and circles from dropping out on low-DPI phone canvases.
+  const thin = miniature ? 7 : Math.max(.15*cm, 1.1/Math.max(.14,Math.abs(parent.worldScale.y)));
+  const center = node(parent,'中心圈').addComponent(Graphics);
+  const outer = 8.5 * cm;
+  ring(center,500,500,outer,Math.max(thin,.3 * cm),black);
+  circle(center,500,500,radius,red);
+  ring(center,500,500,radius,thin,black);
+  if (!miniature) {
+    // Eight two-tone points printed inside the rack circle.
+    for (let i=0; i<8; i++) {
+      const a = i*Math.PI/4, dx=Math.cos(a), dy=Math.sin(a);
+      for (const sign of [-1,1]) {
+        center.fillColor=color(sign<0 ? '#9b291f' : '#4b2319');
+        center.moveTo(500+25*dx,-500+25*dy);
+        center.lineTo(500+90*dx,-500+90*dy);
+        center.lineTo(500+39*dx-sign*15*dy,-500+39*dy+sign*15*dx);
+        center.close(); center.fill();
+      }
+    }
+  }
+  for (let side=0;side<4;side++) {
+    const edge=node(parent,'基线与袋口箭头',500,500);
+    edge.angle=90*side;
+    const g=node(edge,'印线',-500,-500).addComponent(Graphics);
+    // The thick line lies inside the 3.18 cm band. Red spots close each end.
+    line(g,end,base+.28*cm,1000-end,base+.28*cm,.56*cm,black);
+    line(g,end,base+2*radius,1000-end,base+2*radius,thin,black);
+    for (const x of [end,1000-end]) {
+      ring(g,x,base+radius,radius,thin,black);
+      circle(g,x,base+radius,1.27*cm,red);
+    }
+    const tip=96+(POCKET_RADIUS+5*cm)*Math.SQRT1_2;
+    const tail=tip+25.7*cm*Math.SQRT1_2;
+    line(g,tip,tip,tail,tail,thin,black);
+    if (miniature) continue;
+    for (const side of [-1,1]) {
+      line(g,tip,tip,tip+16+side*8,tip+16-side*8,thin,black);
+    }
+    const arc = 3.175*cm;
+    const start = -11*Math.PI/12, finish = 5*Math.PI/12;
+    g.arc(tail,-tail,arc,start,finish,true);
+    g.stroke();
+    for (const a of [start,finish]) {
+      const x=tail+arc*Math.cos(a), y=tail-arc*Math.sin(a);
+      const sign=a<0 ? 1 : -1;
+      for (const wing of [-1,1]) {
+        const u=-Math.sin(a)*sign, v=-Math.cos(a)*sign;
+        line(g,x,y,x+u*9+v*4*wing,y+v*9-u*4*wing,thin,black);
+      }
+    }
+  }
+}
+
 export function coinInlay(g: Graphics, id: string, x: number, y: number, r: number, edge: string) {
   const trim = id === 'jade' ? '#499f8a' : id === 'plum-rim' ? '#a44962' : edge;
   ring(g, x, y, r * .72, 1.6, trim);
@@ -99,6 +158,37 @@ const faces: Record<string, string[]> = {
   purple: ['#58315c', '#b377c4', '#ffd8ff'],
   green: ['#346533', '#6ca860', '#d3f6c2'],
 };
+
+function drawDisk(g: Graphics, x: number, y: number, r: number, kind: string, skin: string, marked=false) {
+  const [rim, face, edge] = faces[kind] || faces.white;
+  circle(g, x+1, y+2, r, '#381a0a88');
+  circle(g, x, y, r, rim);
+  circle(g, x, y-1, r-1.6, face);
+  ring(g, x, y-1, r-2, 1.2, edge);
+  coinInlay(g, skin, x, y - 1, r, edge);
+  if (kind !== 'striker' && kind !== 'queen' && !marked)
+    ring(g,x,y-1,r*.48,1.3,rim+'a0');
+  if (kind === 'striker') {
+    line(g, x - 5, y, x, y - 5, 3, '#80552a');
+    line(g, x, y - 5, x + 5, y, 3, '#80552a');
+    line(g, x + 5, y, x, y + 5, 3, '#80552a');
+    line(g, x, y + 5, x - 5, y, 3, '#80552a');
+  }
+  if (kind === 'queen') {
+    line(g, x - 7, y - 3, x - 4, y + 4, 3, '#ffe6ac');
+    line(g, x - 4, y + 4, x, y - 3, 3, '#ffe6ac');
+    line(g, x, y - 3, x + 4, y + 4, 3, '#ffe6ac');
+    line(g, x + 4, y + 4, x + 7, y - 3, 3, '#ffe6ac');
+  }
+  return edge;
+}
+
+function drawPocket(g: Graphics, x: number, y: number, r: number) {
+  circle(g,x,y,r+2,'#9d5e33');
+  circle(g,x,y,r,'#160e0b');
+  circle(g,x,y+2,r-3,'#322017');
+  circle(g,x,y+4,r-6,'#1d1410');
+}
 
 const icons = ['table', 'trophy', 'people', 'house', 'target', 'gear', 'coin', 'avatar', 'disks'];
 const badges = ['wheel-icon', 'messages', 'friends', 'missions', 'present', 'wardrobe', 'scroll',
@@ -215,6 +305,10 @@ export class TableView {
           });
         } else if (key === 'modes') {
           for (let i=0;i<8;i++) frame('mode-'+i, new Rect((i%2)*640+2,Math.floor(i/2)*160+3,636,153));
+        } else if (key==='board') {
+          frame(key);
+          // Separate the maple from the darker frame so skins only tint the playing surface.
+          frame('maple',new Rect(46,46,texture.width-92,texture.height-92));
         } else if (key==='products') {
           const stock=['jade','chime','bloom','walnut','salute','tea-stickers','west-seat','moon-court',
             'red-queen','laurel','seaglass','plum-rim','ice-spark','amber-court','jade-seal','coral-frame'];
@@ -276,11 +370,12 @@ export class TableView {
     if (screen !== 'home') this.art(screen === 'joinRoom' ? 'join-art' : screen === 'wheel' || screen === 'result' ? 'prize-room' : 'timber', 0, 0, this.width, this.h);
     if (screen === 'home') {
       const centerH=Math.min(this.h*.63,this.width*1.02);
-      const top=this.h*.475-centerH*.49;
+      const top=this.h*.446-centerH*.49;
       const tint=equipped['首页']==='moon-court'?'#a3a7df':equipped['首页']==='amber-court'?'#ffbf87':'#ffffff';
       this.art('court-top',0,0,this.width,top+1).color=color(tint);
       this.art('court-center',0,top,this.width,centerH).color=color(tint);
       this.art('court-foot',0,top+centerH-1,this.width,this.h-top-centerH+1).color=color(tint);
+      this.homeTable(top+centerH*.614);
     } else {
       if (screen !== 'result') {
         const trim = node(this.layer, '木框标题栏').addComponent(Graphics);
@@ -298,20 +393,31 @@ export class TableView {
   sheet(x: number, y: number, w: number, h: number, parent = this.layer) {
     return this.plate('cream', x, y, w, h, parent);
   }
+  shortcutY(index: number) { return this.h * (.201 + index * .132); }
   shortcut(name: string, icon: string, x: number, y: number, fn: () => void, caption=name) {
     const group = node(this.layer, name);
-    this.emblem(icon, x + 28, y + 21, 53, group);
+    if (icon === 'play-modes') {
+      const tiles = node(group,'玩法合集').addComponent(Graphics);
+      ['gold-crown','target','flags','disks'].forEach((key,i) => {
+        const cx=x+15+(i%2)*26, cy=y+8+Math.floor(i/2)*26;
+        rect(tiles,cx-12,cy-11,24,25,'#602408',6);
+        rect(tiles,cx-12,cy-12,24,24,'#ffd678',6);
+        rect(tiles,cx-10.5,cy-10.5,21,21,['#a447bd','#198e88','#4765bc','#de6320'][i],5);
+        this.emblem(key,cx,cy,20,group);
+      });
+    } else this.emblem(icon, x + 28, y + 21, 53, group);
     const label = this.text(caption, x - 4, y + 45, 64, 22, 16, '#fff3cc', false, group);
     label.enableOutline = true; label.outlineColor = color('#572410'); label.outlineWidth = 2;
     this.targets.push({name, x, y, w: 56, h: 64, fn, group});
   }
   bulletin(name:string, title:string, y:number, fn:() => void) {
     const group = node(this.layer, name);
-    this.plate('mahogany', 12, y, 366, 36, group);
-    this.text('◀',19,y+2,27,30,17,'#ffda53',false,group);
+    this.plate('copper', 12, y, 366, 36, group);
+    circle(node(group,'公告标识').addComponent(Graphics),32,y+17,13,'#ffd68a');
+    this.glyph(group,'bulletin',32,y+17,.78);
     this.text(title,47,y+1,294,32,15,'#fff0cf',true,group);
     this.text('›',345,y,24,33,24,'#ffdd93',false,group);
-    this.targets.push({name,x:12,y:y-3,w:366,h:42,fn,group});
+    this.targets.push({name,x:12,y:y-4,w:366,h:44,fn,group});
   }
   modeBanner(index:number,name:string,detail:string,y:number,h:number,fn:() => void) {
     const group=node(this.layer,name);
@@ -457,32 +563,11 @@ export class TableView {
     const size = Math.min(h - 37, 90),
       bx = x + 7,
       by = y + 32;
-    const sprite = node(
-      this.layer,
-      '棋谱缩图',
-      bx + size / 2,
-      by + size / 2,
-      size,
-      size,
-    ).addComponent(Sprite);
-    this.applyArt(sprite, 'board');
-    const drawing = node(this.layer, '缩图棋位').addComponent(Graphics);
-    for (const [px, py] of pocketsFor(null))
-      circle(
-        drawing,
-        bx + (px * size) / 1000,
-        by + (py * size) / 1000,
-        Math.max(1, size * 0.026),
-        '#171c15',
-      );
+    const preview = this.woodBoard(bx,by,size,true);
+    const drawing = node(preview, '缩图棋位').addComponent(Graphics);
+    for (const [px, py] of pocketsFor(null)) circle(drawing,px,py,POCKET_RADIUS,'#211611');
     for (const [kind, px, py] of l.coins)
-      circle(
-        drawing,
-        bx + (px * size) / 1000,
-        by + (py * size) / 1000,
-        Math.max(2, size * 0.026),
-        kind === 'white' ? '#fff6d7' : kind === 'queen' ? '#bd3b2d' : '#212928',
-      );
+      circle(drawing,px,py,18,kind === 'white' ? '#fff6d7' : kind === 'queen' ? '#bd3b2d' : '#212928');
     this.text(
       fn ? (stars ? '★'.repeat(stars) : '挑战') : '锁定',
       bx + size + 2,
@@ -706,9 +791,9 @@ export class TableView {
     } else if (id === 'close') {
       bar(-6, -6, 6, 6, 2.7); bar(6, -6, -6, 6, 2.7);
     } else if (id === 'refresh') {
-      g.strokeColor = color(ink); g.lineWidth = 2.4;
-      g.arc(0, 0, 8, 0.6, Math.PI * 1.93, false); g.stroke();
-      bar(8, -6, 8, 0, 2); bar(8, 0, 2.5, -1, 2);
+      g.strokeColor = color(ink); g.lineWidth = 2.7;
+      g.arc(0, 0, 9, 0.5, Math.PI * 1.91, true); g.stroke();
+      bar(9, -11, 9, -4); bar(9, -4, 2, -4);
     } else if (id === 'sticker') {
       ring(g, 0, 0, 9, 2, ink); circle(g, -3, -2, 1.5, ink); circle(g, 3, -2, 1.5, ink);
       bar(-4, 3, 0, 5, 1.8); bar(0, 5, 4, 3, 1.8);
@@ -975,14 +1060,46 @@ export class TableView {
   hit(x: number, y: number) {
     return this.targets.find((t) => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h);
   }
-  makeBoard(x: number, y: number, size: number, dark: boolean) {
+  private homeTable(cy: number) {
+    // Match the perspective of the club illustration, using the same printed surface and skins.
+    const tilt=node(this.layer,'会所棋桌',this.width/2,cy);
+    tilt.setScale(1,.68,1);
+    const table=node(tilt,'桌面');
+    table.angle=20;
+    const rim=node(table,'桌沿').addComponent(Graphics);
+    for (let i=20;i>0;i-=2)
+      rect(rim,-114-i*.36,-114+i*.93,228,228,i>16 ? '#421805' : '#753411',9);
+    const surface=this.woodBoard(-112,-112,224,false,table);
+    const g=node(surface,'展示棋局').addComponent(Graphics);
+    for (const [x,y] of pocketsFor(null)) drawPocket(g,x,y,POCKET_RADIUS);
+    const pieces: [string,number,number][] = [
+      ['queen',500,500],['striker',500,790],['white',287,334],['white',407,553],
+      ['white',625,661],['white',717,395],['black',496,363],['black',606,464],
+      ['black',319,624],['black',669,277],
+    ];
+    for (const [kind,x,y] of pieces) {
+      const r=kind==='striker' ? 24 : 18;
+      circle(g,x-3,y+8,r,'#50230b99');
+      drawDisk(g,x,y,r,kind,this.equipped['棋子']);
+    }
+  }
+  private woodBoard(x:number,y:number,size:number,miniature:boolean,parent=this.layer) {
+    const board = node(parent,'枫木棋盘',x,y);
+    board.setScale(size/1000,size/1000,1);
+    this.art('board',-8,-8,1016,1016,board).color=color('#804236');
+    const lip = node(board,'红木内框').addComponent(Graphics);
+    rect(lip,53,53,894,894,'#481e0d',46);
+    rect(lip,58,58,884,884,'#914522',43);
+    rect(lip,63,63,874,874,'#361e11',40);
+    const skin=this.equipped['棋桌'];
+    this.art('maple',70,70,860,860,board).color=color(
+      skin==='seaglass' ? '#9ed8c6' : skin==='walnut' ? '#cc9875' : '#fff6ef');
+    markBoard(board,miniature);
+    return board;
+  }
+  makeBoard(x: number, y: number, size: number) {
     this.board = { x, y, size };
-    const n = node(this.layer, '枫木棋盘', x + size / 2, y + size / 2, size, size);
-    const sprite = n.addComponent(Sprite);
-    this.applyArt(sprite, 'board');
-    sprite.color = color(this.equipped['棋桌'] === 'seaglass' ? '#9ed8c6' : dark ? '#cc9875' : '#ffffff');
-    const overlay = node(this.layer, '棋面', x, y);
-    overlay.setScale(size / 1000, size / 1000, 1);
+    const overlay = this.woodBoard(x,y,size,false);
     this.surface = node(overlay, '袋口与机关').addComponent(Graphics);
     this.inkLayer = node(overlay, '棋子').addComponent(Graphics);
     this.aimLayer = node(overlay, '出杆提示').addComponent(Graphics);
@@ -1014,12 +1131,7 @@ export class TableView {
     g.clear();
     if (game.variant === 'marsh')
       for (let y = 155; y <= 845; y += 21) line(g, 929, y, 929, y + 12, 8, '#56776c');
-    for (const [px, py] of pocketsFor(game)) {
-      const r = game.pocketRadius ?? 32;
-      circle(g, px, py, r + 8, '#e6a14b');
-      circle(g, px, py, r + 3, '#81451d');
-      circle(g, px, py - 2, r - 1, '#362112');
-    }
+    for (const [px, py] of pocketsFor(game)) drawPocket(g,px,py,game.pocketRadius ?? 32);
     for (const ob of game.obstacles || []) {
       if (ob.orbit) {
         const p = worldToSeat({ x: ob.orbit.cx, y: ob.orbit.cy }, seat);
@@ -1064,25 +1176,7 @@ export class TableView {
       if (c.pocketed) continue;
       const { x, y } = worldToSeat(c, seat),
         r = c.r;
-      const [rim, face, edge] = faces[c.kind] || faces.white;
-      circle(g, x + 2, y + 5, r + 2, '#88572c');
-      circle(g, x, y, r, rim);
-      circle(g, x, y - 2, r - 2, face);
-      ring(g, x, y - 2, r - 2, 1.6, edge);
-      coinInlay(g, equipped['棋子'], x, y - 1, r, edge);
-      circle(g, x-r*.26, y-r*.38, r*.21, edge+'88');
-      if (c.kind === 'striker') {
-        line(g, x - 5, y, x, y - 5, 3, '#80552a');
-        line(g, x, y - 5, x + 5, y, 3, '#80552a');
-        line(g, x + 5, y, x, y + 5, 3, '#80552a');
-        line(g, x, y + 5, x - 5, y, 3, '#80552a');
-      }
-      if (c.kind === 'queen') {
-        line(g, x - 7, y - 3, x - 4, y + 4, 3, '#ffe6ac');
-        line(g, x - 4, y + 4, x, y - 3, 3, '#ffe6ac');
-        line(g, x, y - 3, x + 4, y + 4, 3, '#ffe6ac');
-        line(g, x + 4, y + 4, x + 7, y - 3, 3, '#ffe6ac');
-      }
+      const edge = drawDisk(g,x,y,r,c.kind,equipped['棋子'],!!(c.symbol || c.value));
       if (c.value && game.mode === 'mixer') {
         const segs = [
           [0, 0, 6, 0],

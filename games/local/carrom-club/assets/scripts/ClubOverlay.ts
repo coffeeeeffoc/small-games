@@ -80,6 +80,17 @@ export class ClubOverlay {
       this.lastBubble = latest.id;
       this.bubbleUntil = Date.now() + 9000;
     }
+    if (this.route?.kind === 'announcements' || this.route?.kind === 'bulletin') {
+      if (!data.announcements.length) this.close();
+      else if (this.route.kind === 'bulletin') {
+        const item = data.announcements.find((a: any) => a.id === this.route!.item.id);
+        if (!item) this.back();
+        else if (item.body !== this.route.item.body || item.title !== this.route.item.title) {
+          this.route.item = item;
+          this.route.page = 0;
+        }
+      }
+    }
     // Retain native keyboard focus and the in-progress composition during polling.
     const key = JSON.stringify([data.onlineCount, data.online, data.inbox, data.announcements, data.incoming, data.outgoing, data.friends]);
     if (this.dataKey !== key && this.route?.kind !== 'compose') this.draw();
@@ -97,6 +108,7 @@ export class ClubOverlay {
     }).catch(() => {});
   }
   open(kind: 'online' | 'mail' | 'announcements') {
+    if (kind === 'announcements' && !this.data?.announcements?.length) return;
     this.stack = []; this.push({ kind, page: 0 });
     this.refresh();
   }
@@ -195,18 +207,16 @@ export class ClubOverlay {
       const count = this.data && !this.c.serviceStatus ? num(this.data.onlineCount ?? (this.data.online?.length ?? 0) + 1) : '—';
       if (home) {
         if (this.unreadCount) {
-          const sy = v.h*(.245+.124);
+          const sy = v.shortcutY(1);
           this.box(46,sy,21,18,'#b23920',9);
           this.text(num(this.unreadCount),46,sy,21,18,12,'#fff5dd');
         }
       } else if (screen === 'play') {
-      this.action('在线玩家', 'online', x, y, 62, () => this.open('online'), count);
-      this.action('我的信箱', 'mail', x + 62, y, 45, () => this.open('mail'), '', false,
-        this.unreadCount ? num(this.unreadCount) : undefined);
-      this.action('棋社公告', 'bulletin', x + 107, y, 45, () => this.open('announcements'));
-       } else {
-        this.action('我的信箱','mail',v.wide && screen==='result' ? 14 : v.width-58,18,45,() => this.open('mail'),'',false,
+        this.action('在线玩家', 'online', x, y, 62, () => this.open('online'), count);
+        this.action('我的信箱', 'mail', x + 62, y, 45, () => this.open('mail'), '', false,
           this.unreadCount ? num(this.unreadCount) : undefined);
+        if (this.data?.announcements?.length)
+          this.action('棋社公告', 'bulletin', x + 107, y, 45, () => this.open('announcements'));
       }
       if (home && this.c.serviceStatus) {
         const status = this.c.serviceStatus;
@@ -249,7 +259,9 @@ export class ClubOverlay {
   private panel() {
     const route=this.route!,v=this.c.v;
     const compact=route.kind==='peer' || route.kind==='compose' || route.kind==='stickers';
-    const h=Math.min(compact ? 391 : 578,v.h-16);
+    const empty = (route.kind === 'mail' && !this.data?.inbox?.length)
+      || (route.kind === 'online' && !this.data?.online?.length);
+    const h=Math.min(empty ? 248 : compact ? 391 : 578,v.h-16);
     const w=Math.min(360,v.width-20),x=(v.width-w)/2,y=(v.h-h)/2;
     this.box(-10,-10,v.width+20,v.h+20,'#231004be',0);
     this.box(x,y+4,w,h,'#4f260e',17);
@@ -262,7 +274,8 @@ export class ClubOverlay {
     if (this.stack.length > 1) this.action('返回', 'back', x + 7, y + 8, 44, () => this.back());
     const heading=route.kind==='online' && this.data ? '在线玩家（'+this.data.onlineCount+'）' :
       route.kind==='message' && route.person ? '与 '+route.person.name+' 的私信' : titles[route.kind];
-    this.text(heading,x+54,y+8,w-143,42,21,cream);
+    const padding = route.kind==='online' ? 98 : 54;
+    this.text(heading,x+padding,y+8,w-2*padding,42,21,cream);
     if (['mail','online','announcements'].includes(route.kind))
       this.action('刷新', 'refresh', x + w - 97, y + 7, 44, () => this.refresh());
     this.action('关闭', 'close', x + w - 51, y + 7, 44, () => this.close());
@@ -271,16 +284,12 @@ export class ClubOverlay {
       top+=18;
     }
     if (route.kind === 'online' || route.kind === 'mail' || route.kind === 'announcements') {
-      const kinds=['online','mail','announcements'] as const;
-      kinds.forEach((kind,i) => this.action('查看'+titles[kind],'',left+i*width/3,top,width/3-3,
-        () => { if (route.kind!==kind) this.open(kind); },titles[kind],route.kind!==kind));
-      top+=55;
       const mail = route.kind === 'mail', online = route.kind === 'online';
       const all = online ? this.data?.online || [] : mail ? this.data?.inbox || [] : this.data?.announcements || [];
       const available = Math.max(1, Math.floor((bottom - top - 6) / 56));
       const pages = Math.max(1, Math.ceil(all.length / available));
       route.page = Math.min(route.page, pages - 1);
-      if (!all.length) this.text(online ? '暂时没有其他在线棋友' : mail ? '暂无私信' : '暂无公告', left, top + 44, width, 68);
+      if (!all.length && (online || mail)) this.text(online ? '暂时没有其他在线棋友' : '暂无私信', left, top + 44, width, 68);
       all.slice(route.page * available, (route.page + 1) * available).forEach((item: any, i: number) => {
         const mine = item.playerId === this.owner;
         const title = online ? playerTag(item) : mail ? (mine ? '发给 ' + playerTag(receiver(item)) : playerTag(byMessage(item))) : item.title;

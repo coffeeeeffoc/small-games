@@ -60,7 +60,7 @@ export function drawShop(c: CarromTable) {
   rect(balance,19,84,121,37,'#803f19',17);
   v.art('coin',24,87,31,31);
   v.text(c.coinsKnown ? String(wallet.balance) : '—',56,84,77,36,21,'#fff0b4',true);
-  v.button(bag ? '去商城' : '我的背包',246,78,128,46,() => c.go(bag ? 'shop' : 'bag',true));
+  if (bag) v.text('已拥有 '+catalog.filter(g => ownsGood(wallet,g.id,now)).length+' 件',200,80,166,43,18,'#ffebba');
   const groups=[{name:bag ? '全部' : '热门推荐',slots:[] as string[]},...stockGroups];
   const group=Math.min(groups.length-1,Math.max(0,Math.floor(c.page/100)));
   const items=catalog.filter(g => (!bag || ownsGood(wallet,g.id,now)) && (!group || groups[group].slots.includes(g.slot)));
@@ -84,8 +84,7 @@ export function drawShop(c: CarromTable) {
     v.sheet(gx,gy,376-gx,end-gy);
     v.art('disks',gx+(376-gx-88)/2,gy+39,88,88);
     v.text(bag && !group ? '背包里还没有装扮' : '这一栏暂无装扮',gx+8,gy+139,360-gx,44,20,'#673817');
-    v.button(bag ? '领取每日装扮' : '热门推荐',gx+14,gy+214,348-gx,48,
-      bag ? () => c.go('wheel') : () => { c.page=0; c.render(); },true);
+    if (!bag) v.button('热门推荐',gx+14,gy+214,348-gx,48,() => { c.page=0; c.render(); },true);
   }
   items.slice(page*4,page*4+4).forEach((goods,i) => {
     const x=gx+(i%2)*(cellW+5),y=gy+Math.floor(i/2)*(cellH+6);

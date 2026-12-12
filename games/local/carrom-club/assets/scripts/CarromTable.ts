@@ -365,6 +365,7 @@ export class CarromTable extends Component {
       host.SmallGamesRewardAds?.cancel?.();
     }
     if (s === 'wheel') { this.wheelPool=null; this.wheelPrize=''; }
+    if (s === 'ranks' && !saved) this.social.resetBoard();
     this.screen = s;
     this.notice = '';
     this.hold = null;
@@ -390,7 +391,7 @@ export class CarromTable extends Component {
         if (this.screen === s && this.isValid) this.render();
       }).catch(() => {});
     if (communityScreens.has(s) || (s === 'home' && !this.lobbyData)) void this.reloadLobby();
-    if (s === 'board' || s === 'ranks') void this.social.loadBoard();
+    if (s === 'ranks') void this.social.loadBoard();
     if (host.parent && host.parent !== host)
       host.parent.postMessage(
         {
@@ -428,13 +429,22 @@ export class CarromTable extends Component {
       const data = await this.community.lobby();
       if (request === this.lobbyRequest && this.isValid) {
         const recovering = this.serviceState === 'offline';
+        // The server selects active publications. A blank title or body cannot open a useful panel.
+        data.announcements = (data.announcements ?? []).filter((item: any) =>
+          typeof item?.title === 'string' && item.title.trim() &&
+          typeof item.body === 'string' && item.body.trim());
+        const titleChanged = data.announcements[0]?.title !== this.lobbyData?.announcements?.[0]?.title;
+        const contactsChanged = this.screen === 'contacts' &&
+          ['incoming','outgoing','friends'].some(key =>
+            JSON.stringify(data[key]) !== JSON.stringify(this.lobbyData?.[key]));
         this.lobbyData = data;
         this.setServiceState('ready');
         this.overlay.received();
         if (recovering) void this.fetchWallet().then(() => {
           if (this.isValid && ['home','shop','club','bag','goodsDetail','tasks','wheel'].includes(this.screen)) this.render();
         }).catch(error => this.reportError(error));
-        if (this.lobbyPageEpoch === this.screenEpoch && !this.hold && this.screen !== 'edit') {
+        if (contactsChanged || (this.screen === 'home' && titleChanged) ||
+            (this.lobbyPageEpoch === this.screenEpoch && !this.hold && this.screen !== 'edit')) {
           this.lobbyPageEpoch = -1;
           this.render();
         }
@@ -443,8 +453,15 @@ export class CarromTable extends Component {
       if (request === this.lobbyRequest && this.isValid) this.reportError(e);
     }
   }
+  private menuRefreshPending = false;
   render() {
     if (!this.uiReady) return;
+    // Keep the original press target alive when a response arrives between touch down and up.
+    if (this.hold?.target && ['ranks','home','contacts','club'].includes(this.screen)) {
+      this.menuRefreshPending = true;
+      return;
+    }
+    this.menuRefreshPending = false;
     this.reactionNode = null;
     this.v.clear(this.screen, equippedGoods(this.clubWallet, this.walletNow));
     this.statusLabel = null;
@@ -963,7 +980,7 @@ export class CarromTable extends Component {
     if (v.wide) {
       const size = Math.min(408, h - 65),
         y = 57;
-      v.makeBoard(8, y, size, this.clubWallet.equipped['棋桌'] === 'walnut');
+      v.makeBoard(8, y, size);
       v.scenery(g, this.viewSeat());
       this.paint();
       const x = size + 25,
@@ -989,7 +1006,7 @@ export class CarromTable extends Component {
     this.boardScore = v.text('',65,75,258,44,16,'#fff7da');
     const size=Math.min(378,h-361), top=Math.max(175,(h-size)*.39);
     v.shotHud(20,top-49,350,42,this.ruleText(),!!this.turnCue());
-    v.makeBoard((390 - size) / 2, top, size, this.clubWallet.equipped['棋桌'] === 'walnut');
+    v.makeBoard((390 - size) / 2, top, size);
     v.scenery(g, this.viewSeat());
     this.paint();
     v.plate('copper', 26, top + size + 63, 338, 51);
@@ -1208,6 +1225,7 @@ export class CarromTable extends Component {
   update(dt: number) {
     if (!this.uiReady || this.asleep || this.leavingTable) return;
     this.fit();
+    if (this.menuRefreshPending && !this.hold) this.render();
     this.overlay.tick(dt);
     this.tickCommunity(dt);
     if (this.screen !== 'play') return;

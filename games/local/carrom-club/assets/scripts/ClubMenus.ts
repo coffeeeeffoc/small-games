@@ -3,7 +3,7 @@ import { drawShop } from './ClubShop';
 import { controlRanges } from '../../src/aim.mjs';
 import { drawDevPages } from '../../../../../platforms/dev-tools/session.mjs';
 import { LEVELS, CHAPTERS, CHAPTER_SIZE } from '../../src/content.mjs';
-import { LOCAL_GOODS, GOODS, ownsGood, clubDay } from '../../src/club-wallet.mjs';
+import { LOCAL_GOODS, GOODS, ownsGood, clubDay, equippedGoods } from '../../src/club-wallet.mjs';
 import { FRIEND_LEVELS } from '../../src/friends-content.mjs';
 import { circle, node, ring, line, rect, ink, muted, gold } from './TableView';
 import type { CarromTable } from './CarromTable';
@@ -60,9 +60,9 @@ export function drawMenu(c: CarromTable) {
         c.lobbyData?.me ? c.lobbyData.me.name : undefined,
       );
       const announcement = c.lobbyData?.announcements?.[0]?.title;
-      v.bulletin('棋社公告', announcement || '【公告】棋社公告', h*.092, () => c.overlay.open('announcements'));
+      if (announcement) v.bulletin('棋社公告', announcement, h*.092, () => c.overlay.open('announcements'));
       const side = (name: string, icon: string, right: boolean, i: number, fn: () => void, caption=name) =>
-        v.shortcut(name, icon, right ? 326 : 8, h * .245 + i * h * .124, fn, caption);
+        v.shortcut(name, icon, right ? 326 : 8, v.shortcutY(i), fn, caption);
       side('转盘','wheel-icon',false,0,go('wheel'),'幸运转盘');
       side('信箱','messages',false,1,() => c.overlay.open('mail'),'我的信箱');
       side('棋友','friends',false,2,go('contacts'),'好友');
@@ -70,7 +70,7 @@ export function drawMenu(c: CarromTable) {
       side('商城','present',true,0,go('shop'));
       side('背包','wardrobe',true,1,go('bag'),'装扮');
       side('在线玩家','friends',true,2,() => c.overlay.open('online'));
-      side('选择玩法','more',true,3,go('modes'),'更多玩法');
+      side('选择玩法','play-modes',true,3,go('modes'),'更多玩法');
       v.targets.push({name:'我的会所',x:8,y:3,w:134,h:46,fn:go('club')});
       const roomResume = c.community.enabled && (room || c.community.rooms.recoverable);
       const play = roomResume ? '回到好友桌' : resume ? '继续棋局' : '开始对局';
@@ -104,6 +104,7 @@ export function drawMenu(c: CarromTable) {
       v.header('任务','',back);
       const today=c.community.enabled ? new Date(c.walletNow+8*3600000).toISOString().slice(0,10) : clubDay(new Date(c.walletNow));
       const cleared=Object.keys(d.legacy.stars).length;
+      const count=goods.filter(item => ownsGood(w,item.id,c.walletNow)).length;
       const page=Math.min(c.page,2);
       const select=(n:number) => {c.page=n; c.render();};
       const top=h*.147;
@@ -117,7 +118,7 @@ export function drawMenu(c: CarromTable) {
       const progress: TaskRow[] = [
         ['关卡挑战','完成棋谱挑战',cleared+'/'+LEVELS.length,cleared/LEVELS.length,'去挑战',go('levels')],
         ['本机对局','已完成的对局',String(w.games)+' 局',0,'去对局',go('modes')],
-        ['我的收藏','已拥有的装扮',w.owned.length+'/'+goods.length,w.owned.length/goods.length,'去查看',go('bag')],
+        ['我的收藏','已拥有的装扮',count+'/'+goods.length,count/goods.length,'去查看',go('bag')],
       ];
       const rows = page===0 ? [...daily, ...progress] : page===1 ? daily : progress;
       v.sheet(101,top,281,rows.length*100+19);
@@ -397,37 +398,63 @@ export function drawMenu(c: CarromTable) {
       );
       break;
     }
-    case 'club':
+    case 'club': {
       v.header('我的会所', '', back);
-      v.art('parchment', 45, 139, 300, 70);
-      v.art('coin', 60, 147, 54, 54);
-      v.text((c.coinsKnown ? String(w.balance) : '—'), 105, 148, 222, 51, 29, '#6e3714');
-      if (c.community.enabled && c.lobbyData?.me) {
-        const me = c.lobbyData.me;
-        v.text(me.name + '#' + (me.publicId ?? me.id) + '　·　' + (me.points ?? 0) + ' 积分', 22, 112, 346, 33, 18, gold);
-      }
-      tip(
-        '已完成 ' +
-          w.games +
-          ' 局   ·   无尽最高 ' +
-          d.best +
-          '   ·   收藏 ' +
-          goods.filter((item: any) => ownsGood(w, item.id, c.walletNow)).length +
-          ' / ' +
-          goods.length,
-        217,
-      );
-      row('每日签到', 281, () => c.wallet('sign'));
-      row('幸运转盘', 356, go('wheel'));
-      row('装扮商城', 431, go('shop'));
-      if (c.community.enabled)
-        row('修改昵称', 506, () => c.editText('修改昵称（2–16 字，可重名）', (name) =>
+      const me = c.lobbyData?.me;
+      const online = c.community.enabled;
+      const owned = goods.filter(item => ownsGood(w, item.id, c.walletNow));
+      const worn = equippedGoods(w, c.walletNow);
+      const stars = Object.values(d.legacy.stars) as number[];
+      const summary = [
+        ['我的金币', c.coinsKnown ? w.balance : '—'],
+        ['完成对局', c.coinsKnown ? w.games : '—'],
+        ['对战积分', online ? me?.points ?? '—' : '—'],
+        ['本机通关', stars.length + ' / ' + LEVELS.length],
+        ['累计星数', stars.reduce((sum,n) => sum+n,0)],
+        ['无尽最高', d.best],
+      ];
+      v.sheet(15, 83, 360, 309);
+      v.art('head-boy', 33, 102, 75, 75);
+      v.portraitMark(worn['头像'], worn['装饰'], 70, 139, 36);
+      v.text(online ? me?.name ?? '棋社棋手' : '本机棋手', 120, 101, 231, 37, 23, '#603316', true);
+      v.text(me ? '#' + (me.publicId ?? me.id) : online ? '等待连接' : '本机存档',
+        120, 142, 119, 30, 16, '#85502c', true);
+      if (online)
+        v.button('修改昵称', 244, 135, 111, 46, () => c.editText('修改昵称（2–16 字，可重名）', name =>
           c.act(async () => {
             await c.community.rooms.profile(name);
             await c.reloadLobby();
             c.alert('昵称已更新');
-          })));
+          })), true);
+      const rules = node(v.layer, '个人战绩').addComponent(Graphics);
+      line(rules, 33, 193, 357, 193, 1, '#ddb988');
+      summary.forEach(([label,value],i) => {
+        const x=30+(i%3)*110, y=205+Math.floor(i/3)*87;
+        v.text(String(value),x,y,110,40,23,'#96420f');
+        v.text(String(label),x,y+39,110,30,16,'#85502c');
+      });
+      const perPage = 3, pages = Math.ceil(owned.length / perPage);
+      c.page = Math.max(0, Math.min(c.page, pages-1));
+      const top = 409, bottom = Math.min(h-15, top+287);
+      v.sheet(15,top,360,bottom-top);
+      v.text('我的收藏',35,top+12,160,40,21,'#603316',true);
+      v.text(c.coinsKnown ? owned.length+' / '+goods.length : '—',270,top+12,85,40,18,'#85502c');
+      if (!owned.length) {
+        v.art('satchel',153,top+64,84,84);
+        v.text(c.coinsKnown ? '暂未收藏装扮' : '正在读取收藏…',32,top+152,326,42,17,'#85502c');
+      }
+      const start = c.page * perPage;
+      owned.slice(start,start+perPage).forEach((item,i) => {
+        const x = 33+i*111, y=top+58;
+        v.art('item-'+item.id,x+9,y,84,84);
+        v.text(item.name,x,y+87,102,30,16,'#603316');
+        const state = worn[item.slot]===item.id ? '已装备' : item.days
+          ? '至 '+new Date(w.expires[item.id]).toLocaleDateString() : '已拥有';
+        v.text(state,x,y+117,102,27,14,'#85502c');
+      });
+      if (pages>1) nav(c.page,pages,n => {c.page=n; c.render();},bottom-53);
       break;
+    }
     case 'goodsDetail':
     case 'bag':
     case 'shop':

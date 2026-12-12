@@ -1,7 +1,7 @@
 import { Graphics } from 'cc';
 import { invitationURL } from '../../src/friends.mjs';
 import type { CarromTable } from './CarromTable';
-import { LEVELS } from '../../src/content.mjs';
+import { LEVELS, CHAPTERS, CHAPTER_SIZE } from '../../src/content.mjs';
 import { STICKERS } from '../../src/club-wallet.mjs';
 import { line, node, rect, type TableView } from './TableView';
 
@@ -27,7 +27,7 @@ export function clubTab(v: TableView, title: string, x:number, y:number, w:numbe
 
 const labels: Record<string, string> = {
   lobby: '消息大厅', rooms: '对局大厅', contacts: '棋友与申请', message: '留言详情',
-  ranks: '排行榜', rankLevels: '选择关卡', board: '排行榜',
+  ranks: '排行榜',
 };
 const boards: Record<string, string> = {
   progress: '最高通关榜', 'level-score': '关卡积分榜', 'level-time': '关卡用时榜',
@@ -41,15 +41,15 @@ const stickerFor = (id: string) => STICKERS.find((s: any) => s.id === id);
 export class ClubSocial {
   private selectedMessage: any;
   private board = 'progress';
-  private pendingBoard = 'level-score';
-  private levelId = '';
+  private levelIndex = 0;
+  private rankFailed = false;
   private rankData: any = null;
   private rankRequest = 0;
   constructor(private c: CarromTable) {}
   captureSelection() {
-    const { selectedMessage, board, pendingBoard, levelId, rankData } = this;
+    const { selectedMessage, board, levelIndex, rankData } = this;
     return () => {
-      Object.assign(this, { selectedMessage, board, pendingBoard, levelId, rankData });
+      Object.assign(this, { selectedMessage, board, levelIndex, rankData });
     };
   }
   private row(name: string, y: number, fn: (() => void) | null, detail = '') {
@@ -93,59 +93,74 @@ export class ClubSocial {
       c.alert(recipient ? '私信已发送' : '大厅留言已发布');
     });
   }
-  private openBoard(kind: string, levelId = '') {
-    this.board = kind;
-    this.levelId = levelId;
+  resetBoard() {
+    this.board = 'progress';
+    this.levelIndex = 0;
     this.rankData = null;
-    if (this.c.screen === 'board') { this.c.page=0; this.c.render(); void this.loadBoard(); }
-    else this.c.go('board');
+    this.rankFailed = false;
+  }
+  private selectBoard(kind: string, index = this.levelIndex) {
+    this.board = kind;
+    this.levelIndex = (index + LEVELS.length) % LEVELS.length;
+    this.c.page = 0;
+    this.rankData = null;
+    this.rankFailed = false;
+    this.c.render();
+    void this.loadBoard();
   }
   async loadBoard() {
-    const c = this.c, token = ++this.rankRequest, screen = c.screen;
-    if (screen === 'ranks') { this.board='progress';this.levelId='';this.rankData=null; }
+    const c = this.c, token = ++this.rankRequest;
     if (!c.community.enabled) return;
+    const id = this.board.startsWith('level-') ? LEVELS[this.levelIndex].id : '';
     try {
-      const data = await c.community.rankings(this.board, this.levelId);
-      if (token !== this.rankRequest || !c.isValid || c.screen !== screen) return;
+      const data = await c.community.rankings(this.board, id);
+      if (token !== this.rankRequest || !c.isValid || c.screen !== 'ranks') return;
       this.rankData = data;
+      this.rankFailed = false;
       c.render();
     } catch (error) {
-      if (token === this.rankRequest && c.isValid && c.screen === screen) c.reportError(error);
+      if (token !== this.rankRequest || !c.isValid || c.screen !== 'ranks') return;
+      this.rankFailed = true;
+      c.reportError(error);
+      c.render();
     }
   }
   draw() {
     const c = this.c, v = c.v, screen = c.screen, data = c.lobbyData;
     const title = labels[screen];
     if (!title) return;
-    const hint = screen === 'board' && this.levelId ? LEVELS.find((l: any) => l.id === this.levelId)?.title || '' : '';
-    v.header(title, hint, () => c.back());
+    v.header(title, '', () => c.back());
     if (!c.community.enabled) {
       v.sheet(16,102,358,123);
       this.hint('当前为离线模式。联网后可使用棋社服务。',126);
       if (screen === 'rooms') this.row('同机对战', 242, () => c.chooseTable('local'));
       return;
     }
-    if (screen === 'ranks' || screen === 'board' || screen === 'rankLevels') {
+    if (screen === 'ranks') {
       this.drawRankings();
       return;
     }
     const room = c.community.rooms.room;
     if (screen === 'contacts') {
-      clubTab(v,'在线棋手',18,91,174,false,() => c.overlay.open('online'));
-      clubTab(v,'我的信箱',198,91,174,false,() => c.overlay.open('mail'));
       const entries = [
         ...(data?.incoming || []).map((p: any) => ({ ...p, relation:'收到的好友申请',badge:'处理' })),
         ...(data?.friends || []).map((p: any) => ({ ...p, relation:'我的棋友',badge:'名片' })),
         ...(data?.outgoing || []).map((p: any) => ({ ...p, relation:'申请已发出',badge:'名片' })),
       ];
-      v.sheet(16,149,358,v.h-245);
-      v.text('好友列表',31,158,200,40,20,'#69350e',true);
-      if (!entries.length) this.hint('暂无棋友与申请。',218);
-      const rh=Math.min(76,(v.h-302)/5);
-      const offset=this.pages(entries.length,5,v.h-77);
-      entries.slice(offset,offset+5).forEach((p:any,i:number) =>
-        this.entry(playerTag(p),p.name,p.relation,playerHead(p),24,202+i*rh,342,rh,() => this.openPeer(p),p.badge));
-      v.iconButton('刷新通讯录','refresh',313,148,() => c.reloadLobby());
+      const size = Math.min(8, Math.floor((v.h-206)/79));
+      const offset = this.pages(entries.length,size,v.h-74);
+      const bottom = v.h - (entries.length > size ? 90 : 27);
+      v.sheet(16,85,358,bottom-85);
+      v.text('棋友 '+(data?.friends?.length ?? 0)+'　申请 '+((data?.incoming?.length ?? 0)+(data?.outgoing?.length ?? 0)),
+        32,96,245,40,20,'#69350e',true);
+      if (!entries.length) {
+        v.art('friends',150,205,90,90);
+        v.text('暂无棋友与申请',30,303,330,43,18,'#704624');
+      }
+      const rh=Math.min(82,(bottom-151)/size);
+      entries.slice(offset,offset+size).forEach((p:any,i:number) =>
+        this.entry(playerTag(p),playerTag(p),p.relation,playerHead(p),24,146+i*rh,342,rh,() => this.openPeer(p),p.badge));
+      v.iconButton('刷新通讯录','refresh',313,92,() => c.reloadLobby());
       return;
     }
     if (screen === 'message' && this.selectedMessage) {
@@ -197,7 +212,7 @@ export class ClubSocial {
     }
     const top=rooms ? 248 : 207;
     const restore=rooms && c.community.rooms.recoverable && !room;
-    const footer=v.h-139-(restore ? 47 : 0);
+    const footer=v.h-86-(restore ? 55 : 0);
     v.sheet(16,top,358,footer-top-10);
     v.text(rooms ? '公开房间列表' : '大厅动态',31,top+7,242,41,20,'#683913',true);
     v.iconButton('刷新留言','refresh',312,top+2,() => c.reloadLobby());
@@ -213,49 +228,50 @@ export class ClubSocial {
         22,y+i*rh,346,rh,() => { this.selectedMessage={...m,roomCode:code}; c.go('message'); },rooms ? '详情' : '查看');
       if (sticker) v.sticker(sticker.id,29,y+i*rh+(rh-44)/2,44);
     });
-    this.half('棋友与申请',0,footer,() => c.go('contacts'));
-    this.half('我的信箱',1,footer,() => c.overlay.open('mail'));
-    if (restore) this.row('恢复好友桌',footer+51,() => c.resumeRoom());
+    if (restore) this.row('恢复好友桌',footer,() => c.resumeRoom());
   }
   private drawRankings() {
-    const c = this.c;
-    if (c.screen === 'rankLevels') {
-      const offset = this.pages(LEVELS.length, 8);
-      LEVELS.slice(offset, offset + 8).forEach((level: any, i: number) => {
-        this.half((offset + i + 1) + ' ' + level.title, i % 2, 146 + Math.floor(i / 2) * 85,
-          () => this.openBoard(this.pendingBoard, level.id));
-      });
-    } else {
-      const v=c.v;
-      const top=this.levelId ? 133 : 92;
-      Object.entries(boards).forEach(([key,label],i) =>
-        clubTab(v,label,10,top+i*55,91,key===this.board,() => {
-          if (key.startsWith('level-')) { this.pendingBoard=key; c.go('rankLevels'); }
-          else this.openBoard(key);
-        },label.replace('榜','')));
-      const x=107,w=273;
-      v.sheet(x,top,w,v.h-top-94);
-      v.text('名次',x+5,top+6,43,40,15,'#73421b');
-      v.text('棋手',x+63,top+6,103,40,15,'#73421b',true);
-      v.text('成绩',x+w-75,top+6,66,40,15,'#73421b');
-      const entries=this.rankData?.entries ?? [], offset=this.pages(entries.length,5,v.h-73);
-      if (!entries.length) v.text(this.rankData ? '暂无已结算成绩。' : '正在读取榜单…',x+8,top+78,w-16,55,16,'#865d36');
-      const rh=Math.min(78,(v.h-top-210)/5);
-      entries.slice(offset,offset+5).forEach((player:any,i:number) => {
-        const y=top+49+i*rh, rank=offset+i+1;
-        const group=node(v.layer,player.name),g=group.addComponent(Graphics);
-        line(g,x+8,y+rh-1,x+w-8,y+rh-1,1,'#deb88a');
-        if (rank<=3) {
-          rect(g,x+7,y+(rh-28)/2,28,27,['#efb437','#afb5c7','#d89a67'][rank-1],12);
-        }
-        v.text(String(rank),x+4,y,34,rh,18,'#70380c',false,group);
-        v.art(playerHead(player),x+39,y+(rh-40)/2,40,40,group);
-        v.text(player.name,x+82,y+4,109,rh*.49,17,'#51280e',true,group);
-        v.text('#'+player.publicId,x+82,y+rh*.5,108,rh*.36,12,'#805b3b',true,group);
-        v.text(valueLabel(this.board,player.value),x+w-80,y,75,rh,15,'#753f16',false,group);
-        v.targets.push({name:playerTag(player),x,y,w,h:rh,group,fn:() => this.openPeer(player)});
-      });
-      v.iconButton('刷新排行','refresh',30,top+288,() => this.loadBoard());
+    const c = this.c, v = c.v;
+    const byLevel = this.board.startsWith('level-');
+    if (byLevel) {
+      const level = LEVELS[this.levelIndex];
+      const chapter = CHAPTERS[Math.floor(this.levelIndex / CHAPTER_SIZE)];
+      const jump = (delta: number) => () => this.selectBoard(this.board, this.levelIndex + delta);
+      v.plate('mahogany',10,76,370,84);
+      v.button('上一章',15,92,54,51,jump(-CHAPTER_SIZE),false,'','','上章');
+      v.button('上一关',72,92,46,51,jump(-1),true,'','','‹');
+      v.button('下一关',272,92,46,51,jump(1),true,'','','›');
+      v.button('下一章',321,92,54,51,jump(CHAPTER_SIZE),false,'','','下章');
+      v.text('第 '+(this.levelIndex+1)+' 关 · '+level.title,121,84,148,34,16,'#fff2c7');
+      v.text(chapter.title+' · 限 '+level.shots+' 杆',119,119,152,28,14,'#ffd695');
     }
+    const top=byLevel ? 175 : 92;
+    Object.entries(boards).forEach(([key,label],i) =>
+      clubTab(v,label,10,top+i*55,91,key===this.board,() => {
+        if (key !== this.board) this.selectBoard(key);
+      },label.replace('榜','')));
+    const x=107,w=273;
+    v.sheet(x,top,w,v.h-top-94);
+    v.text('名次',x+5,top+6,43,40,15,'#73421b');
+    v.text('棋手',x+63,top+6,103,40,15,'#73421b',true);
+    v.text(this.board==='level-time' ? '用时 ↑' : '成绩 ↓',x+w-75,top+6,66,40,15,'#73421b');
+    const entries=this.rankData?.entries ?? [], offset=this.pages(entries.length,5,v.h-73);
+    if (!entries.length) v.text(this.rankFailed ? '读取失败，请刷新重试' : this.rankData ? '暂无已结算成绩。' : '正在读取榜单…',x+8,top+78,w-16,55,16,'#865d36');
+    const rh=Math.min(78,(v.h-top-210)/5);
+    entries.slice(offset,offset+5).forEach((player:any,i:number) => {
+      const y=top+49+i*rh, rank=offset+i+1;
+      const group=node(v.layer,player.name),g=group.addComponent(Graphics);
+      line(g,x+8,y+rh-1,x+w-8,y+rh-1,1,'#deb88a');
+      if (rank<=3) {
+        rect(g,x+7,y+(rh-28)/2,28,27,['#efb437','#afb5c7','#d89a67'][rank-1],12);
+      }
+      v.text(String(rank),x+4,y,34,rh,18,'#70380c',false,group);
+      v.art(playerHead(player),x+39,y+(rh-40)/2,40,40,group);
+      v.text(player.name,x+82,y+4,109,rh*.49,17,'#51280e',true,group);
+      v.text('#'+player.publicId,x+82,y+rh*.5,108,rh*.36,12,'#805b3b',true,group);
+      v.text(valueLabel(this.board,player.value),x+w-80,y,75,rh,15,'#753f16',false,group);
+      v.targets.push({name:playerTag(player),x,y,w,h:rh,group,fn:() => this.openPeer(player)});
+    });
+    v.iconButton('刷新排行','refresh',30,top+288,() => this.loadBoard());
   }
 }
