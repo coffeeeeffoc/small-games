@@ -13,9 +13,7 @@ import {
   HorizontalTextAlignment,
   VerticalTextAlignment,
   Layers,
-  tween,
-  Tween,
-  UIOpacity,
+  Camera,
 } from 'cc';
 import { pocketsFor, POCKET_RADIUS } from '../../src/core.mjs';
 import { aimFrame } from '../../src/aim.mjs';
@@ -217,17 +215,17 @@ export type TableEffect = {
 const powerColors = ['#55efd0', '#ffda58', '#ff7849'];
 const powerBand = (power: number) => power < .5 ? 0 : power < .8 ? 1 : 2;
 
-// In the striker's frame +X points back along the pull. The bar fits between the
-// baseline and the cushion even at full power. Its tip points towards the shot.
-function makePowerGuide(parent: Node) {
+// In the striker's frame +X points back along the pull. Use the space below the
+// wood surround as well, stopping before the status plaque or the safe edge.
+function makePowerGuide(parent: Node, length: number) {
   const root = node(parent, '回拉方向');
-  const body = node(root,'蓄力槽').addComponent(Graphics);
-  const length = 98;
+  const bar = node(root,'五格力度');
+  const body = node(bar,'蓄力槽').addComponent(Graphics);
   rect(body,-5,-14,length+10,28,'#2f1a12',8);
   rect(body,-2,-11,length+4,22,'#ffe3a4',6);
   rect(body,0,-9,length,18,'#553022',4);
   const bands = powerColors.map(tint => {
-    const fill = node(root,'实际力度').addComponent(Graphics);
+    const fill = node(bar,'实际力度').addComponent(Graphics);
     rect(fill,0,-9,length,18,tint,3);
     rect(fill,1,-8,length-2,4,'#ffffff70',2);
     const arrow = node(root,'出杆方向').addComponent(Graphics);
@@ -237,17 +235,18 @@ function makePowerGuide(parent: Node) {
     }
     return { fill:fill.node, arrow:arrow.node };
   });
-  const ticks = node(root,'五格刻度').addComponent(Graphics);
+  const ticks = node(bar,'五格刻度').addComponent(Graphics);
   for (let i=1;i<5;i++) rect(ticks,i*length/5-1.5,-9,3,18,'#382015');
-  const cap = node(root,'力度指针').addComponent(Graphics);
+  const cap = node(bar,'力度指针').addComponent(Graphics);
   rect(cap,-3,-11,6,22,'#ffffff',2);
   root.active = false;
-  return {root, bands, cap:cap.node, length};
+  return {root, bar, bands, cap:cap.node, length};
 }
 function placePowerGuide(ray: ReturnType<typeof makePowerGuide>, from: {x:number;y:number},
-  dx:number, dy:number, radius:number, power:number, clear:number) {
+  dx:number, dy:number, radius:number, power:number, clear:number, available:number) {
   const start = radius+10;
   ray.root.active = true;
+  ray.bar.setScale(Math.min(1, (available - start) / ray.length), 1, 1);
   ray.root.setPosition(from.x-dx*start,-from.y+dy*start);
   ray.root.angle = -Math.atan2(-dy,-dx)*180/Math.PI;
   const selected = powerBand(power);
@@ -260,15 +259,14 @@ function placePowerGuide(ray: ReturnType<typeof makePowerGuide>, from: {x:number
   ray.cap.setPosition(ray.length*power,0);
 }
 
-// Keep the cue dashes at a constant screen proportion as the target moves.
+// Each marker is a single solid disk. Stacked thin strokes flicker when rotated.
 function makeGuide(parent: Node, name: string, tint: string, kind: 'cue' | 'arrow') {
   const root = node(parent, name);
   const body = node(root, '线').addComponent(Graphics);
   const tip = node(root, '端点').addComponent(Graphics);
   if (kind === 'arrow') {
     for (const sign of [-1, 1]) {
-      line(tip, -13, sign * 8, 0, 0, 7, '#28534c');
-      line(tip, -13, sign * 8, 0, 0, 3.4, tint);
+      line(tip, -16, sign * 10, 0, 0, 6, tint);
     }
   }
   root.active = false;
@@ -285,16 +283,8 @@ function placeGuide(ray: GuideStroke, from: { x: number; y: number }, dx: number
   if (Math.abs(ray.drawn - length) >= 0.5) {
     ray.drawn = length;
     ray.body.clear();
-    if (ray.kind === 'cue') {
-      for (let x = 0; x < length; x += 22) {
-        const to = Math.min(length, x + 14);
-        line(ray.body, x, 0, to, 0, 6, '#664a32');
-        line(ray.body, x, 0, to, 0, 3.2, ray.tint);
-      }
-    } else {
-      line(ray.body, 0, 0, length, 0, 6, '#28534c');
-      line(ray.body, 0, 0, length, 0, 3, ray.tint);
-    }
+    const stop = length - (ray.kind === 'arrow' ? 12 : 4);
+    for (let x = 6; x <= stop; x += 11) circle(ray.body, x, 0, 3.5, ray.tint);
   }
   ray.tip.active = length >= 14;
   ray.tip.setPosition(length, 0);
@@ -316,6 +306,7 @@ export class TableView {
   private rays: { cue: GuideStroke; object: GuideStroke; pull: ReturnType<typeof makePowerGuide>; contact: Node } | null =
     null;
   private knob: Node | null = null;
+  private rail: Node | null = null;
   private cancelNode: Node | null = null;
   private cancelHighlight: Node | null = null;
   private turnHud: {
@@ -387,7 +378,6 @@ export class TableView {
     }
   }
   resize(w: number, h: number, play = false) {
-    Tween.stopAllByTarget(this.layer);
     this.wide = play && w / h > 1.35;
     this.width = this.wide ? 740 : 390;
     this.scale = Math.min(w / this.width, h / (this.wide ? 380 : 700));
@@ -408,6 +398,7 @@ export class TableView {
     }
     this.targets = [];
     this.knob = null;
+    this.rail = null;
     this.surface = null;
     this.inkLayer = null;
     this.aimLayer = null;
@@ -447,22 +438,30 @@ export class TableView {
   sheet(x: number, y: number, w: number, h: number, parent = this.layer) {
     return this.plate('cream', x, y, w, h, parent);
   }
-  shortcutY(index: number) { return this.h * (.201 + index * .132); }
-  shortcut(name: string, icon: string, x: number, y: number, fn: () => void, caption=name) {
+  shortcutY(index: number, developer: boolean) {
+    // Leave room for the floating dev button at the top right on small screens.
+    const start = Math.max(this.h * .16, developer ? 168 : 0);
+    return start + index * Math.min(76, (this.h * .55 - start - 55) / 3);
+  }
+  shortcut(name: string, icon: string, x: number, y: number, fn: () => void, online?: number) {
     const group = node(this.layer, name);
     if (icon === 'play-modes') {
       const tiles = node(group,'玩法合集').addComponent(Graphics);
       ['gold-crown','target','flags','disks'].forEach((key,i) => {
-        const cx=x+15+(i%2)*26, cy=y+8+Math.floor(i/2)*26;
-        rect(tiles,cx-12,cy-11,24,25,'#602408',6);
-        rect(tiles,cx-12,cy-12,24,24,'#ffd678',6);
-        rect(tiles,cx-10.5,cy-10.5,21,21,['#a447bd','#198e88','#4765bc','#de6320'][i],5);
-        this.emblem(key,cx,cy,20,group);
+        const cx=x+17.5+(i%2)*21, cy=y+17+Math.floor(i/2)*21;
+        rect(tiles,cx-10,cy-9,20,21,'#602408',5);
+        rect(tiles,cx-10,cy-10,20,20,'#ffd678',5);
+        rect(tiles,cx-9,cy-9,18,18,['#a447bd','#198e88','#4765bc','#de6320'][i],4);
+        this.emblem(key,cx,cy,17,group);
       });
-    } else this.emblem(icon, x + 28, y + 21, 53, group);
-    const label = this.text(caption, x - 4, y + 45, 64, 22, 16, '#fff3cc', false, group);
-    label.enableOutline = true; label.outlineColor = color('#572410'); label.outlineWidth = 2;
-    this.targets.push({name, x, y, w: 56, h: 64, fn, group});
+    } else this.emblem(icon, x + 28, y + 27, 42, group);
+    if (online !== undefined) {
+      const g = node(group,'在线人数').addComponent(Graphics);
+      rect(g,x+13,y+38,32,17,'#f9d57d',8);
+      rect(g,x+14,y+39,30,15,'#17684f',7);
+      this.text(online > 99 ? '99+' : String(online),x+14,y+37,30,18,13,'#fff7d9',false,group);
+    }
+    this.targets.push({name, x, y, w: 56, h: 55, fn, group});
   }
   bulletin(name:string, title:string, y:number, fn:() => void) {
     const group = node(this.layer, name);
@@ -507,7 +506,7 @@ export class TableView {
     this.applyArt(sp, key);
     return sp;
   }
-  private emblem(key: string, x: number, y: number, size: number, parent = this.layer) {
+  emblem(key: string, x: number, y: number, size: number, parent = this.layer) {
     return this.art(key, x - size / 2, y - size / 2, size, size, parent);
   }
   sticker(id: string, x: number, y: number, size: number, parent = this.layer) {
@@ -563,30 +562,64 @@ export class TableView {
     this.text(name,x+w*.28,y-2,w*.57,h,29,'#562707',false,group);
     this.targets.push({name,x,y,w,h,fn,group});
   }
-  private outgoing: Node | null = null;
-  get transitioning() {
-    return !!this.outgoing?.isValid;
-  }
-  prepareTransition(reduced: boolean) {
-    if (this.outgoing?.isValid) {
-      this.outgoing.removeFromParent();
-      this.outgoing.destroy();
-    }
-    this.outgoing = null;
-    if (reduced || !this.layer.children.length) return;
+  private flight: { elapsed: number; apply: (p: number) => void; finish: () => void } | null = null;
+  get transitioning() { return this.flight !== null; }
+
+  // Put the previous view on the adjoining wall of the same room. Both planes
+  // meet at the edge of the viewport. Only the camera moves during the turn.
+  prepareTransition(reduced: boolean, returning: boolean, table: boolean) {
+    this.finishTransition();
+    const camera = this.host.getComponentInChildren(Camera);
+    if (reduced || !camera || !this.layer.children.length) return;
+    const eye = camera.node;
+    const origin = eye.position.clone(), rotation = eye.rotation.clone();
+    const { fov, near, projection, orthoHeight } = camera;
+    const distance = Math.max(430, Math.min(origin.z, orthoHeight * 1.55));
+    const angle = (half: number) => 360 / Math.PI * Math.atan(half / distance);
+    const tilt = table && !this.wide;
+    const turn = angle((tilt ? this.h : this.width) * this.scale / 2) * (returning ? -1 : 1);
     const old = this.layer;
-    this.outgoing = old;
     this.layer = node(this.host, 'Club');
-    old.setSiblingIndex(this.host.children.length - 1);
-    // Only the outgoing page animates. New controls stay at their final hit coordinates.
-    const fade = old.getComponent(UIOpacity) || old.addComponent(UIOpacity);
-    tween(fade)
-      .to(0.16, { opacity: 0 }, { easing: 'sineOut' })
-      .call(() => {
-        if (this.outgoing === old) this.outgoing = null;
-        if (old.isValid) old.destroy();
-      })
-      .start();
+    const pivot = node(this.host, '球房视角');
+    eye.setPosition(origin.x, origin.y, distance);
+    pivot.setPosition(eye.position);
+    old.setParent(pivot, true);
+    // The oversized solid backdrop would otherwise cover the destination.
+    old.getChildByName('球房背景')!.active = false;
+    pivot.setRotationFromEuler(tilt ? turn : 0, tilt ? 0 : -turn, 0);
+    camera.near = 1;
+    camera.projection = Camera.ProjectionType.PERSPECTIVE;
+    const apply = (p: number) => {
+      const remaining = turn * (1 - p);
+      const arc = Math.sin(Math.PI * p);
+      eye.setRotationFromEuler(tilt ? remaining : -4 * arc, tilt ? 0 : -remaining, 0);
+      camera.fov = angle(orthoHeight * (1 - .11 * arc));
+    };
+    apply(0);
+    this.flight = {
+      elapsed: 0, apply,
+      finish: () => {
+        eye.setPosition(origin);
+        eye.setRotation(rotation);
+        camera.projection = projection;
+        camera.near = near;
+        camera.fov = fov;
+        pivot.removeFromParent();
+        pivot.destroy();
+      },
+    };
+  }
+  advanceTransition(dt: number) {
+    const flight = this.flight;
+    if (!flight) return;
+    flight.elapsed += dt;
+    const t = Math.min(1, flight.elapsed / .38);
+    if (t === 1) this.finishTransition();
+    else flight.apply(t * t * (3 - 2 * t));
+  }
+  finishTransition() {
+    this.flight?.finish();
+    this.flight = null;
   }
   press(target?: Target, reduced = false) {
     if (this.heldButton?.isValid) this.heldButton.setPosition(0, 0);
@@ -636,12 +669,13 @@ export class TableView {
     if (fn) this.targets.push({ x, y, w, h, fn, name: index + 1 + '   ' + l.title });
   }
   slider(x: number, y: number, w: number, h: number) {
-    this.plate('mahogany', x, y, w, h);
-    const g = node(this.layer, '铜制摆位轨道').addComponent(Graphics);
+    this.rail = node(this.layer, '摆位滑轨');
+    this.plate('mahogany', x, y, w, h, this.rail);
+    const g = node(this.rail, '铜制摆位轨道').addComponent(Graphics);
 
     line(g,x+16,y+h/2,x+w-16,y+h/2,9,'#49230f');
     line(g,x+16,y+h/2-1,x+w-16,y+h/2-1,4,'#aa651b');
-    this.knob = node(this.layer, '黄铜摆位柄', 0, y + h / 2);
+    this.knob = node(this.rail, '黄铜摆位柄', 0, y + h / 2);
     const dot = this.knob.addComponent(Graphics);
     circle(dot, 0, 2, 13, '#6c340f');
     circle(dot, 0, 0, 12, '#ffeaa5');
@@ -1035,17 +1069,22 @@ export class TableView {
   }
   toggle(title: string, id: string, y: number, on: boolean, fn: (() => void) | null, name: string) {
     const group = node(this.layer, name);
-    this.art(on ? 'mint' : 'peach', 22, y, 346, 48, group);
-    const g = node(group, '状态滑块').addComponent(Graphics);
-    this.glyph(group, id === 'video' ? id : id + (on ? '-on' : '-off'), 48, y + 24);
-    this.text(title, 74, y, 201, 48, 18, ink, true, group);
-    rect(g, 305, y + 12, 46, 24, on ? '#287458' : '#687770', 12);
-    circle(g, on ? 339 : 317, y + 24, 9, '#fff8e5');
-    if (on) {
-      line(g, 335, y + 24, 338, y + 27, 1.7, ink);
-      line(g, 338, y + 27, 343, y + 21, 1.7, ink);
-    } else line(g, 313, y + 24, 321, y + 24, 1.7, ink);
-    if (fn) this.targets.push({ name, x: 22, y, w: 346, h: 48, fn, group });
+    this.sheet(22,y,346,50,group);
+    const dial = node(group, '棋子').addComponent(Graphics);
+    circle(dial,52,y+24,19,'#884213');
+    circle(dial,52,y+23,18,'#ffce54');
+    circle(dial,52,y+22,15,'#ffecaa');
+    this.glyph(group, id === 'video' ? id : id + (on ? '-on' : '-off'), 52, y + 23);
+    this.text(title, 82, y, 192, 48, 18, ink, true, group);
+    rect(dial, 286, y + 9, 68, 31, '#693819', 15);
+    rect(dial, 288, y + 11, 64, 27, on ? '#25815c' : '#87715c', 13);
+    const knob = on ? 338 : 302;
+    circle(dial,knob,y+25,12,'#9a5218');
+    circle(dial,knob,y+24,12,'#ffe698');
+    circle(dial,knob,y+23,9,'#ffb534');
+    circle(dial,knob-2,y+20,4,'#ffe999');
+    this.text(on ? '开' : '关',on ? 292 : 316,y+9,32,30,15,'#fff8e4',false,group);
+    if (fn) this.targets.push({ name, x: 22, y, w: 346, h: 50, fn, group });
   }
   range(
     key: string,
@@ -1057,11 +1096,12 @@ export class TableView {
     max: number,
     value: number,
   ) {
-    this.art('parchment', x, y, w, 74);
+    this.sheet(x, y, w, 74);
     const g = node(this.layer, title).addComponent(Graphics);
     this.text(title, x + 15, y + 5, w - 100, 28, 18, '#18382d', true);
     const label = this.text('', x + w - 76, y + 5, 64, 28, 17, '#506154');
-    line(g, x + 18, y + 50, x + w - 18, y + 50, 6, '#79bdaa');
+    line(g, x + 18, y + 50, x + w - 18, y + 50, 9, '#73370f');
+    line(g, x+18, y+49, x+w-18, y+49, 4, '#cd8229');
     const knob = node(this.layer, title + '旋钮'),
       dot = knob.addComponent(Graphics);
     circle(dot, 0, 0, 11, ink);
@@ -1159,23 +1199,15 @@ export class TableView {
     this.aimLayer = node(overlay, '出杆提示').addComponent(Graphics);
     const contact = node(overlay, '碰撞接触点').addComponent(Graphics);
     // Unit ghost disk, scaled to the striker radius at first contact.
-    for (let i = 0; i < 12; i++) {
-      const start = (Math.PI * i) / 6, end = start + Math.PI / 9;
-      for (const [t, tint] of [[3.6, '#705138'], [1.8, '#fff2cf']] as const) {
-        contact.lineWidth = t;
-        contact.strokeColor = color(tint);
-        contact.moveTo(24 * Math.cos(start), 24 * Math.sin(start));
-        const mid = (start + end) / 2;
-        contact.lineTo(24 * Math.cos(mid), 24 * Math.sin(mid));
-        contact.lineTo(24 * Math.cos(end), 24 * Math.sin(end));
-        contact.stroke();
-      }
+    for (let i = 0; i < 15; i++) {
+      const angle = (2 * Math.PI * i) / 15;
+      circle(contact, 24 * Math.cos(angle), 24 * Math.sin(angle), 2.8, '#fff9de');
     }
     contact.node.active = false;
     this.rays = {
-      cue: makeGuide(overlay, '母球路线', '#fff1c9', 'cue'),
-      object: makeGuide(overlay, '子球路线', '#a4f1e0', 'arrow'),
-      pull: makePowerGuide(overlay),
+      cue: makeGuide(overlay, '母球路线', '#fff9de', 'cue'),
+      object: makeGuide(overlay, '子球路线', '#08766e', 'arrow'),
+      pull: makePowerGuide(overlay, this.wide ? 176 : 318),
       contact: contact.node,
     };
   }
@@ -1337,6 +1369,7 @@ export class TableView {
     g.node.active = !gesture;
     if (!gesture) g.clear();
     const aim = gesture?.shot;
+    if (this.rail) this.rail.active = this.wide || !aim?.power || gesture.cancelReady;
     if (this.cancelNode) this.cancelNode.active = !!gesture;
     if (this.cancelHighlight) this.cancelHighlight.active = !!gesture?.cancelReady;
     this.showCharge(gesture);
@@ -1372,7 +1405,10 @@ export class TableView {
     const dy = length > 0 ? (tip.y - striker.y) / length : forward.y - striker.y;
     const clear = length - (cue.contact ? game.striker.r : 0);
     placeGuide(rays.cue, striker, dx, dy, game.striker.r, clear);
-    placePowerGuide(rays.pull, striker, dx, dy, game.striker.r, aim.power, clear);
+    const { x, size } = this.board;
+    const side = dx > 0 ? striker.x + x * 1000 / size : (this.width - x) * 1000 / size - striker.x;
+    const available = (side - 17) / Math.max(.001, Math.abs(dx));
+    placePowerGuide(rays.pull, striker, dx, dy, game.striker.r, aim.power, clear, available);
     rays.contact.active = !!cue.contact;
     if (cue.contact) {
       rays.contact.setPosition(tip.x, -tip.y);

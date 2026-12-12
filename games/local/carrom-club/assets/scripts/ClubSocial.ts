@@ -1,4 +1,5 @@
 import { Graphics } from 'cc';
+import { ClubList } from './ClubList';
 import { invitationURL } from '../../src/friends.mjs';
 import type { CarromTable } from './CarromTable';
 import { LEVELS, CHAPTERS, CHAPTER_SIZE } from '../../src/content.mjs';
@@ -45,11 +46,13 @@ export class ClubSocial {
   private rankFailed = false;
   private rankData: any = null;
   private rankRequest = 0;
+  private rankOffset = 0;
+  list: ClubList | null = null;
   constructor(private c: CarromTable) {}
   captureSelection() {
-    const { selectedMessage, board, levelIndex, rankData } = this;
+    const { selectedMessage, board, levelIndex, rankData, rankOffset } = this;
     return () => {
-      Object.assign(this, { selectedMessage, board, levelIndex, rankData });
+      Object.assign(this, { selectedMessage, board, levelIndex, rankData, rankOffset });
     };
   }
   private row(name: string, y: number, fn: (() => void) | null, detail = '') {
@@ -96,6 +99,7 @@ export class ClubSocial {
   resetBoard() {
     this.board = 'progress';
     this.levelIndex = 0;
+    this.rankOffset = 0;
     this.rankData = null;
     this.rankFailed = false;
   }
@@ -103,6 +107,7 @@ export class ClubSocial {
     this.board = kind;
     this.levelIndex = (index + LEVELS.length) % LEVELS.length;
     this.c.page = 0;
+    this.rankOffset = 0;
     this.rankData = null;
     this.rankFailed = false;
     this.c.render();
@@ -232,46 +237,52 @@ export class ClubSocial {
   }
   private drawRankings() {
     const c = this.c, v = c.v;
-    const byLevel = this.board.startsWith('level-');
-    if (byLevel) {
+    const top = 82, x = 107, w = 273, footer = v.h - 80;
+    Object.entries(boards).forEach(([key,label],i) =>
+      clubTab(v,label,10,top+i*55,91,key===this.board,() => this.selectBoard(key),label.replace('榜','')));
+    v.sheet(x,top,w,footer-top-6);
+    let head = top + 6;
+    if (this.board.startsWith('level-')) {
       const level = LEVELS[this.levelIndex];
       const chapter = CHAPTERS[Math.floor(this.levelIndex / CHAPTER_SIZE)];
       const jump = (delta: number) => () => this.selectBoard(this.board, this.levelIndex + delta);
-      v.plate('mahogany',10,76,370,84);
-      v.button('上一章',15,92,54,51,jump(-CHAPTER_SIZE),false,'','','上章');
-      v.button('上一关',72,92,46,51,jump(-1),true,'','','‹');
-      v.button('下一关',272,92,46,51,jump(1),true,'','','›');
-      v.button('下一章',321,92,54,51,jump(CHAPTER_SIZE),false,'','','下章');
-      v.text('第 '+(this.levelIndex+1)+' 关 · '+level.title,121,84,148,34,16,'#fff2c7');
-      v.text(chapter.title+' · 限 '+level.shots+' 杆',119,119,152,28,14,'#ffd695');
+      v.plate('mahogany',x+5,head,w-10,105);
+      v.text('第 '+(this.levelIndex+1)+' 关 · '+level.title,x+9,head+3,w-18,27,17,'#fff2c7');
+      v.text(chapter.title+' · 限 '+level.shots+' 杆',x+9,head+29,w-18,21,14,'#ffd695');
+      v.button('上一章',x+12,head+52,69,46,jump(-CHAPTER_SIZE),false,'','','上章');
+      v.button('上一关',x+85,head+52,49,46,jump(-1),true,'','','‹');
+      v.button('下一关',x+139,head+52,49,46,jump(1),true,'','','›');
+      v.button('下一章',x+192,head+52,69,46,jump(CHAPTER_SIZE),false,'','','下章');
+      head += 106;
     }
-    const top=byLevel ? 175 : 92;
-    Object.entries(boards).forEach(([key,label],i) =>
-      clubTab(v,label,10,top+i*55,91,key===this.board,() => {
-        if (key !== this.board) this.selectBoard(key);
-      },label.replace('榜','')));
-    const x=107,w=273;
-    v.sheet(x,top,w,v.h-top-94);
-    v.text('名次',x+5,top+6,43,40,15,'#73421b');
-    v.text('棋手',x+63,top+6,103,40,15,'#73421b',true);
-    v.text(this.board==='level-time' ? '用时 ↑' : '成绩 ↓',x+w-75,top+6,66,40,15,'#73421b');
-    const entries=this.rankData?.entries ?? [], offset=this.pages(entries.length,5,v.h-73);
-    if (!entries.length) v.text(this.rankFailed ? '读取失败，请刷新重试' : this.rankData ? '暂无已结算成绩。' : '正在读取榜单…',x+8,top+78,w-16,55,16,'#865d36');
-    const rh=Math.min(78,(v.h-top-210)/5);
-    entries.slice(offset,offset+5).forEach((player:any,i:number) => {
-      const y=top+49+i*rh, rank=offset+i+1;
-      const group=node(v.layer,player.name),g=group.addComponent(Graphics);
-      line(g,x+8,y+rh-1,x+w-8,y+rh-1,1,'#deb88a');
-      if (rank<=3) {
-        rect(g,x+7,y+(rh-28)/2,28,27,['#efb437','#afb5c7','#d89a67'][rank-1],12);
-      }
-      v.text(String(rank),x+4,y,34,rh,18,'#70380c',false,group);
-      v.art(playerHead(player),x+39,y+(rh-40)/2,40,40,group);
-      v.text(player.name,x+82,y+4,109,rh*.49,17,'#51280e',true,group);
-      v.text('#'+player.publicId,x+82,y+rh*.5,108,rh*.36,12,'#805b3b',true,group);
-      v.text(valueLabel(this.board,player.value),x+w-80,y,75,rh,15,'#753f16',false,group);
-      v.targets.push({name:playerTag(player),x,y,w,h:rh,group,fn:() => this.openPeer(player)});
-    });
-    v.iconButton('刷新排行','refresh',30,top+288,() => this.loadBoard());
+    v.text('名次',x+5,head,43,38,15,'#73421b');
+    v.text('棋手',x+63,head,103,38,15,'#73421b',true);
+    v.text(this.board==='level-time' ? '用时 ↑' : '成绩 ↓',x+w-81,head,70,38,15,'#73421b');
+    const entries = this.rankData?.entries ?? [], me = this.rankData?.me;
+    const rank = me?.rank ?? (me ? entries.findIndex((p:any) => p.id === me.id) + 1 : 0);
+    const personal = rank ? '第 ' + rank + ' 名' : !this.rankData ? '—' : me ? '榜外' : '暂无成绩';
+    v.plate('gold',x,footer,w,60);
+    v.emblem('gold-crown',x+26,footer+29,35);
+    v.text('我的排名',x+48,footer+3,77,53,16,'#753f16',true);
+    v.text(personal,x+119,footer+3,w-129,me ? 29 : 53,18,'#63320d');
+    if (me) v.text(valueLabel(this.board,me.value),x+119,footer+29,w-129,24,14,'#864c1c');
+    if (!entries.length) {
+      v.text(this.rankFailed ? '读取失败，点左侧榜单重试' : this.rankData ? '暂无已结算成绩' : '正在读取榜单…',x+8,head+76,w-16,55,16,'#865d36');
+      return;
+    }
+    const rh=66, y=head+38;
+    this.list = new ClubList(v.layer,{x:x+6,y,w:w-12,h:footer-y-16},entries.length,rh,v.targets,(group,i) => {
+      const player=entries[i], rank=player.rank ?? i+1, g=group.addComponent(Graphics);
+      const mine = player.id === me?.id;
+      if (mine) rect(g,0,1,w-17,rh-2,'#ffda83',10);
+      line(g,4,rh-1,w-20,rh-1,1,'#deb88a');
+      if (rank<=3) rect(g,3,(rh-28)/2,28,27,['#efb437','#afb5c7','#d89a67'][rank-1],12);
+      v.text(String(rank),0,0,34,rh,17,'#70380c',false,group);
+      v.art(playerHead(player),34,(rh-38)/2,38,38,group);
+      v.text(player.name,76,4,101,32,17,'#51280e',true,group);
+      v.text('#'+player.publicId,76,33,101,24,12,'#805b3b',true,group);
+      v.text(valueLabel(this.board,player.value),178,0,78,rh,15,'#753f16',false,group);
+      if (!mine) return {name:playerTag(player), fn:() => this.openPeer(player)};
+    }, offset => { this.rankOffset = offset; }, this.rankOffset);
   }
 }

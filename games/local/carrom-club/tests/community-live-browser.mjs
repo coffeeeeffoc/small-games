@@ -191,7 +191,7 @@ try {
   const cleanTable = async p => {
     await p.screens('play');
     await wait(async () => (await p.names()).includes('底 线 摆 位')).toBe(true);
-    assert.ok(!(await p.names()).some(n => ['在线玩家','我的信箱','信箱','棋友','棋社公告'].includes(n)));
+    assert.ok(!(await p.names()).some(n => ['在线玩家','我的信箱','消息','棋友','棋社公告'].includes(n)));
   };
   await b.tap('开始对局'); await b.tap('经典对战');
   await cleanTable(b);
@@ -222,7 +222,7 @@ try {
   await a.close('home');
   const privateInvite = m => m.roomCode === code && m.playerId === alice.id && m.recipientId === bob.id;
   await hasMessage(b, privateInvite);
-  await b.tap('信箱'); await b.tap(aTag); await b.panel('message');
+  await b.tap('消息'); await b.tap(aTag); await b.panel('message');
   assert.ok((await b.names()).includes('加入这张棋桌'));
   await b.close('home');
   await b.tap('对局大厅'); await b.tap('加入房间'); await b.screens('joinRoom');

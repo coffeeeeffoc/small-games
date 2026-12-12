@@ -1,5 +1,6 @@
 import { Color, EditBox, Graphics, Label, Node } from 'cc';
 import { node, rect, circle, type Target } from './TableView';
+import { ClubList } from './ClubList';
 import type { CarromTable } from './CarromTable';
 import { STICKERS, ownsGood } from '../../src/club-wallet.mjs';
 import { playerHead, playerTag } from './ClubSocial';
@@ -7,10 +8,10 @@ import { playerHead, playerTag } from './ClubSocial';
 type Person = { id: string; publicId: string; name: string };
 type Route = {
   kind: 'online' | 'mail' | 'announcements' | 'peer' | 'message' | 'bulletin' | 'compose' | 'stickers';
-  page: number; person?: Person; item?: any; replyOnly?: boolean;
+  page: number; offset?: number; person?: Person; item?: any; replyOnly?: boolean;
 };
 const titles = {
-  online: '在线玩家', mail: '我的信箱', announcements: '棋社公告',
+  online: '在线玩家', mail: '消息', announcements: '棋社公告',
   peer: '棋友名片', message: '私信', bulletin: '公告详情', compose: '写私信', stickers: '选择表情',
 };
 const cocoa = '#60391f', cream = '#fff0c9';
@@ -21,6 +22,7 @@ const receiver = (m: any): Person => ({ id: m.recipientId, publicId: m.recipient
 export class ClubOverlay {
   private root: Node | null = null;
   readonly targets: Target[] = [];
+  list: ClubList | null = null;
   private stack: Route[] = [];
   private input: EditBox | null = null;
   private draft = '';
@@ -35,6 +37,7 @@ export class ClubOverlay {
   private status = '';
   private renderKey = '';
   private dataKey = '';
+  private listPending = false;
   constructor(private c: CarromTable) {}
   get modal() { return this.stack.length > 0; }
   get route() { return this.stack[this.stack.length - 1]; }
@@ -43,6 +46,8 @@ export class ClubOverlay {
   private get unread() { return this.incoming.find(m => !this.read.has(m.id)); }
 
   tick(dt: number) {
+    if (this.root) this.root.active = !this.c.v.transitioning;
+    if (this.listPending && !this.c.touchingList) this.draw();
     if (!this.c.community?.enabled) return;
     this.pollIn -= dt;
     if (this.pollIn <= 0 && !this.pendingPoll) this.refresh();
@@ -92,8 +97,11 @@ export class ClubOverlay {
       }
     }
     // Retain native keyboard focus and the in-progress composition during polling.
-    const key = JSON.stringify([data.onlineCount, data.online, data.inbox, data.announcements, data.incoming, data.outgoing, data.friends]);
-    if (this.dataKey !== key && this.route?.kind !== 'compose') this.draw();
+    const key = JSON.stringify([data.me, data.onlineCount, data.online, data.inbox, data.announcements, data.incoming, data.outgoing, data.friends]);
+    if (this.dataKey !== key && this.route?.kind !== 'compose') {
+      if (this.list && this.modal && this.c.touchingList) this.listPending = true;
+      else this.draw();
+    }
     this.dataKey = key;
   }
   private mark(items: any[]) {
@@ -196,15 +204,20 @@ export class ClubOverlay {
   private draw() {
     if (!this.c.isValid || !this.c.v?.layer?.parent) return;
     if (this.input?.isValid && this.route?.kind === 'compose') this.draft = this.input.string;
+    // A home dialog owns the top edge until it closes. Hide the Shell back button there.
+    this.c.syncDisplayState();
     this.input = null;
+    this.list = null;
+    this.listPending = false;
     this.root?.removeFromParent(); this.root?.destroy(); this.targets.length = 0;
     const v = this.c.v, screen = this.c.screen, home = screen === 'home';
     this.root = node(v.layer.parent, '棋社快捷栏');
+    this.root.active = !v.transitioning;
     this.pose();
     if (!this.modal) {
       if (home) {
         if (this.unreadCount) {
-          const sy = v.shortcutY(1);
+          const sy = v.shortcutY(1,this.c.dev.enabled);
           this.box(46,sy,21,18,'#b23920',9);
           this.text(num(this.unreadCount),46,sy,21,18,12,'#fff5dd');
         }
@@ -228,7 +241,7 @@ export class ClubOverlay {
     const header = ['lobby','rooms','contacts'].includes(this.c.screen);
     const w = wide ? 242 : header ? 312 : 348;
     const x = wide || header ? 64 : (v.width-w)/2;
-    const y = wide || header ? 1 : playing ? v.h-70 : this.c.screen === 'home' ? v.h*.22+46 : 64;
+    const y = wide || header ? 1 : playing ? v.h-70 : this.c.screen === 'home' ? v.h*.55 : 64;
     const left = wide ? 12 : 57, replyWidth = playing ? 68 : 44;
     const width = w-left-replyWidth-58;
     this.c.v.sheet(x,y,w,wide ? 54 : 62,this.root!);
@@ -265,10 +278,9 @@ export class ClubOverlay {
   private panel() {
     const route=this.route!,v=this.c.v;
     const compact=route.kind==='peer' || route.kind==='compose' || route.kind==='stickers';
-    const empty = (route.kind === 'mail' && !this.data?.inbox?.length)
-      || (route.kind === 'online' && !this.data?.online?.length);
-    const h=Math.min(empty ? 248 : compact ? 391 : 578,v.h-16);
-    const w=Math.min(360,v.width-20),x=(v.width-w)/2,y=(v.h-h)/2;
+    const roster = route.kind === 'mail' || route.kind === 'online';
+    const h=Math.min(roster ? Math.min(686, v.h * .82) : compact ? 391 : 578,v.h-16);
+    const w=Math.min(roster ? 370 : 360,v.width-20),x=(v.width-w)/2,y=(v.h-h)/2;
     this.box(-10,-10,v.width+20,v.h+20,'#231004be',0);
     this.box(x,y+4,w,h,'#4f260e',17);
     this.box(x,y,w,h,'#f0bd75',16);
@@ -291,37 +303,48 @@ export class ClubOverlay {
     }
     if (route.kind === 'online' || route.kind === 'mail' || route.kind === 'announcements') {
       const mail = route.kind === 'mail', online = route.kind === 'online';
-      const all = online ? this.data?.online || [] : mail ? this.data?.inbox || [] : this.data?.announcements || [];
-      const available = Math.max(1, Math.floor((bottom - top - 6) / 56));
-      const pages = Math.max(1, Math.ceil(all.length / available));
-      route.page = Math.min(route.page, pages - 1);
-      if (!all.length && (online || mail)) this.text(online ? '暂时没有其他在线棋友' : '暂无私信', left, top + 44, width, 68);
-      all.slice(route.page * available, (route.page + 1) * available).forEach((item: any, i: number) => {
-        const mine = item.playerId === this.owner;
-        const title = online ? playerTag(item) : mail ? (mine ? '发给 ' + playerTag(receiver(item)) : playerTag(byMessage(item))) : item.title;
-        const yy = top + i * 56;
-        this.box(left+4,yy+53,width-8,1,'#d4af81',0);
-        if (online || mail) {
-          const peer=online ? item : mine ? receiver(item) : byMessage(item);
-          this.c.v.art(playerHead(peer),left+3,yy+4,43,43,this.root!);
-        } else this.c.v.glyph(this.root!,'bulletin',left+25,yy+27,1.12);
-        if (mail && !mine && !this.read.has(item.id)) {
-          const g=node(this.root!,'未读').addComponent(Graphics);
-          circle(g,left+43,yy+7,5,'#cf3c20');
-        }
+      const me = this.data?.me;
+      const others = this.data?.online ?? [];
+      const all = online ? (me ? [me, ...others.filter((p:Person) => p.id !== me.id)] : others)
+        : mail ? this.data?.inbox ?? [] : this.data?.announcements ?? [];
+      const markAll = mail && this.unreadCount > 0;
+      const listHeight = (markAll ? bottom - 5 : y + h - 20) - top;
+      if (!all.length) {
+        v.emblem(online ? 'friends' : 'messages', x + w/2, top + listHeight/2 - 33, 76, this.root!);
+        this.text(this.c.serviceStatus || (online ? '正在读取在线玩家…' : '暂无消息'),
+          left, top + listHeight/2 + 12, width, 38, 17);
+        return;
+      }
+      this.list = new ClubList(this.root!, {x:left,y:top,w:width,h:listHeight}, all.length,62,this.targets,(group,i) => {
+        const item = all[i];
+        const mine = online ? item.id === me?.id : item.playerId === this.owner;
+        const self = online && mine;
+        const peer = online ? item : mail ? (mine ? receiver(item) : byMessage(item)) : null;
+        const title = peer ? (mail && mine ? '发给 ' : '') + playerTag(peer) : item.title;
+        const g = group.addComponent(Graphics);
+        if (self) {
+          rect(g,0,1,width-6,59,'#dc9836',12);
+          rect(g,2,3,width-10,55,'#ffe199',10);
+        } else rect(g,4,60,width-13,1,'#d4af81');
+        if (peer) v.art(self ? 'head-boy' : playerHead(peer),5,7,46,46,group);
+        else v.glyph(group,'bulletin',25,30,1.12);
+        if (mail && !mine && !this.read.has(item.id)) circle(g,47,9,5,'#cf3c20');
         const name=online ? item.name : mail ? (mine ? '发给 '+item.recipientName : item.name) : item.title;
-        this.text(name,left+52,yy+3,width-121,24,17,'#532b13',true);
+        v.text(name,57,5,width-128,26,17,'#532b13',true,group);
         const sub=online ? '在线　#'+item.publicId : mail ? item.text : new Date(item.startsAt).toLocaleDateString();
-        this.text(sub,left+52,yy+27,width-121,22,13,online ? '#4c792e' : '#79522d',true);
-        this.c.v.primaryPlate(this.root!,left+width-60,yy+13,55,29);
-        this.text(online ? '名片' : '查看',left+width-60,yy+12,55,28,14,'#683512');
-        this.targets.push({ name: title, x: left, y: yy, w: width, h: 50,
-          fn: () => online ? this.openPeer(item) : mail ? this.showMessage(item) : this.push({kind:'bulletin',item,page:0}) });
-      });
-      if (mail && this.unreadCount) this.action('全部标为已读','',left,bottom,115,() => {
+        const preview=v.text(sub,57,31,width-128,23,14,online ? '#426021' : '#79522d',true,group);
+        if (mail) {
+          const chars=Array.from(String(sub).replace(/\s+/g,' '));
+          preview.string=chars.length>14 ? chars.slice(0,13).join('')+'…' : chars.join('');
+        }
+        v.plate(self ? 'green' : 'gold',width-66,14,55,33,group);
+        v.text(self ? '我' : online ? '名片' : '查看',width-66,14,55,31,15,self ? '#fffae6' : '#683512',false,group);
+        if (!self) return { name: title,
+          fn: () => online ? this.openPeer(item) : mail ? this.showMessage(item) : this.push({kind:'bulletin',item,page:0}) };
+      }, offset => { route.offset = offset; }, route.offset);
+      if (markAll) this.action('全部标为已读','',left,bottom,115,() => {
         this.mark(this.incoming); this.bubbleUntil = 0; this.draw();
       }, '全部已读');
-      this.pager(route, pages, left + width - 98, bottom);
       return;
     }
     const person = route.person!;

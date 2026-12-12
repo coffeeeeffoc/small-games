@@ -102,6 +102,19 @@ it('首关从固定初态重演，清台以前和以后均不能补报成绩', a
         id: people[0],
         value: 1,
       });
+      // More than a full page of faster players. The viewer still has a real rank.
+      const faster = await db.db.execute(sql`with seeded as (
+        insert into runtime.competition_players(id,created_at)
+        select gen_random_uuid(),0 from generate_series(1,205) returning id)
+        insert into runtime.carrom_lesson_bests(player_id,level_id,level_number,best_score,best_ms)
+        select id,'first-touch',1,200,1000 from seeded returning player_id`);
+      people.push(...faster.map((row) => String(row.player_id)));
+      const timed = await board('level-time&levelId=first-touch');
+      expect(timed.entries).toHaveLength(200);
+      expect(timed.entries[199].rank).toBe(200);
+      expect(timed.me.rank).toBeGreaterThan(205);
+      expect(timed.entries.some((p: { id: string }) => p.id === timed.me.id)).toBe(false);
+      expect((await board('level-score&levelId=first-touch')).me.rank).toBe(result.me.rank);
     } finally {
       await app.close();
       for (const id of people) {

@@ -5,6 +5,7 @@ import {
   input,
   Input,
   EventTouch,
+  EventMouse,
   view,
   game as engine,
   Game,
@@ -244,6 +245,7 @@ export class CarromTable extends Component {
           },
         },
       ]);
+    input.on(Input.EventType.MOUSE_WHEEL, this.scroll, this);
     input.on(Input.EventType.TOUCH_START, this.down, this);
     input.on(Input.EventType.TOUCH_MOVE, this.move, this);
     input.on(Input.EventType.TOUCH_END, this.up, this);
@@ -283,6 +285,7 @@ export class CarromTable extends Component {
     else void this.joinRoom(code);
   }
   onDestroy() {
+    input.off(Input.EventType.MOUSE_WHEEL, this.scroll, this);
     input.off(Input.EventType.TOUCH_START, this.down, this);
     input.off(Input.EventType.TOUCH_MOVE, this.move, this);
     input.off(Input.EventType.TOUCH_END, this.up, this);
@@ -301,6 +304,7 @@ export class CarromTable extends Component {
     this.cancel();
   };
   private hide() {
+    this.v?.finishTransition();
     this.cancel();
     this.asleep = true;
     this.fraction = 0;
@@ -316,6 +320,7 @@ export class CarromTable extends Component {
     const s = view.getVisibleSize(),
       key = s.width + '/' + s.height;
     if (this.viewKey === key && !force) return;
+    if (!force) this.v.finishTransition();
     this.viewKey = key;
     let w = s.width,
       h = s.height,
@@ -360,7 +365,8 @@ export class CarromTable extends Component {
   }
   private enter(s: string, saved?: PageState) {
     if (s !== this.screen) {
-      this.v.prepareTransition(this.save.data.reduced);
+      this.v.prepareTransition(this.save.data.reduced, !!saved || s === 'home',
+        this.screen === 'play' || s === 'play');
       this.screenEpoch++;
       host.SmallGamesRewardAds?.cancel?.();
     }
@@ -392,12 +398,14 @@ export class CarromTable extends Component {
       }).catch(() => {});
     if (communityScreens.has(s) || (s === 'home' && !this.lobbyData)) void this.reloadLobby();
     if (s === 'ranks') void this.social.loadBoard();
+  }
+  syncDisplayState() {
     if (host.parent && host.parent !== host)
       host.parent.postMessage(
         {
           type: 'small-games:display-state',
           gameId: 'carrom-club',
-          screen: s === 'home' ? 'home' : 'playing',
+          screen: this.screen === 'home' && !this.overlay.modal ? 'home' : 'playing',
         },
         '*',
       );
@@ -433,7 +441,8 @@ export class CarromTable extends Component {
         data.announcements = (data.announcements ?? []).filter((item: any) =>
           typeof item?.title === 'string' && item.title.trim() &&
           typeof item.body === 'string' && item.body.trim());
-        const titleChanged = data.announcements[0]?.title !== this.lobbyData?.announcements?.[0]?.title;
+        const titleChanged = data.onlineCount !== this.lobbyData?.onlineCount ||
+          data.announcements[0]?.title !== this.lobbyData?.announcements?.[0]?.title;
         const contactsChanged = this.screen === 'contacts' &&
           ['incoming','outgoing','friends'].some(key =>
             JSON.stringify(data[key]) !== JSON.stringify(this.lobbyData?.[key]));
@@ -457,12 +466,13 @@ export class CarromTable extends Component {
   render() {
     if (!this.uiReady) return;
     // Keep the original press target alive when a response arrives between touch down and up.
-    if (this.hold?.target && ['ranks','home','contacts','club'].includes(this.screen)) {
+    if ((this.hold?.target || this.touchingList) && ['ranks','home','contacts','club'].includes(this.screen)) {
       this.menuRefreshPending = true;
       return;
     }
     this.menuRefreshPending = false;
     this.reactionNode = null;
+    this.social.list = null;
     this.v.clear(this.screen, equippedGoods(this.clubWallet, this.walletNow));
     this.statusLabel = null;
     this.boardScore = null;
@@ -1100,12 +1110,26 @@ export class CarromTable extends Component {
     this.controls[key] = value;
     this.v.setRange(key, r.min, r.max, value);
   }
+  get touchingList() { return !!this.hold?.list; }
+  private get list() {
+    return this.overlay.modal ? this.overlay.list : this.social.list;
+  }
+  private scroll(e: EventMouse) {
+    if (this.hold || this.asleep || !this.uiReady || this.v.transitioning || !this.list) return;
+    const pt = this.v.point(e.getUILocation());
+    if (this.list.contains(pt.x, pt.y)) this.list.move(-e.getScrollY() * .6);
+  }
   private down(e: EventTouch) {
     if (this.hold || this.asleep || !this.uiReady || this.leavingTable || this.v.transitioning)
       return;
     const pt = this.v.point(e.getUILocation()),
       target = this.hit(pt.x, pt.y),
       id = e.getID();
+    if (this.list?.contains(pt.x, pt.y) && (this.overlay.modal || !this.overlay.hit(pt.x, pt.y))) {
+      this.list.stop();
+      this.hold = { id, target, list: this.list, x: pt.x, y: pt.y, time: Date.now() };
+      return;
+    }
     if (target?.range) {
       this.hold = { id, range: target, initial: this.controls[target.range] };
       this.adjustRange(target, pt.x);
@@ -1147,6 +1171,19 @@ export class CarromTable extends Component {
   private move(e: EventTouch) {
     if (!this.hold || e.getID() !== this.hold.id) return;
     const pt = this.v.point(e.getUILocation());
+    const held = this.hold;
+    if (held.list) {
+      if (held.list !== this.list) return;
+      const delta = held.y - pt.y;
+      if (!held.drag && Math.hypot(delta, held.x - pt.x) < 6) return;
+      held.drag = true;
+      held.target = null;
+      const now = Date.now();
+      held.list.move(delta, now - held.time);
+      held.y = pt.y;
+      held.time = now;
+      return;
+    }
     if (this.hold.range) this.adjustRange(this.hold.range, pt.x);
     if (this.hold.slide) this.position(pt.x);
     if (this.hold.gesture) {
@@ -1167,6 +1204,11 @@ export class CarromTable extends Component {
       pt = this.v.point(e.getUILocation());
     this.hold = null;
     this.v.press();
+    if (held.list) {
+      if (held.list !== this.list) return;
+      if (this.save.data.reduced || Date.now() - held.time > 90) held.list.stop();
+      if (held.drag || Math.hypot(held.y - pt.y, held.x - pt.x) >= 6) return;
+    }
     if (held.range) {
       this.adjustRange(held.range, pt.x);
       const key = held.range.range,
@@ -1215,6 +1257,7 @@ export class CarromTable extends Component {
       this.controls[key] = this.hold.initial;
       this.v.setRange(key, r.min, r.max, this.hold.initial);
     }
+    this.hold?.list?.stop();
     this.v?.press();
     this.hold = null;
     if (this.uiReady && this.screen === 'play') {
@@ -1225,7 +1268,9 @@ export class CarromTable extends Component {
   update(dt: number) {
     if (!this.uiReady || this.asleep || this.leavingTable) return;
     this.fit();
+    this.v.advanceTransition(dt);
     if (this.menuRefreshPending && !this.hold) this.render();
+    if (!this.hold && !this.v.transitioning) this.list?.tick(dt);
     this.overlay.tick(dt);
     this.tickCommunity(dt);
     if (this.screen !== 'play') return;

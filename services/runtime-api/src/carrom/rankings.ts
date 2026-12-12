@@ -131,15 +131,15 @@ export function createRankings(db: Database, now: () => number, control?: Compet
       const direction = input.board === 'level-time' ? sql`asc` : sql`desc`;
       return db.transaction(async (tx) => {
         await access(tx, auth, true);
-        // The viewer is returned even when outside the first 100. Names resolve at read time.
+        // Rank the full field before limiting the list, including for a viewer below 200.
         const rows = await tx.execute(sql`with scores as (${sources[input.board]}),
-          named as (select p.id,p.display_name,p.carrom_public_id,s.value
-            from scores s join runtime.competition_players p on p.id=s.player_id),
-          top as (select * from named order by value ${direction}, carrom_public_id limit 100),
-          visible as (select * from top union select * from named where id=${owner})
-          select v.*,t.played,t.wins from visible v left join runtime.carrom_duel_totals t on t.player_id=v.id
-          order by v.value ${direction},v.carrom_public_id`);
+          ranked as (select p.id,p.display_name,p.carrom_public_id,s.value,
+            row_number() over (order by s.value ${direction},p.carrom_public_id) as rank
+            from scores s join runtime.competition_players p on p.id=s.player_id)
+          select v.*,t.played,t.wins from ranked v left join runtime.carrom_duel_totals t on t.player_id=v.id
+          where v.rank<=200 or v.id=${owner} order by v.rank`);
         const entries = rows.map((r) => ({
+          rank: Number(r.rank),
           id: String(r.id),
           publicId: String(r.carrom_public_id),
           name: publicProfile(r).nickname,
@@ -151,7 +151,7 @@ export function createRankings(db: Database, now: () => number, control?: Compet
           board: input.board,
           levelId: level,
           me: entries.find((r) => r.id === owner) ?? null,
-          entries: entries.slice(0, 100),
+          entries: entries.slice(0, 200),
         };
       });
     },

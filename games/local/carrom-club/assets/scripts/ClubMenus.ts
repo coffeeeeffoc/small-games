@@ -61,16 +61,16 @@ export function drawMenu(c: CarromTable) {
       );
       const announcement = c.lobbyData?.announcements?.[0]?.title;
       if (announcement) v.bulletin('棋社公告', announcement, h*.092, () => c.overlay.open('announcements'));
-      const side = (name: string, icon: string, right: boolean, i: number, fn: () => void, caption=name) =>
-        v.shortcut(name, icon, right ? 326 : 8, v.shortcutY(i), fn, caption);
-      side('转盘','wheel-icon',false,0,go('wheel'),'幸运转盘');
-      side('信箱','messages',false,1,() => c.overlay.open('mail'),'我的信箱');
-      side('棋友','friends',false,2,go('contacts'),'好友');
+      const side = (name: string, icon: string, right: boolean, i: number, fn: () => void, count?: number) =>
+        v.shortcut(name, icon, right ? 326 : 8, v.shortcutY(i,c.dev.enabled), fn, count);
+      side('转盘','wheel-icon',false,0,go('wheel'));
+      side('消息','messages',false,1,() => c.overlay.open('mail'));
+      side('棋友','friends',false,2,go('contacts'));
       side('任务','missions',false,3,go('tasks'));
       side('商城','present',true,0,go('shop'));
-      side('背包','wardrobe',true,1,go('bag'),'装扮');
-      side('在线玩家','friends',true,2,() => c.overlay.open('online'));
-      side('选择玩法','play-modes',true,3,go('modes'),'更多玩法');
+      side('背包','wardrobe',true,1,go('bag'));
+      side('在线玩家','head-girl',true,2,() => c.overlay.open('online'),c.lobbyData?.onlineCount);
+      side('选择玩法','play-modes',true,3,go('modes'));
       v.targets.push({name:'我的会所',x:8,y:3,w:134,h:46,fn:go('club')});
       const roomResume = c.community.enabled && (room || c.community.rooms.recoverable);
       const play = roomResume ? '回到好友桌' : resume ? '继续棋局' : '开始对局';
@@ -300,6 +300,11 @@ export function drawMenu(c: CarromTable) {
       break;
     case 'pause': {
       v.header('全局设置', '', back);
+      v.emblem('gear',119,30,36);
+      const top = h * .119;
+      v.plate('mahogany',12,top-9,366,190);
+      const space = Math.min(102, (h - top - 380) / 3);
+      const actions = top + 199;
       const switches = [
         ['声音', 'sound', d.legacy.sound, () => c.setting('sound')],
         ['减弱动态', 'motion', d.reduced, () => c.setting('reduced')],
@@ -318,16 +323,17 @@ export function drawMenu(c: CarromTable) {
               : '球路提示 · 暂不可用'
             : title,
           icon,
-          124 + i * 57,
+          top + i * 61,
           on,
           fn,
           title + '  ·  ' + (on ? '开启' : '关闭'),
         ),
       );
-      row('击球手感', 302, go('tuning'));
-      row('引导线长度', 359, () => c.showLengths());
-      row('操作与规则', 416, go('help'));
-      if (c.dev.enabled) row('开发调试', 473, go('dev'));
+      v.modeBanner(7,'击球手感','力度 '+c.controls.power+'%   旋转 '+c.controls.rotation+'%',actions,space-5,go('tuning'));
+      v.modeBanner(4,'引导线长度','母球 '+c.controls.cue+'%   子球 '+c.controls.object+'%',actions+space,space-5,() => c.showLengths());
+      v.modeBanner(0,'操作与规则','摆位、出杆与各桌玩法',actions+space*2,space-5,go('help'));
+      if (c.dev.enabled) v.button('开发调试',117,actions+space*3+5,156,46,go('dev'),false,'','settings');
+      v.homeAction(c.settingsFrom === 'play' ? '继续棋局' : '回到会所',80,h-114,230,63,back);
       break;
     }
     case 'tuning':
@@ -485,6 +491,6 @@ export function drawMenu(c: CarromTable) {
     default:
       c.social.draw();
   }
-  if (c.screen !== 'home' && c.screen !== 'result' && c.notice)
+  if (c.screen !== 'home' && c.screen !== 'result' && c.screen !== 'ranks' && c.notice)
     v.text(c.notice, 18, h - 45, 354, 32, 14, gold);
 }
