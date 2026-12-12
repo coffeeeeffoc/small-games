@@ -188,6 +188,33 @@ try {
   await b.close('contacts');
   await wait(async () => (await b.labels()).includes('棋友 1　申请 0')).toBe(true);
   await b.back('home');
+  const cleanTable = async p => {
+    await p.screens('play');
+    await wait(async () => (await p.names()).includes('底 线 摆 位')).toBe(true);
+    assert.ok(!(await p.names()).some(n => ['在线玩家','我的信箱','信箱','棋友','棋社公告'].includes(n)));
+  };
+  await b.tap('开始对局'); await b.tap('经典对战');
+  await cleanTable(b);
+  await png(b.page, '11-单打棋桌');
+  const shots = (await b.ui.state()).shots;
+  await a.tap('在线玩家'); await a.tap(bTag); await a.tap('写私信');
+  await a.write('棋桌上的私信'); await a.panel('peer'); await a.close('home');
+  await hasMessage(b, m => m.text === '棋桌上的私信' && m.playerId === alice.id && m.recipientId === bob.id);
+  await png(b.page,'12-单打收到私信');
+  await b.tap('快捷回复'); await b.write('收到，继续打。'); await b.panel('message');
+  await png(b.page, '05-棋桌上回复私信');
+  assert.ok(!(await b.names()).some(n => ['返回','查看名片','加入这张棋桌'].includes(n)));
+  await b.tap('继续棋局'); await b.panel(null);
+  await cleanTable(b);
+  assert.equal((await b.ui.state()).shots, shots);
+  await hasMessage(a, m => m.text === '收到，继续打。' && m.playerId === bob.id && m.recipientId === alice.id);
+  // The new message banner must leave both lobby tabs accessible before dismissal.
+  await a.tap('对局大厅'); await a.screens('rooms');
+  await a.tap('消息大厅'); await a.screens('lobby');
+  await a.tap('稍后查看'); await a.back('home');
+  await b.tap('返回主页'); await b.screens('home');
+  const sent = (await b.read()).privateMessages.find(m => m.text === '棋桌上的私信');
+  await new Promise(resolve => setTimeout(resolve,Math.max(0,sent.createdAt+3200-Date.now())));
   await a.tap('在线玩家'); await a.tap(bTag); await a.tap('邀请对战');
   await wait(async () => (await a.read()).socialStatus).toBe('约桌邀请已发送');
   const code = (await a.read()).room;
@@ -222,21 +249,12 @@ try {
   await wait(async () => (await b.read()).roomMode).toBe('count');
   await png(a.page, '06-双人房间');
   await Promise.all([a.tap('准备好了'), b.tap('准备好了')]); await a.tap('房主开局');
-  await Promise.all([a.screens('play'), b.screens('play')]);
+  await Promise.all([cleanTable(a), cleanTable(b)]);
   await a.tap('对局表情'); await png(a.page,'09-本桌表情'); await a.tap('接招 · 看我的');
   await wait(async () => (await b.read()).live).toContain('接招');
   await png(b.page, '04-对局收到限时表情');
   await b.tap('对局表情'); await b.tap('挥手 · 你好');
   await wait(async () => (await a.read()).live).toContain('挥手');
-  const shots = (await b.ui.state()).shots;
-  await a.tap('在线玩家'); await a.tap(bTag); await a.tap('写私信');
-  await a.write('棋桌上的私信'); await a.panel('peer'); await a.close('play');
-  await hasMessage(b, m => m.text === '棋桌上的私信' && m.playerId === alice.id && m.recipientId === bob.id);
-  await b.tap('快捷回复'); await b.write('收到，继续打。'); await b.panel('message');
-  await png(b.page, '05-棋桌上回复私信');
-  await b.close('play');
-  assert.equal((await b.ui.state()).shots, shots);
-  await hasMessage(a, m => m.text === '收到，继续打。' && m.playerId === bob.id && m.recipientId === alice.id);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({accounts:[aTag,bTag], room:code, balance:5, expiry, evidence, errors}, null, 2));
 } catch (error) {

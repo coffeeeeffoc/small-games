@@ -7,7 +7,7 @@ import { playerHead, playerTag } from './ClubSocial';
 type Person = { id: string; publicId: string; name: string };
 type Route = {
   kind: 'online' | 'mail' | 'announcements' | 'peer' | 'message' | 'bulletin' | 'compose' | 'stickers';
-  page: number; person?: Person; item?: any;
+  page: number; person?: Person; item?: any; replyOnly?: boolean;
 };
 const titles = {
   online: '在线玩家', mail: '我的信箱', announcements: '棋社公告',
@@ -202,21 +202,12 @@ export class ClubOverlay {
     this.root = node(v.layer.parent, '棋社快捷栏');
     this.pose();
     if (!this.modal) {
-      const y = home ? v.h*.22 : screen === 'play' ? (v.wide ? 5 : v.h-65) : 18;
-      const x = v.wide ? 68 : 16;
-      const count = this.data && !this.c.serviceStatus ? num(this.data.onlineCount ?? (this.data.online?.length ?? 0) + 1) : '—';
       if (home) {
         if (this.unreadCount) {
           const sy = v.shortcutY(1);
           this.box(46,sy,21,18,'#b23920',9);
           this.text(num(this.unreadCount),46,sy,21,18,12,'#fff5dd');
         }
-      } else if (screen === 'play') {
-        this.action('在线玩家', 'online', x, y, 62, () => this.open('online'), count);
-        this.action('我的信箱', 'mail', x + 62, y, 45, () => this.open('mail'), '', false,
-          this.unreadCount ? num(this.unreadCount) : undefined);
-        if (this.data?.announcements?.length)
-          this.action('棋社公告', 'bulletin', x + 107, y, 45, () => this.open('announcements'));
       }
       if (home && this.c.serviceStatus) {
         const status = this.c.serviceStatus;
@@ -225,32 +216,47 @@ export class ClubOverlay {
         this.text(status,100,retryY+3,138,35,15,cream);
         this.action('重试棋社服务','refresh',244,retryY,44, this.c.community.enabled ? () => this.c.retryService() : null);
       }
-      if (this.bubbleUntil && this.unread) this.notification(screen==='play' && !v.wide ? y-75 : y+46);
+      if (this.bubbleUntil && this.unread) this.notification();
       return;
     }
     this.panel();
   }
-  private notification(y: number) {
-    const m = this.unread, w = Math.min(348, this.c.v.width - 22), x = (this.c.v.width - w) / 2;
-    this.c.v.sheet(x,y,w,62,this.root!);
-    this.c.v.art(playerHead(byMessage(m)),x+8,y+9,43,43,this.root!);
-    this.text(m.name+(this.unreadCount>1 ? '　·　'+this.unreadCount+' 条未读' : ''),x+57,y+5,w-165,25,16,cocoa,true);
-    this.text(String(m.text).slice(0,32),x+57,y+30,w-165,24,14,'#845635',true);
-    this.action('快捷回复', 'chat', x + w - 93, y + 6, 44, () => {
-      this.open('mail'); this.showMessage(m); this.compose(byMessage(m));
-    });
-    this.action('稍后查看', 'close', x + w - 47, y + 6, 44, () => { this.bubbleUntil = 0; this.draw(); });
-    this.targets.push({name:'查看新私信', x, y, w:w - 95, h:62, fn: () => { this.open('mail'); this.showMessage(m); }});
+  private notification() {
+    const m = this.unread, v = this.c.v, playing = this.c.screen === 'play';
+    // Leave the board, return button, slider and cancellation area clear while aiming.
+    const wide = playing && v.wide;
+    const header = ['lobby','rooms','contacts'].includes(this.c.screen);
+    const w = wide ? 242 : header ? 312 : 348;
+    const x = wide || header ? 64 : (v.width-w)/2;
+    const y = wide || header ? 1 : playing ? v.h-70 : this.c.screen === 'home' ? v.h*.22+46 : 64;
+    const left = wide ? 12 : 57, replyWidth = playing ? 68 : 44;
+    const width = w-left-replyWidth-58;
+    this.c.v.sheet(x,y,w,wide ? 54 : 62,this.root!);
+    if (!wide) v.art(playerHead(byMessage(m)),x+8,y+9,43,43,this.root!);
+    this.text(m.name+(this.unreadCount>1 ? '　·　'+this.unreadCount+' 条未读' : ''),x+left,y+4,width,23,16,cocoa,true);
+    const preview = Array.from(String(m.text).replace(/\s+/g,' '));
+    const limit = Math.floor(width/14);
+    this.text(preview.length > limit ? preview.slice(0,limit-1).join('')+'…' : preview.join(''),x+left,y+27,width,22,14,'#845635',true);
+    const read = () => {
+      if (!playing) this.open('mail');
+      this.showMessage(m,playing);
+    };
+    const buttonY = y+(wide ? 5 : 9);
+    this.action('快捷回复', playing ? '' : 'chat', x+w-49-replyWidth, buttonY, replyWidth, () => {
+      read(); this.compose(byMessage(m));
+    },playing ? '回复' : '');
+    this.action('稍后查看', 'close', x+w-47, buttonY, 44, () => { this.bubbleUntil = 0; this.draw(); });
+    this.targets.push({ name:'查看新私信', x, y, w:w-replyWidth-50, h:wide ? 54 : 62, fn:read });
   }
   private get threadSize() {
     return Math.max(1,Math.min(3,Math.floor((Math.min(578,this.c.v.h-16)-224)/73)));
   }
-  private showMessage(m: any) {
+  private showMessage(m: any, replyOnly = false) {
     this.mark([m]); this.bubbleUntil = 0;
     const peerId=m.playerId === this.owner ? m.recipientId : m.playerId;
     const thread=(this.data?.inbox || []).filter((it:any) => it.playerId === peerId || it.recipientId === peerId)
       .sort((a:any,b:any) => b.createdAt-a.createdAt);
-    this.push({ kind: 'message', item: m, page: Math.max(0, Math.floor(thread.findIndex((it:any) => it.id===m.id)/this.threadSize)),
+    this.push({ kind: 'message', item: m, replyOnly, page: Math.max(0, Math.floor(thread.findIndex((it:any) => it.id===m.id)/this.threadSize)),
       person: m.playerId === this.owner ? receiver(m) : byMessage(m) });
   }
   private compose(person: Person) {
@@ -365,6 +371,11 @@ export class ClubOverlay {
       }
       this.pager(route,pages,left+width-98,bottom-45);
       this.action('回复私信','chat',left,bottom,101,() => this.compose(person),'回复');
+      if (route.replyOnly) {
+        this.action('回复表情','sticker',left+108,bottom,101,() => this.push({kind:'stickers',person,page:0}),'表情');
+        if (this.c.screen === 'play') this.action('继续棋局','',left+216,bottom,103,() => this.close(),'继续棋局');
+        return;
+      }
       this.action('查看名片','online',left + 108,bottom,101,() => this.openPeer(person),'名片');
       if (m.roomCode) this.action('加入这张棋桌','invite',left + 216,bottom,103,() => { this.close(); void this.c.joinRoom(m.roomCode); },'入桌');
       return;

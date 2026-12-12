@@ -149,10 +149,10 @@ export type Target = {
   range?: string;
 };
 const faces: Record<string, string[]> = {
-  black: ['#151e20', '#384246', '#86918b'],
-  white: ['#936e40', '#f1dcb2', '#fff4d7'],
-  queen: ['#771e1d', '#c94439', '#ffa799'],
-  striker: ['#b48946', '#f4df9f', '#fff7da'],
+  black: ['#0d090b', '#27222a', '#837972'],
+  white: ['#714321', '#fff2ce', '#fffdf3'],
+  queen: ['#69091b', '#db1733', '#ff9683'],
+  striker: ['#082b4c', '#1076ac', '#e3fcff'],
   cyan: ['#16536b', '#39a4b6', '#b0ffff'],
   orange: ['#94551b', '#f3a452', '#fff0a6'],
   purple: ['#58315c', '#b377c4', '#ffd8ff'],
@@ -161,19 +161,27 @@ const faces: Record<string, string[]> = {
 
 function drawDisk(g: Graphics, x: number, y: number, r: number, kind: string, skin: string, marked=false) {
   const [rim, face, edge] = faces[kind] || faces.white;
+  // Keep the outer rim on the simulation radius, including scaled and local-rule tables.
+  const hit = kind === 'striker';
   circle(g, x+1, y+2, r, '#381a0a88');
   circle(g, x, y, r, rim);
-  circle(g, x, y-1, r-1.6, face);
-  ring(g, x, y-1, r-2, 1.2, edge);
-  coinInlay(g, skin, x, y - 1, r, edge);
-  if (kind !== 'striker' && kind !== 'queen' && !marked)
-    ring(g,x,y-1,r*.48,1.3,rim+'a0');
-  if (kind === 'striker') {
-    line(g, x - 5, y, x, y - 5, 3, '#80552a');
-    line(g, x, y - 5, x + 5, y, 3, '#80552a');
-    line(g, x + 5, y, x, y + 5, 3, '#80552a');
-    line(g, x, y + 5, x - 5, y, 3, '#80552a');
+  circle(g, x, y-1, r-2.3, face);
+  ring(g, x, y-1, r-3.1, hit ? 2.3 : 1.5, edge);
+  if (hit) {
+    // A light compass in a blue resin face reads differently from any of the wooden disks.
+    g.fillColor = color('#ffffff');
+    for (let i=0; i<8; i++) {
+      const a = i*Math.PI/4, reach = r*(i%2 ? .26 : .63);
+      const px = x+reach*Math.cos(a), py = 1-y+reach*Math.sin(a);
+      if (i===0) g.moveTo(px,py);
+      else g.lineTo(px,py);
+    }
+    g.close(); g.fill();
+    circle(g,x,y-1,r*.14,'#073961');
+  } else if (kind !== 'queen' && !marked) {
+    ring(g,x,y-1,r*.5,2,kind==='black' ? '#665b51' : rim+'ae');
   }
+  if (skin) coinInlay(g,skin,x,y-1,r,edge);
   if (kind === 'queen') {
     line(g, x - 7, y - 3, x - 4, y + 4, 3, '#ffe6ac');
     line(g, x - 4, y + 4, x, y - 3, 3, '#ffe6ac');
@@ -206,8 +214,54 @@ export type TableEffect = {
   strength: number;
 };
 
+const powerColors = ['#55efd0', '#ffda58', '#ff7849'];
+const powerBand = (power: number) => power < .5 ? 0 : power < .8 ? 1 : 2;
+
+// In the striker's frame +X points back along the pull. The bar fits between the
+// baseline and the cushion even at full power. Its tip points towards the shot.
+function makePowerGuide(parent: Node) {
+  const root = node(parent, '回拉方向');
+  const body = node(root,'蓄力槽').addComponent(Graphics);
+  const length = 98;
+  rect(body,-5,-14,length+10,28,'#2f1a12',8);
+  rect(body,-2,-11,length+4,22,'#ffe3a4',6);
+  rect(body,0,-9,length,18,'#553022',4);
+  const bands = powerColors.map(tint => {
+    const fill = node(root,'实际力度').addComponent(Graphics);
+    rect(fill,0,-9,length,18,tint,3);
+    rect(fill,1,-8,length-2,4,'#ffffff70',2);
+    const arrow = node(root,'出杆方向').addComponent(Graphics);
+    for (const sign of [-1,1]) {
+      line(arrow,0,sign*16,-17,0,13,'#2c1916');
+      line(arrow,0,sign*16,-17,0,7,tint);
+    }
+    return { fill:fill.node, arrow:arrow.node };
+  });
+  const ticks = node(root,'五格刻度').addComponent(Graphics);
+  for (let i=1;i<5;i++) rect(ticks,i*length/5-1.5,-9,3,18,'#382015');
+  const cap = node(root,'力度指针').addComponent(Graphics);
+  rect(cap,-3,-11,6,22,'#ffffff',2);
+  root.active = false;
+  return {root, bands, cap:cap.node, length};
+}
+function placePowerGuide(ray: ReturnType<typeof makePowerGuide>, from: {x:number;y:number},
+  dx:number, dy:number, radius:number, power:number, clear:number) {
+  const start = radius+10;
+  ray.root.active = true;
+  ray.root.setPosition(from.x-dx*start,-from.y+dy*start);
+  ray.root.angle = -Math.atan2(-dy,-dx)*180/Math.PI;
+  const selected = powerBand(power);
+  ray.bands.forEach(({fill,arrow},i) => {
+    fill.active = i===selected;
+    arrow.active = fill.active && clear >= radius+36;
+    if (fill.active) fill.setScale(power,1,1);
+    if (arrow.active) arrow.setPosition(-start-radius-10,0);
+  });
+  ray.cap.setPosition(ray.length*power,0);
+}
+
 // Keep the cue dashes at a constant screen proportion as the target moves.
-function makeGuide(parent: Node, name: string, tint: string, kind: 'cue' | 'arrow' | 'pull') {
+function makeGuide(parent: Node, name: string, tint: string, kind: 'cue' | 'arrow') {
   const root = node(parent, name);
   const body = node(root, '线').addComponent(Graphics);
   const tip = node(root, '端点').addComponent(Graphics);
@@ -238,7 +292,7 @@ function placeGuide(ray: GuideStroke, from: { x: number; y: number }, dx: number
         line(ray.body, x, 0, to, 0, 3.2, ray.tint);
       }
     } else {
-      line(ray.body, 0, 0, length, 0, 6, ray.kind === 'arrow' ? '#28534c' : '#79532d');
+      line(ray.body, 0, 0, length, 0, 6, '#28534c');
       line(ray.body, 0, 0, length, 0, 3, ray.tint);
     }
   }
@@ -259,7 +313,7 @@ export class TableView {
   private surface: Graphics | null = null;
   private inkLayer: Graphics | null = null;
   private aimLayer: Graphics | null = null;
-  private rays: { cue: GuideStroke; object: GuideStroke; pull: GuideStroke; contact: Node } | null =
+  private rays: { cue: GuideStroke; object: GuideStroke; pull: ReturnType<typeof makePowerGuide>; contact: Node } | null =
     null;
   private knob: Node | null = null;
   private cancelNode: Node | null = null;
@@ -664,7 +718,7 @@ export class TableView {
     const percent = this.text('', w - 68, 0, 62, h, 19, '#fff4d5', false, charge);
     const bar = node(charge, '蓄力刻度', 58, h / 2 - 8);
     rect(bar.addComponent(Graphics), 0, 0, width, 16, '#916144', 5);
-    const fills = ['#65e4c6', '#ffda76', '#ff9b49'].map((tint) => {
+    const fills = powerColors.map((tint) => {
       const fill = node(bar, '力度').addComponent(Graphics);
       rect(fill, 0, 0, width, 16, tint, 5);
       line(fill, width - 1, 2, width - 1, 14, 2, '#fff6dd');
@@ -722,7 +776,7 @@ export class TableView {
     if (hud.percent.string !== value) hud.percent.string = value;
     if (hud.value === power) return;
     hud.value = power;
-    const selected = power < 0.5 ? 0 : power < 0.8 ? 1 : 2;
+    const selected = powerBand(power);
     hud.fills.forEach((fill, i) => {
       fill.active = power > 0 && i === selected;
       if (fill.active) fill.setScale(power, 1, 1);
@@ -1121,7 +1175,7 @@ export class TableView {
     this.rays = {
       cue: makeGuide(overlay, '母球路线', '#fff1c9', 'cue'),
       object: makeGuide(overlay, '子球路线', '#a4f1e0', 'arrow'),
-      pull: makeGuide(overlay, '回拉方向', '#ffd18d', 'pull'),
+      pull: makePowerGuide(overlay),
       contact: contact.node,
     };
   }
@@ -1316,8 +1370,9 @@ export class TableView {
     const forward = worldToSeat({ x: game.striker.x + aim.dx, y: game.striker.y + aim.dy }, seat);
     const dx = length > 0 ? (tip.x - striker.x) / length : forward.x - striker.x;
     const dy = length > 0 ? (tip.y - striker.y) / length : forward.y - striker.y;
-    placeGuide(rays.cue, striker, dx, dy, game.striker.r, length - (cue.contact ? game.striker.r : 0));
-    placeGuide(rays.pull, striker, -dx, -dy, game.striker.r + 4, Math.min(aim.pull, 112));
+    const clear = length - (cue.contact ? game.striker.r : 0);
+    placeGuide(rays.cue, striker, dx, dy, game.striker.r, clear);
+    placePowerGuide(rays.pull, striker, dx, dy, game.striker.r, aim.power, clear);
     rays.contact.active = !!cue.contact;
     if (cue.contact) {
       rays.contact.setPosition(tip.x, -tip.y);

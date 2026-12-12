@@ -145,22 +145,33 @@ async function checkReleaseDirection(page, ui) {
     await nextFrame();
     await nextFrame();
     const guide = table.v.rays.cue.root.angle, pull = table.v.rays.pull.root.angle;
-    const powers = [];
+    const powers = [], meters = [];
     for (const fraction of [0.207, 0.3, 0.373]) {
       send('touchmove', 0, fraction * boardPixels);
       await nextFrame();
       powers.push(table.hold.gesture.shot.power);
+      const { root, cap, bands, length } = table.v.rays.pull;
+      const lit = bands.filter(b => b.fill.activeInHierarchy);
+      meters.push([root.activeInHierarchy,lit.length,lit[0]?.fill.scale.x,cap.position.x/length,bands.indexOf(lit[0])]);
     }
     send('touchend', 32, 48);
     await nextFrame();
     const { vx, vy } = table.game.striker;
-    return { guide, pull, powers, shots: table.game.shots, vx, vy };
+    return { guide, pull, powers, meters, visible:table.v.rays.pull.root.activeInHierarchy, shots: table.game.shots, vx, vy };
   }, { center, boardPixels });
   expect(result.guide).toBeCloseTo(90, 1);
   expect(result.pull).toBeCloseTo(-90, 1);
   assert.ok(result.powers[0] > 0.4 && result.powers[0] < 0.5);
   assert.ok(result.powers[1] > 0.7 && result.powers[1] < 0.8);
   assert.equal(result.powers[2], 1);
+  result.meters.forEach(([visible,count,fill,cap,band],i) => {
+    assert.equal(visible,true);
+    assert.equal(count,1);
+    assert.equal(band,i);
+    expect(fill).toBeCloseTo(result.powers[i],4);
+    expect(cap).toBeCloseTo(result.powers[i],4);
+  });
+  assert.equal(result.visible,false);
   assert.equal(result.shots, 1);
   assert.ok(result.vx < 0 && result.vy < 0);
   expect(result.vx / result.vy).toBeCloseTo(32 / 48, 2);
@@ -206,14 +217,22 @@ try {
     const entry = process.env.CARROM_TEST_URL || 'http://127.0.0.1:49373';
     await page.goto(entry);
     const ui = carromInput(page, mobile);
+    const checkCleanTable = async () => {
+      const state = await ui.state();
+      assert.equal(state.screen,'play');
+      assert.ok(!state.targets.some(t => ['在线玩家','我的信箱','棋友','信箱','棋社公告'].includes(t.name)));
+    };
     await assertCarromGameplay(page, mobile);
+    await checkCleanTable();
     assert.equal((await ui.state()).turnCue.target, '我方 · 白子');
     await ui.tap('返回主页');
     await ui.tap('继续棋局');
+    await checkCleanTable();
     assert.ok((await ui.state()).shots >= 1);
     await ui.tap('返回主页');
     await ui.tap('选择玩法');
     await ui.tap('自由练习');
+    await checkCleanTable();
     await expect.poll(async () => (await ui.state()).score).toContain('自由练习');
     if (!mobile) await checkTableSounds(page);
     if (mobile) await checkReleaseDirection(page, ui);
@@ -223,6 +242,7 @@ try {
     await ui.tap('‹');
     await ui.tap('返回主页');
     await ui.tap('继续棋局');
+    await checkCleanTable();
     assert.ok((await ui.state()).shots >= 1);
     await ui.tap('返回主页');
     await ui.tap('我的会所');
@@ -276,6 +296,7 @@ try {
     await ui.tap('家庭抢子');
     await ui.tap('3 人');
     await ui.tap('同机轮流');
+    await checkCleanTable();
     await expect.poll(async () => (await ui.state()).score).toContain('玩家3');
     assert.deepEqual((await ui.state()).turnCue, {
       actor: '玩家1出杆',
@@ -287,6 +308,7 @@ try {
     await ui.tap('选择玩法');
     await ui.tap('机关挑战');
     await ui.tap('冰封棋阵');
+    await checkCleanTable();
     await expect.poll(async () => (await ui.state()).score).toContain('/ 8 杆');
     await ui.tap('返回主页');
     await ui.tap('关卡挑战');
@@ -304,6 +326,7 @@ try {
         };
       });
     await ui.tap('1   轻轻一击');
+    await checkCleanTable();
     const shot = chooseShot(createGame('first-touch')),
       s = await ui.state(),
       b = s.board;
@@ -354,6 +377,7 @@ try {
       .toBe(offlineEconomy ? 50 : 40);
     await ui.tap((await ui.state()).targets.some(t => t.name === '选择玩法') ? '选择玩法' : '开始对局');
     await ui.tap('无尽模式');
+    await checkCleanTable();
     assert.equal((await ui.state()).guideVisible, true);
     await page.evaluate(() => {
       const outcomes = ['dismissed', 'failed', 'completed'];
@@ -391,7 +415,28 @@ try {
         },
       });
     });
+    const meterVisible = () => page.evaluate(async () => {
+      const cc = await System.import('cc');
+      return cc.director.getScene().getComponentInChildren('CarromTable').v.rays.pull.root.activeInHierarchy;
+    });
+    if (!mobile) {
+      const start = await ui.point(base.x,base.y), end = await ui.point(base.x,base.y+board.size*.18);
+      const cancel = await ui.point(track.x+track.w/2,track.y+track.h/2);
+      await page.mouse.move(start.x,start.y);
+      await page.mouse.down();
+      await page.mouse.move(end.x,end.y);
+      await expect.poll(meterVisible).toBe(true);
+      await page.mouse.move(cancel.x,cancel.y);
+      await expect.poll(meterVisible).toBe(false);
+      await page.mouse.move(end.x,end.y);
+      await expect.poll(meterVisible).toBe(true);
+      await page.mouse.move(cancel.x,cancel.y);
+      await page.mouse.up();
+    } else {
+      await ui.stroke(base,{x:base.x,y:base.y+board.size*.18},true);
+    }
     await ui.stroke(base, { x: track.x + track.w / 2, y: track.y + track.h / 2 });
+    await expect.poll(meterVisible).toBe(false);
     assert.equal((await ui.state()).shots, 0);
     assert.equal(await page.evaluate(() => globalThis.cueVibrations), 0);
     for (let miss = 1; miss <= 2; miss++) {
