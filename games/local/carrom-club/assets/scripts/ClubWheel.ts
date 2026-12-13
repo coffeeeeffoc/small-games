@@ -2,12 +2,12 @@ import { Color, Graphics, Node, UIOpacity, tween, Vec3 } from 'cc';
 import {
   clubDay,
   GOODS,
-  LOCAL_GOODS,
   MAX_PAID_SPINS,
   SPIN_COST,
   SPIN_HISTORY_LIMIT,
   wheelPrizes,
 } from '../../src/club-wallet.mjs';
+import { trialDrawPool } from '../../src/club-trial.mjs';
 import { circle, line, node, rect, ring, TableView } from './TableView';
 import type { CarromTable } from './CarromTable';
 
@@ -349,7 +349,7 @@ function records(v: TableView, list: RecordEntry[], close: () => void) {
   });
 }
 
-function reward(v: TableView, prize: Award, reduced: boolean, close: () => void, again: (() => void) | null) {
+function reward(v: TableView, prize: Award, trial: boolean, reduced: boolean, close: () => void, again: (() => void) | null) {
   const rare = !!prize.id || prize.coins === 100;
   const y = dialog(v, rare ? '惊喜大奖！' : '恭喜获得！', 386, close);
   const stage = node(v.layer, '中奖奖励', 195, y + 156);
@@ -360,7 +360,7 @@ function reward(v: TableView, prize: Award, reduced: boolean, close: () => void,
   const item = GOODS.find((g) => g.id === prize.id);
   v.text(prizeName(prize), 40, y + 231, 310, 44, 27, '#ffea80');
   v.text(
-    item ? (item.days ? item.days + ' 天 · ' : '') + '已放入我的背包' : '已存入金币余额',
+    trial ? '开发试玩 · 奖励仅本次生效' : item ? (item.days ? item.days + ' 天 · ' : '') + '已放入我的背包' : '已存入金币余额',
     40,
     y + 275,
     310,
@@ -369,7 +369,7 @@ function reward(v: TableView, prize: Award, reduced: boolean, close: () => void,
     v.theme.light,
   );
   action(v, '收下奖励', again ? 37 : 83, y + 312, again ? 149 : 224, '收下奖励', '', close);
-  if (again) action(v, '再转一次', 198, y + 306, 155, '再转一次', SPIN_COST + ' 金币 / 次', again, true);
+  if (again) action(v, '再转一次', 198, y + 306, 155, '再转一次', trial ? '免费试玩' : SPIN_COST + ' 金币 / 次', again, true);
   tween(stage)
     .set({ scale: scale(reduced ? 0.96 : 0.55) })
     .to(reduced ? 0.2 : 0.45, { scale: scale(1) }, { easing: reduced ? 'quadOut' : 'backOut' })
@@ -482,7 +482,7 @@ export class ClubWheel {
       reduced = c.save.data.reduced;
     const w = this.previous ?? c.clubWallet,
       now = c.walletNow;
-    const prizes = wheelPrizes(w, now, c.community.enabled ? GOODS : LOCAL_GOODS);
+    const prizes = wheelPrizes(c.trial ? trialDrawPool(w) : w, now, c.catalog);
     const today = c.community.enabled
       ? new Date(now + 8 * 3600000).toISOString().slice(0, 10)
       : clubDay(new Date(now));
@@ -491,8 +491,8 @@ export class ClubWheel {
     const enough = w.balance >= SPIN_COST;
     const busy = !!this.previous;
     const ready = c.coinsKnown && !busy;
-    const pay = ready && !free && enough && left > 0 ? () => this.spin(false) : null;
-    const gift = ready && free ? () => this.spin(true) : null;
+    const pay = ready && (c.trial || (!free && enough && left > 0)) ? () => this.spin(false) : null;
+    const gift = ready && (c.trial || free) ? () => this.spin(true) : null;
     const show = (page: 'odds' | 'records') => {
       this.panel = page;
       c.notice = '';
@@ -535,7 +535,7 @@ export class ClubWheel {
     const y = 524 + extra * 0.69;
     const tip = busy
       ? '好运正在路上…'
-      : c.notice ||
+      : c.trial ? '开发试玩 · 不限次数，不扣真实金币' : c.notice ||
         (!c.coinsKnown
           ? '正在同步金币…'
           : free
@@ -548,14 +548,14 @@ export class ClubWheel {
                   ? '金币不足，去签到或完成棋局赚金币'
                   : '每次消耗 ' + SPIN_COST + ' 金币，点击即可抽奖');
     v.text(tip, 12, y - 41 - extra * 0.06, 366, 35, 15, v.theme.light);
-    action(v, '金币转盘', 18, y, 171, '金币抽奖', !left ? '今日已用完' : SPIN_COST + ' 金币 / 次', pay);
-    action(v, '今日抽奖', 201, y, 171, '免费抽奖', free ? '今日可转 1 次' : '今日已使用', gift, true);
+    action(v, '金币转盘', 18, y, 171, '金币抽奖', c.trial ? '免费试玩' : !left ? '今日已用完' : SPIN_COST + ' 金币 / 次', pay);
+    action(v, '今日抽奖', 201, y, 171, '免费抽奖', c.trial ? '不限次数' : free ? '今日可转 1 次' : '今日已使用', gift, true);
     const meter = y + 79 + extra * 0.07;
     const bar = paint(v.layer, '剩余次数');
     rect(bar, 18, meter, 354, 45, v.theme.trim + '4d', 14);
     rect(bar, 19, meter + 1, 352, 43, v.theme.base, 13);
     v.text('今日金币加转', 29, meter, 105, 45, 15, v.theme.light);
-    v.text(c.coinsKnown ? left + ' / ' + MAX_PAID_SPINS : '—', 297, meter, 65, 45, 16, '#b2ffb3').isBold = true;
+    v.text(c.trial ? '不限' : c.coinsKnown ? left + ' / ' + MAX_PAID_SPINS : '—', 297, meter, 65, 45, 16, '#b2ffb3').isBold = true;
     const dw = 146 / MAX_PAID_SPINS;
     for (let i = 0; i < MAX_PAID_SPINS; i++) {
       const x = 144 + dw * i;
@@ -580,7 +580,7 @@ export class ClubWheel {
     let celebrate: ((t: number) => void) | void = undefined;
     if (this.panel === 'odds') odds(v, prizes, close);
     if (this.panel === 'records') records(v, w.recentDraws ?? [], close);
-    if (this.panel === 'reward') celebrate = reward(v, this.award, reduced, close, pay);
+    if (this.panel === 'reward') celebrate = reward(v, this.award, c.trial, reduced, close, pay);
     this.animate = (t, angle, rolling) => {
       light(t);
       rotate(angle, t, rolling);

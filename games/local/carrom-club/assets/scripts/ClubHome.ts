@@ -47,6 +47,6 @@ export function drawHome(c: CarromTable, v: TableView, preview = false) {
   ].forEach(([label, dest, tint, icon], i) =>
     v.modeCard(label, '', icon, tint, 9 + i * 125, bottom, 122, h * 0.129, go(dest)),
   );
-  if (!preview && (c.notice || c.save.warning))
-    v.text(c.notice || c.save.warning, 10, h * 0.828, 370, 29, 14, '#fff2ce');
+  if (!preview && (c.notice || c.save.warning || c.trial))
+    v.text(c.notice || c.save.warning || '开发试玩 · 联机对局正常结算', 10, h * 0.828, 370, 29, 14, '#fff2ce');
 }

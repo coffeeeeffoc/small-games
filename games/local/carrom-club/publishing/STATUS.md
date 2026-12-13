@@ -1,5 +1,11 @@
 # 克朗棋会所上架资料
 
+## 2026-12-14 设置直切与开发试玩 · 1.1.0
+
+复核八类上架资料，更新[游戏简介](copy/introduction.md)、[全局设置](gameplay/screenshots/16-全局设置.jpg)和[关闭声音](gameplay/screenshots/20-设置关闭声音.jpg)。两张截图均取自关闭调试的实际游戏，780×1624 JPEG，每张小于 200 KB。[设置预览与切换](../docs/design/crown-club/设置与试用.jpg)和[开发试玩记录](../docs/design/crown-club/开发试玩.jpg)仅作开发验收。
+
+微信小游戏联网无广告开发批次 `20261213T163032931Z-9cc93c` 已同步至 `build/wechatgame`，75 个文件逐项核对 SHA-256 一致。微信开发者工具 CLI 预览成功，主包 2,217,946 字节，资源分包 3,719,562 字节。浏览器加载微信主脚本验证联网购买、返回设置切换、试玩和恢复真实权益，并检查不同包类型下的调试入口。尚未在微信真机扫码，未提审或发布。
+
 ## 2026-12-13 幸运转盘、主题与转场 · 1.1.0
 
 复核下表八类上架资料，本轮更新[游戏简介](copy/introduction.md)。[主题试穿](../docs/design/crown-club/主题搭配.jpg)、[转盘开奖](../docs/design/crown-club/幸运大转盘.jpg)、[集齐后加转](../docs/design/crown-club/转盘集齐.jpg)、[可选转场](../docs/design/crown-club/转场商城.jpg)为开发验收画面。商品的试播和试穿免费，转场商品只允许使用金币购买。

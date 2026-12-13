@@ -1,10 +1,10 @@
 import { Graphics } from 'cc';
 import { drawHome } from './ClubHome';
-import { drawShop, themePage } from './ClubShop';
+import { drawShop, drawAppearance } from './ClubShop';
 import { controlRanges } from '../../src/aim.mjs';
 import { drawDevPages } from '../../../../../platforms/dev-tools/session.mjs';
 import { LEVELS, CHAPTERS, CHAPTER_SIZE } from '../../src/content.mjs';
-import { LOCAL_GOODS, GOODS, ownsGood, clubDay, equippedGoods } from '../../src/club-wallet.mjs';
+import { ownsGood, clubDay, equippedGoods } from '../../src/club-wallet.mjs';
 import { FRIEND_LEVELS } from '../../src/friends-content.mjs';
 import { node, line, rect, ink, muted, gold } from './TableView';
 import type { CarromTable } from './CarromTable';
@@ -36,7 +36,7 @@ export function drawMenu(c: CarromTable) {
     h = v.h,
     d = c.save.data,
     w = c.clubWallet,
-    goods = c.community.enabled ? GOODS : LOCAL_GOODS,
+    goods = c.catalog,
     room = c.community.rooms.room;
   const go = (s: string) => () => c.go(s),
     back = () => c.back();
@@ -74,8 +74,8 @@ export function drawMenu(c: CarromTable) {
       break;
     }
     case 'tasks': {
-      v.header('任务','',back);
-      const today=c.community.enabled ? new Date(c.walletNow+8*3600000).toISOString().slice(0,10) : clubDay(new Date(c.walletNow));
+      v.header(c.trial ? '试玩任务' : '任务','',back);
+      const today=c.community.enabled && !c.trial ? new Date(c.walletNow+8*3600000).toISOString().slice(0,10) : clubDay(new Date(c.walletNow));
       const cleared=Object.keys(d.legacy.stars).length;
       const count=goods.filter(item => ownsGood(w,item.id,c.walletNow)).length;
       const page=Math.min(c.page,2);
@@ -86,12 +86,12 @@ export function drawMenu(c: CarromTable) {
       type TaskRow = [string,string,string,number,string,() => void];
       const daily: TaskRow[] = [
         ['每日签到','签到领取 30 金币',w.lastSign===today ? '1/1':'0/1',w.lastSign===today ? 1:0,w.lastSign===today?'已领取':'领取',() => c.wallet('sign')],
-        ['每日转盘','每天免费转一次',w.lastDraw===today?'1/1':'0/1',w.lastDraw===today ? 1:0,'去转盘',go('wheel')],
+        ['每日转盘',c.trial?'本机不限次数':'每天免费转一次',w.lastDraw===today?'1/1':'0/1',w.lastDraw===today ? 1:0,'去转盘',go('wheel')],
       ];
       const progress: TaskRow[] = [
         ['关卡挑战','完成棋谱挑战',cleared+'/'+LEVELS.length,cleared/LEVELS.length,'去挑战',go('levels')],
-        [c.community.enabled?'棋社对局':'本机对局',c.community.enabled?'联机结算或通关 +10':'完成一局 +10',String(w.games)+' 局',0,'去对局',go('modes')],
-        ['我的收藏','已拥有的装扮',count+'/'+goods.length,count/goods.length,'去查看',go('bag')],
+        [c.trial?'本机试玩':c.community.enabled?'棋社对局':'本机对局',c.trial?'完成一局 +10':c.community.enabled?'联机结算或通关 +10':'完成一局 +10',String(w.games)+' 局',0,'去对局',go('modes')],
+        ['我的收藏',c.trial?'全部装扮可试玩':'已拥有的装扮',count+'/'+goods.length,count/goods.length,'去查看',go('bag')],
       ];
       const rows = page===0 ? [...daily, ...progress] : page===1 ? daily : progress;
       v.sheet(101,top,281,rows.length*100+19);
@@ -214,9 +214,10 @@ export function drawMenu(c: CarromTable) {
     }
     case 'dev':
     case 'console':
-    case 'requests':
-      drawDevPages(c.dev, c.screen, c.page, {
-        header: (title: string, hint: string) => v.header(title, hint, back),
+    case 'requests': {
+      const definitions = c.dev.definitions.filter(({id}: {id:string}) => !c.trial || id === 'all');
+      drawDevPages({ ...c.dev, definitions }, c.screen, c.page, {
+        header: (title: string, hint: string) => v.header(title, c.trial && c.screen === 'dev' ? '试玩仅限本机，联机对局和消息仍生效' : hint, back),
         row: (label: string, y: number, fn: () => void) => {
           const match = label.match(/^(.*?)  ·  (开|关)$/);
           if (match) v.toggle(match[1], 'settings', y, match[2] === '开', fn, label);
@@ -227,19 +228,18 @@ export function drawMenu(c: CarromTable) {
         nav,
         go,
         line: (text: string, y: number) => v.text(text, 22, y, 346, 50, 14, ink, true),
-        refresh: () => c.render(),
+        refresh: () => c.refreshDebug(),
         setPage: (p: number) => {
           c.page = p;
           c.render();
         },
       });
       break;
+    }
     case 'pause': {
       v.header('全局设置', '', back);
       v.emblem('gear',119,30,36);
-      if (c.settingsFrom!=='play') v.button('主题与转场',263,8,116,46,()=>{
-        c.go('shop'); c.page=themePage; c.render();
-      });
+      v.button('主题与转场',263,8,116,46,go('appearance'));
       const top = h * .119;
       v.plate('mahogany',12,top-9,366,190);
       const space = Math.min(102, (h - top - 380) / 3);
@@ -271,7 +271,7 @@ export function drawMenu(c: CarromTable) {
       v.modeBanner(7,'击球手感','力度 '+c.controls.power+'%   旋转 '+c.controls.rotation+'%',actions,space-5,go('tuning'));
       v.modeBanner(4,'引导线长度','母球 '+c.controls.cue+'%   子球 '+c.controls.object+'%',actions+space,space-5,() => c.showLengths());
       v.modeBanner(0,'操作与规则','摆位、出杆与各桌玩法',actions+space*2,space-5,go('help'));
-      if (c.dev.enabled) v.button('开发调试',117,actions+space*3+5,156,46,go('dev'),false,'','settings');
+      if (c.dev.enabled) v.button('开发调试',90,actions+space*3+5,210,46,go('dev'),false,'','settings',c.trial?'开发调试 · 试玩中':'开发调试');
       v.homeAction(c.settingsFrom === 'play' ? '继续棋局' : '回到会所',80,h-114,230,63,back);
       break;
     }
@@ -340,6 +340,7 @@ export function drawMenu(c: CarromTable) {
         () => c.exitPlay(),
         c.canBonus() ? () => c.claimBonus() : null,
         next ? () => c.newSolo(next.id, 'classic') : null,
+        c.trial,
       );
       break;
     }
@@ -351,8 +352,8 @@ export function drawMenu(c: CarromTable) {
       const worn = equippedGoods(w, c.walletNow);
       const stars = Object.values(d.legacy.stars) as number[];
       const summary = [
-        ['我的金币', c.coinsKnown ? w.balance : '—'],
-        ['完成对局', c.coinsKnown ? w.games : '—'],
+        [c.trial ? '试玩金币' : '我的金币', c.coinsKnown ? w.balance : '—'],
+        [c.trial ? '本机试玩' : '完成对局', c.coinsKnown ? w.games : '—'],
         ['对战积分', online ? me?.points ?? '—' : '—'],
         ['本机通关', stars.length + ' / ' + LEVELS.length],
         ['累计星数', stars.reduce((sum,n) => sum+n,0)],
@@ -381,7 +382,7 @@ export function drawMenu(c: CarromTable) {
       c.page = Math.max(0, Math.min(c.page, pages-1));
       const top = 409, bottom = Math.min(h-15, top+287);
       v.sheet(15,top,360,bottom-top);
-      v.text('我的收藏',35,top+12,160,40,21,'#603316',true);
+      v.text(c.trial ? '试玩收藏' : '我的收藏',35,top+12,160,40,21,'#603316',true);
       v.text(c.coinsKnown ? owned.length+' / '+goods.length : '—',270,top+12,85,40,18,'#85502c');
       if (!owned.length) {
         v.art('satchel',153,top+64,84,84);
@@ -392,13 +393,16 @@ export function drawMenu(c: CarromTable) {
         const x = 33+i*111, y=top+58;
         v.previewItem(item.slot,item.id,x+51,y+42,84,false);
         v.text(item.name,x,y+87,102,30,16,'#603316');
-        const state = worn[item.slot]===item.id ? '已装备' : item.days
+        const state = worn[item.slot]===item.id ? '已装备' : c.trial ? '可试玩' : item.days
           ? '至 '+new Date(w.expires[item.id]).toLocaleDateString() : '已拥有';
         v.text(state,x,y+117,102,27,14,'#85502c');
       });
       if (pages>1) nav(c.page,pages,n => {c.page=n; c.render();},bottom-53);
       break;
     }
+    case 'appearance':
+      drawAppearance(c);
+      break;
     case 'goodsDetail':
     case 'bag':
     case 'shop':
@@ -437,6 +441,6 @@ export function drawMenu(c: CarromTable) {
     default:
       c.social.draw();
   }
-  if (!['home','result','ranks','joinRoom','goodsDetail','wheel'].includes(c.screen) && c.notice)
+  if (!['home','result','ranks','joinRoom','appearance','goodsDetail','wheel'].includes(c.screen) && c.notice)
     v.text(c.notice, 18, h - 45, 354, 32, 15, '#fff0cf');
 }

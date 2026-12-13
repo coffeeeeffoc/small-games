@@ -9,6 +9,76 @@ import {
 import { createGame, chooseShot } from '../src/core.mjs';
 import { FULL_POWER_PULL, WIDE_FULL_POWER_PULL } from '../src/aim.mjs';
 
+async function checkAppearance(browser, entry) {
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+  try {
+    await ctx.addInitScript(() => {
+      globalThis.__COMPETITION_CONFIG__ = { game: 'carrom-club', platform: 'h5', enabled: false };
+    });
+    const page = await ctx.newPage();
+    const { tap, state } = carromInput(page, true);
+    const wallet = () => page.evaluate(async () => {
+      const cc = await System.import('cc');
+      const t = cc.director.getScene().getComponentInChildren('CarromTable');
+      return { data: t.save.data.wallet, active: t.clubWallet.equipped, trial: t.trial };
+    });
+    await page.goto(entry);
+    await tap('任务');
+    await tap('每日签到');
+    await expect.poll(async () => (await state()).wallet).toBe(30);
+    await tap('‹');
+    await tap('设置与规则');
+    await tap('主题与转场');
+    await tap('转场');
+    await tap('预览横向滑页');
+    assert.deepEqual((await state()).targets.map(t => t.name), ['返回设置']);
+    await tap('返回设置');
+    await tap('去商城横向滑页');
+    assert.equal((await state()).screen, 'goodsDetail');
+    assert.equal((await state()).wallet, 30);
+    await tap('‹');
+    await tap('预览默认翻页');
+    await tap('返回设置');
+    await tap('主题色');
+    await tap('预览海盐青');
+    await tap('返回设置');
+    await tap('去商城海盐青');
+    await tap('购买 · 30 金币');
+    await expect.poll(async () => (await state()).wallet).toBe(0);
+    assert.deepEqual((await wallet()).active, {});
+    await tap('‹');
+    await tap('使用海盐青');
+    await tap('恢复跟随风格');
+    await tap('使用海盐青');
+    await expect.poll(async () => (await wallet()).active['主题色']).toBe('sea-glass');
+    const original = await wallet();
+
+    await page.goto(entry + '?dev=1');
+    await tap('设置与规则');
+    await tap('主题与转场');
+    await tap('使用绯樱红');
+    await tap('主题风格');
+    await tap('使用青竹棋馆');
+    await tap('转场');
+    await tap('使用轻盈缩放');
+    await expect.poll(async () => (await wallet()).active).toEqual({
+      主题色: 'sakura', 主题风格: 'bamboo', 转场: 'zoom',
+    });
+    assert.deepEqual((await wallet()).data, original.data);
+    await tap('恢复默认翻页');
+    await tap('‹');
+    await tap('开发调试');
+    await tap('全部功能试玩  ·  开');
+    await expect.poll(wallet).toEqual(original);
+    await tap('‹');
+    await tap('主题与转场');
+    await tap('去商城绯樱红');
+    assert.equal((await state()).wallet, 0);
+  } finally {
+    await ctx.close();
+  }
+}
+
 async function checkRanks(page,ui) {
   const labels = () => page.evaluate(async () => {
     const cc = await System.import('cc');
@@ -338,6 +408,7 @@ try {
       deviceScaleFactor: 1,
     });
     const offlineEconomy = width === 390;
+    if (offlineEconomy) await checkAppearance(browser, process.env.CARROM_TEST_URL || 'http://127.0.0.1:49373');
     if (offlineEconomy) await ctx.addInitScript(() => {
       globalThis.__COMPETITION_CONFIG__ = {game:'carrom-club', platform:'h5', enabled:false};
     });
@@ -665,6 +736,7 @@ try {
     assert.equal((await ui.state()).controls.cue, 0);
     assert.equal((await ui.state()).controls.object, 100);
     await ui.tap('‹');
+    await ui.tap('全部功能试玩  ·  开');
     await ui.tap('解锁全部关卡  ·  关');
     await ui.tap('模拟广告球路权益  ·  关');
     await page.evaluate(async () => {

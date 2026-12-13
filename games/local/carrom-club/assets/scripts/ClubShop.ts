@@ -1,5 +1,5 @@
 import { Graphics } from 'cc';
-import { GOODS, LOCAL_GOODS, ownsGood } from '../../src/club-wallet.mjs';
+import { equippedGoods, ownsGood } from '../../src/club-wallet.mjs';
 import { node, rect, TableView } from './TableView';
 import { drawHome } from './ClubHome';
 import { clubTab } from './ClubSocial';
@@ -21,16 +21,87 @@ const stockGroups = [
   { name:'特效', slots:['碰撞','声音'] },
 ];
 
-export const themePage = (stockGroups.findIndex(group => group.name==='主题')+1)*100;
+function fullPreview(c: CarromTable, slot: string, id: string, source: string) {
+  const v = c.v;
+  v.targets = [];
+  drawHome(c, v.previewHome(slot, id, 195, v.h / 2, v.h), true);
+  v.button(source, 105, 59, 180, 46, () => c.back(), false, '', '', '预览中 · ' + source);
+}
+
+function description(c: CarromTable, item: Item) {
+  const tint = c.clubWallet.equipped['主题色'];
+  if (item.slot !== '主题风格' || !item.id || !tint) return item.detail;
+  return item.detail.split('，')[0] + '，沿用' + c.catalog.find(g => g.id === tint)?.name;
+}
+
+const categories = [
+  { slot: '主题色', name: '跟随风格', detail: '使用当前主题风格的原配色' },
+  { slot: '主题风格', name: '经典会所', detail: '木纹背景、经典图标与原版布局' },
+  { slot: '转场', name: '默认翻页', detail: '' },
+];
+
+export function drawAppearance(c: CarromTable) {
+  const v = c.v, wallet = c.clubWallet;
+  const category = categories[c.page];
+  const { slot } = category;
+  if (c.shopLarge) return fullPreview(c, slot, c.shopSelection, '返回设置');
+
+  const active = equippedGoods(wallet, c.walletNow)[slot] || '';
+  const choices = [{ ...category, id: '', price: 0 }, ...c.catalog.filter((g: Item) => g.slot === slot)];
+  v.header('主题与转场', '', () => c.back());
+  const step = c.dev.enabled ? 105 : 123; // Leave space for the floating H5 developer control.
+  categories.forEach((tab, i) => {
+    clubTab(v, tab.slot, 12 + i * step, 76, step - 3, c.page === i, () => {
+      c.page = i;
+      c.notice = '';
+      c.render();
+    });
+  });
+  const hint = slot === '转场'
+    ? c.save.data.reduced ? '已减弱动态，动画转场将轻柔淡出' : '仅在切换页面时播放'
+    : slot === '主题风格' ? '切换风格会保留你选定的主题色' : '只更换配色，保留当前图标和布局';
+  v.text(c.notice || (c.online ? '联机对局计时继续' : c.trial ? '开发试玩 · 可直接使用全部款式' : !c.coinsKnown ? '正在同步已购商品…' : hint),
+    12, 128, 366, 35, 16, v.theme.light);
+  const stride = Math.min(164, (v.h - 186) / choices.length);
+  choices.forEach((item, i) => {
+    const y = 171 + i * stride;
+    const tall = slot !== '转场';
+    const mid = y + (stride - (tall ? 46 : 10)) / 2;
+    const selected = active === item.id;
+    const owned = !item.id || ownsGood(wallet, item.id, c.walletNow);
+    v.sheet(12, y, 366, stride - 10);
+    const icon = !item.id && slot === '主题色' ? wallet.equipped['主题风格'] || '' : item.id;
+    v.previewItem(icon !== item.id ? '主题风格' : slot, icon, 54, mid, Math.min(68, stride - 27), false);
+    v.text(item.name, 94, mid - 32, 104, 34, 20, '#54280e', true);
+    const state = !c.coinsKnown ? '同步中' : selected ? '当前使用' : !item.id ? '默认' :
+      !owned ? item.price + ' 金币' : c.trial ? '可试玩' : '已拥有';
+    v.text(state, 95, mid + 2, 104, 28, 15, selected ? '#416622' : '#895127', true);
+    if (tall) v.text(description(c, item), 28, y + stride - 54, 334, 33, 15, '#794625', true);
+    v.button('预览' + item.name, 199, mid - 24, 75, 48, () => {
+      c.shopSelection = item.id;
+      c.notice = '';
+      if (slot === '转场') return c.previewTransition(item.id);
+      c.shopLarge = true;
+      c.render();
+    }, false, '', '', '预览');
+    const label = !c.coinsKnown ? '同步中' : selected ? '使用中' : !owned ? '去商城' : item.id ? '使用' : '恢复';
+    v.button(label + item.name, 281, mid - 24, 86, 48, !c.coinsKnown || selected ? null : () => {
+      if (owned) return c.wallet(item.id ? 'equip' : 'unequip', item.id || active);
+      c.shopSelection = item.id;
+      c.shopCurrent = false;
+      c.go('goodsDetail');
+    }, true, '', '', label);
+  });
+}
 
 export function drawShop(c: CarromTable) {
   const v = c.v, wallet = c.clubWallet, now = c.walletNow;
-  const catalog: Item[] = c.community.enabled ? GOODS : LOCAL_GOODS;
+  const catalog: Item[] = c.catalog;
   const bag = c.screen === 'bag', detail = c.screen === 'goodsDetail';
   const item = catalog.find(g => g.id === c.shopSelection);
   const theme=!!item?.slot.startsWith('主题');
   const motion=item?.slot==='转场';
-  v.header(detail ? motion ? '转场详情' : theme ? '主题详情' : '装扮详情' : bag ? '我的背包' : '商城','',() => c.back());
+  v.header(detail ? motion ? '转场详情' : theme ? '主题详情' : '装扮详情' : bag ? c.trial ? '试玩背包' : '我的背包' : c.trial ? '试玩商城' : '商城','',() => c.back());
   if (detail && item) {
     const owned=ownsGood(wallet,item.id,now);
     const unlock=['表情','回复'].includes(item.slot);
@@ -41,12 +112,7 @@ export function drawShop(c: CarromTable) {
     const canCompare=!unlock && item.slot!=='声音' && !equipped;
     const current=canCompare && c.shopCurrent;
     const id=current ? wallet.equipped[item.slot] || '' : item.id;
-    if ((theme || motion) && c.shopLarge) {
-      v.targets=[];
-      drawHome(c,v.previewHome(item.slot,id,195,v.h/2,v.h),true);
-      v.button('返回详情',109,59,172,46,()=>c.back(),false,'','','预览中 · 返回详情');
-      return;
-    }
+    if ((theme || motion) && c.shopLarge) return fullPreview(c,item.slot,id,'返回详情');
     if (motion) {
       const panel=node(v.layer,'转场预览').addComponent(Graphics);
       rect(panel,21,y+8,348,height,v.theme.dark,14);
@@ -75,15 +141,13 @@ export function drawShop(c: CarromTable) {
       c.shopCurrent=!current; c.notice=''; c.render();
     });
     if (item.id==='chime') v.button('试听',237,meta+2,118,45,() => c.previewChime());
-    const term=item.days ? owned ? '至 '+new Date(wallet.expires[item.id]).toLocaleDateString() : item.days+' 天' : '永久';
+    const term=c.trial ? '本次试玩' : item.days ? owned ? '至 '+new Date(wallet.expires[item.id]).toLocaleDateString() : item.days+' 天' : '永久';
     const state=equipped ? '已装备' : current ? '当前效果' : motion ? owned ? '已拥有' : '未购买' : canCompare ? '试穿中' : owned ? '已拥有' : '预览';
     v.text(item.slot+'  ·  '+term+'  ·  '+state,30,meta+46,330,28,16,'#845129',true);
-    const tint=wallet.equipped['主题色'];
-    const description=item.slot==='主题风格' && tint ? item.detail.split('，')[0]+'，沿用'+catalog.find(g=>g.id===tint)?.name : item.detail;
-    v.text(description,30,meta+77,330,46,16,'#6b4326',true).enableWrapText=false;
+    v.text(description(c,item),30,meta+77,330,46,16,'#6b4326',true).enableWrapText=false;
     const baseline=v.h-90;
     const hint=c.notice || (motion && equipped ? '卸下后恢复默认翻页转场' : owned ? unlock ? '发送消息时即可使用' : equipped?'已在使用，可随时卸下':'已拥有，装备后生效' :
-      wallet.balance<item.price ? '还差 '+(item.price-wallet.balance)+' 金币，可签到或完成棋局' : '购买后可在背包装备');
+      wallet.balance<item.price ? '还差 '+(item.price-wallet.balance)+' 金币，可签到或完成棋局' : (theme || motion) ? '购买后可在这里或设置里直接使用' : '购买后可在背包装备');
     v.text(c.coinsKnown ? hint : '正在同步金币…',26,baseline-51,338,43,16,'#924216');
     const label=!owned ? '购买 · '+item.price+' 金币' : unlock ? '已解锁' : equipped ? '卸下' : '装备';
     v.art('coin',32,baseline+10,30,30);
@@ -97,8 +161,8 @@ export function drawShop(c: CarromTable) {
   rect(balance,19,84,121,37,v.theme.panel,17);
   v.art('coin',24,87,31,31);
   v.text(c.coinsKnown ? String(wallet.balance) : '—',56,84,77,36,21,'#fff0b4',true);
-  if (!bag) v.button('赚金币',253,80,122,46,()=>c.go('tasks'));
-  if (bag) v.text('已拥有 '+catalog.filter(g => ownsGood(wallet,g.id,now)).length+' 件',200,80,166,43,18,'#ffebba');
+  if (!bag) v.button('赚金币',c.dev.enabled ? 199 : 253,80,122,46,()=>c.go('tasks'));
+  if (bag) v.text((c.trial ? '可试玩 ' : '已拥有 ')+catalog.filter(g => ownsGood(wallet,g.id,now)).length+' 件',200,80,166,43,18,'#ffebba');
   const groups=[{name:bag ? '全部' : '热门推荐',slots:[] as string[]},...stockGroups];
   const group=Math.min(groups.length-1,Math.max(0,Math.floor(c.page/100)));
   const items=catalog.filter(g => (!bag || ownsGood(wallet,g.id,now)) && (!group || groups[group].slots.includes(g.slot)));
@@ -140,7 +204,7 @@ export function drawShop(c: CarromTable) {
     const tag=node(v.layer,'装扮价签').addComponent(Graphics);
     rect(tag,px,py,pw,23,worn ? '#71973c' : '#dfa65a',11);
     rect(tag,px+1,py+1,pw-2,20,worn ? '#a5ca57' : '#ffe8b3',10);
-    if (owned) v.text(worn ? '已装备' : '已拥有',px,py,pw,22,14,worn ? '#31501b' : '#835523');
+    if (owned) v.text(worn ? '已装备' : c.trial ? '可试玩' : '已拥有',px,py,pw,22,14,worn ? '#31501b' : '#835523');
     else {
       v.art('coin',px+10,py+2,18,18);
       v.text(String(goods.price),px+30,py,pw-37,22,15,'#6b360d',true);

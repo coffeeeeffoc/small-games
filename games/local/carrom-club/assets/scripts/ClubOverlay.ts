@@ -369,9 +369,9 @@ export class ClubOverlay {
         this.text('领取截止 '+deadline+'（北京时间）',left,bottom-38,width,30,14,cocoa);
         this.action('领取补偿','',left,bottom,156,taken || expired || !this.c.coinsKnown ? null : () =>
           this.run(async () => {
-            const message = await this.c.claimBulletin(item.id);
+            const message = await this.c.claimBulletin(item.id,item.coins);
             if (!message.startsWith('补偿到账') && !message.includes('已领取')) throw new Error(message);
-          },'补偿已领取，金币余额已更新'),taken?'已领取':expired?'领取已截止':'领取 '+item.coins+' 金币');
+          },this.c.trial ? '试玩补偿已领取，仅本次有效' : '补偿已领取，金币余额已更新'),taken?'已领取':expired?'领取已截止':'领取 '+item.coins+' 金币');
       }
       return;
     }
@@ -423,7 +423,7 @@ export class ClubOverlay {
     }
     if (route.kind === 'compose') {
       this.drawInput(left, top + 59, width, Math.min(110, bottom - top - 74));
-      if (this.c.ownsOnlineGood('salute') || ownsGood(this.c.save.data.wallet, 'salute'))
+      if (this.c.trial || this.c.ownsOnlineGood('salute') || ownsGood(this.c.save.data.wallet, 'salute'))
         this.action('抱拳承让', 'chat', left, bottom, 108, () => {
           this.draft = '承让了！';
           if (this.input) this.input.string = this.draft;
@@ -437,13 +437,13 @@ export class ClubOverlay {
     }
     if (route.kind === 'stickers') {
       STICKERS.forEach((s: any, i: number) => {
-        const active = s.id === 'hello' || this.c.ownsOnlineGood('tea-stickers');
+        const active = this.c.trial || s.id === 'hello' || this.c.ownsOnlineGood('tea-stickers');
         const px = left + i * 107, yy = top + 64;
         this.box(px,yy,99,98,active ? '#f9ddaa' : '#e3d0b3',11);
         v.sticker(s.id, px + 21, yy + 5, 56, this.root!);
         this.text(s.text, px + 4, yy + 61, 91, 24, 14, cocoa);
         if (active) this.targets.push({name:s.text,x:px,y:yy,w:99,h:98,fn:() => {
-          if (s.id !== 'hello' && !this.c.ownsOnlineGood('tea-stickers')) { this.status = '此表情包已到期'; this.draw(); return; }
+          if (s.id !== 'hello' && !this.c.ownsOnlineGood('tea-stickers')) { this.status = this.c.trial ? '本机试玩 · ' + s.text : '此表情包已到期'; this.draw(); return; }
           void this.run(() => this.c.community.post('【' + s.text + '】', person.id, undefined, s.id), '私信已发送', () => this.stack.pop());
         }});
         else this.text('未解锁',px,yy + 82,99,16,11,'#7c6043');

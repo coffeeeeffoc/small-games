@@ -984,6 +984,7 @@ export class TableView {
     exit: () => void,
     bonus: (() => void) | null,
     next: (() => void) | null,
+    trial = false,
   ) {
     const wide = this.wide, cw = wide ? 334 : 354, cx = wide ? 184 : this.width/2;
     const top = wide ? 48 : Math.max(62,(this.h-552)/2);
@@ -1016,7 +1017,7 @@ export class TableView {
       if (wide) this.text(result.detail,cx-155,crestY+65,310,54,16,'#ffedcc');
       else {this.text(result.detail,bx+6,y,cw-12,34,15,'#ffedcc');y+=38;}
     }
-    if (bonus) {this.button('额外 10 金币',bx+26,y,cw-52,44,bonus,true,'','video','看视频再领 10 金币');y+=48;}
+    if (bonus) {this.button('额外 10 金币',bx+26,y,cw-52,44,bonus,true,'',trial ? 'coin' : 'video',trial ? '模拟领取 10 金币' : '看视频再领 10 金币');y+=48;}
     const w=(cw-8)/2;
     const play=next?'挑战下一关':replay;
     const group=node(this.layer,play);
