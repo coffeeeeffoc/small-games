@@ -31,6 +31,18 @@ export function serviceHtml(html, config) {
     .replace(/<script data-competition-service>[\s\S]*?<\/script>/g, '')
     .replace(/<style data-competition-service>[\s\S]*?<\/style>/g, '')
     .replace(/<script[^>]*src=["']\.\/(?:competition|tap-services)\.js["'][^>]*><\/script>/g, '');
+  if (clean.includes('name="creator-club"')) {
+    const data = JSON.stringify({ ...config, enabled: config.competitionEnabled }).replaceAll(
+      '<',
+      '\\u003c',
+    );
+    const scripts =
+      '<script data-competition-service>globalThis.__COMPETITION_CONFIG__=' + data + ';</script>';
+    const shell = clean.replace(/<head(?:\s[^>]*)?>/i, (head) => head + scripts);
+    return config.tapServices?.enabled
+      ? shell.replace('</head>', '<script src="./tap-services.js"></script></head>')
+      : shell;
+  }
   const encoded = JSON.stringify(config).replaceAll('<', '\\u003c');
   const hiddenEntries = config.game === 'xiangqi-five' ? ['#room-open', '#tools-room'] : [];
   if (!config.competitionEnabled)
@@ -92,7 +104,9 @@ mountCompetition(${JSON.stringify(game)},createRenderer);`;
 export async function prepareH5Service(game, directory, options = {}) {
   const config = h5ServiceConfig(game, options);
   const index = path.join(directory, 'index.html');
-  await writeFile(index, serviceHtml(await readFile(index, 'utf8'), config));
+  const html = await readFile(index, 'utf8');
+  const creator = html.includes('name="creator-club"');
+  await writeFile(index, serviceHtml(html, config));
   const tapBundle = path.join(directory, 'tap-services.js');
   if (config.tapServices.enabled) {
     const { build } = await import('vite');
@@ -103,7 +117,12 @@ export async function prepareH5Service(game, directory, options = {}) {
         game === 'xiangqi-five' ? 'games/submodules/xiangqi-five' : `games/local/${game}/src`;
       await writeFile(
         entry,
-        `import {mountTapBrowserServices} from ${JSON.stringify(path.join(root, 'platforms/taptap/browser-entry.mjs'))};
+        creator
+          ? `import {installTapCompetitionIdentity} from ${JSON.stringify(path.join(root, 'platforms/taptap/competition-identity.mjs'))};
+import {createTapGameServices} from ${JSON.stringify(path.join(root, 'platforms/taptap/game-services.mjs'))};
+installTapCompetitionIdentity();
+globalThis.__createClubTapServices=createTapGameServices;`
+          : `import {mountTapBrowserServices} from ${JSON.stringify(path.join(root, 'platforms/taptap/browser-entry.mjs'))};
 import {startTapMultiplayerScreen} from ${JSON.stringify(path.join(root, 'platforms/taptap/multiplayer-screen.mjs'))};
 import {tapMultiplayer} from ${JSON.stringify(path.join(root, gameDirectory, 'tap-multiplayer.js'))};
 mountTapBrowserServices(globalThis.__COMPETITION_CONFIG__, options => startTapMultiplayerScreen({...options, descriptor:tapMultiplayer}));`,
@@ -129,6 +148,10 @@ mountTapBrowserServices(globalThis.__COMPETITION_CONFIG__, options => startTapMu
     }
   } else await rm(tapBundle, { force: true });
   const bundle = path.join(directory, 'competition.js');
+  if (creator) {
+    await rm(bundle, { force: true });
+    return config;
+  }
   if (config.competitionEnabled) await writeFile(bundle, await serviceBundle(game));
   else await rm(bundle, { force: true });
   if (game === 'xiangqi-five') {

@@ -85,6 +85,7 @@ export type Room = {
   deadline: number;
   results?: unknown;
   rematch?: string;
+  quickMatch?: boolean;
   previousRoom?: string;
   rematchMembers?: string[];
   visibility?: 'public' | 'private';

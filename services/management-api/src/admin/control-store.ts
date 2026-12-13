@@ -32,9 +32,11 @@ export function createControlStore(db: Database): ControlStore {
           createdAt: Number(row.created_at),
         });
         return work({
-          async carromBulletins() {
+          async carromBulletins(game = 'carrom-club') {
             const [row] = await tx.execute(
-              sql`select revision,draft,published from carrom_operations.bulletins where singleton`,
+              game === 'carrom-club'
+                ? sql`select revision,draft,published from carrom_operations.bulletins where singleton`
+                : sql`select revision,draft,published from carrom_operations.game_bulletins where game=${game}`,
             );
             if (!row) throw Error('Carrom bulletin storage is unavailable');
             return {
@@ -43,12 +45,15 @@ export function createControlStore(db: Database): ControlStore {
               published: row.published as CarromBulletins['published'],
             };
           },
-          async writeCarromBulletins(expected, draft) {
+          async writeCarromBulletins(expected, draft, game = 'carrom-club') {
             const edit =
               draft === undefined ? sql`published=draft` : sql`draft=${json(draft)}::jsonb`;
-            const rows =
-              await tx.execute(sql`update carrom_operations.bulletins set ${edit},revision=revision+1
-              where singleton and revision=${expected} returning revision`);
+            const rows = await tx.execute(
+              game === 'carrom-club'
+                ? sql`update carrom_operations.bulletins set ${edit},revision=revision+1
+              where singleton and revision=${expected} returning revision`
+                : sql`update carrom_operations.game_bulletins set ${edit},revision=revision+1 where game=${game} and revision=${expected} returning revision`,
+            );
             return rows.length === 1;
           },
           async members() {

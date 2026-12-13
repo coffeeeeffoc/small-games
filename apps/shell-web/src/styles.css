@@ -404,6 +404,53 @@ select {
   border-color: #c9b69a;
   background: #fffdf6;
 }
+/* Keep the Cocos account bar clear of Shell controls on both orientations. */
+.standalone-page[data-immersive='true'][data-creator-club='true'][data-screen='home'] iframe {
+  top: calc(50px + env(safe-area-inset-top, 0px));
+  height: calc(100% - 50px - env(safe-area-inset-top, 0px));
+}
+.standalone-page[data-immersive='true'][data-creator-club='true'] > nav {
+  transform: none;
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  top: calc(2px + env(safe-area-inset-top, 0px));
+}
+.standalone-page[data-creator-club='true'][data-game-id='cops-robbers'] {
+  background: #103867;
+}
+.standalone-page[data-creator-club='true'][data-game-id='cops-robbers'] > nav button {
+  color: #112f55;
+  background: #fff5d8;
+  font:
+    600 14px 'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  border: 2px solid #082749;
+  border-radius: 16px;
+}
+.standalone-page[data-creator-club='true'][data-game-id='cops-robbers-realtime'] {
+  background: #081b35;
+}
+.standalone-page[data-creator-club='true'][data-game-id='cops-robbers-realtime'] > nav button {
+  background: #13495b;
+  color: #e6fffd;
+  font:
+    700 14px 'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  border: 1px solid #51b9ba;
+  border-radius: 4px;
+}
+.standalone-page[data-creator-club='true'] .game-share button:before {
+  content: none;
+}
+.standalone-page[data-creator-club='true'] .game-share-panel {
+  left: 0;
+  right: auto;
+  width: min(
+    360px,
+    calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))
+  );
+}
 .standalone-page[data-game-id='letters-words2'] > nav {
   top: max(24px, env(safe-area-inset-top, 0px));
   left: max(24px, env(safe-area-inset-left, 0px));

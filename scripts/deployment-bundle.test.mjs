@@ -365,6 +365,8 @@ test('runtime bundle includes multiplayer carrom physics and level data without 
       'games/local/vibeJam-myself-history-guess/src/index.js',
       'games/local/vibeJam-myself-history-guess/public/data.json',
       'games/submodules/xiangqi-five/game.js',
+      'games/submodules/xiangqi-five/challenges.js',
+      'games/submodules/xiangqi-five/computer.js',
       'games/local/carrom-club/src/main.mjs',
     ])
       await put(filename);
@@ -422,12 +424,19 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'games/local/vibeJam-myself-history-guess/src/index.js',
       'games/local/vibeJam-myself-history-guess/public/index.html',
       'games/submodules/xiangqi-five/game.js',
+      'games/submodules/xiangqi-five/challenges.js',
+      'games/submodules/xiangqi-five/computer.js',
     ])
       await put(name);
     for (const name of [
       'services/runtime-api/rules/flick.mjs',
       'games/local/flick-arena/src',
       'services/runtime-api/rules/ranked-games.mjs',
+      'services/runtime-api/rules/club-challenges.mjs',
+      'games/local/cops-robbers/src',
+      'games/submodules/xiangqi-five/game.js',
+      'games/submodules/xiangqi-five/challenges.js',
+      'games/submodules/xiangqi-five/computer.js',
       'services/runtime-api/rules/night.mjs',
       'services/runtime-api/rules/night-ranked.mjs',
       'services/runtime-api/rules/frozen/night-v16-v9',
@@ -465,8 +474,19 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
     );
     assert.deepEqual(
       rankedRules.map((item) => item.id),
-      ['cage-rescue', 'tower-brake', 'night-overwatch', 'tetracube'],
+      [
+        'cage-rescue',
+        'tower-brake',
+        'night-overwatch',
+        'tetracube',
+        'cops-robbers',
+        'xiangqi-five',
+      ],
     );
+    for (const id of ['cops-robbers', 'xiangqi-five']) {
+      const game = rankedRules.find((item) => item.id === id);
+      for (const board of game.boards) assert(game.create(board.id, 7, '1').position);
+    }
     const night = rankedRules.find((item) => item.id === 'night-overwatch');
     const levels = night.boards.filter((board) => board.id.startsWith('level-'));
     assert.equal(levels.length, 120);

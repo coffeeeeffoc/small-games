@@ -23,6 +23,25 @@ const DEPENDENCY_FIELDS = [
 // rules on the authoritative server, or exercise those rules from repository tests.
 // Runtime game code must still never import service implementations.
 const REPOSITORY_IMPORTS = new Set([
+  'apps/admin-web/tests/players.browser.mjs -> scripts/admin-caddy-fixture.mjs',
+  'apps/shell-web/scripts/prepare-standalone-games.mjs -> games/local/carrom-club/network-config.mjs',
+  'games/local/carrom-club/tests/community-live-browser.mjs -> apps/shell-web/scripts/game-checks/carrom-club.mjs',
+  'games/local/cops-robbers/creator/Game.ts -> platforms/creator-club/src/Club',
+  'games/local/cops-robbers/creator/Game.ts -> platforms/creator-club/src/Host',
+  'games/local/cops-robbers/creator/Game.ts -> platforms/creator-club/src/Layout',
+  'games/local/cops-robbers/creator/Board.ts -> platforms/creator-club/src/Layout',
+  'games/local/cops-robbers/creator/Board.ts -> platforms/creator-club/src/Paint',
+  'games/local/cops-robbers-realtime/creator/Game.ts -> platforms/creator-club/src/Club',
+  'games/local/cops-robbers-realtime/creator/Game.ts -> platforms/creator-club/src/Host',
+  'games/local/cops-robbers-realtime/creator/Game.ts -> platforms/creator-club/src/Layout',
+  'games/local/cops-robbers-realtime/creator/Game.ts -> platforms/creator-club/src/Paint',
+  'games/local/cops-robbers-realtime/creator/Roads.ts -> platforms/creator-club/src/Layout',
+  'games/local/cops-robbers-realtime/creator/Roads.ts -> platforms/creator-club/src/Paint',
+  'games/submodules/xiangqi-five/creator/Game.ts -> platforms/creator-club/src/Club',
+  'games/submodules/xiangqi-five/creator/Game.ts -> platforms/creator-club/src/Host',
+  'games/submodules/xiangqi-five/creator/Game.ts -> platforms/creator-club/src/Layout',
+  'games/submodules/xiangqi-five/creator/Board.ts -> platforms/creator-club/src/Layout',
+  'games/submodules/xiangqi-five/creator/Board.ts -> platforms/creator-club/src/Paint',
   'games/local/carrom-club/assets/scripts/CarromTable.ts -> platforms/dev-tools/session.mjs',
   'games/local/carrom-club/assets/scripts/ClubMenus.ts -> platforms/dev-tools/session.mjs',
   'games/local/carrom-club/tests/creator-browser.mjs -> apps/shell-web/scripts/game-checks/carrom-club.mjs',
@@ -181,6 +200,12 @@ const REPOSITORY_IMPORTS = new Set([
   'services/runtime-api/rules/ranked-games.mjs -> games/local/tower-brake/levels.mjs',
   'services/runtime-api/rules/carrom.mjs -> games/local/carrom-club/src/core.mjs',
   'services/runtime-api/rules/chess.mjs -> games/submodules/xiangqi-five/game.js',
+  'services/runtime-api/rules/club-challenges.mjs -> games/local/cops-robbers/src/engine.js',
+  'services/runtime-api/rules/club-challenges.mjs -> games/local/cops-robbers/src/levels.js',
+  'services/runtime-api/rules/club-challenges.mjs -> games/local/cops-robbers/src/relay.js',
+  'services/runtime-api/rules/club-challenges.mjs -> games/local/cops-robbers/src/quick-trials.js',
+  'services/runtime-api/rules/club-challenges.mjs -> games/submodules/xiangqi-five/challenges.js',
+  'services/runtime-api/rules/club-challenges.mjs -> games/submodules/xiangqi-five/game.js',
   'services/runtime-api/rules/flick.mjs -> games/local/flick-arena/src/core.mjs',
   'services/runtime-api/rules/flick.mjs -> games/local/flick-arena/src/tournament.mjs',
   'services/runtime-api/rules/cops.mjs -> games/local/cops-robbers/src/duel-levels.js',
@@ -258,14 +283,17 @@ async function discoverPackages(root) {
   return packages.sort((left, right) => left.manifest.name.localeCompare(right.manifest.name));
 }
 
-async function discoverSourceFiles(root) {
+async function discoverSourceFiles(root, packageRoot = root) {
   const files = [];
   const entries = await readdir(root, { withFileTypes: true });
 
   for (const entry of entries) {
     if (IGNORED_DIRECTORIES.has(entry.name)) continue;
+    // Git ignores generated browser evidence in <game>/outputs. Nested
+    // source folders such as src/outputs must still follow the boundary.
+    if (root === packageRoot && entry.name === 'outputs' && entry.isDirectory()) continue;
     const target = path.join(root, entry.name);
-    if (entry.isDirectory()) files.push(...(await discoverSourceFiles(target)));
+    if (entry.isDirectory()) files.push(...(await discoverSourceFiles(target, packageRoot)));
     else if (SOURCE_EXTENSIONS.has(path.extname(entry.name))) files.push(target);
   }
 

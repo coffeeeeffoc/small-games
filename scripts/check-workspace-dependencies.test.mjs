@@ -803,3 +803,25 @@ test('Tap target configuration permits the public build configuration without op
     ),
   );
 });
+
+test('Creator game adapters consume only their explicit presentation ports', async (t) => {
+  const root = await createWorkspace([
+    {
+      path: 'games/local/cops-robbers',
+      manifest: { name: 'cops-robbers' },
+      files: {
+        'creator/Game.ts': "import type {Club} from '../../../../platforms/creator-club/src/Club';",
+        'creator/Board.ts': "import {area} from '../../../../platforms/creator-club/src/Layout';",
+        'creator/unreviewed.ts': "import '../../../../platforms/creator-club/src/Layout';",
+        'src/outputs/cheat.ts':
+          "import '../../../../../services/runtime-api/src/competition/store';",
+        'outputs/run.mjs': "import '../../../../scripts/fixture.mjs';",
+      },
+    },
+  ]);
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const violations = await validateWorkspace(root);
+  assert.equal(violations.length, 2);
+  assert(violations.some((v) => v.message.includes('unreviewed.ts')));
+  assert(violations.some((v) => v.message.includes('cheat.ts')));
+});

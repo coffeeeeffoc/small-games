@@ -339,6 +339,21 @@ function pathTo(game, network, target) {
   return path.reverse();
 }
 
+// Reconstruct road positions from the public coordinates only. Do not simulate
+// a second match or assume a destination for the other team. The graph stays
+// fixed for a room and the server still validates the command on receipt.
+export function createLivePreview(map) {
+  const graph = buildGraph(map);
+  const position = (actor) => roadTarget({ graph }, actor);
+  return (view, index, point, role) => {
+    const cops = view.cops.map(position);
+    const robbers = view.robbers.map(position);
+    if (cops.some(p => !p) || robbers.some(p => !p)) return null;
+    const current = { graph, cops, robbers, phase: view.phase };
+    return routePreview(current, index, point, role);
+  };
+}
+
 export function routePreview(game, index, point, role = game.playerRole) {
   const cop = (role === "robber" ? game.robbers : game.cops)[index];
   const target = roadTarget(game, point);

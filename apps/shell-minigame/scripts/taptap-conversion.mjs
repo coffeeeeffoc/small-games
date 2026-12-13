@@ -8,7 +8,6 @@ import { installTapTapLogin, publicTapTapLoginConfig } from './taptap-login.mjs'
 
 export const officialPluginSha256 =
   '6b8a9a3cc62b6c54cefab397097babb771d9d99f90442cddff06310a4c9ed73f';
-const options = Object.freeze({ gameVersion: '0.1.0', useSubpackage: false });
 const proofs = new WeakMap();
 const inventoryHash = (files) => digest(JSON.stringify(files));
 const withoutData = ({ path: file, bytes, sha256 }) => ({ path: file, bytes, sha256 });
@@ -124,11 +123,15 @@ function isolatedEnvironment(scratch, browserslist) {
 export async function replayOfficialConversion({
   sourceDirectory,
   pluginArchive,
+  gameVersion = '0.1.0',
   config,
   expectedRawDirectory,
   expectedFinalDirectory,
   outputDirectory,
 }) {
+  if (typeof gameVersion !== 'string' || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(gameVersion))
+    throw Error('Invalid TapTap game version.');
+  const options = { gameVersion, useSubpackage: false };
   const source = await localPath(sourceDirectory);
   const archive = await localPath(pluginArchive, 'file');
   const expectedRaw = expectedRawDirectory ? await localPath(expectedRawDirectory) : null;

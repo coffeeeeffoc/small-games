@@ -38,7 +38,7 @@ export function carromWechatConfiguration(settings, production) {
   return { ...config, appId: configured ? config.appId : gameGuestAppId, configured };
 }
 
-async function wechatHost(config, options) {
+export async function wechatHost(config, options,game='carrom-club') {
   const { build } = await import('vite');
   const ads = {
     platform: 'wechat',
@@ -46,7 +46,7 @@ async function wechatHost(config, options) {
     adUnitId: config.adUnitId,
   };
   const service = {
-    game: 'carrom-club',
+    game,
     platform: 'wechat',
     enabled: Boolean(config.apiUrl),
     competitionEnabled: Boolean(config.apiUrl),

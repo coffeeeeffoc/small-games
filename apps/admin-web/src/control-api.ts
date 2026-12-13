@@ -17,6 +17,17 @@ export type Snapshot = {
   games: Record<string, GameState>;
   nightOperations?: NightOperations;
 };
+export const bulletinGames = {
+  'carrom-club': '克朗棋',
+  'cops-robbers': '围捕小队',
+  'cops-robbers-realtime': '别跑！街区围捕',
+  'xiangqi-five': '象五子棋',
+} as const;
+export type BulletinGame = keyof typeof bulletinGames;
+const bulletinPath = (game: BulletinGame = 'carrom-club', action = '') =>
+  (game === 'carrom-club'
+    ? 'carrom-announcements'
+    : 'game-announcements/' + encodeURIComponent(game)) + action;
 export type CarromAnnouncement = NightOperations['announcements'][number] & {
   compensation?: { coins: number; claimUntil: number };
 };
@@ -162,19 +173,20 @@ export function createControlApi(session: Session, accessLost: () => Promise<voi
     return result as T;
   }
   return {
-    carromBulletins: () => request<CarromBulletins>('carrom-announcements'),
+    carromBulletins: (game?: BulletinGame) => request<CarromBulletins>(bulletinPath(game)),
     saveCarromBulletins: (
       revision: number,
       reason: string,
       announcements: CarromBulletins['draft'],
+      game?: BulletinGame,
     ) =>
-      request<CarromBulletins>('carrom-announcements/draft', {
+      request<CarromBulletins>(bulletinPath(game, '/draft'), {
         expectedVersion: revision,
         reason,
         announcements,
       }),
-    publishCarromBulletins: (revision: number, reason: string) =>
-      request<CarromBulletins>('carrom-announcements/publish', {
+    publishCarromBulletins: (revision: number, reason: string, game?: BulletinGame) =>
+      request<CarromBulletins>(bulletinPath(game, '/publish'), {
         expectedVersion: revision,
         reason,
       }),

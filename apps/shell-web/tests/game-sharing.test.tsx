@@ -50,6 +50,23 @@ it('retains only the selected Game public parameters', () => {
   ).toBe(`${river}?route=bridges&renderDetail=original`);
 });
 
+it.each(['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'])(
+  'retains only an unambiguous public invitation for %s',
+  (id) => {
+    const query = 'room=0051ABCDEF89';
+    expect(publicGameQuery(id, query + '&game=' + id + '&password=1234&token=secret&dev=1')).toBe(
+      query,
+    );
+    for (const invalid of [
+      query + '&' + query,
+      query + '&game=other',
+      'room=01',
+      query + '&game=' + id + '&game=' + id,
+    ])
+      expect(publicGameQuery(id, invalid)).toBe('');
+  },
+);
+
 const challenges = [
   ['porcelain-puzzle', 'level=100'],
   ['porcelain-puzzle', 'room=ABC123'],

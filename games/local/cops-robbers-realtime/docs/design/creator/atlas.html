@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>别跑！街区围捕 · 界面图集</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        --accent: #efcc7e;
+        --bg: #11171e;
+        background: var(--bg);
+        margin: 0;
+        color: #f6f7f8;
+        font:
+          15px/1.45 'Microsoft YaHei UI',
+          'PingFang SC',
+          system-ui,
+          sans-serif;
+      }
+      button {
+        font: inherit;
+        border: 0;
+        color: inherit;
+        background: transparent;
+        cursor: pointer;
+        padding: 0;
+        touch-action: manipulation;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      header,
+      nav,
+      footer,
+      #more {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      header {
+        border-bottom: 1px solid #343e46;
+        min-height: 78px;
+        padding: 12px 3.6vw;
+        justify-content: space-between;
+      }
+      header small {
+        display: block;
+        font-size: 12px;
+        color: #afbec9;
+      }
+      h1 {
+        margin: 0;
+        font-size: 23px;
+        letter-spacing: 1px;
+      }
+      nav button,
+      footer button,
+      #more button {
+        border-radius: 24px;
+        padding: 10px 17px;
+        background: #222c36;
+        min-height: 43px;
+        border: 1px solid #384551;
+        white-space: nowrap;
+        font-size: 14px;
+      }
+      nav button:hover,
+      footer button:hover,
+      #more button:hover {
+        border-color: var(--accent);
+      }
+      button.on {
+        background: var(--accent);
+        color: #132029;
+        border-color: transparent;
+        font-weight: 700;
+      }
+      #content {
+        display: grid;
+        grid-template-columns: clamp(188px, 18vw, 255px) 1fr;
+        max-width: 1710px;
+        margin: auto;
+      }
+      aside {
+        padding: 22px 12px 40px 2.8vw;
+        border-right: 1px solid #343e46;
+        max-height: calc(100svh - 78px);
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #45525b transparent;
+      }
+      aside h2 {
+        color: #8e9eab;
+        margin: 14px 0 6px 10px;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 3px;
+      }
+      aside h2:first-child {
+        margin-top: 0;
+      }
+      aside button {
+        display: flex;
+        text-align: left;
+        gap: 15px;
+        width: 100%;
+        padding: 9px 14px;
+        font-size: 15px;
+        border-radius: 10px;
+        color: #e0e9ef;
+        margin-bottom: 3px;
+      }
+      aside button:not(.on):hover {
+        background: #28323c;
+      }
+      b {
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.64;
+      }
+      main {
+        padding: 15px 24px 10px;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: calc(100svh - 80px);
+        background: radial-gradient(ellipse at 50% 40%, #293945 0%, transparent 72%);
+      }
+      #focus {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: clamp(10px, 5vw, 82px);
+        justify-content: center;
+      }
+      #demo {
+        position: relative;
+        width: min(100%, calc((100svh - 128px) * var(--ar)));
+        flex: none;
+        aspect-ratio: var(--ar);
+        border-radius: 13px;
+        box-shadow:
+          0 0 0 1px #ffffff2b,
+          0 20px 46px #0006;
+        overflow: hidden;
+      }
+      #demo button {
+        position: absolute;
+        border-radius: 8px;
+      }
+      #demo button:hover,
+      #demo button:focus-visible,
+      #demo.hints button {
+        box-shadow:
+          inset 0 0 0 2px #fff,
+          inset 0 0 0 4px #15345588;
+        background: #fff3;
+      }
+      #demo button:hover,
+      #demo button:focus-visible {
+        background: #ffda6188;
+      }
+      .info {
+        max-width: 260px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      #number {
+        color: var(--accent);
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        font-variant-numeric: tabular-nums;
+      }
+      #name {
+        margin: 0;
+        font-size: 30px;
+      }
+      p {
+        color: #b0bcc5;
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.85;
+      }
+      #more {
+        flex-wrap: wrap;
+        max-width: 260px;
+        align-content: start;
+        gap: 8px;
+      }
+      #more button {
+        color: #e0e8ec;
+        font-size: 13px;
+        padding: 7px 13px;
+        min-height: 38px;
+      }
+      footer button {
+        font-size: 18px;
+        min-width: 54px;
+        padding: 8px 12px;
+      }
+      footer button small {
+        font-size: 13px;
+      }
+      #all {
+        display: grid;
+        width: 100%;
+        gap: 22px 14px;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        align-items: start;
+        padding: 16px;
+      }
+      #all button {
+        text-align: left;
+        font-size: 14px;
+        color: #bec9d2;
+      }
+      #all span {
+        display: block;
+        width: 100%;
+        aspect-ratio: var(--ar);
+        border-radius: 7px;
+        margin: 0 0 10px;
+        box-shadow: 0 0 0 1px #ffffff30;
+      }
+      #all button:hover span {
+        box-shadow: 0 0 0 2px var(--accent);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body.wide #all {
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+      body.wide #focus {
+        flex-direction: column;
+        gap: 22px;
+      }
+      body.wide .info {
+        max-width: none;
+        width: 100%;
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 8px 28px;
+        align-items: center;
+      }
+      body.wide #demo {
+        width: min(100%, calc((100svh - 281px) * var(--ar)));
+      }
+      body.wide #name {
+        grid-column: 2;
+        font-size: 23px;
+      }
+      body.wide #more {
+        grid-column: 1/4;
+        max-width: none;
+        order: 4;
+      }
+      body.wide p {
+        grid-column: 1/4;
+        order: 5;
+      }
+      @media (max-width: 950px) {
+        #content {
+          display: block;
+        }
+        aside {
+          display: none;
+        }
+        main {
+          padding: 17px;
+        }
+        #focus {
+          gap: 24px;
+        }
+        header {
+          padding: 12px 20px;
+        }
+        nav button {
+          padding: 9px 14px;
+        }
+      }
+      @media (max-width: 680px), (max-height: 600px) {
+        body {
+          padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+            env(safe-area-inset-left);
+        }
+        header {
+          padding: 8px 12px;
+          min-height: 60px;
+          gap: 6px;
+        }
+        h1 {
+          font-size: 16px;
+          letter-spacing: 0;
+        }
+        header small {
+          font-size: 10px;
+        }
+        nav {
+          gap: 5px;
+        }
+        nav button {
+          font-size: 12px;
+          padding: 5px 10px;
+          min-height: 38px;
+        }
+        main {
+          padding: 12px 10px;
+          min-height: unset;
+        }
+        #focus {
+          flex-direction: column;
+          gap: 14px;
+        }
+        #demo,
+        body.wide #demo {
+          width: min(100%, calc((100svh - 150px) * var(--ar)));
+          min-width: min(280px, 100%);
+        }
+        .info,
+        body.wide .info {
+          display: flex;
+          flex-wrap: wrap;
+          flex-direction: row;
+          gap: 10px 12px;
+          align-items: center;
+          max-width: unset;
+          width: 100%;
+          padding: 0 5px;
+        }
+        #number {
+          font-size: 12px;
+          letter-spacing: 0;
+        }
+        #name,
+        body.wide #name {
+          font-size: 16px;
+        }
+        p {
+          order: 4;
+          font-size: 12px;
+        }
+        #more,
+        body.wide #more {
+          max-width: unset;
+          order: 3;
+        }
+        footer {
+          margin-left: auto;
+          gap: 4px;
+        }
+        footer button {
+          padding: 5px 10px;
+          min-width: 36px;
+          min-height: 38px;
+        }
+        footer button small {
+          font-size: 12px;
+        }
+        #all {
+          padding: 4px;
+          gap: 12px 8px;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        #all button {
+          font-size: 12px;
+        }
+        #all b {
+          display: none;
+        }
+        body.wide #all {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 370px) {
+        header small {
+          display: none;
+        }
+        nav button {
+          padding: 6px;
+        }
+        #number {
+          display: none;
+        }
+      }
+      @media (max-height: 560px) and (orientation: landscape) {
+        #demo,
+        body.wide #demo {
+          width: min(66%, calc((100svh - 96px) * var(--ar)));
+          min-width: unset;
+        }
+        #focus,
+        body.wide #focus {
+          flex-direction: row;
+          gap: 17px;
+        }
+        .info,
+        body.wide .info {
+          width: 30%;
+          align-content: start;
+          gap: 10px;
+        }
+        #more {
+          display: none;
+        }
+        footer {
+          margin-left: 0;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #all span {
+          transition: box-shadow 0.16s;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1 id="title"></h1>
+        <small>界面图集 · Cocos Creator</small>
+      </div>
+      <nav>
+        <button id="home">回首页</button><button id="hint" aria-pressed="false">显示热区</button
+        ><button class="on" id="overview">看全图</button>
+      </nav>
+    </header>
+    <section id="content">
+      <aside id="list" aria-label="选择界面"></aside>
+      <main>
+        <section id="focus">
+          <div id="demo" role="group" aria-label="交互预览"></div>
+          <div class="info">
+            <div id="number"></div>
+            <h2 id="name" aria-live="polite"></h2>
+            <footer>
+              <button id="prev" aria-label="上一张">‹</button
+              ><button id="back"><small>返回</small></button
+              ><button id="next" aria-label="下一张">›</button>
+            </footer>
+            <div id="more"></div>
+            <p>
+              点画面里的按钮跳转，也可以用方向键翻页。图集取自游戏运行画面，使用测试角色。部分步骤已合并，操作不会发送消息或扣除金币。
+            </p>
+          </div>
+        </section>
+        <section id="all" aria-label="全部界面" hidden></section>
+      </main>
+    </section>
+    <script>
+      'use strict';
+      const data = {"title":"别跑！街区围捕","width":844,"height":390,"columns":8,"rows":10,"entries":[{"name":"home","label":"首页","group":"首页","links":[["profile",1.62,1.62,17.61,14.05],["tasks",20.11,2.16,10.99,12.7],["mail",33.59,2.16,5.5,12.97],["settings",40.21,2.16,5.5,12.97],["primary",60.52,46.3,35.06,16.4],["levels",59.4,65.13,18.03,13.6],["rooms",78.67,65.13,18.03,13.6],["online",2.5,80.8,10.02,16.5],["board0",12.51,80.8,10.02,16.5],["store",22.53,80.8,10.02,16.5],["bag",32.55,80.8,10.02,16.5],["wheel",42.56,80.8,10.02,16.5],["chat",59.4,82.83,18.15,12.16],["setup",78.55,82.83,18.15,12.16],["inbox",2.62,18.65,26.48,11.89]]},{"name":"profile","label":"个人资料","group":"首页","links":[["@back",2,1.35,8.74,12.97],["name",85.89,1.35,12.11,12.97],["friends",48.21,19.19,22.96,23.15],["chat",72.42,19.19,22.96,23.15],["tasks",48.21,45.05,22.96,23.15],["wheel",72.42,45.05,22.96,23.15],["bag",48.21,70.9,22.96,23.15],["settings",72.42,70.9,22.96,23.15]]},{"name":"name","label":"修改昵称","group":"首页","links":[["@back",27.33,59.19,22.17,12.97],["profile",50.5,59.19,22.17,12.97]]},{"name":"settings","label":"设置","group":"首页","links":[["@back",2,1.35,8.74,12.97],["help",85.89,1.35,12.11,12.97],["theme",55.84,27.57,19.27,17.3],["palette",76.11,27.57,19.27,17.3],["slide",55.84,47.03,19.27,17.3],["skins",76.11,47.03,19.27,17.3],["particles",55.84,66.49,19.27,17.3],["bag",76.11,66.49,19.27,17.3]]},{"name":"help","label":"玩法说明","group":"首页","links":[["@back",2,1.35,8.74,12.97],["primary",85.89,1.35,12.11,12.97]]},{"name":"evening","label":"主题首页","group":"首页","links":[["profile",1.62,1.62,17.61,14.05],["tasks",20.11,2.16,10.99,12.7],["mail",33.59,2.16,5.5,12.97],["settings",40.21,2.16,5.5,12.97],["primary",60.52,46.3,35.06,16.4],["levels",59.4,65.13,18.03,13.6],["rooms",78.67,65.13,18.03,13.6],["online",2.5,80.8,10.02,16.5],["board0",12.51,80.8,10.02,16.5],["store",22.53,80.8,10.02,16.5],["bag",32.55,80.8,10.02,16.5],["wheel",42.56,80.8,10.02,16.5],["chat",59.4,82.83,18.15,12.16],["setup",78.55,82.83,18.15,12.16]]},{"name":"levels","label":"关卡挑战","group":"挑战","links":[["@back",2,1.35,8.74,12.97],["setup",85.89,1.35,12.11,12.97],["quick",43.55,19.19,16.78,12.43],["primary",26.02,41.62,7.8,17.84],["primary",78.79,41.62,7.8,17.84]]},{"name":"quick","label":"短局试炼","group":"挑战","links":[["@back",2,1.35,8.74,12.97],["setup",85.89,1.35,12.11,12.97],["levels",26.02,19.19,16.78,12.43],["challenge",26.02,41.62,22.12,52.43]]},{"name":"challenge","label":"开局","group":"挑战","links":[["pause",90.13,3.24,5.99,12.97],["street-start",86.64,78.38,12.61,14.86]]},{"name":"street-start","label":"开始追赶","group":"挑战","links":[["pause",90.13,3.24,5.99,12.97],["street-turn",3.87,83.78,5.99,12.43],["street-turn",46.13,41.62,7.74,16.76]]},{"name":"street-turn","label":"更换队员","group":"挑战","links":[["pause",90.13,3.24,5.99,12.97],["result",46.13,41.62,7.74,16.76]]},{"name":"result","label":"结算","group":"挑战","links":[["primary",49.25,30,38.15,15.41],["invite-level",49.25,47.3,38.15,15.41],["challenge",49.25,64.59,18.58,15.41],["home",68.83,64.59,18.58,15.41]]},{"name":"invite-level","label":"接受关卡","group":"挑战","links":[["@back",27.33,62.7,22.17,12.97],["challenge",50.5,62.7,22.17,12.97]]},{"name":"primary","label":"街区挑战","group":"玩法","links":[["pause",90.13,3.24,5.99,12.97]]},{"name":"setup","label":"模式选择","group":"玩法","links":[["@back",2,1.35,8.74,12.97],["bot",26.02,79.46,22.54,14.32],["local",49.43,79.46,22.54,14.32],["levels",72.84,79.46,22.54,14.32]]},{"name":"bot","label":"人机对战","group":"玩法","links":[["pause",90.13,3.24,5.99,12.97]]},{"name":"local","label":"同机对战","group":"玩法","links":[["pause",90.13,3.24,5.99,12.97]]},{"name":"pause","label":"暂停","group":"玩法","links":[["@back",29.52,20.07,40.96,15.41],["help",29.52,38.04,19.98,15.41],["settings",50.5,38.04,19.98,15.41],["challenge",29.52,56.01,19.98,15.41],["home",50.5,56.01,19.98,15.41],["invite-level",29.52,73.99,40.96,15.41]]},{"name":"duel","label":"联机对战","group":"玩法","links":[["pause",90.13,3.24,5.99,12.97],["emotes",86.76,81.89,12.49,13.78]]},{"name":"online","label":"在线玩家","group":"好友","links":[["@back",2,1.35,8.74,12.97],["chat",85.89,1.35,12.11,12.97],["friends",43.52,19.19,16.87,12.7],["requests",61.01,19.19,16.87,12.7],["requests",78.51,19.19,16.87,12.7],["member",26.02,34.59,69.36,18.2],["member",26.02,54.41,69.36,18.2]]},{"name":"member","label":"名片","group":"好友","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["friends",26.02,80,22.54,13.78],["dm",49.43,80,22.54,13.78],["empty-room",72.84,80,22.54,13.78]]},{"name":"requests","label":"好友申请","group":"好友","links":[["@back",2,1.35,8.74,12.97],["chat",85.89,1.35,12.11,12.97],["online",26.02,19.19,16.87,12.7],["friends",43.52,19.19,16.87,12.7],["friends",79.52,37.75,7.37,12.43],["online",87.26,37.75,7.37,12.43]]},{"name":"friends","label":"好友列表","group":"好友","links":[["@back",2,1.35,8.74,12.97],["chat",85.89,1.35,12.11,12.97],["online",26.02,19.19,16.87,12.7],["requests",61.01,19.19,16.87,12.7],["requests",78.51,19.19,16.87,12.7],["member",26.02,34.59,69.36,18.2],["member",26.02,54.41,69.36,18.2]]},{"name":"dm","label":"私聊","group":"好友","links":[["@back",2,1.35,8.74,12.97],["online",85.89,1.35,12.11,12.97],["draft",26.02,80.81,22.45,12.97],["stickers",49.47,80.81,22.45,12.97],["empty-room",72.93,80.81,22.45,12.97],["letter",26.02,19.19,69.36,25.14],["letter",26.02,45.95,69.36,25.14]]},{"name":"emotes","label":"对局表情","group":"好友","links":[["chat",29.89,37.03,12.74,15.14],["duel",29.89,62.97,40.21,12.97]]},{"name":"chat","label":"消息大厅","group":"消息","links":[["@back",2,1.35,8.74,12.97],["online",85.89,1.35,12.11,12.97],["draft",26.02,80.81,22.45,12.97],["stickers",49.47,80.81,22.45,12.97],["rooms",72.93,80.81,22.45,12.97],["letter",26.02,19.19,69.36,25.14],["letter",26.02,45.95,69.36,25.14]]},{"name":"draft","label":"写消息","group":"消息","links":[["@back",27.33,59.19,22.17,12.97],["@back",50.5,59.19,22.17,12.97]]},{"name":"stickers","label":"聊天表情","group":"消息","links":[["@back",2,1.35,8.74,12.97],["online",85.89,1.35,12.11,12.97],["chat",26.02,66.22,22.45,12.7],["draft",26.02,80.81,22.45,12.97],["rooms",72.93,80.81,22.45,12.97],["letter",26.02,19.19,69.36,25.14]]},{"name":"mail","label":"信箱","group":"消息","links":[["@back",2,1.35,8.74,12.97],["chat",85.89,1.35,12.11,12.97],["inbox",61.2,19.19,34.18,12.7],["notice",26.02,34.32,69.36,22.16]]},{"name":"notice","label":"公告详情","group":"消息","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["claimed",26.02,80.81,69.36,12.97]]},{"name":"claimed","label":"补偿到账","group":"消息","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97]]},{"name":"inbox","label":"私信与邀请","group":"消息","links":[["@back",2,1.35,8.74,12.97],["chat",85.89,1.35,12.11,12.97],["mail",26.02,19.19,34.18,12.7],["letter",26.02,34.32,69.36,22.16]]},{"name":"letter","label":"私信详情","group":"消息","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["dm",26.02,80.81,69.36,12.97]]},{"name":"rooms","label":"对局大厅","group":"对局","links":[["@back",2,1.35,8.74,12.97],["chat",85.89,1.35,12.11,12.97],["matching",26.02,19.19,22.62,12.97],["create",49.39,19.19,22.62,12.97],["join",72.76,19.19,22.62,12.97],["setup",26.02,33.78,34.18,12.43],["friends",61.2,33.78,34.18,12.43]]},{"name":"join","label":"输入房号","group":"对局","links":[["@back",27.33,59.19,22.17,12.97],["room",50.5,59.19,22.17,12.97]]},{"name":"create","label":"创建房间","group":"对局","links":[["@back",2,1.35,8.74,12.97],["rooms",85.89,1.35,12.11,12.97],["public-room",26.02,79.19,34.18,14.59],["password",61.2,79.19,34.18,14.59]]},{"name":"password","label":"设置密码","group":"对局","links":[["@back",27.33,59.19,22.17,12.97],["empty-room",50.5,59.19,22.17,12.97]]},{"name":"empty-room","label":"邀请好友","group":"对局","links":[["@back",2,1.35,8.74,12.97],["rooms",85.89,1.35,12.11,12.97],["friends",49.43,80.81,22.54,12.97],["room",72.84,80.81,22.54,12.97]]},{"name":"room","label":"好友到场","group":"对局","links":[["@back",2,1.35,8.74,12.97],["rooms",85.89,1.35,12.11,12.97],["duel",72.84,80.81,22.54,12.97]]},{"name":"matching","label":"随机匹配","group":"对局","links":[["@back",2,1.35,8.74,12.97],["rooms",85.89,1.35,12.11,12.97],["rooms",26.02,80.81,69.36,12.97]]},{"name":"public-room","label":"公开房","group":"对局","links":[["@back",2,1.35,8.74,12.97],["rooms",85.89,1.35,12.11,12.97],["friends",43.58,80.81,16.68,12.97],["broadcast",61.14,80.81,16.68,12.97],["room",78.69,80.81,16.68,12.97]]},{"name":"broadcast","label":"发布确认","group":"对局","links":[["@back",27.33,62.7,22.17,12.97],["public-card",50.5,62.7,22.17,12.97]]},{"name":"public-card","label":"加入邀请","group":"对局","links":[["@back",2,1.35,8.74,12.97],["online",85.89,1.35,12.11,12.97],["draft",26.02,80.81,22.45,12.97],["stickers",49.47,80.81,22.45,12.97],["rooms",72.93,80.81,22.45,12.97],["room",57.24,27.3,8.74,12.43]]},{"name":"store","label":"商城","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["bag",85.89,1.35,12.11,12.97],["store2",81.77,81.35,13.61,12.7],["theme",26.02,33.24,16.5,47.03],["daylight",43.64,33.24,16.5,47.03],["sea-glass",61.26,33.24,16.5,47.03],["sakura",78.88,33.24,16.5,47.03]]},{"name":"store2","label":"更多装扮","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["bag",85.89,1.35,12.11,12.97],["store",26.02,81.35,13.61,12.7],["store3",81.77,81.35,13.61,12.7],["costume",26.02,33.24,16.5,47.03],["laurel",43.64,33.24,16.5,47.03],["portrait",61.26,33.24,16.5,47.03],["pack",78.88,33.24,16.5,47.03]]},{"name":"store3","label":"在售特效","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["bag",85.89,1.35,12.11,12.97],["store2",26.02,81.35,13.61,12.7],["store4",81.77,81.35,13.61,12.7],["bloom",26.02,33.24,16.5,47.03],["particles",43.64,33.24,16.5,47.03],["dissolve",61.26,33.24,16.5,47.03],["slide",78.88,33.24,16.5,47.03]]},{"name":"store4","label":"更多转场","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["bag",85.89,1.35,12.11,12.97],["store3",26.02,81.35,13.61,12.7],["zoom",26.02,33.24,16.5,47.03]]},{"name":"theme","label":"夜色主题","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97],["night",56.15,80,19.12,14.05],["buy",76.26,80,19.12,14.05]]},{"name":"night","label":"场景预览","group":"装扮","links":[["theme",40.51,81.35,18.98,14.86]]},{"name":"buy","label":"确认购买","group":"装扮","links":[["@back",27.33,62.7,22.17,12.97],["equip",50.5,62.7,22.17,12.97]]},{"name":"equip","label":"装备","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97],["night",56.15,80,19.12,14.05],["evening",76.26,80,19.12,14.05]]},{"name":"bag","label":"背包","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["store",85.89,1.35,12.11,12.97],["equip",26.02,33.24,16.5,47.57]]},{"name":"palette","label":"主题色","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["bag",85.89,1.35,12.11,12.97],["sea-glass",26.02,33.24,16.5,47.57],["sakura",43.64,33.24,16.5,47.57]]},{"name":"sea-glass","label":"海盐青","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"sakura","label":"绯樱红","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"daylight","label":"暖色主题","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97],["dawn",56.15,80,19.12,14.05]]},{"name":"dawn","label":"暖色场景","group":"装扮","links":[["daylight",40.51,81.35,18.98,14.86]]},{"name":"skins","label":"角色皮肤","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["bag",85.89,1.35,12.11,12.97],["costume",26.02,33.24,16.5,47.57]]},{"name":"costume","label":"造型预览","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"portrait","label":"头像","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"laurel","label":"装饰","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"slide","label":"横向滑页","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"zoom","label":"轻盈缩放","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"dissolve","label":"柔和淡入","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"pack","label":"表情包","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"bloom","label":"金色星芒","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"particles","label":"冰蓝流光","group":"装扮","links":[["@back",2,1.35,8.74,12.97],["tasks",85.89,1.35,12.11,12.97],["tasks",82.39,62.7,11.99,12.97]]},{"name":"tasks","label":"任务列表","group":"奖励","links":[["@back",2,1.35,8.74,12.97],["wheel",85.89,1.35,12.11,12.97]]},{"name":"wheel","label":"幸运转盘","group":"奖励","links":[["@back",2,1.35,8.74,12.97],["pool",85.89,1.35,12.11,12.97],["prize",62.78,52.15,31.91,14.59],["history",62.78,80.54,31.91,13.24]]},{"name":"pool","label":"奖池明细","group":"奖励","links":[["@back",2,1.35,8.74,12.97],["wheel",85.89,1.35,12.11,12.97],["history",61.2,19.19,34.18,12.43]]},{"name":"prize","label":"转盘奖励","group":"奖励","links":[["@back",2,1.35,8.74,12.97],["pool",85.89,1.35,12.11,12.97],["history",62.78,80.54,31.91,13.24]]},{"name":"history","label":"转盘记录","group":"奖励","links":[["@back",2,1.35,8.74,12.97],["wheel",85.89,1.35,12.11,12.97],["pool",26.02,19.19,34.18,12.43]]},{"name":"board0","label":"闯关进度","group":"排行","links":[["@back",2,1.35,8.74,12.97],["board4",26.02,19.19,6.74,12.43],["board1",88.64,19.19,6.74,12.43],["profile",26.02,45.95,69.36,16.22]]},{"name":"board1","label":"关卡高分","group":"排行","links":[["@back",2,1.35,8.74,12.97],["board0",26.02,19.19,6.74,12.43],["board2",88.64,19.19,6.74,12.43],["levels",61.2,32.7,34.18,12.16],["profile",26.02,45.95,69.36,16.22]]},{"name":"board2","label":"关卡速通","group":"排行","links":[["@back",2,1.35,8.74,12.97],["board1",26.02,19.19,6.74,12.43],["board3",88.64,19.19,6.74,12.43],["levels",61.2,32.7,34.18,12.16],["profile",26.02,45.95,69.36,16.22]]},{"name":"board3","label":"对战积分","group":"排行","links":[["@back",2,1.35,8.74,12.97],["board2",26.02,19.19,6.74,12.43],["board4",88.64,19.19,6.74,12.43]]},{"name":"board4","label":"对战胜率","group":"排行","links":[["@back",2,1.35,8.74,12.97],["board3",26.02,19.19,6.74,12.43],["board0",88.64,19.19,6.74,12.43]]},{"name":"dev-settings","label":"开发版设置","group":"开发","links":[["@back",2,1.35,8.74,12.97],["help",79.77,1.35,12.11,12.97],["theme",55.84,27.57,19.27,17.3],["palette",76.11,27.57,19.27,17.3],["slide",55.84,47.03,19.27,17.3],["skins",76.11,47.03,19.27,17.3],["particles",55.84,66.49,19.27,17.3],["dev",76.11,66.49,19.27,17.3]]},{"name":"dev","label":"开发工具","group":"开发","links":[["@back",2,1.35,8.74,12.97],["home",79.77,1.35,12.11,12.97],["trial",26.02,29.19,22.45,17.57],["levels",49.47,29.19,22.45,17.57],["store",72.93,29.19,22.45,17.57]]},{"name":"trial","label":"开启试用","group":"开发","links":[["@back",2,1.35,8.74,12.97],["home",79.77,1.35,12.11,12.97],["dev",26.02,29.19,22.45,17.57],["levels",49.47,29.19,22.45,17.57],["store",72.93,29.19,22.45,17.57]]}],"wide":true,"accent":"#65ebde"};
+      const $ = (id) => document.getElementById(id),
+        pages = data.entries;
+      const number = (i) => String(i + 1).padStart(2, '0');
+      const index = (name) =>
+        Math.max(
+          0,
+          pages.findIndex((p) => p.name === name),
+        );
+      const el = (kind, text) => {
+        const node = document.createElement(kind);
+        if (text) node.textContent = text;
+        return node;
+      };
+      const body = document.body;
+      body.classList.toggle('wide', data.wide);
+      body.style.setProperty('--accent', data.accent);
+      body.style.setProperty('--ar', String(data.width / data.height));
+      $('title').textContent = data.title;
+      const buttons = [],
+        stack = [];
+      let current = 0;
+      function sprite(node, k) {
+        node.style.backgroundImage = 'url("screens.jpg")';
+        node.style.backgroundSize = data.columns * 100 + '% ' + data.rows * 100 + '%';
+        node.style.backgroundPosition =
+          ((k % data.columns) * 100) / (data.columns - 1) +
+          '% ' +
+          (Math.floor(k / data.columns) * 100) / (data.rows - 1) +
+          '%';
+      }
+      function gallery(show) {
+        $('focus').hidden = show;
+        $('all').hidden = !show;
+        $('overview').textContent = show ? '看单页' : '看全图';
+        $('hint').disabled = show;
+      }
+      function turn(k, save = true) {
+        if (k === '@back') {
+          turn(stack.pop() ?? 0, false);
+          return;
+        }
+        k = (k + pages.length) % pages.length;
+        if (save && k !== current) {
+          stack.push(current);
+          if (stack.length > 60) stack.shift();
+        }
+        current = k;
+        const page = pages[k];
+        gallery(false);
+        $('number').textContent = number(k) + ' / ' + pages.length + ' · ' + page.group;
+        $('name').textContent = page.label;
+        $('demo').replaceChildren();
+        sprite($('demo'), k);
+        $('more').replaceChildren();
+        const destinations = new Set();
+        for (const [to, x, y, w, h] of page.links) {
+          const j = to === '@back' ? to : index(to);
+          const label = to === '@back' ? '返回' : pages[j].label;
+          const button = el('button');
+          button.title = label;
+          button.setAttribute('aria-label', label);
+          Object.assign(button.style, {
+            left: x + '%',
+            top: y + '%',
+            width: w + '%',
+            height: h + '%',
+          });
+          button.onclick = () => turn(j);
+          button.dataset.target = to;
+          $('demo').append(button);
+          if (j === '@back' || destinations.has(j) || destinations.size >= 6) continue;
+          destinations.add(j);
+          const alt = el('button', label);
+          alt.onclick = () => turn(j);
+          $('more').append(alt);
+        }
+        buttons.forEach((node, i) => node.classList.toggle('on', i === k));
+        const b = buttons[k],
+          parent = $('list');
+        if (
+          b.offsetTop - parent.scrollTop > parent.clientHeight + 15 ||
+          b.offsetTop - 86 < parent.scrollTop
+        )
+          parent.scrollTop = b.offsetTop - 165;
+        window.scrollTo(0, 0);
+      }
+      pages.forEach((page, k) => {
+        if (page.group !== pages[k - 1]?.group) $('list').append(el('h2', page.group));
+        const button = el('button');
+        button.append(el('b', number(k)), page.label);
+        button.onclick = () => turn(k);
+        buttons.push(button);
+        $('list').append(button);
+        const thumb = el('button'),
+          pic = el('span');
+        sprite(pic, k);
+        thumb.append(pic, el('b', number(k) + '  '), page.label);
+        thumb.dataset.name = page.name;
+        thumb.onclick = () => turn(k);
+        $('all').append(thumb);
+      });
+      $('overview').onclick = () => {
+        gallery($('all').hidden);
+        window.scrollTo(0, 0);
+      };
+      $('hint').onclick = () => {
+        const on = $('demo').classList.toggle('hints');
+        $('hint').textContent = on ? '隐藏热区' : '显示热区';
+        $('hint').setAttribute('aria-pressed', String(on));
+      };
+      $('prev').onclick = () => turn(current - 1);
+      $('next').onclick = () => turn(current + 1);
+      $('home').onclick = () => {
+        stack.length = 0;
+        turn(0, false);
+      };
+      $('back').onclick = () => turn('@back');
+      window.onkeydown = (e) => {
+        if (e.key === 'ArrowLeft') turn(current - 1);
+        if (e.key === 'ArrowRight') turn(current + 1);
+        if (e.key === 'Escape') $('all').hidden ? turn('@back') : gallery(false);
+      };
+      turn(0);
+    </script>
+  </body>
+</html>

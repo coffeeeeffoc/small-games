@@ -1,36 +1,27 @@
+import { clubBoard } from './rankings.js';
 import { createCarromWallet, assertCarromSticker, bulletinCoins } from './wallet.js';
-import type { CarromAnnouncement } from '@coffeeeeffoc/service-kit';
+import type { CarromAnnouncement, ClubGame } from '@coffeeeeffoc/service-kit';
 import type { Room } from './types.js';
 import { sql } from 'drizzle-orm';
-import { z } from 'zod';
+import { emoteSchema, roomCodeSchema, clubPostSchema, friendActionSchema } from './club-input.js';
 import type { openDatabase } from '@coffeeeeffoc/service-kit';
 import { assertResourceAuth, playerIdOf, type PlayerAuth } from '../competition/auth.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
 import { publicProfile } from '../competition/profile.js';
-import { chatSendSchema } from '../competition/night-chat-input.js';
 import { CompetitionError } from '../competition/types.js';
 
 type Database = ReturnType<typeof openDatabase>['db'];
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
-const game = 'carrom-club';
-const stickerSchema = z.enum(['hello', 'taunt', 'praise']);
-const post = chatSendSchema
-  .safeExtend({ sticker: stickerSchema.optional() })
-  .refine((input) => !!input.text && (!input.roomCode || input.roomCode.length === 12));
-const roomCodeSchema = z.string().regex(/^[0-9A-F]{12}$/);
-export const emoteSchema = z
-  .object({
-    requestId: z.uuid(),
-    round: z.number().int().positive(),
-    emote: stickerSchema,
-  })
-  .strict();
-const presenceTTL = 90_000;
-const action = z
-  .object({ playerId: z.uuid(), action: z.enum(['request', 'accept', 'decline']) })
-  .strict();
 
-export function createClubStore(db: Database, now: () => number, control?: CompetitionControl) {
+const presenceTTL = 90_000;
+
+export function createClubStore(
+  db: Database,
+  now: () => number,
+  control?: CompetitionControl,
+  game: ClubGame = 'carrom-club',
+  version?: string,
+) {
   const access = async (tx: Tx, auth: PlayerAuth) => {
     const policy = await gamePolicy(control, tx, game);
     assertGameControl(policy, policy?.killEpoch, true);
@@ -38,8 +29,8 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
   };
   const touch = (tx: Tx, owner: string) =>
     tx.execute(
-      sql`insert into runtime.carrom_presence(player_id,seen_at) values(${owner},${now()})
-    on conflict(player_id) do update set seen_at=greatest(runtime.carrom_presence.seen_at,excluded.seen_at)
+      sql`insert into runtime.carrom_presence(game,player_id,seen_at) values(${game},${owner},${now()})
+    on conflict(game,player_id) do update set seen_at=greatest(runtime.carrom_presence.seen_at,excluded.seen_at)
     where runtime.carrom_presence.seen_at < excluded.seen_at - 10000`,
     );
   async function memberRoom(tx: Tx, code: string, auth: PlayerAuth) {
@@ -61,7 +52,14 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
     publicId: String(row.carrom_public_id),
   });
   return {
-    wallet: createCarromWallet(db, now, control),
+    wallet: createCarromWallet(db, now, control, game),
+    async board(auth: PlayerAuth, query: unknown) {
+      return db.transaction(async (tx) => {
+        await access(tx, auth);
+        if (!version) throw new CompetitionError('BOARD_UNAVAILABLE', 404);
+        return clubBoard(tx, game, version, playerIdOf(auth), query);
+      });
+    },
     async presence(auth: PlayerAuth) {
       return db.transaction(async (tx) => {
         await access(tx, auth);
@@ -76,7 +74,7 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
         await touch(tx, owner);
         const [me] = await tx.execute(sql`select p.id,p.display_name,p.carrom_public_id,
           coalesce(t.points,0) as points from runtime.competition_players p
-          left join runtime.carrom_duel_totals t on t.player_id=p.id where p.id=${owner}`);
+          left join ${game === 'carrom-club' ? sql`runtime.carrom_duel_totals` : sql`(select player_id,score as points from runtime.competition_best where board=${game + ':' + version})`} t on t.player_id=p.id where p.id=${owner}`);
         if (!me) throw new CompetitionError('SESSION_EXPIRED', 401);
         const recent = now() - 7 * 86400000;
         const feed = async (direct: boolean) => {
@@ -89,7 +87,7 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
             r.display_name as recipient_name,r.carrom_public_id as recipient_number
             from runtime.carrom_club_messages m join runtime.competition_players p on p.id=m.player_id
             left join runtime.competition_players r on r.id=m.recipient_id
-            where (${where}) and m.created_at>=${recent} order by m.seq desc limit 50`);
+            where m.game=${game} and (${where}) and m.created_at>=${recent} order by m.seq desc limit 50`);
           return rows.map((r) => ({
             ...person(r),
             id: String(r.seq),
@@ -110,15 +108,15 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
         const online =
           await tx.execute(sql`select p.id,p.display_name,p.carrom_public_id, count(*) over() as total
           from runtime.carrom_presence s join runtime.competition_players p on p.id=s.player_id
-          where s.seen_at>${now() - presenceTTL} and s.player_id<>${owner}
+          where s.game=${game} and s.seen_at>${now() - presenceTTL} and s.player_id<>${owner}
           order by s.seen_at desc,p.id limit 100`);
         const relations =
           await tx.execute(sql`select p.id,p.display_name,p.carrom_public_id,f.accepted,f.requested_by
           from runtime.carrom_club_friends f join runtime.competition_players p
           on p.id=case when f.player_a=${owner} then f.player_b else f.player_a end
-          where f.player_a=${owner} or f.player_b=${owner} order by f.created_at desc`);
+          where f.game=${game} and (f.player_a=${owner} or f.player_b=${owner}) order by f.created_at desc`);
         const [bulletin] = await tx.execute(
-          sql`select announcements from carrom_operations.published`,
+          sql`select announcements from carrom_operations.game_published where game=${game}`,
         );
         const announcements = (bulletin!.announcements as CarromAnnouncement[]).filter(
           (a) => a.enabled && a.startsAt <= now() && (a.endsAt === undefined || now() < a.endsAt),
@@ -143,14 +141,14 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
       });
     },
     async post(auth: PlayerAuth, value: unknown) {
-      const input = post.parse(value),
+      const input = clubPostSchema.parse(value),
         owner = playerIdOf(auth);
       return db.transaction(async (tx) => {
         // Serialize per sender across Runtime replicas; retries reuse the original message.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${owner},7142909))`);
         await access(tx, auth);
         const [old] = await tx.execute(
-          sql`select seq,body,recipient_id,room_code,sticker from runtime.carrom_club_messages where player_id=${owner} and request_id=${input.requestId}`,
+          sql`select seq,body,recipient_id,room_code,sticker from runtime.carrom_club_messages where game=${game} and player_id=${owner} and request_id=${input.requestId}`,
         );
         if (old) {
           if (
@@ -162,13 +160,17 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
             throw new CompetitionError('SEQUENCE_CONFLICT');
           return { id: String(old.seq) };
         }
-        if (input.sticker && input.sticker !== 'hello') await assertCarromSticker(tx, owner, now());
+        if (input.sticker && input.sticker !== 'hello')
+          await assertCarromSticker(tx, owner, now(), game);
         if (input.roomCode) {
           const room = await memberRoom(tx, input.roomCode, auth);
           if (
+            (game !== 'carrom-club' &&
+              !input.recipientId &&
+              (!('visibility' in room) || room.visibility !== 'public' || room.passwordHash)) ||
             room.quickMatch ||
             room.status !== 'waiting' ||
-            room.players.length >= room.settings.maxPlayers
+            room.players.length >= (game === 'carrom-club' ? room.settings.maxPlayers : 2)
           )
             throw new CompetitionError('INVITATION_UNAVAILABLE', 422);
         }
@@ -176,21 +178,21 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
           if (input.recipientId === owner) throw new CompetitionError('RECIPIENT_UNAVAILABLE', 422);
           const [a, b] = [owner, input.recipientId].sort();
           const [relation] = await tx.execute(
-            sql`select 1 from runtime.carrom_club_friends where player_a=${a} and player_b=${b} and accepted for share`,
+            sql`select 1 from runtime.carrom_club_friends where game=${game} and player_a=${a} and player_b=${b} and accepted for share`,
           );
           if (!relation) {
             const [available] = await tx.execute(sql`select 1 from runtime.carrom_presence
-              where player_id=${input.recipientId} and seen_at>${now() - presenceTTL}`);
+              where game=${game} and player_id=${input.recipientId} and seen_at>${now() - presenceTTL}`);
             if (!available) throw new CompetitionError('RECIPIENT_UNAVAILABLE', 422);
           }
         }
         const [recent] = await tx.execute(
-          sql`select 1 from runtime.carrom_club_messages where player_id=${owner} and created_at>${now() - 3000} limit 1`,
+          sql`select 1 from runtime.carrom_club_messages where game=${game} and player_id=${owner} and created_at>${now() - 3000} limit 1`,
         );
         if (recent) throw new CompetitionError('CHAT_RATE_LIMIT', 429);
         const [item] =
-          await tx.execute(sql`insert into runtime.carrom_club_messages(player_id,request_id,recipient_id,body,room_code,sticker,created_at)
-          values(${owner},${input.requestId},${input.recipientId ?? null},${input.text},${input.roomCode ?? null},${input.sticker ?? null},${now()}) returning seq`);
+          await tx.execute(sql`insert into runtime.carrom_club_messages(game,player_id,request_id,recipient_id,body,room_code,sticker,created_at)
+          values(${game},${owner},${input.requestId},${input.recipientId ?? null},${input.text},${input.roomCode ?? null},${input.sticker ?? null},${now()}) returning seq`);
         return { id: String(item!.seq) };
       });
     },
@@ -198,32 +200,33 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
       const input = value === undefined ? null : emoteSchema.parse(value);
       return db.transaction(async (tx) => {
         const owner = playerIdOf(auth),
-          room = await memberRoom(tx, roomCodeSchema.parse(code), auth);
+          room = await memberRoom(tx, roomCodeSchema.parse(code), auth),
+          round = game === 'carrom-club' ? room.round : 1;
         if (input) {
-          if (room.status !== 'playing' || input.round !== room.round)
+          if (room.status !== 'playing' || input.round !== round)
             throw new CompetitionError('MATCH_CLOSED');
           await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${owner},7142911))`);
           const [old] =
             await tx.execute(sql`select seq,code,round,emote from runtime.carrom_room_emotes
-            where player_id=${owner} and request_id=${input.requestId}`);
+            where game=${game} and player_id=${owner} and request_id=${input.requestId}`);
           if (old) {
-            if (old.code !== code || Number(old.round) !== room.round || old.emote !== input.emote)
+            if (old.code !== code || Number(old.round) !== round || old.emote !== input.emote)
               throw new CompetitionError('SEQUENCE_CONFLICT');
             return { id: String(old.seq) };
           }
           const [recent] = await tx.execute(sql`select 1 from runtime.carrom_room_emotes
-            where player_id=${owner} and created_at>${now() - 3000} limit 1`);
+            where game=${game} and player_id=${owner} and created_at>${now() - 3000} limit 1`);
           if (recent) throw new CompetitionError('CHAT_RATE_LIMIT', 429);
-          if (input.emote !== 'hello') await assertCarromSticker(tx, owner, now());
+          if (input.emote !== 'hello') await assertCarromSticker(tx, owner, now(), game);
           const [receipt] = await tx.execute(sql`insert into runtime.carrom_room_emotes
-            (code,round,player_id,request_id,emote,created_at)
-            values(${code},${room.round},${owner},${input.requestId},${input.emote},${now()}) returning seq`);
+            (game,code,round,player_id,request_id,emote,created_at)
+            values(${game},${code},${round},${owner},${input.requestId},${input.emote},${now()}) returning seq`);
           return { id: String(receipt!.seq) };
         }
         const rows =
           await tx.execute(sql`select e.seq,e.emote,e.created_at,p.id,p.carrom_public_id,p.display_name
           from runtime.carrom_room_emotes e join runtime.competition_players p on p.id=e.player_id
-          where e.code=${code} and e.round=${room.round} and e.created_at>=${now() - 30000}
+          where e.game=${game} and e.code=${code} and e.round=${round} and e.created_at>=${now() - 30000}
           order by e.seq desc limit 10`);
         return {
           emotes: rows.map((r) => ({
@@ -237,7 +240,7 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
       });
     },
     async friend(auth: PlayerAuth, value: unknown) {
-      const input = action.parse(value),
+      const input = friendActionSchema.parse(value),
         owner = playerIdOf(auth),
         peer = input.playerId;
       if (owner === peer) throw new CompetitionError('RECIPIENT_UNAVAILABLE', 422);
@@ -252,20 +255,30 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
         );
         if (!target) throw new CompetitionError('RECIPIENT_UNAVAILABLE', 422);
         const [old] = await tx.execute(
-          sql`select requested_by,accepted from runtime.carrom_club_friends where player_a=${a} and player_b=${b}`,
+          sql`select requested_by,accepted from runtime.carrom_club_friends where game=${game} and player_a=${a} and player_b=${b}`,
         );
         if (input.action === 'request') {
           if (!old) {
             const [count] =
               await tx.execute(sql`select count(*) filter(where player_a=${owner} or player_b=${owner})::int as mine,
               count(*) filter(where player_a=${peer} or player_b=${peer})::int as theirs
-              from runtime.carrom_club_friends where player_a in (${a}::uuid,${b}::uuid) or player_b in (${a}::uuid,${b}::uuid)`);
+              from runtime.carrom_club_friends where game=${game} and (player_a in (${a}::uuid,${b}::uuid) or player_b in (${a}::uuid,${b}::uuid))`);
             if (Number(count!.mine) >= 200 || Number(count!.theirs) >= 200)
               throw new CompetitionError('FRIEND_LIMIT', 422);
             await tx.execute(
-              sql`insert into runtime.carrom_club_friends values(${a},${b},${owner},false,${now()})`,
+              sql`insert into runtime.carrom_club_friends(game,player_a,player_b,requested_by,accepted,created_at) values(${game},${a},${b},${owner},false,${now()})`,
             );
           }
+        } else if (input.action === 'withdraw' || input.action === 'remove') {
+          // Reject a stale withdrawal after acceptance, or removal of a new
+          // pending request. Neither action can affect a different game.
+          if (!old) return { ok: true };
+          if (
+            input.action === 'withdraw' ? old.accepted || old.requested_by !== owner : !old.accepted
+          )
+            throw new CompetitionError('FRIEND_REQUEST_NOT_FOUND', 404);
+          await tx.execute(sql`delete from runtime.carrom_club_friends
+            where game=${game} and player_a=${a} and player_b=${b}`);
         } else if (input.action === 'accept' && old?.accepted) {
           return { ok: true };
         } else {
@@ -273,11 +286,11 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
             throw new CompetitionError('FRIEND_REQUEST_NOT_FOUND', 404);
           if (input.action === 'accept')
             await tx.execute(
-              sql`update runtime.carrom_club_friends set accepted=true where player_a=${a} and player_b=${b}`,
+              sql`update runtime.carrom_club_friends set accepted=true where game=${game} and player_a=${a} and player_b=${b}`,
             );
           else
             await tx.execute(
-              sql`delete from runtime.carrom_club_friends where player_a=${a} and player_b=${b}`,
+              sql`delete from runtime.carrom_club_friends where game=${game} and player_a=${a} and player_b=${b}`,
             );
         }
         return { ok: true };

@@ -1,4 +1,4 @@
-import { carromAnnouncementsSchema } from '@coffeeeeffoc/service-kit';
+import { type ClubGame, carromAnnouncementsSchema } from '@coffeeeeffoc/service-kit';
 import { ControlError, type CarromBulletins } from './control-model.js';
 import type { AdminSession } from './store.js';
 import type { createControlActions } from './control-access.js';
@@ -8,21 +8,22 @@ export function carromBulletinControl(
   now: () => number,
 ) {
   return {
-    carromBulletins(session: AdminSession) {
-      return withPermission(session, 'control.read', (tx) => tx.carromBulletins());
+    carromBulletins(session: AdminSession, game: ClubGame = 'carrom-club') {
+      return withPermission(session, 'control.read', (tx) => tx.carromBulletins(game));
     },
     writeCarromBulletins(
       session: AdminSession,
       expected: number,
       reason: string,
       draft?: CarromBulletins['draft'],
+      game: ClubGame = 'carrom-club',
     ) {
       const publish = draft === undefined;
       return withPermission(
         session,
         publish ? 'control.publish' : 'control.write',
         async (tx, actor) => {
-          const current = await tx.carromBulletins();
+          const current = await tx.carromBulletins(game);
           if (current.revision !== expected) throw new ControlError('VERSION_CONFLICT');
           const items = carromAnnouncementsSchema.parse(draft ?? current.draft);
           for (const item of items) {
@@ -41,13 +42,13 @@ export function carromBulletinControl(
             )
               throw new ControlError('CARROM_DEADLINE_EXPIRED', 422);
           }
-          if (!(await tx.writeCarromBulletins(expected, publish ? undefined : items)))
+          if (!(await tx.writeCarromBulletins(expected, publish ? undefined : items, game)))
             throw new ControlError('VERSION_CONFLICT');
           await audit(
             tx,
             actor,
             publish ? 'carrom.announcements.publish' : 'carrom.announcements.draft',
-            'carrom-club',
+            game,
             {
               reason,
               revision: expected + 1,
@@ -56,7 +57,7 @@ export function carromBulletinControl(
                 .map((a) => ({ id: a.id, ...a.compensation })),
             },
           );
-          return tx.carromBulletins();
+          return tx.carromBulletins(game);
         },
       );
     },

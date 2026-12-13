@@ -26,7 +26,11 @@ export function isPublicCompetitionPath(pathname) {
     )
   )
     return true;
-  if (pathname === '/api/competition/v1/runs/cops-robbers-realtime') return true;
+  if (
+    pathname.includes('/club') ||
+    pathname.startsWith('/api/competition/v1/runs/cops-robbers-realtime')
+  )
+    return competitionPaths.test(pathname) && pathname.startsWith('/api/competition/v1/');
   if (
     /^\/api\/competition\/v1\/games\/night-overwatch\/runs\/[a-f0-9-]{36}\/resume$/.test(pathname)
   )

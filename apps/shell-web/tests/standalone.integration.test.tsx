@@ -15,7 +15,7 @@ it('lists featured Games first and preserves the remaining catalog order', async
     const featuredTitles = [
       '浪湾卡丁车',
       '围捕小队',
-      '街区追捕',
+      '别跑！街区围捕',
       '词屿 · 字母叠叠乐',
       '此时 · 此地',
       '象五子棋',

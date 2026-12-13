@@ -388,6 +388,7 @@ export async function verifyOfficialPackage({
   apiUrl = '',
   adsEnabled = false,
   adUnitId = '',
+  identityProvider,
   officialConversionProof,
 } = {}) {
   if (!/^[a-f0-9]{64}$/.test(currentSourceHash || ''))
@@ -412,6 +413,7 @@ export async function verifyOfficialPackage({
       preview: false,
       adsEnabled,
       adUnitId,
+      identityProvider,
     });
   }
   if (!officialToolPath)

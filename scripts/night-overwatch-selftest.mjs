@@ -1,4 +1,5 @@
 // A local, isolated TapTap test stack. Sakura Frp terminates public HTTPS at the loopback gateway.
+import { attachPreviews } from './club-preview.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -236,7 +237,7 @@ if (operation === 'plan') {
     );
     await writeFile(
       nginx,
-      before.replace(
+      attachPreviews(before).replace(
         route,
         'location ~ ^/api/competition/v1/(?:me$|sessions/(?:guest|platform|refresh|upgrade|logout)$|games/night-overwatch(?:/|$)) {',
       ),

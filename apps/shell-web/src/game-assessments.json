@@ -377,7 +377,7 @@
     },
     {
       "id": "cops-robbers-realtime",
-      "title": "街区追捕",
+      "title": "别跑！街区围捕",
       "source": "games/local/cops-robbers-realtime",
       "disposition": "potential",
       "potential": ["fun", "potential"],

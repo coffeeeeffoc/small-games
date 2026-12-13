@@ -690,7 +690,7 @@ export function nineNativeFileScopes({
       for (const reader of [readBase, readHead]) {
         assert.equal(
           digest(reader('scripts/sync-game-dev-mode.mjs')),
-          '0456683f14b20bbad0664907a9b00e1bd7825732345f637a4f67156cb94f107d',
+          'a7bdfceb6017a6b0fb55a150fa27b5ddcacd0b764b8ea1ebf21683d94977a542',
         );
         assert.equal(typeof reader(file), 'string');
       }
@@ -720,6 +720,7 @@ export function nineNativeFileScopes({
             [
               '160000 commit 0b7d2b346a670e7300ce9126728c76b6018c0c98\t' + source + '\n',
               '160000 commit d68f82b674ddb66a1e0f87e8d4639cd4e397b927\t' + source + '\n',
+              '160000 commit 3365d54fbf4b0f887b23fe3f40c85405383ebb7e\t' + source + '\n',
             ].includes(readHeadEntry(source)),
           );
           consumers.push(source);
@@ -728,6 +729,27 @@ export function nineNativeFileScopes({
         const metadata = JSON.parse(readHead(pkg.dir + '/package.json'));
         const build = metadata.scripts?.build || '';
         const generated = /\bnode scripts\/build\.mjs web-mobile\b/.test(build);
+        // The registered Carrom wrapper delegates both the web entry and the
+        // mirror copy to build-platform. Unknown overrides stay unclassified.
+        const custom = metadata.coffeeeeffoc?.devMode;
+        if (pkg.dir === 'games/local/carrom-club') {
+          assert.equal(build, 'node scripts/build.mjs web-mobile');
+          assert.deepEqual(custom, {
+            runtime: 'dev-mode.js',
+            buildSource: 'scripts/build-platform.mjs',
+          });
+          assert.equal(readHead(pkg.dir + '/scripts/build.mjs').trim(), "import '../build.mjs';");
+          const main = readHead(pkg.dir + '/build.mjs');
+          assert(main.includes("import { buildPlatform } from './scripts/build-platform.mjs';"));
+          assert(main.includes('await buildPlatform(target,'));
+          const host = readHead(pkg.dir + '/' + custom.buildSource);
+          assert(
+            host.includes(
+              "await cp(path.join(root, 'dev-mode.js'), path.join(out, 'dev-mode.js'))",
+            ),
+          );
+          assert(host.includes('<script src="./dev-mode.js"></script>'));
+        } else assert.equal(custom, undefined);
         let entry;
         if (!generated) {
           try {
@@ -737,16 +759,18 @@ export function nineNativeFileScopes({
           }
           assert(/<script\b[^>]*\bsrc=["']\.\/dev-mode\.js["'][^>]*><\/script>/.test(entry));
         }
-        const runtime = generated
-          ? 'scripts/dev-mode.js'
-          : (() => {
-              try {
-                readHead(pkg.dir + '/index.html');
-                return 'dev-mode.js';
-              } catch {
-                return 'static-site/dev-mode.js';
-              }
-            })();
+        const runtime =
+          custom?.runtime ??
+          (generated
+            ? 'scripts/dev-mode.js'
+            : (() => {
+                try {
+                  readHead(pkg.dir + '/index.html');
+                  return 'dev-mode.js';
+                } catch {
+                  return 'static-site/dev-mode.js';
+                }
+              })());
         assert.equal(
           typeof readHead(
             pkg.dir + '/' + runtime.replace(/\.js$/, file.endsWith('.d.ts') ? '.d.ts' : '.js'),
@@ -754,7 +778,7 @@ export function nineNativeFileScopes({
           'string',
         );
         if (!/\bvite\s+build\b/.test(build) && build) {
-          const producer = build.match(/\bnode\s+(\S+)/)?.[1];
+          const producer = custom?.buildSource ?? build.match(/\bnode\s+(\S+)/)?.[1];
           assert(producer && readHead(pkg.dir + '/' + producer).includes('dev-mode.js'));
         }
         consumers.push(pkg.dir);

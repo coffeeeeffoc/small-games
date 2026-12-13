@@ -1,3 +1,4 @@
+import { clubGames, localApi } from './platforms/creator-club/stage.mjs';
 import { carromLocalApi } from './games/local/carrom-club/network-config.mjs';
 
 /** 仅填写公开的渠道配置。
@@ -115,8 +116,94 @@ const nightBuild = {
   localBackend: false,
 };
 
+// 三款游戏可整批构建，或通过 SMALL_GAMES_BUILD_PROFILE 单独选择。
+// 空白广告位保持关闭。只给已开通的游戏填入本应用所属的 ID 即可启用。
+// 也可直接在下方各字段填写公开 ID。登录密钥只在服务器配置。
+const clubChannels = {
+  'cops-robbers': {
+    wechatApp: process.env.COPS_ROBBERS_WECHAT_APP_ID || '',
+    wechatAd: process.env.COPS_ROBBERS_WECHAT_AD_UNIT_ID || '',
+    tapAd: process.env.COPS_ROBBERS_TAPTAP_AD_UNIT_ID || '',
+    tapNativeApp: process.env.COPS_ROBBERS_TAPTAP_MINIAPP_ID || '',
+    tapNativeAd: process.env.COPS_ROBBERS_TAPTAP_NATIVE_AD_UNIT_ID || '',
+    tapLogin: process.env.COPS_ROBBERS_TAPTAP_LOGIN === '1',
+  },
+  'cops-robbers-realtime': {
+    wechatApp: process.env.COPS_ROBBERS_REALTIME_WECHAT_APP_ID || '',
+    wechatAd: process.env.COPS_ROBBERS_REALTIME_WECHAT_AD_UNIT_ID || '',
+    tapAd: process.env.COPS_ROBBERS_REALTIME_TAPTAP_AD_UNIT_ID || '',
+    tapNativeApp: process.env.COPS_ROBBERS_REALTIME_TAPTAP_MINIAPP_ID || '',
+    tapNativeAd: process.env.COPS_ROBBERS_REALTIME_TAPTAP_NATIVE_AD_UNIT_ID || '',
+    tapLogin: process.env.COPS_ROBBERS_REALTIME_TAPTAP_LOGIN === '1',
+  },
+  'xiangqi-five': {
+    wechatApp: process.env.XIANGQI_FIVE_WECHAT_APP_ID || '',
+    wechatAd: process.env.XIANGQI_FIVE_WECHAT_AD_UNIT_ID || '',
+    tapAd: process.env.XIANGQI_FIVE_TAPTAP_AD_UNIT_ID || '',
+    tapNativeApp: process.env.XIANGQI_FIVE_TAPTAP_MINIAPP_ID || '',
+    tapNativeAd: process.env.XIANGQI_FIVE_TAPTAP_NATIVE_AD_UNIT_ID || '',
+    tapLogin: process.env.XIANGQI_FIVE_TAPTAP_LOGIN === '1',
+  },
+};
+function clubProfile(games) {
+  const map = (f) => Object.fromEntries(games.map((game) => [game, f(clubChannels[game], game)]));
+  return {
+    version: 2,
+    games,
+    outputRoot: nightBuild.outputRoot,
+    buildType: 'development',
+    localBackend: true,
+    apiUrls: {
+      test: process.env.CLUB_GAMES_API_URL || localApi,
+      ...(process.env.CLUB_GAMES_PRODUCTION_API_URL
+        ? { production: process.env.CLUB_GAMES_PRODUCTION_API_URL }
+        : {}),
+    },
+    ads: [false],
+    backend: [process.env.CLUB_GAMES_OFFLINE !== '1'],
+    targets: [
+      {
+        platform: 'taptap',
+        type: 'h5',
+        ads: 'configured',
+        adUnits: map((c) => c.tapAd),
+        tapServices: map((c, id) =>
+          c.tapLogin ? nightBuild.targets[0].tapServices[id] : { enabled: false },
+        ),
+      },
+      {
+        platform: 'wechat',
+        type: 'minigame',
+        ads: 'configured',
+        appIds: map((c) => c.wechatApp),
+        adUnits: map((c) => c.wechatAd),
+      },
+      // TapTap 原生小游戏使用本机的官方插件，独立于 H5。
+      ...(process.env.CLUB_GAMES_TAPTAP_NATIVE === '1'
+        ? [
+            {
+              platform: 'taptap',
+              type: 'minigame',
+              ads: 'configured',
+              pluginArchive:
+                process.env.TAPTAP_PLUGIN_ARCHIVE ||
+                process.env.TAPTAP_OFFICIAL_PLUGIN_ARCHIVE ||
+                '.scratch/taptap-local/tools/tap-minigame-ts-1.2.2.zip',
+              appIds: map((c) => c.tapNativeApp),
+              adUnits: map((c) => c.tapNativeAd),
+              tapLogin: map((c) => c.tapLogin),
+            },
+          ]
+        : []),
+    ],
+  };
+}
+export const clubBuild = clubProfile(clubGames);
+
 // 修改此处即可切换默认项目，也可用 SMALL_GAMES_BUILD_PROFILE 临时选择。
 const profiles = {
+  'club-games': clubBuild,
+  ...Object.fromEntries(clubGames.map((game) => [game, clubProfile([game])])),
   'night-overwatch': nightBuild,
   'carrom-club': {
     version: 2,
@@ -165,6 +252,6 @@ const profiles = {
   },
 };
 export const carromBuild = profiles['carrom-club'];
-const selected = process.env.SMALL_GAMES_BUILD_PROFILE || 'carrom-club';
+const selected = process.env.SMALL_GAMES_BUILD_PROFILE || 'club-games';
 if (!Object.hasOwn(profiles, selected)) throw Error('未知打包配置 ' + selected);
 export default profiles[selected];

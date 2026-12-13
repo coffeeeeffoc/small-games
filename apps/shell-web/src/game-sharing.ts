@@ -204,6 +204,21 @@ export function publicGameQuery(gameId: string, search: string): string {
   if (search.length > 2048) return '';
   const incoming = new URLSearchParams(search);
   const parameters = new URLSearchParams();
+  if (
+    ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].includes(gameId) &&
+    incoming.has('room')
+  ) {
+    const rooms = incoming.getAll('room'),
+      games = incoming.getAll('game');
+    if (
+      rooms.length !== 1 ||
+      !/^[A-F0-9]{12}$/.test(rooms[0]) ||
+      games.length > 1 ||
+      (games.length === 1 && games[0] !== gameId)
+    )
+      return '';
+    return new URLSearchParams({ room: rooms[0] }).toString();
+  }
   const protocol = challengeProtocols[gameId];
   if (protocol) {
     if (protocol.required.some((key) => !incoming.has(key))) return '';

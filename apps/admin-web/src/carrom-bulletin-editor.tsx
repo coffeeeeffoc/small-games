@@ -1,20 +1,31 @@
 import { useEffect, useState } from 'react';
-import { Input, Popconfirm } from 'antd';
+import { Input, Popconfirm, Select } from 'antd';
 import { ActionButton as Button, Failure, useOperation } from './control-common';
-import { dateLabel, type ControlApi, type Session, type CarromBulletins } from './control-api';
+import {
+  bulletinGames,
+  type BulletinGame,
+  dateLabel,
+  type ControlApi,
+  type Session,
+  type CarromBulletins,
+} from './control-api';
 import { NightMessagesEditor } from './night-messages-editor';
 import { same, nightOperationsError } from './night-operations-model';
 import { useUnsavedChanges } from './unsaved-changes';
 
-export function CarromBulletinEditor({
+type Props = { api: ControlApi; session: Session; active: boolean };
+export function CarromBulletinEditor(props: Props) {
+  const [game, setGame] = useState<BulletinGame>('carrom-club');
+  return <GameBulletinEditor key={game} {...props} game={game} select={setGame} />;
+}
+function GameBulletinEditor({
   api,
   session,
   active,
-}: {
-  api: ControlApi;
-  session: Session;
-  active: boolean;
-}) {
+  game,
+  select,
+}: Props & { game: BulletinGame; select: (game: BulletinGame) => void }) {
+  const name = bulletinGames[game];
   const op = useOperation();
   const [state, setState] = useState<CarromBulletins>();
   const [draft, setDraft] = useState<CarromBulletins['draft']>([]);
@@ -24,7 +35,7 @@ export function CarromBulletinEditor({
     setDraft(next.draft);
     setReason(nextReason);
   }
-  const load = () => op.run(async () => receive(await api.carromBulletins()));
+  const load = () => op.run(async () => receive(await api.carromBulletins(game)));
   useEffect(() => {
     if (active && !state) void load();
   }, [active, api]);
@@ -39,6 +50,18 @@ export function CarromBulletinEditor({
   const canPublish = session.permissions.includes('control.publish');
   return (
     <>
+      <div className="control-actions">
+        <label htmlFor="bulletin-game">目标游戏</label>
+        <Select
+          id="bulletin-game"
+          value={game}
+          style={{ minWidth: 160 }}
+          disabled={changed || op.busy}
+          onChange={select}
+          options={Object.entries(bulletinGames).map(([value, label]) => ({ value, label }))}
+        />
+        {changed && <span>切换游戏前，请保存或重新读取当前编辑。</span>}
+      </div>
       <Failure error={op.error} retry={!state ? load : undefined} />
       {state && (
         <>
@@ -70,17 +93,17 @@ export function CarromBulletinEditor({
               onClick={() =>
                 op.run(async () => {
                   receive(
-                    await api.saveCarromBulletins(state.revision, reason.trim(), draft),
+                    await api.saveCarromBulletins(state.revision, reason.trim(), draft, game),
                     reason.trim(),
                   );
-                  op.success('克朗棋公告草稿已保存。');
+                  op.success(name + '公告草稿已保存。');
                 })
               }
             >
               保存草稿
             </Button>
             <Popconfirm
-              title="将已保存的公告发布到克朗棋？"
+              title={`将已保存的公告发布到${name}？`}
               description={
                 grants.length ? (
                   <div className="carrom-grants">
@@ -99,8 +122,8 @@ export function CarromBulletinEditor({
               cancelText="取消"
               onConfirm={() =>
                 op.run(async () => {
-                  receive(await api.publishCarromBulletins(state.revision, reason.trim()));
-                  op.success('克朗棋公告已发布。');
+                  receive(await api.publishCarromBulletins(state.revision, reason.trim(), game));
+                  op.success(name + '公告已发布。');
                 })
               }
             >

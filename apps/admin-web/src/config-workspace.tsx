@@ -271,7 +271,7 @@ export function ConfigWorkspace({
               onChange={(key) => setPageTab(key as typeof pageTab)}
               items={[
                 { key: 'games', label: <TabLabel name="游戏开关" count={pending.games} /> },
-                { key: 'carrom', label: '克朗棋公告' },
+                { key: 'carrom', label: '游戏公告与补偿' },
                 { key: 'night', label: <TabLabel name="夜航运营" count={pending.night} /> },
               ]}
             />
@@ -282,7 +282,7 @@ export function ConfigWorkspace({
                 title={
                   gamesOnly
                     ? pageTab === 'carrom'
-                      ? '克朗棋公告'
+                      ? '游戏公告与补偿'
                       : nightTab
                         ? '夜航运营草稿'
                         : '游戏运行策略'

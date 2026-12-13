@@ -7,6 +7,10 @@ import { serviceGames } from '../../../scripts/competition-service-config.mjs';
 
 const helper = new URL(import.meta.resolve('@coffeeeeffoc/platform-taptap/login'));
 const identityClient = new URL('../../../platforms/competition/client.js', import.meta.url);
+// Creator-club packages have a dedicated producer. They never enter the old
+// shell --all batch or inherit a legacy native game or channel configuration.
+const loginTarget = (game) =>
+  tapTapTarget(game) ?? (serviceGames.includes(game) ? { nativeRewards: true } : undefined);
 const bundleSource = async (entry, name) => {
   const { build } = await import('vite');
   const result = await build({
@@ -37,7 +41,15 @@ const helperSource = async (config) => {
         '\nif (!globalThis.SmallGamesServices) globalThis.SmallGamesServices = TapServices.connectGameServices();\n'
       : '';
   return Buffer.from(
-    (await readFile(identityClient, 'utf8')).replaceAll('\r\n', '\n') +
+    (serviceGames.includes(config.game)
+      ? (
+          await readFile(
+            new URL('../../../platforms/competition/legacy-polyfills.js', import.meta.url),
+            'utf8',
+          )
+        ).replaceAll('\r\n', '\n') + '\n'
+      : '') +
+      (await readFile(identityClient, 'utf8')).replaceAll('\r\n', '\n') +
       '\n' +
       (await bundleSource('../../../platforms/taptap/competition-identity.mjs', 'TapIdentity')) +
       '\nTapIdentity.installTapCompetitionIdentity();\n' +
@@ -50,7 +62,7 @@ const marker = '// TapTap login bootstrap: install before the official packing s
 
 export function publicTapTapLoginConfig(config) {
   if (config?.platform !== 'taptap') throw new Error('TapTap login requires the TapTap platform.');
-  const selected = tapTapTarget(config.game);
+  const selected = loginTarget(config.game);
   if (!selected) throw new Error('Unknown TapTap login game.');
   if (
     typeof config.appId !== 'string' ||
@@ -81,11 +93,24 @@ export function publicTapTapLoginConfig(config) {
     throw new Error('Disabled competition must not contain an API URL.');
   if (!config.preview && (!config.appId || (!config.apiUrl && !offline)))
     throw new Error('TapTap release requires a MiniApp ID and the server login API URL.');
+  if (
+    managed &&
+    config.identityProvider !== undefined &&
+    (config.identityProvider !== 'taptap' || !config.appId || !config.apiUrl)
+  )
+    throw Error('TapTap platform login requires a MiniApp ID and API.');
   return {
     platform: 'taptap',
     game: config.game,
     appId: config.appId || '',
     apiUrl: config.apiUrl ? tapTapApiBase(config.apiUrl) : '',
+    ...(managed
+      ? {
+          enabled: Boolean(config.apiUrl),
+          competitionEnabled: Boolean(config.apiUrl),
+          ...(config.identityProvider ? { identityProvider: 'taptap' } : {}),
+        }
+      : {}),
     ...(config.game === 'night-overwatch' && config.apiUrl && config.appId
       ? { identityProvider: 'taptap', competitionEnabled: true }
       : {}),
@@ -93,7 +118,7 @@ export function publicTapTapLoginConfig(config) {
 }
 
 export function publicTapTapAdConfig(config) {
-  if (!tapTapTarget(config.game)?.nativeRewards) return null;
+  if (!loginTarget(config.game)?.nativeRewards) return null;
   const adUnitId = config.adUnitId || '';
   if (
     typeof adUnitId !== 'string' ||
@@ -137,11 +162,28 @@ async function creatorAdsSource() {
 export function tapTapLoginPrefix(config) {
   const encoded = JSON.stringify(publicTapTapLoginConfig(config));
   const ads = publicTapTapAdConfig(config);
+  let host = '';
+  if (serviceGames.includes(config.game)) {
+    const type = config.buildType ?? (config.preview ? 'test' : 'production');
+    if (
+      !['development', 'test', 'production'].includes(type) ||
+      (!config.preview && type !== 'production')
+    )
+      throw Error('Invalid TapTap Creator build type.');
+    // The converted adapter can use wx internally. Only the TapTap SDK may
+    // provide user identity, storage, rewarded ads and networking.
+    host =
+      "if(typeof tap==='undefined'||!tap||typeof tap.createCanvas!=='function')throw Error('TapTap runtime required');" +
+      "globalThis.tap=tap;if(typeof globalThis.wx==='undefined')globalThis.wx=tap;" +
+      "if(typeof GameGlobal!=='undefined'){GameGlobal.tap=tap;if(typeof GameGlobal.wx==='undefined')GameGlobal.wx=globalThis.wx;}" +
+      `globalThis.__SMALL_GAMES_BUILD__=Object.freeze(${JSON.stringify({ type })});` +
+      `globalThis.SmallGamesPublishingConfig=Object.freeze(${JSON.stringify(ads)});`;
+  }
   const rewarded = ads
     ? `require('./tap-rewarded-ads.js').installCreatorAdBridge(${JSON.stringify(ads)});`
     : '';
   return (
-    `${marker}globalThis.__COMPETITION_CONFIG__=Object.assign({},globalThis.__COMPETITION_CONFIG__||{},${encoded});\n` +
+    `${marker}${host}globalThis.__COMPETITION_CONFIG__=Object.assign({},globalThis.__COMPETITION_CONFIG__||{},${encoded});\n` +
     `globalThis.__tapTapLogin=require('./tap-login.js').startTapTapLogin(typeof tap==='undefined'?undefined:tap,${encoded});${rewarded}\n`
   );
 }

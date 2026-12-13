@@ -114,8 +114,8 @@
   {
     "id": "cops-robbers-realtime",
     "source": "games/local/cops-robbers-realtime",
-    "title": "街区追捕",
-    "description": "点选警察封住路口，合作抓住小偷。横屏街区百关挑战、个人与全站通关纪录、好友 PK。",
+    "title": "别跑！街区围捕",
+    "description": "点选队员、拖出路线，守住出口完成合围。横屏挑战百关，可切换阵营与好友对战。",
     "output": "dist"
   },
   {

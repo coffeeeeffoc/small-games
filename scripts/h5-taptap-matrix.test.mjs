@@ -643,6 +643,7 @@ test('explicit profiles require twelve local QA variants and only three online-a
     'vibeJam-myself-history-guess': 'portrait',
     'wulong-city': 'landscape',
     'night-overwatch': 'landscape',
+    'carrom-club': 'portrait',
     'travel-bund': 'landscape',
     'letters-words2': 'portrait',
     'homebound-station': 'portrait',

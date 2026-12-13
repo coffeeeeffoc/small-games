@@ -94,13 +94,14 @@ export async function prepareH5Ads(game, directory, options = {}) {
   let html = await readFile(index, 'utf8');
   if (!html.includes('src="./platform-config.js"'))
     html = html.replace('</head>', '<script src="./platform-config.js"></script></head>');
-  if (game === 'xiangqi-five' || game === 'cops-robbers-realtime') {
+  const club = html.includes('name="creator-club"');
+  if (!club && (game === 'xiangqi-five' || game === 'cops-robbers-realtime')) {
     await copyFile(
       new URL('../platforms/h5/platform-ads.js', import.meta.url),
       path.join(directory, 'platform-ads.js'),
     );
   }
-  if (game === 'cops-robbers-realtime') {
+  if (!club && game === 'cops-robbers-realtime') {
     const adapter = path.join(directory, 'src/taptap-h5-ads.js');
     await writeFile(
       adapter,
@@ -110,7 +111,7 @@ export async function prepareH5Ads(game, directory, options = {}) {
       ),
     );
   }
-  if (game === 'xiangqi-five') {
+  if (!club && game === 'xiangqi-five') {
     await copyFile(
       new URL('../platforms/h5/rewarded-host.js', import.meta.url),
       path.join(directory, 'rewarded-host.js'),
@@ -122,7 +123,7 @@ export async function prepareH5Ads(game, directory, options = {}) {
       );
   }
   if (
-    additionalH5Games.includes(game) &&
+    (club || additionalH5Games.includes(game)) &&
     (!publishingInterstitialGames.includes(game) || game === 'two-sided-box')
   ) {
     for (const name of ['platform-ads.js', 'game-rewards.js', 'interstitial.js'])

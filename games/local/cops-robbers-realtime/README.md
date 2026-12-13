@@ -1,4 +1,12 @@
-# 街区追捕
+# 别跑！街区围捕
+
+## Creator 1.1.0 渠道入口
+
+微信小游戏、TapTap H5 和 TapTap 原生包从父仓库 `game-build.local.mjs` 构建。单款使用 `SMALL_GAMES_BUILD_PROFILE=cops-robbers-realtime`。新版名称为「别跑！街区围捕」，保留原游戏 ID、街区道路、关卡和实时运动规则。横屏左右分区下令，竖屏可用底部队员栏与道路触摸。单人支援会暂停本地画面等待视频回调，成功后立即冲刺或回溯，支援局单独记录。练习、同屏和联机对局无广告支援。联机使用公共对局大厅、密码房、邀请和随机匹配。
+
+见[交互设计](docs/design/creator/README.md)、[操作图集](docs/design/creator/atlas.html)、[上架资料](publishing/STATUS.md)和[父仓库运行说明](../../../platforms/creator-club/README.md)。以下独立 Web 版本的支援需另点使用，保留原有静态站与 SDK 接口。
+
+## 独立 Web 版本
 
 手机触屏实时策略游戏：保安与小偷在道路上追逐，点角色选中、点道路下令，至少两名保安封住全部退路并持续合围才算抓获。街区挑战、自由追逐、出口竞速各 100 关，另有 3 关战术试炼和不消耗正式局数的夹击练习。
 

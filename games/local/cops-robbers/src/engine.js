@@ -88,7 +88,7 @@ export function step(level, state, plan) {
 
 // Co-located robbers move and are caught together. Identities only matter for
 // officers in relay play, where the last officer must also be part of the key.
-const searchKey = (state, last) => `${last === null ? [...state.cops].sort((a, b) => a - b) : state.cops}|${[...new Set(state.robbers.filter(n => n >= 0))].sort((a, b) => a - b)}:${last}`;
+const searchKey = (state, last) => `${last === null ? [...state.cops].sort((a, b) => a - b) : state.cops}|${Array.from(new Set(state.robbers.filter(n => n >= 0))).sort((a, b) => a - b)}:${last}`;
 
 export function searchSolution(level, state, { maxStates = 240000, maxDepth = Infinity, relayLast = null } = {}) {
   const result = (status, plans = null, reason = null, examined = 0) => ({ status, plans, reason, examined });

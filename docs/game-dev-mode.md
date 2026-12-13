@@ -6,6 +6,8 @@
 
 本地联调默认启动 Docker Desktop 和该游戏的本地服务，再通过 SakuraFrp 的公网 HTTPS 域名访问。优先用两个独立会话在该域名上走通真实业务。各游戏使用已接通的测试路径，启动后等待 Docker 就绪并核对入口、身份和实际请求。克朗棋的启动命令及隧道配置见[克朗棋运行说明](../games/local/carrom-club/README.md#运行与打包)。
 
+围捕小队、街区围捕和象五子棋的联机开发包使用同一个本地 Runtime，独立游戏使用 `/games-test/play/<游戏 ID>/`，聚合站用 `pnpm --dir apps/shell-web dev:club`。两者与微信开发者工具都访问 `/games-test/api/competition/v1`。三款游戏的「设置 → 开发工具」可开启临时全关卡和装扮试用，能查看运行日志与请求。试用不写入成绩、货币和背包。详细启动步骤见[联调说明](../platforms/creator-club/README.md)。
+
 ## 渠道包类型优先级
 
 统一 H5 打包配置指定 `buildType` 时，包内不可写的 `__SMALL_GAMES_BUILD__.type` 优先于所有 URL、父页面和存储开关：`development` 强制开启开发模式，按钮常驻（可拖动、可关闭面板，不能隐藏按钮或退出模式）；`test` 与 `production` 强制关闭，`?dev=1` 和旧存储不能开启。配置、服务器地址与单游戏覆盖见[构建指南](operations/game-builds.md)。`devMode` 清单字段只表示客户端开发模式，不授予服务器修改资产的权限。

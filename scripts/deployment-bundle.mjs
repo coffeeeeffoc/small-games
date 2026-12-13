@@ -48,6 +48,8 @@ const sources = {
     'games/local/vibeJam-myself-history-guess/src',
     'games/local/vibeJam-myself-history-guess/public',
     'games/submodules/xiangqi-five/game.js',
+    'games/submodules/xiangqi-five/challenges.js',
+    'games/submodules/xiangqi-five/computer.js',
   ],
   management: ['services/management-api/dist'],
   kart: ['services/kart-server/src', 'games/local/carding-car/assets/scripts'],

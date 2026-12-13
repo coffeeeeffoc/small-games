@@ -1,3 +1,4 @@
+import { recordClubClear } from '../carrom/rankings.js';
 import { publishedNightRelease, retainedRule, type NightRelease } from './night-release.js';
 import {
   backfillNightClears,
@@ -213,6 +214,19 @@ export function createRankedStore(
                 await tx.execute(sql`insert into runtime.competition_results(match_id,board,player_id,score,secondary,created_at)
               values(${matchId},${eventBoard},${run.playerId},${settlement.score},${settlement.secondary},${now()}) on conflict do nothing returning player_id`);
               if (!inserted.length) return;
+              if (run.game === 'cops-robbers' || run.game === 'xiangqi-five') {
+                await recordClubClear(
+                  tx,
+                  run.game,
+                  run.playerId,
+                  run.board,
+                  settlement.score,
+                  Math.max(1, 1000 - 10 * settlement.secondary),
+                  now() - run.createdAt,
+                  now(),
+                  matchId,
+                );
+              }
               if (settlement.fastestEligible !== false)
                 await tx.execute(sql`insert into runtime.competition_best(board,player_id,score,secondary,match_id,updated_at)
               values(${run.boardKey},${run.playerId},${settlement.score},${settlement.secondary},${matchId},${now()})

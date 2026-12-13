@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
-import type { openDatabase } from '@coffeeeeffoc/service-kit';
+import type { openDatabase, ClubGame } from '@coffeeeeffoc/service-kit';
 import { assertResourceAuth, playerIdOf, type PlayerAuth } from '../competition/auth.js';
 import { gamePolicy, assertGameControl, type CompetitionControl } from '../competition/control.js';
 import { publicProfile } from '../competition/profile.js';
@@ -53,6 +53,92 @@ export async function recordDuelRound(tx: Tx, room: Room, previousRound: number)
       on conflict(player_id) do update set points=t.points+excluded.points, wins=t.wins+excluded.wins, played=t.played+1`);
     await creditClubGame(tx, result.playerId, 'room/' + room.code + '/' + room.round);
   }
+}
+
+// Only call inside a verified finish transaction. New attempts may improve either
+// record, but the first-clear reward is unique even across different run IDs.
+export async function recordClubClear(
+  tx: Tx,
+  game: ClubGame,
+  owner: string,
+  mode: string,
+  level: number,
+  score: number,
+  elapsed: number,
+  now: number,
+  matchId: string,
+) {
+  await tx.execute(sql`insert into runtime.club_clears as best (game,player_id,mode,level,score,elapsed_ms,completed_at)
+    values(${game},${owner},${mode},${level},${score},${Math.max(1, elapsed)},${now})
+    on conflict(game,player_id,mode,level) do update set score=greatest(best.score,excluded.score),
+    elapsed_ms=least(best.elapsed_ms,excluded.elapsed_ms)`);
+  await creditClubGame(tx, owner, `clear:${mode}:${level}`, game, matchId);
+}
+
+const gameBoard = z
+  .object({
+    board: boards,
+    mode: z.enum(['campaign', 'quick', 'relay', 'challenge', 'tactics']).optional(),
+    level: z.coerce.number().int().min(1).max(120).optional(),
+  })
+  .strict();
+export async function clubBoard(
+  tx: Tx,
+  game: ClubGame,
+  version: string,
+  owner: string,
+  raw: unknown,
+) {
+  const { board, mode, level } = gameBoard.parse(raw);
+  const sizes: Record<string, number> =
+    game === 'cops-robbers'
+      ? { campaign: 120, relay: 120, quick: 120 }
+      : game === 'xiangqi-five'
+        ? { tactics: 8 }
+        : { challenge: 100, quick: 3 };
+  const duel = board === 'points' || board === 'win-rate';
+  if (
+    duel
+      ? mode || level
+      : !mode ||
+        !Object.hasOwn(sizes, mode) ||
+        (board === 'progress' ? level !== undefined : !level || level > sizes[mode]!)
+  )
+    throw new CompetitionError('INVALID_LEVEL', 422);
+  const duelBoard = game + ':' + version;
+  const filter = sql`game=${game} and mode=${mode ?? ''}`;
+  const sources = {
+    progress: sql`select player_id,max(level) as value from runtime.club_clears where ${filter} group by player_id`,
+    'level-time': sql`select player_id,elapsed_ms as value from runtime.club_clears where ${filter} and level=${level ?? 0}`,
+    'level-score': sql`select player_id,score as value from runtime.club_clears where ${filter} and level=${level ?? 0}`,
+    points: sql`select player_id,score as value from runtime.competition_best where board=${duelBoard}`,
+    'win-rate': sql`select (p->>'id')::uuid as player_id,100.0*count(*) filter(where p->'result'->>'score'='3')/count(*) as value,
+        count(*) filter(where p->'result'->>'score'='3') as wins,count(*) as played
+        from runtime.competition_matches m cross join lateral jsonb_array_elements(m.data->'players') p
+        where m.board=${duelBoard} and m.data->>'rated'='true' group by p->>'id'`,
+  };
+  const scores = sources[board],
+    direction = board === 'level-time' ? sql`asc` : sql`desc`;
+  const rows = await tx.execute(sql`with scores as (${scores}), ranked as (
+    select p.id,p.display_name,p.carrom_public_id,s.*,row_number() over (order by s.value ${direction},p.carrom_public_id) as rank
+    from scores s join runtime.competition_players p on p.id=s.player_id)
+    select * from ranked where rank<=200 or id=${owner} order by rank`);
+  const entries = rows.map((row) => ({
+    rank: Number(row.rank),
+    id: String(row.id),
+    publicId: String(row.carrom_public_id),
+    name: publicProfile(row).nickname,
+    value: Math.round(Number(row.value) * 100) / 100,
+    wins: Number(row.wins ?? 0),
+    played: Number(row.played ?? 0),
+  }));
+  return {
+    board,
+    mode,
+    level,
+    me: entries.find((r) => r.id === owner) ?? null,
+    entries: entries.slice(0, 200),
+  };
 }
 
 export function createRankings(db: Database, now: () => number, control?: CompetitionControl) {

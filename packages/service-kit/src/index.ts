@@ -40,6 +40,9 @@ export { backendDeploymentSchema, type BackendDeployment } from './backend-deplo
 export { nightRuntimeSchema, type NightRuntime } from './night-runtime.js';
 export * from './night-players.js';
 export {
+  sharedClubGames,
+  clubGameSchema,
+  type ClubGame,
   carromAnnouncementSchema,
   carromAnnouncementsSchema,
   type CarromAnnouncement,

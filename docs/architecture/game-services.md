@@ -55,6 +55,18 @@ Run 始终绑定创建时的玩家；续期只接受同一玩家和游戏，401 
 
 客户端同时提供 `metadata()`、`createRoom({mode?,role?,initiative?})`、`joinRoom({code})`、`getRoom({code})` 和 `roomAction({code,operation,body?})`。操作白名单为 `ready/leave/rematch/actions/role/initiative`；已加入房间及续局邀请固定原身份，换号不会替换它的操作主体。
 
+## 多游戏社区和对局
+
+围捕小队、街区围捕与象五子棋以 `game` 作为数据隔离键。平台、应用 ID、游戏和服务地址也参与客户端会话存储键。Runtime 先核对令牌所属游戏，再检查对象归属与操作权限。显示名允许重复，名片和榜单显示稳定编号。服务使用不可变的玩家 ID 结算。不同游戏的余额、物品、消息、好友、战绩和公告分别存储，不能通过换 URL、请求体或房号跨游戏使用。
+
+- 三款新客户端在 `/api/competition/v1/games/<game>` 下访问 `/club`、`/club/presence`、`/club/friends`、`/club/messages`、`/club/rooms/<code>/emotes`、`/club/wallet` 和 `/club/rankings`。克朗棋保留 `/carrom/club` 与多座玩法，复用同一套社区、钱包和公告逻辑。夜航保留专用玩法和运营协议。
+- 消息大厅允许发布仍在候场的公开房。密码房与只发给单个玩家的约战不会通过大厅公开，分享参数只允许游戏和房号。加入、准备、换边、先手、操作、离开和再来一局使用公用 rooms 服务。`POST /match` 按游戏和规则版本排队，两位玩家到齐自动开局。有效积分与胜率以服务端判定结果为准。
+- 围捕小队和象五子棋用 `/games/<game>/runs` 接收动作，由 `rules/club-challenges.mjs` 复用真实地图、走法和应手。街区围捕保留 `/runs/cops-robbers-realtime` 的实时回放与入场票据。单关分别保留最高得分和最短耗时。通关与计分对局都有独立去重记录。客户端提交意图，服务端确定金额、所有权、期限与转盘结果。
+- `infra/migrations/023-game-clubs.sql` 为原有克朗棋数据补上 `carrom-club` 默认键，按游戏扩展唯一约束，增加过关表、分游戏公告和仅含已发布内容的投影。运行账号不能直接查看草稿。公告和补偿由[配置中心](../admin-console/control-center.md)按游戏发布。
+- 首次迁移前备份数据库和运行镜像，暂停旧版 Runtime 写入，完成迁移和 Runtime、Management 配套更新后再接流量。旧 Runtime 缺少游戏范围条件，不能在已启用多游戏数据的库上混跑。回退须使用配套旧库快照和镜像；恢复前另存迁移后新增数据，按游戏核对，不直接覆盖玩家进度。
+
+新增同类游戏时，在 `packages/service-kit` 的共享游戏列表注册，准备独立的规则适配器、商品目录和公告记录，核对公开路由、通用鉴权和网关白名单。需验证不同游戏间同一公告 ID、重试 ID 和相同显示名互不干扰。
+
 ## 联机与扩展
 
 现有 room 规则统一通过 `/games/:game/rooms` 创建、`/rooms/join` 加入，以及 `/rooms/:code` 查询和 `/ready`、`/leave`、`/rematch`、`/actions`、`/role`、`/initiative` 操作。每个操作均校验房间所属游戏。规则注册表中支持联机的游戏使用既有 room store 和模拟，默认榜 ID 为 `versus`；不支持联机的游戏返回 `MULTIPLAYER_UNAVAILABLE`。

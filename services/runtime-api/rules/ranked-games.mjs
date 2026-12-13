@@ -1,3 +1,4 @@
+import { patrolChallenges, chessChallenges } from './club-challenges.mjs';
 import * as rescue from '../../../games/local/cage-rescue/src/core.mjs';
 import * as tower from '../../../games/local/tower-brake/engine.mjs';
 import { LEVELS as towerLevels } from '../../../games/local/tower-brake/levels.mjs';
@@ -121,4 +122,6 @@ export const rankedRules = [
   },
   night,
   tetracube,
+  patrolChallenges,
+  chessChallenges,
 ];

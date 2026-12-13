@@ -117,6 +117,8 @@ export async function registerCompetition(
       registerRunRoutes(routes, store, player);
       if (ranked) registerGameRoutes(routes, store, ranked, player);
       if (threeChooseTwo) registerThreeChooseTwoRoutes(routes, threeChooseTwo, player);
+      for (const club of store.clubs ?? [])
+        registerClubRoutes(routes, club.store, player, `/games/${club.id}/club`);
       if (carrom) {
         registerCarromRoutes(routes, carrom, player);
         registerClubRoutes(routes, carrom.club, player);

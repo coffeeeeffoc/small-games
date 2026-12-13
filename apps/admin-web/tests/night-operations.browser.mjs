@@ -402,10 +402,16 @@ export async function nightOperationsBrowserChecks(browser, url, evidence) {
 
 export async function checkCarromAnnouncements(page, width, evidence) {
   const data = { revision: 0, draft: [], published: [] };
+  const visits = new Set();
   await page.route(
-    /\/api\/control\/carrom-announcements(?:\/(?:draft|publish))?$/,
+    /\/api\/control\/(?:carrom-announcements|game-announcements\/[a-z-]+)(?:\/(?:draft|publish))?$/,
     async (route) => {
       const req = route.request();
+      const game = new URL(req.url()).pathname.split('/game-announcements/')[1]?.split('/')[0];
+      if (game) {
+        visits.add(game);
+        return route.fulfill({ json: { revision: 9, draft: [], published: [] } });
+      }
       if (req.method() === 'POST') {
         const body = req.postDataJSON();
         assert.equal(body.expectedVersion, data.revision);
@@ -419,7 +425,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
   );
   const tap = (el) => (width < 500 ? el.tap() : el.click());
   const click = (name) => tap(page.getByRole('button', { name, exact: true }));
-  await tap(page.getByRole('tab', { name: '克朗棋公告', exact: true }));
+  await tap(page.getByRole('tab', { name: '游戏公告与补偿', exact: true }));
   await click('新增公告');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('消息标题').fill('棋社维护完成');
@@ -444,6 +450,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
   await page.screenshot({ path: evidence + '/carrom-grant-' + width + '.png' });
   await click('确定新增');
   await dialog.waitFor({ state: 'hidden' });
+  assert(await page.locator('#bulletin-game').isDisabled());
   await click('上线 棋社维护完成');
   const save = async () => {
     await page.getByLabel('变更说明', { exact: true }).fill('保存补偿公告');
@@ -469,4 +476,17 @@ export async function checkCarromAnnouncements(page, width, evidence) {
   await save();
   assert.equal(data.draft[0].compensation, undefined);
   assert.equal(data.published[0].compensation.coins, 47);
+  for (const name of ['围捕小队', '别跑！街区围捕', '象五子棋', '克朗棋']) {
+    await tap(page.locator('.ant-select').filter({ has: page.locator('#bulletin-game') }));
+    await tap(
+      page
+        .locator('.ant-select-item-option-content')
+        .getByText(name, { exact: true })
+        .or(page.locator('.ant-select-item-option-content').filter({ hasText: name }))
+        .first(),
+    );
+    await page.getByText(name === '克朗棋' ? /公告版本 3/ : /公告版本 9/).waitFor();
+    await page.locator('#bulletin-game:not(:disabled)').waitFor({ state: 'attached' });
+  }
+  assert.deepEqual([...visits], ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five']);
 }

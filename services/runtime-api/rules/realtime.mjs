@@ -144,7 +144,7 @@ export default {
   runBoard: streetRunBoard,
   verifyRun: verifyStreetRun,
   id: 'cops-robbers-realtime',
-  title: '街区追捕 · 警察与小偷',
+  title: '别跑！街区围捕 · 实时对战',
   version: 'street-roles-initiative-v3',
   durationMs,
   description,

@@ -69,6 +69,10 @@ pnpm install --frozen-lockfile
 
 已有检出运行 `pnpm games:init`。拉取父仓库后运行 `git submodule update --init --recursive`，取得父仓库记录的版本；普通 `git pull` 不保证更新子模块工作目录。
 
+## 三款 Creator 渠道游戏
+
+`cops-robbers`、`cops-robbers-realtime` 和 `xiangqi-five` 的微信小游戏、TapTap H5 和 TapTap 原生包由根目录 `game-build.local.mjs` 构建。`pnpm --dir apps/shell-web dev:club` 从本机 Docker 预览读取已构建的三款 Creator 游戏，保留独立 iframe、临时隐藏游戏内的站点导航，并按游戏 ID 过滤邀请。只在局域开发机回环端口启动该模式。直接进入 `http://127.0.0.1:49373/#/games/<游戏 ID>`。普通静态站与旧书签仍走原独立 Web 入口，相关规则由原游戏代码复用。见[构建指南](operations/game-builds.md)与[运行说明](../platforms/creator-club/README.md)。
+
 ## 构建、开发与测试
 
 ```sh

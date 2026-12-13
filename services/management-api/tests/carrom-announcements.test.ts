@@ -77,6 +77,36 @@ it('publishes an optional grant through the authenticated announcement API only 
     );
     expect((await post('publish', 3)).json().published).toEqual([entry]);
     expect((await post('draft', 4, { announcements })).statusCode).toBe(200);
+    for (const game of ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'] as const) {
+      const scoped = (path: string, expectedVersion: number, entries?: typeof announcements) =>
+        f.app.inject({
+          method: 'POST',
+          url: '/api/control/game-announcements/' + game + '/' + path,
+          headers,
+          cookies,
+          payload: { expectedVersion, reason: '游戏独立公告', announcements: entries },
+        });
+      const rows = [{ ...entry, compensation, title: game }];
+      const saved = await scoped('draft', 0, rows);
+      expect(saved.json()).toEqual({ draft: rows, published: [], revision: 1 });
+      expect((await scoped('publish', 1)).json().published).toEqual(rows);
+      expect((await memory.service.carromBulletins(memory.session, game)).revision).toBe(2);
+    }
+    for (const param of ['xiangqi-five', 'not-registered', 'carrom-club']) {
+      expect((await post('draft?game=' + param, 5, { announcements: [] })).statusCode).toBe(422);
+    }
+    for (const invalid of ['carrom-club', 'unregistered', 'xiangqi-five?game=cops-robbers']) {
+      expect(
+        (
+          await f.app.inject({
+            url: '/api/control/game-announcements/' + invalid,
+            headers,
+            cookies,
+          })
+        ).statusCode,
+      ).toBe(422);
+    }
+    expect((await post('publish?game=not-registered', 5)).statusCode).toBe(422);
     memory.advance(60000);
     expect((await post('publish', 5)).statusCode).toBe(422);
     expect((await memory.service.carromBulletins(memory.session)).published).toEqual([entry]);

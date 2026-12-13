@@ -1,11 +1,10 @@
-import { emoteSchema } from './community.js';
+import { emoteSchema, roomCodeSchema as code } from './club-input.js';
 import { carromModes } from './types.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { createCarromStore } from './store.js';
 import type { PlayerAuth } from '../competition/auth.js';
 
-const code = z.string().regex(/^[A-F0-9]{12}$/);
 const password = z.string().trim().min(4).max(16).optional();
 const join = z.union([
   z.object({ code, password }).strict(),
@@ -102,35 +101,40 @@ export function registerClubRoutes(
   routes: FastifyInstance,
   store: ReturnType<typeof createCarromStore>['club'],
   player: (authorization: string | undefined) => Promise<PlayerAuth>,
+  prefix = '/carrom/club',
 ) {
-  routes.get('/carrom/club', async (request) =>
+  if (prefix !== '/carrom/club')
+    routes.get(`${prefix}/rankings`, async (request) =>
+      store.board(await player(request.headers.authorization), request.query),
+    );
+  routes.get(`${prefix}`, async (request) =>
     store.lobby(await player(request.headers.authorization)),
   );
   const options = { bodyLimit: 2048, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
-  routes.post('/carrom/club/presence', options, async (request) =>
+  routes.post(`${prefix}/presence`, options, async (request) =>
     store.presence(await player(request.headers.authorization)),
   );
   const params = z.object({ code });
-  routes.get('/carrom/club/rooms/:code/emotes', async (request) =>
+  routes.get(`${prefix}/rooms/:code/emotes`, async (request) =>
     store.emotes(await player(request.headers.authorization), params.parse(request.params).code),
   );
-  routes.post('/carrom/club/rooms/:code/emotes', options, async (request) =>
+  routes.post(`${prefix}/rooms/:code/emotes`, options, async (request) =>
     store.emotes(
       await player(request.headers.authorization),
       params.parse(request.params).code,
       emoteSchema.parse(request.body),
     ),
   );
-  routes.get('/carrom/club/wallet', async (request) =>
+  routes.get(`${prefix}/wallet`, async (request) =>
     store.wallet(await player(request.headers.authorization)),
   );
-  routes.post('/carrom/club/wallet', options, async (request) =>
+  routes.post(`${prefix}/wallet`, options, async (request) =>
     store.wallet(await player(request.headers.authorization), request.body),
   );
-  routes.post('/carrom/club/messages', options, async (request) =>
+  routes.post(`${prefix}/messages`, options, async (request) =>
     store.post(await player(request.headers.authorization), request.body),
   );
-  routes.post('/carrom/club/friends', options, async (request) =>
+  routes.post(`${prefix}/friends`, options, async (request) =>
     store.friend(await player(request.headers.authorization), request.body),
   );
 }

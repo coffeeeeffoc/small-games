@@ -38,12 +38,10 @@ it('packages an executable carrom rule with its engine and content, without ship
         'games/local/place-and-clear/src/engine.js',
         'games/local/flick-arena/src/engine.mjs',
         'games/local/carding-car/assets/scripts/main.ts',
-        'games/local/cops-robbers/src/engine.js',
         'games/local/cops-robbers-realtime/src/engine.js',
         'games/local/letters-words2/engine.js',
         'games/local/vibeJam-myself-history-guess/src/engine.js',
         'games/local/vibeJam-myself-history-guess/public/data.json',
-        'games/submodules/xiangqi-five/game.js',
       ].map((name) => writeFixture(name)),
       writeFixture(
         'games/local/carrom-club/package.json',
@@ -59,6 +57,11 @@ it('packages an executable carrom rule with its engine and content, without ship
     for (const name of [
       'services/runtime-api/rules/carrom.mjs',
       'services/runtime-api/rules/ranked-games.mjs',
+      'services/runtime-api/rules/club-challenges.mjs',
+      'games/submodules/xiangqi-five/game.js',
+      'games/submodules/xiangqi-five/challenges.js',
+      'games/submodules/xiangqi-five/computer.js',
+      'games/local/cops-robbers/src',
       'services/runtime-api/rules/night-ranked.mjs',
       'services/runtime-api/rules/tetracube-ranked.mjs',
       'games/local/tetracube/assets/scripts/core/session.js',
@@ -85,7 +88,7 @@ it('packages an executable carrom rule with its engine and content, without ship
     ]) {
       const target = path.join(workspace, name);
       await mkdir(path.dirname(target), { recursive: true });
-      await cp(path.join(workspaceRoot, name), target);
+      await cp(path.join(workspaceRoot, name), target, { recursive: true });
     }
 
     await prepareBackend(destination, workspace);
@@ -99,6 +102,8 @@ it('packages an executable carrom rule with its engine and content, without ship
       'tower-brake',
       'night-overwatch',
       'tetracube',
+      'cops-robbers',
+      'xiangqi-five',
     ]);
     for (const item of rankedRules.filter((rule: { id: string }) =>
       ['cage-rescue', 'tower-brake'].includes(rule.id),

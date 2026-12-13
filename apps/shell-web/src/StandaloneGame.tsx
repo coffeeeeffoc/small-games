@@ -19,7 +19,12 @@ export function StandaloneGame({
   const entry = standaloneGameEntry(id, search);
   const [display, setDisplay] = useState({ entry, playing: false });
   const playing = display.entry === entry && display.playing;
+  // Enable the Cocos layout only for the same-origin Creator entry. Legacy
+  // standalone games keep their existing navigation and share buttons.
+  const [creatorEntry, setCreatorEntry] = useState('');
+  const creator = creatorEntry === entry;
   const immersive =
+    creator ||
     id === 'waterline-station' ||
     id === 'bullet-garden' ||
     id === 'homebound-station' ||
@@ -72,6 +77,7 @@ export function StandaloneGame({
       className="game-page standalone-page"
       data-game-display-host
       data-game-id={id}
+      data-creator-club={creator ? 'true' : undefined}
       data-immersive={immersive ? 'true' : undefined}
       data-screen={immersive ? (playing ? 'playing' : 'home') : undefined}
     >
@@ -80,7 +86,7 @@ export function StandaloneGame({
           返回目录
         </button>
         {!immersive && <strong>{title}</strong>}
-        {(!immersive || id === 'xiangqi-five') && (
+        {(!immersive || creator || id === 'xiangqi-five') && (
           <GameShare
             gameId={id}
             title={title}
@@ -105,6 +111,12 @@ export function StandaloneGame({
       <iframe
         ref={frame}
         onLoad={() => {
+          if (['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].includes(id)) {
+            const meta = frame.current?.contentDocument?.querySelector<HTMLMetaElement>(
+              'meta[name="creator-club"]',
+            );
+            setCreatorEntry(meta?.content === id ? entry : '');
+          }
           if (immersive) setDisplay({ entry, playing: false });
         }}
         title={title}

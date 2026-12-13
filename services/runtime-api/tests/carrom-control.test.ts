@@ -111,7 +111,7 @@ it('credits only active published compensation once, independent of request id',
   const wallet = { balance: 0, receipts: [] };
   const { db } = controlDatabase((text) => {
     if (text.includes('select wallet from')) return [{ wallet }];
-    if (text.includes('carrom_operations.published')) return [{ announcements: [gift] }];
+    if (text.includes('carrom_operations.game_published')) return [{ announcements: [gift] }];
     return [];
   });
   const store = createCarromWallet(db, () => at);

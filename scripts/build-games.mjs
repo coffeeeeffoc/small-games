@@ -1,3 +1,6 @@
+import { clubGames } from '../platforms/creator-club/stage.mjs';
+import { buildClub } from '../platforms/creator-club/build.mjs';
+import { planTapClub, buildTapClubs } from './build-tap-club.mjs';
 import { endlessRules } from '../games/local/carrom-club/src/content.mjs';
 import { validateTapServices, tapServicesVariable } from './taptap-services-config.mjs';
 import assert from 'node:assert/strict';
@@ -41,9 +44,14 @@ export const localConfig = 'game-build.local.mjs';
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const supportedTargets = new Map([
   ['taptap-h5', { games: h5PackageGames }],
+  ['taptap-minigame', { games: clubGames, plan: planTapClub, build: buildTapClubs }],
   [
     'wechat-minigame',
-    { games: ['night-overwatch', 'carrom-club'], plan: planWechatJob, build: buildWechatJobs },
+    {
+      games: ['night-overwatch', 'carrom-club', ...clubGames],
+      plan: planWechatJob,
+      build: buildWechatJobs,
+    },
   ],
 ]);
 const targetKey = ({ platform, type }) => `${platform}-${type}`;
@@ -232,7 +240,9 @@ export function parseGameBuildConfig(config) {
           'adUnits',
           ...(type === 'h5'
             ? ['tapServices', 'tapIdentityAppIds']
-            : ['release', 'appIds', 'resourceUrls', 'latestDirs']),
+            : platform === 'taptap'
+              ? ['release', 'appIds', 'pluginArchive', 'tapLogin']
+              : ['release', 'appIds', 'resourceUrls', 'latestDirs']),
         ].includes(field),
       ),
       'BUILD_TARGET',
@@ -250,10 +260,31 @@ export function parseGameBuildConfig(config) {
       ...target,
       games,
       adUnits: identifiers(target.adUnits, allowedGames, 'AD_UNITS'),
-      modes: variants(target.ads ?? config.ads, target.backend ?? config.backend),
+      modes: variants(
+        target.ads === 'configured' ? [false] : (target.ads ?? config.ads),
+        target.backend ?? config.backend,
+      ),
     };
     if (type === 'minigame') {
       assert(target.release === undefined || typeof target.release === 'boolean', 'BUILD_RELEASE');
+      if (platform === 'taptap') {
+        assert(
+          typeof target.pluginArchive === 'string' &&
+            target.pluginArchive.trim() &&
+            /\.zip$/i.test(target.pluginArchive) &&
+            !target.pluginArchive.includes('\0'),
+          'BUILD_TAPTAP_PLUGIN_ARCHIVE',
+        );
+        const tapLogin = target.tapLogin ?? {};
+        assert(
+          record(tapLogin) &&
+            Object.entries(tapLogin).every(
+              ([id, enabled]) => allowedGames.includes(id) && typeof enabled === 'boolean',
+            ),
+          'BUILD_TAPTAP_LOGIN',
+        );
+        return { ...common, appIds: identifiers(target.appIds, allowedGames, 'APP_IDS'), tapLogin };
+      }
       const resourceUrls = target.resourceUrls === undefined ? {} : target.resourceUrls;
       const latestDirs = target.latestDirs === undefined ? {} : target.latestDirs;
       assert(
@@ -300,7 +331,15 @@ export function parseGameBuildConfig(config) {
 
 function planWechatJob(job, target, settings, config) {
   const { game, ads, backend, release } = job;
+  const bundled = game === 'carrom-club' || clubGames.includes(game);
   const resourceUrl = target.resourceUrls[game];
+  if (bundled) assert(!resourceUrl, 'BUILD_BUNDLED_RESOURCES: ' + game);
+  if (
+    clubGames.includes(game) &&
+    settings.buildType &&
+    release !== (settings.buildType === 'production')
+  )
+    assert.fail('BUILD_RELEASE: ' + game + ' uses production for a release');
   const apiUrl = backend ? (settings.apiUrl ?? config.apiUrl) : '';
   if (backend) assert(apiUrl, 'BUILD_API_URL_REQUIRED: backend=true requires apiUrl');
   if (ads) assert(target.adUnits[game], `BUILD_AD_UNIT_REQUIRED: ${game}/wechat/minigame`);
@@ -312,10 +351,9 @@ function planWechatJob(job, target, settings, config) {
       wechatApiUrl: apiUrl,
       wechatAdUnitId: ads ? target.adUnits[game] : '',
     };
-    wechat =
-      game === 'carrom-club'
-        ? carromWechatConfiguration(options, release)
-        : wechatConfiguration(options, {}, release);
+    wechat = bundled
+      ? carromWechatConfiguration(options, release)
+      : wechatConfiguration(options, {}, release);
   } catch (error) {
     assert.fail(`${game}/wechat/minigame: ${error.message}`);
   }
@@ -324,14 +362,14 @@ function planWechatJob(job, target, settings, config) {
     ...(settings.buildType
       ? {
           buildType: settings.buildType,
-          devMode: game === 'carrom-club' && settings.devMode,
+          devMode: bundled && settings.devMode,
           ...(settings.endlessRules ? { endlessRules: settings.endlessRules } : {}),
         }
       : {}),
     appId: wechat.appId,
     apiUrl: wechat.apiUrl,
     adUnitId: wechat.adUnitId,
-    ...(game === 'carrom-club'
+    ...(bundled
       ? { delivery: 'minigame-directory' }
       : {
           resourceUrl: resourceUrl ?? wechat.resourceUrl,
@@ -344,7 +382,8 @@ function planWechatJob(job, target, settings, config) {
 export function gameBuildPlan(config, cliBuildType) {
   return config.targets.flatMap((target) =>
     (target.games ?? config.games).flatMap((game) =>
-      target.modes.map(([ads, backend]) => {
+      target.modes.map(([variantAds, backend]) => {
+        const ads = target.ads === 'configured' ? Boolean(target.adUnits[game]) : variantAds;
         const settings = gameBuildSettings(config, game, target, cliBuildType);
         const job = {
           game,
@@ -448,8 +487,8 @@ async function syncWechatMain(source, destination) {
 async function buildWechatJobs(jobs, output, { workspace, env, buildNative = buildWechat }) {
   const variants = [];
   for (const job of jobs) {
-    if (job.game === 'carrom-club') {
-      const result = await buildCarrom('wechatgame', {
+    if (job.game === 'carrom-club' || clubGames.includes(job.game)) {
+      const options = {
         production: job.release,
         buildType: job.buildType,
         endlessRules: job.endlessRules,
@@ -457,9 +496,17 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
           ...compilerEnvironment(env),
           WECHAT_APP_ID: job.appId,
           CARROM_WECHAT_AD_UNIT_ID: job.adUnitId,
+          WECHAT_AD_UNIT_ID: job.adUnitId,
+          COMPETITION_SERVICE_ENABLED: job.backend ? '1' : '0',
           COMPETITION_PUBLIC_API_URL: job.apiUrl,
         },
-      });
+      };
+      const result = clubGames.includes(job.game)
+        ? await buildClub(job.game, 'wechatgame', {
+            ...options,
+            buildType: job.buildType || (job.release ? 'production' : 'test'),
+          })
+        : await buildCarrom('wechatgame', options);
       const directory =
         job.game + (job.ads ? '-ads' : '-no-ads') + (job.backend ? '-online' : '-offline');
       await cp(result.directory, path.join(output, directory), {
@@ -603,7 +650,12 @@ export async function main(
       const nativeBuilder = supportedTargets.get(key).build;
       if (nativeBuilder) {
         await mkdir(targetOutput);
-        variants = await nativeBuilder(selected, targetOutput, { workspace, env, buildNative });
+        variants = await nativeBuilder(selected, targetOutput, {
+          workspace,
+          env,
+          buildNative,
+          target,
+        });
       } else {
         const buildEnv = {
           ...compilerEnvironment(env),
@@ -625,6 +677,13 @@ export async function main(
           {
             games: target.games,
             modes: target.modes,
+            ...(target.ads === 'configured'
+              ? {
+                  adsByGame: Object.fromEntries(
+                    target.games.map((game) => [game, Boolean(target.adUnits[game])]),
+                  ),
+                }
+              : {}),
             local: Boolean(config.localBackend),
             output: configuredOutput ? targetOutput : path.relative(workspace, targetOutput),
             batch,

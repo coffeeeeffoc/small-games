@@ -73,6 +73,7 @@ if (mode === 'stop') {
     '020-carrom-community.sql',
     '021-carrom-rankings.sql',
     '022-carrom-wallet.sql',
+    '023-game-clubs.sql',
   ]) {
     await psql(
       await readFile(new URL('../infra/migrations/' + file, import.meta.url)),

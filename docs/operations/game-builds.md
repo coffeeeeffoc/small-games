@@ -2,7 +2,7 @@
 
 本文件维护当前批量入口的配置与产物边界。通用产品要求见[游戏开发规范](../game-development.md)，广告接口与多渠道接线见[广告指南](taptap-rewarded-ads.md)，上架资料在各游戏 `publishing/` 中按[统一规范](../game-publishing.md)维护。可扩展多平台不表示当前命令已经支持所有目标。
 
-`pnpm build:games` 按根目录 `game-build.local.mjs` 串行构建。根配置默认构建克朗棋的 H5 和微信离线开发包。设置环境变量 `SMALL_GAMES_BUILD_PROFILE=night-overwatch` 可使用原有夜航守望配置。`targets[].games` 可给各平台选择不同的游戏，省略时沿用根 `games`。构建器按平台、包类型和游戏校验支持范围。带注释的模板见 `infra/builds/games.example.mjs`。
+`pnpm build:games` 按根目录 `game-build.local.mjs` 串行构建。根配置默认使用 `club-games`，为围捕小队、街区围捕和象五子棋各构建 TapTap H5 和微信小游戏联网开发包。通过 `SMALL_GAMES_BUILD_PROFILE=carrom-club` 或 `night-overwatch` 选择克朗棋或夜航守望。`targets[].games` 可给各平台选择不同的游戏，省略时沿用根 `games`。构建器按平台、包类型和游戏校验支持范围。带注释的模板见 `infra/builds/games.example.mjs`。
 
 五款游戏的广告＋统一基础服务使用 `infra/builds/five-taptap-h5.mjs`，通过 `pnpm build:games --config infra/builds/five-taptap-h5.mjs` 构建。AppID、广告位和注意事项见 [TapTap 广告指南](taptap-rewarded-ads.md)。
 
@@ -16,6 +16,45 @@ pnpm build:games --target wechat-minigame
 ```
 
 配置随 Git 管理，保留各 H5 应用的公开广告位与 Tap 服务信息。JavaScript 配置使用 `export default`，支持注释；显式配置也可为 `.js` / `.json`。默认 `.mjs` 缺失时才读取旧 `game-build.local.json`；语法或导入错误直接终止。
+
+## 围捕小队、街区围捕与象五子棋
+
+三个游戏使用 Creator 3.8.8 和各自的 `creator/project.json`、场景适配器、规则、插画与存档。`game-build.local.mjs` 中的 `clubChannels` 按游戏管理公开标识。可直接填写，也可在构建进程中设置同名环境变量。构建需要工作树中完整的象五子棋子模块。登录密钥留在 Runtime，不放入客户端、仓库或构建清单。
+
+| 游戏           | `SMALL_GAMES_BUILD_PROFILE` 单款值 | 环境变量前缀            | 设计方向           |
+| -------------- | ---------------------------------- | ----------------------- | ------------------ |
+| 围捕小队       | `cops-robbers`                     | `COPS_ROBBERS`          | 竖屏               |
+| 别跑！街区围捕 | `cops-robbers-realtime`            | `COPS_ROBBERS_REALTIME` | 横屏，提供竖屏布局 |
+| 象五子棋       | `xiangqi-five`                     | `XIANGQI_FIVE`          | 竖屏               |
+
+| `clubChannels` 字段 | 前缀后的变量名              | 用途                                                              |
+| ------------------- | --------------------------- | ----------------------------------------------------------------- |
+| `wechatApp`         | `_WECHAT_APP_ID`            | 微信小游戏正式 AppID，开发时留空使用游客预览                      |
+| `wechatAd`          | `_WECHAT_AD_UNIT_ID`        | 微信激励视频 `adunit-…`                                           |
+| `tapAd`             | `_TAPTAP_AD_UNIT_ID`        | TapTap H5 数字广告位                                              |
+| `tapNativeApp`      | `_TAPTAP_MINIAPP_ID`        | TapTap 原生小游戏 MiniApp ID                                      |
+| `tapNativeAd`       | `_TAPTAP_NATIVE_AD_UNIT_ID` | TapTap 原生游戏广告位                                             |
+| `tapLogin`          | `_TAPTAP_LOGIN`             | 设为 `1` 后使用配置中的 H5 小站或原生登录。真实平台授权需单独验收 |
+
+- `targets[].ads = 'configured'` 对每个游戏、每个渠道单独判断。空广告位关闭该包的激励视频，填写归属当前游戏的真实广告位并重新构建即可启用，其他游戏不受影响。先用 `--dry-run` 核实每个任务的 `effectiveAdsEnabled`。
+- 默认开发包访问本地 Docker 经 SakuraFrp 暴露的 `/games-test/api/competition/v1`。`CLUB_GAMES_API_URL` 可替换测试地址。`CLUB_GAMES_OFFLINE=1` 提供离线变体。`--build-type test` 关闭开发入口并保留测试服务。`--build-type production` 的联网包需要 `CLUB_GAMES_PRODUCTION_API_URL`，原生包还需要该渠道的正式 AppID。
+- 微信导入单款 `wechat-minigame` 目录下包含 `project.config.json` 的工程。主包与资源分包一并交付，无须夜航的远程资源目录。只有游客开发包连接默认测试隧道时使用本机调试设置。正式 AppID 保持域名检查，微信后台必须单独登记和验证实际 HTTPS 请求域名。
+- `CLUB_GAMES_TAPTAP_NATIVE=1` 额外启用 `taptap-minigame`。`TAPTAP_PLUGIN_ARCHIVE` 或 `TAPTAP_OFFICIAL_PLUGIN_ARCHIVE` 指向官方 1.2.2 转换插件 ZIP，默认读取 `.scratch/taptap-local/tools/tap-minigame-ts-1.2.2.zip`。校验插件 SHA-256 后从独立的干净 Creator 构建转换，检查脚本、配置、资源清单与最终 ZIP。输出位于 `taptap-minigame/<变体>/game.zip`，同级 `conversion.json` 保留转换证据。该入口和旧 Canvas 原生清单相互独立。
+
+```powershell
+# 在仓库根目录执行，默认三款共六个目标
+pnpm build:games --dry-run
+pnpm build:games
+# 单独构建街区围捕的微信测试包
+$env:SMALL_GAMES_BUILD_PROFILE = 'cops-robbers-realtime'
+pnpm build:games --target wechat-minigame --build-type test
+# 三款 TapTap 原生预览包
+$env:SMALL_GAMES_BUILD_PROFILE = 'club-games'
+$env:CLUB_GAMES_TAPTAP_NATIVE = '1'
+pnpm build:games --target taptap-minigame
+```
+
+构建不会上传平台。测试隧道的开发 H5 会更新本地预览副本。联调、回放、开发者工具与素材验收见[三款游戏运行说明](../../platforms/creator-club/README.md)。
 
 ## 六款游戏一键 TapTap H5
 
@@ -84,7 +123,7 @@ export default {
 };
 ```
 
-`games` 显式选择游戏，目标的 `games` 必须是根名单的非空子集。可选名单以 `scripts/build-games.mjs` 及 `scripts/h5-ad-config.mjs` 的校验为准。TapTap H5 支持多款游戏，`wechat` / `minigame` 支持夜航守望与克朗棋。每种 `platform` / `type` 组合只登记一次。TapTap H5 的应用归属由 H5 上传后台关联，`tapServices` 按游戏保存公开配置，独立于统一后端及广告开关。
+`games` 显式选择游戏，目标的 `games` 必须是根名单的非空子集。可选名单以 `scripts/build-games.mjs` 及 `scripts/h5-ad-config.mjs` 的校验为准。TapTap H5 支持多款游戏，`wechat` / `minigame` 支持夜航守望、克朗棋与三款新接入的 Creator 游戏。`taptap` / `minigame` 目前支持这三款。每种 `platform` / `type` 组合只登记一次。TapTap H5 的应用归属由 H5 上传后台关联，`tapServices` 按游戏保存公开配置，独立于统一后端及广告开关。
 
 TapTap H5 的广告配置按 `targets[].adUnits[gameId]` 传入，由 `prepareH5Ads()` 生成运行配置。微信目标使用该游戏的微信 `adunit-…`，启用广告时必须填写。游戏通过公共奖励端口使用广告。新增目标沿现有构建描述和校验扩展。Cocos 原生注入范围见[广告指南](taptap-rewarded-ads.md#平台扩展与实际支持2026-10-22-核对)。
 
@@ -106,7 +145,7 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 
 微信目标可用 `latestDirs[gameId]` 配置开发者工具固定导入的主包目录，支持绝对路径和相对于工作树根的路径。批次成功输出后，脚本用该游戏最后一个变体的主包替换固定目录，保留已有 `project.private.config.json`，并输出 `GAME_BUILD_WECHAT_LATEST`。远程资源与发布清单仍从批次目录获取。
 
-微信主包同步成功不代表可启动：每个新版本还须部署该批次的`-remote`目录、逐项核对HTTPS下载和清单摘要，并在微信后台配置实际`request`／`downloadFile`合法域名；联网包另须登记准确的`service.release`。后台配置后仍报`url not in domain list`时，在开发者工具「详情→域名信息」刷新后重新编译，保持域名校验开启。开发者工具自动补写项目配置后，固定编辑目录可能不再与原始清单逐字一致，制品校验使用未修改的批次目录。夜航的实际排障证据见[微信接入说明](../../games/local/night-overwatch/docs/wechat.md#2026-11-16-当前包启动排障)。
+夜航守望使用远程目录。每个新版本还须部署该批次的`-remote`目录、逐项核对HTTPS下载和清单摘要，并在微信后台配置实际`request`／`downloadFile`合法域名；联网包另须登记准确的`service.release`。后台配置后仍报`url not in domain list`时，在开发者工具「详情→域名信息」刷新后重新编译，保持域名校验开启。开发者工具自动补写项目配置后，固定编辑目录可能不再与原始清单逐字一致，制品校验使用未修改的批次目录。夜航的实际排障证据见[微信接入说明](../../games/local/night-overwatch/docs/wechat.md#2026-11-16-当前包启动排障)。
 
 `--dry-run` 只校验并列出计划，不创建输出。正式构建串行执行，允许未提交源码，不自动上传、提审、部署或提交代码。`qualityChecks: "not-run"` 与 `platformAcceptance: "not-run"` 表示本命令未执行质量和平台验收；仍需实际检查功能、宿主广告和真机表现。
 

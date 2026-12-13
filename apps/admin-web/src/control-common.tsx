@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Alert, App, Button, type ButtonProps } from 'antd';
+import { bulletinGames } from './control-api';
 
 /** Loading decoration must never change an action's accessible name. */
 export function ActionButton({ children, ...props }: ButtonProps) {
@@ -117,13 +118,10 @@ export function PageTitle({ title, note }: { title: string; note: string }) {
   );
 }
 export const gameNames: Record<string, string> = {
-  'cops-robbers': '围捕小队',
-  'cops-robbers-realtime': '街区追捕',
+  ...bulletinGames,
   'letters-words2': '字母拼词',
   'vibeJam-myself-history-guess': '历史猜想',
-  'xiangqi-five': '象五子棋',
   'flick-arena': '弹击竞技场',
-  'carrom-club': '卡罗姆俱乐部',
   'cage-rescue': '笼中救援',
   'tower-brake': '穿云落星',
   'three-choose-two': '摆消乐',

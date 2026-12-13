@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   gameBuildId,
+  clubGameSchema,
   carromAnnouncementsSchema,
   nightChannelSchema,
 } from '@coffeeeeffoc/service-kit';
@@ -34,28 +35,50 @@ export async function registerControlRoutes(
       routes.get('/roles', (request) => control.roles(session(request)));
       routes.get('/audit', (request) => control.audits(session(request)));
       routes.get('/deployments', (request) => control.deployments(session(request)));
-      routes.get('/carrom-announcements', (request) => control.carromBulletins(session(request)));
-      const bulletinRevision = z
-        .object({ expectedVersion: versionSchema, reason: reasonSchema })
-        .strict();
-      routes.post('/carrom-announcements/draft', { bodyLimit: 262144 }, (request) => {
-        const { expectedVersion, reason, announcements } = bulletinRevision
-          .extend({
-            announcements: carromAnnouncementsSchema,
-          })
-          .strict()
-          .parse(request.body);
-        return control.writeCarromBulletins(
-          session(request),
-          expectedVersion,
-          reason,
-          announcements,
+      // Keep the original Carrom path for old operator clients. A newer
+      // editor must get a 404 from an older API, never its Carrom draft.
+      for (const endpoint of ['/carrom-announcements', '/game-announcements/:game']) {
+        const scope = (request: FastifyRequest) => {
+          z.object({}).strict().parse(request.query);
+          return endpoint === '/carrom-announcements'
+            ? ('carrom-club' as const)
+            : z
+                .object({ game: clubGameSchema.exclude(['carrom-club']) })
+                .strict()
+                .parse(request.params).game;
+        };
+        routes.get(endpoint, (request) =>
+          control.carromBulletins(session(request), scope(request)),
         );
-      });
-      routes.post('/carrom-announcements/publish', (request) => {
-        const { expectedVersion, reason } = bulletinRevision.parse(request.body);
-        return control.writeCarromBulletins(session(request), expectedVersion, reason);
-      });
+        const bulletinRevision = z
+          .object({ expectedVersion: versionSchema, reason: reasonSchema })
+          .strict();
+        routes.post(endpoint + '/draft', { bodyLimit: 262144 }, (request) => {
+          const { expectedVersion, reason, announcements } = bulletinRevision
+            .extend({
+              announcements: carromAnnouncementsSchema,
+            })
+            .strict()
+            .parse(request.body);
+          return control.writeCarromBulletins(
+            session(request),
+            expectedVersion,
+            reason,
+            announcements,
+            scope(request),
+          );
+        });
+        routes.post(endpoint + '/publish', (request) => {
+          const { expectedVersion, reason } = bulletinRevision.parse(request.body);
+          return control.writeCarromBulletins(
+            session(request),
+            expectedVersion,
+            reason,
+            undefined,
+            scope(request),
+          );
+        });
+      }
       routes.get('/night-runtime', (request) => control.nightRuntime(session(request)));
       routes.post('/night-players/query', { bodyLimit: 2048 }, (request) =>
         control.nightPlayers(session(request), request.body),

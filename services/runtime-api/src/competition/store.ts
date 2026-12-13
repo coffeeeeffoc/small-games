@@ -9,7 +9,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import type { openDatabase } from '@coffeeeeffoc/service-kit';
+import { sharedClubGames, type openDatabase } from '@coffeeeeffoc/service-kit';
 import { CompetitionError, type Room, type Rule } from './types.js';
 import {
   backfillNightClears,
@@ -21,6 +21,9 @@ import {
   settleNightRoom,
   settledNightView,
 } from './night-ledger.js';
+import { recordClubClear } from '../carrom/rankings.js';
+import { createClubStore } from '../carrom/community.js';
+import { creditClubGame } from '../carrom/wallet.js';
 import { createCompetitionIdentities } from './identity-store.js';
 import { createDevelopmentAssets, type DevelopmentAssetAdapter } from './development-assets.js';
 import { createNightChat } from './night-chat.js';
@@ -48,6 +51,8 @@ import {
 
 type Database = ReturnType<typeof openDatabase>['db'];
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+const isClubDuel = (game: string): game is (typeof sharedClubGames)[number] =>
+  sharedClubGames.some((id) => id === game);
 type RoomOptions = {
   buildId?: string;
   mode?: string;
@@ -337,12 +342,18 @@ export function createCompetitionStore(
       throw new CompetitionError('NOT_A_MEMBER', 403);
     const member = room.players[seat];
     const names = await executor.execute(
-      sql`select id,display_name,profile from runtime.competition_players where id in (${sql.join(
+      sql`select id,display_name,profile${isClubDuel(room.game) ? sql`,carrom_public_id` : sql``} from runtime.competition_players where id in (${sql.join(
         room.players.map((p) => sql`${p.id}::uuid`),
         sql`,`,
       )})`,
     );
-    const profileOf = (id: string) => publicProfile(names.find((p) => p.id === id) ?? { id });
+    const profileOf = (id: string) => {
+      const p = names.find((row) => row.id === id);
+      return {
+        ...publicProfile(p ?? { id }),
+        ...(p?.carrom_public_id ? { publicId: String(p.carrom_public_id) } : {}),
+      };
+    };
     const resultOf = (member?: Pick<Room['players'][number], 'result' | 'settlement'>) => {
       const { result, settlement } = member ?? {};
       return publicResult(
@@ -366,6 +377,8 @@ export function createCompetitionStore(
       version: room.version,
       status: room.status,
       mode: room.mode,
+      ...(room.quickMatch ? { quickMatch: true } : {}),
+      ...(room.passwordHash ? { locked: true } : {}),
       capacity: rule?.roomSize?.(room.mode) ?? 2,
       roles: rule?.roles,
       initiative: room.initiative,
@@ -481,6 +494,8 @@ export function createCompetitionStore(
     for (const player of room.players) {
       const result = player.result!;
       if (result.finished && result.eligible && rated) {
+        if (isClubDuel(room.game))
+          await creditClubGame(tx, player.id, 'duel:' + room.code, room.game);
         const previous = rule.duel ? (await ranking(boardOf(rule), player.id, tx)).me : null;
         await record(
           tx,
@@ -670,6 +685,45 @@ export function createCompetitionStore(
           ? publishedNightRelease(release, policy?.nightOperations)
           : release;
       const rule = clientRule(game, buildId, currentRelease);
+      // Preserve the actual ruleset mode. A queue ticket is never a joinable friend room.
+      if (isClubDuel(game)) {
+        await lockMatch(tx, game);
+        await assertResourceAuth(tx, auth, game, now());
+        assertGameControl(policy, policy?.killEpoch, true);
+        const [hit] = await tx.execute(sql`select data from runtime.competition_rooms
+          where data->>'game'=${game} and data->>'version'=${rule.version}
+          and data->>'quickMatch'='true' and expires_at>${now()}
+          and coalesce((data->>'killEpoch')::bigint,0)=${policy?.killEpoch ?? 0}
+          and (data->>'status'='waiting' or (data->>'status'='playing' and data->'players' @> ${json([{ id: playerId }])}::jsonb))
+          order by (data->'players' @> ${json([{ id: playerId }])}::jsonb) desc,
+            (data->>'createdAt')::bigint,code limit 1 for update`);
+        let ticket = hit?.data as Room | undefined;
+        if (ticket?.players.some((p) => p.id === playerId)) return view(ticket, playerId, tx);
+        if (ticket) {
+          ticket.players.push({
+            id: playerId,
+            role: rule.roles?.find((role) => ticket!.players[0]!.role !== role),
+            ready: true,
+            state: null,
+            seq: 0,
+          });
+          await start(ticket, tx);
+        } else {
+          ticket = await create(
+            auth,
+            game,
+            { role: rule.roles?.[randomInt(rule.roles.length)] },
+            tx,
+          );
+          ticket.quickMatch = true;
+          ticket.deadline = now() + 90_000;
+          ticket.players[0]!.ready = true;
+        }
+        await tx.execute(
+          sql`update runtime.competition_rooms set data=${json(ticket)}::jsonb,expires_at=${ticket.deadline} where code=${ticket.code}`,
+        );
+        return view(ticket, playerId, tx);
+      }
       if (!rule.modes?.some((mode) => mode.id === 'match'))
         throw new CompetitionError('MATCH_UNAVAILABLE', 404);
       await lockMatch(tx, game);
@@ -1267,14 +1321,24 @@ export function createCompetitionStore(
         operation !== 'leave' || lobby
           ? await gamePolicy(control, tx, previewRoom.game)
           : undefined;
-      if (lobby || previewRoom.mode === 'match' || previewRoom.mode === 'bot')
+      if (
+        lobby ||
+        previewRoom.quickMatch ||
+        previewRoom.mode === 'match' ||
+        previewRoom.mode === 'bot'
+      )
         await lockMatch(tx, previewRoom.game);
+      // Community invitations, emotes and the room list lock the player before
+      // reading a room. Use the same order for polling and commands.
+      const club = isClubDuel(previewRoom.game);
+      if (club) await assertResourceAuth(tx, auth, previewRoom.game, now());
       const rows = await tx.execute(
         sql`select data from runtime.competition_rooms where code=${code} for update`,
       );
       if (!rows[0]) throw new CompetitionError('INVITATION_NOT_FOUND', 404);
       const room = rows[0].data as Room;
-      await assertResourceAuth(tx, auth, room.game, now());
+      if (!club || previewRoom.game !== room.game)
+        await assertResourceAuth(tx, auth, room.game, now());
       if (policy && policy.gameId !== room.game) throw new CompetitionError('WRONG_GAME');
       if (input.game && room.game !== input.game) throw new CompetitionError('WRONG_GAME', 409);
       if (input.createdAt !== undefined && room.createdAt !== input.createdAt)
@@ -1392,7 +1456,12 @@ export function createCompetitionStore(
         await finish(room, tx, true);
       }
       let member = room.players.find((p) => p.id === playerId);
+      if (room.quickMatch && !['leave', 'get', 'actions'].includes(operation))
+        throw new CompetitionError('MATCH_QUEUE_ONLY');
       if (operation === 'join' && !member) {
+        await password(room, input.password);
+        if (room.rematchMembers && !room.rematchMembers.includes(playerId))
+          throw new CompetitionError('NOT_A_MEMBER', 403);
         if (room.mode === 'match') throw new CompetitionError('MATCH_QUEUE_ONLY');
         if (room.status !== 'waiting') throw new CompetitionError('INVITATION_EXPIRED');
         if (room.players.length >= (rule.roomSize?.(room.mode) ?? 2))
@@ -1412,7 +1481,7 @@ export function createCompetitionStore(
           throw new CompetitionError('MATCH_CLOSED');
         if (room.status === 'waiting') {
           if (room.mode === 'match') throw new CompetitionError('MATCH_QUEUE_ONLY');
-          member.ready = true;
+          member.ready = input.ready ?? true;
           await start(room, tx);
         }
       } else if (operation === 'initiative') {
@@ -1471,15 +1540,24 @@ export function createCompetitionStore(
         if (room.mode === 'match') throw new CompetitionError('MATCH_QUEUE_ONLY');
         if (!['finished', 'abandoned', 'expired'].includes(room.status))
           throw new CompetitionError('MATCH_NOT_FINISHED');
-        if (!room.rematch)
-          room.rematch = (
-            await create(
-              auth,
-              room.game,
-              { mode: room.mode, role: member.role, initiative: room.initiative },
-              tx,
-            )
-          ).code;
+        if (!room.rematch) {
+          const next = await create(
+            auth,
+            room.game,
+            { mode: room.mode, role: member.role, initiative: room.initiative },
+            tx,
+          );
+          if (room.passwordHash) {
+            next.passwordHash = room.passwordHash;
+            next.passwordSalt = room.passwordSalt;
+            next.visibility = 'private';
+            next.rematchMembers = room.players.map((p) => p.id);
+            await tx.execute(
+              sql`update runtime.competition_rooms set data=${json(next)}::jsonb where code=${next.code}`,
+            );
+          }
+          room.rematch = next.code;
+        }
       }
       await tx.execute(
         sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${code}`,
@@ -1573,6 +1651,9 @@ export function createCompetitionStore(
     nightSocial: createNightSocial(db, now, control),
     nightPlayers: createNightPlayerReader(db, now),
     ...createCompetitionIdentities(db, now),
+    clubs: sharedClubGames
+      .filter((id) => rules.has(id))
+      .map((id) => ({ id, store: createClubStore(db, now, control, id, rules.get(id)?.version) })),
     gameDefinitions: () => [...rules.values()],
     ranking,
     ruleFor,
@@ -1650,7 +1731,7 @@ export function createCompetitionStore(
           }
           if (!['waiting', 'playing'].includes(room.status)) continue;
           const profiles = await tx.execute(
-            sql`select id,display_name,profile from runtime.competition_players where id in (${sql.join(
+            sql`select id,display_name,profile${isClubDuel(game) ? sql`,carrom_public_id` : sql``} from runtime.competition_players where id in (${sql.join(
               room.players.map((p) => sql`${p.id}::uuid`),
               sql`,`,
             )})`,
@@ -1671,14 +1752,20 @@ export function createCompetitionStore(
               (!room.rematchMembers || room.rematchMembers.includes(playerIdOf(auth))) &&
               room.players.length < capacity,
             canSpectate: !!rule.lobby,
-            players: room.players.map((p) => ({
-              id: p.id,
-              ...publicProfile(profiles.find((row) => row.id === p.id) ?? { id: p.id }),
-              ready: p.ready,
-              disconnected: !!p.disconnected,
-              reconnectUntil: p.reconnectUntil,
-              takenOver: !!p.takenOver,
-            })),
+            players: room.players.map((p) => {
+              const profile = profiles.find((row) => row.id === p.id);
+              return {
+                id: p.id,
+                ...publicProfile(profile ?? { id: p.id }),
+                ...(profile?.carrom_public_id
+                  ? { publicId: String(profile.carrom_public_id) }
+                  : {}),
+                ready: p.ready,
+                disconnected: !!p.disconnected,
+                reconnectUntil: p.reconnectUntil,
+                takenOver: !!p.takenOver,
+              };
+            }),
           });
         }
         return { rooms, serverNow: now() };
@@ -1752,8 +1839,16 @@ export function createCompetitionStore(
           await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${matchId}))`);
           const prior = await tx.execute(sql`select score from runtime.competition_results
             where match_id=${matchId} and player_id=${playerId}`);
-          // Original hash/owner receipt wins before any fresh admission or result verification.
-          if (prior[0]) return { board, elapsedMs: -Number(prior[0].score) };
+          // A retry of an existing result stays read-only. A distinct, unused
+          // admission for the same deterministic solution can advance tasks
+          // without creating a second competitive score.
+          const clubMode = config.mode;
+          const clubRun =
+            !!admissionId &&
+            (clubMode === 'challenge' || clubMode === 'quick') &&
+            config.rule === 'standard' &&
+            config.role === 'cop';
+          if (prior[0] && !clubRun) return { board, elapsedMs: -Number(prior[0].score) };
           let admission:
             | {
                 playerId: string;
@@ -1768,6 +1863,8 @@ export function createCompetitionStore(
             const rows = await tx.execute(sql`select data from runtime.competition_matches
               where id=${`street-admission:${admissionId}`} for update`);
             admission = rows[0]?.data as typeof admission;
+            if (prior[0] && admission?.playerId === playerId && admission.resultHash === matchId)
+              return { board, elapsedMs: -Number(prior[0].score) };
             if (
               !admission ||
               admission.playerId !== playerId ||
@@ -1788,7 +1885,20 @@ export function createCompetitionStore(
             throw new CompetitionError('INVALID_RUN', 422);
           }
           const elapsedMs = verified.elapsedMs;
-          await record(tx, matchId, board, playerId, -elapsedMs, 0);
+          if (!prior[0]) await record(tx, matchId, board, playerId, -elapsedMs, 0);
+          if (admission && clubRun) {
+            await recordClubClear(
+              tx,
+              'cops-robbers-realtime',
+              playerId,
+              clubMode,
+              Number(config.level),
+              Math.max(1, 36000 - Math.round(elapsedMs / 10)),
+              elapsedMs,
+              now(),
+              'street:' + admissionId,
+            );
+          }
           if (admission) {
             admission.resultHash = matchId;
             await tx.execute(
@@ -1821,7 +1931,11 @@ export function createCompetitionStore(
       };
     },
     async create(auth: PlayerAuth, game: string, options: RoomOptions = {}) {
-      if (options.mode === 'match') return match(auth, game, options.buildId);
+      if (options.mode === 'match') {
+        if (options.password || options.visibility === 'private')
+          throw new CompetitionError('INVALID_MODE', 422);
+        return match(auth, game, options.buildId);
+      }
       return db.transaction(async (tx) => {
         const room = await create(auth, game, options, tx);
         return view(

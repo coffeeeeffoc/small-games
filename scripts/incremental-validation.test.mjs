@@ -1257,6 +1257,25 @@ test('developer helper proves actual Git producer bytes and rejects CRLF produce
     ),
   );
   assert.equal(result.h5_build_type_checks, true);
+  for (const [file, from, to] of [
+    ['package.json', '"runtime": "dev-mode.js"', '"runtime": "unreviewed/dev-mode.js"'],
+    ['scripts/build.mjs', '../build.mjs', '../other.mjs'],
+    [
+      'scripts/build-platform.mjs',
+      "path.join(root, 'dev-mode.js')",
+      "path.join(root, 'different.js')",
+    ],
+    ['scripts/build-platform.mjs', '<script src="./dev-mode.js"></script>', ''],
+  ]) {
+    const target = 'games/local/carrom-club/' + file;
+    const source = readSource(target);
+    assert(source.includes(from));
+    const broken = nineNativeFileScopes({
+      ...context,
+      readHead: (path) => (path === target ? source.replace(from, to) : context.readHead(path)),
+    });
+    assert.equal(broken.size, 0, file);
+  }
   const crlfProducer = producerBlob.replace(/\r?\n/g, '\r\n');
   assert(crlfProducer.includes('\r\n'));
   assert.notEqual(crlfProducer, producerBlob);

@@ -412,6 +412,9 @@ test('management stays on its sole origin with finite APIs and no SPA API fallba
     '/api/control/deployments',
     '/api/control/carrom-announcements',
     '/api/control/carrom-announcements/draft',
+    '/api/control/game-announcements/cops-robbers',
+    '/api/control/game-announcements/cops-robbers-realtime/draft',
+    '/api/control/game-announcements/xiangqi-five/publish',
     '/api/control/carrom-announcements/publish',
     '/api/control/night-runtime',
     '/api/control/night-release/rollback',
@@ -421,6 +424,8 @@ test('management stays on its sole origin with finite APIs and no SPA API fallba
     assert(allowed.test(route), route);
   for (const route of [
     '/api/control/carrom-announcements/claim',
+    '/api/control/game-announcements/unknown/draft',
+    '/api/control/game-announcements/xiangqi-five/claim',
     '/api',
     '/api/users',
     '/api/auth/github/extra',

@@ -33,6 +33,8 @@ import {
 } from './h5-taptap-matrix.mjs';
 import { inventory, zipInventory, digest } from '../apps/shell-minigame/scripts/taptap-package.mjs';
 
+import { buildClub } from '../platforms/creator-club/build.mjs';
+import { clubGames } from '../platforms/creator-club/stage.mjs';
 export const root = fileURLToPath(new URL('../', import.meta.url));
 // Local ZIP-bomb protection for H5 verification. This is not a platform upload
 // allowance; the native mini-game verifier keeps its separate 20 MiB budget.
@@ -331,6 +333,15 @@ export async function buildH5Packages(
     dirty = git(workspace, ['status', '--porcelain', '--ignore-submodules=none'], allowDirty);
   if (!allowDirty) assert.equal(dirty, '', 'Commit source changes before packaging');
   const sourceDirty = dirty === null ? 'unknown' : Boolean(dirty);
+  if (values.adsByGame !== undefined) {
+    assert(
+      !selection &&
+        values.adsByGame &&
+        Object.keys(values.adsByGame).length === games.length &&
+        games.every((game) => typeof values.adsByGame[game] === 'boolean'),
+      'BUILD_AD_VARIANTS',
+    );
+  }
   const requestedModes = selection?.modes ?? values.modes ?? packageModes(values, env);
   if (values.gameSettings !== undefined) {
     assert(
@@ -468,7 +479,8 @@ export async function buildH5Packages(
     );
     const gameManifests = [];
     try {
-      for (const [ads, service] of modes) {
+      for (const [requestedAds, service] of modes) {
+        const ads = values.adsByGame?.[game] ?? requestedAds;
         const version =
           game === 'night-overwatch' ? await reserveNightVersion(gameRoot) : undefined;
         const name = `${game}${buildOnly ? '-taptap-h5' : ''}${settings ? '-' + settings.buildType : ''}-ads-${ads ? 'on' : 'off'}-service-${service ? 'on' : 'off'}`;
@@ -489,12 +501,22 @@ export async function buildH5Packages(
           });
         const buildOutput = await cleanGeneratedOutput(gameRoot);
         if (compile) await compile({ game, gameRoot, buildOutput, env: buildEnv });
-        else
+        else if (clubGames.includes(game)) {
+          assert.equal(
+            workspace,
+            await realpath(root),
+            'Creator must build the selected workspace',
+          );
+          await buildClub(game, 'web-mobile', {
+            env: buildEnv,
+            buildType: settings?.buildType ?? 'test',
+          });
+        } else
           execFileSync(
             process.execPath,
             additionalH5Games.includes(game)
               ? [path.join(workspace, 'scripts/h5-game-build.mjs'), game]
-              : [game === 'xiangqi-five' ? 'build.js' : 'scripts/build.mjs'],
+              : ['scripts/build.mjs'],
             { cwd: gameRoot, env: buildEnv, stdio: 'inherit', timeout: 1200000 },
           );
         await mkdir(directory);

@@ -153,6 +153,9 @@ export function registerGameRoutes(
       capabilities: {
         ...(multiplayer?.progression ? { progression: true } : {}),
         identity: true,
+        ...(store.clubs?.some((club) => club.id === game)
+          ? { chat: true, presence: true, social: true, wallet: true, lobby: true, match: true }
+          : {}),
         leaderboards: boards.length > 0,
         multiplayer: !!multiplayer,
         ...(multiplayer?.lobby ? { lobby: true, history: true } : {}),

@@ -15,34 +15,208 @@ export const GOODS = [
     price: 60,
     detail: '解锁棋友留言快捷语「承让了！」',
   },
-  { id: 'tea-stickers', slot: '表情', name: '茶会表情包', price: 25, days: 7, detail: '七天内可在私信和对战发送「接招」「好球」' },
-  { id: 'west-seat', slot: '布局', name: '西席棋桌', price: 45, detail: '将撤杆区移到滑杆左侧，方便左手操作' },
-  { id: 'moon-court', slot: '首页', name: '月下庭院', price: 80, detail: '以靛蓝色月夜庭院装扮首页' },
-  { id: 'red-queen', slot: '头像', name: '红后棋徽', price: 45, detail: '用绯红棋后徽章替换首页棋手头像' },
+  {
+    id: 'tea-stickers',
+    slot: '表情',
+    name: '茶会表情包',
+    price: 25,
+    days: 7,
+    detail: '七天内可在私信和对战发送「接招」「好球」',
+  },
+  {
+    id: 'west-seat',
+    slot: '布局',
+    name: '西席棋桌',
+    price: 45,
+    detail: '将撤杆区移到滑杆左侧，方便左手操作',
+  },
+  {
+    id: 'moon-court',
+    slot: '首页',
+    name: '月下庭院',
+    price: 80,
+    detail: '以靛蓝色月夜庭院装扮首页',
+  },
+  {
+    id: 'red-queen',
+    slot: '头像',
+    name: '红后棋徽',
+    price: 45,
+    detail: '用绯红棋后徽章替换首页棋手头像',
+  },
   { id: 'laurel', slot: '装饰', name: '桂冠金环', price: 40, detail: '金花桂叶与红宝石环绕头像' },
   { id: 'seaglass', slot: '棋桌', name: '青瓷棋面', price: 85, detail: '青釉棋面与原木台边' },
   { id: 'plum-rim', slot: '棋子', name: '梅花嵌边', price: 55, detail: '棋子边缘嵌入五瓣梅花' },
   { id: 'ice-spark', slot: '碰撞', name: '冰晶碎光', price: 65, detail: '相撞时飞出四枚蓝色冰晶' },
   { id: 'amber-court', slot: '首页', name: '夕照庭院', price: 75, detail: '金红夕照落入庭院' },
-  { id: 'jade-seal', slot: '头像', name: '碧玉方印', price: 50, detail: '镶金方印，中央嵌一方青玉' },
-  { id: 'coral-frame', slot: '装饰', name: '珊瑚珠边', price: 35, detail: '珊瑚花与珍珠环绕棋手头像' },
-  { id: 'sea-glass', slot: '主题色', name: '海盐青', price: 30, detail: '海青底色与薄荷色按钮，保留当前布局与图标' },
-  { id: 'sakura', slot: '主题色', name: '绯樱红', price: 45, detail: '绯红底色与樱粉色按钮，保留当前布局与图标' },
-  { id: 'starlight', slot: '主题风格', name: '星辉剧场', price: 100, detail: '星芒背景、星徽图标与双排入口，默认星空紫' },
-  { id: 'bamboo', slot: '主题风格', name: '青竹棋馆', price: 120, detail: '竹影背景、方印图标与横排菜单，默认松竹绿' },
-  { id: 'instant', slot: '转场', name: '无转场', price: 30, detail: '翻页时直接显示下一页，保留转盘、击球等动效' },
-  { id: 'dissolve', slot: '转场', name: '柔和淡出', price: 40, detail: '当前页面渐渐淡出，露出下一页' },
-  { id: 'slide', slot: '转场', name: '横向滑页', price: 50, detail: '向左滑出当前页，返回时向右滑出' },
-  { id: 'zoom', slot: '转场', name: '轻盈缩放', price: 60, detail: '当前页面向中心收拢，返回时轻轻放大' },
+  {
+    id: 'jade-seal',
+    slot: '头像',
+    name: '碧玉方印',
+    price: 50,
+    detail: '镶金方印，中央嵌一方青玉',
+  },
+  {
+    id: 'coral-frame',
+    slot: '装饰',
+    name: '珊瑚珠边',
+    price: 35,
+    detail: '珊瑚花与珍珠环绕棋手头像',
+  },
+  {
+    id: 'sea-glass',
+    slot: '主题色',
+    name: '海盐青',
+    price: 30,
+    detail: '海青底色与薄荷色按钮，保留当前布局与图标',
+  },
+  {
+    id: 'sakura',
+    slot: '主题色',
+    name: '绯樱红',
+    price: 45,
+    detail: '绯红底色与樱粉色按钮，保留当前布局与图标',
+  },
+  {
+    id: 'starlight',
+    slot: '主题风格',
+    name: '星辉剧场',
+    price: 100,
+    detail: '星芒背景、星徽图标与双排入口，默认星空紫',
+  },
+  {
+    id: 'bamboo',
+    slot: '主题风格',
+    name: '青竹棋馆',
+    price: 120,
+    detail: '竹影背景、方印图标与横排菜单，默认松竹绿',
+  },
+  {
+    id: 'instant',
+    slot: '转场',
+    name: '无转场',
+    price: 30,
+    detail: '翻页时直接显示下一页，保留转盘、击球等动效',
+  },
+  {
+    id: 'dissolve',
+    slot: '转场',
+    name: '柔和淡出',
+    price: 40,
+    detail: '当前页面渐渐淡出，露出下一页',
+  },
+  {
+    id: 'slide',
+    slot: '转场',
+    name: '横向滑页',
+    price: 50,
+    detail: '向左滑出当前页，返回时向右滑出',
+  },
+  {
+    id: 'zoom',
+    slot: '转场',
+    name: '轻盈缩放',
+    price: 60,
+    detail: '当前页面向中心收拢，返回时轻轻放大',
+  },
 ];
 export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].includes(item.id));
 
-export function ownsGood(wallet, id, now = Date.now()) {
-  const good = GOODS.find((item) => item.id === id);
+// Each game supplies its own art and wording. Pricing, ownership, expiry and draw
+// probabilities use the same contract on the client and on the authoritative server.
+export function gameGoods(game) {
+  if (game === 'carrom-club') return GOODS;
+  const chess = game === 'xiangqi-five',
+    street = game === 'cops-robbers-realtime';
+  return [
+    {
+      id: 'dusk',
+      slot: '主题',
+      name: chess ? '月下松风' : street ? '极夜港湾' : '深蓝海湾',
+      price: 45,
+      detail: '夜色背景与星点装饰',
+    },
+    {
+      id: 'dawn',
+      slot: '主题',
+      name: chess ? '霜林晚照' : street ? '霞光赛道' : '暖阳小镇',
+      price: 65,
+      detail: '暖色背景与飘落的金叶',
+    },
+    {
+      id: 'sea-glass',
+      slot: '主题色',
+      name: '海盐青',
+      price: 20,
+      detail: '切换按钮与选择框的主色',
+    },
+    { id: 'sakura', slot: '主题色', name: '绯樱红', price: 25, detail: '切换按钮与选择框的主色' },
+    {
+      id: 'costume',
+      slot: '皮肤',
+      name: chess ? '玉石棋子' : street ? '夜行搭档' : '金帽巡逻队',
+      price: 30,
+      detail: chess ? '替换棋盘上的红黑棋子材质' : '替换双方的对局造型',
+    },
+    { id: 'laurel', slot: '装饰', name: '鎏金桂冠', price: 25, detail: '为头像戴上金色冠饰' },
+    {
+      id: 'portrait',
+      slot: '头像',
+      name: chess ? '执扇棋友' : street ? '橙衣飞客' : '橘帽小子',
+      price: 15,
+      detail: '替换主界面的个人头像',
+    },
+    {
+      id: 'tea-stickers',
+      slot: '表情',
+      name: '对局表情包',
+      price: 20,
+      days: 7,
+      detail: '解锁聊天室与对局中的「接招」「漂亮」',
+    },
+    { id: 'bloom', slot: '特效', name: '金色星芒', price: 20, detail: '行动时绽放金色星芒' },
+    { id: 'ice-spark', slot: '特效', name: '冰蓝流光', price: 30, detail: '行动时飞出蓝色光环' },
+    { id: 'dissolve', slot: '转场', name: '柔和淡入', price: 15, detail: '下一页从暗处渐渐显现' },
+    {
+      id: 'slide',
+      slot: '转场',
+      name: '横向滑页',
+      price: 15,
+      detail: '下一页从右侧滑入，返回时从左侧滑入',
+    },
+    {
+      id: 'zoom',
+      slot: '转场',
+      name: '轻盈缩放',
+      price: 15,
+      detail: '下一页从中心放大，返回时轻轻缩回',
+    },
+  ];
+}
+
+export const CLUB_TASKS = [
+  { id: 'first', label: '完成首局', target: 1, coins: 20 },
+  { id: 'three', label: '完成三局', target: 3, coins: 40 },
+  { id: 'ten', label: '完成十局', target: 10, coins: 80 },
+];
+export function claimTask(wallet, id) {
+  const task = CLUB_TASKS.find((t) => t.id === id);
+  const key = 'task:' + id;
+  if (!task || wallet.games < task.target) return '还未达成任务';
+  if (wallet.receipts.includes(key)) return '这项任务已经领取';
+  wallet.balance += task.coins;
+  wallet.receipts.push(key);
+  return '任务完成 · +' + task.coins + ' 金币';
+}
+
+export function ownsGood(wallet, id, now = Date.now(), catalog = GOODS) {
+  const good = catalog.find((item) => item.id === id);
   return !!good && wallet.owned.includes(id) && (!good.days || wallet.expires?.[id] > now);
 }
-export function equippedGoods(wallet, now = Date.now()) {
-  return Object.fromEntries(Object.entries(wallet.equipped).filter(([,id]) => ownsGood(wallet, id, now)));
+export function equippedGoods(wallet, now = Date.now(), catalog = GOODS) {
+  return Object.fromEntries(
+    Object.entries(wallet.equipped).filter(([, id]) => ownsGood(wallet, id, now, catalog)),
+  );
 }
 function grant(wallet, item, now) {
   if (!wallet.owned.includes(item.id)) wallet.owned.push(item.id);
@@ -52,13 +226,19 @@ export const SPIN_COST = 30;
 export const MAX_PAID_SPINS = 3;
 export const SPIN_HISTORY_LIMIT = 8;
 export function wheelPrizes(wallet, now, catalog = GOODS) {
-  const pool = catalog.filter((item) => item.slot !== '转场' && !ownsGood(wallet, item.id, now));
+  const pool = catalog.filter(
+    (item) => item.slot !== '转场' && !ownsGood(wallet, item.id, now, catalog),
+  );
   // Angular size is decorative. The same integer weights drive the draw and the odds panel.
   return [
-    { coins: 5, percent: 22 }, { coins: 30, percent: 10 },
-    { coins: 10, percent: 24 }, { coins: 100, percent: 1 },
-    { coins: 15, percent: 18 }, { coins: 50, percent: 5 },
-    { coins: 20, percent: 12 }, { coins: pool.length ? 0 : 60, percent: 8, pool },
+    { coins: 5, percent: 22 },
+    { coins: 30, percent: 10 },
+    { coins: 10, percent: 24 },
+    { coins: 100, percent: 1 },
+    { coins: 15, percent: 18 },
+    { coins: 50, percent: 5 },
+    { coins: 20, percent: 12 },
+    { coins: pool.length ? 0 : 60, percent: 8, pool },
   ];
 }
 function spin(wallet, paid, day, random, now, catalog) {
@@ -67,7 +247,7 @@ function spin(wallet, paid, day, random, now, catalog) {
   if (paid) {
     if (wallet.lastDraw !== day) return '请先使用今日免费次数';
     if (used >= MAX_PAID_SPINS) return '今日金币转盘次数已用完';
-    if (wallet.balance < SPIN_COST) return '金币不足，签到或完成棋局可获得金币';
+    if (wallet.balance < SPIN_COST) return '金币不足，签到或完成对局可获得金币';
   } else if (wallet.lastDraw === day) return '今天的免费次数已用完';
   const prizes = wheelPrizes(wallet, now, catalog);
   let ticket = random() * 100;
@@ -111,7 +291,15 @@ export function clubDay(date = new Date()) {
     String(date.getDate()).padStart(2, '0'),
   ].join('-');
 }
-export function transact(wallet, action, value, day = clubDay(), random = Math.random, now = Date.now(), catalog = GOODS) {
+export function transact(
+  wallet,
+  action,
+  value,
+  day = clubDay(),
+  random = Math.random,
+  now = Date.now(),
+  catalog = GOODS,
+) {
   const item = catalog.find((x) => x.id === value);
   if (action === 'sign') {
     if (wallet.lastSign >= day) return '今天已经签过到了';
@@ -122,7 +310,7 @@ export function transact(wallet, action, value, day = clubDay(), random = Math.r
   if (action === 'draw' || action === 'drawPaid')
     return spin(wallet, action === 'drawPaid', day, random, now, catalog);
   if (item && action === 'purchase') {
-    if (ownsGood(wallet, value, now)) return '已拥有「' + item.name + '」';
+    if (ownsGood(wallet, value, now, catalog)) return '已拥有「' + item.name + '」';
     if (wallet.balance < item.price) return '金币不足';
     wallet.balance -= item.price;
     grant(wallet, item, now);
@@ -130,7 +318,7 @@ export function transact(wallet, action, value, day = clubDay(), random = Math.r
     return '已购入「' + item.name + '」';
   }
   if (item && (action === 'equip' || action === 'unequip')) {
-    if (!ownsGood(wallet, value, now)) return '请先购入这件装扮';
+    if (!ownsGood(wallet, value, now, catalog)) return '请先购入这件装扮';
     if (action === 'equip') {
       wallet.equipped[item.slot] = value;
       return '已装备「' + item.name + '」';
@@ -139,8 +327,8 @@ export function transact(wallet, action, value, day = clubDay(), random = Math.r
     return '已卸下「' + item.name + '」';
   }
   if (action === 'buy' && item) {
-    if (!ownsGood(wallet, value, now)) {
-      if (wallet.balance < item.price) return '金币不足 · 签到和完成棋局可获得';
+    if (!ownsGood(wallet, value, now, catalog)) {
+      if (wallet.balance < item.price) return '金币不足 · 签到和完成对局可获得';
       wallet.balance -= item.price;
       grant(wallet, item, now);
       wallet.equipped[item.slot] = value;

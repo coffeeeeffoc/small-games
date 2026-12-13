@@ -7,6 +7,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { carromLocalApi } from '../games/local/carrom-club/network-config.mjs';
 
+import { attachPreviews, clubAdmin, migrateClubAdmin, previewGames } from './club-preview.mjs';
+
+const admin = process.argv.includes('--admin');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const work = path.join(root, '.scratch/carrom-selftest');
 const project = 'carrom-local-test';
@@ -81,7 +84,7 @@ if (!bundle || process.argv.includes('--rebuild')) {
     stdio: 'inherit',
     env: {
       ...process.env,
-      DEPLOY_SERVICES: 'runtime',
+      DEPLOY_SERVICES: admin ? 'runtime,management' : 'runtime',
       DEPLOY_FRONTEND: '0',
       DEPLOY_RELEASE: release,
       DEPLOY_OUTPUT_DIR: bundle,
@@ -90,6 +93,10 @@ if (!bundle || process.argv.includes('--rebuild')) {
 }
 assert(path.dirname(bundle) === work && path.basename(bundle).startsWith('carrom-local-'));
 const cfg = JSON.parse(await readFile(path.join(bundle, 'compose.yaml'), 'utf8'));
+const privateEnv = admin ? await clubAdmin(root, cfg) : {};
+if (!admin) delete cfg.services.management;
+// The other network has its own 'runtime' DNS record.
+cfg.services.runtime.networks = { default: { aliases: ['club-api'] } };
 const preview = cfg.services.gateway;
 delete cfg.services.gateway;
 delete preview.ports;
@@ -106,6 +113,11 @@ preview.volumes = [
   path.join(root, 'infra/docker/carrom-preview.conf') + ':/etc/nginx/conf.d/default.conf:ro',
   path.join(game, 'dist') + ':/srv/carrom:ro',
 ];
+for (const id of previewGames) {
+  const folder = path.join(work, 'play', id);
+  await mkdir(folder, { recursive: true });
+  preview.volumes.push(folder + ':/srv/clubs/' + id + ':ro');
+}
 const origins = [new URL(carromLocalApi).origin, 'https://ma-h5-al.tapimg.com'];
 const localPorts = new Set([
   4428,
@@ -128,6 +140,7 @@ const compose = (args, input) =>
     ['compose', '-p', project, '--env-file', envFile, '-f', composeFile, ...args],
     {
       cwd: root,
+      env: { ...process.env, ...privateEnv },
       stdio: [input ? 'pipe' : 'ignore', 'inherit', 'inherit'],
       input,
       windowsHide: true,
@@ -201,6 +214,11 @@ const migrations = [
 ];
 for (const file of migrations) {
   if (applied.has(file)) continue;
+  // 023 replaces the old unscoped wallet and presence keys. A pre-023
+  // Runtime may not write into this database after that change.
+  if (file === 'migrations/023-game-clubs.sql' && applied.has('migrations/022-carrom-wallet.sql')) {
+    compose(['stop', 'runtime']);
+  }
   const sql = await readFile(path.join(bundle, file), 'utf8');
   compose(
     psql,
@@ -214,7 +232,35 @@ for (const file of migrations) {
     ),
   );
 }
-compose(['up', '-d', '--no-build', '--wait', 'runtime', 'carrom-preview']);
+if (admin)
+  await migrateClubAdmin(
+    root,
+    (statement) =>
+      docker(
+        'exec',
+        postgres,
+        'psql',
+        '-qXtA',
+        '-U',
+        'platform_owner',
+        '-d',
+        'small_games',
+        '-c',
+        statement,
+      ),
+    (sql) => compose(psql, sql),
+  );
+compose([
+  'up',
+  '-d',
+  '--no-build',
+  '--wait',
+  '--wait-timeout',
+  '180',
+  'runtime',
+  ...(admin ? ['management'] : []),
+  'carrom-preview',
+]);
 compose(['exec', '-T', 'carrom-preview', 'nginx', '-t']);
 compose(['exec', '-T', 'carrom-preview', 'nginx', '-s', 'reload']);
 await writeFile(pointer, bundle);
@@ -232,15 +278,9 @@ if (sharedEdge) {
     '未找到本地 SakuraFrp 网关配置',
   );
   const before = await readFile(config, 'utf8');
-  const anchor = '    location / { return 404; }';
-  const route =
-    '    location ^~ /carrom-test/ {\n        resolver 127.0.0.11 valid=10s;\n        set $carrom_preview carrom-preview:80;\n        proxy_pass http://$carrom_preview;\n    }\n';
-  if (!before.includes(route)) {
-    assert(
-      before.split(anchor).length === 2 && !before.includes('location ^~ /carrom-test/'),
-      '请核对本地网关已有路由',
-    );
-    await writeFile(config, before.replace(anchor, route + anchor));
+  const after = attachPreviews(before);
+  if (before !== after) {
+    await writeFile(config, after);
     try {
       docker('exec', edge, 'nginx', '-t');
       docker('exec', edge, 'nginx', '-s', 'reload');
@@ -262,7 +302,17 @@ for (let attempt = 1; ; attempt++) {
   const response = await fetch(carromLocalApi + '/carrom/club', {
     signal: AbortSignal.timeout(8000),
   }).catch(() => null);
-  if (response?.status === 401) break;
+  if (response?.status === 401) {
+    const base = carromLocalApi.replace('/carrom-test/', '/games-test/');
+    const checks = await Promise.all(
+      previewGames.flatMap((id) =>
+        ['/games/' + id + '/club', '/boards/' + id].map((endpoint) =>
+          fetch(base + endpoint, { signal: AbortSignal.timeout(8000) }).catch(() => null),
+        ),
+      ),
+    );
+    if (checks.every((result) => result?.status === 401)) break;
+  }
   if (attempt === 6)
     throw Error(
       '本地 Docker 已启动，请检查 SakuraFrp 隧道是否转发到 127.0.0.1:43003。HTTP ' +

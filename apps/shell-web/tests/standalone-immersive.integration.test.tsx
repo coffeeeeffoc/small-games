@@ -31,6 +31,32 @@ async function mounted(id = ink) {
   return { container, root, frame, send, exit, dispose, origin };
 }
 
+it.each(['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'])(
+  'uses a separate navigation row only for the %s Creator build',
+  async (id) => {
+    const { frame, container, send, dispose } = await mounted(id);
+    try {
+      expect(container.querySelector('[data-creator-club]')).toBeNull();
+      const gameDocument = document.implementation.createHTMLDocument('game');
+      const marker = gameDocument.createElement('meta');
+      marker.name = 'creator-club';
+      marker.content = id;
+      gameDocument.head.appendChild(marker);
+      Object.defineProperty(frame, 'contentDocument', { configurable: true, value: gameDocument });
+      await act(async () => {
+        frame.dispatchEvent(new Event('load'));
+      });
+      expect(container.querySelector('main')?.dataset.creatorClub).toBe('true');
+      await send({ ...displayState(), gameId: id });
+      expect(container.querySelector('nav')?.hidden).toBe(true);
+      await send({ ...displayState('home'), gameId: id });
+      expect(container.querySelector('nav')?.hidden).toBe(false);
+    } finally {
+      await dispose();
+    }
+  },
+);
+
 it.each([
   'waterline-station',
   'bullet-garden',

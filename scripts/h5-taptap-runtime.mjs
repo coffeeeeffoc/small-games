@@ -35,6 +35,7 @@ export const fixtureMigrations = Object.freeze([
   'infra/migrations/020-carrom-community.sql',
   'infra/migrations/021-carrom-rankings.sql',
   'infra/migrations/022-carrom-wallet.sql',
+  'infra/migrations/023-game-clubs.sql',
   'infra/admin-console/migrations/001-admin-auth.sql',
   'infra/admin-console/migrations/002-control-center.sql',
   'infra/admin-console/migrations/003-night-overwatch-control.sql',

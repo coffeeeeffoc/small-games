@@ -282,6 +282,8 @@ export async function prepareBackend(destination, workspace = root) {
     'games/local/vibeJam-myself-history-guess/src',
     'games/local/vibeJam-myself-history-guess/public',
     'games/submodules/xiangqi-five/game.js',
+    'games/submodules/xiangqi-five/challenges.js',
+    'games/submodules/xiangqi-five/computer.js',
   ])
     await copy(name);
   for (const entry of ['services/runtime-api/dist/main.js', 'services/kart-server/src/main.ts'])
@@ -407,6 +409,7 @@ async function main() {
     '020-carrom-community.sql',
     '021-carrom-rankings.sql',
     '022-carrom-wallet.sql',
+    '023-game-clubs.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));
   await writeFile(

@@ -72,7 +72,7 @@ function street(
   redeploy = [],
 ) {
   const paths = roads.split(" ").map((path) => path.split("-"));
-  const labels = [...new Set(paths.flat())].sort(
+  const labels = Array.from(new Set(paths.flatMap(path => path))).sort(
     (a, b) => Number(a[1]) - Number(b[1]) || a.localeCompare(b),
   );
   const index = (label) => labels.indexOf(label);
