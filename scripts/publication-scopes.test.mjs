@@ -1213,15 +1213,20 @@ test('combined Tianxia wiring keeps only its entry, navigation samples, tooling 
   );
 });
 
-test('fourth Creator classification works in a bare planner with only Prettier and no YAML package', async (t) => {
-  const { mkdtemp, copyFile, writeFile, rm } = await import('node:fs/promises');
-  const { tmpdir } = await import('node:os');
+// Keep relative imports intact, without copying the workspace or node_modules.
+async function copyBarePlanner(directory) {
+  const { mkdir, copyFile } = await import('node:fs/promises');
   const { join } = await import('node:path');
-  const { createRequire } = await import('node:module');
-  const directory = await mkdtemp(join(tmpdir(), 'tianxia-bare-plan-'));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  await mkdir(join(directory, 'scripts'));
+  const storage = 'platforms/competition/night-storage';
+  await mkdir(join(directory, storage), { recursive: true });
+  await copyFile(
+    new URL('../' + storage + '/manifest.mjs', import.meta.url),
+    join(directory, storage, 'manifest.mjs'),
+  );
   for (const module of [
     'game-rename-scope.mjs',
+    'creator-club-scope.mjs',
     'publication-scopes.mjs',
     'local-game-retirement-scope.mjs',
     'pages-registration-scope.mjs',
@@ -1230,7 +1235,17 @@ test('fourth Creator classification works in a bare planner with only Prettier a
     'competition-ingress.mjs',
     'admin-csp.mjs',
   ])
-    await copyFile(new URL(module, import.meta.url), join(directory, module));
+    await copyFile(new URL(module, import.meta.url), join(directory, 'scripts', module));
+}
+
+test('fourth Creator classification works in a bare planner with only Prettier and no YAML package', async (t) => {
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { createRequire } = await import('node:module');
+  const directory = await mkdtemp(join(tmpdir(), 'tianxia-bare-plan-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await copyBarePlanner(directory);
   const fixtures = tianxiaWiring.map((file) => {
     const context = tianxiaContext(file);
     return {
@@ -1249,7 +1264,7 @@ test('fourth Creator classification works in a bare planner with only Prettier a
     import assert from 'node:assert/strict';
     import Module, { createRequire } from 'node:module';
     import { readFileSync } from 'node:fs';
-    import { reviewedSharedFileScopes } from './publication-scopes.mjs';
+    import { reviewedSharedFileScopes } from './scripts/publication-scopes.mjs';
     assert.throws(() => createRequire(import.meta.url).resolve('js-yaml'));
     const originalLoad = Module._load;
     Module._load = function(name, ...args) {
@@ -1272,6 +1287,7 @@ test('fourth Creator classification works in a bare planner with only Prettier a
 const rewardH5Extras = [
   'porcelain-puzzle',
   'ashfall-front',
+  'carrom-club',
   'merge-front',
   'tetracube',
   'place-and-clear',
@@ -3284,9 +3300,10 @@ test('planning budgets preserve reviewed commands, permissions and consumers', (
   for (const name of ['ci', 'pages']) {
     const file = `.github/workflows/${name}.yml`;
     const before = execFileSync('git', ['show', `be1c600e:${file}`], { encoding: 'utf8' });
-    const after = readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll(
-      '\r\n',
-      '\n',
+    const after = execFileSync(
+      'git',
+      ['show', '703a8fa8cc96edb09e34458569fab60608686183:' + file],
+      { encoding: 'utf8' },
     );
     assert.equal(after, before.replaceAll('timeout-minutes: 15', 'timeout-minutes: 30'));
     const scopes = classify(file, before, after);
@@ -3409,7 +3426,6 @@ test('Pages logic history repair preserves all other jobs and execution bytes', 
 });
 
 test('bare planning jobs install only the reviewed pinned parser without changing gates', async () => {
-  const { readFileSync } = await import('node:fs');
   const { execFileSync } = await import('node:child_process');
   for (const file of ['.github/workflows/ci.yml', '.github/workflows/pages.yml']) {
     const before = execFileSync(
@@ -3436,7 +3452,7 @@ test('bare planning jobs install only the reviewed pinned parser without changin
 
 test('reviewed quality budget can be planned without installed YAML dependencies', async () => {
   const { execFileSync } = await import('node:child_process');
-  const { mkdtemp, copyFile, rm } = await import('node:fs/promises');
+  const { mkdtemp, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const file = '.github/workflows/ci.yml';
@@ -3464,22 +3480,12 @@ test('reviewed quality budget can be planned without installed YAML dependencies
   ];
   const directory = await mkdtemp(join(tmpdir(), 'quality-budget-no-deps-'));
   try {
-    for (const module of [
-      'game-rename-scope.mjs',
-      'publication-scopes.mjs',
-      'local-game-retirement-scope.mjs',
-      'pages-registration-scope.mjs',
-      'local-game-retirement-reviews.mjs',
-      'vite-patch-scope.mjs',
-      'competition-ingress.mjs',
-      'admin-csp.mjs',
-    ])
-      await copyFile(new URL(module, import.meta.url), join(directory, module));
+    await copyBarePlanner(directory);
     for (const [baseText, headText, minutes] of budgets) {
       const code = `
       import assert from 'node:assert/strict';
       import { createRequire } from 'node:module';
-      import { reviewedSharedFileScopes } from './publication-scopes.mjs';
+      import { reviewedSharedFileScopes } from './scripts/publication-scopes.mjs';
       assert.throws(() => createRequire(import.meta.url).resolve('js-yaml'));
       const before = ${JSON.stringify(baseText)};
       const after = ${JSON.stringify(headText)};
@@ -3513,22 +3519,12 @@ test('reviewed quality budget can be planned without installed YAML dependencies
 
 test('cache writer reduction has an exact dependency-free scope and rejects unrelated workflow changes', async () => {
   const { execFileSync } = await import('node:child_process');
-  const { mkdtemp, copyFile, rm } = await import('node:fs/promises');
+  const { mkdtemp, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const directory = await mkdtemp(join(tmpdir(), 'cache-scope-no-deps-'));
   try {
-    for (const module of [
-      'game-rename-scope.mjs',
-      'publication-scopes.mjs',
-      'local-game-retirement-scope.mjs',
-      'pages-registration-scope.mjs',
-      'local-game-retirement-reviews.mjs',
-      'vite-patch-scope.mjs',
-      'competition-ingress.mjs',
-      'admin-csp.mjs',
-    ])
-      await copyFile(new URL(module, import.meta.url), join(directory, module));
+    await copyBarePlanner(directory);
     for (const file of ['.github/workflows/ci.yml', '.github/workflows/pages-validate.yml']) {
       const before = execFileSync(
         'git',
@@ -3545,7 +3541,7 @@ test('cache writer reduction has an exact dependency-free scope and rejects unre
       const code = `
         import assert from 'node:assert/strict';
         import { createRequire } from 'node:module';
-        import { reviewedSharedFileScopes } from './publication-scopes.mjs';
+        import { reviewedSharedFileScopes } from './scripts/publication-scopes.mjs';
         assert.throws(() => createRequire(import.meta.url).resolve('js-yaml'));
         const before = ${JSON.stringify(before)}, after = ${JSON.stringify(after)};
         const classify = (old, current) => reviewedSharedFileScopes({ changedPaths: [${JSON.stringify(file)}], games: [], readBase: () => old, readHead: () => current });
@@ -4778,10 +4774,7 @@ test('AntD lock extension preserves all other importers and resolutions and reje
   const file = 'pnpm-lock.yaml',
     before = frozenAdminBaseline(file);
   const after = frozenCleanupBase(file).replaceAll('\r\n', '\n');
-  const manifest = readFileSync(
-    new URL('../apps/admin-web/package.json', import.meta.url),
-    'utf8',
-  ).replaceAll('\r\n', '\n');
+  const manifest = frozenCleanupBase('apps/admin-web/package.json').replaceAll('\r\n', '\n');
   const classify = (head, pkg = manifest, base = before) =>
     reviewedSharedFileScopes({
       changedPaths: [file],
@@ -4987,7 +4980,7 @@ test('admin lock proof accepts only the 11 reviewed complete blocks, manifest tu
 });
 
 test('admin lock proof plans without installed YAML dependencies', async () => {
-  const { mkdtemp, copyFile, writeFile, rm } = await import('node:fs/promises');
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const file = 'pnpm-lock.yaml';
@@ -4999,17 +4992,7 @@ test('admin lock proof plans without installed YAML dependencies', async () => {
   const manifest = JSON.parse(frozenAdminBaseline('apps/admin-web/package.json'));
   const directory = await mkdtemp(join(tmpdir(), 'admin-gates-no-deps-'));
   try {
-    for (const module of [
-      'game-rename-scope.mjs',
-      'publication-scopes.mjs',
-      'local-game-retirement-scope.mjs',
-      'pages-registration-scope.mjs',
-      'local-game-retirement-reviews.mjs',
-      'vite-patch-scope.mjs',
-      'competition-ingress.mjs',
-      'admin-csp.mjs',
-    ])
-      await copyFile(new URL(module, import.meta.url), join(directory, module));
+    await copyBarePlanner(directory);
     await writeFile(
       join(directory, 'fixture.json'),
       JSON.stringify([
@@ -5017,9 +5000,7 @@ test('admin lock proof plans without installed YAML dependencies', async () => {
         {
           before: frozenAdminBaseline(file),
           after: frozenCleanupBase(file).replaceAll('\r\n', '\n'),
-          manifest: JSON.parse(
-            readFileSync(new URL('../apps/admin-web/package.json', import.meta.url), 'utf8'),
-          ),
+          manifest: JSON.parse(frozenCleanupBase('apps/admin-web/package.json')),
         },
       ]),
     );
@@ -5029,7 +5010,7 @@ test('admin lock proof plans without installed YAML dependencies', async () => {
       import assert from 'node:assert/strict';
       import { createRequire } from 'node:module';
       import { readFileSync } from 'node:fs';
-      import { reviewedSharedFileScopes } from './publication-scopes.mjs';
+      import { reviewedSharedFileScopes } from './scripts/publication-scopes.mjs';
       assert.throws(() => createRequire(import.meta.url).resolve('js-yaml'));
       for (const { before, after, manifest } of JSON.parse(readFileSync(new URL('./fixture.json', import.meta.url), 'utf8'))) {
       const classify = (current, pkg = manifest) => reviewedSharedFileScopes({
@@ -5205,27 +5186,17 @@ test('shared authority helper selects only its three backend consumers and bound
     }).size,
     0,
   );
-  const { mkdtemp, copyFile, rm } = await import('node:fs/promises');
+  const { mkdtemp, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const directory = await mkdtemp(join(tmpdir(), 'image-authority-no-deps-'));
   try {
     // Keep this bare fixture explicit: scope planning must not need the probe or YAML installs.
-    for (const module of [
-      'game-rename-scope.mjs',
-      'publication-scopes.mjs',
-      'local-game-retirement-scope.mjs',
-      'pages-registration-scope.mjs',
-      'local-game-retirement-reviews.mjs',
-      'vite-patch-scope.mjs',
-      'competition-ingress.mjs',
-      'admin-csp.mjs',
-    ])
-      await copyFile(new URL(module, import.meta.url), join(directory, module));
+    await copyBarePlanner(directory);
     const code = `
       import assert from 'node:assert/strict';
       import { createRequire } from 'node:module';
-      import { reviewedSharedFileScopes, imageAuthorityScopePaths, imageAuthorityConsumers } from './publication-scopes.mjs';
+      import { reviewedSharedFileScopes, imageAuthorityScopePaths, imageAuthorityConsumers } from './scripts/publication-scopes.mjs';
       assert.throws(() => createRequire(import.meta.url).resolve('js-yaml'));
       const packages=imageAuthorityConsumers.map(dir=>({dir,name:dir}));
       const scope=reviewedSharedFileScopes({changedPaths:imageAuthorityScopePaths,packages,games:[]});
@@ -6282,7 +6253,7 @@ test('Ashfall artifact list permits the single new identity and preserves execut
 });
 
 test('Ashfall planning works with only pinned Prettier and preserves every lock document', async () => {
-  const { mkdtemp, copyFile, writeFile, rm } = await import('node:fs/promises');
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join, dirname } = await import('node:path');
   const { createRequire } = await import('node:module');
@@ -6307,23 +6278,13 @@ test('Ashfall planning works with only pinned Prettier and preserves every lock 
     }),
   }));
   try {
-    for (const name of [
-      'game-rename-scope.mjs',
-      'publication-scopes.mjs',
-      'local-game-retirement-scope.mjs',
-      'pages-registration-scope.mjs',
-      'local-game-retirement-reviews.mjs',
-      'vite-patch-scope.mjs',
-      'competition-ingress.mjs',
-      'admin-csp.mjs',
-    ])
-      await copyFile(new URL(name, import.meta.url), join(directory, name));
+    await copyBarePlanner(directory);
     await writeFile(join(directory, 'fixtures.json'), JSON.stringify(fixtures));
     const code = [
       "import assert from 'node:assert/strict';",
       "import fs from 'node:fs';",
       "import {createRequire} from 'node:module';",
-      "import {ashfallCreatorWiringOnly as check} from './publication-scopes.mjs';",
+      "import {ashfallCreatorWiringOnly as check} from './scripts/publication-scopes.mjs';",
       "assert.throws(() => createRequire(import.meta.url).resolve('js-yaml'));",
       "const fixtures = JSON.parse(fs.readFileSync('fixtures.json','utf8'));",
       'for (const {file,before,after} of fixtures) assert.equal(check(file,before,after),true,file);',
@@ -6747,7 +6708,7 @@ test('Nullrange lock migration replaces only its actual Three/Vite importer with
   );
 });
 
-test('build-type producer reaches all 28 H5 consumers and rejects missing identities or wiring', () => {
+test('build-type producer reaches all 29 H5 consumers and rejects missing identities or wiring', () => {
   const file = 'scripts/h5-build-type.mjs';
   const games = [
     ...['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].map((id) => ({
@@ -6762,7 +6723,7 @@ test('build-type producer reaches all 28 H5 consumers and rejects missing identi
   const context = { changedPaths: [file], games, packages, readHead, readSource: readHead };
   const fileScopes = reviewedSharedFileScopes(context),
     sources = games.map((game) => game.source);
-  assert.equal(sources.length, 28);
+  assert.equal(sources.length, 29);
   assert.deepEqual(fileScopes.get(file), sources);
   const plan = incrementalPlan({ ...context, fileScopes });
   assert.equal(plan.h5_build_type_checks, true);
@@ -6790,16 +6751,9 @@ test('build-type producer reaches all 28 H5 consumers and rejects missing identi
         "import { buildTypes, prepareBuildType } from './h5-build-type.mjs';",
         "// import { buildTypes, prepareBuildType } from './h5-build-type.mjs';",
       ),
-    (source) =>
-      source.replace(
-        'if (settings) await prepareBuildType(dist, settings.buildType);',
-        '// if (settings) await prepareBuildType(dist, settings.buildType);',
-      ),
-    (source) =>
-      source.replace(
-        'await prepareBuildType(dist, settings.buildType)',
-        'await otherType(dist, settings.buildType)',
-      ),
+    (source) => source.replace(/if \(settings\)\s+await prepareBuildType\([^;]+;/, '/* $& */'),
+    (source) => source.replace('await prepareBuildType(', 'await otherType('),
+    (source) => source.replace('endlessRules: settings.endlessRules', 'endlessRules: false'),
   ])
     assert.equal(
       reviewedSharedFileScopes({
@@ -7028,7 +6982,11 @@ test('cumulative Night release and polyfill wiring keeps both consumers and reje
     ['show', '76e3adc47981a116d819d80bbc2f9e0d7c44a0c0:turbo.json'],
     { encoding: 'utf8' },
   );
-  const after = readFileSync(new URL('../turbo.json', import.meta.url), 'utf8');
+  const after = execFileSync(
+    'git',
+    ['show', '340500e4c7f61456ee15d2914d285da6b792d4c3:turbo.json'],
+    { encoding: 'utf8' },
+  );
   assert(nightVersionAndPolyfillTurboOnly(before, after));
   const changed = JSON.parse(after);
   changed.tasks.build.outputs.push('unreviewed');

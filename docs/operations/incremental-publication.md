@@ -14,11 +14,13 @@ Optional, separately approved competition HTTPS ingress uses the exact `competit
 
 统一包体入口 `scripts/build-games.mjs`、对应 `build-games.test.mjs`、版本化配置 `game-build.local.mjs` 和 `infra/builds/games.example.mjs`（兼容旧 JSON 模板）按精确路径选择三款 H5 消费者，未知同级文件仍拒绝。契约测试覆盖完整批次预检、H5 应用配置隔离、原生目标拒绝和 H5 ZIP 保留；入口不自动上传或运行全量验收。`h5-taptap-build.mjs` 的安全输出目录及显式批次 ID 继续受原 H5 保留/恢复测试约束。
 
+三款 Creator 联机版从 `platforms/creator-club` 装配。公共场景或功能文件改动在 `scripts/creator-club-scope.mjs` 显式登记，核对 `clubGames`、服务与 H5 广告注册表和实际构建导入，再选择两款围捕及象五子棋。共享打包器仍检查完整的 H5 消费列表，数据库迁移同时选择克朗棋、Runtime、Management 和管理端。聚合站本机别名只接受已审阅的 Vite 配置与原锁文件，其他依赖变更仍需单独证明。增量工具执行 Creator 配置、广告桥、TapTap 原生转换入口以及关卡回放契约。工具测试不会启动本地微信开发者工具或连接个人隧道，真实构建和操作记录按 [Creator 验证说明](../../platforms/creator-club/README.md) 单独留存。
+
 ## 按需运行本地候选校验
 
 普通 `git push` 的 `pre-push` 仅提示手动命令，不自动执行长时校验。`core.hooksPath` 与 `pre-commit` 格式检查保留；Git 的非快进保护和远端接收检查仍生效。需要完整增量校验时，先提交并同步远端，再运行 `pnpm validate:candidate --base <远端准确SHA> --head <候选准确SHA>`。原始 `pnpm validate:push` stdin 协议及 `pnpm push:no-verify` 兼容入口继续保留。
 
-夜航旧军需的两份 `.meta` 在加入开发工具后发生 Git 相似度重新配对；删除/改名证明同时保留旧配对和新配对的精确路径、状态、前后 blob 与候选树存在性，未知改名仍阻断。H5 三档构建工具选择实际28个打包消费者；开发入口镜像保留本地拷贝检查，象五子棋仅接受已审阅 gitlink 的精确提交与身份。六条构建类型/开发入口路径触发两个规则文件及真实浏览器专项，core阶段先准备浏览器并把选定路径交给runner；测试文件单独变化同样实际执行，未知同名文件不获得空范围。
+夜航旧军需的两份 `.meta` 在加入开发工具后发生 Git 相似度重新配对；删除/改名证明同时保留旧配对和新配对的精确路径、状态、前后 blob 与候选树存在性，未知改名仍阻断。H5 三档构建工具选择包含克朗棋在内的 29 个打包消费者；开发入口镜像保留本地拷贝检查，象五子棋仅接受已审阅 gitlink 的精确提交与身份。六条构建类型/开发入口路径触发两个规则文件及真实浏览器专项，core阶段先准备浏览器并把选定路径交给runner；测试文件单独变化同样实际执行，未知同名文件不获得空范围。
 
 混合构建类型的临时打包 fixture 显式使用空环境，避免继承 CI 的 `NIGHT_OVERWATCH_PREBUILT_DIR` 后导入临时目录中不存在的真实 Creator 校验模块。保留生产制品校验；外部注入不存在的 prebuilt 路径后，开发模式/构建类型10项规则与真实浏览器专项均通过。
 

@@ -543,6 +543,20 @@ export function runIncrementalToolChecks({
       env,
       'logged',
     );
+  if (plan.creator_club_checks)
+    execute(
+      process.execPath,
+      [
+        '--test',
+        '--test-concurrency=1',
+        'platforms/creator-club/build.test.mjs',
+        'platforms/creator-club/tap-native.test.mjs',
+        'platforms/creator-club/tests/challenges.test.mjs',
+      ],
+      root,
+      env,
+      'logged',
+    );
   if (plan.competition_service_checks) {
     execute(
       process.execPath,

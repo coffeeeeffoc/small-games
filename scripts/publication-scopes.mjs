@@ -1,5 +1,6 @@
 import { nightStorageSourceFiles } from '../platforms/competition/night-storage/manifest.mjs';
 import assert from 'node:assert/strict';
+import { isClubInput, clubInputGroup } from './creator-club-scope.mjs';
 import { gameRenameFileScopes } from './game-rename-scope.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { createRequire } from 'node:module';
@@ -1131,6 +1132,7 @@ function assertSixH5(games, packages, readHead) {
   const extraIds = [
     'porcelain-puzzle',
     'ashfall-front',
+    'carrom-club',
     'merge-front',
     'tetracube',
     registered.includes('place-and-clear') ? 'place-and-clear' : 'three-choose-two',
@@ -2660,7 +2662,7 @@ function assertCompetitionRegistry(readHead, games) {
 
 function exactCopsOfflineBuild(before, after) {
   const anchor =
-    "  'cops-robbers': {\n    directory: 'games/local/cops-robbers',\n    renderer: 'src/competition-renderer.js',\n    title: '鍥存崟灏忛槦',\n";
+    "  'cops-robbers': {\n    directory: 'games/local/cops-robbers',\n    renderer: 'src/competition-renderer.js',\n    title: '围捕小队',\n";
   return (
     before.split(anchor).length === 2 &&
     after === before.replace(anchor, anchor + '    online: false,\n')
@@ -3098,14 +3100,14 @@ const copsAdBefore = `    await click(frame.getByTestId('hint'));
 const copsAdAfter = `    await click(frame.getByTestId('hint'));
     await click(
       frame
-        .getByRole('dialog', { name: '妯℃嫙骞垮憡' })
-        .getByRole('button', { name: '棰嗗彇濂栧姳', exact: true }),
+        .getByRole('dialog', { name: '模拟广告' })
+        .getByRole('button', { name: '领取奖励', exact: true }),
     );
     const destination = frame.locator('.node-target.chosen');
 `;
-const copsFreeHintAfter = `    await expect(frame.getByTestId('hint')).toHaveAttribute('aria-label', '鑾峰彇鎻愮ず');
+const copsFreeHintAfter = `    await expect(frame.getByTestId('hint')).toHaveAttribute('aria-label', '获取提示');
     await click(frame.getByTestId('hint'));
-    await expect(frame.getByRole('dialog', { name: '妯℃嫙骞垮憡' })).toHaveCount(0);
+    await expect(frame.getByRole('dialog', { name: '模拟广告' })).toHaveCount(0);
     const destination = frame.locator('.node-target.chosen');
 `;
 function exactCopsStartGuard(before, after) {
@@ -5007,6 +5009,104 @@ export function nullrangeCreatorFileScopes({
   return scopes;
 }
 
+// A club edit has three real game consumers even if the developer configured
+// a single game. Shared packaging and server inputs retain their other users.
+function creatorClubFileScopes({
+  changedPaths,
+  readBase,
+  readHead,
+  readBaseEntry,
+  games,
+  packages,
+}) {
+  const result = new Map();
+  const files = new Map();
+  // Old release comparisons also touch the shared packer. Check its own
+  // delta before looking up Creator files that may not exist in that tree.
+  for (const file of changedPaths.filter(isClubInput)) {
+    try {
+      const group = clubInputGroup(file, { readBase, readHead, readBaseEntry });
+      if (group) files.set(file, group);
+    } catch {
+      // Missing evidence must not mark this input reviewed.
+    }
+  }
+  if (!files.size) return result;
+  try {
+    const stage = 'platforms/creator-club/stage.mjs';
+    for (const [file, name] of [
+      [stage, 'clubGames'],
+      ['scripts/h5-ad-config.mjs', 'h5AdGames'],
+      ['scripts/competition-service-config.mjs', 'serviceGames'],
+    ]) {
+      assert.deepEqual(literalDeclaration(readHead(file), name), competitionServiceIds);
+    }
+    for (const file of ['scripts/build-games.mjs', 'scripts/h5-taptap-build.mjs']) {
+      const source = readHead(file);
+      assert(importsModule(source, '../' + stage));
+      assert(importsModule(source, '../platforms/creator-club/build.mjs'));
+    }
+    const trio = competitionServiceIds.map((id) => {
+      const source = competitionConsumers[id];
+      const bindings = games.filter((g) => g.id === id || g.source === source);
+      assert.equal(bindings.length, 1);
+      assert(
+        bindings[0].id === id && bindings[0].source === source && bindings[0].output === 'dist',
+      );
+      const pkg = packages.filter((p) => p.dir === source);
+      assert.equal(pkg.length, 1);
+      const chess = id === 'xiangqi-five';
+      assert.equal(pkg[0].name, chess ? '@coffeeeeffoc/xiangqi-five' : id);
+      assert.equal(pkg[0].scripts?.build, chess ? 'node build.js' : 'node scripts/build.mjs');
+      return source;
+    });
+    const web = 'apps/shell-web',
+      native = 'apps/shell-minigame';
+    const services = [carromSource, 'services/runtime-api', ...adminConsumers];
+    const targets = {
+      shell: [web],
+      creator: [
+        web,
+        native,
+        'platforms/wechat',
+        'platforms/taptap',
+        'services/runtime-api',
+        carromSource,
+      ],
+      tap: [native, 'platforms/taptap'],
+      services,
+      proxy: [web, 'games/local/night-overwatch', ...services],
+      presets: [
+        web,
+        native,
+        carromSource,
+        'games/local/night-overwatch',
+        'platforms/wechat',
+        'platforms/taptap',
+      ],
+      h5: [web],
+      builder: [web, native, 'platforms/wechat', 'platforms/taptap'],
+    };
+    let h5;
+    for (const [file, group] of files) {
+      try {
+        const consumers = [...trio, ...targets[group]];
+        if (group === 'builder' || group === 'h5') {
+          h5 ??= assertSixH5(games, packages, readHead);
+          consumers.push(...h5);
+        }
+        assert(consumers.every((dir) => packages.filter((pkg) => pkg.dir === dir).length === 1));
+        result.set(file, [...new Set(consumers)]);
+      } catch {
+        /* Missing proof or a changed consumer leaves this input unclassified. */
+      }
+    }
+  } catch {
+    return new Map();
+  }
+  return result;
+}
+
 export function reviewedSharedFileScopes({
   changedPaths,
   readBase,
@@ -5016,6 +5116,14 @@ export function reviewedSharedFileScopes({
   ...treeContext
 }) {
   const scopes = vitePatchFileScopes({ changedPaths, readBase, readHead });
+  const clubScopes = creatorClubFileScopes({
+    changedPaths,
+    readBase,
+    readHead,
+    readBaseEntry: treeContext.readBaseEntry,
+    games,
+    packages,
+  });
   const renameScopes = gameRenameFileScopes({
     changedPaths,
     readBase,
@@ -5062,6 +5170,10 @@ export function reviewedSharedFileScopes({
   });
   for (const file of changedPaths) {
     try {
+      if (clubScopes.has(file)) {
+        scopes.set(file, clubScopes.get(file));
+        continue;
+      }
       if (Object.hasOwn(nightPresenceReviews, file) || Object.hasOwn(nightSocialReviews, file)) {
         let before = null;
         try {
@@ -6105,7 +6217,7 @@ export function reviewedSharedFileScopes({
         continue;
       }
       if (file === 'scripts/h5-build-type.mjs') {
-        const producer = readHead('scripts/h5-taptap-build.mjs'),
+        const producer = readHead('scripts/h5-taptap-build.mjs').replaceAll('\r\n', '\n'),
           program = parsedSource(producer);
         const dependency = program.body.find(
           (node) =>
@@ -6119,7 +6231,12 @@ export function reviewedSharedFileScopes({
               node.local.name === 'prepareBuildType',
           ),
         );
-        const injection = 'if (settings) await prepareBuildType(dist, settings.buildType);';
+        const injection = `if (settings)
+          await prepareBuildType(
+            dist,
+            settings.buildType,
+            settings.endlessRules ? { endlessRules: settings.endlessRules } : {},
+          );`;
         assert.equal(producer.split(injection).length, 2);
         ifStatementAt(program, producer.indexOf(injection));
         assert.deepEqual(
@@ -6134,7 +6251,7 @@ export function reviewedSharedFileScopes({
           ...competitionServiceIds.map((id) => competitionConsumers[id]),
           ...assertSixH5(games, packages, readHead),
         ];
-        assert.equal(sources.length, 28);
+        assert.equal(sources.length, 29);
         assert.equal(new Set(sources).size, sources.length);
         for (const source of sources) {
           const entries = games.filter((game) => game.source === source);

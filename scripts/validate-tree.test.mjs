@@ -258,6 +258,7 @@ test('optional service and importer contracts still run with native release gate
   const calls = [];
   const options = {
     plan: {
+      creator_club_checks: true,
       competition_service_checks: true,
       native_consumers: [],
       developer_mode_ids: [],
@@ -269,6 +270,9 @@ test('optional service and importer contracts still run with native release gate
     execute: (...args) => calls.push(args),
   };
   runIncrementalToolChecks(options);
+  for (const file of ['build.test.mjs', 'tap-native.test.mjs', 'tests/challenges.test.mjs']) {
+    assert(calls.some(([, args]) => args.includes('platforms/creator-club/' + file)));
+  }
   assert(calls.some(([, args]) => args.includes('scripts/competition-service-config.test.mjs')));
   assert(calls.some(([, args]) => args.includes('scripts/h5-taptap-matrix.test.mjs')));
   assert(

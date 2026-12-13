@@ -45,6 +45,7 @@ test('manual candidate validation checks exact-SHA snapshots and rejects invalid
       'nine-native-scope.mjs',
       'nine-lock-scope.mjs',
       'game-rename-scope.mjs',
+      'creator-club-scope.mjs',
       'publication-scopes.mjs',
       'competition-ingress.mjs',
       'admin-csp.mjs',

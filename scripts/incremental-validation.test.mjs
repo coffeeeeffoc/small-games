@@ -1582,3 +1582,73 @@ test('CI phase and baseline helpers are exact validation-tool paths; unknown sib
   ])
     assert.throws(() => plan([file]), /Incremental scope undefined/);
 });
+
+test('Creator club scopes verify all three clients, channel tools and isolated storage', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const readHead = (file) => readFileSync(path.join(root, file), 'utf8');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const pkgs = await workspacePackages(root);
+  const view = 'platforms/creator-club/src/Online.ts';
+  const migration = 'infra/migrations/023-game-clubs.sql';
+  const converter = 'scripts/build-tap-club.mjs';
+  const changedPaths = [view, migration, converter];
+  const context = {
+    games,
+    packages: pkgs,
+    changedPaths,
+    readHead,
+    readBase: () => {
+      throw Error('new file');
+    },
+    readBaseEntry: () => '',
+  };
+  const fileScopes = reviewedSharedFileScopes(context);
+  for (const file of changedPaths)
+    for (const source of [
+      'games/local/cops-robbers',
+      'games/local/cops-robbers-realtime',
+      'games/submodules/xiangqi-five',
+    ])
+      assert(fileScopes.get(file)?.includes(source), file + ' -> ' + source);
+  assert(fileScopes.get(converter).includes('platforms/taptap'));
+  assert(fileScopes.get(migration).includes('services/management-api'));
+  assert(fileScopes.get(migration).includes('services/runtime-api'));
+  assert(fileScopes.get(migration).includes('games/local/carrom-club'));
+  const plan = incrementalPlan({ ...context, readSource: readHead, fileScopes });
+  assert(plan.creator_club_checks);
+  assert(plan.admin_console_checks);
+  for (const id of ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'])
+    assert(plan.browser_ids.includes(id));
+  assert(!plan.browser_ids.includes('ashfall-front'));
+  const noInput = reviewedSharedFileScopes({
+    ...context,
+    changedPaths: ['platforms/creator-club/src/unreviewed.ts'],
+  });
+  assert.equal(noInput.size, 0);
+  assert(!reviewedSharedFileScopes({ ...context, readBaseEntry: () => 'existing' }).has(migration));
+  assert(
+    !reviewedSharedFileScopes({
+      ...context,
+      readHead: (f) => readHead(f) + (f === converter ? '\nunsupported();' : ''),
+    }).has(converter),
+  );
+  for (const update of [
+    { packages: pkgs.filter((p) => p.dir !== 'games/local/cops-robbers') },
+    { games: games.filter((g) => g.id !== 'xiangqi-five') },
+    {
+      readHead: (f) =>
+        f === 'platforms/creator-club/stage.mjs'
+          ? readHead(f).replace("'xiangqi-five'", "'new-game'")
+          : readHead(f),
+    },
+    {
+      readHead: (f) =>
+        f === 'scripts/build-games.mjs'
+          ? readHead(f).replace('creator-club/build.mjs', 'new-game/build.mjs')
+          : readHead(f),
+    },
+  ])
+    assert.equal(reviewedSharedFileScopes({ ...context, ...update }).size, 0);
+});
