@@ -92,7 +92,6 @@ export function createFriendsClient({
     return room;
   };
   const errors = {
-    NO_AVAILABLE_ROOM: '暂无可匹配的公开房间，可以先创建房间。',
     PASSWORD_REQUIRED: '这是密码房，请填写房间密码。',
     INVALID_PASSWORD: '房间密码不正确，请重新填写。',
     INVITATION_NOT_FOUND: '房间不存在或已过期，请核对房号。',

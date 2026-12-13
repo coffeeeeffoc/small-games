@@ -58,22 +58,16 @@ export function createRoomSetup(
     room.reason = 'series-reset';
   }
   const view = (room: Room, playerId: string) => publicCarromRoom(room, playerId, now());
-  async function create(
-    auth: PlayerAuth,
-    options: Partial<Settings> & { password?: string; inviteOnly?: boolean } = {},
-    rulesRevision = 1,
+  function newRoom(
+    playerId: string,
+    profile: Awaited<ReturnType<typeof memberName>>,
+    rulesRevision: number,
+    options: Partial<Settings>,
   ) {
-    assertGameScope(auth, 'carrom-club');
-    const playerId = playerIdOf(auth);
     const selected = settings(options);
     if (!classicProtocol(selected.mode) && rulesRevision < 2) reject('RULE_VERSION_CHANGED');
-    const code = randomBytes(6).toString('hex').toUpperCase();
     const room: Room = {
-      code,
-      ...(options.inviteOnly ? { inviteOnly: true } : {}),
-      ...(options.password
-        ? { passwordHash: (await passwordKey(options.password, code)).toString('hex') }
-        : {}),
+      code: randomBytes(6).toString('hex').toUpperCase(),
       game: 'carrom-club',
       version: engine.multiplayerVersion,
       hostId: playerId,
@@ -82,7 +76,7 @@ export function createRoomSetup(
         {
           id: playerId,
           rulesRevision,
-          ...(await memberName(playerId)),
+          ...profile,
           ready: false,
           seq: 0,
           lastSeen: now(),
@@ -100,8 +94,21 @@ export function createRoomSetup(
       settledRound: 0,
     };
     resetSeries(room);
+    return room;
+  }
+  async function create(
+    auth: PlayerAuth,
+    options: Partial<Settings> & { password?: string; inviteOnly?: boolean } = {},
+    rulesRevision = 1,
+  ) {
+    assertGameScope(auth, 'carrom-club');
+    const playerId = playerIdOf(auth);
+    const room = newRoom(playerId, await memberName(playerId), rulesRevision, options);
+    if (options.inviteOnly) room.inviteOnly = true;
+    if (options.password)
+      room.passwordHash = (await passwordKey(options.password, room.code)).toString('hex');
     await repository.create(room, auth);
     return view(room, playerId);
   }
-  return { create, settings, memberName, resetSeries, view };
+  return { create, newRoom, settings, memberName, resetSeries, view };
 }

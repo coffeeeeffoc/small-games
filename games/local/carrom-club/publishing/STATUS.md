@@ -1,5 +1,9 @@
 # 克朗棋会所上架资料
 
+## 2026-12-13 随机匹配自动开桌 · 1.1.0
+
+已更新[游戏简介](copy/introduction.md)的匹配说明，其他七类资料沿用本日已核对版本。[自动开桌与双人开局](../docs/design/crown-club/自动开桌.jpg)为浏览器加载微信主脚本的测试截图。微信联网无广告开发批次 `20261213T054816463Z-a2ff34` 已同步到 `build/wechatgame`，75 个文件逐项核对 SHA-256 一致。未做真机测试，未上传或提审。
+
 ## 2026-12-13 大厅与好友房 · 1.1.0
 
 [大厅与转场](../docs/design/crown-club/大厅与转场.jpg) · [随机匹配与密码房](../docs/design/crown-club/匹配与密码房.jpg) · [测试范围](../docs/design/crown-club/README.md)

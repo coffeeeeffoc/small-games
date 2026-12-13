@@ -90,6 +90,7 @@ export type Repository = {
     input?: Input,
     playerId?: string,
     auth?: PlayerAuth,
+    createMatch?: () => Room,
   ): Promise<T>;
   name(playerId: string): Promise<string | { name: string; publicId: string }>;
 };

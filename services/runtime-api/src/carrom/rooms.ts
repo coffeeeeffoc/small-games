@@ -12,7 +12,7 @@ export function createCarromRooms(
   levels: Level[],
   now = Date.now,
 ) {
-  const { create, settings, memberName, resetSeries, view } = createRoomSetup(
+  const { create, newRoom, settings, memberName, resetSeries, view } = createRoomSetup(
     repository,
     engine,
     levels,
@@ -268,6 +268,16 @@ export function createCarromRooms(
       input,
       playerId,
       auth,
+      code === null
+        ? () => {
+            const revision = input.rulesRevision ?? 1;
+            const room = newRoom(playerId, profile!, revision, {
+              mode: revision >= 2 ? 'classic' : 'singles',
+            });
+            room.players[0]!.matched = true;
+            return room;
+          }
+        : undefined,
     );
   }
   return { create, action };

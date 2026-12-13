@@ -952,6 +952,10 @@ export class CarromTable extends Component {
   }
   scoreLine() {
     const g = this.game;
+    if (this.online && g.mode === 'classic' && g.players)
+      return g.players.map((p: any, i: number) =>
+        (p.color === 'white' ? '白方' : '黑方') + '余 ' + remainingFriends(g, i) + ' 子',
+      ).join('   ');
     if (g.players && ['classic', 'classic-doubles', 'hikone', 'colors', 'polarity'].includes(g.mode))
       return g.players
         .filter((p: any, i: number) => g.mode !== 'classic-doubles' || i < 2)
@@ -1674,7 +1678,7 @@ export class CarromTable extends Component {
       const me = r.players[r.you],
         owner = r.hostId === me?.id,
         t = TABLES.find((t) => t[0] === r.settings.mode);
-      v.header('房间等待','',() => this.back());
+      v.header(r.matching ? '正在匹配棋友…' : '房间等待','',() => this.back());
       v.text('房号　'+r.code,48,66,294,33,18,'#ffdda1');
       const seats=r.settings.maxPlayers, step=354/seats, seatY=v.h*.18;
       for (let i=0;i<seats;i++) {
