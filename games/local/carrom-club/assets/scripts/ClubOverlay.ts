@@ -447,7 +447,7 @@ export class ClubOverlay {
       incoming ? '接受申请' : friend ? '已是棋友' : outgoing ? '已申请' : '加好友');
     this.action('邀请对战','invite',left + 165,yy + 59,151,available ? () => void this.run(async () => {
       const rooms = this.c.community.rooms;
-      if (!rooms.room) await rooms.create({mode:'classic',maxPlayers:2,board:'ordinary'});
+      if (!rooms.room) await rooms.create({mode:'classic',maxPlayers:2,board:'ordinary',inviteOnly:true});
       await this.c.community.post('来我的棋桌 ' + rooms.room.code, person.id, rooms.room.code);
     },'约桌邀请已发送') : null,'邀战');
     if (incoming) this.action('婉拒申请','',left,bottom,116,() => void this.run(() => this.c.community.respond(person.id,false),'已婉拒申请'),'婉拒申请');
@@ -455,8 +455,8 @@ export class ClubOverlay {
   }
   private pager(route: Route, pages: number, x: number, y: number) {
     if (pages < 2) return;
-    this.action('上一页','back',x,y,45,route.page ? () => { route.page--; this.draw(); } : null);
-    this.action('下一页','next',x + 49,y,45,route.page + 1 < pages ? () => { route.page++; this.draw(); } : null);
+    this.action('向左翻','back',x,y,45,route.page ? () => { route.page--; this.draw(); } : null);
+    this.action('向右翻','next',x + 49,y,45,route.page + 1 < pages ? () => { route.page++; this.draw(); } : null);
   }
   private drawInput(x: number, y: number, w: number, h: number) {
     this.box(x,y,w,h,'#f5e7c6',10);

@@ -1,5 +1,13 @@
 # 克朗棋会所上架资料
 
+## 2026-12-13 大厅与好友房 · 1.1.0
+
+[大厅与转场](../docs/design/crown-club/大厅与转场.jpg) · [随机匹配与密码房](../docs/design/crown-club/匹配与密码房.jpg) · [测试范围](../docs/design/crown-club/README.md)
+
+已核对下表八类资料。更新了[游戏简介](copy/introduction.md)、[限杆选关截图](gameplay/screenshots/02-限杆选关.jpg)和[从会所开桌](gameplay/videos/从会所开桌.mp4)，展示选关箭头和放缓后的跨页转场。已用 ffprobe 核对图片、视频规格，用 FFmpeg 检查视频解码。
+
+微信小游戏联网无广告开发批次 `20261213T045903324Z-f3335c` 已同步到 `build/wechatgame`，75 个文件与批次逐项哈希相同。微信开发者工具已看到首页。双人入座和开局通过 H5 联机测试，微信原生输入和真机手感待验证。当前为测试包，未上传或提交审核。
+
 ## 2026-12-12 克朗棋会所 · carrom-club 1.1.0
 
 [新版首页、回拉、设置和榜单](../docs/design/crown-club/转场与榜单实测.jpg) · [转场取帧](../docs/design/crown-club/视角切换.jpg) · [操作与验证范围](../docs/design/crown-club/README.md)
@@ -52,6 +60,6 @@
 | 宣传图 | 已提供 | [横版](promo/images/棋桌-1920x1080.jpg)与[方版](promo/images/棋桌-1440x1440.jpg)，1920×1080、1440×1440 JPEG。两幅均展示标题、棋手与棋面。 |
 | 宣传片 | 已提供 | [木桌上的四角](promo/videos/木桌上的四角.mp4)，1280×720，H.264 和 AAC，22.20 秒。庭院片头后展示经典开局、两极引力和无尽桌三个实录片段，配游戏内音效。 |
 | 游戏截图 | 已提供 | [截图目录](gameplay/screenshots/)，共 12 张 780×1624 JPEG，单张小于 200 KB，覆盖首页、选关、经典桌、瞄准、机关、无尽、设置和练习。 |
-| 游戏内录屏 | 已提供 | [新版从会所开桌](gameplay/videos/从会所开桌.mp4)为桌面 Chromium 触屏模拟，780×1624，H.264，28.52 秒，无音轨。约第 4 秒进入练习桌，连续两杆约 13 秒，随后展示选关与首关三星结算。以下四段为历史记录。[商城与在线棋友](gameplay/videos/装扮预览与在线棋友.mp4)记录点选试穿和打开顶部弹窗。[棋社与首杆](gameplay/videos/棋社与首杆.mp4)为上一轮 H5 触屏实录，780×1624 H.264，约 17 秒，无音轨。上一批[首杆到下一关](gameplay/videos/首杆到下一关.mp4)保留游戏声音。另有[前版经典单打](gameplay/videos/经典单打-浏览器触屏.mp4)，18.24 秒，记录回拉、取消、摆位与击球。 |
+| 游戏内录屏 | 已提供 | [新版从会所开桌](gameplay/videos/从会所开桌.mp4)为桌面 Chromium 触屏模拟，780×1624，H.264，30.48 秒，无音轨。从会所进入练习桌，连续回拉两杆，随后展示箭头选关与首关三星结算。以下四段为历史记录。[商城与在线棋友](gameplay/videos/装扮预览与在线棋友.mp4)记录点选试穿和打开顶部弹窗。[棋社与首杆](gameplay/videos/棋社与首杆.mp4)为上一轮 H5 触屏实录，780×1624 H.264，约 17 秒，无音轨。上一批[首杆到下一关](gameplay/videos/首杆到下一关.mp4)保留游戏声音。另有[前版经典单打](gameplay/videos/经典单打-浏览器触屏.mp4)，18.24 秒，记录回拉、取消、摆位与击球。 |
 
 图片已核对尺寸和文件大小。前一批宣传片 21.61 秒，两关实录 18.59 秒。棋社与首杆实录已经 FFmpeg 完整解码。上一批微信模拟器保留了[调整前的首页](../docs/design/creator-validation/欢乐棋会-微信-home.jpg)、[首关](../docs/design/creator-validation/欢乐棋会-微信-play.jpg)和[设置](../docs/design/creator-validation/欢乐棋会-微信-settings.jpg)画面。

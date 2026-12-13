@@ -5,6 +5,11 @@ import type { createCarromStore } from './store.js';
 import type { PlayerAuth } from '../competition/auth.js';
 
 const code = z.string().regex(/^[A-F0-9]{12}$/);
+const password = z.string().trim().min(4).max(16).optional();
+const join = z.union([
+  z.object({ code, password }).strict(),
+  z.object({ random: z.literal(true) }).strict(),
+]);
 const clientRules = (query: unknown) =>
   (query as { rules?: string } | null)?.rules === '2' ? 2 : 1;
 const revision = z.number().int().positive();
@@ -16,6 +21,7 @@ const settings = z
     maxPlayers: z.number().int().min(2).max(4).optional(),
   })
   .strict();
+const creation = settings.extend({ password, inviteOnly: z.boolean().optional() });
 const shot = z
   .object({
     position: z.number().min(235).max(765),
@@ -51,16 +57,26 @@ export function registerCarromRoutes(
     async (request) =>
       store.create(
         await player(request.headers.authorization),
-        settings.parse(request.body),
+        creation.parse(request.body),
         clientRules(request.query),
       ),
   );
-  routes.post('/carrom/rooms/join', { bodyLimit: 1024 }, async (request) => {
-    const input = z.object({ code }).strict().parse(request.body);
-    return store.action(await player(request.headers.authorization), input.code, 'join', {
-      rulesRevision: clientRules(request.query),
-    });
-  });
+  routes.post(
+    '/carrom/rooms/join',
+    { bodyLimit: 1024, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (request) => {
+      const input = join.parse(request.body);
+      return store.action(
+        await player(request.headers.authorization),
+        'code' in input ? input.code : null,
+        'join',
+        {
+          password: 'password' in input ? input.password : undefined,
+          rulesRevision: clientRules(request.query),
+        },
+      );
+    },
+  );
   routes.get('/carrom/rooms/:code', async (request) =>
     store.action(
       await player(request.headers.authorization),

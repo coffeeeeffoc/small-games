@@ -110,8 +110,8 @@ export function drawShop(c: CarromTable) {
   if (pages>1) {
     const change=(step:number) => { c.page=group*100+page+step; c.render(); };
     const cy=v.h-69;
-    v.button('‹ 上一页',gx,cy,82,46,page ? () => change(-1) : null,false,'','','‹');
+    v.button('向左翻',gx,cy,82,46,page ? () => change(-1) : null,false,'','','‹');
     v.text((page+1)+' / '+pages,gx+83,cy,210-gx,46,16,'#ffe8be');
-    v.button('下一页 ›',294,cy,82,46,page+1<pages ? () => change(1) : null,false,'','','›');
+    v.button('向右翻',294,cy,82,46,page+1<pages ? () => change(1) : null,false,'','','›');
   }
 }

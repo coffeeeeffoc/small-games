@@ -4,7 +4,7 @@ import type { openDatabase } from '@coffeeeeffoc/service-kit';
 import { CompetitionError } from '../competition/types.js';
 import { createClubStore } from './community.js';
 import { createRankings, recordDuelRound } from './rankings.js';
-import { createCarromRooms } from './rooms.js';
+import { createCarromRooms, offlineMs } from './rooms.js';
 import type { Engine, Level, Repository, Room } from './types.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
 import { assertResourceAuth } from '../competition/auth.js';
@@ -43,10 +43,41 @@ export function createCarromStore(
           operation === 'leave' ? undefined : await gamePolicy(control, tx, 'carrom-club');
         // Community invitations and emotes take identity before the room lock too.
         if (auth) await assertResourceAuth(tx, auth, 'carrom-club', now());
+        // Select and claim the seat in the same transaction as a code-based join.
+        // Generic competition rooms share the game id, but have a different version.
+        if (code === null) {
+          assertGameControl(policy, policy?.killEpoch, true);
+          // A committed join can lose its reply. Recover the same seat even if the
+          // table is now full. The identity lock serializes simultaneous retries.
+          const previous = await tx.execute(sql`
+            select code from runtime.competition_rooms
+            where data->>'game'='carrom-club' and data->>'version'=${String(engine.multiplayerVersion)}
+              and data->>'status'='waiting' and expires_at>${now()}
+              and coalesce((data->>'killEpoch')::bigint,0)=${policy?.killEpoch ?? 0}
+              and data->'players' @> ${JSON.stringify([{ id: playerId, matched: true }])}::jsonb
+            limit 1 for update`);
+          if (previous[0]) code = String(previous[0].code);
+        }
         const rows = await tx.execute(
-          sql`select data from runtime.competition_rooms where code=${code} for update`,
+          code === null
+            ? sql`
+          select data from runtime.competition_rooms
+          where data->>'game'='carrom-club' and data->>'version'=${String(engine.multiplayerVersion)}
+            and data->>'status'='waiting' and expires_at>${now()}
+            and coalesce((data->>'killEpoch')::bigint,0)=${policy?.killEpoch ?? 0}
+            and data->>'passwordHash' is null and data->>'inviteOnly' is distinct from 'true'
+            and (${(input?.rulesRevision ?? 1) >= 2} or data->'settings'->>'mode' in ('singles','doubles','colors'))
+            and jsonb_array_length(data->'players') between 1 and (data->'settings'->>'maxPlayers')::int - 1
+            and not exists (select 1 from jsonb_array_elements(data->'players') p
+              where p->>'id'=${playerId} or coalesce((p->>'lastSeen')::bigint,0)<=${now() - offlineMs})
+          order by random() limit 1 for update skip locked`
+            : sql`select data from runtime.competition_rooms where code=${code} for update`,
         );
-        if (!rows[0]) throw new CompetitionError('INVITATION_NOT_FOUND', 404);
+        if (!rows[0])
+          throw new CompetitionError(
+            code === null ? 'NO_AVAILABLE_ROOM' : 'INVITATION_NOT_FOUND',
+            404,
+          );
         const room = rows[0].data as Room;
         if (room.game !== 'carrom-club') throw new CompetitionError('WRONG_GAME');
         const finishedRead = operation === 'get' && room.status === 'finished';
@@ -79,7 +110,7 @@ export function createCarromStore(
         if (duplicate || finishedRead) return result;
         await recordDuelRound(tx, room, previouslySettled);
         await tx.execute(
-          sql`update runtime.competition_rooms set data=${JSON.stringify(room)}::jsonb,expires_at=${room.deadline} where code=${code}`,
+          sql`update runtime.competition_rooms set data=${JSON.stringify(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
         );
         return result;
       });

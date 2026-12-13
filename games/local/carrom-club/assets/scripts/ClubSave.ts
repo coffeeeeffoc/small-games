@@ -25,7 +25,7 @@ function fresh() {
     legacy,
     table: null,
     best: 0,
-    reduced: host.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true,
+    reduced: false,
     roomCache: {},
   };
 }

@@ -41,6 +41,7 @@ export type Engine = {
 };
 export type Level = { id: string; title: string; playerCounts: number[] };
 export type Member = {
+  matched?: boolean;
   rulesRevision?: number;
   publicId?: string;
   id: string;
@@ -52,6 +53,8 @@ export type Member = {
 };
 export type Room = {
   killEpoch?: number;
+  passwordHash?: string;
+  inviteOnly?: boolean;
   game: 'carrom-club';
   code: string;
   version: number;
@@ -81,7 +84,7 @@ export type Room = {
 export type Repository = {
   create(room: Room, auth?: PlayerAuth): Promise<void>;
   mutate<T>(
-    code: string,
+    code: string | null,
     change: (room: Room) => T,
     operation?: string,
     input?: Input,
@@ -91,6 +94,7 @@ export type Repository = {
   name(playerId: string): Promise<string | { name: string; publicId: string }>;
 };
 export type Input = {
+  password?: string;
   rulesRevision?: number;
   revision?: number;
   settings?: Partial<Settings>;

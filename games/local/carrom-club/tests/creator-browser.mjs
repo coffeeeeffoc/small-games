@@ -58,6 +58,10 @@ async function checkLists(page, ui) {
     }));
     t.community.lobby = async () => ({
       me, announcements:[], online:[me], onlineCount:1,
+      friends:entries.slice(0,25),
+      publicMessages:entries.slice(0,25).map(p => ({
+        ...p, playerId:p.id, text:'来我的棋桌 ABCDEF123456', roomCode:'ABCDEF123456',
+      })),
       inbox:entries.slice(0,50).map(p => ({
         ...p, playerId:p.id, recipientId:me.id, text:'来一局吗？', createdAt:1,
       })),
@@ -70,6 +74,45 @@ async function checkLists(page, ui) {
   assert.equal((await labels()).filter(l => l === '我').length, 1);
   assert.equal(await probe('小禾#1001'), false);
   await ui.tap('关闭');
+  for (const screen of ['棋友','对局大厅','消息大厅']) {
+    await ui.tap(screen);
+    assert.ok(await probe('棋手1#1100'));
+    assert.ok(!(await ui.state()).targets.some(t => /上一页|下一页/.test(t.name)));
+    await ui.stroke({x:180,y:590},{x:180,y:365});
+    assert.equal(await probe('棋手1#1100'),false);
+    assert.equal((await ui.state()).socialPanel,null);
+    if (screen === '对局大厅') continue;
+    if (screen === '消息大厅') {
+      await ui.tap('对局大厅');
+      assert.equal(await probe('棋手1#1100'),false);
+      await ui.tap('刷新留言');
+      await expect.poll(() => probe('棋手1#1100')).toBe(true);
+    }
+    await ui.tap('‹');
+  }
+  const transitions = await page.evaluate(async () => {
+    const cc = await System.import('cc');
+    const t = cc.director.getScene().getComponentInChildren('CarromTable');
+    const initial = t.save.data.reduced;
+    t.go('rooms');
+    const normal = t.v.flight?.duration;
+    t.v.finishTransition();
+    t.go('lobby', true);
+    const tab = t.v.transitioning;
+    t.save.data.reduced = true;
+    t.go('rooms', true);
+    const reverse = t.v.transitioning;
+    t.back();
+    const reduced = t.v.flight?.duration;
+    t.v.advanceTransition(.04);
+    const fading = t.v.transitioning && !t.v.host.getChildByName('球房视角');
+    t.v.finishTransition();
+    t.save.data.reduced = initial;
+    return { initial, normal, tab, reverse, reduced, fading };
+  });
+  assert.equal(transitions.initial, false);
+  assert.ok(transitions.normal > .38 && transitions.reduced > 0 && transitions.fading);
+  assert.ok(!transitions.tab && !transitions.reverse);
   await ui.tap('消息');
   assert.equal(await probe('棋手1#1100'), true);
   await ui.stroke({x:199,y:552},{x:199,y:218});
@@ -264,6 +307,7 @@ try {
   ]) {
     const ctx = await browser.newContext({
       viewport: { width, height },
+      reducedMotion: 'reduce',
       hasTouch: mobile,
       isMobile: mobile,
       deviceScaleFactor: 1,
@@ -343,8 +387,8 @@ try {
       await ui.tap(name);
       assert.equal((await ui.state()).screen, destination);
       if (destination === 'shop') {
-        await ui.tap('下一页 ›');
-        await ui.tap('‹ 上一页');
+        await ui.tap('向右翻');
+        await ui.tap('向左翻');
       }
       if (['contacts','rooms','club'].includes(destination)) {
         assert.ok(!(await ui.state()).targets.some(t => ['在线棋手','在线玩家','我的信箱','棋友与申请'].includes(t.name)));
@@ -558,7 +602,7 @@ try {
     await ui.tap('3   左右开弓');
     if (!offlineEconomy) {
       await ui.tap('返回主页'); await ui.tap('商城');
-      await ui.tap('装饰'); await ui.tap('下一页 ›'); await ui.tap('珊瑚珠边');
+      await ui.tap('装饰'); await ui.tap('向右翻'); await ui.tap('珊瑚珠边');
       const beforePurchase = (await ui.state()).wallet;
       if ((await ui.state()).targets.some(t => t.name === '购买 · 35 金币')) {
         await ui.tap('购买 · 35 金币');

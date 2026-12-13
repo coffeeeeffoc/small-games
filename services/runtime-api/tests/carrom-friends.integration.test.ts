@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { randomInt } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { openDatabase } from '@coffeeeeffoc/service-kit';
 import { expect, it } from 'vitest';
@@ -25,7 +26,9 @@ const databaseUrl = process.env.CARROM_TEST_DATABASE_URL;
     const { FRIEND_LEVELS } = (await import(levelsUrl)) as { FRIEND_LEVELS: Level[] };
     const database = openDatabase(databaseUrl, 'runtime');
     const identity = createCompetitionStore(database.db, new Map());
-    const carrom = createCarromStore(database.db, engine, FRIEND_LEVELS);
+    // Other test suites can have waiting tables in the same database.
+    const testEngine = { ...engine, multiplayerVersion: randomInt(1000, 2 ** 31) };
+    const carrom = createCarromStore(database.db, testEngine, FRIEND_LEVELS);
     const app = Fastify();
     await registerCompetition(app, identity, {}, undefined, carrom);
     await app.listen({ host: '127.0.0.1', port: 0 });
@@ -51,6 +54,49 @@ const databaseUrl = process.env.CARROM_TEST_DATABASE_URL;
       for (let n = 0; n < 5; n++)
         people.push(await request('/sessions/guest', undefined, { game: 'carrom-club' }));
       const [a, b, c, d, outside] = people;
+      const join = '/carrom/rooms/join?rules=2';
+      const invited = await request('/carrom/rooms', a!.token, { inviteOnly: true });
+      rooms.push(invited.code);
+      expect(invited.inviteOnly).toBe(true);
+      await request(join, b!.token, { random: true }, 404);
+      await request(join, b!.token, { code: invited.code });
+      const locked = await request('/carrom/rooms', a!.token, { password: 'abcd' });
+      rooms.push(locked.code);
+      expect(locked.hasPassword).toBe(true);
+      expect(locked).not.toHaveProperty('passwordHash');
+      await request(join, b!.token, { code: locked.code }, 403);
+      await request(join, b!.token, { code: locked.code, password: 'nope' }, 403);
+      await request(join, b!.token, { random: true, code: locked.code }, 422);
+      await request(join, b!.token, { random: true }, 404);
+      await request(join, b!.token, { code: locked.code, password: 'abcd' });
+      const open = await request('/carrom/rooms?rules=2', a!.token, { mode: 'classic' });
+      rooms.push(open.code);
+      await request(join, a!.token, { random: true }, 404);
+      await request('/carrom/rooms/join', b!.token, { random: true }, 404);
+      const contenders = await Promise.all(
+        [b!, c!].map((person) =>
+          fetch(base + join, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: 'Bearer ' + person.token,
+            },
+            body: JSON.stringify({ random: true }),
+          }),
+        ),
+      );
+      expect(contenders.map((r) => r.status).sort()).toEqual([200, 404]);
+      const matched = await contenders.find((r) => r.ok)!.json();
+      expect(matched).toMatchObject({ code: open.code, you: 1, hasPassword: false });
+      const winner = contenders[0]!.ok ? b! : c!;
+      expect(await request(join, winner.token, { random: true })).toMatchObject({
+        code: open.code,
+        you: 1,
+      });
+      await request(join, d!.token, { random: true }, 404);
+      expect(
+        (await request('/carrom/rooms/' + open.code + '?rules=2', a!.token)).players,
+      ).toHaveLength(2);
       let room = await request('/carrom/rooms', a!.token, { mode: 'colors', board: 'random' });
       rooms.push(room.code);
       const code = room.code;
@@ -106,7 +152,7 @@ const databaseUrl = process.env.CARROM_TEST_DATABASE_URL;
       expect(first.state).toEqual(replay.state);
       expect(first.state.shots).toBe(1);
       expect(first.seq).toBe(1);
-      const restoredStore = createCarromStore(database.db, engine, FRIEND_LEVELS);
+      const restoredStore = createCarromStore(database.db, testEngine, FRIEND_LEVELS);
       const restored = await restoredStore.action(c!.playerId, code, 'get');
       expect(restored).toMatchObject({ status: 'playing', state: first.state, you: 2, seq: 0 });
       const publicJson = JSON.stringify(first);

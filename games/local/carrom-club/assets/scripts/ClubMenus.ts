@@ -44,8 +44,10 @@ export function drawMenu(c: CarromTable) {
   const half = (t: string, i: number, y: number, fn: (() => void) | null, hi = false) =>
     v.button(t, 22 + i * 178, y, 168, 46, fn, hi);
   const nav = (page: number, pages: number, set: (n: number) => void, y = h - 82) => {
-    half('‹ 上一页', 0, y, page > 0 ? () => set(page - 1) : null);
-    half('下一页 ›', 1, y, page + 1 < pages ? () => set(page + 1) : null);
+    if (pages < 2) return;
+    v.button('向左翻', 73, y, 62, 46, page > 0 ? () => set(page - 1) : null, false, '', '', '‹');
+    v.text((page+1)+' / '+pages, 139, y, 112, 46, 17, c.screen === 'club' ? ink : '#ffe8be');
+    v.button('向右翻', 255, y, 62, 46, page + 1 < pages ? () => set(page + 1) : null, false, '', '', '›');
   };
   const tip = (t: string, y: number) => v.text(t, 24, y, 342, 44, 15, muted, true);
   switch (c.screen) {
@@ -227,7 +229,7 @@ export function drawMenu(c: CarromTable) {
       if (!c.tableIntent) row(
         '创建联机桌',
         420,
-        c.community.enabled ? () => c.createRoom() : null,
+        c.community.enabled ? () => c.openRoomSetup(false,true) : null,
         c.community.enabled ? '朋友各用自己的手机，准备后由房主开局。' : '当前为离线配置',
       );
       break;
@@ -478,8 +480,16 @@ export function drawMenu(c: CarromTable) {
       }
       const edit = () => c.editText('输入房号或邀请链接',text => c.setJoinCode(text));
       v.targets.push({name:'输入房号',x:40,y:h*.264,w:310,h:109,fn:edit});
-      v.button(code ? '修改房号' : '填写房号',111,h*.264+126,168,42,edit);
-      v.button('加入房间',57,h*.60,276,57,code ? () => c.joinRoom(code) : null,true);
+      const editY=h*.264+123;
+      v.button(code ? '修改房号' : '填写房号',111,editY,168,46,edit);
+      v.sheet(22,editY+59,346,64);
+      v.text('房间密码',36,editY+68,101,45,17,'#693d23',true);
+      c.drawPassword(editY+68);
+      v.button('加入房间',57,editY+143,276,57,code ? () => c.joinRoom(code) : null,true);
+      if (c.notice) {
+        v.plate('copper',22,editY+207,346,44);
+        v.text(c.notice,30,editY+208,330,39,16,'#fff0cf');
+      }
       break;
     }
     case 'roomSetup':
@@ -491,6 +501,6 @@ export function drawMenu(c: CarromTable) {
     default:
       c.social.draw();
   }
-  if (c.screen !== 'home' && c.screen !== 'result' && c.screen !== 'ranks' && c.notice)
-    v.text(c.notice, 18, h - 45, 354, 32, 14, gold);
+  if (!['home','result','ranks','joinRoom'].includes(c.screen) && c.notice)
+    v.text(c.notice, 18, h - 45, 354, 32, 15, '#fff0cf');
 }

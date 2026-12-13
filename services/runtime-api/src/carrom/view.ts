@@ -7,6 +7,8 @@ export function publicCarromRoom(room: Room, playerId: string, now: number) {
     version: room.version,
     hostId: room.hostId,
     status: room.status,
+    hasPassword: !!room.passwordHash,
+    inviteOnly: !!room.inviteOnly,
     settings: room.settings,
     resolvedLevelId: room.settings.levelId,
     revision: room.revision,

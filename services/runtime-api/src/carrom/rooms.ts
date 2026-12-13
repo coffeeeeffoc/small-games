@@ -1,59 +1,23 @@
-import { carromModes } from './types.js';
-import { publicCarromRoom } from './view.js';
-import { createHash, randomBytes, randomInt } from 'node:crypto';
-import { CompetitionError } from '../competition/types.js';
-import type { Engine, Input, Level, Repository, Room, Settings } from './types.js';
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import type { Engine, Input, Level, Repository, Room } from './types.js';
 import { assertGameScope, playerIdOf, type PlayerAuth } from '../competition/auth.js';
+import { classicProtocol, createRoomSetup, passwordKey, reject, roomMs } from './room-setup.js';
 
-const classicProtocol = (mode: Settings['mode']) => ['singles', 'doubles', 'colors'].includes(mode);
-const offlineMs = 15_000;
+export const offlineMs = 15_000;
 const hostGraceMs = 45_000;
 const turnMs = 45_000;
-const roomMs = 2 * 60 * 60_000;
-function reject(code: string, status = 409): never {
-  throw new CompetitionError(code, status);
-}
-
 export function createCarromRooms(
   repository: Repository,
   engine: Engine,
   levels: Level[],
   now = Date.now,
 ) {
-  async function memberName(playerId: string) {
-    const profile = await repository.name(playerId);
-    return typeof profile === 'string' ? { name: profile } : profile;
-  }
-  function settings(input: Partial<Settings> = {}): Settings {
-    const mode = input.mode ?? 'colors';
-    const board = input.board ?? 'ordinary';
-    if (!carromModes.includes(mode) || !['ordinary', 'level', 'random'].includes(board))
-      reject('INVALID_MODE', 422);
-    if (!['colors', 'polarity'].includes(mode) && board !== 'ordinary')
-      reject('CLASSIC_BOARD_ONLY', 422);
-    const maxPlayers = ['singles', 'classic', 'hikone'].includes(mode)
-      ? 2
-      : ['doubles', 'classic-doubles'].includes(mode)
-        ? 4
-        : (input.maxPlayers ?? 4);
-    if (![2, 3, 4].includes(maxPlayers)) reject('INVALID_INPUT', 422);
-    let levelId = board === 'ordinary' ? null : (input.levelId ?? null);
-    if (board === 'random') levelId = levels[randomInt(levels.length)]!.id;
-    if (
-      board !== 'ordinary' &&
-      !levels.some((level) => level.id === levelId && level.playerCounts.includes(maxPlayers))
-    )
-      reject('INVALID_LEVEL', 422);
-    return { mode, board, levelId, maxPlayers };
-  }
-  function resetSeries(room: Room) {
-    room.series = room.players.map((p) => ({ playerId: p.id, points: 0, wins: 0 }));
-    // A room keeps a monotonic match number even when its series or roster changes.
-    // Delayed unaccepted shots from an earlier match must never become valid again.
-    room.settledRound = 0;
-    room.reason = 'series-reset';
-  }
-  const view = (room: Room, playerId: string) => publicCarromRoom(room, playerId, now());
+  const { create, settings, memberName, resetSeries, view } = createRoomSetup(
+    repository,
+    engine,
+    levels,
+    now,
+  );
   function settle(room: Room) {
     if (room.state?.phase !== 'over' || room.settledRound === room.round) return;
     room.status = 'finished';
@@ -89,46 +53,17 @@ export function createCarromRooms(
       settle(room);
     }
   }
-  async function create(auth: PlayerAuth, options: Partial<Settings> = {}, rulesRevision = 1) {
+  async function action(
+    auth: PlayerAuth,
+    code: string | null,
+    operation: string,
+    input: Input = {},
+  ) {
     assertGameScope(auth, 'carrom-club');
-    const playerId = playerIdOf(auth);
-    const selected = settings(options);
-    if (!classicProtocol(selected.mode) && rulesRevision < 2) reject('RULE_VERSION_CHANGED');
-    const room: Room = {
-      code: randomBytes(6).toString('hex').toUpperCase(),
-      game: 'carrom-club',
-      version: engine.multiplayerVersion,
-      hostId: playerId,
-      status: 'waiting',
-      players: [
-        {
-          id: playerId,
-          rulesRevision,
-          ...(await memberName(playerId)),
-          ready: false,
-          seq: 0,
-          lastSeen: now(),
-        },
-      ],
-      settings: selected,
-      revision: 1,
-      readyRevision: 1,
-      round: 0,
-      deadline: now() + roomMs,
-      turnDeadline: 0,
-      state: null,
-      lastShot: null,
-      series: [],
-      settledRound: 0,
-    };
-    resetSeries(room);
-    await repository.create(room, auth);
-    return view(room, playerId);
-  }
-  async function action(auth: PlayerAuth, code: string, operation: string, input: Input = {}) {
-    assertGameScope(auth, 'carrom-club');
+    if (code === null && operation !== 'join') reject('INVALID_INPUT', 422);
     const playerId = playerIdOf(auth);
     const profile = operation === 'join' ? await memberName(playerId) : undefined;
+    const key = code && input.password ? await passwordKey(input.password, code) : null;
     return repository.mutate(
       code,
       (room) => {
@@ -169,8 +104,14 @@ export function createCarromRooms(
         if (!member && operation === 'join') {
           if (room.status !== 'waiting') reject('MATCH_STARTED');
           if (room.players.length >= room.settings.maxPlayers) reject('ROOM_FULL');
+          if (room.passwordHash) {
+            if (!key) reject('PASSWORD_REQUIRED', 403);
+            if (!timingSafeEqual(key, Buffer.from(room.passwordHash, 'hex')))
+              reject('INVALID_PASSWORD', 403);
+          }
           member = {
             id: playerId,
+            ...(code === null ? { matched: true } : {}),
             ...profile!,
             ready: false,
             seq: 0,

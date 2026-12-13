@@ -218,6 +218,24 @@ test('every room call advertises current rules, including resume, refresh, retry
   second.destroy();
 });
 
+test('room passwords travel only in the request body and random joins send no room hints', async () => {
+  const requests = [], storage = memory();
+  const api = async (path, { body }) => {
+    requests.push([path, JSON.parse(body)]);
+    return snapshot();
+  };
+  const friends = createFriendsClient(options(api, { storage, rulesRevision: 2 }));
+  await friends.join(code, 'secret42');
+  assert.deepEqual(requests[0], ['/carrom/rooms/join?rules=2', {code, password:'secret42'}]);
+  assert.ok(!storage.getItem('carrom-friend-room-v2').includes('secret42'));
+  assert.equal(friends.shareUrl('https://example.org/'), 'https://example.org/?pk=' + code);
+  await assert.rejects(friends.match(), /退出当前房间/);
+  await friends.leave();
+  await friends.match();
+  assert.deepEqual(requests.at(-1), ['/carrom/rooms/join?rules=2', {random:true}]);
+  friends.destroy();
+});
+
 test('native invites take priority at launch, accept new links on show and detach on destroy', () => {
   const next = '000000000002';
   const opened = [];

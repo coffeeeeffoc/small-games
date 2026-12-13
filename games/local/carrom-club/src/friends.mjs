@@ -92,6 +92,10 @@ export function createFriendsClient({
     return room;
   };
   const errors = {
+    NO_AVAILABLE_ROOM: '暂无可匹配的公开房间，可以先创建房间。',
+    PASSWORD_REQUIRED: '这是密码房，请填写房间密码。',
+    INVALID_PASSWORD: '房间密码不正确，请重新填写。',
+    INVITATION_NOT_FOUND: '房间不存在或已过期，请核对房号。',
     RULE_VERSION_CHANGED: '此桌使用新版玩法，请更新游戏后再加入。',
     ROOM_CHANGED: '房间设置或准备状态已更新，请同步后重试。',
     MATCH_STARTED: '本局已开始，请下一局加入。',
@@ -205,12 +209,18 @@ export function createFriendsClient({
         return receive(await request('/carrom/rooms', settings));
       });
     },
-    join(value) {
+    match() {
+      return run(async (receive) => {
+        if (room) throw new Error('请先退出当前房间');
+        return receive(await request('/carrom/rooms/join', { random: true }));
+      });
+    },
+    join(value, password = '') {
       return run(async (receive) => {
         const code = readInvitation(value);
         if (!code) throw new Error('请输入 12 位房间码或完整邀请链接');
         if (room && room.code !== code) throw new Error('请先退出当前房间');
-        return receive(await request('/carrom/rooms/join', { code }));
+        return receive(await request('/carrom/rooms/join', { code, password: password || undefined }));
       });
     },
     resume() {

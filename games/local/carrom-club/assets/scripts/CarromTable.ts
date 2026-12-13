@@ -60,6 +60,8 @@ import { drawMenu, TABLES, TRICKS } from './ClubMenus';
 import { ClubSocial, playerTag, communityScreens } from './ClubSocial';
 import { ClubOverlay } from './ClubOverlay';
 type PageState = { screen: string; page: number; levelPage: number; restoreSelection?: () => void };
+const pageGroup = (screen: string) =>
+  screen === 'rooms' ? 'lobby' : screen === 'tricks' ? 'tables' : screen;
 const { ccclass } = _decorator;
 const host = globalThis as any;
 const clone = (x: any) => JSON.parse(JSON.stringify(x));
@@ -122,6 +124,8 @@ export class CarromTable extends Component {
   private stopInvitations?: () => void;
   private editor: EditBox | null = null;
   private editorTitle = '';
+  private editingPassword = false;
+  private roomPassword = '';
   private editAction: ((s: string) => void) | null = null;
   dev: any;
   showLengths() {
@@ -365,8 +369,12 @@ export class CarromTable extends Component {
   }
   private enter(s: string, saved?: PageState) {
     if (s !== this.screen) {
-      this.v.prepareTransition(this.save.data.reduced, !!saved || s === 'home',
-        this.screen === 'play' || s === 'play');
+      if (s !== 'edit' && (this.screen === 'joinRoom' || this.screen === 'roomSetup'))
+        this.roomPassword = '';
+      if (pageGroup(s) !== pageGroup(this.screen))
+        this.v.prepareTransition(this.save.data.reduced, !!saved || s === 'home',
+          this.screen === 'play' || s === 'play');
+      else this.v.finishTransition();
       this.screenEpoch++;
       host.SmallGamesRewardAds?.cancel?.();
     }
@@ -453,7 +461,7 @@ export class CarromTable extends Component {
           if (this.isValid && ['home','shop','club','bag','goodsDetail','tasks','wheel'].includes(this.screen)) this.render();
         }).catch(error => this.reportError(error));
         if (contactsChanged || (this.screen === 'home' && titleChanged) ||
-            (this.lobbyPageEpoch === this.screenEpoch && !this.hold && this.screen !== 'edit')) {
+            (this.lobbyPageEpoch === this.screenEpoch && this.screen !== 'edit')) {
           this.lobbyPageEpoch = -1;
           this.render();
         }
@@ -466,7 +474,7 @@ export class CarromTable extends Component {
   render() {
     if (!this.uiReady) return;
     // Keep the original press target alive when a response arrives between touch down and up.
-    if ((this.hold?.target || this.touchingList) && ['ranks','home','contacts','club'].includes(this.screen)) {
+    if ((this.hold?.target || this.touchingList) && ['ranks','home','contacts','club','lobby','rooms'].includes(this.screen)) {
       this.menuRefreshPending = true;
       return;
     }
@@ -1380,26 +1388,12 @@ export class CarromTable extends Component {
       wallet: this.clubWallet.balance,
     };
   }
-  createRoom(mode = this.mode, maxPlayers = this.count) {
-    if (this.community.rooms.room) {
-      this.go('room');
-      return;
-    }
-    void this.act(async () => {
-      await this.community.rooms.create({
-        mode,
-        maxPlayers,
-        board: 'ordinary',
-      });
-      this.go('room');
-    });
-  }
-  editText(title: string, cb: (s: string) => void) {
+  editText(title: string, cb: (s: string) => void, password = false) {
     if (host.wx?.showModal) {
       host.wx.showModal({
         title,
         editable: true,
-        placeholderText: '请输入内容',
+        placeholderText: password ? '请输入 4–16 位房间密码' : '请输入内容',
         success: (r: any) => {
           if (r.confirm && r.content?.trim()) cb(r.content.trim());
         },
@@ -1407,6 +1401,7 @@ export class CarromTable extends Component {
       return;
     }
     this.editorTitle = title;
+    this.editingPassword = password;
     this.editAction = cb;
     this.go('edit');
   }
@@ -1415,8 +1410,14 @@ export class CarromTable extends Component {
     v.header(this.editorTitle, '输入完成后点击确认。', () => this.back());
     v.art('walnut', 20, 173, 350, 88);
     const n = node(v.layer, '文字输入', 195, 217, 328, 66);
+    // Creator chooses input vs textarea when the component loads. Configure it first.
+    n.active = false;
     const box = n.addComponent(EditBox);
     box.maxLength = 120;
+    if (this.editingPassword) {
+      box.inputMode = EditBox.InputMode.SINGLE_LINE;
+      box.inputFlag = EditBox.InputFlag.PASSWORD;
+    }
     const txt = node(n, '内容', 0, 0, 320, 60).addComponent(Label);
     txt.fontSize = 20;
     txt.lineHeight = 25;
@@ -1425,7 +1426,8 @@ export class CarromTable extends Component {
     ph.lineHeight = 25;
     box.textLabel = txt;
     box.placeholderLabel = ph;
-    box.placeholder = '点此输入…';
+    box.placeholder = this.editingPassword ? '请输入 4–16 位房间密码' : '点此输入…';
+    n.active = true;
     this.editor = box;
     v.button(
       '确认',
@@ -1590,11 +1592,29 @@ export class CarromTable extends Component {
     });
   }
   private roomDraft = { index: 0, count: 2, code: '', levelId: null as string | null };
-  openRoomSetup(edit = false) {
+  openRoomSetup(edit = false, fromTable = false) {
+    if (!edit && this.community.rooms.room) return this.go('room');
+    this.roomPassword = '';
     const r = edit ? this.community.rooms.room : null;
-    this.roomDraft = {index: Math.max(0,TABLES.findIndex(t => t[0] === r?.settings.mode)),
-      count:r?.settings.maxPlayers || 2, code:r?.code || '', levelId:r?.settings.levelId || null};
+    const mode = fromTable ? this.mode : r?.settings.mode;
+    this.roomDraft = {index: Math.max(0,TABLES.findIndex(t => t[0] === mode)),
+      count:fromTable ? this.count : r?.settings.maxPlayers || 2, code:r?.code || '', levelId:r?.settings.levelId || null};
     this.go('roomSetup');
+  }
+  drawPassword(y: number) {
+    const has = !!this.roomPassword;
+    const label = this.screen === 'joinRoom' ? '填写密码' : '设置密码';
+    const change = (value:string) => {
+      this.roomPassword = value;
+      this.notice = '';
+      this.render();
+    };
+    this.v.button(has ? '修改密码' : label,142,y,has ? 137 : 211,45,
+      () => this.editText(label, value => {
+        if (value.length < 4 || value.length > 16) return this.alert('房间密码需要 4–16 位');
+        change(value);
+      },true),has,'','',has ? '••••  修改' : label+'（可选）');
+    if (has) this.v.button('清除密码',284,y,69,45,() => change(''),false,'','','清除');
   }
   drawRoomSetup() {
     const v = this.v, draft = this.roomDraft, r = this.community.rooms.room, table = TABLES[draft.index];
@@ -1602,13 +1622,15 @@ export class CarromTable extends Component {
     v.header(draft.code ? '房间设置' : '创建房间','',() => this.back());
     const top=v.h*.147, rh=64;
     v.sheet(17,top,356,rh*5+94);
-    const rows=[['房间名称','好友切磋房'],['对战模式',''],['棋盘布局','普通棋盘'],['玩家人数',''],['开局方式','就绪后由房主开局']];
+    const rows=[['房间密码',draft.code ? (r?.hasPassword ? '已设置' : '无密码') : ''],
+      ['对战模式',''],['棋盘布局','普通棋盘'],['玩家人数',''],['开局方式','就绪后由房主开局']];
     rows.forEach(([label,value],i) => {
       const y=top+8+i*rh;
       v.text(label,33,y,109,rh,17,'#693d23',true);
       v.text(value,150,y,201,rh,18,'#4c2814');
       if (i) v.plate('cream',29,y-2,331,2);
     });
+    if (!draft.code) this.drawPassword(top+17);
     const cycle=(delta:number) => {
       draft.index=(draft.index+delta+TABLES.length)%TABLES.length;
       const t=TABLES[draft.index]; draft.count=Math.max(t[3],Math.min(t[4],draft.count));
@@ -1633,7 +1655,10 @@ export class CarromTable extends Component {
       valid && draft.count >= (draft.code ? r?.players?.length || 0 : 0) ? () => this.act(async () => {
         const settings={mode:table[0],maxPlayers:draft.count,board:draft.levelId ? 'level' : 'ordinary',levelId:draft.levelId};
         if (draft.code) {await this.community.rooms.settings(settings); this.back();}
-        else {await this.community.rooms.create(settings); this.go('room',true);}
+        else {
+          await this.community.rooms.create({...settings,password:this.roomPassword || undefined});
+          this.go('room',true);
+        }
       }) : null,true);
     if (!valid) v.text('棋桌状态已变化，请返回房间查看。',22,490,346,40,16,gold);
   }
@@ -1665,7 +1690,7 @@ export class CarromTable extends Component {
           (!player.connected?'离线':player.ready?'已准备':'待准备'),x-step/2,seatY+86,step,20,13,'#ffe195');
       }
       const top=seatY+122, rows=[
-        ['房间信息',owner?'我的房间':'好友房间'],['对战模式',t?.[1]||'好友棋桌'],
+        ['房间类型',r.hasPassword?'密码房':r.inviteOnly?'邀请房':'公开房间'],['对战模式',t?.[1]||'好友棋桌'],
         ['玩家人数',r.players.length+' / '+seats+' 人'],['棋盘布局',FRIEND_LEVELS.find((l:any)=>l.id===r.settings.levelId)?.title||'普通棋盘'],
         ['当前局数','第 '+Math.max(1,r.round)+' 局'],
       ];
@@ -1694,15 +1719,42 @@ export class CarromTable extends Component {
     v.header('好友棋桌', '连接棋桌中…', () => this.back());
   }
   joinCode = '';
+  openJoinRoom(code = '') {
+    this.joinCode = code;
+    this.roomPassword = '';
+    this.go('joinRoom');
+  }
   setJoinCode(text:string) {
     this.joinCode=readInvitation(text);
     if (!this.joinCode) this.alert('请输入完整的 12 位房号或有效邀请链接');
     else { this.notice=''; this.render(); }
   }
+  matchRoom() {
+    void this.act(async () => {
+      const epoch = this.screenEpoch;
+      this.alert('正在寻找有空位的公开房间…');
+      await this.community.rooms.match();
+      if (!this.isValid) return;
+      if (epoch !== this.screenEpoch) {
+        // Navigating away cancels matchmaking, even when the reply arrives late.
+        await this.community.rooms.leave();
+        if (this.isValid && this.screen === 'rooms') this.render();
+        return;
+      }
+      this.go('room');
+    });
+  }
   async joinRoom(code: string) {
     await this.act(async () => {
-      this.roomAttached = true;
-      await this.community.rooms.join(code);
+      const manual = this.screen === 'joinRoom' && this.joinCode === code;
+      try {
+        await this.community.rooms.join(code, manual ? this.roomPassword : '');
+      } catch (error: any) {
+        if (error.code !== 'PASSWORD_REQUIRED' || manual) throw error;
+        this.openJoinRoom(code);
+        this.alert(error.message);
+        return;
+      }
       if (!this.online) this.go('room');
     });
   }

@@ -1,6 +1,7 @@
 import {
   Node,
   UITransform,
+  UIOpacity,
   Graphics,
   Label,
   Color,
@@ -562,7 +563,7 @@ export class TableView {
     this.text(name,x+w*.28,y-2,w*.57,h,29,'#562707',false,group);
     this.targets.push({name,x,y,w,h,fn,group});
   }
-  private flight: { elapsed: number; apply: (p: number) => void; finish: () => void } | null = null;
+  private flight: { elapsed: number; duration: number; apply: (p: number) => void; finish: () => void } | null = null;
   get transitioning() { return this.flight !== null; }
 
   // Put the previous view on the adjoining wall of the same room. Both planes
@@ -570,7 +571,21 @@ export class TableView {
   prepareTransition(reduced: boolean, returning: boolean, table: boolean) {
     this.finishTransition();
     const camera = this.host.getComponentInChildren(Camera);
-    if (reduced || !camera || !this.layer.children.length) return;
+    if (!this.layer.children.length) return;
+    const old = this.layer;
+    this.layer = node(this.host, 'Club');
+    old.getChildByName('球房背景')!.active = false;
+    if (reduced || !camera) {
+      // Keep the destination opaque throughout. No camera movement or dark frame.
+      old.setSiblingIndex(this.layer.getSiblingIndex());
+      const fade = old.addComponent(UIOpacity);
+      this.flight = {
+        elapsed: 0, duration: .32,
+        apply: p => { fade.opacity = Math.round(255 * (1 - p)); },
+        finish: () => { old.removeFromParent(); old.destroy(); },
+      };
+      return;
+    }
     const eye = camera.node;
     const origin = eye.position.clone(), rotation = eye.rotation.clone();
     const { fov, near, projection, orthoHeight } = camera;
@@ -578,26 +593,22 @@ export class TableView {
     const angle = (half: number) => 360 / Math.PI * Math.atan(half / distance);
     const tilt = table && !this.wide;
     const turn = angle((tilt ? this.h : this.width) * this.scale / 2) * (returning ? -1 : 1);
-    const old = this.layer;
-    this.layer = node(this.host, 'Club');
     const pivot = node(this.host, '球房视角');
     eye.setPosition(origin.x, origin.y, distance);
     pivot.setPosition(eye.position);
     old.setParent(pivot, true);
-    // The oversized solid backdrop would otherwise cover the destination.
-    old.getChildByName('球房背景')!.active = false;
     pivot.setRotationFromEuler(tilt ? turn : 0, tilt ? 0 : -turn, 0);
     camera.near = 1;
     camera.projection = Camera.ProjectionType.PERSPECTIVE;
     const apply = (p: number) => {
       const remaining = turn * (1 - p);
       const arc = Math.sin(Math.PI * p);
-      eye.setRotationFromEuler(tilt ? remaining : -4 * arc, tilt ? 0 : -remaining, 0);
-      camera.fov = angle(orthoHeight * (1 - .11 * arc));
+      eye.setRotationFromEuler(tilt ? remaining : -1.5 * arc, tilt ? 0 : -remaining, 0);
+      camera.fov = angle(orthoHeight * (1 - .045 * arc));
     };
     apply(0);
     this.flight = {
-      elapsed: 0, apply,
+      elapsed: 0, duration: .62, apply,
       finish: () => {
         eye.setPosition(origin);
         eye.setRotation(rotation);
@@ -612,8 +623,9 @@ export class TableView {
   advanceTransition(dt: number) {
     const flight = this.flight;
     if (!flight) return;
-    flight.elapsed += dt;
-    const t = Math.min(1, flight.elapsed / .38);
+    // A slow first layout must not skip the opening frames.
+    flight.elapsed += Math.min(dt, .05);
+    const t = Math.min(1, flight.elapsed / flight.duration);
     if (t === 1) this.finishTransition();
     else flight.apply(t * t * (3 - 2 * t));
   }

@@ -94,6 +94,51 @@ async function rename(p, name) {
 const wait = (probe, message) => expect.poll(probe, { timeout: 30000, message });
 const hasMessage = async (p, predicate) => wait(async () =>
   ((await p.read()).privateMessages ?? []).some(predicate), '私信送达正确的账号').toBe(true);
+async function checkRoomAccess(a,b) {
+  async function fill(p, button, value, screen) {
+    await p.tap(button);
+    await p.screens('edit');
+    const canvas = p.page.locator('#GameCanvas');
+    await canvas.tap({ position: await p.ui.point(195,217) });
+    const field = p.page.locator('textarea:visible, input:visible').last();
+    if (button.includes('密码')) await expect(field).toHaveAttribute('type','password');
+    await field.fill(value);
+    await field.evaluate(el => el.blur());
+    await p.tap('确认');
+    await p.screens(screen);
+  }
+  await Promise.all([a.tap('对局大厅'), b.tap('对局大厅')]);
+  await png(a.page,'13-公开约桌');
+  await a.tap('创建房间');
+  await fill(a,'设置密码','246810','roomSetup');
+  await png(a.page,'14-设置密码');
+  await a.tap('创建房间'); await a.screens('room');
+  const code = (await a.read()).room;
+  await b.tap('加入房间');
+  await fill(b,'填写房号',code,'joinRoom');
+  await b.tap('加入房间');
+  await wait(async () => (await b.read()).status).toContain('填写房间密码');
+  await fill(b,'填写密码','123456','joinRoom');
+  await b.tap('加入房间');
+  await wait(async () => (await b.read()).status).toContain('密码不正确');
+  await png(b.page,'15-密码重试');
+  await fill(b,'修改密码','246810','joinRoom');
+  await b.tap('加入房间'); await b.screens('room');
+  assert.equal((await b.read()).room,code);
+  await wait(async () => (await a.read()).seats).toBe(2);
+  await png(a.page,'16-密码房');
+  await b.tap('离开棋桌'); await b.screens('joinRoom'); await b.back('rooms');
+  await a.tap('离开棋桌'); await a.screens('rooms');
+  await a.tap('创建房间'); await a.tap('创建房间'); await a.screens('room');
+  await b.tap('随机匹配'); await b.screens('room');
+  assert.equal((await b.read()).room,(await a.read()).room);
+  await wait(async () => (await a.read()).seats).toBe(2);
+  await wait(async () => (await b.names()).includes('准备好了')).toBe(true);
+  await png(b.page,'17-随机入座');
+  for (const p of [b,a]) {
+    await p.tap('离开棋桌'); await p.screens('rooms'); await p.back('home');
+  }
+}
 async function outageCheck() {
   const p = await player(true);
   try {
@@ -130,6 +175,7 @@ try {
   const aTag = nickname + '#' + alice.publicId, bTag = nickname + '#' + bob.publicId;
   console.log('同名账号', aTag, bTag);
   await Promise.all([a.back('home'), b.back('home')]);
+  await checkRoomAccess(a,b);
   await a.tap('任务');
   await a.tap('每日签到');
   await wait(async () => (await a.read()).balance).toBe(30);

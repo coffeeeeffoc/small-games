@@ -64,26 +64,28 @@ export class ClubSocial {
   private hint(text: string, y = 182) {
     this.c.v.text(text, 27, y, 336, 60, 17, '#704624', true);
   }
-  private entry(title:string, caption:string, detail:string, head:string, x:number,y:number,w:number,h:number,fn:() => void, badge='查看') {
-    const v=this.c.v, group=node(v.layer,title), g=group.addComponent(Graphics);
-    line(g,x+7,y+h-1,x+w-7,y+h-1,1,'#dbb88a');
-    const icon=Math.min(48,h-13);
-    v.art(head,x+6,y+(h-icon)/2,icon,icon,group);
-    const tx=x+icon+13, tw=w-icon-86;
-    v.text(caption,tx,y+5,tw,h*.44,18,'#54290f',true,group);
-    v.text(detail,tx,y+h*.48,tw,h*.38,14,'#865d3c',true,group);
-    v.primaryPlate(group,x+w-61,y+(h-31)/2,54,31);
-    v.text(badge,x+w-60,y+(h-31)/2,52,29,14,'#66340b',false,group);
-    v.targets.push({name:title,x,y,w,h,fn,group});
+  private offsets: Record<string,number> = {};
+  private entries(count:number, y:number, bottom:number, row:(index:number) => {
+    name:string; caption:string; detail:string; head:string; badge:string; sticker?:string; fn:()=>void;
+  }) {
+    const {v,screen}=this.c, h=78;
+    this.list = new ClubList(v.layer,{x:24,y,w:342,h:bottom-y},count,h,v.targets,(group,i) => {
+      const item = row(i);
+      line(group.addComponent(Graphics),6,h-1,331,h-1,1,'#dbb88a');
+      if (item.sticker) v.sticker(item.sticker,6,15,48,group);
+      else v.art(item.head,6,15,48,48,group);
+      v.text(item.caption,61,6,205,34,18,'#54290f',true,group);
+      v.text(item.detail,61,39,205,29,14,'#865d3c',true,group);
+      v.primaryPlate(group,274,23,54,31);
+      v.text(item.badge,275,23,52,29,14,'#66340b',false,group);
+      return {name:item.name,fn:item.fn};
+    }, offset => { this.offsets[screen]=offset; }, this.offsets[screen]);
   }
-  private pages(count: number, size: number, y = this.c.v.h - 101) {
-    const c = this.c, total = Math.ceil(count / size);
-    c.page = Math.max(0, Math.min(c.page, total - 1));
-    if (total > 1) {
-      this.half('‹ 上一页', 0, y, c.page ? () => { c.page--; c.render(); } : null);
-      this.half('下一页 ›', 1, y, c.page + 1 < total ? () => { c.page++; c.render(); } : null);
-    }
-    return c.page * size;
+  private refresh() {
+    this.list?.stop();
+    this.offsets[this.c.screen] = 0;
+    this.c.notice = '';
+    void this.c.reloadLobby();
   }
   private openPeer(person: any) {
     this.c.overlay.openPeer(person);
@@ -152,9 +154,7 @@ export class ClubSocial {
         ...(data?.friends || []).map((p: any) => ({ ...p, relation:'我的棋友',badge:'名片' })),
         ...(data?.outgoing || []).map((p: any) => ({ ...p, relation:'申请已发出',badge:'名片' })),
       ];
-      const size = Math.min(8, Math.floor((v.h-206)/79));
-      const offset = this.pages(entries.length,size,v.h-74);
-      const bottom = v.h - (entries.length > size ? 90 : 27);
+      const bottom = v.h - 27;
       v.sheet(16,85,358,bottom-85);
       v.text('棋友 '+(data?.friends?.length ?? 0)+'　申请 '+((data?.incoming?.length ?? 0)+(data?.outgoing?.length ?? 0)),
         32,96,245,40,20,'#69350e',true);
@@ -162,10 +162,11 @@ export class ClubSocial {
         v.art('friends',150,205,90,90);
         v.text('暂无棋友与申请',30,303,330,43,18,'#704624');
       }
-      const rh=Math.min(82,(bottom-151)/size);
-      entries.slice(offset,offset+size).forEach((p:any,i:number) =>
-        this.entry(playerTag(p),playerTag(p),p.relation,playerHead(p),24,146+i*rh,342,rh,() => this.openPeer(p),p.badge));
-      v.iconButton('刷新通讯录','refresh',313,92,() => c.reloadLobby());
+      this.entries(entries.length,146,bottom-12,i => {
+        const p=entries[i], name=playerTag(p);
+        return {name,caption:name,detail:p.relation,head:playerHead(p),fn:() => this.openPeer(p),badge:p.badge};
+      });
+      v.iconButton('刷新通讯录','refresh',313,92,() => this.refresh());
       return;
     }
     if (screen === 'message' && this.selectedMessage) {
@@ -209,31 +210,31 @@ export class ClubSocial {
     if (rooms) {
       v.modeCard(room ? '我的棋桌' : '创建房间',room ? room.code : '自定义规则','house','green',16,146,175,87,
         room ? () => c.go('room') : () => c.openRoomSetup());
-      v.modeCard('加入房间','输入房号','scroll','blue',199,146,175,87,() => { c.joinCode=''; c.go('joinRoom'); });
+      v.modeCard('加入房间','输入房号','scroll','blue',199,146,175,87,() => c.openJoinRoom());
+      if (!room) v.button('随机匹配',16,244,358,52,() => c.matchRoom(),true);
     } else {
       this.half('写留言',0,147,() => c.editText('大厅留言',text => { void this.send(text); }));
       this.half(room ? '发布约桌邀请' : '先创建房间',1,147,room ?
         () => this.send('来我的棋桌 '+room.code,undefined,room.code) : () => c.openRoomSetup());
     }
-    const top=rooms ? 248 : 207;
+    const top=rooms ? (room ? 248 : 309) : 207;
     const restore=rooms && c.community.rooms.recoverable && !room;
-    const footer=v.h-86-(restore ? 55 : 0);
-    v.sheet(16,top,358,footer-top-10);
-    v.text(rooms ? '公开房间列表' : '大厅动态',31,top+7,242,41,20,'#683913',true);
-    v.iconButton('刷新留言','refresh',312,top+2,() => c.reloadLobby());
-    const y=top+54, size=3, rh=Math.min(90,(footer-y-21)/size);
-    const offset=this.pages(messages.length,size,v.h-71);
+    const footer=v.h-(c.notice ? 49 : 18)-(restore ? 58 : 0);
+    v.sheet(16,top,358,footer-top);
+    v.text(rooms ? '公开约桌' : '大厅动态',31,top+7,242,41,20,'#683913',true);
+    v.iconButton('刷新留言','refresh',312,top+2,() => this.refresh());
+    const y=top+54;
     if (!messages.length) this.hint(rooms ? '暂无公开约桌。可以创建房间，邀请棋友。' : '暂无公开留言。',y+9);
-    messages.slice(offset,offset+size).forEach((m:any,i:number) => {
-      const code=codeFor(m), sticker=stickerFor(m.sticker);
-      const name=m.recipientId && m.playerId===data.me.id && m.recipientName ?
-        '发给 '+playerTag({name:m.recipientName,publicId:m.recipientPublicId,id:m.recipientId}) : playerTag(m);
-      const head=rooms ? 'item-walnut' : playerHead(m);
-      this.entry(name,rooms ? m.name+'的棋房' : m.name,code ? '约桌邀请　'+code : m.text,head,
-        22,y+i*rh,346,rh,() => { this.selectedMessage={...m,roomCode:code}; c.go('message'); },rooms ? '详情' : '查看');
-      if (sticker) v.sticker(sticker.id,29,y+i*rh+(rh-44)/2,44);
+    this.entries(messages.length,y,footer-12,i => {
+      const m=messages[i], code=codeFor(m);
+      return {
+        name:playerTag(m), caption:rooms ? m.name+'的棋房' : m.name,
+        detail:code ? '约桌邀请　'+code : m.text, head:rooms ? 'item-walnut' : playerHead(m),
+        sticker:stickerFor(m.sticker)?.id, badge:rooms ? '详情' : '查看',
+        fn:() => { this.selectedMessage={...m,roomCode:code}; c.go('message'); },
+      };
     });
-    if (restore) this.row('恢复好友桌',footer,() => c.resumeRoom());
+    if (restore) this.row('恢复好友桌',footer+9,() => c.resumeRoom());
   }
   private drawRankings() {
     const c = this.c, v = c.v;
