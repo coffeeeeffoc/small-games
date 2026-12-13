@@ -5,6 +5,11 @@ import { isPublicCompetitionPath } from './competition-gateway.mjs';
 test('game gateway exposes registered public route shapes without exposing internal services', () => {
   const base = '/api/competition/v1/';
   for (const route of [
+    'carrom/club',
+    'carrom/club/presence',
+    'carrom/club/wallet',
+    'carrom/club/messages',
+    'carrom/rooms/ABCDEF123456/ready',
     'sessions/guest',
     'sessions/platform',
     'sessions/refresh',
@@ -36,6 +41,8 @@ test('game gateway exposes registered public route shapes without exposing inter
   ])
     assert(isPublicCompetitionPath(base + route), route);
   for (const route of [
+    'carrom/club/internal',
+    'carrom/rooms/ABCDEF123456/admin',
     'internal/verify',
     'games/wulong-city/presence',
     'games/night-overwatch/presence/players',

@@ -3,9 +3,13 @@ import { connect } from 'node:net';
 import { readFile, stat, realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { competitionIngressPattern } from './competition-ingress.mjs';
+import { localClientEnv } from '../games/local/carrom-club/network-config.mjs';
 import { competitionService, serviceGames } from './competition-service-config.mjs';
 import { h5ServiceConfig, serviceHtml, prepareH5Service } from './competition-h5-service.mjs';
+const competitionPaths = new RegExp(competitionIngressPattern);
 export function isPublicCompetitionPath(pathname) {
+  if (pathname.startsWith('/api/competition/v1/carrom/')) return competitionPaths.test(pathname);
   if (/^\/api\/competition\/v1\/games\/night-overwatch\/(?:presence|social)$/.test(pathname))
     return true;
   if (/^\/api\/competition\/v1\/games\/night-overwatch\/chat(?:\/report)?$/.test(pathname))
@@ -36,6 +40,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const root = fileURLToPath(new URL('../apps/shell-web/dist/', import.meta.url));
   const rootReal = await realpath(root);
   competitionService({ local: true });
+  // Other games may point at this gateway's Runtime. Carrom uses its own test service.
+  const carromEnv = localClientEnv({
+    CARROM_API_URL: process.env.CARROM_API_URL,
+    CARROM_OFFLINE: process.env.CARROM_OFFLINE,
+  });
+  const carromConfig = competitionService({ env: carromEnv, local: true });
+  const carromClient = JSON.stringify({
+    game: 'carrom-club',
+    platform: 'h5',
+    enabled: carromConfig.competitionEnabled,
+    apiUrl: carromConfig.apiUrl,
+  }).replaceAll('<', '\\u003c');
   for (const game of serviceGames) {
     const directory = path.join(root, 'games', game);
     if (await stat(path.join(directory, 'index.html')).catch(() => false))
@@ -135,10 +151,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
               h5ServiceConfig(JSON.parse(match[1]).game, { local: true }),
             ),
           );
-        const config = `<script>globalThis.__COMPETITION_CONFIG__={apiUrl:location.origin+'/api/competition/v1'};globalThis.__kartServerUrl=(location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/kart';</script>`;
-        const injected = match
-          ? config.replace(/globalThis\.__COMPETITION_CONFIG__=.*?;/, '')
-          : config;
+        const carrom = decoded.split('/').includes('carrom-club');
+        const settings = carrom ? carromClient : "{apiUrl:location.origin+'/api/competition/v1'}";
+        const competition = match ? '' : 'globalThis.__COMPETITION_CONFIG__=' + settings + ';';
+        const injected =
+          '<script>' +
+          competition +
+          "globalThis.__kartServerUrl=(location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/kart';</script>";
         content = Buffer.from(content.toString().replace('<head>', '<head>' + injected));
       }
       res.setHeader('content-type', mime[path.extname(resolved)] || 'application/octet-stream');

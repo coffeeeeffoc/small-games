@@ -1,7 +1,11 @@
 import { writeLegacyGameRedirects } from './legacy-game-redirects.mjs';
 import { spawnSync } from 'node:child_process';
-import { access, cp, readFile, rm } from 'node:fs/promises';
+import { access, cp, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import {
+  localClientEnv,
+  carromH5Client,
+} from '../../../games/local/carrom-club/network-config.mjs';
 import { buildCompetition } from '../../../scripts/competition-build.mjs';
 
 const workspace = new URL('../../../', import.meta.url);
@@ -40,7 +44,14 @@ await rm(destination, { recursive: true, force: true });
 for (const game of catalog) {
   const source = new URL(`${game.source}/${game.output}/`, workspace);
   await access(new URL('index.html', source));
-  await cp(source, new URL(`${game.id}/`, destination), { recursive: true });
+  const gameDir = new URL(`${game.id}/`, destination);
+  await cp(source, gameDir, { recursive: true });
+  if (game.id === 'carrom-club' && process.argv.includes('--local')) {
+    await writeFile(
+      new URL('competition-client.js', gameDir),
+      await carromH5Client(localClientEnv()),
+    );
+  }
 }
 
 await writeLegacyGameRedirects(
