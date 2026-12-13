@@ -45,6 +45,8 @@ async function player(disconnected = false) {
     return {
       me: t.lobbyData?.me, room: t.community.rooms.room?.code, seats: t.community.rooms.room?.players?.length,
       sticker: t.networkWallet?.expires?.['tea-stickers'], balance: t.networkWallet?.balance,
+      recentDraws: t.networkWallet?.recentDraws,
+      paidSpins: t.networkWallet?.paidSpins, prizeCoins: t.networkWallet?.lastPrize?.coins,
       shop: t.shopSelection, service: t.serviceStatus, coinsKnown: t.coinsKnown, tab: t.page, status: t.notice, privateMessages: t.lobbyData?.inbox,
       roomMode:t.community.rooms.room?.settings.mode, panel: t.overlay.route?.kind ?? null, unread: t.overlay.unreadCount,
       onlineCount: t.lobbyData?.onlineCount, socialStatus: t.overlay.status,
@@ -80,14 +82,28 @@ async function player(disconnected = false) {
 }
 async function rename(p, name) {
   await p.tap('我的会所');
+  await wait(async () => !!(await p.read()).me?.name).toBe(true);
+  const previous = (await p.read()).me.name;
   await p.tap('修改昵称');
   await p.screens('edit');
-  await p.page.evaluate(async text => {
+  const value = () => p.page.evaluate(async () => {
     const cc = await System.import('cc');
-    cc.director.getScene().getComponentInChildren('CarromTable').editor.string = text;
-  }, name);
+    return cc.director.getScene().getComponentInChildren('CarromTable').editor.string;
+  });
+  assert.equal(await value(), previous);
+  assert.ok(!(await p.labels()).includes('label'));
+  const canvas = p.page.locator('#GameCanvas');
+  await canvas.tap({ position: await p.ui.point(195,217) });
+  const field = p.page.locator('textarea:visible, input:visible').last();
+  await expect(field).toHaveValue(previous);
+  await field.fill(name);
+  await field.evaluate(el => el.blur());
   await p.tap('确认');
   await expect.poll(async () => (await p.read()).me?.name, { timeout: 25000 }).toBe(name);
+  await p.tap('修改昵称');
+  await p.screens('edit');
+  assert.equal(await value(), name);
+  await p.back('club');
   return (await p.read()).me;
 }
 
@@ -98,9 +114,11 @@ async function checkRoomAccess(a,b) {
   async function fill(p, button, value, screen) {
     await p.tap(button);
     await p.screens('edit');
+    assert.ok(!(await p.labels()).includes('label'));
     const canvas = p.page.locator('#GameCanvas');
     await canvas.tap({ position: await p.ui.point(195,217) });
     const field = p.page.locator('textarea:visible, input:visible').last();
+    await expect(field).toHaveValue('');
     if (button.includes('密码')) await expect(field).toHaveAttribute('type','password');
     await field.fill(value);
     await field.evaluate(el => el.blur());
@@ -192,6 +210,27 @@ try {
   await a.tap('每日签到');
   await wait(async () => (await a.read()).balance).toBe(30);
   await a.back('home');
+  await b.tap('任务');
+  await b.tap('每日签到');
+  await wait(async () => (await b.read()).balance).toBe(30);
+  await b.back('home');
+  await b.tap('转盘');
+  await b.tap('中心抽奖');
+  await b.tap('收下奖励');
+  await wait(async () => (await b.names()).includes('金币转盘')).toBe(true);
+  const afterFree = (await b.read()).balance;
+  await b.tap('金币转盘');
+  await b.tap('收下奖励');
+  await wait(async () => (await b.read()).paidSpins).toBe(1);
+  const paid = await b.read();
+  assert.equal(paid.balance, afterFree - 30 + paid.prizeCoins);
+  assert.deepEqual(paid.recentDraws.map(r => r.paid), [true, false]);
+  await b.tap('中奖记录');
+  const history = await b.labels();
+  assert.ok(history.includes('最近 8 次抽奖 · 奖励已自动到账'));
+  for (const r of paid.recentDraws) assert.ok(history.includes(r.day.slice(5).replace('-', '/')));
+  await b.tap('返回转盘');
+  await b.back('home');
   await Promise.all([a.tap('商城'), b.tap('商城')]);
   await a.tap('特效'); await a.tap('金箔星芒');
   await wait(async () => (await a.read()).shop).toBe('bloom');

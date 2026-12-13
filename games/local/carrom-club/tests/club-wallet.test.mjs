@@ -12,7 +12,9 @@ test('daily gifts and cosmetics never change competitive parameters', () => {
   transact(w, 'buy', 'jade');
   assert.deepEqual(w.owned, []);
   assert.equal(w.balance, 30);
-  for (let i = 0; i < GOODS.length; i++) {
+  const pool=wheelPrizes(w, Date.now())[7].pool;
+  assert.equal(pool.length, GOODS.filter(g => g.slot !== '转场').length);
+  for (let i = 0; i < pool.length; i++) {
     const date = '2026-12-' + (10 + i);
     transact(w, 'draw', '', date, () => .95);
     transact(w, 'draw', '', date, () => 0);
@@ -26,6 +28,41 @@ test('daily gifts and cosmetics never change competitive parameters', () => {
   assert.equal(w.equipped['棋子'], undefined);
   transact(w, 'draw', '', '2027-01-01', () => .95);
   assert.equal(w.balance, cash + 60);
+});
+test('color and full theme are independent permanent items and can be restored separately', () => {
+  const w = { ...newWallet(), balance: 300 };
+  for (const id of ['sea-glass', 'starlight', 'sakura']) {
+    transact(w, 'purchase', id);
+    assert.ok(ownsGood(w, id));
+    assert.ok(!Object.values(equippedGoods(w)).includes(id));
+    transact(w, 'equip', id);
+  }
+  assert.deepEqual(equippedGoods(w), { 主题色: 'sakura', 主题风格: 'starlight' });
+  transact(w, 'purchase', 'sakura');
+  transact(w, 'equip', 'bamboo');
+  assert.equal(w.balance, 125);
+  assert.equal(w.equipped['主题风格'], 'starlight');
+  transact(w, 'unequip', 'sakura');
+  assert.deepEqual(equippedGoods(w), { 主题风格: 'starlight' });
+  transact(w, 'unequip', 'starlight');
+  assert.deepEqual(equippedGoods(w), {});
+});
+test('paid transitions require ownership, switch independently and cannot be won', () => {
+  const w = { ...newWallet(), balance: 180 };
+  transact(w, 'equip', 'instant');
+  assert.deepEqual(equippedGoods(w), {});
+  const pool = wheelPrizes(w, Date.now())[7].pool;
+  for (const item of GOODS.filter(g => g.slot === '转场')) {
+    assert.ok(!pool.includes(item));
+    transact(w, 'purchase', item.id);
+    transact(w, 'equip', item.id);
+    assert.equal(equippedGoods(w)['转场'], item.id);
+  }
+  assert.equal(w.balance, 0);
+  transact(w, 'equip', 'instant');
+  assert.equal(equippedGoods(w)['转场'], 'instant');
+  transact(w, 'unequip', 'instant');
+  assert.deepEqual(equippedGoods(w), {});
 });
 test('a completed table awards once even after many results or duplicate ad receipts', () => {
   const w = newWallet();
@@ -69,7 +106,7 @@ test('preview purchase, equip and take-off are independent and safe to repeat', 
   assert.equal(wallet.balance, 15);
 });
 
-test('displayed odds, daily free draw, confirmed coin cost and limit agree', () => {
+test('displayed odds, daily free draw, coin cost and limit agree', () => {
   const day='2026-12-13';
   const prizes=wheelPrizes(newWallet(),0);
   assert.equal(prizes.length,8);
@@ -89,6 +126,23 @@ test('displayed odds, daily free draw, confirmed coin cost and limit agree', () 
   roll('draw','2026-12-14');assert.equal(w.paidSpins,0);
   w.balance=SPIN_COST-1;roll('drawPaid','2026-12-14');
   assert.equal(w.balance,SPIN_COST-1);assert.equal(w.paidSpins,0);
+  assert.deepEqual(w.recentDraws.map(r => r.paid), [false, true, true, true, false]);
+});
+
+test('old wallets retain the latest eight awards, including the last unowned item and its replacement', () => {
+  const w = { ...newWallet(), balance: 300, owned: GOODS.slice(1).map(g => g.id), expires: { 'tea-stickers': 1 } };
+  delete w.recentDraws;
+  const roll = (day, action = 'draw') => transact(w, action, '', day, () => .99, 0);
+  roll('2026-12-01');
+  roll('2026-12-01', 'drawPaid');
+  assert.deepEqual(w.recentDraws, [
+    { day: '2026-12-01', paid: true, coins: 60, id: '' },
+    { day: '2026-12-01', paid: false, coins: 0, id: GOODS[0].id },
+  ]);
+  for (let d = 2; d <= 9; d++) roll('2026-12-0' + d);
+  assert.equal(w.recentDraws.length, 8);
+  assert.equal(w.recentDraws[0].day, '2026-12-09');
+  assert.equal(w.recentDraws.at(-1).day, '2026-12-02');
 });
 
 test('a lost spin receipt retries on the same day, but expires at Shanghai midnight', async () => {

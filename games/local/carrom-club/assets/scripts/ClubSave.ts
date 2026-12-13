@@ -1,5 +1,5 @@
 import { readControls } from '../../src/aim.mjs';
-import { GOODS, newWallet, transact } from '../../src/club-wallet.mjs';
+import { GOODS, newWallet, SPIN_HISTORY_LIMIT, transact } from '../../src/club-wallet.mjs';
 import { readSave, validMatch } from '../../src/storage.mjs';
 const KEY = 'club-house-v2';
 const host = globalThis as any;
@@ -36,6 +36,10 @@ function restore(value: any, fallback: any) {
   wallet.balance = number(w.balance);
   wallet.games = number(w.games);
   wallet.paidSpins = number(w.paidSpins);
+  if (Array.isArray(w.recentDraws))
+    wallet.recentDraws = w.recentDraws.slice(0, SPIN_HISTORY_LIMIT).filter((r: any) =>
+      typeof r?.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.day) && typeof r.paid === 'boolean' &&
+      (r.id === '' ? number(r.coins) > 0 : r.coins === 0 && GOODS.some(item => item.id === r.id)));
   for (const key of ['lastSign', 'lastDraw'])
     wallet[key] = typeof w[key] === 'string' && /^\d{4}-\d\d-\d\d$/.test(w[key]) ? w[key] : '';
   wallet.owned = GOODS.filter((item) => Array.isArray(w.owned) && w.owned.includes(item.id)).map(

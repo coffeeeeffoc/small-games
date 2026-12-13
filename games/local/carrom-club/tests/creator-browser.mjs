@@ -389,15 +389,64 @@ try {
     await ui.tap('转盘');
     await ui.tap('奖品概率');
     await ui.tap('返回转盘');
+    const waitForReward = async () => {
+      await expect.poll(async () =>
+        (await ui.state()).targets.some(t => t.name === '收下奖励'), { timeout: 20000 }).toBe(true);
+      const landing = await page.evaluate(async () => {
+        const cc = await System.import('cc');
+        const table = cc.director.getScene().getComponentInChildren('CarromTable');
+        const rotor = table.v.layer.getChildByName('幸运转盘').getChildByName('奖盘');
+        return { angle: rotor.angle, index: table.clubWallet.lastPrize.index };
+      });
+      assert.equal(Math.round((landing.angle + 360) % 360), landing.index * 45);
+      assert.ok(!(await ui.state()).targets.some(t => ['中心抽奖', '金币转盘', '今日抽奖'].includes(t.name)));
+    };
     await ui.tap('今日抽奖');
+    await waitForReward();
     await expect.poll(async () => (await ui.state()).status).toContain('获得');
+    const afterFree=(await ui.state()).wallet;
+    assert.ok(afterFree>=30);
+    await ui.tap('收下奖励');
+    if (offlineEconomy) {
+      await ui.tap('金币转盘');
+      await waitForReward();
+      const spin = () => page.evaluate(async () => {
+        const cc = await System.import('cc');
+        const wallet = cc.director.getScene().getComponentInChildren('CarromTable').clubWallet;
+        return { paid: wallet.paidSpins, coins: wallet.lastPrize?.coins };
+      });
+      await expect.poll(async () => (await spin()).paid).toBe(1);
+      assert.equal((await ui.state()).wallet, afterFree - 30 + (await spin()).coins);
+      await ui.tap('收下奖励');
+    }
+    await ui.tap('中奖记录');
+    await ui.tap('返回转盘');
     const afterSpin=(await ui.state()).wallet;
-    assert.ok(afterSpin>=30);
-    await ui.tap('金币转盘'); await ui.tap('取消');
-    assert.equal((await ui.state()).wallet,afterSpin);
     await ui.tap('‹');
     await ui.tap('商城');
     assert.equal((await ui.state()).screen, 'shop');
+    if (offlineEconomy) {
+      await ui.tap('转场');
+      for (const title of ['无转场', '柔和淡出', '横向滑页', '轻盈缩放']) {
+        await ui.tap(title);
+        await ui.tap('预览转场');
+        assert.deepEqual((await ui.state()).targets.map(t => t.name), ['返回详情']);
+        await ui.tap('返回详情');
+        await ui.tap('‹');
+        assert.equal((await ui.state()).wallet, afterSpin);
+      }
+      await ui.tap('主题');
+      for (const title of ['海盐青', '星辉剧场', '青竹棋馆']) {
+        await ui.tap(title);
+        await ui.tap('全屏查看');
+        assert.deepEqual((await ui.state()).targets.map(t => t.name), ['返回详情']);
+        await ui.tap('返回详情');
+        await ui.tap('查看当前');
+        await ui.tap('查看试穿');
+        await ui.tap('‹');
+        assert.equal((await ui.state()).wallet, afterSpin);
+      }
+    }
     await ui.tap('‹');
     const home = await ui.state();
     assert.equal(home.screen, 'home');

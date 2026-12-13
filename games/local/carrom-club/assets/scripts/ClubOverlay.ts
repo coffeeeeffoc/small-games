@@ -143,7 +143,7 @@ export class ClubOverlay {
     const v = this.c.v;
     // This portal is a sibling of the page. Repainting the board or a room poll cannot
     // destroy an active EditBox, change its geometry or dismiss the software keyboard.
-    const key = [this.c.screen, v.width, v.h, this.c.serviceStatus].join('/');
+    const key = [this.c.screen, v.width, v.h, v.theme.id, v.theme.style, this.c.serviceStatus].join('/');
     if (!this.root || key !== this.renderKey) { this.renderKey = key; this.draw(); }
     this.pose();
     this.c.enablePageEditor(!this.modal);
@@ -217,15 +217,18 @@ export class ClubOverlay {
     if (!this.modal) {
       if (home) {
         if (this.unreadCount) {
-          const sy = v.shortcutY(1,this.c.dev.enabled);
-          this.box(46,sy,21,18,'#b23920',9);
-          this.text(num(this.unreadCount),46,sy,21,18,12,'#fff5dd');
+          const message=v.targets.find(t=>t.name==='消息');
+          if (message) {
+            const x=message.x+message.w-18;
+            this.box(x,message.y,21,18,'#b23920',9);
+            this.text(num(this.unreadCount),x,message.y,21,18,12,'#fff5dd');
+          }
         }
       }
       if (home && this.c.serviceStatus) {
         const status = this.c.serviceStatus;
-        const retryY=this.data?.announcements?.length ? v.h*.565 : v.h*.092;
-        this.box(96,retryY+4,198,35,'#643319ed',16);
+        const retryY=!v.theme.style && this.data?.announcements?.length ? v.h*.565 : v.h*.092;
+        this.box(96,retryY+4,198,35,v.theme.dark+'ed',16);
         this.text(status,100,retryY+3,138,35,15,cream);
         this.action('重试棋社服务','refresh',244,retryY,44, this.c.community.enabled ? () => this.c.retryService() : null);
       }
@@ -241,7 +244,7 @@ export class ClubOverlay {
     const header = ['lobby','rooms','contacts'].includes(this.c.screen);
     const w = wide ? 242 : header ? 312 : 348;
     const x = wide || header ? 64 : (v.width-w)/2;
-    const y = wide || header ? 1 : playing ? v.h-70 : this.c.screen === 'home' ? v.h*.55 : 64;
+    const y = wide || header ? 1 : playing ? v.h-70 : this.c.screen === 'home' ? v.h*(v.theme.style ? .39 : .55) : 64;
     const left = wide ? 12 : 57, replyWidth = playing ? 68 : 44;
     const width = w-left-replyWidth-58;
     this.c.v.sheet(x,y,w,wide ? 54 : 62,this.root!);
@@ -283,8 +286,8 @@ export class ClubOverlay {
     const w=Math.min(roster ? 370 : 360,v.width-20),x=(v.width-w)/2,y=(v.h-h)/2;
     this.box(-10,-10,v.width+20,v.h+20,'#231004be',0);
     this.box(x,y+4,w,h,'#4f260e',17);
-    this.box(x,y,w,h,'#f0bd75',16);
-    this.box(x+2,y+2,w-4,h-4,'#773c18',15);
+    this.box(x,y,w,h,v.theme.trim,16);
+    this.box(x+2,y+2,w-4,h-4,v.theme.dark,15);
     v.art('timber',x+7,y+6,w-14,h-13,this.root!);
     v.sheet(x+7,y+59,w-14,h-67,this.root!);
     const left=x+17,width=w-34,bottom=y+h-57;

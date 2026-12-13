@@ -1,10 +1,10 @@
 import {
   Node,
+  Mask,
   UITransform,
   UIOpacity,
   Graphics,
   Label,
-  Color,
   Sprite,
   SpriteFrame,
   Rect,
@@ -14,49 +14,20 @@ import {
   tween,
   HorizontalTextAlignment,
   VerticalTextAlignment,
-  Layers,
   Camera,
 } from 'cc';
+import { GOODS } from '../../src/club-wallet.mjs';
 import { pocketsFor, POCKET_RADIUS } from '../../src/core.mjs';
 import { aimFrame } from '../../src/aim.mjs';
 import { worldToSeat } from '../../src/friends-core.mjs';
 
+import { color, node, rect, circle, ring, line } from './ClubPaint';
+import { clubTheme, decoration, themeBadge, themedIcon, transitionBadge } from './ClubTheme';
+export { node, rect, circle, ring, line } from './ClubPaint';
+
 export const ink = '#502811',
   muted = '#685039',
   gold = '#ae5714';
-const color = (hex: string) => new Color().fromHEX(hex);
-export function node(parent: Node, name: string, x = 0, y = 0, w = 1, h = 1) {
-  const n = new Node(name);
-  n.layer = Layers.Enum.UI_2D;
-  parent.addChild(n);
-  n.addComponent(UITransform).setContentSize(w, h);
-  n.setPosition(x, -y);
-  return n;
-}
-export function rect(g: Graphics, x: number, y: number, w: number, h: number, fill: string, r = 0) {
-  g.fillColor = color(fill);
-  if (r) g.roundRect(x, -y - h, w, h, r);
-  else g.rect(x, -y - h, w, h);
-  g.fill();
-}
-export function circle(g: Graphics, x: number, y: number, r: number, fill: string) {
-  g.fillColor = color(fill);
-  g.circle(x, -y, r);
-  g.fill();
-}
-export function ring(g: Graphics, x: number, y: number, r: number, t: number, c: string) {
-  g.lineWidth = t;
-  g.strokeColor = color(c);
-  g.circle(x, -y, r);
-  g.stroke();
-}
-export function line(g: Graphics, x: number, y: number, ex: number, ey: number, t: number, c: string) {
-  g.lineWidth = t;
-  g.strokeColor = color(c);
-  g.moveTo(x, -y);
-  g.lineTo(ex, -ey);
-  g.stroke();
-}
 // The simulation uses 70..930 for the playing surface, independent of the wood surround.
 // Dimensions in cm follow the Indian Carrom Federation equipment diagram, sections A.1–A.7.
 function markBoard(parent: Node, miniature = false) {
@@ -326,8 +297,14 @@ export class TableView {
   >();
   cancelZone = { x: 0, y: 0, w: 0, h: 0 };
   knobPosition = 500;
-  constructor(private host: Node) {
+  theme = clubTheme({});
+  constructor(private host: Node, shared?:TableView) {
     this.layer = node(host, 'Club');
+    if (shared) {
+      this.frames=shared.frames;
+      this.waiting=shared.waiting;
+      return;
+    }
     for (const key of ['board', 'crown-court', 'timber', 'modes', 'club-ui', 'club-icons', 'club-materials', 'join-art', 'showcase', 'victory-ribbon', 'prize-room', 'launch', 'emotes', 'products']) {
       resources.load(key + '/texture', Texture2D, (error, texture) => {
         if (error || !this.layer.isValid) return;
@@ -392,8 +369,11 @@ export class TableView {
     return { x: p.x, y: -p.y };
   }
   private equipped: Record<string, string> = {};
+  private resumable = false;
   clear(screen: string, equipped: Record<string, string> = {}, resumable=false) {
     this.equipped = equipped;
+    this.resumable = resumable;
+    this.theme = clubTheme(equipped);
     for (const child of [...this.layer.children]) {
       child.removeFromParent();
       child.destroy();
@@ -413,20 +393,42 @@ export class TableView {
     this.chargeHud = null;
     this.heldButton = null;
     const g = node(this.layer, '球房背景').addComponent(Graphics);
-    rect(g, -1600, -1200, 3900, 3300, '#40200e');
-    if (screen !== 'home') this.art(screen === 'joinRoom' ? 'join-art' : screen === 'wheel' || screen === 'result' ? 'prize-room' : 'timber', 0, 0, this.width, this.h);
+    rect(g, -1600, -1200, 3900, 3300, this.theme.base);
+    if (screen !== 'home') {
+      const key=screen==='joinRoom' ? 'join-art' : screen==='result' ? 'prize-room' : 'timber';
+      this.art(key,0,0,this.width,this.h);
+      if (this.theme.style) decoration(this.layer,this.theme,this.width,this.h,false);
+    }
+    if (screen === 'wheel') return;
     if (screen === 'home') {
       this.court(this.layer,this.h,equipped['首页'],resumable);
     } else {
       if (screen !== 'result') {
         const trim = node(this.layer, '木框标题栏').addComponent(Graphics);
         const bottom = this.wide ? 53 : 63;
-        rect(trim, 0, 0, this.width, bottom, '#5c270e48');
+        rect(trim, 0, 0, this.width, bottom, this.theme.custom ? this.theme.dark+'db' : '#5c270e48');
         line(trim, 0, bottom, this.width, bottom, 1, '#eeaf685c');
       }
     }
   }
   plate(key: string, x: number, y: number, w: number, h: number, parent = this.layer) {
+    const t=this.theme;
+    if (t.custom && key!=='blue' && key!=='red') {
+      const g=node(parent,'主题面板'+key).addComponent(Graphics);
+      const light=key==='cream'||key==='gold', r=Math.min(t.style==='bamboo'?5:16,w/2,h/2);
+      if (h<10 || w<10) { rect(g,x,y,w,h,t.trim); return g; }
+      rect(g,x,y+2,w,h,t.base,r);
+      rect(g,x,y,w,h,light?t.accent:t.trim,r);
+      rect(g,x+1.5,y+1.5,w-3,h-3,key==='cream'?t.light:key==='gold'?t.accent:key==='mahogany'?t.dark:t.panel,Math.max(1,r-1));
+      line(g,x+r,y+3,x+w-r,y+3,1.5,light?'#ffffffad':t.trim+'66');
+      if (t.style && w>=90 && h>=32) {
+        for(const edge of [x+7,x+w-7]) {
+          if(t.style==='starlight') circle(g,edge,y+h/2,2,light?t.panel+'70':t.trim);
+          else line(g,edge,y+7,edge,y+h-7,1,light?t.panel+'48':t.trim+'7a');
+        }
+      }
+      return g;
+    }
     const sprite = this.art('plate-' + key,x,y,w,h,parent);
     sprite.type = Sprite.Type.SLICED;
     return sprite;
@@ -439,9 +441,14 @@ export class TableView {
     const start = Math.max(this.h * .16, developer ? 168 : 0);
     return start + index * Math.min(76, (this.h * .55 - start - 55) / 3);
   }
-  shortcut(name: string, icon: string, x: number, y: number, fn: () => void, online?: number) {
+  shortcut(name: string, icon: string, right:boolean, i:number, developer:boolean, fn: () => void, online?: number) {
+    const bamboo=this.theme.style==='bamboo',stars=this.theme.style==='starlight';
+    const w=bamboo?46:56;
+    const x=bamboo ? 11+(i+(right?4:0))*46 : stars ? 40+i*85 : right ? 326 : 8;
+    const y=bamboo || stars && right ? this.h*.738-113 : stars ? this.h*.15 : this.shortcutY(i,developer);
     const group = node(this.layer, name);
-    if (icon === 'play-modes') {
+    if(this.theme.style) themedIcon(group,this.theme,icon,x+w/2,y+26,bamboo?39:46);
+    else if (icon === 'play-modes') {
       const tiles = node(group,'玩法合集').addComponent(Graphics);
       ['gold-crown','target','flags','disks'].forEach((key,i) => {
         const cx=x+17.5+(i%2)*21, cy=y+17+Math.floor(i/2)*21;
@@ -453,11 +460,11 @@ export class TableView {
     } else this.emblem(icon, x + 28, y + 27, 42, group);
     if (online !== undefined) {
       const g = node(group,'在线人数').addComponent(Graphics);
-      rect(g,x+13,y+38,32,17,'#f9d57d',8);
-      rect(g,x+14,y+39,30,15,'#17684f',7);
-      this.text(online > 99 ? '99+' : String(online),x+14,y+37,30,18,13,'#fff7d9',false,group);
+      rect(g,x+w/2-15,y+38,32,17,'#f9d57d',8);
+      rect(g,x+w/2-14,y+39,30,15,'#17684f',7);
+      this.text(online > 99 ? '99+' : String(online),x+w/2-14,y+37,30,18,13,'#fff7d9',false,group);
     }
-    this.targets.push({name, x, y, w: 56, h: 55, fn, group});
+    this.targets.push({name, x, y, w, h: 55, fn, group});
   }
   bulletin(name:string, title:string, y:number, fn:() => void) {
     const group = node(this.layer, name);
@@ -471,6 +478,11 @@ export class TableView {
   modeBanner(index:number,name:string,detail:string,y:number,h:number,fn:() => void) {
     const group=node(this.layer,name);
     this.art('mode-'+index,12,y,366,h,group);
+    if(this.theme.custom) {
+      const strip=node(group,'主题横幅').addComponent(Graphics);
+      rect(strip,15,y+3,360,h-6,this.theme.dark+'90',8);
+      line(strip,25,y+5,365,y+5,1,this.theme.trim);
+    }
     const title=this.text(name,37,y+4,220,h*.54,26,'#fff4d0',true,group);
     title.enableOutline=true; title.outlineWidth=1.7; title.outlineColor=color('#5d351b');
     const sub=this.text(detail,39,y+h*.51,217,h*.39,15,'#fff8e2',true,group);
@@ -484,6 +496,13 @@ export class TableView {
     const single = !detail;
     const iconKey = ({house:'gold-lobby',trophy:'gold-crown',target:'flags'} as Record<string,string>)[icon] || icon;
     const size = Math.min(single ? h*.52 : h*.57, w*.55);
+    if (single && this.theme.style) {
+      const across=this.theme.style==='bamboo';
+      themedIcon(group,this.theme,icon,across?x+25:x+w/2,y+h*(across ? .5:.32),across?36:42);
+      this.text(name,x+(across?43:3),y+(across?0:h*.56),w-(across?48:6),h*(across?1:.42),across?17:19,this.theme.light,false,group);
+      this.targets.push({name,x,y,w,h,fn,group});
+      return;
+    }
     this.emblem(iconKey, single ? x+w/2 : x+w-size*.6, y+h*(single ? .30 : .34), size, group);
     const label = this.text(name,x+8,y+(single ? h*.51 : 2),w-(single ? 16 : size+10),h*.45,
       single ? 21 : 19,'#fff6dd',!single,group);
@@ -500,6 +519,11 @@ export class TableView {
   art(key: string, x: number, y: number, w: number, h: number, parent = this.layer) {
     const sp = node(parent, key, x + w / 2, y + h / 2, w, h).addComponent(Sprite);
     this.applyArt(sp, key);
+    if (this.theme.custom && ['timber','join-art','prize-room','walnut'].includes(key)) {
+      sp.grayscale=true;
+      sp.color=color(this.theme.glow);
+      rect(node(parent,'主题底色').addComponent(Graphics),x,y,w,h,this.theme.panel+'95');
+    }
     return sp;
   }
   emblem(key: string, x: number, y: number, size: number, parent = this.layer) {
@@ -515,11 +539,11 @@ export class TableView {
   }
   homeBar(balance: number | string, cleared: number, stars: number, settings: () => void, player = '棋社棋手') {
     const g = node(this.layer, '棋友状态').addComponent(Graphics);
-    rect(g, 15, 8, 125, 38, '#53280ee5', 19);
-    rect(g, 147, 12, 81, 32, '#80512d', 16);
-    rect(g, 149, 14, 77, 28, '#55290f', 14);
-    rect(g, 234, 12, 96, 32, '#583315', 16);
-    rect(g, 236, 14, 92, 28, '#55290f', 14);
+    rect(g, 15, 8, 125, 38, this.theme.dark+'e5', 19);
+    rect(g, 147, 12, 81, 32, this.theme.bright, 16);
+    rect(g, 149, 14, 77, 28, this.theme.dark, 14);
+    rect(g, 234, 12, 96, 32, this.theme.bright, 16);
+    rect(g, 236, 14, 92, 28, this.theme.dark, 14);
     this.portrait(32,29,23);
     this.text(player, 60, 6, 83, 23, 16, '#fff2c8', true);
     this.text('已通关 ' + cleared + ' / 120', 62, 27, 116, 15, 12, '#ffe3a0', true);
@@ -534,7 +558,8 @@ export class TableView {
   }
   homeAction(name:string, x:number, y:number, w:number, h:number, fn:() => void) {
     const group=node(this.layer,name);
-    this.art('launch',x,y,w,h,group);
+    if (this.theme.custom) this.primaryPlate(group,x,y,w,h);
+    else this.art('launch',x,y,w,h,group);
     this.text('▶',x+w*.13,y,w*.13,h,27,'#6b310a',false,group);
     this.text(name,x+w*.28,y-2,w*.57,h,29,'#562707',false,group);
     this.targets.push({name,x,y,w,h,fn,group});
@@ -544,20 +569,34 @@ export class TableView {
 
   // Put the previous view on the adjoining wall of the same room. Both planes
   // meet at the edge of the viewport. Only the camera moves during the turn.
-  prepareTransition(reduced: boolean, returning: boolean, table: boolean) {
+  prepareTransition(reduced: boolean, returning: boolean, table: boolean, effect=this.equipped['转场']) {
     this.finishTransition();
+    if (effect==='instant') return;
     const camera = this.host.getComponentInChildren(Camera);
     if (!this.layer.children.length) return;
     const old = this.layer;
     this.layer = node(this.host, 'Club');
     old.getChildByName('球房背景')!.active = false;
-    if (reduced || !camera) {
-      // Keep the destination opaque throughout. No camera movement or dark frame.
+    if (reduced || !camera || effect) {
+      // Move only the outgoing page. The new layer keeps its safe-area transform and hit boxes.
       old.setSiblingIndex(this.layer.getSiblingIndex());
       const fade = old.addComponent(UIOpacity);
+      const origin=old.position.clone(), scale=old.scale.clone();
+      const direction=returning ? 1 : -1;
+      const gentle=reduced || !camera;
+      const slide=!gentle && effect==='slide', zoom=!gentle && effect==='zoom';
+      const sweep=direction*this.width*this.scale;
       this.flight = {
-        elapsed: 0, duration: .32,
-        apply: p => { fade.opacity = Math.round(255 * (1 - p)); },
+        elapsed: 0, duration: gentle ? .32 : slide ? .48 : .54,
+        apply: p => {
+          fade.opacity = Math.round(255 * (1 - (slide ? p*p : p)));
+          if (slide) old.setPosition(origin.x+sweep*p,origin.y,origin.z);
+          if (zoom) {
+            const amount=direction*.18*p;
+            old.setScale(scale.x*(1+amount),scale.y*(1+amount),scale.z);
+            old.setPosition(origin.x-this.width*scale.x*amount/2,origin.y+this.h*scale.y*amount/2,origin.z);
+          }
+        },
         finish: () => { old.removeFromParent(); old.destroy(); },
       };
       return;
@@ -722,7 +761,7 @@ export class TableView {
       const panel = node(this.layer, '对局席位', x, y);
       const g = panel.addComponent(Graphics);
       const split = Math.floor(w * 0.54);
-      rect(g, 0, 0, w, h, '#733814', 12);
+      rect(g, 0, 0, w, h, this.theme.panel, 12);
       rect(g, split, 3, w - split - 3, h - 6, '#ffe1a0', 9);
       const cy = h / 2;
       this.turnHud = {
@@ -736,7 +775,7 @@ export class TableView {
 
     const charge = node(this.layer, '击球力度', x, y);
     const g = charge.addComponent(Graphics);
-    rect(g, 0, 0, w, h, '#733814', 12);
+    rect(g, 0, 0, w, h, this.theme.panel, 12);
     this.text('力度', 8, 0, 47, h, 16, '#ffefce', false, charge);
     const width = w - 130;
     const percent = this.text('', w - 68, 0, 62, h, 19, '#fff4d5', false, charge);
@@ -981,7 +1020,7 @@ export class TableView {
     const w=(cw-8)/2;
     const play=next?'挑战下一关':replay;
     const group=node(this.layer,play);
-    this.plate('green',bx,y,w,51,group);
+    this.plate(this.theme.custom?'gold':'green',bx,y,w,51,group);
     this.text(play,bx+4,y,w-8,49,20,'#493310',false,group);
     this.targets.push({name:play,x:bx,y,w,h:51,fn:next??again,group});
     this.button('回到会所',bx+w+8,y,w,51,exit,false,'','','返回大厅');
@@ -992,9 +1031,9 @@ export class TableView {
       g = group.addComponent(Graphics);
     if (id === 'settings') this.emblem('gear', x + 23, y + 22, 45, group);
     else if (id === 'back') {
-      circle(g,x+23,y+23,17,'#6b310e');
-      circle(g,x+23,y+21,16,'#ac611d');
-      circle(g,x+23,y+20,14,'#99501a');
+      circle(g,x+23,y+23,17,this.theme.dark);
+      circle(g,x+23,y+21,16,this.theme.custom?this.theme.trim:'#ac611d');
+      circle(g,x+23,y+20,14,this.theme.bright);
       line(g,x+26,y+13,x+18,y+20,3.2,'#fff3cf');
       line(g,x+18,y+20,x+26,y+27,3.2,'#fff3cf');
     } else {
@@ -1024,7 +1063,8 @@ export class TableView {
     const group = node(this.layer, title);
     const motif = symbol;
     const plate = this.plate(accent && fn ? 'gold' : 'cream',x,y,w,h,group);
-    if (!fn) plate.color = color('#bbb1a2');
+    if (!fn && this.theme.custom) group.addComponent(UIOpacity).opacity=165;
+    else if (!fn) plate.color = color('#bbb1a2');
     const hasIcon = !!motif && w >= 125;
     const size = Math.min(h - 6, detail ? 51 : 41);
     if (hasIcon) {
@@ -1149,13 +1189,38 @@ export class TableView {
     const centerH=Math.min(h*.63,390*1.02);
     const top=h*.446-centerH*.49-(compact?Math.max(0,177-h*.16):0);
     const tint=theme==='moon-court'?'#a3a7df':theme==='amber-court'?'#ffbf87':'#ffffff';
-    this.art('court-top',0,0,390,top+1,parent).color=color(tint);
-    this.art('court-center',0,top,390,centerH,parent).color=color(tint);
-    this.art('court-foot',0,top+centerH-1,390,h-top-centerH+1,parent).color=color(tint);
+    if(this.theme.style) {
+      this.art('timber',0,0,390,h,parent);
+      decoration(parent,this.theme,390,h,true);
+      const star=this.theme.style==='starlight';
+      const y=h*(star ? .272:.218);
+      if (!star) this.emblem('gold-crown',195,y-30,38,parent);
+      this.text('克 朗 棋',88,y-20,214,49,36,this.theme.base,false,parent);
+      this.text('克 朗 棋',88,y-23,214,49,36,this.theme.trim,false,parent);
+      for(const x of [83,307]) {
+        const g=node(parent,'题签').addComponent(Graphics);
+        line(g,x-21,y,x+21,y,2,this.theme.trim);circle(g,x,y,4,this.theme.trim);
+      }
+    } else {
+      this.art('court-top',0,0,390,top+1,parent).color=color(tint);
+      this.art('court-center',0,top,390,centerH,parent).color=color(tint);
+      this.art('court-foot',0,top+centerH-1,390,h-top-centerH+1,parent).color=color(tint);
+      if(this.theme.custom) {
+        // Keep the gold lettering in the courtyard artwork legible.
+        const shade=node(parent,'庭院主题色').addComponent(Graphics);
+        const titleY=top+centerH*.28;
+        rect(shade,0,0,390,h,this.theme.panel+'44');
+        for(let i=0;i<12;i++) {
+          const distance=25+12*i;
+          rect(shade,0,0,390,titleY-distance,this.theme.panel+'10');
+          rect(shade,0,titleY+distance,390,h-titleY-distance,this.theme.panel+'10');
+        }
+      }
+    }
     if (theme==='moon-court' || theme==='amber-court') {
       const night=theme==='moon-court', sky=node(parent,'庭院天色').addComponent(Graphics);
       rect(sky,0,0,390,h,night?'#17285d85':'#e546192e');
-      const y=top+centerH*.087;
+      const y=this.theme.style ? h*.355 : top+centerH*.087;
       for (let i=5;i>0;i--) circle(sky,270,y,19+i*5,night?'#b7d5ff0c':'#ffab251c');
       circle(sky,270,y,20,night?'#fff6ce':'#ffa522');
       if (night) {
@@ -1166,10 +1231,11 @@ export class TableView {
         }
       }
     }
-    const cy=top+centerH*.614;
+    const cy=this.theme.style ? h*(this.theme.style==='starlight' ? .446:.408) : top+centerH*.614;
     // Match the perspective of the club illustration, using the same printed surface and skins.
     const tilt=node(parent,'会所棋桌',195,cy);
-    tilt.setScale(1,.68,1);
+    if(this.theme.style) tilt.setScale(.86,.54,1);
+    else tilt.setScale(1,.68,1);
     const table=node(tilt,'桌面');
     table.angle=20;
     const rim=node(table,'桌沿').addComponent(Graphics);
@@ -1192,10 +1258,31 @@ export class TableView {
       drawDisk(g,x,y,r,kind,this.equipped['棋子']);
     }
   }
+  previewHome(slot:string,id:string,x:number,y:number,h:number) {
+    // Share textures only. All controls and targets belong to this isolated sample.
+    const ratio=h/this.h;
+    const clip=node(this.layer,'预览窗口',x,y,390*ratio,h);
+    clip.addComponent(Mask);
+    const sample=new TableView(clip,this);
+    sample.h=this.h;
+    sample.layer.setPosition(-195*ratio,h/2);
+    sample.layer.setScale(ratio,ratio,1);
+    sample.equipped={...this.equipped,[slot]:id};
+    sample.theme=clubTheme(sample.equipped);
+    sample.court(sample.layer,sample.h,sample.equipped['首页'],this.resumable);
+    return sample;
+  }
+  prizeIcon(id:string,x:number,y:number,size:number,parent=this.layer) {
+    const item=GOODS.find(g=>g.id===id);
+    if(item?.slot.startsWith('主题')) themeBadge(parent,item.slot,id,x,y,size);
+    else this.emblem(id?'item-'+id:'coin',x,y,size,parent);
+  }
   previewItem(slot:string,id:string,x:number,y:number,size:number,animate:boolean) {
     const stage=node(this.layer,'试穿'+slot,x,y);
     const scale=size/240;
     stage.setScale(scale,scale,1);
+    if (slot==='转场') return transitionBadge(stage,this.theme,id);
+    if (slot.startsWith('主题')) return themeBadge(stage,slot,id,0,0,230);
     switch(slot) {
       case '头像': this.portrait(0,0,102,id,undefined,stage); break;
       case '装饰': this.portrait(0,0,102,undefined,id,stage); break;

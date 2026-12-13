@@ -26,6 +26,14 @@ export const GOODS = [
   { id: 'amber-court', slot: '首页', name: '夕照庭院', price: 75, detail: '金红夕照落入庭院' },
   { id: 'jade-seal', slot: '头像', name: '碧玉方印', price: 50, detail: '镶金方印，中央嵌一方青玉' },
   { id: 'coral-frame', slot: '装饰', name: '珊瑚珠边', price: 35, detail: '珊瑚花与珍珠环绕棋手头像' },
+  { id: 'sea-glass', slot: '主题色', name: '海盐青', price: 30, detail: '海青底色与薄荷色按钮，保留当前布局与图标' },
+  { id: 'sakura', slot: '主题色', name: '绯樱红', price: 45, detail: '绯红底色与樱粉色按钮，保留当前布局与图标' },
+  { id: 'starlight', slot: '主题风格', name: '星辉剧场', price: 100, detail: '星芒背景、星徽图标与双排入口，默认星空紫' },
+  { id: 'bamboo', slot: '主题风格', name: '青竹棋馆', price: 120, detail: '竹影背景、方印图标与横排菜单，默认松竹绿' },
+  { id: 'instant', slot: '转场', name: '无转场', price: 30, detail: '翻页时直接显示下一页，保留转盘、击球等动效' },
+  { id: 'dissolve', slot: '转场', name: '柔和淡出', price: 40, detail: '当前页面渐渐淡出，露出下一页' },
+  { id: 'slide', slot: '转场', name: '横向滑页', price: 50, detail: '向左滑出当前页，返回时向右滑出' },
+  { id: 'zoom', slot: '转场', name: '轻盈缩放', price: 60, detail: '当前页面向中心收拢，返回时轻轻放大' },
 ];
 export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].includes(item.id));
 
@@ -42,8 +50,9 @@ function grant(wallet, item, now) {
 }
 export const SPIN_COST = 30;
 export const MAX_PAID_SPINS = 3;
+export const SPIN_HISTORY_LIMIT = 8;
 export function wheelPrizes(wallet, now, catalog = GOODS) {
-  const pool = catalog.filter((item) => !ownsGood(wallet, item.id, now));
+  const pool = catalog.filter((item) => item.slot !== '转场' && !ownsGood(wallet, item.id, now));
   // Angular size is decorative. The same integer weights drive the draw and the odds panel.
   return [
     { coins: 5, percent: 22 }, { coins: 30, percent: 10 },
@@ -70,6 +79,9 @@ function spin(wallet, paid, day, random, now, catalog) {
   wallet.lastDraw = day;
   wallet.paidSpins = paid ? used + 1 : 0;
   wallet.lastPrize = { index, id: item?.id || '', coins: prize.coins };
+  // Record only successful awards, in the same transaction as the debit and grant.
+  const record = { day, paid, coins: prize.coins, id: wallet.lastPrize.id };
+  wallet.recentDraws = [record, ...(wallet.recentDraws ?? [])].slice(0, SPIN_HISTORY_LIMIT);
   if (item) {
     grant(wallet, item, now);
     return '获得「' + item.name + '」 · 已放入背包';
@@ -85,6 +97,7 @@ export function newWallet() {
     lastSign: '',
     lastDraw: '',
     paidSpins: 0,
+    recentDraws: [],
     owned: [],
     equipped: {},
     expires: {},

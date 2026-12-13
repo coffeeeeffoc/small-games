@@ -140,8 +140,23 @@ const url = process.env.CARROM_TEST_DATABASE_URL;
         send(walletPath, spectator.token, paid),
       ]);
       expect(spins[0].wallet.paidSpins).toBe(1);
+      expect((await send(walletPath, spectator.token)).wallet.recentDraws).toMatchObject([
+        { paid: true, coins: spins[0].wallet.lastPrize.coins, id: spins[0].wallet.lastPrize.id },
+        { paid: false, coins: previous.lastPrize.coins, id: previous.lastPrize.id },
+      ]);
       expect(spins[0].wallet.balance).toBe(previous.balance - 30 + spins[0].wallet.lastPrize.coins);
       expect(spins[0]).toEqual(spins[1]);
+      const replay = await send(walletPath, spectator.token, free);
+      expect(replay.prize).toEqual(previous.lastPrize);
+      expect(replay.wallet).toEqual(spins[0].wallet);
+      expect(spins[0].prize).toEqual(spins[0].wallet.lastPrize);
+      await send(walletPath, b.token, sign);
+      for (const action of ['purchase', 'equip'])
+        await send(walletPath, b.token, { action, id: 'sea-glass', requestId: randomUUID() });
+      expect((await send(walletPath, b.token)).wallet).toMatchObject({
+        balance: 0,
+        equipped: { 主题色: 'sea-glass' },
+      });
       await send(walletPath, spectator.token, { ...paid, id: '100' }, 422);
       const buy = { action: 'buy', id: 'tea-stickers', requestId: randomUUID() };
       await Promise.all([send(walletPath, a.token, buy), send(walletPath, a.token, buy)]);

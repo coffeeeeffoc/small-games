@@ -14,6 +14,7 @@ import {
   resources,
   EditBox,
   Label,
+  VerticalTextAlignment,
   Size,
 } from 'cc';
 import {
@@ -55,6 +56,7 @@ import { unlocked } from '../../src/storage.mjs';
 import { LOCAL_GOODS, STICKERS, ownsGood, equippedGoods, transact, newWallet } from '../../src/club-wallet.mjs';
 import { TableView, ink, muted, gold, node } from './TableView';
 import type { TableEffect } from './TableView';
+import { ClubWheel } from './ClubWheel';
 import { ClubSave } from './ClubSave';
 import { drawMenu, TABLES, TRICKS } from './ClubMenus';
 import { ClubSocial, playerTag, communityScreens } from './ClubSocial';
@@ -124,6 +126,7 @@ export class CarromTable extends Component {
   private stopInvitations?: () => void;
   private editor: EditBox | null = null;
   private editorTitle = '';
+  private editingNickname = '';
   private editingPassword = false;
   private roomPassword = '';
   private editAction: ((s: string) => void) | null = null;
@@ -350,6 +353,16 @@ export class CarromTable extends Component {
     this.render();
   }
   back() {
+    if (this.shopLarge) {
+      if (this.transitionDemo!==null) {
+        this.v.prepareTransition(this.save.data.reduced,true,false,this.transitionDemo);
+        this.transitionDemo=null;
+      }
+      this.shopLarge=false;
+      this.fit(true);
+      return;
+    }
+    if (this.wheel?.closePanel()) return;
     const previous = this.history.pop();
     previous?.restoreSelection?.();
     this.enter(previous?.screen || 'home', previous);
@@ -378,7 +391,9 @@ export class CarromTable extends Component {
       this.screenEpoch++;
       host.SmallGamesRewardAds?.cancel?.();
     }
-    if (s === 'wheel') { this.wheelPrize=-1; this.wheelAnimate=false; }
+    this.shopLarge=false;
+    this.transitionDemo=null;
+    this.wheel = s === 'wheel' ? new ClubWheel(this) : null;
     if (s === 'ranks' && !saved) this.social.resetBoard();
     this.screen = s;
     this.notice = '';
@@ -481,6 +496,7 @@ export class CarromTable extends Component {
     this.menuRefreshPending = false;
     this.reactionNode = null;
     this.social.list = null;
+    const editValue = this.editor?.isValid ? this.editor.string : this.editingNickname;
     this.v.clear(this.screen, equippedGoods(this.clubWallet, this.walletNow),
       !!(this.save.data.table || this.save.data.legacy.match || this.community.rooms.room || this.community.rooms.recoverable));
     this.statusLabel = null;
@@ -493,7 +509,7 @@ export class CarromTable extends Component {
       if (this.online && this.community.rooms.pending)
         this.v.iconButton('重试上一杆', 'refresh', this.v.wide ? 515 : 173,
           this.v.wide ? 228 : this.v.h - 112, () => this.act(() => this.community.rooms.retry()));
-    } else if (this.screen === 'edit') this.drawEdit();
+    } else if (this.screen === 'edit') this.drawEdit(editValue);
     else drawMenu(this);
     this.overlay.sync();
   }
@@ -762,6 +778,15 @@ export class CarromTable extends Component {
   }
   shopSelection = '';
   shopCurrent = false;
+  shopLarge = false;
+  private transitionDemo: string | null = null;
+  previewTransition(effect:string) {
+    if (this.screen!=='goodsDetail') return;
+    this.v.prepareTransition(this.save.data.reduced,false,false,effect);
+    this.transitionDemo=effect;
+    this.shopLarge=true;
+    this.fit(true);
+  }
   previewChime() {
     if (this.clips.chime && this.save.data.legacy.sound) this.audio.playOneShot(this.clips.chime, .55);
   }
@@ -824,30 +849,24 @@ export class CarromTable extends Component {
     if (this.isValid) {this.receiveWallet(result); this.render();}
     return result.message;
   }
-  wheelPrize = -1;
-  wheelAnimate = false;
+  wheel: ClubWheel | null = null;
+  async transactWallet(action: string, id = '') {
+    if (!this.community.enabled)
+      return this.save.edit(d => {
+        const previous = d.wallet.lastPrize;
+        const message = transact(d.wallet,action,id,undefined,Math.random,Date.now(),LOCAL_GOODS);
+        return {message, prize: previous !== d.wallet.lastPrize ? d.wallet.lastPrize : undefined};
+      });
+    ++this.walletGeneration;
+    const result = await this.community.wallet(action,id,this.walletNow);
+    this.receiveWallet(result);
+    return result;
+  }
   wallet(action: string, id = '') {
     void this.act(async () => {
-      let message: string;
-      if (!this.community.enabled) {
-        message=await this.save.edit(d => transact(d.wallet,action,id,undefined,Math.random,Date.now(),LOCAL_GOODS));
-      } else {
-        ++this.walletGeneration;
-        const result=await this.community.wallet(action,id,this.walletNow);
-        this.receiveWallet(result); message=result.message;
-      }
+      const {message} = await this.transactWallet(action,id);
       if (!this.isValid) return;
       if (this.screen==='goodsDetail' && this.shopSelection===id && (action==='equip' || action==='unequip')) this.shopCurrent=true;
-      if (action==='draw' || action==='drawPaid') {
-        if (this.screen!=='wheel') {
-          if (this.screen==='home' || this.screen==='bag') this.alert(message);
-          else if (['shop','club','tasks','goodsDetail'].includes(this.screen)) this.render();
-          return;
-        }
-        this.page=0;
-        this.wheelPrize=message.startsWith('获得') ? this.clubWallet.lastPrize?.index ?? -1 : -1;
-        this.wheelAnimate=this.wheelPrize>=0;
-      }
       this.alert(message);
     });
   }
@@ -1300,6 +1319,7 @@ export class CarromTable extends Component {
     if (!this.hold && !this.v.transitioning) this.list?.tick(dt);
     this.overlay.tick(dt);
     this.tickCommunity(dt);
+    this.wheel?.tick(dt);
     if (this.screen !== 'play') return;
     const g = this.game;
     if (g.phase === 'moving') {
@@ -1407,11 +1427,12 @@ export class CarromTable extends Component {
       wallet: this.clubWallet.balance,
     };
   }
-  editText(title: string, cb: (s: string) => void, password = false) {
+  editText(title: string, cb: (s: string) => void, { password = false, nickname = '' } = {}) {
     if (host.wx?.showModal) {
       host.wx.showModal({
         title,
         editable: true,
+        content: nickname,
         placeholderText: password ? '请输入 4–16 位房间密码' : '请输入内容',
         success: (r: any) => {
           if (r.confirm && r.content?.trim()) cb(r.content.trim());
@@ -1420,33 +1441,35 @@ export class CarromTable extends Component {
       return;
     }
     this.editorTitle = title;
+    this.editingNickname = nickname;
     this.editingPassword = password;
     this.editAction = cb;
     this.go('edit');
   }
-  private drawEdit() {
+  private drawEdit(value: string) {
     const v = this.v;
-    v.header(this.editorTitle, '输入完成后点击确认。', () => this.back());
+    v.header(this.editorTitle, this.editingNickname ? '可与其他棋手重名，修改后点击确认。' : '输入完成后点击确认。', () => this.back());
     v.art('walnut', 20, 173, 350, 88);
-    const n = node(v.layer, '文字输入', 195, 217, 328, 66);
+    const n = node(v.layer, '文字输入', 195, 217, 268, 58);
     // Creator chooses input vs textarea when the component loads. Configure it first.
     n.active = false;
     const box = n.addComponent(EditBox);
     box.maxLength = 120;
-    if (this.editingPassword) {
-      box.inputMode = EditBox.InputMode.SINGLE_LINE;
-      box.inputFlag = EditBox.InputFlag.PASSWORD;
-    }
-    const txt = node(n, '内容', 0, 0, 320, 60).addComponent(Label);
-    txt.fontSize = 20;
-    txt.lineHeight = 25;
-    const ph = node(n, '输入提示', 0, 0, 320, 60).addComponent(Label);
-    ph.fontSize = 20;
-    ph.lineHeight = 25;
-    box.textLabel = txt;
-    box.placeholderLabel = ph;
+    // EditBox positions its labels from the top left, unlike ordinary centered menu labels.
+    const label = () => {
+      const text = v.text('', -132, -29, 264, 58, 20, '#fff0ce', false, n);
+      text.node.getComponent(UITransform)!.setAnchorPoint(0, 1);
+      return text;
+    };
+    box.textLabel = label();
+    box.placeholderLabel = label();
+    // Changing inputMode before installing both labels creates a second, visible placeholder.
+    if (this.editingPassword || this.editingNickname) box.inputMode = EditBox.InputMode.SINGLE_LINE;
+    if (this.editingPassword) box.inputFlag = EditBox.InputFlag.PASSWORD;
+    box.textLabel.verticalAlign = VerticalTextAlignment.CENTER;
     box.placeholder = this.editingPassword ? '请输入 4–16 位房间密码' : '点此输入…';
     n.active = true;
+    box.string = value;
     this.editor = box;
     v.button(
       '确认',
@@ -1632,7 +1655,7 @@ export class CarromTable extends Component {
       () => this.editText(label, value => {
         if (value.length < 4 || value.length > 16) return this.alert('房间密码需要 4–16 位');
         change(value);
-      },true),has,'','',has ? '••••  修改' : label+'（可选）');
+      },{password:true}),has,'','',has ? '••••  修改' : label+'（可选）');
     if (has) this.v.button('清除密码',284,y,69,45,() => change(''),false,'','','清除');
   }
   drawRoomSetup() {
