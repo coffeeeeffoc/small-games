@@ -3,7 +3,7 @@ import { drawShop } from './ClubShop';
 import { controlRanges } from '../../src/aim.mjs';
 import { drawDevPages } from '../../../../../platforms/dev-tools/session.mjs';
 import { LEVELS, CHAPTERS, CHAPTER_SIZE } from '../../src/content.mjs';
-import { LOCAL_GOODS, GOODS, ownsGood, clubDay, equippedGoods } from '../../src/club-wallet.mjs';
+import { LOCAL_GOODS, GOODS, ownsGood, clubDay, equippedGoods, wheelPrizes, MAX_PAID_SPINS, SPIN_COST } from '../../src/club-wallet.mjs';
 import { FRIEND_LEVELS } from '../../src/friends-content.mjs';
 import { circle, node, ring, line, rect, ink, muted, gold } from './TableView';
 import type { CarromTable } from './CarromTable';
@@ -75,10 +75,12 @@ export function drawMenu(c: CarromTable) {
       side('选择玩法','play-modes',true,3,go('modes'));
       v.targets.push({name:'我的会所',x:8,y:3,w:134,h:46,fn:go('club')});
       const roomResume = c.community.enabled && (room || c.community.rooms.recoverable);
-      const play = roomResume ? '回到好友桌' : resume ? '继续棋局' : '开始对局';
-      v.homeAction(play, 73, h*.738, 244, h*.088,
-        roomResume ? (room ? go('room') : () => c.resumeRoom()) : resume ? () => c.continueGame() : go('modes'));
-      if (roomResume && resume) v.button('继续本机棋局',125,h*.83,140,32,() => c.continueGame());
+      // Keep the main action and navigation fixed, even with two resumable games.
+      const y=h*.738;
+      v.homeAction('开始对局',73,y,244,h*.088,go('modes'));
+      const both=!!roomResume && resume;
+      if (resume) v.button('继续棋局',both ? 26 : 109,y-55,168,47,() => c.continueGame(),false,'','', '继续本机棋局');
+      if (roomResume) v.button(room?.quickMatch ? '回到匹配桌' : '回到好友桌',both ? 198 : 109,y-55,168,47,() => c.resumeRoom());
       const bottom = h * .861;
       [['对局大厅','rooms','purple','house'],['排行榜','ranks','purple','trophy'],['关卡挑战','levels','orange','target']]
         .forEach(([label,dest,tint,icon],i) => v.modeCard(label, '', icon, tint, 9+i*125, bottom, 122, h*.129, go(dest)));
@@ -115,11 +117,11 @@ export function drawMenu(c: CarromTable) {
       type TaskRow = [string,string,string,number,string,() => void];
       const daily: TaskRow[] = [
         ['每日签到','签到领取 30 金币',w.lastSign===today ? '1/1':'0/1',w.lastSign===today ? 1:0,w.lastSign===today?'已领取':'领取',() => c.wallet('sign')],
-        ['每日装扮','幸运转盘抽取赠礼',w.lastDraw===today?'1/1':'0/1',w.lastDraw===today ? 1:0,'去转盘',go('wheel')],
+        ['每日转盘','每天免费转一次',w.lastDraw===today?'1/1':'0/1',w.lastDraw===today ? 1:0,'去转盘',go('wheel')],
       ];
       const progress: TaskRow[] = [
         ['关卡挑战','完成棋谱挑战',cleared+'/'+LEVELS.length,cleared/LEVELS.length,'去挑战',go('levels')],
-        ['本机对局','已完成的对局',String(w.games)+' 局',0,'去对局',go('modes')],
+        [c.community.enabled?'棋社对局':'本机对局',c.community.enabled?'联机结算或通关 +10':'完成一局 +10',String(w.games)+' 局',0,'去对局',go('modes')],
         ['我的收藏','已拥有的装扮',count+'/'+goods.length,count/goods.length,'去查看',go('bag')],
       ];
       const rows = page===0 ? [...daily, ...progress] : page===1 ? daily : progress;
@@ -138,43 +140,79 @@ export function drawMenu(c: CarromTable) {
       break;
     }
     case 'wheel': {
-      v.header('幸运转盘','',back);
-      const cy=h*.44, cx=122, rad=107;
+      const prizes = wheelPrizes(w,c.walletNow,goods);
+      const today=c.community.enabled ? new Date(c.walletNow+8*3600000).toISOString().slice(0,10) : clubDay(new Date(c.walletNow));
+      const free=w.lastDraw<today, left=MAX_PAID_SPINS-(free?0:w.paidSpins||0);
+      const panel=(page:number)=>{ c.page=page; c.notice=''; c.wheelPrize=-1; c.render(); };
+      v.header(c.page===1?'奖品概率':'幸运转盘','',c.page?()=>panel(0):back);
+      if (c.page===1) {
+        const pool=prizes[7].pool || [];
+        v.sheet(18,85,354,h-164);
+        v.text('免费与金币转盘概率相同',26,101,338,38,21,'#603010');
+        prizes.forEach((prize,i)=>{
+          const x=33+(i%2)*165,y=152+Math.floor(i/2)*43;
+          v.art(prize.coins?'coin':'gift-box',x,y,25,25);
+          v.text(prize.coins?prize.coins+' 金币':'新藏品',x+30,y,77,25,16,'#653213',true);
+          v.text(prize.percent+'%',x+100,y,50,25,17,'#99391d');
+        });
+        v.text('扇区等大，中奖概率以上表为准',28,325,334,36,16,'#814420');
+        v.text(pool.length ? '新藏品 · 从下列未拥有物品中等概率抽取' : '已集齐藏品，原奖位改为 60 金币',28,374,334,34,16,'#663213');
+        const rows=Math.ceil(pool.length/2);
+        const dy=Math.min(40,(h-509)/Math.max(1,rows));
+        pool.forEach((item,i) => v.text(item.name+(item.days?' (7天)':''),31+i%2*164,414+Math.floor(i/2)*dy,164,dy,15,'#694523'));
+        if (pool.length) v.text('每件约 '+(8/pool.length).toFixed(2)+'% · 限时物品到期后可再抽取',23,h-122,344,33,14,'#834521');
+        v.button('返回转盘',95,h-70,200,49,()=>panel(0),true);
+        break;
+      }
+      const info=node(v.layer,'概率说明').addComponent(Graphics);
+      circle(info,355,30,18,'#ffd982');circle(info,355,30,15,'#6f310d');
+      v.text('i',333,7,44,44,24,'#ffe9b2');
+      v.targets.push({name:'奖品概率',x:332,y:7,w:46,h:46,fn:()=>panel(1)});
+      const cy=h*.385,cx=195,rad=Math.min(157,h*.203);
       const wheel=node(v.layer,'鎏金奖盘').addComponent(Graphics);
-      circle(wheel,cx,cy+5,rad+9,'#64300c'); circle(wheel,cx,cy,rad+9,'#f7ae26');
-      ring(wheel,cx,cy,rad+8,2,'#ffe99a');
-      const pool=c.wheelPool || goods.filter(g => !ownsGood(w,g.id,c.walletNow)).map(g => g.slot);
-      const slots=pool.length ? pool : ['金币'], names=Array.from(new Set<string>(slots));
-      let angleStart=0,selectedAngle=90;
-      const tints=['#e57251','#b871cc','#6f80db','#f6b23a','#82aa69','#d98bc7'];
-      const prizes: Record<string,string>={'棋子':'currency','棋桌':'gold-lobby','头像':'head-boy','首页':'scroll','表情':'head-girl','装饰':'gold-crown','金币':'currency'};
-      names.forEach((slot,i) => {
-        const a=angleStart,b=a+2*Math.PI*slots.filter(s => s===slot).length/slots.length;
-        angleStart=b;
-        if (slot===c.wheelPrize) selectedAngle=(a+b)*90/Math.PI;
-        wheel.fillColor=new Color().fromHEX(tints[i%tints.length]);
-        wheel.moveTo(cx,-cy); wheel.arc(cx,-cy,rad,a,b,true); wheel.lineTo(cx,-cy); wheel.close(); wheel.fill();
-        const mid=(a+b)/2, x=cx+Math.cos(mid)*78, y=cy-Math.sin(mid)*78;
-        v.art(prizes[slot]||'gift-box',x-12,y-19,24,24);
-        v.text(slot,x-24,y+5,48,17,12,'#fff7dd');
+      circle(wheel,cx,cy+5,rad+11,'#64300c'); circle(wheel,cx,cy,rad+10,'#f7ae26');
+      ring(wheel,cx,cy,rad+9,2,'#ffe99a');
+      const tints=['#b54233','#624297','#286567','#b8561e','#884069','#356039','#4766a9','#973548'];
+      const step=Math.PI*2/prizes.length;
+      prizes.forEach((prize,i) => {
+        const mid=Math.PI/2-step*i;
+        wheel.fillColor=new Color().fromHEX(tints[i]);
+        wheel.moveTo(cx,-cy); wheel.arc(cx,-cy,rad,mid-step/2,mid+step/2,true); wheel.lineTo(cx,-cy); wheel.close(); wheel.fill();
+        const x=cx+Math.cos(mid)*rad*.717, y=cy-Math.sin(mid)*rad*.717;
+        const coins=prize.coins && !(i===7 && c.wheelPrize===7 && w.lastPrize?.id);
+        v.emblem(coins?'coin':'gift-box',x,y-10,32);
+        v.text(coins?prize.coins+' 金币':'新藏品',x-36,y+6,72,24,15,'#fff8d9');
       });
       for (let i=0;i<32;i++) {
         const a=2*Math.PI*i/32;
-        circle(wheel,cx+(rad+4)*Math.cos(a),cy+(rad+4)*Math.sin(a),2.5,'#fff0a2');
+        circle(wheel,cx+(rad+5)*Math.cos(a),cy+(rad+5)*Math.sin(a),2.6,'#fff0a2');
       }
       const pointer=node(v.layer,'转盘指针',cx,cy),arrow=pointer.addComponent(Graphics);
       arrow.fillColor=new Color().fromHEX('#fff0a1');
-      arrow.moveTo(20,-9);arrow.lineTo(51,0);arrow.lineTo(20,9);arrow.close();arrow.fill();
-      circle(arrow,0,0,31,'#ffdb73');circle(arrow,0,0,28,'#cc4324');
-      v.text('大奖',cx-28,cy-17,56,34,19,'#fff5cf');
-      if (c.wheelAnimate && !d.reduced) tween(pointer).to(1.4,{angle:selectedAngle+720},{easing:'cubicOut'}).start();
-      else pointer.angle=selectedAngle;
+      arrow.moveTo(27,-12);arrow.lineTo(64,0);arrow.lineTo(27,12);arrow.close();arrow.fill();
+      circle(arrow,0,0,36,'#ffdb73');circle(arrow,0,0,32,'#ad311d');
+      v.text('幸运',cx-30,cy-18,60,36,21,'#fff5cf');
+      const angle=90-Math.max(0,c.wheelPrize)*360/prizes.length;
+      if (c.wheelAnimate) tween(pointer).to(d.reduced ? .32 : 1.35,{angle:angle+(d.reduced?0:1080)},{easing:'cubicOut'}).start();
+      else pointer.angle=angle;
       c.wheelAnimate=false;
-      v.button('今日抽奖',243,cy-72,137,65,() => c.wallet('draw'),true,'','','领取装扮');
-      v.button('我的背包',243,cy+4,137,55,go('bag'));
-      v.text('每日可领取一次',239,cy+67,143,26,14,'#ffdfb3');
-      v.art('gift-box',24,cy+rad+4,53,53);
-      v.art('present',64,cy+rad+30,44,44);
+      const y=cy+rad+25;
+      v.sheet(18,y,354,164);
+      v.art('coin',37,y+16,29,29);
+      v.text(c.coinsKnown?String(w.balance):'—',75,y+12,90,36,20,'#5f2b14',true);
+      v.text(free?'今日免费 1 次':'今日还可加转 '+left+' 次',152,y+12,196,36,16,'#774021');
+      const enough=w.balance>=SPIN_COST;
+      const confirm=c.page===2 && !free;
+      v.text(c.notice || (confirm?'确认花费 '+SPIN_COST+' 金币转一次？':free?'每天免费一次，可用金币加转 3 次':left===0?'今日次数已用完，明天再来':!enough?'金币不足，可去任务签到':'免费次数已用完'),26,y+49,338,40,17,'#8d3916');
+      if (confirm) {
+        v.button('取消',32,y+98,180,49,()=>panel(0));
+        v.button('确认转盘',235,y+98,122,49,()=>c.wallet('drawPaid'),true,'','','确认转盘');
+      } else {
+        const allowed=c.coinsKnown && (free || (enough && left>0));
+        v.button(free?'今日抽奖':'金币转盘',32,y+98,196,49,allowed?(free?()=>c.wallet('draw'):()=>panel(2)):null,true,'','',free?'免费转一次':left?SPIN_COST+' 金币转一次':'今日已转完');
+        v.button('我的背包',235,y+98,122,49,go('bag'));
+      }
+      v.button('赚金币',92,y+174,206,46,go('tasks'),false,'','','签到与任务');
       break;
     }
     case 'tables':
@@ -422,8 +460,7 @@ export function drawMenu(c: CarromTable) {
         ['无尽最高', d.best],
       ];
       v.sheet(15, 83, 360, 309);
-      v.art('head-boy', 33, 102, 75, 75);
-      v.portraitMark(worn['头像'], worn['装饰'], 70, 139, 36);
+      v.portrait(70,139,36);
       v.text(online ? me?.name ?? '棋社棋手' : '本机棋手', 120, 101, 231, 37, 23, '#603316', true);
       v.text(me ? '#' + (me.publicId ?? me.id) : online ? '等待连接' : '本机存档',
         120, 142, 119, 30, 16, '#85502c', true);
@@ -454,7 +491,7 @@ export function drawMenu(c: CarromTable) {
       const start = c.page * perPage;
       owned.slice(start,start+perPage).forEach((item,i) => {
         const x = 33+i*111, y=top+58;
-        v.art('item-'+item.id,x+9,y,84,84);
+        v.previewItem(item.slot,item.id,x+51,y+42,84,false);
         v.text(item.name,x,y+87,102,30,16,'#603316');
         const state = worn[item.slot]===item.id ? '已装备' : item.days
           ? '至 '+new Date(w.expires[item.id]).toLocaleDateString() : '已拥有';
@@ -501,6 +538,6 @@ export function drawMenu(c: CarromTable) {
     default:
       c.social.draw();
   }
-  if (!['home','result','ranks','joinRoom'].includes(c.screen) && c.notice)
+  if (!['home','result','ranks','joinRoom','goodsDetail','wheel'].includes(c.screen) && c.notice)
     v.text(c.notice, 18, h - 45, 354, 32, 15, '#fff0cf');
 }

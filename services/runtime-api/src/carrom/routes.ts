@@ -1,3 +1,4 @@
+import { emoteSchema } from './community.js';
 import { carromModes } from './types.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -95,4 +96,41 @@ export function registerCarromRoutes(
       ),
     );
   }
+}
+
+export function registerClubRoutes(
+  routes: FastifyInstance,
+  store: ReturnType<typeof createCarromStore>['club'],
+  player: (authorization: string | undefined) => Promise<PlayerAuth>,
+) {
+  routes.get('/carrom/club', async (request) =>
+    store.lobby(await player(request.headers.authorization)),
+  );
+  const options = { bodyLimit: 2048, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
+  routes.post('/carrom/club/presence', options, async (request) =>
+    store.presence(await player(request.headers.authorization)),
+  );
+  const params = z.object({ code });
+  routes.get('/carrom/club/rooms/:code/emotes', async (request) =>
+    store.emotes(await player(request.headers.authorization), params.parse(request.params).code),
+  );
+  routes.post('/carrom/club/rooms/:code/emotes', options, async (request) =>
+    store.emotes(
+      await player(request.headers.authorization),
+      params.parse(request.params).code,
+      emoteSchema.parse(request.body),
+    ),
+  );
+  routes.get('/carrom/club/wallet', async (request) =>
+    store.wallet(await player(request.headers.authorization)),
+  );
+  routes.post('/carrom/club/wallet', options, async (request) =>
+    store.wallet(await player(request.headers.authorization), request.body),
+  );
+  routes.post('/carrom/club/messages', options, async (request) =>
+    store.post(await player(request.headers.authorization), request.body),
+  );
+  routes.post('/carrom/club/friends', options, async (request) =>
+    store.friend(await player(request.headers.authorization), request.body),
+  );
 }

@@ -53,6 +53,38 @@ export function createCarromRooms(
       settle(room);
     }
   }
+  function start(room: Room, automatic: boolean) {
+    if (room.status !== 'waiting') reject('MATCH_STARTED');
+    const count = room.players.length;
+    if (
+      count < 2 ||
+      (['doubles', 'classic-doubles'].includes(room.settings.mode) && count !== 4) ||
+      (['singles', 'classic', 'hikone'].includes(room.settings.mode) && count !== 2)
+    )
+      reject('PLAYER_COUNT');
+    if (room.players.some((p) => (!automatic && !p.ready) || now() - p.lastSeen >= offlineMs))
+      reject('NOT_READY');
+    if (
+      room.settings.levelId &&
+      !levels.find((l) => l.id === room.settings.levelId)?.playerCounts.includes(count)
+    )
+      reject('INVALID_LEVEL');
+    room.round++;
+    room.state = engine.createMultiplayerMatch({
+      ...room.settings,
+      legacyGeometry:
+        classicProtocol(room.settings.mode) && room.players.some((p) => (p.rulesRevision ?? 1) < 2),
+      players: room.players.map(({ id, name }) => ({ id, name })),
+      round: room.round,
+      seed: randomInt(0x7fffffff),
+      firstPlayer: (room.round - 1) % count,
+    });
+    room.status = 'playing';
+    room.lastShot = null;
+    room.reason = undefined;
+    room.turnDeadline = now() + turnMs;
+    room.deadline = now() + roomMs;
+  }
   async function action(
     auth: PlayerAuth,
     code: string | null,
@@ -104,6 +136,7 @@ export function createCarromRooms(
         if (!member && operation === 'join') {
           if (room.status !== 'waiting') reject('MATCH_STARTED');
           if (room.players.length >= room.settings.maxPlayers) reject('ROOM_FULL');
+          if (room.quickMatch && code !== null) reject('INVITATION_NOT_FOUND', 404);
           if (room.passwordHash) {
             if (!key) reject('PASSWORD_REQUIRED', 403);
             if (!timingSafeEqual(key, Buffer.from(room.passwordHash, 'hex')))
@@ -125,6 +158,7 @@ export function createCarromRooms(
           room.revision++;
           resetSeries(room);
           room.readyRevision = room.revision;
+          if (room.quickMatch) start(room, true);
         }
         if (!member) reject('NOT_A_MEMBER', 403);
         // A player may resume from a different build while waiting. Choose the next
@@ -156,6 +190,8 @@ export function createCarromRooms(
           input.revision !== room.revision
         )
           reject('ROOM_CHANGED');
+        if (room.quickMatch && ['ready', 'settings', 'start'].includes(operation))
+          reject('INVALID_INPUT', 422);
         if (operation === 'settings') {
           if (room.status !== 'waiting') reject('MATCH_STARTED');
           const next = settings(input.settings);
@@ -178,37 +214,7 @@ export function createCarromRooms(
           if (room.status !== 'waiting') reject('MATCH_STARTED');
           member.ready = input.ready === true;
         } else if (operation === 'start') {
-          if (room.status !== 'waiting') reject('MATCH_STARTED');
-          const count = room.players.length;
-          if (
-            count < 2 ||
-            (['doubles', 'classic-doubles'].includes(room.settings.mode) && count !== 4) ||
-            (['singles', 'classic', 'hikone'].includes(room.settings.mode) && count !== 2)
-          )
-            reject('PLAYER_COUNT');
-          if (room.players.some((p) => !p.ready || now() - p.lastSeen >= offlineMs))
-            reject('NOT_READY');
-          if (
-            room.settings.levelId &&
-            !levels.find((l) => l.id === room.settings.levelId)?.playerCounts.includes(count)
-          )
-            reject('INVALID_LEVEL');
-          room.round++;
-          room.state = engine.createMultiplayerMatch({
-            ...room.settings,
-            legacyGeometry:
-              classicProtocol(room.settings.mode) &&
-              room.players.some((p) => (p.rulesRevision ?? 1) < 2),
-            players: room.players.map(({ id, name }) => ({ id, name })),
-            round: room.round,
-            seed: randomInt(0x7fffffff),
-            firstPlayer: (room.round - 1) % count,
-          });
-          room.status = 'playing';
-          room.lastShot = null;
-          room.reason = undefined;
-          room.turnDeadline = now() + turnMs;
-          room.deadline = now() + roomMs;
+          start(room, false);
         } else if (operation === 'shoot') {
           const hash = createHash('sha256')
             .update(
@@ -250,6 +256,7 @@ export function createCarromRooms(
           settle(room);
         } else if (operation === 'rematch') {
           if (!['finished', 'abandoned'].includes(room.status)) reject('MATCH_NOT_FINISHED');
+          delete room.quickMatch;
           room.status = 'waiting';
           room.state = null;
           room.lastShot = null;
@@ -274,6 +281,7 @@ export function createCarromRooms(
             const room = newRoom(playerId, profile!, revision, {
               mode: revision >= 2 ? 'classic' : 'singles',
             });
+            room.quickMatch = true;
             room.players[0]!.matched = true;
             return room;
           }

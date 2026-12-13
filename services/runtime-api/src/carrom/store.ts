@@ -57,7 +57,7 @@ export function createCarromStore(
           const previous = await tx.execute(sql`
             select code from runtime.competition_rooms
             where data->>'game'='carrom-club' and data->>'version'=${String(engine.multiplayerVersion)}
-              and data->>'status'='waiting' and expires_at>${now()}
+              and data->>'quickMatch'='true' and data->>'status' in ('waiting','playing') and expires_at>${now()}
               and coalesce((data->>'killEpoch')::bigint,0)=${policy?.killEpoch ?? 0}
               and data->'players' @> ${JSON.stringify([{ id: playerId, matched: true }])}::jsonb
             limit 1 for update`);
@@ -70,7 +70,7 @@ export function createCarromStore(
           where data->>'game'='carrom-club' and data->>'version'=${String(engine.multiplayerVersion)}
             and data->>'status'='waiting' and expires_at>${now()}
             and coalesce((data->>'killEpoch')::bigint,0)=${policy?.killEpoch ?? 0}
-            and data->>'passwordHash' is null and data->>'inviteOnly' is distinct from 'true'
+            and data->>'quickMatch'='true' and data->>'passwordHash' is null and data->>'inviteOnly' is distinct from 'true'
             and (${(input?.rulesRevision ?? 1) >= 2} or data->'settings'->>'mode' in ('singles','doubles','colors'))
             and jsonb_array_length(data->'players') between 1 and (data->'settings'->>'maxPlayers')::int - 1
             and not exists (select 1 from jsonb_array_elements(data->'players') p

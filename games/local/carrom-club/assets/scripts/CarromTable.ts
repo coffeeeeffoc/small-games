@@ -52,7 +52,7 @@ import {
 import { createDevSession } from '../../../../../platforms/dev-tools/session.mjs';
 import { LEVELS, endlessRules } from '../../src/content.mjs';
 import { unlocked } from '../../src/storage.mjs';
-import { GOODS, LOCAL_GOODS, STICKERS, ownsGood, equippedGoods, transact, newWallet } from '../../src/club-wallet.mjs';
+import { LOCAL_GOODS, STICKERS, ownsGood, equippedGoods, transact, newWallet } from '../../src/club-wallet.mjs';
 import { TableView, ink, muted, gold, node } from './TableView';
 import type { TableEffect } from './TableView';
 import { ClubSave } from './ClubSave';
@@ -378,7 +378,7 @@ export class CarromTable extends Component {
       this.screenEpoch++;
       host.SmallGamesRewardAds?.cancel?.();
     }
-    if (s === 'wheel') { this.wheelPool=null; this.wheelPrize=''; }
+    if (s === 'wheel') { this.wheelPrize=-1; this.wheelAnimate=false; }
     if (s === 'ranks' && !saved) this.social.resetBoard();
     this.screen = s;
     this.notice = '';
@@ -481,7 +481,8 @@ export class CarromTable extends Component {
     this.menuRefreshPending = false;
     this.reactionNode = null;
     this.social.list = null;
-    this.v.clear(this.screen, equippedGoods(this.clubWallet, this.walletNow));
+    this.v.clear(this.screen, equippedGoods(this.clubWallet, this.walletNow),
+      !!(this.save.data.table || this.save.data.legacy.match || this.community.rooms.room || this.community.rooms.recoverable));
     this.statusLabel = null;
     this.boardScore = null;
     this.editor = null;
@@ -760,6 +761,7 @@ export class CarromTable extends Component {
     });
   }
   shopSelection = '';
+  shopCurrent = false;
   previewChime() {
     if (this.clips.chime && this.save.data.legacy.sound) this.audio.playOneShot(this.clips.chime, .55);
   }
@@ -804,6 +806,7 @@ export class CarromTable extends Component {
     return this.networkWallet && ownsGood(this.networkWallet, id, Date.now() + this.walletClockOffset);
   }
   private receiveWallet(result: any) {
+    ++this.walletGeneration;
     this.networkWallet = result.wallet;
     this.walletClockOffset = result.serverNow - Date.now();
   }
@@ -815,26 +818,35 @@ export class CarromTable extends Component {
     const result = await this.community.wallet();
     if (this.isValid && generation === this.walletGeneration) this.receiveWallet(result);
   }
-  wheelPool: string[] | null = null;
-  wheelPrize = '';
+  async claimBulletin(id: string) {
+    ++this.walletGeneration;
+    const result=await this.community.wallet('claim',id);
+    if (this.isValid) {this.receiveWallet(result); this.render();}
+    return result.message;
+  }
+  wheelPrize = -1;
   wheelAnimate = false;
   wallet(action: string, id = '') {
     void this.act(async () => {
-      const before = this.clubWallet.lastDraw;
-      const prior = action==='draw' ? GOODS.filter(g => ownsGood(this.clubWallet,g.id,this.walletNow)).map(g => g.id) : [];
       let message: string;
       if (!this.community.enabled) {
         message=await this.save.edit(d => transact(d.wallet,action,id,undefined,Math.random,Date.now(),LOCAL_GOODS));
       } else {
         ++this.walletGeneration;
-        const result=await this.community.wallet(action,id);
+        const result=await this.community.wallet(action,id,this.walletNow);
         this.receiveWallet(result); message=result.message;
       }
       if (!this.isValid) return;
-      if (action==='draw' && before!==this.clubWallet.lastDraw) {
-        this.wheelPool=(this.community.enabled ? GOODS : LOCAL_GOODS).filter(g => !prior.includes(g.id)).map(g => g.slot);
-        this.wheelPrize=GOODS.find(g => !prior.includes(g.id) && ownsGood(this.clubWallet,g.id,this.walletNow))?.slot || '金币';
-        this.wheelAnimate=this.screen === 'wheel';
+      if (this.screen==='goodsDetail' && this.shopSelection===id && (action==='equip' || action==='unequip')) this.shopCurrent=true;
+      if (action==='draw' || action==='drawPaid') {
+        if (this.screen!=='wheel') {
+          if (this.screen==='home' || this.screen==='bag') this.alert(message);
+          else if (['shop','club','tasks','goodsDetail'].includes(this.screen)) this.render();
+          return;
+        }
+        this.page=0;
+        this.wheelPrize=message.startsWith('获得') ? this.clubWallet.lastPrize?.index ?? -1 : -1;
+        this.wheelAnimate=this.wheelPrize>=0;
       }
       this.alert(message);
     });
@@ -1023,8 +1035,11 @@ export class CarromTable extends Component {
     v.settingsButton(331,5,() => this.openSettings());
     v.plate('blue',27,75,183,46);
     v.plate('red',195,75,166,46);
-    v.art('head-boy',11,71,51,51);
-    v.art(g.levelId||this.variant==='training'?'gold-crown':'head-girl',329,71,50,51);
+    const second=this.online && this.community.rooms.room?.you===1;
+    if (second) v.art('head-boy',11,71,51,51);
+    else v.portrait(36,96,24);
+    if (second) v.portrait(354,96,24);
+    else v.art(g.levelId||this.variant==='training'?'gold-crown':'head-girl',329,71,50,51);
     this.boardScore = v.text('',65,75,258,44,16,'#fff7da');
     const size=Math.min(378,h-361), top=Math.max(175,(h-size)*.39);
     v.shotHud(20,top-49,350,42,this.ruleText(),!!this.turnCue());
@@ -1678,23 +1693,25 @@ export class CarromTable extends Component {
       const me = r.players[r.you],
         owner = r.hostId === me?.id,
         t = TABLES.find((t) => t[0] === r.settings.mode);
-      v.header(r.matching ? '正在匹配棋友…' : '房间等待','',() => this.back());
+      const cancelMatch = () => { void this.act(() => c.rooms.leave()); };
+      v.header(r.matching ? '正在匹配棋友…' : '房间等待','',r.matching ? cancelMatch : () => this.back());
       v.text('房号　'+r.code,48,66,294,33,18,'#ffdda1');
       const seats=r.settings.maxPlayers, step=354/seats, seatY=v.h*.18;
       for (let i=0;i<seats;i++) {
         const x=18+(i+.5)*step, player=r.players[i];
-        if (player) v.art(i%2?'head-girl':'head-boy',x-29,seatY,58,58);
+        if (i===r.you) v.portrait(x,seatY+29,29);
+        else if (player) v.art(i%2?'head-girl':'head-boy',x-29,seatY,58,58);
         else {
           v.plate('copper',x-25,seatY+2,50,51);
-          v.text('＋',x-24,seatY,48,52,27,'#fff3cf');
-          v.targets.push({name:'邀请入座 '+(i+1),x:x-30,y:seatY,w:60,h:59,fn:()=>this.go('contacts')});
+          v.text(r.matching?'…':'＋',x-24,seatY,48,52,27,'#fff3cf');
+          if (!r.matching) v.targets.push({name:'邀请入座 '+(i+1),x:x-30,y:seatY,w:60,h:59,fn:()=>this.go('contacts')});
         }
-        v.text(player?.name || '邀请',x-step/2+2,seatY+59,step-4,26,16,'#fff0ce');
-        if (player) v.text((player.id===r.hostId?'房主 · ':'')+
+        v.text(player?.name || (r.matching ? '等待棋友' : '邀请'),x-step/2+2,seatY+59,step-4,26,16,'#fff0ce');
+        if (player) v.text(r.matching?'已入座':(player.id===r.hostId?'房主 · ':'')+
           (!player.connected?'离线':player.ready?'已准备':'待准备'),x-step/2,seatY+86,step,20,13,'#ffe195');
       }
       const top=seatY+122, rows=[
-        ['房间类型',r.hasPassword?'密码房':r.inviteOnly?'邀请房':'公开房间'],['对战模式',t?.[1]||'好友棋桌'],
+        ['房间类型',r.quickMatch?'随机匹配':r.hasPassword?'密码房':r.inviteOnly?'邀请房':'公开房间'],['对战模式',t?.[1]||'好友棋桌'],
         ['玩家人数',r.players.length+' / '+seats+' 人'],['棋盘布局',FRIEND_LEVELS.find((l:any)=>l.id===r.settings.levelId)?.title||'普通棋盘'],
         ['当前局数','第 '+Math.max(1,r.round)+' 局'],
       ];
@@ -1706,6 +1723,11 @@ export class CarromTable extends Component {
         v.text(value,166,y,184,43,18,'#4d2d1a');
       });
       const y=top+rows.length*43+31;
+      if (r.matching) {
+        v.text('匹配成功后自动开局',18,y,354,44,20,'#ffe5a4');
+        v.button('取消匹配',95,y+57,200,53,cancelMatch);
+        return;
+      }
       if (r.status==='waiting') {
         v.button(me.ready?'取消准备':'准备好了',18,y,171,48,()=>this.act(()=>c.rooms.ready(!me.ready)),!me.ready);
         v.button('房主开局',201,y,171,48,owner && r.players.length >= (t?.[3]||2) &&
@@ -1736,8 +1758,9 @@ export class CarromTable extends Component {
   matchRoom() {
     void this.act(async () => {
       const epoch = this.screenEpoch;
-      this.alert('正在寻找有空位的公开房间…');
-      await this.community.rooms.match();
+      this.alert('正在匹配棋友，配对后自动开局…');
+      this.roomAttached=false;
+      const matched=await this.community.rooms.match();
       if (!this.isValid) return;
       if (epoch !== this.screenEpoch) {
         // Navigating away cancels matchmaking, even when the reply arrives late.
@@ -1745,7 +1768,10 @@ export class CarromTable extends Component {
         if (this.isValid && this.screen === 'rooms') this.render();
         return;
       }
-      this.go('room');
+      this.roomAttached=true;
+      this.roomKey='';
+      if (matched?.status==='playing') this.receive(matched);
+      else this.go('room');
     });
   }
   async joinRoom(code: string) {
@@ -1765,7 +1791,9 @@ export class CarromTable extends Component {
   async resumeRoom() {
     await this.act(async () => {
       this.roomAttached = true;
+      this.roomKey='';
       if (this.community.rooms.recoverable) await this.community.rooms.resume();
+      else if (this.community.rooms.room) this.receive(this.community.rooms.room);
       if (!this.online) this.go('room');
     });
   }

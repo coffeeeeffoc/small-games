@@ -1,18 +1,13 @@
-import { Graphics, tween, Vec3 } from 'cc';
+import { Graphics } from 'cc';
 import { GOODS, LOCAL_GOODS, ownsGood } from '../../src/club-wallet.mjs';
-import { impactSpark, node, rect, TableView } from './TableView';
+import { node, rect, TableView } from './TableView';
 import { clubTab } from './ClubSocial';
 import type { CarromTable } from './CarromTable';
 
 type Item = { id: string; name: string; slot: string; price: number; detail: string; days?: number };
 
-function sample(v: TableView, item: Item, x: number, y: number, size: number, animate = false) {
-  v.art('item-'+item.id,x,y,size,size);
-  if (!animate || item.slot!=='碰撞') return;
-  const flash=node(v.layer,'碰撞火花',x+size*.67,y+size*.31);
-  impactSpark(flash.addComponent(Graphics),item.id,0,0,size*.12);
-  tween(flash).set({scale:new Vec3(.25,.25,1)})
-    .to(.35,{scale:new Vec3(1.35,1.35,1)},{easing:'quadOut'}).delay(.55).union().repeatForever().start();
+function sample(v: TableView, item: Item, x: number, y: number, size: number) {
+  v.previewItem(item.slot,item.id,x+size/2,y+size/2,size,false);
 }
 
 const stockGroups = [
@@ -33,26 +28,32 @@ export function drawShop(c: CarromTable) {
     const owned=ownsGood(wallet,item.id,now);
     const unlock=['表情','回复'].includes(item.slot);
     const equipped=owned && !unlock && wallet.equipped[item.slot]===item.id;
-    const y=86, height=Math.min(v.h*.46,369);
+    const y=81, height=Math.min(v.h-385,373);
     v.sheet(13,y,364,v.h-y-20);
     v.art('showcase',21,y+8,348,height);
-    const size=Math.min(212,height*.69);
-    sample(v,item,195-size/2,y+8+(height-size)/2,size,!c.save.data.reduced);
-    const meta=y+height+22;
-    v.text(item.name,29,meta,332,48,28,'#51250f');
+    const canCompare=!unlock && item.slot!=='声音' && !equipped;
+    const current=canCompare && c.shopCurrent;
+    const id=current ? wallet.equipped[item.slot] || '' : item.id;
+    v.previewItem(item.slot,id,195,y+8+height/2,Math.min(height-20,318),!c.save.data.reduced);
+    const meta=y+height+13;
+    v.text(item.name,30,meta,200,45,25,'#51250f',true);
+    if (canCompare) v.button(current?'查看试穿':'查看当前',237,meta+2,118,45,()=>{
+      c.shopCurrent=!current; c.notice=''; c.render();
+    });
+    if (item.id==='chime') v.button('试听',237,meta+2,118,45,() => c.previewChime());
     const term=item.days ? owned ? '至 '+new Date(wallet.expires[item.id]).toLocaleDateString() : item.days+' 天' : '永久';
-    v.text(item.slot+'　·　'+term,29,meta+48,332,27,17,'#845129');
-    v.text(item.detail,34,meta+79,322,42,17,'#6b4326');
-    const baseline=v.h-91;
-    if (item.id==='chime') v.button('试听',133,Math.min(meta+142,baseline-54),124,44,() => c.previewChime());
+    const state=equipped ? '已装备' : current ? '当前效果' : canCompare ? '试穿中' : owned ? '已拥有' : '预览';
+    v.text(item.slot+'  ·  '+term+'  ·  '+state,30,meta+46,330,28,16,'#845129',true);
+    v.text(item.detail,30,meta+77,330,46,16,'#6b4326',true);
+    const baseline=v.h-90;
+    const hint=c.notice || (owned ? unlock ? '发送消息时即可使用' : equipped?'已在使用，可随时卸下':'已拥有，装备后生效' :
+      wallet.balance<item.price ? '还差 '+(item.price-wallet.balance)+' 金币，可签到或完成棋局' : '购买后可在背包装备');
+    v.text(c.coinsKnown ? hint : '正在同步金币…',26,baseline-51,338,43,16,'#924216');
     const label=!owned ? '购买 · '+item.price+' 金币' : unlock ? '已解锁' : equipped ? '卸下' : '装备';
-    const g=node(v.layer,'价签').addComponent(Graphics);
-    rect(g,30,baseline+1,131,50,'#ae682c',24);
-    rect(g,32,baseline+3,127,45,'#ffe6ab',22);
-    v.art('coin',41,baseline+9,32,32);
-    v.text(String(item.price),75,baseline+1,76,44,22,'#643813');
-    v.button(label,171,baseline,184,50,c.coinsKnown && !(owned && unlock) ?
-      () => c.wallet(!owned ? 'purchase' : equipped ? 'unequip' : 'equip',item.id) : null,true,'','',owned ? label : '购买');
+    v.art('coin',32,baseline+10,30,30);
+    v.text('余额 '+(c.coinsKnown?wallet.balance:'—'),66,baseline,97,49,16,'#643813',true);
+    v.button(label,164,baseline,195,50,c.coinsKnown && !(owned && unlock) && (owned || wallet.balance>=item.price) ?
+      () => c.wallet(!owned ? 'purchase' : equipped ? 'unequip' : 'equip',item.id) : null,true);
     return;
   }
   const balance=node(v.layer,'金币余额').addComponent(Graphics);
@@ -60,6 +61,7 @@ export function drawShop(c: CarromTable) {
   rect(balance,19,84,121,37,'#803f19',17);
   v.art('coin',24,87,31,31);
   v.text(c.coinsKnown ? String(wallet.balance) : '—',56,84,77,36,21,'#fff0b4',true);
+  if (!bag) v.button('赚金币',253,80,122,46,()=>c.go('tasks'));
   if (bag) v.text('已拥有 '+catalog.filter(g => ownsGood(wallet,g.id,now)).length+' 件',200,80,166,43,18,'#ffebba');
   const groups=[{name:bag ? '全部' : '热门推荐',slots:[] as string[]},...stockGroups];
   const group=Math.min(groups.length-1,Math.max(0,Math.floor(c.page/100)));
@@ -103,7 +105,7 @@ export function drawShop(c: CarromTable) {
       v.text(String(goods.price),px+30,py,pw-37,22,15,'#6b360d',true);
     }
     v.targets.push({name:goods.name,x,y,w:cellW,h:cellH,fn:() => {
-      c.shopSelection=goods.id; c.go('goodsDetail');
+      c.shopSelection=goods.id; c.shopCurrent=false; c.go('goodsDetail');
       if (goods.id==='chime') c.previewChime();
     }});
   });

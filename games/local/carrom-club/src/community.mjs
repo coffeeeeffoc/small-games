@@ -41,14 +41,18 @@ export function createClubCommunity({ storage, onRoom, onError, host = globalThi
     enabled,
     rooms,
     lobby: () => send(''),
-    async wallet(action, id = '') {
+    async wallet(action, id = '', at = Date.now()) {
       if (!action) return send('/wallet');
       const key = JSON.stringify(['wallet', action, id]);
-      const saved = storage?.getItem(key);
-      const operation = saved || pending.get(key) || requestId();
-      pending.set(key, operation);
-      storage?.setItem(key, operation);
-      const result = await send('/wallet', {action, id, requestId: operation});
+      // Match the server's daily reset. A lost receipt from yesterday cannot settle today's spin.
+      const prefix = ['draw', 'drawPaid', 'sign'].includes(action)
+        ? new Date(at + 8 * 3600000).toISOString().slice(0, 10) + '/'
+        : '';
+      const saved = storage?.getItem(key) || pending.get(key);
+      const operation = saved?.startsWith(prefix) ? saved.slice(prefix.length) : requestId();
+      pending.set(key, prefix + operation);
+      storage?.setItem(key, prefix + operation);
+      const result = await send('/wallet', { action, id, requestId: operation });
       pending.delete(key);
       storage?.removeItem(key);
       return result;

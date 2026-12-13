@@ -164,6 +164,28 @@ async function checkAnnouncements(page,ui) {
   assert.deepEqual((await ui.state()).targets.map(t => t.name), ['刷新','关闭','棋社赛程']);
   await ui.tap('棋社赛程');
   assert.equal((await ui.state()).socialPanel, 'bulletin');
+  // Simulate the published message and the wallet port, leaving the test service untouched.
+  await page.evaluate(async () => {
+    const cc=await System.import('cc');
+    const t=cc.director.getScene().getComponentInChildren('CarromTable');
+    t.originalWallet=t.community.wallet;
+    t.networkWallet={...t.save.data.wallet,receipts:[],balance:0};
+    t.community.wallet=async (action,id)=>{
+      if (action!=='claim' || id!=='club') throw Error('Unexpected claim');
+      return {wallet:{...t.networkWallet,receipts:['bulletin:club'],balance:30},serverNow:Date.now(),message:'补偿到账 · +30 金币'};
+    };
+  });
+  await publish([{...item,title:'【补偿30金币】维护结束',coins:30}]);
+  await ui.tap('领取补偿');
+  await expect.poll(async()=>(await ui.state()).wallet).toBe(30);
+  await expect.poll(async()=>(await ui.state()).targets.some(t=>t.name==='领取补偿')).toBe(false);
+  await page.evaluate(async()=>{
+    const cc=await System.import('cc');
+    const t=cc.director.getScene().getComponentInChildren('CarromTable');
+    t.community.wallet=t.originalWallet;
+    delete t.originalWallet;
+    t.networkWallet=null;
+  });
   await publish([{...item,title:'活动变更',body:'本周日开赛'}]);
   await ui.tap('返回');
   assert.ok((await ui.state()).targets.some(t => t.name === '活动变更'));
@@ -362,7 +384,14 @@ try {
     await ui.tap('每日签到');
     await ui.tap('‹');
     await ui.tap('转盘');
+    await ui.tap('奖品概率');
+    await ui.tap('返回转盘');
     await ui.tap('今日抽奖');
+    await expect.poll(async () => (await ui.state()).status).toContain('获得');
+    const afterSpin=(await ui.state()).wallet;
+    assert.ok(afterSpin>=30);
+    await ui.tap('金币转盘'); await ui.tap('取消');
+    assert.equal((await ui.state()).wallet,afterSpin);
     await ui.tap('‹');
     await ui.tap('商城');
     assert.equal((await ui.state()).screen, 'shop');
@@ -458,7 +487,7 @@ try {
     }
     await ui.stroke(from,{x:from.x+best.x/px,y:from.y+best.y/px});
     await expect.poll(async () => (await ui.state()).screen, { timeout: 15000 }).toBe('result');
-    await expect.poll(async () => (await ui.state()).wallet).toBe(40);
+    await expect.poll(async () => (await ui.state()).wallet).toBe(afterSpin+10);
     const clear = await ui.state();
     if (width === 390 && process.env.CARROM_RESULT_SCREENSHOT)
       await page.screenshot({path:process.env.CARROM_RESULT_SCREENSHOT});
@@ -468,7 +497,7 @@ try {
     assert.match(clear.result.detail, /三星达成/);
     assert.equal(clear.layoutWidth, mobile ? 390 : 740);
     if (offlineEconomy) {
-      for (const expected of [40, 40, 50]) {
+      for (const expected of [afterSpin+10, afterSpin+10, afterSpin+20]) {
         await ui.tap('额外 10 金币');
         await expect.poll(async () => (await ui.state()).wallet).toBe(expected);
       }
@@ -482,7 +511,7 @@ try {
     await page.reload();
     await expect
       .poll(async () => (await ui.state())?.wallet, { timeout: 60000 })
-      .toBe(offlineEconomy ? 50 : 40);
+      .toBe(afterSpin+(offlineEconomy ? 20 : 10));
     await ui.tap((await ui.state()).targets.some(t => t.name === '选择玩法') ? '选择玩法' : '开始对局');
     await ui.tap('无尽模式');
     await checkCleanTable();
@@ -608,6 +637,12 @@ try {
         await ui.tap('购买 · 35 金币');
         await expect.poll(async () => (await ui.state()).wallet).toBe(beforePurchase - 35);
       }
+      const frameVisible = () => page.evaluate(async () => {
+        const cc=await System.import('cc');
+        const t=cc.director.getScene().getComponentInChildren('CarromTable');
+        return t.v.layer.getComponentsInChildren(cc.Sprite).some(sp=>sp.spriteFrame===t.v.frames.get('item-coral-frame'));
+      });
+      assert.equal(await frameVisible(),true);
       await ui.tap('装备');
       await expect.poll(async () => (await ui.state()).targets.some(t => t.name === '卸下')).toBe(true);
       await ui.tap('‹');
@@ -616,9 +651,12 @@ try {
         return cc.director.getScene().getComponentInChildren('CarromTable').clubWallet.equipped['装饰'] || '';
       });
       assert.equal(await worn(), 'coral-frame');
-      await ui.tap('‹'); await ui.tap('背包');
+      await ui.tap('‹');
+      assert.equal(await frameVisible(),true);
+      await ui.tap('背包');
       await ui.tap('珊瑚珠边'); await ui.tap('卸下');
       await expect.poll(worn).toBe('');
+      assert.equal(await frameVisible(),false);
     }
     assert.deepEqual(errors, []);
     console.log(

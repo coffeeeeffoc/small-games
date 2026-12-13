@@ -11,6 +11,7 @@ import {
   Texture2D,
   resources,
   Vec3,
+  tween,
   HorizontalTextAlignment,
   VerticalTextAlignment,
   Layers,
@@ -391,7 +392,7 @@ export class TableView {
     return { x: p.x, y: -p.y };
   }
   private equipped: Record<string, string> = {};
-  clear(screen: string, equipped: Record<string, string> = {}) {
+  clear(screen: string, equipped: Record<string, string> = {}, resumable=false) {
     this.equipped = equipped;
     for (const child of [...this.layer.children]) {
       child.removeFromParent();
@@ -415,13 +416,7 @@ export class TableView {
     rect(g, -1600, -1200, 3900, 3300, '#40200e');
     if (screen !== 'home') this.art(screen === 'joinRoom' ? 'join-art' : screen === 'wheel' || screen === 'result' ? 'prize-room' : 'timber', 0, 0, this.width, this.h);
     if (screen === 'home') {
-      const centerH=Math.min(this.h*.63,this.width*1.02);
-      const top=this.h*.446-centerH*.49;
-      const tint=equipped['首页']==='moon-court'?'#a3a7df':equipped['首页']==='amber-court'?'#ffbf87':'#ffffff';
-      this.art('court-top',0,0,this.width,top+1).color=color(tint);
-      this.art('court-center',0,top,this.width,centerH).color=color(tint);
-      this.art('court-foot',0,top+centerH-1,this.width,this.h-top-centerH+1).color=color(tint);
-      this.homeTable(top+centerH*.614);
+      this.court(this.layer,this.h,equipped['首页'],resumable);
     } else {
       if (screen !== 'result') {
         const trim = node(this.layer, '木框标题栏').addComponent(Graphics);
@@ -513,28 +508,10 @@ export class TableView {
   sticker(id: string, x: number, y: number, size: number, parent = this.layer) {
     return this.art('emote-' + id,x,y,size,size,parent).node;
   }
-  portraitMark(avatar: string, frame: string, x: number, y: number, r: number, parent = this.layer) {
-    const g = node(parent, '棋手装扮').addComponent(Graphics);
-    if (avatar === 'red-queen') {
-      circle(g, x, y, r, '#842f25');
-      circle(g, x, y, r * .87, '#b94437');
-      ring(g, x, y, r * .78, 1.6, '#ffd597');
-      this.text('后', x-r, y-r, 2*r, 2*r, r, '#ffe6ae', false, parent);
-    } else if (avatar === 'jade-seal') {
-      rect(g, x-r, y-r, r*2, r*2, '#cdae6c', 6);
-      rect(g, x-r+2, y-r+2, r*2-4, r*2-4, '#24675c', 5);
-      this.text('弈', x-r, y-r, 2*r, 2*r, r, '#ffedb6', false, parent);
-    }
-    if (frame === 'laurel') {
-      ring(g, x, y, r, 2, '#f5ca63');
-      ring(g, x, y, r-3, 1, '#ffeeb9');
-    } else if (frame === 'coral-frame') {
-      ring(g, x, y, r, 1.7, '#df8d6b');
-      for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4;
-        circle(g, x+r*Math.cos(a), y+r*Math.sin(a), r*.115, '#ee846c');
-      }
-    }
+  portrait(x:number,y:number,r:number,avatar=this.equipped['头像'],frame=this.equipped['装饰'],parent=this.layer) {
+    const size=frame ? r*1.66 : r*2;
+    this.emblem(avatar ? 'item-'+avatar : 'head-boy',x,y,size,parent);
+    if (frame) this.emblem('item-'+frame,x,y,r*2.24,parent);
   }
   homeBar(balance: number | string, cleared: number, stars: number, settings: () => void, player = '棋社棋手') {
     const g = node(this.layer, '棋友状态').addComponent(Graphics);
@@ -543,8 +520,7 @@ export class TableView {
     rect(g, 149, 14, 77, 28, '#55290f', 14);
     rect(g, 234, 12, 96, 32, '#583315', 16);
     rect(g, 236, 14, 92, 28, '#55290f', 14);
-    this.emblem('head-boy', 32, 29, 46);
-    this.portraitMark(this.equipped['头像'], this.equipped['装饰'], 32, 29, 23);
+    this.portrait(32,29,23);
     this.text(player, 60, 6, 83, 23, 16, '#fff2c8', true);
     this.text('已通关 ' + cleared + ' / 120', 62, 27, 116, 15, 12, '#ffe3a0', true);
     this.emblem('gold-crown', 162, 28, 28);
@@ -680,19 +656,21 @@ export class TableView {
     if (fn) this.text('三星 ≤' + l.par + '杆', bx + size + 2, by + 52, w - size - 14, 22, 13, '#66411a');
     if (fn) this.targets.push({ x, y, w, h, fn, name: index + 1 + '   ' + l.title });
   }
-  slider(x: number, y: number, w: number, h: number) {
-    this.rail = node(this.layer, '摆位滑轨');
-    this.plate('mahogany', x, y, w, h, this.rail);
-    const g = node(this.rail, '铜制摆位轨道').addComponent(Graphics);
+  slider(x: number, y: number, w: number, h: number, preview?:Node) {
+    const rail = node(preview || this.layer, '摆位滑轨');
+    this.plate('mahogany', x, y, w, h, rail);
+    const g = node(rail, '铜制摆位轨道').addComponent(Graphics);
 
     line(g,x+16,y+h/2,x+w-16,y+h/2,9,'#49230f');
     line(g,x+16,y+h/2-1,x+w-16,y+h/2-1,4,'#aa651b');
-    this.knob = node(this.rail, '黄铜摆位柄', 0, y + h / 2);
-    const dot = this.knob.addComponent(Graphics);
+    const knob = node(rail, '黄铜摆位柄', x+w/2, y + h / 2);
+    const dot = knob.addComponent(Graphics);
     circle(dot, 0, 2, 13, '#6c340f');
     circle(dot, 0, 0, 12, '#ffeaa5');
     circle(dot, 0, -1, 10, '#ffba33');
     circle(dot, -2, -4, 5, '#ffe593');
+    if (preview) return;
+    this.rail=rail; this.knob=knob;
     this.targets.push({ x, y, w, h, fn: () => {}, name: '底 线 摆 位' });
   }
   slideKnob(position: number) {
@@ -1136,11 +1114,11 @@ export class TableView {
     r.label.string = value + '%';
     r.knob.setPosition(r.x + (r.w * (value - min)) / (max - min), -r.y);
   }
-  cancelSlot(x: number, y: number) {
+  cancelSlot(x: number, y: number, preview?:Node) {
     const w = 60,
       h = 56;
-    this.cancelZone = { x, y, w, h };
-    const zone = node(this.layer, '取消击球', x + w / 2, y + h / 2);
+    if (!preview) this.cancelZone = { x, y, w, h };
+    const zone = node(preview || this.layer, '取消击球', x + w / 2, y + h / 2);
     const draw = (parent: Node, armed: boolean) => {
       const g = parent.addComponent(Graphics);
       const fg = armed ? '#473019' : '#f7ead3';
@@ -1153,6 +1131,7 @@ export class TableView {
       this.text(armed ? '松手撤杆' : '撤杆', -26, 0, 52, 21, armed ? 12 : 14, fg, false, parent);
     };
     draw(zone, false);
+    if (preview) return;
     this.cancelHighlight = node(zone, '松手撤杆');
     draw(this.cancelHighlight, true);
     this.cancelHighlight.active = false;
@@ -1166,16 +1145,40 @@ export class TableView {
   hit(x: number, y: number) {
     return this.targets.find((t) => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h);
   }
-  private homeTable(cy: number) {
+  private court(parent:Node,h:number,theme:string,compact=false) {
+    const centerH=Math.min(h*.63,390*1.02);
+    const top=h*.446-centerH*.49-(compact?Math.max(0,177-h*.16):0);
+    const tint=theme==='moon-court'?'#a3a7df':theme==='amber-court'?'#ffbf87':'#ffffff';
+    this.art('court-top',0,0,390,top+1,parent).color=color(tint);
+    this.art('court-center',0,top,390,centerH,parent).color=color(tint);
+    this.art('court-foot',0,top+centerH-1,390,h-top-centerH+1,parent).color=color(tint);
+    if (theme==='moon-court' || theme==='amber-court') {
+      const night=theme==='moon-court', sky=node(parent,'庭院天色').addComponent(Graphics);
+      rect(sky,0,0,390,h,night?'#17285d85':'#e546192e');
+      const y=top+centerH*.087;
+      for (let i=5;i>0;i--) circle(sky,270,y,19+i*5,night?'#b7d5ff0c':'#ffab251c');
+      circle(sky,270,y,20,night?'#fff6ce':'#ffa522');
+      if (night) {
+        circle(sky,263,y-5,17,'#383058');
+        for(const [x,dy] of [[92,8],[126,-12],[154,8],[204,-15],[236,16],[312,-12]]) {
+          line(sky,x-3,y+dy,x+3,y+dy,1.3,'#ffe3ae');
+          line(sky,x,y+dy-4,x,y+dy+4,1.3,'#ffe3ae');
+        }
+      }
+    }
+    const cy=top+centerH*.614;
     // Match the perspective of the club illustration, using the same printed surface and skins.
-    const tilt=node(this.layer,'会所棋桌',this.width/2,cy);
+    const tilt=node(parent,'会所棋桌',195,cy);
     tilt.setScale(1,.68,1);
     const table=node(tilt,'桌面');
     table.angle=20;
     const rim=node(table,'桌沿').addComponent(Graphics);
     for (let i=20;i>0;i-=2)
       rect(rim,-114-i*.36,-114+i*.93,228,228,i>16 ? '#421805' : '#753411',9);
-    const surface=this.woodBoard(-112,-112,224,false,table);
+    this.sampleBoard(table,-112,-112,224);
+  }
+  private sampleBoard(parent:Node,x:number,y:number,size:number,skin=this.equipped['棋桌']) {
+    const surface=this.woodBoard(x,y,size,false,parent,skin);
     const g=node(surface,'展示棋局').addComponent(Graphics);
     for (const [x,y] of pocketsFor(null)) drawPocket(g,x,y,POCKET_RADIUS);
     const pieces: [string,number,number][] = [
@@ -1189,17 +1192,64 @@ export class TableView {
       drawDisk(g,x,y,r,kind,this.equipped['棋子']);
     }
   }
-  private woodBoard(x:number,y:number,size:number,miniature:boolean,parent=this.layer) {
+  previewItem(slot:string,id:string,x:number,y:number,size:number,animate:boolean) {
+    const stage=node(this.layer,'试穿'+slot,x,y);
+    const scale=size/240;
+    stage.setScale(scale,scale,1);
+    switch(slot) {
+      case '头像': this.portrait(0,0,102,id,undefined,stage); break;
+      case '装饰': this.portrait(0,0,102,undefined,id,stage); break;
+      case '棋桌': this.sampleBoard(stage,-115,-115,230,id); break;
+      case '首页': {
+        const court=node(stage,'庭院预览',-78,-120);
+        court.setScale(.4,.4,1);
+        this.court(court,600,id); break;
+      }
+      case '布局': {
+        const west=id==='west-seat';
+        this.sampleBoard(stage,-88,-119,176);
+        const controls=node(stage,'左右手布局',-118,64);
+        controls.setScale(.77,.77,1);
+        this.slider(west?66:0,5,236,46,controls);
+        this.cancelSlot(west?0:242,0,controls);
+        break;
+      }
+      case '棋子': case '碰撞': {
+        const pair=node(stage,'实战棋子');
+        pair.setScale(2.72,2.72,1);
+        const g=pair.addComponent(Graphics);
+        const skin=slot==='棋子'?id:this.equipped['棋子'];
+        drawDisk(g,-18,5,18,'white',skin);
+        drawDisk(g,18,-5,18,'black',skin);
+        if(slot==='碰撞' && id) {
+          const spark=node(pair,'碰撞火花');
+          impactSpark(spark.addComponent(Graphics),id,0,0,14);
+          if(animate) tween(spark).set({scale:new Vec3(.28,.28,1)})
+            .to(.4,{scale:new Vec3(1.34,1.34,1)},{easing:'quadOut'}).delay(.55).union().repeatForever().start();
+        }
+        break;
+      }
+      case '表情':
+        this.sticker('taunt',-117,-58,116,stage);
+        this.sticker('praise',1,-58,116,stage); break;
+      case '回复':
+        this.emblem('item-'+id,0,-24,166,stage);
+        this.sheet(-85,58,170,51,stage);
+        this.text('承让了！',-85,58,170,51,25,'#613413',false,stage); break;
+      default: this.emblem('item-'+id,0,0,210,stage);
+    }
+  }
+  private woodBoard(x:number,y:number,size:number,miniature:boolean,parent=this.layer,skin=this.equipped['棋桌']) {
     const board = node(parent,'枫木棋盘',x,y);
     board.setScale(size/1000,size/1000,1);
-    this.art('board',-8,-8,1016,1016,board).color=color('#804236');
+    this.art('board',-8,-8,1016,1016,board).color=color(skin==='seaglass'?'#769b82':skin==='walnut'?'#683422':'#804236');
     const lip = node(board,'红木内框').addComponent(Graphics);
     rect(lip,53,53,894,894,'#481e0d',46);
     rect(lip,58,58,884,884,'#914522',43);
     rect(lip,63,63,874,874,'#361e11',40);
-    const skin=this.equipped['棋桌'];
     this.art('maple',70,70,860,860,board).color=color(
       skin==='seaglass' ? '#9ed8c6' : skin==='walnut' ? '#cc9875' : '#fff6ef');
+    if (skin==='seaglass') rect(node(board,'青瓷釉色').addComponent(Graphics),70,70,860,860,'#76ddcdb5',29);
     markBoard(board,miniature);
     return board;
   }

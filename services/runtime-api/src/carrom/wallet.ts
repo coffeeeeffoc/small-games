@@ -1,6 +1,7 @@
+import { randomInt } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { openDatabase } from '@coffeeeeffoc/service-kit';
+import type { NightAnnouncement, openDatabase } from '@coffeeeeffoc/service-kit';
 import { assertResourceAuth, playerIdOf, type PlayerAuth } from '../competition/auth.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
 import { CompetitionError } from '../competition/types.js';
@@ -23,8 +24,8 @@ const rules = import(
 const mutation = z
   .object({
     requestId: z.uuid(),
-    action: z.enum(['buy', 'purchase', 'equip', 'unequip', 'sign', 'draw']),
-    id: z.string().max(32).default(''),
+    action: z.enum(['buy', 'purchase', 'equip', 'unequip', 'sign', 'draw', 'drawPaid', 'claim']),
+    id: z.string().max(48).default(''),
   })
   .strict();
 
@@ -57,6 +58,22 @@ export async function assertCarromSticker(tx: Tx, playerId: string, at: number) 
   if (!row || !(await rules).ownsGood(row.wallet, 'tea-stickers', at))
     throw new CompetitionError('STICKER_EXPIRED', 403);
 }
+// Only explicitly marked, time-limited publications grant compensation.
+export function bulletinCoins(item: NightAnnouncement, at: number) {
+  if (!item.enabled || item.startsAt > at || !item.endsAt || at >= item.endsAt) return 0;
+  return Number(/^【补偿(10|30|50|100)金币】/.exec(item.title)?.[1] ?? 0);
+}
+async function claimBulletin(tx: Tx, wallet: Wallet, id: string, at: number) {
+  const receipt = 'bulletin:' + id;
+  if (wallet.receipts.includes(receipt)) return '这份补偿已领取';
+  const [row] = await tx.execute(sql`select announcements from carrom_operations.published`);
+  const item = (row?.announcements as NightAnnouncement[]).find((a) => a.id === id);
+  const coins = item && bulletinCoins(item, at);
+  if (!coins) return '补偿未开放或已结束';
+  wallet.receipts.push(receipt);
+  wallet.balance += coins;
+  return '补偿到账 · +' + coins + ' 金币';
+}
 export function createCarromWallet(db: Database, now: () => number, control?: CompetitionControl) {
   return (auth: PlayerAuth, input?: unknown) =>
     db.transaction(async (tx) => {
@@ -70,9 +87,11 @@ export function createCarromWallet(db: Database, now: () => number, control?: Co
       const cmd = mutation.parse(input);
       const { GOODS, transact } = await rules;
       if (
-        ['sign', 'draw'].includes(cmd.action)
+        ['sign', 'draw', 'drawPaid'].includes(cmd.action)
           ? !!cmd.id
-          : !GOODS.some((g: { id: string }) => g.id === cmd.id)
+          : cmd.action === 'claim'
+            ? !cmd.id
+            : !GOODS.some((g: { id: string }) => g.id === cmd.id)
       )
         throw new CompetitionError('INVALID_ITEM', 422);
       const key = JSON.stringify([cmd.action, cmd.id]);
@@ -84,7 +103,17 @@ export function createCarromWallet(db: Database, now: () => number, control?: Co
       }
       // Calendar rewards use Shanghai midnight in every deployment.
       const day = new Date(at + 8 * 3600000).toISOString().slice(0, 10);
-      const message: string = transact(wallet, cmd.action, cmd.id, day, Math.random, at);
+      const message: string =
+        cmd.action === 'claim'
+          ? await claimBulletin(tx, wallet, cmd.id, at)
+          : transact(
+              wallet,
+              cmd.action,
+              cmd.id,
+              day,
+              () => randomInt(0x100000000) / 0x100000000,
+              at,
+            );
       await save(tx, id, wallet);
       await tx.execute(
         sql`insert into runtime.carrom_wallet_receipts values(${id},${cmd.requestId},${key},${message})`,

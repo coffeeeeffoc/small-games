@@ -19,13 +19,13 @@ export const GOODS = [
   { id: 'west-seat', slot: '布局', name: '西席棋桌', price: 45, detail: '将撤杆区移到滑杆左侧，方便左手操作' },
   { id: 'moon-court', slot: '首页', name: '月下庭院', price: 80, detail: '以靛蓝色月夜庭院装扮首页' },
   { id: 'red-queen', slot: '头像', name: '红后棋徽', price: 45, detail: '用绯红棋后徽章替换首页棋手头像' },
-  { id: 'laurel', slot: '装饰', name: '桂冠金环', price: 40, detail: '在棋手头像外镶上双层金环' },
+  { id: 'laurel', slot: '装饰', name: '桂冠金环', price: 40, detail: '金花桂叶与红宝石环绕头像' },
   { id: 'seaglass', slot: '棋桌', name: '青瓷棋面', price: 85, detail: '青釉棋面与原木台边' },
   { id: 'plum-rim', slot: '棋子', name: '梅花嵌边', price: 55, detail: '棋子边缘嵌入五瓣梅花' },
   { id: 'ice-spark', slot: '碰撞', name: '冰晶碎光', price: 65, detail: '相撞时飞出四枚蓝色冰晶' },
   { id: 'amber-court', slot: '首页', name: '夕照庭院', price: 75, detail: '金红夕照落入庭院' },
-  { id: 'jade-seal', slot: '头像', name: '碧玉方印', price: 50, detail: '碧玉方章，阳刻一个弈字' },
-  { id: 'coral-frame', slot: '装饰', name: '珊瑚珠边', price: 35, detail: '八颗朱珠环绕棋手头像' },
+  { id: 'jade-seal', slot: '头像', name: '碧玉方印', price: 50, detail: '镶金方印，中央嵌一方青玉' },
+  { id: 'coral-frame', slot: '装饰', name: '珊瑚珠边', price: 35, detail: '珊瑚花与珍珠环绕棋手头像' },
 ];
 export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].includes(item.id));
 
@@ -40,12 +40,51 @@ function grant(wallet, item, now) {
   if (!wallet.owned.includes(item.id)) wallet.owned.push(item.id);
   if (item.days) (wallet.expires ??= {})[item.id] = now + item.days * 86400000;
 }
+export const SPIN_COST = 30;
+export const MAX_PAID_SPINS = 3;
+export function wheelPrizes(wallet, now, catalog = GOODS) {
+  const pool = catalog.filter((item) => !ownsGood(wallet, item.id, now));
+  // Angular size is decorative. The same integer weights drive the draw and the odds panel.
+  return [
+    { coins: 5, percent: 22 }, { coins: 30, percent: 10 },
+    { coins: 10, percent: 24 }, { coins: 100, percent: 1 },
+    { coins: 15, percent: 18 }, { coins: 50, percent: 5 },
+    { coins: 20, percent: 12 }, { coins: pool.length ? 0 : 60, percent: 8, pool },
+  ];
+}
+function spin(wallet, paid, day, random, now, catalog) {
+  if (wallet.lastDraw > day) return '请检查系统日期';
+  const used = wallet.lastDraw === day ? wallet.paidSpins || 0 : 0;
+  if (paid) {
+    if (wallet.lastDraw !== day) return '请先使用今日免费次数';
+    if (used >= MAX_PAID_SPINS) return '今日金币转盘次数已用完';
+    if (wallet.balance < SPIN_COST) return '金币不足，签到或完成棋局可获得金币';
+  } else if (wallet.lastDraw === day) return '今天的免费次数已用完';
+  const prizes = wheelPrizes(wallet, now, catalog);
+  let ticket = random() * 100;
+  const index = prizes.findIndex((p) => (ticket -= p.percent) < 0);
+  const prize = prizes[index];
+  const pool = prize.pool;
+  const item = !prize.coins && pool?.length ? pool[Math.floor(random() * pool.length)] : null;
+  if (paid) wallet.balance -= SPIN_COST;
+  wallet.lastDraw = day;
+  wallet.paidSpins = paid ? used + 1 : 0;
+  wallet.lastPrize = { index, id: item?.id || '', coins: prize.coins };
+  if (item) {
+    grant(wallet, item, now);
+    return '获得「' + item.name + '」 · 已放入背包';
+  }
+  wallet.balance += prize.coins;
+  return '获得 ' + prize.coins + ' 金币';
+}
+
 export function newWallet() {
   return {
     balance: 0,
     games: 0,
     lastSign: '',
     lastDraw: '',
+    paidSpins: 0,
     owned: [],
     equipped: {},
     expires: {},
@@ -67,18 +106,8 @@ export function transact(wallet, action, value, day = clubDay(), random = Math.r
     wallet.balance += 30;
     return '签到成功 · +30 金币';
   }
-  if (action === 'draw') {
-    if (wallet.lastDraw >= day) return '今天的礼物已领取';
-    wallet.lastDraw = day;
-    const pool = catalog.filter((x) => !ownsGood(wallet, x.id, now));
-    if (!pool.length) {
-      wallet.balance += 15;
-      return '全套收藏奖励 · +15 金币';
-    }
-    const prize = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
-    grant(wallet, prize, now);
-    return '抽中「' + prize.name + '」 · 可到商城装备';
-  }
+  if (action === 'draw' || action === 'drawPaid')
+    return spin(wallet, action === 'drawPaid', day, random, now, catalog);
   if (item && action === 'purchase') {
     if (ownsGood(wallet, value, now)) return '已拥有「' + item.name + '」';
     if (wallet.balance < item.price) return '金币不足';

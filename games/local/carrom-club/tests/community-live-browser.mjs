@@ -130,18 +130,25 @@ async function checkRoomAccess(a,b) {
   await b.tap('离开棋桌'); await b.screens('joinRoom'); await b.back('rooms');
   await a.tap('离开棋桌'); await a.screens('rooms');
   await a.tap('随机匹配'); await a.screens('room');
-  await wait(async () => (await a.names()).includes('离开棋桌')).toBe(true);
-  await wait(async () => (await a.labels()).includes('正在匹配棋友…')).toBe(true);
+  await wait(async () => (await a.names()).includes('取消匹配')).toBe(true);
   assert.equal((await a.read()).seats,1);
+  assert.ok(!(await a.names()).includes('准备好了'));
+  await a.tap('取消匹配'); await a.screens('rooms');
+  await a.tap('随机匹配'); await a.screens('room');
+  await wait(async () => (await a.names()).includes('取消匹配')).toBe(true);
   await png(a.page,'17-自动开桌');
-  await b.tap('随机匹配'); await b.screens('room');
+  await b.tap('随机匹配');
+  await Promise.all([a.screens('play'),b.screens('play')]);
   assert.equal((await b.read()).room,(await a.read()).room);
   await wait(async () => (await a.read()).seats).toBe(2);
-  await wait(async () => (await a.labels()).includes('房间等待')).toBe(true);
-  await wait(async () => (await b.names()).includes('准备好了')).toBe(true);
-  await png(b.page,'17-随机入座');
-  for (const p of [b,a]) {
-    await p.tap('离开棋桌'); await p.screens('rooms'); await p.back('home');
+  await wait(async () => (await b.names()).includes('底 线 摆 位')).toBe(true);
+  await png(b.page,'17-自动开局');
+  for(const p of [a,b]) {
+    await p.page.evaluate(async () => {
+      const cc = await System.import('cc');
+      await cc.director.getScene().getComponentInChildren('CarromTable').community.rooms.leave();
+    });
+    await p.screens('home');
   }
 }
 async function outageCheck() {

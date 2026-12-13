@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { createCarromWallet } from '../src/carrom/wallet.js';
 import { expect, it, vi } from 'vitest';
 import { createCarromStore } from '../src/carrom/store.js';
 import type { Engine, Room } from '../src/carrom/types.js';
@@ -91,4 +93,41 @@ it('refuses disabled/recovered old rounds before timeout scoring, while leave ne
   expect(f.room().status).toBe('abandoned');
   expect(f.room().series[0]!.points).toBe(0);
   expect(f.gate.events.indexOf('control')).toBeLessThan(f.gate.events.indexOf('room-lock'));
+});
+
+it('credits only active published compensation once, independent of request id', async () => {
+  let at = 100;
+  const gift = {
+    id: randomUUID(),
+    title: '【补偿30金币】停服维护',
+    enabled: true,
+    startsAt: 101,
+    endsAt: 105,
+  };
+  const wallet = { balance: 0, receipts: [] };
+  const { db } = controlDatabase((text) => {
+    if (text.includes('select wallet from')) return [{ wallet }];
+    if (text.includes('carrom_operations.published')) return [{ announcements: [gift] }];
+    return [];
+  });
+  const store = createCarromWallet(db, () => at);
+  const claim = (id: string = gift.id) =>
+    store('a', { action: 'claim', id, requestId: randomUUID() });
+  await claim();
+  at = 101;
+  await claim('unknown');
+  gift.enabled = false;
+  await claim();
+  gift.enabled = true;
+  gift.title = '普通公告';
+  await claim();
+  expect(wallet.balance).toBe(0);
+  gift.title = '【补偿30金币】停服维护';
+  await claim();
+  await claim();
+  expect(wallet.balance).toBe(30);
+  gift.id = randomUUID();
+  at = 105;
+  await claim();
+  expect(wallet.balance).toBe(30);
 });

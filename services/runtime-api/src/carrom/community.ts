@@ -1,10 +1,9 @@
-import { createCarromWallet, assertCarromSticker } from './wallet.js';
+import { createCarromWallet, assertCarromSticker, bulletinCoins } from './wallet.js';
 import type { NightAnnouncement } from '@coffeeeeffoc/service-kit';
 import type { Room } from './types.js';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { openDatabase } from '@coffeeeeffoc/service-kit';
-import type { FastifyInstance } from 'fastify';
 import { assertResourceAuth, playerIdOf, type PlayerAuth } from '../competition/auth.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
 import { publicProfile } from '../competition/profile.js';
@@ -19,7 +18,7 @@ const post = chatSendSchema
   .safeExtend({ sticker: stickerSchema.optional() })
   .refine((input) => !!input.text && (!input.roomCode || input.roomCode.length === 12));
 const roomCodeSchema = z.string().regex(/^[0-9A-F]{12}$/);
-const emoteSchema = z
+export const emoteSchema = z
   .object({
     requestId: z.uuid(),
     round: z.number().int().positive(),
@@ -130,7 +129,10 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
           online: online.map(person),
           publicMessages,
           inbox,
-          announcements,
+          announcements: announcements.map((item) => ({
+            ...item,
+            coins: bulletinCoins(item, now()),
+          })),
           messages: [...publicMessages, ...inbox]
             .sort((a, b) => (BigInt(a.id) > BigInt(b.id) ? -1 : 1))
             .slice(0, 50),
@@ -163,7 +165,11 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
         if (input.sticker && input.sticker !== 'hello') await assertCarromSticker(tx, owner, now());
         if (input.roomCode) {
           const room = await memberRoom(tx, input.roomCode, auth);
-          if (room.status !== 'waiting' || room.players.length >= room.settings.maxPlayers)
+          if (
+            room.quickMatch ||
+            room.status !== 'waiting' ||
+            room.players.length >= room.settings.maxPlayers
+          )
             throw new CompetitionError('INVITATION_UNAVAILABLE', 422);
         }
         if (input.recipientId) {
@@ -278,41 +284,4 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
       });
     },
   };
-}
-
-export function registerClubRoutes(
-  routes: FastifyInstance,
-  store: ReturnType<typeof createClubStore>,
-  player: (authorization: string | undefined) => Promise<PlayerAuth>,
-) {
-  routes.get('/carrom/club', async (request) =>
-    store.lobby(await player(request.headers.authorization)),
-  );
-  const options = { bodyLimit: 2048, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
-  routes.post('/carrom/club/presence', options, async (request) =>
-    store.presence(await player(request.headers.authorization)),
-  );
-  const params = z.object({ code: roomCodeSchema });
-  routes.get('/carrom/club/rooms/:code/emotes', async (request) =>
-    store.emotes(await player(request.headers.authorization), params.parse(request.params).code),
-  );
-  routes.post('/carrom/club/rooms/:code/emotes', options, async (request) =>
-    store.emotes(
-      await player(request.headers.authorization),
-      params.parse(request.params).code,
-      emoteSchema.parse(request.body),
-    ),
-  );
-  routes.get('/carrom/club/wallet', async (request) =>
-    store.wallet(await player(request.headers.authorization)),
-  );
-  routes.post('/carrom/club/wallet', options, async (request) =>
-    store.wallet(await player(request.headers.authorization), request.body),
-  );
-  routes.post('/carrom/club/messages', options, async (request) =>
-    store.post(await player(request.headers.authorization), request.body),
-  );
-  routes.post('/carrom/club/friends', options, async (request) =>
-    store.friend(await player(request.headers.authorization), request.body),
-  );
 }

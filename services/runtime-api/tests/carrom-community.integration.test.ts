@@ -131,6 +131,18 @@ const url = process.env.CARROM_TEST_DATABASE_URL;
       const sign = { requestId: randomUUID(), action: 'sign' };
       await Promise.all([send(walletPath, a.token, sign), send(walletPath, a.token, sign)]);
       expect((await send(walletPath, a.token)).wallet.balance).toBe(30);
+      const free = { requestId: randomUUID(), action: 'draw' };
+      const paid = { requestId: randomUUID(), action: 'drawPaid' };
+      await send(walletPath, spectator.token, sign);
+      const previous = (await send(walletPath, spectator.token, free)).wallet;
+      const spins = await Promise.all([
+        send(walletPath, spectator.token, paid),
+        send(walletPath, spectator.token, paid),
+      ]);
+      expect(spins[0].wallet.paidSpins).toBe(1);
+      expect(spins[0].wallet.balance).toBe(previous.balance - 30 + spins[0].wallet.lastPrize.coins);
+      expect(spins[0]).toEqual(spins[1]);
+      await send(walletPath, spectator.token, { ...paid, id: '100' }, 422);
       const buy = { action: 'buy', id: 'tea-stickers', requestId: randomUUID() };
       await Promise.all([send(walletPath, a.token, buy), send(walletPath, a.token, buy)]);
       expect((await send(walletPath, a.token)).wallet.balance).toBe(5);

@@ -55,6 +55,7 @@ export type Room = {
   killEpoch?: number;
   passwordHash?: string;
   inviteOnly?: boolean;
+  quickMatch?: boolean;
   game: 'carrom-club';
   code: string;
   version: number;

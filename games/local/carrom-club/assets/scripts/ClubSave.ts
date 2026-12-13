@@ -35,6 +35,7 @@ function restore(value: any, fallback: any) {
     w = value.wallet || {};
   wallet.balance = number(w.balance);
   wallet.games = number(w.games);
+  wallet.paidSpins = number(w.paidSpins);
   for (const key of ['lastSign', 'lastDraw'])
     wallet[key] = typeof w[key] === 'string' && /^\d{4}-\d\d-\d\d$/.test(w[key]) ? w[key] : '';
   wallet.owned = GOODS.filter((item) => Array.isArray(w.owned) && w.owned.includes(item.id)).map(

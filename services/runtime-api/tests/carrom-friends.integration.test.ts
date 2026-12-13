@@ -75,7 +75,14 @@ const databaseUrl = process.env.CARROM_TEST_DATABASE_URL;
         inviteOnly: false,
         settings: { mode: 'classic', maxPlayers: 2 },
       });
-      expect(pair.find((r) => r.you)).toMatchObject({ matching: false });
+      const started = pair.find((r) => r.you);
+      expect(started).toMatchObject({ matching: false, status: 'playing', round: 1 });
+      for (const player of [b!, c!]) {
+        const retry = await match(player);
+        expect(retry.code).toBe(started.code);
+        expect(retry.state).toEqual(started.state);
+        expect(retry.turnDeadline).toBe(started.turnDeadline);
+      }
       await leave(pair[0].code, b!);
       await leave(pair[0].code, c!);
       await request(join, b!.token, { code: invited.code });
@@ -91,6 +98,13 @@ const databaseUrl = process.env.CARROM_TEST_DATABASE_URL;
       expect(waiting).toMatchObject({ matching: true, hostId: b!.playerId, you: 0 });
       expect(waiting.code).not.toBe(locked.code);
       expect((await match(b!)).code).toBe(waiting.code);
+      await request(join, c!.token, { code: waiting.code }, 404);
+      await request(
+        '/carrom/rooms/' + waiting.code + '/ready?rules=2',
+        b!.token,
+        { revision: 1, ready: true },
+        422,
+      );
       await leave(waiting.code, b!);
       await request(join, b!.token, { code: locked.code, password: 'abcd' });
       const open = await request('/carrom/rooms?rules=2', a!.token, { mode: 'classic' });
@@ -103,17 +117,26 @@ const databaseUrl = process.env.CARROM_TEST_DATABASE_URL;
       rooms.push(legacy.code);
       expect(legacy.settings.mode).toBe('singles');
       await leave(legacy.code, b!);
-      // One seat left. The second contender becomes the next waiting host.
-      const contenders = await Promise.all([match(b!), match(c!)]);
-      const next = contenders.find((r) => r.code !== open.code);
+      // Manual rooms remain on the friends path, even without a password.
+      const quick = await match(b!);
+      rooms.push(quick.code);
+      expect(quick.code).not.toBe(open.code);
+      const contenders = await Promise.all([match(c!), match(d!)]);
+      const next = contenders.find((r) => r.code !== quick.code);
       expect(next).toMatchObject({ you: 0, matching: true });
       rooms.push(next.code);
-      const winner = contenders[0].code === open.code ? b! : c!;
-      expect(await match(winner)).toMatchObject({ code: open.code, you: 1 });
-      expect(await match(d!)).toMatchObject({ code: next.code, you: 1, matching: false });
-      expect(
-        (await request('/carrom/rooms/' + open.code + '?rules=2', a!.token)).players,
-      ).toHaveLength(2);
+      expect(contenders.find((r) => r.code === quick.code)).toMatchObject({
+        you: 1,
+        status: 'playing',
+      });
+      const manual = await request(join, outside!.token, { code: open.code });
+      expect(manual).toMatchObject({ status: 'waiting', quickMatch: false, matching: false });
+      await request(
+        '/carrom/rooms/' + open.code + '/start?rules=2',
+        a!.token,
+        { revision: manual.revision },
+        409,
+      );
       let room = await request('/carrom/rooms', a!.token, { mode: 'colors', board: 'random' });
       rooms.push(room.code);
       const code = room.code;
