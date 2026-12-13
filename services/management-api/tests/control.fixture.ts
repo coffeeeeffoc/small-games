@@ -2,6 +2,7 @@ import {
   CONTROL_GAMES,
   CONTROL_PERMISSIONS,
   type Audit,
+  type CarromBulletins,
   type ControlMember,
   type ControlRole,
   type ControlStore,
@@ -22,6 +23,7 @@ export const controlSnapshot = (): Snapshot => ({
 /** Behavioral adapter with atomic rollback and serialized transactions, not evidence of PostgreSQL execution. */
 export function memoryControlStore() {
   let state = {
+    bulletins: { revision: 0, published: [], draft: [] } as CarromBulletins,
     members: [] as ControlMember[],
     roles: [
       {
@@ -50,6 +52,17 @@ export function memoryControlStore() {
       const pending = tail.then(async () => {
         const draft = structuredClone(state);
         const result = await work({
+          async carromBulletins() {
+            return structuredClone(draft.bulletins);
+          },
+          async writeCarromBulletins(expected, announcements) {
+            if (draft.bulletins.revision !== expected) return false;
+            if (announcements === undefined)
+              draft.bulletins.published = structuredClone(draft.bulletins.draft);
+            else draft.bulletins.draft = structuredClone(announcements);
+            draft.bulletins.revision++;
+            return true;
+          },
           async members() {
             return structuredClone(draft.members);
           },

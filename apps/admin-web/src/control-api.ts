@@ -17,6 +17,14 @@ export type Snapshot = {
   games: Record<string, GameState>;
   nightOperations?: NightOperations;
 };
+export type CarromAnnouncement = NightOperations['announcements'][number] & {
+  compensation?: { coins: number; claimUntil: number };
+};
+export type CarromBulletins = {
+  revision: number;
+  draft: CarromAnnouncement[];
+  published: CarromAnnouncement[];
+};
 export type Session = {
   login: string;
   csrfToken: string;
@@ -98,6 +106,7 @@ const errors: Record<string, string> = {
   FORBIDDEN: '访问权限已变化，正在重新确认登录状态。',
   forbidden: '成员权限已撤销，请重新登录。',
   authentication_required: '登录已过期，请重新登录。',
+  CARROM_DEADLINE_EXPIRED: '领取截止时间已过，请延长期限或关闭补偿。',
   VERSION_CONFLICT: '版本已变化。草稿已保留，请对照最新配置后重新确认。',
   LAST_ADMINISTRATOR: '必须保留至少一位已绑定 GitHub 的有效管理员。',
   BUILTIN_ROLE: '内置管理员角色不能修改或删除。',
@@ -153,6 +162,22 @@ export function createControlApi(session: Session, accessLost: () => Promise<voi
     return result as T;
   }
   return {
+    carromBulletins: () => request<CarromBulletins>('carrom-announcements'),
+    saveCarromBulletins: (
+      revision: number,
+      reason: string,
+      announcements: CarromBulletins['draft'],
+    ) =>
+      request<CarromBulletins>('carrom-announcements/draft', {
+        expectedVersion: revision,
+        reason,
+        announcements,
+      }),
+    publishCarromBulletins: (revision: number, reason: string) =>
+      request<CarromBulletins>('carrom-announcements/publish', {
+        expectedVersion: revision,
+        reason,
+      }),
     queryPlayers: <T>(body: unknown) => request<T>('night-players/query', body),
     playerDetail: <T>(body: unknown) => request<T>('night-players/detail', body),
     read: <T>(

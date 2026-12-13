@@ -39,3 +39,8 @@ export {
 export { backendDeploymentSchema, type BackendDeployment } from './backend-deployment.js';
 export { nightRuntimeSchema, type NightRuntime } from './night-runtime.js';
 export * from './night-players.js';
+export {
+  carromAnnouncementSchema,
+  carromAnnouncementsSchema,
+  type CarromAnnouncement,
+} from './carrom-announcements.js';

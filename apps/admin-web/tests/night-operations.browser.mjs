@@ -119,6 +119,7 @@ export async function nightOperationsBrowserChecks(browser, url, evidence) {
       };
       await page.goto(url + '/games');
       const tab = (name) => activate(page.getByRole('tab', { name, exact: true }));
+      await checkCarromAnnouncements(page, width, evidence);
       await tab('夜航运营');
       const backend = page.getByRole('table', { name: '新局开关分组', exact: true });
       const builds = page.getByRole('table', { name: '前端版本登记', exact: true });
@@ -397,4 +398,75 @@ export async function nightOperationsBrowserChecks(browser, url, evidence) {
     await context.close();
   }
   return checks;
+}
+
+export async function checkCarromAnnouncements(page, width, evidence) {
+  const data = { revision: 0, draft: [], published: [] };
+  await page.route(
+    /\/api\/control\/carrom-announcements(?:\/(?:draft|publish))?$/,
+    async (route) => {
+      const req = route.request();
+      if (req.method() === 'POST') {
+        const body = req.postDataJSON();
+        assert.equal(body.expectedVersion, data.revision);
+        if (req.url().endsWith('/draft')) data.draft = body.announcements;
+        else if (req.url().endsWith('/publish')) data.published = data.draft;
+        else throw Error('Unexpected bulletin mutation');
+        ++data.revision;
+      }
+      await route.fulfill({ json: data });
+    },
+  );
+  const tap = (el) => (width < 500 ? el.tap() : el.click());
+  const click = (name) => tap(page.getByRole('button', { name, exact: true }));
+  await tap(page.getByRole('tab', { name: '克朗棋公告', exact: true }));
+  await click('新增公告');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('消息标题').fill('棋社维护完成');
+  await dialog.getByLabel('消息正文').fill('感谢耐心等待，棋桌已开放。');
+  const checkbox = dialog.getByRole('checkbox', { name: '发放金币补偿' });
+  assert.equal(await checkbox.isChecked(), false);
+  await tap(checkbox);
+  const amount = dialog.getByRole('spinbutton', { name: '补偿金币' });
+  const deadline = dialog.getByLabel('领取截止时间');
+  await amount.fill('47');
+  await deadline.fill('');
+  assert(await dialog.getByRole('button', { name: '确定新增' }).isDisabled());
+  const until = new Date(Date.now() + 86400000);
+  await deadline.fill(
+    new Date(until.getTime() - until.getTimezoneOffset() * 60000).toISOString().slice(0, 19),
+  );
+  await dialog.getByText(/领取 47 金币/).waitFor();
+  await dialog.getByLabel('领取截止时间').blur();
+  await page.waitForFunction(
+    () => !document.querySelector('[class*="-zoom-appear"],[class*="-zoom-enter"]'),
+  );
+  await page.screenshot({ path: evidence + '/carrom-grant-' + width + '.png' });
+  await click('确定新增');
+  await dialog.waitFor({ state: 'hidden' });
+  await click('上线 棋社维护完成');
+  const save = async () => {
+    await page.getByLabel('变更说明', { exact: true }).fill('保存补偿公告');
+    await click('保存草稿');
+    await page.getByText(/草稿已保存，等待发布/).waitFor();
+  };
+  await save();
+  assert.equal(data.published.length, 0);
+  assert.deepEqual(data.draft[0].compensation, {
+    coins: 47,
+    claimUntil: Math.floor(until.getTime() / 1000) * 1000,
+  });
+  assert.equal(await page.getByLabel('变更说明', { exact: true }).inputValue(), '保存补偿公告');
+  await click('发布公告');
+  await click('确认发布');
+  await page.getByText(/公告版本 2/).waitFor();
+  assert.equal(data.published[0].title, '棋社维护完成');
+  await click('编辑 棋社维护完成');
+  await tap(checkbox);
+  assert.equal(await amount.count(), 0);
+  await click('确定修改');
+  await dialog.waitFor({ state: 'hidden' });
+  await save();
+  assert.equal(data.draft[0].compensation, undefined);
+  assert.equal(data.published[0].compensation.coins, 47);
 }

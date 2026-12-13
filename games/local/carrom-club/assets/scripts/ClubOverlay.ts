@@ -90,7 +90,7 @@ export class ClubOverlay {
       else if (this.route.kind === 'bulletin') {
         const item = data.announcements.find((a: any) => a.id === this.route!.item.id);
         if (!item) this.back();
-        else if (item.body !== this.route.item.body || item.title !== this.route.item.title || item.coins !== this.route.item.coins) {
+        else if (item.body !== this.route.item.body || item.title !== this.route.item.title || item.coins !== this.route.item.coins || item.compensation?.claimUntil !== this.route.item.compensation?.claimUntil || item.compensation?.coins !== this.route.item.compensation?.coins) {
           this.route.item = item;
           this.route.page = 0;
         }
@@ -332,7 +332,7 @@ export class ClubOverlay {
         if (mail && !mine && !this.read.has(item.id)) circle(g,47,9,5,'#cf3c20');
         const name=online ? item.name : mail ? (mine ? '发给 '+item.recipientName : item.name) : item.title;
         v.text(name,57,5,width-128,26,17,'#532b13',true,group);
-        const gift=item.coins && !this.c.clubWallet.receipts?.includes('bulletin:'+item.id);
+        const gift=item.coins && item.compensation?.claimUntil > this.c.walletNow && !this.c.clubWallet.receipts?.includes('bulletin:'+item.id);
         const sub=online ? '在线　#'+item.publicId : mail ? item.text : gift ? '可领取 '+item.coins+' 金币' : new Date(item.startsAt).toLocaleDateString();
         const preview=v.text(sub,57,31,width-128,23,14,online ? '#426021' : '#79522d',true,group);
         if (mail) {
@@ -354,16 +354,21 @@ export class ClubOverlay {
       const item = route.item;
       this.text(item.title,left,top+7,width,40,20,cocoa,true);
       const lines = String(item.body).split(/\r?\n/).flatMap(line => line.match(/.{1,16}/gu) || ['']);
-      const count = Math.max(1, Math.floor((bottom - top - 50) / 24));
+      const time = new Date(item.compensation?.claimUntil + 8*3600000);
+      const grant = Number.isFinite(time.getTime()) && item.compensation;
+      const count = Math.max(1, Math.floor((bottom - top - (grant ? 90 : 50)) / 24));
       this.text(lines.slice(route.page * count, (route.page + 1) * count).join('\n'), left, top + 50, width, count * 24, 16, cocoa, true);
       this.pager(route, Math.ceil(lines.length / count), left + width - 98, bottom);
-      if (item.coins) {
+      if (grant) {
         const taken=this.c.clubWallet.receipts?.includes('bulletin:'+item.id);
-        this.action('领取补偿','',left,bottom,156,taken || !this.c.coinsKnown ? null : () =>
+        const expired=!item.coins || this.c.walletNow >= grant.claimUntil;
+        const deadline=time.toISOString().slice(0,19).replace('T',' ');
+        this.text('领取截止 '+deadline+'（北京时间）',left,bottom-38,width,30,14,cocoa);
+        this.action('领取补偿','',left,bottom,156,taken || expired || !this.c.coinsKnown ? null : () =>
           this.run(async () => {
             const message = await this.c.claimBulletin(item.id);
             if (!message.startsWith('补偿到账') && !message.includes('已领取')) throw new Error(message);
-          },'补偿已领取，金币余额已更新'),taken?'已领取':'领取 '+item.coins+' 金币');
+          },'补偿已领取，金币余额已更新'),taken?'已领取':expired?'领取已截止':'领取 '+item.coins+' 金币');
       }
       return;
     }

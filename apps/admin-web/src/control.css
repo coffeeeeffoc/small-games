@@ -574,6 +574,15 @@ main.control-main {
   text-align: center;
 }
 
+.carrom-grants {
+  max-width: min(380px, 70vw);
+  max-height: 35vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.release-bar[hidden] {
+  display: none;
+}
 .release-bar {
   position: sticky;
   top: 0;

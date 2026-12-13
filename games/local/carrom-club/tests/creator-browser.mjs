@@ -175,10 +175,13 @@ async function checkAnnouncements(page,ui) {
       return {wallet:{...t.networkWallet,receipts:['bulletin:club'],balance:30},serverNow:Date.now(),message:'补偿到账 · +30 金币'};
     };
   });
-  await publish([{...item,title:'【补偿30金币】维护结束',coins:30}]);
+  const canClaim = async () => (await ui.state()).targets.some(t=>t.name==='领取补偿');
+  await publish([{...item,title:'维护结束',coins:0,compensation:{coins:30,claimUntil:Date.now()-1}}]);
+  assert.equal(await canClaim(),false);
+  await publish([{...item,title:'维护结束',coins:30,compensation:{coins:30,claimUntil:Date.now()+86400000}}]);
   await ui.tap('领取补偿');
   await expect.poll(async()=>(await ui.state()).wallet).toBe(30);
-  await expect.poll(async()=>(await ui.state()).targets.some(t=>t.name==='领取补偿')).toBe(false);
+  await expect.poll(canClaim).toBe(false);
   await page.evaluate(async()=>{
     const cc=await System.import('cc');
     const t=cc.director.getScene().getComponentInChildren('CarromTable');

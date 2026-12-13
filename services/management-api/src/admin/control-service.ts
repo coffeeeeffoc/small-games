@@ -1,7 +1,8 @@
 import { backendDeploymentSchema, normalizeControlSnapshot } from '@coffeeeeffoc/service-kit';
 import { randomUUID } from 'node:crypto';
 import type { AdminSession } from './store.js';
-import { createControlAccess } from './control-access.js';
+import { createControlActions } from './control-access.js';
+import { carromBulletinControl } from './carrom-bulletins.js';
 import { controlApplicationState } from './control-observations.js';
 import { newControlRevision, publishControlRevision } from './control-publication.js';
 import { nightReleaseRollbackSnapshot } from './night-operations.js';
@@ -17,9 +18,7 @@ import {
   type ControlMember,
   type ControlRole,
   type ControlStore,
-  type ControlTransaction,
   type Permission,
-  type Principal,
 } from './control-model.js';
 
 export function createControlService(
@@ -30,51 +29,8 @@ export function createControlService(
   runtimeKey?: string,
 ) {
   validateRuntimeOrigin(runtimeOrigin);
-  const access = createControlAccess(store, now);
-  const audit = (
-    tx: ControlTransaction,
-    actor: Principal,
-    action: string,
-    target: string,
-    detail: Record<string, unknown> = {},
-  ) =>
-    tx.audit({ id: randomUUID(), actor: actor.memberId, action, target, detail, createdAt: now() });
-  function withPermission<T>(
-    session: AdminSession,
-    permission: Permission,
-    work: (tx: ControlTransaction, actor: Principal) => Promise<T>,
-  ) {
-    return store.transaction(async (tx) => work(tx, await access.require(tx, session, permission)));
-  }
-  async function checkVersion(tx: ControlTransaction, expected: number) {
-    if ((await tx.head()).version !== expected) throw new ControlError('VERSION_CONFLICT');
-  }
-  function grantable(actor: Principal, roles: ControlRole[]) {
-    if (
-      !actor.roles.includes(ADMINISTRATOR) &&
-      roles.some(
-        (role) =>
-          role.id === ADMINISTRATOR ||
-          role.permissions.some((permission) => !actor.permissions.includes(permission)),
-      )
-    )
-      throw new ControlError('FORBIDDEN', 403);
-  }
-  async function preserveAdministrator(
-    tx: ControlTransaction,
-    id: string,
-    replacement?: ControlMember,
-  ) {
-    const after = (await tx.members()).filter((member) => member.id !== id);
-    if (replacement) after.push(replacement);
-    if (
-      !after.some(
-        (member) =>
-          member.active && member.githubId !== null && member.roleIds.includes(ADMINISTRATOR),
-      )
-    )
-      throw new ControlError('LAST_ADMINISTRATOR');
-  }
+  const actions = createControlActions(store, now);
+  const { access, audit, withPermission, checkVersion, grantable, preserveAdministrator } = actions;
   return {
     access,
     ...nightPlayerControl(runtimeOrigin, runtimeKey, (session, action, target, detail) =>
@@ -82,6 +38,7 @@ export function createControlService(
         audit(tx, actor, action, target, detail),
       ),
     ),
+    ...carromBulletinControl(actions, now),
     async nightRuntime(session: AdminSession) {
       const observations = await withPermission(session, 'control.read', (tx) => tx.observations());
       return readNightRuntime(runtimeOrigin, observations, now);

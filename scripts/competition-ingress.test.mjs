@@ -410,6 +410,9 @@ test('management stays on its sole origin with finite APIs and no SPA API fallba
     '/api/control/roles/config-editor/delete',
     '/api/control/audit',
     '/api/control/deployments',
+    '/api/control/carrom-announcements',
+    '/api/control/carrom-announcements/draft',
+    '/api/control/carrom-announcements/publish',
     '/api/control/night-runtime',
     '/api/control/night-release/rollback',
     '/api/control/night-players/query',
@@ -417,6 +420,7 @@ test('management stays on its sole origin with finite APIs and no SPA API fallba
   ])
     assert(allowed.test(route), route);
   for (const route of [
+    '/api/control/carrom-announcements/claim',
     '/api',
     '/api/users',
     '/api/auth/github/extra',

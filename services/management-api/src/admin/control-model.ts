@@ -3,6 +3,7 @@ import {
   controlSnapshotSchema,
   normalizeControlSnapshot,
   controlSnapshotDigest,
+  type CarromAnnouncement,
   type StoredControlSnapshot,
 } from '@coffeeeeffoc/service-kit';
 import { z } from 'zod';
@@ -123,8 +124,15 @@ export class ControlError extends Error {
   }
 }
 
+export type CarromBulletins = {
+  revision: number;
+  draft: CarromAnnouncement[];
+  published: CarromAnnouncement[];
+};
 /** Every mutation and membership bootstrap uses the same transaction lock. */
 export interface ControlTransaction {
+  carromBulletins(): Promise<CarromBulletins>;
+  writeCarromBulletins(expected: number, draft?: CarromAnnouncement[]): Promise<boolean>;
   members(): Promise<ControlMember[]>;
   roles(): Promise<ControlRole[]>;
   putMember(member: ControlMember): Promise<void>;

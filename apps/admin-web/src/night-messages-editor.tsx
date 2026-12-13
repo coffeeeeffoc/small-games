@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Alert, App, Input, InputNumber, Modal, Tag } from 'antd';
+import { Alert, App, Checkbox, Input, InputNumber, Modal, Tag } from 'antd';
 import { useUnsavedChanges } from './unsaved-changes';
 import { ActionButton as Button, DataTable as Table } from './control-common';
-import { dateLabel } from './control-api';
+import { dateLabel, type CarromAnnouncement } from './control-api';
 import {
   announcementStatus,
   announcementStatusNames,
@@ -15,13 +15,12 @@ import {
   REWARD_TOKEN,
   rewardText,
   same,
-  type NightAnnouncement,
   type NightCompensation,
   type NightOperations,
 } from './night-operations-model';
 
 type Kind = 'announcements' | 'compensations';
-type Entry = NightAnnouncement | NightCompensation;
+type Entry = CarromAnnouncement | NightCompensation;
 const statusColors: Record<string, string> = {
   live: 'green',
   scheduled: 'blue',
@@ -76,6 +75,15 @@ function entryError(entry: Entry, isNew: boolean) {
   if (!Number.isFinite(entry.startsAt)) return '请填写生效时间。';
   if (entry.endsAt !== undefined && entry.endsAt <= entry.startsAt)
     return '失效时间必须晚于生效时间。';
+  if (entry.compensation) {
+    const { coins, claimUntil } = entry.compensation;
+    if (!Number.isSafeInteger(coins) || coins < 1 || coins > 1_000_000)
+      return '补偿金币须是 1 到 1,000,000 之间的整数。';
+    if (!Number.isFinite(claimUntil) || claimUntil <= entry.startsAt)
+      return '领取截止时间必须晚于公告生效时间。';
+    if (entry.endsAt !== undefined && claimUntil > entry.endsAt)
+      return '领取截止时间不能晚于公告失效时间。';
+  }
   return '';
 }
 export function NightMessagesEditor({
@@ -84,6 +92,8 @@ export function NightMessagesEditor({
   published,
   disabled,
   publishedIds,
+  carrom = false,
+  publishHelp = '所有改动需在页面顶部“发布游戏配置”保存草稿并发布后生效。',
   change,
 }: {
   kind: Kind;
@@ -91,6 +101,8 @@ export function NightMessagesEditor({
   published?: NightOperations;
   disabled: boolean;
   publishedIds: Set<string>;
+  carrom?: boolean;
+  publishHelp?: string;
   change: (next: NightOperations) => void;
 }) {
   const { message } = App.useApp();
@@ -140,13 +152,14 @@ export function NightMessagesEditor({
         playersText !==
           ('playerIds' in editing.initial ? (editing.initial.playerIds?.join('\n') ?? '') : '')),
   );
-  const edit = (patch: Partial<NightAnnouncement> | Partial<NightCompensation>) =>
+  const edit = (patch: Partial<CarromAnnouncement> | Partial<NightCompensation>) =>
     setEditing(
       (current) => current && { ...current, entry: { ...current.entry, ...patch } as Entry },
     );
   const error = draft && !locked ? entryError(draft, !publishedIds.has(draft.id)) : '';
   const compensation = draft && 'reward' in draft ? draft : undefined;
-  const announcement = draft && !compensation ? (draft as NightAnnouncement) : undefined;
+  const announcement = draft && !compensation ? (draft as CarromAnnouncement) : undefined;
+  const grant = carrom ? announcement?.compensation : undefined;
   const statusTabs = ['all', ...Object.keys(names)].map((key) => ({
     key,
     name: key === 'all' ? '全部' : names[key],
@@ -158,7 +171,7 @@ export function NightMessagesEditor({
         {announcements
           ? '新增公告默认未上线。玩家同一时间最多看到一条公告：上线时，更早开始的重叠公告会在新公告生效时结束，其余重叠公告自动下线。'
           : '补偿发布后不可修改或作废；作废的草稿仅保留记录，不会发放。'}
-        时间按当前浏览器时区显示，所有改动需在页面顶部“发布游戏配置”保存草稿并发布后生效。
+        时间按当前浏览器时区显示。{publishHelp}
       </p>
       {/* Plain wrapping tabs: AntD Tabs hide overflow in a menu that narrow screens cannot reach. */}
       <div className="status-bar">
@@ -195,6 +208,12 @@ export function NightMessagesEditor({
               render: (_, row) => (
                 <>
                   <strong>{row.title}</strong>
+                  {carrom && 'compensation' in row && row.compensation && (
+                    <small className="control-id">
+                      {row.compensation.coins} 金币 · 领取至{' '}
+                      {dateLabel(row.compensation.claimUntil)}
+                    </small>
+                  )}
                   <small className="control-id">{row.id}</small>
                 </>
               ),
@@ -222,7 +241,7 @@ export function NightMessagesEditor({
                   title: '展示时间',
                   key: 'time',
                   render: (_, row) => {
-                    const a = row as NightAnnouncement;
+                    const a = row as CarromAnnouncement;
                     return (
                       <span className="nowrap-time">
                         {dateLabel(a.startsAt)}
@@ -253,7 +272,7 @@ export function NightMessagesEditor({
               key: 'actions',
               render: (_, row) => {
                 const c = 'reward' in row ? row : undefined;
-                const a = c ? undefined : (row as NightAnnouncement);
+                const a = c ? undefined : (row as CarromAnnouncement);
                 return (
                   <div className="row-actions">
                     <Button
@@ -271,7 +290,21 @@ export function NightMessagesEditor({
                         onClick={() => {
                           if (a.enabled) return replace({ ...a, enabled: false });
                           const { next, trimmed, offline } = goLive(operations.announcements, a.id);
-                          save(next);
+                          save(
+                            next.map((item: CarromAnnouncement) => {
+                              if (
+                                !carrom ||
+                                !item.compensation ||
+                                item.endsAt === undefined ||
+                                item.compensation.claimUntil <= item.endsAt
+                              )
+                                return item;
+                              return {
+                                ...item,
+                                compensation: { ...item.compensation, claimUntil: item.endsAt },
+                              };
+                            }),
+                          );
                           const notes = [
                             trimmed.length &&
                               `${trimmed.map((x) => x.title).join('、')} 将在 ${dateLabel(a.startsAt)} 失效`,
@@ -405,6 +438,63 @@ export function NightMessagesEditor({
                 />
               </div>
             )}
+            {carrom && announcement && (
+              <>
+                <Checkbox
+                  checked={!!grant}
+                  disabled={disabled}
+                  onChange={(e) => {
+                    const start = Math.max(
+                      announcement.startsAt || 0,
+                      Math.floor(Date.now() / 1000) * 1000,
+                    );
+                    edit({
+                      compensation: e.target.checked
+                        ? {
+                            coins: 30,
+                            claimUntil: Math.min(
+                              announcement.endsAt ?? Infinity,
+                              start + 7 * 86400000,
+                            ),
+                          }
+                        : undefined,
+                    });
+                  }}
+                >
+                  发放金币补偿
+                </Checkbox>
+                {grant && (
+                  <>
+                    <div className="operation-fields">
+                      <div>
+                        <label htmlFor="carrom-grant">补偿金币</label>
+                        <InputNumber
+                          id="carrom-grant"
+                          aria-label="补偿金币"
+                          min={1}
+                          max={1000000}
+                          value={grant.coins || null}
+                          disabled={disabled}
+                          onChange={(coins) =>
+                            edit({ compensation: { ...grant, coins: coins ?? 0 } })
+                          }
+                        />
+                      </div>
+                      <TimeField
+                        id="carrom-claim-until"
+                        label="领取截止时间"
+                        value={grant.claimUntil}
+                        disabled={disabled}
+                        change={(t) => edit({ compensation: { ...grant, claimUntil: t ?? NaN } })}
+                      />
+                    </div>
+                    <p className="control-help">
+                      从公告生效时开始领取，每位棋手限领一次。修改金额或重新上线不会给已领取的棋手补发。公告提前下线时同步停止领取。
+                    </p>
+                  </>
+                )}
+              </>
+            )}
             {compensation && (
               <>
                 <div className="operation-fields">
@@ -481,6 +571,11 @@ export function NightMessagesEditor({
                     ])
                   : draft.body || '正文预览'}
               </p>
+              {grant && !error && (
+                <p className="preview-reward">
+                  领取 {grant.coins} 金币 · 截止 {dateLabel(grant.claimUntil)}
+                </p>
+              )}
               {compensation && !draft.body.includes(REWARD_TOKEN) && (
                 <p className="preview-reward">
                   {compensation.reward.coins} 金币 · {compensation.reward.xp} EXP ·{' '}

@@ -1,7 +1,11 @@
 import { randomInt } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { NightAnnouncement, openDatabase } from '@coffeeeeffoc/service-kit';
+import {
+  carromAnnouncementSchema,
+  type CarromAnnouncement,
+  type openDatabase,
+} from '@coffeeeeffoc/service-kit';
 import { assertResourceAuth, playerIdOf, type PlayerAuth } from '../competition/auth.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
 import { CompetitionError } from '../competition/types.js';
@@ -58,16 +62,18 @@ export async function assertCarromSticker(tx: Tx, playerId: string, at: number) 
   if (!row || !(await rules).ownsGood(row.wallet, 'tea-stickers', at))
     throw new CompetitionError('STICKER_EXPIRED', 403);
 }
-// Only explicitly marked, time-limited publications grant compensation.
-export function bulletinCoins(item: NightAnnouncement, at: number) {
-  if (!item.enabled || item.startsAt > at || !item.endsAt || at >= item.endsAt) return 0;
-  return Number(/^【补偿(10|30|50|100)金币】/.exec(item.title)?.[1] ?? 0);
+export function bulletinCoins(item: CarromAnnouncement, at: number) {
+  const parsed = carromAnnouncementSchema.safeParse(item);
+  if (!parsed.success) return 0;
+  const { enabled, startsAt, endsAt, compensation } = parsed.data;
+  if (!enabled || at < startsAt || at >= (endsAt ?? Infinity) || !compensation) return 0;
+  return at < compensation.claimUntil ? compensation.coins : 0;
 }
 async function claimBulletin(tx: Tx, wallet: Wallet, id: string, at: number) {
   const receipt = 'bulletin:' + id;
   if (wallet.receipts.includes(receipt)) return '这份补偿已领取';
   const [row] = await tx.execute(sql`select announcements from carrom_operations.published`);
-  const item = (row?.announcements as NightAnnouncement[]).find((a) => a.id === id);
+  const item = ((row?.announcements ?? []) as CarromAnnouncement[]).find((a) => a.id === id);
   const coins = item && bulletinCoins(item, at);
   if (!coins) return '补偿未开放或已结束';
   wallet.receipts.push(receipt);

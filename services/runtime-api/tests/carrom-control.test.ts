@@ -99,7 +99,11 @@ it('credits only active published compensation once, independent of request id',
   let at = 100;
   const gift = {
     id: randomUUID(),
-    title: '【补偿30金币】停服维护',
+    title: '维护完成',
+    body: '感谢等待。',
+    compensation: { coins: 47, claimUntil: 104 } as
+      | { coins: number; claimUntil: number }
+      | undefined,
     enabled: true,
     startsAt: 101,
     endsAt: 105,
@@ -119,15 +123,21 @@ it('credits only active published compensation once, independent of request id',
   gift.enabled = false;
   await claim();
   gift.enabled = true;
-  gift.title = '普通公告';
+  gift.title = '【补偿30金币】仅仅是标题';
+  gift.compensation = undefined;
   await claim();
   expect(wallet.balance).toBe(0);
-  gift.title = '【补偿30金币】停服维护';
+  gift.title = '维护完成';
+  gift.compensation = { coins: 47, claimUntil: 104 };
   await claim();
+  gift.compensation.coins = 99;
   await claim();
-  expect(wallet.balance).toBe(30);
+  expect(wallet.balance).toBe(47);
   gift.id = randomUUID();
-  at = 105;
+  at = 104;
   await claim();
-  expect(wallet.balance).toBe(30);
+  expect(wallet.balance).toBe(47);
+  gift.compensation.claimUntil = 106;
+  await claim();
+  expect(wallet.balance).toBe(47);
 });

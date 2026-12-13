@@ -1,5 +1,5 @@
 import { createCarromWallet, assertCarromSticker, bulletinCoins } from './wallet.js';
-import type { NightAnnouncement } from '@coffeeeeffoc/service-kit';
+import type { CarromAnnouncement } from '@coffeeeeffoc/service-kit';
 import type { Room } from './types.js';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -120,7 +120,7 @@ export function createClubStore(db: Database, now: () => number, control?: Compe
         const [bulletin] = await tx.execute(
           sql`select announcements from carrom_operations.published`,
         );
-        const announcements = (bulletin!.announcements as NightAnnouncement[]).filter(
+        const announcements = (bulletin!.announcements as CarromAnnouncement[]).filter(
           (a) => a.enabled && a.startsAt <= now() && (a.endsAt === undefined || now() < a.endsAt),
         );
         return {

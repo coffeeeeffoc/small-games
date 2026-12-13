@@ -3,6 +3,7 @@ import type { openDatabase } from '@coffeeeeffoc/service-kit';
 import {
   CONTROL_GAMES,
   type Audit,
+  type CarromBulletins,
   type ControlMember,
   type ControlRole,
   type ControlStore,
@@ -31,6 +32,25 @@ export function createControlStore(db: Database): ControlStore {
           createdAt: Number(row.created_at),
         });
         return work({
+          async carromBulletins() {
+            const [row] = await tx.execute(
+              sql`select revision,draft,published from carrom_operations.bulletins where singleton`,
+            );
+            if (!row) throw Error('Carrom bulletin storage is unavailable');
+            return {
+              revision: Number(row.revision),
+              draft: row.draft as CarromBulletins['draft'],
+              published: row.published as CarromBulletins['published'],
+            };
+          },
+          async writeCarromBulletins(expected, draft) {
+            const edit =
+              draft === undefined ? sql`published=draft` : sql`draft=${json(draft)}::jsonb`;
+            const rows =
+              await tx.execute(sql`update carrom_operations.bulletins set ${edit},revision=revision+1
+              where singleton and revision=${expected} returning revision`);
+            return rows.length === 1;
+          },
           async members() {
             const rows = await tx.execute(
               sql`select m.*, coalesce(jsonb_agg(mr.role_id order by mr.role_id) filter(where mr.role_id is not null),'[]'::jsonb) as roles from game_control.members m left join game_control.member_roles mr on mr.member_id=m.id group by m.id order by m.email`,

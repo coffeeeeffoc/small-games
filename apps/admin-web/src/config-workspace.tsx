@@ -24,6 +24,7 @@ import {
   useOperation,
 } from './control-common';
 
+import { CarromBulletinEditor } from './carrom-bulletin-editor';
 import { NightOperationsEditor } from './night-operations-editor';
 import { changeGroups, Changes, editableSnapshot, stateNames } from './config-changes';
 import {
@@ -66,7 +67,7 @@ export function ConfigWorkspace({
   const [base, setBase] = useState(0);
   const [saved, setSaved] = useState<RevisionData>();
   const [publishConfirm, setPublishConfirm] = useState(false);
-  const [pageTab, setPageTab] = useState<'games' | 'night'>('games');
+  const [pageTab, setPageTab] = useState<'games' | 'night' | 'carrom'>('games');
   const [editorVersion, setEditorVersion] = useState(0);
   const nightTab = pageTab === 'night';
   const [releaseOpen, setReleaseOpen] = useState(false);
@@ -195,7 +196,12 @@ export function ConfigWorkspace({
       ) : (
         <>
           {/* Compact, always-visible status; the reason and actions live in the release dialog. */}
-          <section className="release-bar" role="region" aria-label="保存与发布">
+          <section
+            hidden={gamesOnly && pageTab === 'carrom'}
+            className="release-bar"
+            role="region"
+            aria-label="保存与发布"
+          >
             <div className="release-status">
               <strong>{gamesOnly ? '游戏配置' : '公共配置'}</strong>
               <span className={changeCount || saved ? 'pending' : undefined}>
@@ -265,6 +271,7 @@ export function ConfigWorkspace({
               onChange={(key) => setPageTab(key as typeof pageTab)}
               items={[
                 { key: 'games', label: <TabLabel name="游戏开关" count={pending.games} /> },
+                { key: 'carrom', label: '克朗棋公告' },
                 { key: 'night', label: <TabLabel name="夜航运营" count={pending.night} /> },
               ]}
             />
@@ -273,9 +280,24 @@ export function ConfigWorkspace({
             <>
               <Card
                 title={
-                  gamesOnly ? (nightTab ? '夜航运营草稿' : '游戏运行策略') : '公共 API 允许来源'
+                  gamesOnly
+                    ? pageTab === 'carrom'
+                      ? '克朗棋公告'
+                      : nightTab
+                        ? '夜航运营草稿'
+                        : '游戏运行策略'
+                    : '公共 API 允许来源'
                 }
               >
+                {gamesOnly && (
+                  <div hidden={pageTab !== 'carrom'}>
+                    <CarromBulletinEditor
+                      active={pageTab === 'carrom'}
+                      api={api}
+                      session={session}
+                    />
+                  </div>
+                )}
                 {gamesOnly && (
                   <div hidden={!nightTab}>
                     <NightOperationsEditor
@@ -313,7 +335,7 @@ export function ConfigWorkspace({
                   </div>
                 )}
                 {gamesOnly ? (
-                  <div hidden={nightTab}>
+                  <div hidden={pageTab !== 'games'}>
                     <div className="table-scroll">
                       <Table
                         pagination={false}

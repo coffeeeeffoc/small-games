@@ -6,6 +6,7 @@ import {
   CONTROL_PERMISSIONS,
   ControlError,
   type ControlMember,
+  type ControlRole,
   type ControlStore,
   type ControlTransaction,
   type Permission,
@@ -103,3 +104,52 @@ export function createControlAccess(store: ControlStore, now = Date.now) {
   };
 }
 export type ControlAccess = ReturnType<typeof createControlAccess>;
+
+export function createControlActions(store: ControlStore, now: () => number) {
+  const access = createControlAccess(store, now);
+  const audit = (
+    tx: ControlTransaction,
+    actor: Principal,
+    action: string,
+    target: string,
+    detail: Record<string, unknown> = {},
+  ) =>
+    tx.audit({ id: randomUUID(), actor: actor.memberId, action, target, detail, createdAt: now() });
+  function withPermission<T>(
+    session: AdminSession,
+    permission: Permission,
+    work: (tx: ControlTransaction, actor: Principal) => Promise<T>,
+  ) {
+    return store.transaction(async (tx) => work(tx, await access.require(tx, session, permission)));
+  }
+  async function checkVersion(tx: ControlTransaction, expected: number) {
+    if ((await tx.head()).version !== expected) throw new ControlError('VERSION_CONFLICT');
+  }
+  function grantable(actor: Principal, roles: ControlRole[]) {
+    if (
+      !actor.roles.includes(ADMINISTRATOR) &&
+      roles.some(
+        (role) =>
+          role.id === ADMINISTRATOR ||
+          role.permissions.some((permission) => !actor.permissions.includes(permission)),
+      )
+    )
+      throw new ControlError('FORBIDDEN', 403);
+  }
+  async function preserveAdministrator(
+    tx: ControlTransaction,
+    id: string,
+    replacement?: ControlMember,
+  ) {
+    const after = (await tx.members()).filter((member) => member.id !== id);
+    if (replacement) after.push(replacement);
+    if (
+      !after.some(
+        (member) =>
+          member.active && member.githubId !== null && member.roleIds.includes(ADMINISTRATOR),
+      )
+    )
+      throw new ControlError('LAST_ADMINISTRATOR');
+  }
+  return { access, audit, withPermission, checkVersion, grantable, preserveAdministrator };
+}

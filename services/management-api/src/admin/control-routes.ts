@@ -1,6 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { gameBuildId, nightChannelSchema } from '@coffeeeeffoc/service-kit';
+import {
+  gameBuildId,
+  carromAnnouncementsSchema,
+  nightChannelSchema,
+} from '@coffeeeeffoc/service-kit';
 import type { AdminSession } from './store.js';
 import type { ControlService } from './control-service.js';
 import {
@@ -30,6 +34,28 @@ export async function registerControlRoutes(
       routes.get('/roles', (request) => control.roles(session(request)));
       routes.get('/audit', (request) => control.audits(session(request)));
       routes.get('/deployments', (request) => control.deployments(session(request)));
+      routes.get('/carrom-announcements', (request) => control.carromBulletins(session(request)));
+      const bulletinRevision = z
+        .object({ expectedVersion: versionSchema, reason: reasonSchema })
+        .strict();
+      routes.post('/carrom-announcements/draft', { bodyLimit: 262144 }, (request) => {
+        const { expectedVersion, reason, announcements } = bulletinRevision
+          .extend({
+            announcements: carromAnnouncementsSchema,
+          })
+          .strict()
+          .parse(request.body);
+        return control.writeCarromBulletins(
+          session(request),
+          expectedVersion,
+          reason,
+          announcements,
+        );
+      });
+      routes.post('/carrom-announcements/publish', (request) => {
+        const { expectedVersion, reason } = bulletinRevision.parse(request.body);
+        return control.writeCarromBulletins(session(request), expectedVersion, reason);
+      });
       routes.get('/night-runtime', (request) => control.nightRuntime(session(request)));
       routes.post('/night-players/query', { bodyLimit: 2048 }, (request) =>
         control.nightPlayers(session(request), request.body),
