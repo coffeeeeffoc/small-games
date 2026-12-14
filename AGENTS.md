@@ -35,6 +35,7 @@ Domain documentation uses a single-context layout. See `docs/agents/domain.md`.
 ## 游戏开发、维护与上架：必读入口
 
 - 新建、修改、评审、重构任何小游戏，先读 [小游戏通用开发与改造规范](docs/game-development.md)，按其中的现状检查、渐进补齐、早期八款例外和验收流程执行；不能因用户本次未重复要求而忽略已有缺口。
+- 所有游戏对照 [小游戏标配功能与接入模板](docs/game-baseline/README.md)。新游戏按清单规划社区联机、成长商城、对战体验、共享后端和激励广告。每项标配功能都要有新手引导提示。先做本游戏的多页交互总图，再实现并验收微信小游戏与 TapTap。已有游戏按改动范围补齐，共性增改维护在该目录。
 - 新建或修改游戏、完成玩法闭环、准备交付或上架时，必须读 [上架资料规范](docs/game-publishing.md)，主动核对该游戏的 `publishing/STATUS.md` 和八类实际资料，补齐能提供的内容；该要求也适用于早期八款。
 - 变更开发入口或构建时读 [开发者模式约定](docs/game-dev-mode.md)；新增／迁移游戏时另读 [独立游戏接入](docs/standalone-games.md)。
 - 设计或接入奖励、广告、渠道打包时，读 [通用广告接入与避坑](docs/operations/taptap-rewarded-ads.md)及 [游戏包构建](docs/operations/game-builds.md)，复用现有端口并核对实际支持范围。

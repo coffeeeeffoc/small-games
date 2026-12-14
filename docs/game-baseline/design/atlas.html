@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>云岛棋旅 · 交互总图</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color: #143f44;
+        background: #f9f6ee;
+        font:
+          16px/1.55 system-ui,
+          'Microsoft YaHei',
+          sans-serif;
+        --green: #10645c;
+      }
+      body,
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      button {
+        cursor: pointer;
+        font: inherit;
+        color: inherit;
+        min-height: 44px;
+        font-weight: 600;
+        border: 1px solid #c6d7cd;
+        border-radius: 16px;
+        padding: 8px 15px;
+        background: #fffefa;
+      }
+      button:hover {
+        border-color: var(--green);
+        background: #e3f5e9;
+      }
+      button:focus-visible {
+        outline: 3px solid #dc630c;
+        outline-offset: 2px;
+        z-index: 2;
+      }
+      header {
+        background: #103e43;
+        color: white;
+        padding: max(12px, env(safe-area-inset-top)) 5vw 12px;
+      }
+      header div,
+      main {
+        max-width: 1180px;
+        margin: auto;
+      }
+      header div,
+      .bar,
+      .tools {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      header strong {
+        font-size: 19px;
+        letter-spacing: 0.06em;
+        margin-right: auto;
+      }
+      header button {
+        background: transparent;
+        border-color: #ffffff54;
+        font-size: 14px;
+      }
+      header button:hover {
+        background: #ffffff21;
+        border-color: #fff;
+      }
+      .gold {
+        background: #ffd579;
+        color: #143f44;
+        border-color: transparent;
+      }
+      .gold:hover {
+        background: #ffe2a1;
+      }
+      main {
+        width: 90%;
+        padding: 34px 0 max(32px, env(safe-area-inset-bottom));
+      }
+      h1 {
+        font-size: clamp(25px, 3vw, 36px);
+        letter-spacing: 0.04em;
+      }
+      p {
+        color: #496364;
+      }
+      .bar {
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 22px;
+      }
+      .label {
+        color: var(--green);
+        font-weight: 700;
+        font-size: 14px;
+      }
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 20px 16px;
+      }
+      #grid button {
+        padding: 0;
+        border: 0;
+        border-radius: 12px;
+        background: none;
+        font-size: 15px;
+      }
+      #grid .screen {
+        aspect-ratio: 1/2;
+      }
+      .screen {
+        display: block;
+        position: relative;
+        width: 100%;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 3px 10px #073a4226;
+        background-color: #e0f1ef;
+        margin-bottom: 8px;
+      }
+      #grid button:hover .screen {
+        box-shadow: 0 0 0 3px var(--green);
+      }
+      #grid small {
+        color: #577874;
+        font-weight: 500;
+        margin-right: 8px;
+        font-variant-numeric: tabular-nums;
+      }
+      #focus:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 410px);
+        align-items: center;
+        max-width: 860px;
+        gap: 6%;
+        margin: auto;
+      }
+      #phone {
+        width: min(100%, 37svh, 370px);
+        justify-self: center;
+        margin: 0;
+        box-shadow:
+          0 14px 36px #163f4930,
+          0 0 0 3px #184b4f;
+      }
+      #phone button {
+        position: absolute;
+        border: 0;
+        min-height: 0;
+        border-radius: 10px;
+        padding: 0;
+        background: transparent;
+      }
+      #phone button:hover,
+      #phone.show button,
+      #phone button:focus-visible {
+        background: #00767c26;
+        box-shadow:
+          inset 0 0 0 3px white,
+          inset 0 0 0 5px #176569;
+      }
+      #phone.coach button:first-child {
+        box-shadow:
+          inset 0 0 0 3px white,
+          inset 0 0 0 6px #e36913;
+      }
+      #guide {
+        margin: 18px 0;
+        padding: 16px;
+        border-left: 4px solid #f1aa35;
+        background: #fff0cb;
+        border-radius: 0 12px 12px 0;
+      }
+      #guide p {
+        margin-top: 5px;
+        color: #393927;
+      }
+      #guide button {
+        background: none;
+        border: 0;
+        padding: 0 4px;
+        text-decoration: underline;
+        font-size: 14px;
+      }
+      #guide .bar {
+        margin: 0;
+      }
+      #paths {
+        display: flex;
+        flex-wrap: wrap;
+        margin: 10px 0 22px;
+        gap: 8px;
+      }
+      #paths button {
+        font-size: 15px;
+      }
+      #paths button:first-child {
+        background: var(--green);
+        color: white;
+      }
+      #note {
+        margin: 16px 0;
+        font-size: 14px;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid #cddbd5;
+        margin: 20px 0;
+      }
+      @media (max-width: 850px) {
+        #grid {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+      @media (max-width: 680px) {
+        header {
+          padding-inline: 4vw;
+        }
+        header strong {
+          font-size: 16px;
+        }
+        header button,
+        .tools button {
+          padding: 6px 10px;
+          font-size: 14px;
+        }
+        main {
+          width: 92%;
+          padding-top: 18px;
+        }
+        #grid {
+          grid-template-columns: repeat(2, 1fr);
+          gap: 15px 12px;
+        }
+        #focus:not([hidden]) {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+        #phone {
+          width: min(30svh, 75vw, 300px);
+        }
+        article {
+          width: 100%;
+        }
+        article h1,
+        #counter {
+          display: inline-block;
+          vertical-align: middle;
+          margin-right: 10px;
+        }
+        #guide {
+          margin: 8px 0;
+          padding: 4px 12px 12px;
+        }
+        #guide p {
+          margin: 0;
+          font-size: 15px;
+        }
+        #focus .tools {
+          gap: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong>云岛棋旅</strong>
+        <button id="all">页面总图</button>
+        <button class="gold" id="start">从首页体验</button>
+      </div>
+    </header>
+    <main>
+      <section id="overview">
+        <div class="bar">
+          <div>
+            <span class="label">交互设计参考 · 30 屏</span>
+            <h1>页面与交互状态</h1>
+          </div>
+          <p>点击画面查看引导和跳转路径。概念演示，不会实际交易、发消息或播放广告。</p>
+        </div>
+        <div id="grid"></div>
+      </section>
+      <section id="focus" hidden>
+        <div id="phone" class="screen" role="group" aria-label="画面热区"></div>
+        <article>
+          <div class="label" id="counter"></div>
+          <h1 id="title" tabindex="-1"></h1>
+          <div id="guide">
+            <div class="bar"><b>新手提示</b><button id="skip">跳过本页</button></div>
+            <p id="tip"></p>
+          </div>
+          <div class="tools">
+            <button id="replay" hidden>重看引导</button
+            ><button id="hint" aria-pressed="false">显示热区</button
+            ><button id="back">返回上页</button>
+          </div>
+          <hr />
+          <b>操作与后续状态</b>
+          <div id="paths"></div>
+          <div class="tools">
+            <button id="prev">← 上一张</button><button id="next">下一张 →</button>
+          </div>
+          <p id="note">橙框提示第一步。这是概念演示，操作只在图集内生效。</p>
+        </article>
+      </section>
+    </main>
+    <script>
+      // 每张图的分隔线坐标。原图每页尺寸略有差异，按实际边界取景。
+      const sheets = [
+        ['pages.png', [0, 241, 466, 699, 920, 1145], [0, 459, 915, 1374]],
+        ['states.png', [0, 241, 464, 696, 919, 1145], [0, 459, 886, 1374]],
+      ];
+      // 页面名、首次提示、操作列表。操作为 [文字, 目标页, 左, 上, 宽, 高]。
+      // 百分比热区仅标在图中已有控件上。无坐标的操作用于补充演示分支。
+      const pages = {
+        home: [
+          '首页',
+          '点「开始」选一种玩法。头像可改名，信封里有邀请和补偿。',
+          [
+            ['开始', 'mode', 14, 68, 72, 11],
+            ['联机', 'lobby', 15, 79, 70, 10],
+            ['我的名片', 'profile', 0, 0, 24, 13],
+            ['信箱', 'mail', 58, 0, 21, 12],
+            ['设置', 'settings', 79, 0, 21, 12],
+            ['任务', 'tasks', 2, 89, 24, 11],
+            ['商城', 'shop', 26, 89, 24, 11],
+            ['背包', 'bag', 50, 89, 24, 11],
+            ['看信', 'mail', 74, 89, 24, 11],
+            ['好友', 'friends'],
+            ['排行榜', 'rank'],
+            ['幸运转盘', 'wheel'],
+          ],
+        ],
+        levels: [
+          '关卡挑战',
+          '点第 6 关查看目标，再点「出发」。带锁的岛屿要先完成前一关。',
+          [
+            ['出发', 'play', 11, 86, 78, 13],
+            ['查看排名', 'rank'],
+          ],
+        ],
+        play: [
+          '游玩',
+          '沿虚线移动蓝色飞艇，在步数用完前把信送到邮局。',
+          [
+            ['到达邮局', 'win', 66, 20, 33, 26],
+            ['暂停', 'pause', 76, 9, 23, 13],
+            ['提示', 'ad', 51, 87, 47, 12],
+            ['步数耗尽', 'lose'],
+            ['联机掉线', 'recover'],
+          ],
+        ],
+        win: [
+          '送达结算',
+          '新关卡已解锁。点「下一关」继续，也可以重试争取更好的成绩。',
+          [
+            ['下一关', 'levels', 12, 76, 76, 11],
+            ['再来', 'play', 15, 87, 70, 11],
+            ['查看排名', 'rank'],
+            ['回首页', 'home'],
+          ],
+        ],
+        rank: [
+          '排行榜',
+          '点「我」查看战绩。关卡比得分和用时，对战比积分和胜率。',
+          [
+            ['查看战绩', 'profile', 3, 86, 94, 13],
+            ['查看在线玩家', 'online'],
+          ],
+        ],
+        friends: [
+          '好友',
+          '点「约战」邀请好友。还没有好友时，可以查看在线玩家。',
+          [
+            ['约战', 'create', 64, 16, 33, 64],
+            ['在线玩家', 'online', 9, 80, 38, 12],
+            ['好友申请', 'requests', 54, 80, 39, 12],
+            ['私信', 'chat'],
+          ],
+        ],
+        feed: [
+          '消息大厅',
+          '大厅发言所有人可见。点公开邀请进入仍在等待的房间。',
+          [
+            [
+              '加入公开房',
+              '.',
+              37,
+              54,
+              52,
+              10,
+              '确认加入公开房，无需输入密码。若已满员，可回到对局大厅。',
+            ],
+            ['对局大厅', 'lobby'],
+            ['私聊', 'chat'],
+          ],
+        ],
+        lobby: [
+          '对局大厅',
+          '想和熟人玩，点「好友房」建房。已有房号时从下方加入。',
+          [
+            ['好友房', 'create', 7, 66, 86, 11],
+            ['随机匹配', 'match', 7, 54, 86, 12],
+            ['输入房号', 'join', 7, 77, 86, 12],
+            ['消息大厅', 'feed'],
+            ['在线玩家', 'online'],
+            ['好友', 'friends'],
+          ],
+        ],
+        room: [
+          '好友房',
+          '点「邀请好友」发出房号。双方都准备好后开始对局。',
+          [
+            ['邀请好友', 'invite', 10, 62, 80, 13],
+            ['双方准备就绪', 'play', 10, 75, 80, 13],
+            ['离开房间', 'lobby'],
+          ],
+        ],
+        mail: [
+          '信箱与补偿',
+          '打开系统信件，核对补偿内容和期限。每份只能领取一次。',
+          [
+            ['领取补偿', 'receipt', 12, 78, 76, 13],
+            ['私信与邀请', 'chat'],
+            ['消息大厅', 'feed'],
+          ],
+        ],
+        tasks: [
+          '签到与任务',
+          '点今天的格子签到。完成下方任务后，记得单独领取奖励。',
+          [
+            ['签到', '.', 42, 21, 19, 18, '签到后，今天的格子显示勾选，金币余额随回执刷新。'],
+            ['幸运转盘', 'wheel'],
+            ['领取任务奖励', '.', 70, 45, 25, 13, '查看任务的领取标记，再核对奖励余额。'],
+            ['前往对局', 'mode', 6, 59, 88, 15],
+          ],
+        ],
+        wheel: [
+          '幸运转盘',
+          '先看奖池和剩余次数。免费次数用完后，加转前请确认金币价格。',
+          [
+            [
+              '模拟抽奖',
+              '.',
+              8,
+              81,
+              84,
+              14,
+              '转盘按服务端结果停下。获得的物品可在背包查看，重试应显示同一结果。',
+            ],
+            ['查看背包', 'bag'],
+            ['查看任务', 'tasks'],
+          ],
+        ],
+        shop: [
+          '商城预览',
+          '选中商品先看效果。确认价格和有效期，购买后到背包装备。',
+          [
+            ['购买后查看背包', 'bag', 11, 82, 79, 15],
+            ['切换主题', 'settings'],
+          ],
+        ],
+        bag: [
+          '背包与装扮',
+          '选择已拥有的外观，点「使用」装备。表情可在聊天时发送。',
+          [
+            ['装备后回首页', 'home', 10, 82, 80, 15],
+            ['到消息大厅试表情', 'feed', 65, 40, 29, 10],
+            ['去商城', 'shop'],
+          ],
+        ],
+        settings: [
+          '设置',
+          '打开音效或音乐。主题、主题色和转场可分别切换，保存后返回原页。',
+          [
+            ['保存并返回', 'back', 10, 82, 80, 15],
+            ['查看装扮', 'bag'],
+            ['开发包工具', 'dev'],
+          ],
+        ],
+        mode: [
+          '选择模式',
+          '从关卡挑战开始练习。想和朋友轮流操作，选「同机双人」。',
+          [
+            ['关卡挑战', 'levels', 5, 40, 90, 13],
+            ['人机对战', 'play', 5, 53, 90, 13],
+            ['同机双人', 'play', 5, 66, 90, 13],
+            ['在线对战', 'lobby', 5, 79, 90, 15],
+          ],
+        ],
+        pause: [
+          '单机暂停',
+          '点「继续」回到原局。在线时打开设置不会暂停对手的游戏。',
+          [
+            ['继续', 'play', 9, 58, 82, 12],
+            ['设置', 'settings', 9, 70, 82, 12],
+            ['回首页', 'home', 9, 82, 82, 13],
+          ],
+        ],
+        ad: [
+          '可选激励提示',
+          '完整观看后，本局会显示一次路线提示。点「取消」也可以继续走棋。',
+          [
+            ['取消', 'play', 54, 84, 45, 14],
+            ['模拟完播后返回', 'play', 1, 84, 52, 14],
+            ['未完成或不可用', 'play'],
+          ],
+        ],
+        lose: [
+          '步数用完',
+          '试试用更短的路线。点「重试」重新出发，或回到地图换一关。',
+          [
+            ['重试', 'play', 8, 78, 84, 11],
+            ['选关', 'levels', 8, 89, 84, 11],
+          ],
+        ],
+        recover: [
+          '断线恢复',
+          '点「重新连接」同步原来的对局。恢复前请勿重复提交操作。',
+          [
+            ['重新连接', 'play', 4, 70, 92, 14],
+            ['回首页', 'home', 4, 84, 92, 14],
+            ['房间已结束', 'lobby'],
+          ],
+        ],
+        profile: [
+          '我的名片',
+          '点昵称旁的笔编辑名字。好友通过编号区分同名玩家。',
+          [
+            ['保存昵称并返回', 'back', 7, 81, 86, 15],
+            ['战绩', 'rank', 7, 67, 86, 14],
+            ['好友列表', 'friends'],
+          ],
+        ],
+        online: [
+          '在线玩家',
+          '选择一位在线玩家，点「添加好友」发出申请，也可以先聊两句。',
+          [
+            ['添加好友', '.', 1, 81, 58, 15, '提交后显示申请中，等待对方同意。'],
+            ['接收方查看申请', 'requests'],
+            ['对话', 'chat', 59, 81, 40, 15],
+            ['约战', 'create'],
+          ],
+        ],
+        chat: [
+          '私信与邀请',
+          '只有对方能看到你的回复。收到邀请后，先确认房号再加入。',
+          [
+            ['加入房间', 'join', 11, 67, 78, 12],
+            ['好友列表', 'friends'],
+          ],
+        ],
+        create: [
+          '创建房间',
+          '选地图后可设置密码。密码需另行告知好友，邀请不会附带密码。',
+          [
+            ['创建密码房', 'room', 6, 81, 88, 15],
+            ['公开房邀请示例', 'feed'],
+          ],
+        ],
+        match: [
+          '随机匹配',
+          '配对成功将自动开局。还在等待时，可以随时取消。',
+          [
+            ['取消匹配', 'lobby', 3, 81, 94, 15],
+            ['匹配成功', 'play'],
+          ],
+        ],
+        invite: [
+          '邀请好友',
+          '分享或复制房间链接。演示将切到接收方，好友仍需手动加入。',
+          [
+            ['好友打开分享', 'join', 4, 59, 92, 14],
+            ['好友打开链接', 'join', 4, 73, 92, 14],
+            ['返回房间', 'room'],
+          ],
+        ],
+        join: [
+          '加入密码房',
+          '确认房号，输入好友单独发来的密码。输错可重新输入。',
+          [
+            ['加入', 'room', 5, 65, 90, 14],
+            ['取消', 'back', 5, 79, 90, 14],
+          ],
+        ],
+        requests: [
+          '好友申请',
+          '核对申请人的昵称与编号，再决定是否同意。',
+          [
+            ['同意', 'friends', 5, 66, 90, 13],
+            ['拒绝', 'back', 5, 79, 90, 13],
+          ],
+        ],
+        receipt: [
+          '领取记录',
+          '补偿已经到账。返回信箱可以核对领取状态，不用重复领取。',
+          [['确定', 'mail', 5, 79, 90, 14]],
+        ],
+        dev: [
+          '开发工具',
+          '开发包可临时选关和试装。退出试玩后恢复正式进度。',
+          [
+            ['退出试玩', 'settings', 5, 76, 90, 15],
+            ['试玩', 'mode', 5, 39, 90, 12],
+            ['选关', 'levels', 5, 51, 90, 12],
+          ],
+        ],
+      };
+      const $ = (id) => document.getElementById(id);
+      const ids = Object.keys(pages);
+      const seen = new Set();
+      const number = (i) => String(i + 1).padStart(2, '0');
+      const button = (label, action) => {
+        const el = document.createElement('button');
+        el.textContent = label;
+        el.onclick = action;
+        return el;
+      };
+      function crop(el, i) {
+        const [file, xs, ys] = sheets[Math.floor(i / 15)];
+        const col = i % 5,
+          row = Math.floor((i % 15) / 5);
+        const x = xs[col] + 2,
+          y = ys[row] + 2;
+        const w = xs[col + 1] - x - 2,
+          h = ys[row + 1] - y - 2;
+        const W = xs.at(-1),
+          H = ys.at(-1);
+        Object.assign(el.style, {
+          aspectRatio: el.id === 'phone' ? w + '/' + h : '',
+          backgroundImage: 'url("' + file + '")',
+          backgroundSize: (100 * W) / w + '% ' + (100 * H) / h + '%',
+          backgroundPosition: (100 * x) / (W - w) + '% ' + (100 * y) / (H - h) + '%',
+        });
+      }
+      for (const [i, id] of ids.entries()) {
+        const tile = button(pages[id][0], () => go(id));
+        const pic = document.createElement('span'),
+          n = document.createElement('small');
+        pic.className = 'screen';
+        crop(pic, i);
+        n.textContent = number(i);
+        tile.prepend(pic, n);
+        $('grid').append(tile);
+      }
+      const phone = $('phone');
+      function guide(show) {
+        $('guide').hidden = !show;
+        $('replay').hidden = show;
+        phone.classList.toggle('coach', show);
+      }
+      function go(id) {
+        if (id === 'back') {
+          if (history.state?.atlas) return history.back();
+          id = 'all';
+        }
+        if (id === current()) return;
+        history.pushState({ atlas: true }, '', '#' + id);
+        render();
+      }
+      function current() {
+        const id = location.hash.slice(1);
+        return ids.includes(id) ? id : 'all';
+      }
+      function render() {
+        const id = current(),
+          i = ids.indexOf(id);
+        $('overview').hidden = i !== -1;
+        $('focus').hidden = i === -1;
+        if (i === -1) {
+          document.title = '云岛棋旅 · 交互总图';
+          window.scrollTo(0, 0);
+          return;
+        }
+        const [name, tip, actions] = pages[id];
+        document.title = name + ' · 云岛棋旅';
+        $('counter').textContent = number(i) + ' / ' + ids.length;
+        $('title').textContent = name;
+        $('tip').textContent = tip;
+        phone.replaceChildren();
+        crop(phone, i);
+        $('paths').replaceChildren();
+        guide(!seen.has(id));
+        seen.add(id);
+        const add = ([label, to, x, y, w, h, message], inPanel = true) => {
+          function jump() {
+            if (to !== '.') return go(to);
+            $('tip').textContent = message;
+            guide(true);
+            phone.classList.remove('coach');
+          }
+          if (inPanel) $('paths').append(button(label, jump));
+          if (x === undefined) return;
+          const hit = button('', jump);
+          hit.title = label;
+          hit.setAttribute('aria-label', label);
+          Object.assign(hit.style, {
+            left: x + '%',
+            top: y + '%',
+            width: w + '%',
+            height: h + '%',
+          });
+          phone.append(hit);
+        };
+        actions.forEach((a) => add(a));
+        if (!['home', 'win'].includes(id)) add(['返回', 'back', 0, 0, 21, 12], false);
+        $('replay').onclick = () => {
+          $('tip').textContent = tip;
+          guide(true);
+        };
+        $('prev').onclick = () => go(ids[(i + ids.length - 1) % ids.length]);
+        $('next').onclick = () => go(ids[(i + 1) % ids.length]);
+        $('title').focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+      $('all').onclick = () => go('all');
+      $('back').onclick = () => go('back');
+      $('start').onclick = () => go('home');
+      $('skip').onclick = () => guide(false);
+      $('hint').onclick = () => {
+        const on = phone.classList.toggle('show');
+        $('hint').setAttribute('aria-pressed', String(on));
+        $('hint').textContent = on ? '隐藏热区' : '显示热区';
+      };
+      window.addEventListener('popstate', render);
+      window.addEventListener('keydown', (e) => {
+        if (current() === 'all' || e.altKey || e.metaKey || e.ctrlKey) return;
+        if (e.key === 'ArrowRight') $('next').click();
+        if (e.key === 'ArrowLeft') $('prev').click();
+        if (e.key === 'Escape') go('back');
+      });
+      render();
+    </script>
+  </body>
+</html>
