@@ -102,7 +102,9 @@ async function patrol(p) {
   await p.tap('开始', 700);
   const t = await start(p);
   await delay(850);
-  // Move along the lanes, switching the selected player before each handoff.
+  const touch = await p.context.newCDPSession(p.page);
+  const viewport = p.page.viewportSize();
+  // Alternate direct dragging with tap-to-select on the seven-step patrol.
   for (const [index, [from, to]] of [
     [2, 1],
     [9, 4],
@@ -112,12 +114,35 @@ async function patrol(p) {
     [1, 6],
     [9, 8],
   ].entries()) {
-    await p.tap('地图-' + from, 880);
-    await p.tap('地图-' + to, 1240);
+    if (index % 2 === 0) {
+      const s = await p.state(),
+        a = s.game.points[from],
+        b = s.game.points[to];
+      for (let i = 0; i <= 24; i++) {
+        const progress = i / 24;
+        await touch.send('Input.dispatchTouchEvent', {
+          type: i === 0 ? 'touchStart' : 'touchMove',
+          touchPoints: [
+            {
+              x: ((a.x + (b.x - a.x) * progress + s.left) * viewport.width) / s.screenW,
+              y: ((a.y - 12 + (b.y - a.y + 12) * progress + s.top) * viewport.height) / s.screenH,
+            },
+          ],
+        });
+        await delay(19);
+      }
+      await delay(180);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await delay(1120);
+    } else {
+      await p.tap('地图-' + from, 680);
+      await p.tap('地图-' + to, 1380);
+    }
+    assert.equal((await p.state()).game.turn, index + 1);
     if ([0, 2, 5].includes(index)) await p.capture('patrol-' + index);
   }
   await p.screen('result');
-  await delay(Math.max(1450, t + 18500 - Date.now()));
+  await delay(Math.max(2100, t + 18500 - Date.now()));
 }
 async function street(p) {
   await p.tap('开始', 900);

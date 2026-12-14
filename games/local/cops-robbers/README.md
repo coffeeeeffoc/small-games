@@ -4,7 +4,9 @@
 
 围捕小队的微信小游戏、TapTap H5 和 TapTap 原生包从父仓库根目录 `game-build.local.mjs` 构建。单款使用 `SMALL_GAMES_BUILD_PROFILE=cops-robbers`。上方头像、金币、信箱和底部菜单可进入资料、任务、公告与补偿、好友、榜单和装扮。小镇巡逻、限步试炼与换防接力各 120 关，另有出口竞速与限步周旋的人机、同机和在线对抗。单人提示先确认当前局面存在建议，解锁后可在同一局面重看。使用提示或撤销的挑战不提交排名。
 
-见[交互设计](docs/design/creator/README.md)、[操作图集](docs/design/creator/atlas.html)、[上架资料](publishing/STATUS.md)和[父仓库运行说明](../../../platforms/creator-club/README.md)。新入口沿用 `src` 核心规则和关卡，读取兼容的本地巡逻记录。下文的 Web 头像上传、SDK 房间、静态站和旧打包命令属于保留的独立 Web 入口。
+沿路拖动队员，在亮圈松手即可走一步。也可以先点人再点路口，只有一名队员能到的路口可以直接点。首次移动前会提示操作。最后一步走完，双方在原地庆祝或摊手，再显示结果。在设置中开启「减弱动态」可以跳过演出。
+
+见[交互设计与验证](docs/design/creator/README.md)、[移动与结算画面](docs/design/creator/motion.jpg)、[操作图集](docs/design/creator/atlas.html)、[上架资料](publishing/STATUS.md)和[父仓库运行说明](../../../platforms/creator-club/README.md)。新入口沿用 `src` 核心规则和关卡，读取兼容的本地巡逻记录。下文的 Web 头像上传、SDK 房间、静态站和旧打包命令属于保留的独立 Web 入口。
 
 ## 独立 Web 版本
 

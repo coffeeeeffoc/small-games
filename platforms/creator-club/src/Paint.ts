@@ -19,7 +19,7 @@ export type Press = Point & {
   h: number;
   id: string;
   click: (p: Point) => void;
-  drag?: (p: Point, end: boolean) => void;
+  drag?: (p: Point, end: boolean, grab: Point) => void;
 };
 const palettes = {
   patrol: {
@@ -385,6 +385,13 @@ export class Paint {
         tile('dawn-card', 0.501, 0.008, 1, 0.31);
       }
     }
+    if (id === 'reactions') {
+      for (let i = 0; i < 8; i++) {
+        const x = (i % 4) / 4,
+          y = Math.floor(i / 4) / 2;
+        tile('reaction' + i, x, y, x + 0.25, y + 0.5);
+      }
+    }
     if (id === 'sprites' || id === 'emote') {
       // Use the transparent gutters from the individual 960px atlases.
       const rows =
@@ -531,7 +538,7 @@ export class Paint {
     w: number,
     h: number,
     click: (p: Point) => void,
-    drag?: (p: Point, end: boolean) => void,
+    drag?: Press['drag'],
   ) {
     if (w <= 0 || h <= 0) return;
     this.hits.push({ id, x, y, w, h, click, drag });

@@ -536,13 +536,15 @@ function finish(c: Club) {
   v.box(summary.x, summary.y, summary.w, summary.h - 3, bg, v.radius, t.line, 1.5);
   if (stars && summary.w > 219 && h > 66) {
     const artSize = Math.min(size, summary.w * 0.45);
-    v.image(
-      18,
-      summary.x + summary.w * 0.235,
-      cy,
-      artSize,
-      Math.min(h, artSize * (v.ink ? 1.12 : 1.04)),
-    );
+    if (c.g.drawResultActor) c.g.drawResultActor(summary.x + summary.w * 0.235, cy, artSize);
+    else
+      v.image(
+        18,
+        summary.x + summary.w * 0.235,
+        cy,
+        artSize,
+        Math.min(h, artSize * (v.ink ? 1.12 : 1.04)),
+      );
     const sw = Math.min(47, summary.w * 0.154);
     const x = summary.x + summary.w * 0.71;
     for (let i = 0; i < stars; i++)
@@ -554,7 +556,8 @@ function finish(c: Club) {
       );
     v.text('第 ' + c.level + ' 关', x, cy + sw * 0.59, 16, t.ink, summary.w * 0.48, true);
   } else {
-    v.image(result.won ? 18 : 19, summary.cx, cy, size, size * (v.ink ? 1.06 : 1));
+    if (c.g.drawResultActor) c.g.drawResultActor(summary.cx, cy, size);
+    else v.image(result.won ? 18 : 19, summary.cx, cy, size, size * (v.ink ? 1.06 : 1));
   }
   v.paragraph(detail, summary.cx, summary.y + h + 9, summary.w - 14, 16, 2, t.ink, true);
   if (history) v.text(history, summary.cx, summary.bottom - 20, 14, t.sub, summary.w - 12, true);
@@ -564,9 +567,10 @@ export function render(c: Club) {
   const v = c.v,
     page = c.page;
   if (page === 'home') home(c);
-  else if (['play', 'result', 'pause', 'emotes'].includes(page)) {
+  else if (['play', 'celebrate', 'result', 'pause', 'emotes'].includes(page)) {
     if (v.frames.scene) screen(c);
     c.g.draw();
+    if (page === 'celebrate') v.hits = [];
     if (page === 'result') finish(c);
     if (page === 'pause') stopPanel(c);
     if (page === 'emotes') {

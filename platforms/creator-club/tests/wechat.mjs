@@ -79,7 +79,7 @@ async function run(id) {
         assert(/^[a-z]{2,14}$/.test(name) && typeof jpeg === 'string');
         const bytes = Buffer.from(jpeg, 'base64');
         assert(bytes.length > 2500 && bytes[0] === 255 && bytes[1] === 216);
-        assert.equal(art, 61);
+        assert.equal(art, id === 'cops-robbers' ? 70 : 61);
         assert(online && !saveFailed && !ads);
         if (name === 'result') assert(verified);
         await writeFile(path.join(dir, 'wx-' + name + '.jpg'), bytes);

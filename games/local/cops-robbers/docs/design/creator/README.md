@@ -4,6 +4,25 @@
 
 竖屏以 390×844 为基准。上方显示队员头像、金币和邮筒等小入口，中间约一半画面是海滨追逐插画，底部从「开始巡逻」进入上次巡逻。「关卡挑战」分普通、试炼与接力。每种 120 关，按原目录顺序计星。点击或拖动蓝队员到相邻路口，也可留守。小偷行动后，封住全部退路获胜，逃到出口或超步数会失败。接力移动要换人。用原地图和规则保留重来、撤销与提示。自由对抗可选出口竞速和限步周旋，人机与同机轮流都可操作两队。
 
+## 移动与胜负反馈 · 2026-12-14
+
+[实测画面](motion.jpg)从左到右为首次提示、拖动、合围、逃出及失败弹窗。[七步巡逻录屏](../../../publishing/gameplay/videos/gameplay-780x1688.mp4)演示点按和拖动交替使用。下方原图集保留原导航与页面关系，操作细节以本节为准。
+
+- 第一次轮到玩家时，目标和操作分开提示。海蓝描边的青绿箭头沿可走的路示意 3.6 秒，拖动时改为跟手指向，接近可达路口出现吸附圈。首次实际移动写入本机 `helpSeen.move`。留守、电脑行动和取消不算完成教学。
+- 从帽子、角色或脚下路口均可起拖。无效松手回弹，合法松手从手指位置收至路口。点亮圈优先走当前队员，其他路口只有一人能到时可直接点。普通挑战保留可继续移动的队员，换防接力遵守原换人限制。
+- 点按移动按路长用 0.24～0.48 秒，巡逻员到位后各小偷沿本回合实际路线移动。抓捕和逃出保留末路口坐标，接触抓捕时左右错开。动作只读规则结果，存档、验分与联机裁定无需等待演出。
+- 胜方错峰跳两次，负方摊手垂头。约 1.12 秒后显示结算，按实际获胜阵营和当前皮肤跳三次。减弱动态保留静态姿态并直接显示结果。切后台冻结画面，重来与撤销清除旧动作。
+
+本轮采用原海滨棋盘、深蓝描边、象牙白目标条和底部深蓝提示条。按 390×844 对照原局面，首测黄箭头与浅色路面接近，已改为青绿色加双层描边。接触抓捕位于边路时将两人向内排开，避免压住脸和编号。另查 320×568、393×852、1024×768、844×390、568×320 的安全区与按钮。概念图是画风参考，未将其示例棋盘和文案当作实际关卡。
+
+在父仓库根目录构建该款 Creator H5 后执行 `node games/local/cops-robbers/scripts/creator-motion.browser.mjs`。实测覆盖无效拖动、触摸取消、首步引导记忆、点按及分段移动、暂停恢复、撤销、合围、到达出口、限步失败、同机双方拖动与接触、减弱动态和重复通关奖励。开发包批次 `20261214T151255593Z-07853d` 另以两个 Chromium 测试玩家经 SakuraFrp 连接本地 Docker，竞速第 55 图五步接触，双方积分 3 和 0。微信开发者工具游客模拟器完成通关验分及与 H5 的入房互动。未做手机真机或正式渠道验收。
+
+### 结算表情素材
+
+使用内置 ImageGen，参考本游戏 [sprites.png](../../../creator/art/sprites.png) 生成透明图集，运行时使用 [reactions.png](../../../creator/art/reactions.png)（768×384）。首行庆祝，次行摊手。提示词如下。
+
+> Edit the supplied original game sprite sheet to make a NEW wide 2:1 transparent PNG expression atlas. Use ONLY the four characters from the FIRST row in the supplied atlas, same costumes, faces and polished colorful toy-like chibi rendering, thick dark outlines. Exactly 8 isolated waist-up sprites in a perfectly aligned grid of FOUR columns and TWO rows of square cells, no visible dividers. Both rows in the same order from left to right: blue star cap boy patrol officer, orange knit cap black eye-mask striped shirt thief, yellow star cap girl patrol officer, green knit cap black eye-mask green hoodie thief. TOP ROW: each character is overjoyed in victory, eyes shut in delight, mouth cheering, both arms raised in a V, clenched fists. BOTTOM ROW: each character looks clearly dejected in defeat, brows raised in the middle, downcast eyes, downturned mouth, shoulders slumped, BOTH HANDS out to either side PALMS FACING UP in a helpless shrug. Front facing, large readable faces and hands. Keep all hands and hats within cell and show exactly two arms per person. Centers at 12.5%, 37.5%, 62.5%, 87.5% of canvas width and 25%, 75% of height. Each sprite fills 85% of its own cell, clear transparent gutters. No other objects, no letters, no labels, no sparkles, no frames, no background.
+
 ## 可点击图集
 
 打开 [交互图集](atlas.html)，点击画面热区、左右方向键或「看全图」查看 78 个实际界面。画面使用[运行截图拼图](screens.jpg)，请将两份文件放在同一目录。页面内的昵称、金币、房间号和公告仅来自隔离测试。新增公开邀请、关卡分享、装扮预览和开发试用画面。点击只会切换预览图。美术设计起点为 [十页概念图](interaction.png)，构建和复验入口为主仓库 `platforms/creator-club`。

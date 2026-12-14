@@ -32,7 +32,10 @@ type Question = {
 
 @ccclass('Club')
 export class Club extends Component {
-  g: Game;
+  g: Game & {
+    tickResult?(dt: number): boolean;
+    drawResultActor?(x: number, y: number, size: number): void;
+  };
   tap: Tap;
   v: Paint;
   save: Save;
@@ -185,6 +188,7 @@ export class Club extends Component {
     this.v.hits = [];
     this.refresh();
     const files = ['hero', 'alternate', 'scene', 'sprites', 'emote', 'themes', 'paper'];
+    if (this.v.style === 'patrol') files.push('reactions');
     await Promise.all(
       files
         .filter((name) => !this.v.frames[name])
@@ -304,7 +308,7 @@ export class Club extends Component {
     if (!a.moved && Math.hypot(q.x - a.p.x, q.y - a.p.y) < 9) return;
     a.moved = true;
     this.v.pressed = '';
-    a.target.drag?.(q, false);
+    a.target.drag?.(q, false, a.p);
     this.refresh();
   }
   private up(e: EventTouch) {
@@ -315,8 +319,12 @@ export class Club extends Component {
     this.gesture = null;
     this.v.pressed = '';
     this.refresh();
-    if (a.moved && target.drag) {
-      target.drag(p, true);
+    // Some hosts coalesce a fast swipe into just a start and an end.
+    if (
+      target.drag &&
+      (a.moved || (this.v.style === 'patrol' && Math.hypot(p.x - a.p.x, p.y - a.p.y) >= 9))
+    ) {
+      target.drag(p, true, a.p);
       return;
     }
     if (this.v.find(p)?.id !== target.id || a.moved) return;
@@ -361,7 +369,8 @@ export class Club extends Component {
     this.effects = [];
     this.menu = null;
     this.tab = tab;
-    if (this.page !== page && this.motion) this.animate(this.equip['转场'] || 'rise', returning);
+    if (this.page !== page && page !== 'celebrate' && this.motion)
+      this.animate(this.equip['转场'] || 'rise', returning);
     this.v.hits = [];
     this.page = page;
     this.display();
@@ -525,7 +534,7 @@ export class Club extends Component {
     this.go('home');
   }
   finish(won: boolean, title: string, detail: string, stars = 0, proof?: any) {
-    if (this.page === 'result') return;
+    if (this.page === 'result' || this.page === 'celebrate') return;
     const result = (this.result = { won, title, detail, stars, record: '' });
     const attempt = this.attempt;
     // Count an offline win once per attempt. Only the first clear of a
@@ -564,9 +573,14 @@ export class Club extends Component {
           .finally(() => this.refresh());
       } else if (this.net.enabled) result.record = '本地成绩 · 本局不计排名';
     }
+    // Save and submit immediately. Only the presentation waits for the last move.
+    if (this.motion && this.g.tickResult) this.go('celebrate');
+    else this.showResult();
+  }
+  private showResult() {
     this.go('result');
-    this.sound(won ? 'win' : 'fail');
-    if (won && this.motion)
+    this.sound(this.result.won ? 'win' : 'fail');
+    if (this.result.won && this.motion)
       this.effects.push({ x: this.v.mid, y: this.v.h * 0.39, age: 0, good: true, large: true });
   }
   spin(index: number, message: string) {
@@ -586,6 +600,8 @@ export class Club extends Component {
     if (this.v.resize(sdk)) this.cancel();
     this.net.tick();
     if (!this.frozen) this.g.tick(dt);
+    else if (this.page === 'celebrate' && this.g.tickResult?.(dt)) this.showResult();
+    else if (this.page === 'result' && this.motion) this.g.tickResult?.(dt);
     if (this.transition) {
       const t = this.transition;
       t.age += dt;

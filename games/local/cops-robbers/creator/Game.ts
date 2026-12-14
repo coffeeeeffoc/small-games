@@ -1,4 +1,5 @@
 import type { Club } from '../../../../platforms/creator-club/src/Club';
+import type { Point } from '../../../../platforms/creator-club/src/Paint';
 import { legacyJSON, copy } from '../../../../platforms/creator-club/src/Host';
 import { area, cards, header, row, Action } from '../../../../platforms/creator-club/src/Layout';
 import { initialState, legalTargets, step, solve } from '../src/engine.js';
@@ -9,7 +10,16 @@ import { optimalSolutions, optimalRelaySolutions } from '../src/optimal-solution
 import { campaignRecord, campaignStars, campaignPar } from '../src/progress.js';
 import { getDuelLevel } from '../src/duel-levels.js';
 import { initialDuel, stepDuel, legalDuelTargets, chooseDuelAction } from '../src/duel.js';
-import { draw } from './Board';
+import { draw, jump } from './Board';
+
+type Drag = Point & { actor: number; target: number };
+type MoveAnimation = {
+  before: { cops: number[]; robbers: number[] };
+  released: Drag | null;
+  copsTime: number;
+  robbersTime: number;
+  time: number;
+};
 
 const catalogs = { campaign: levels, quick: quickTrials, relay: relayLevels };
 const solutions = {
@@ -155,11 +165,15 @@ export class Game {
   initiative = 'pursuer';
   setupMode = 'escape';
   botDelay = 0;
-  animation: any = null;
-  drag: any = null;
-  points: any[] = [];
-  positions: any[] = [];
-  pending = false;
+  animation: MoveAnimation | null = null;
+  drag: Drag | null = null;
+  private submitted: Drag | null = null;
+  points: Point[] = [];
+  // The rules replace a captured/escaped robber with -1/-2, even on the final step.
+  lastRobbers: number[] = [];
+  guideTime = 0;
+  reactionTime = 0;
+  private popupTime = 0;
   private done = false;
   private hints = new WeakMap<object, { actor: number; target: number }>();
   constructor(c: Club) {
@@ -307,6 +321,26 @@ export class Game {
   get turn() {
     return !this.duel || this.local || this.side === (this.live ? this.liveSide : this.role);
   }
+  get playable() {
+    return (
+      this.turn &&
+      !this.done &&
+      (!this.animation || this.live) &&
+      !(this.live && this.c.net.roomBusy) &&
+      this.c.page === 'play'
+    );
+  }
+  get teaching() {
+    return this.playable && !this.c.data.helpSeen.move && this.hint < 0;
+  }
+  get waitingDrop() {
+    return this.live && this.c.net.roomBusy ? this.submitted : null;
+  }
+  get winner() {
+    if (this.duel && this.board.winner) return this.board.winner;
+    if (this.live) return this.c.result?.won ? this.liveSide : opponent(this.liveSide);
+    return this.c.result?.won ? 'pursuer' : 'runner';
+  }
   get label() {
     return roles[this.side];
   }
@@ -388,7 +422,9 @@ export class Game {
     this.drag = null;
     this.animation = null;
     this.botDelay = 0;
-    this.pending = false;
+    this.submitted = null;
+    this.lastRobbers = [];
+    this.guideTime = this.reactionTime = this.popupTime = 0;
   }
   cancel() {
     this.drag = null;
@@ -405,8 +441,12 @@ export class Game {
       });
     c.save.write();
   }
-  private selectDefault() {
+  private selectDefault(preferred = -1) {
     this.hint = -1;
+    if (preferred >= 0 && this.targets(preferred).length > 1) {
+      this.selected = preferred;
+      return;
+    }
     const index = this.units.findIndex((n, i) => n >= 0 && this.targets(i).length > 1);
     this.selected = Math.max(0, index >= 0 ? index : this.units.findIndex((n) => n >= 0));
   }
@@ -417,55 +457,106 @@ export class Game {
       : legalTargets(this.map, this.board, actor);
   }
   select(actor: number) {
-    if (!this.turn || this.done) return;
+    if (!this.playable) return;
     this.selected = actor;
     this.hint = -1;
     this.c.refresh();
     if (actor === this.relayLast) this.c.toast('接力要换一位队员');
   }
-  play(actor: number, target: number, bot = false) {
+  returnPiece(drop: Drag) {
+    if (!this.c.motion || this.animation) return;
+    this.lastRobbers = this.board.robbers;
+    this.animation = {
+      before: this.board,
+      released: { ...drop, target: this.units[drop.actor] },
+      time: 0,
+      copsTime: this.side === 'pursuer' ? 0.17 : 0,
+      robbersTime: this.side === 'runner' ? 0.17 : 0,
+    };
+  }
+  play(actor: number, target: number, bot = false, drop: Drag | null = null) {
     const c = this.c;
     if (
       this.done ||
       // An incoming move may still be animating when our turn starts.
       // The room sequence already protects live moves from duplicate taps.
       (this.animation && !this.live) ||
-      (!bot && !this.turn) ||
+      (!bot && !this.playable) ||
       !this.targets(actor).includes(target)
     )
       return;
     const action = { type: 'move', side: this.side, actor, target };
     if (this.live) {
+      this.submitted = drop;
       c.net.action(action);
       return;
     }
     const before = this.board;
     this.history.push(before);
     if (this.history.length > 100) this.history.shift();
+    let robberMoves: number[] | undefined;
     if (this.duel) {
       this.board = stepDuel(this.map, before, action);
       this.botDelay = 0.64;
     } else {
       const plan = [...before.cops];
       plan[actor] = target;
-      this.board = step(this.map, before, plan).state;
+      const result = step(this.map, before, plan);
+      this.board = result.state;
+      robberMoves = result.robberMoves;
       if (this.mode === 'relay')
         this.board.relayLast =
           movedOfficer(before, plan) >= 0 ? actor : lastOfficer(before, this.history.slice(0, -1));
       c.attempt?.frames.push({ actor, target });
     }
-    this.changed(before, target);
+    this.changed(before, target, drop, robberMoves);
     this.check();
     this.persist();
   }
-  private changed(before: any, target: number) {
+  private changed(before: any, target: number, released: Drag | null, moves?: number[]) {
+    const c = this.c;
+    this.drag = this.submitted = null;
+    this.lastRobbers = this.board.robbers.map((place, i) =>
+      place >= 0 ? place : moves?.[i] >= 0 ? moves[i] : before.robbers[i],
+    );
+    const beforeUnits = before.side === 'runner' ? before.robbers : before.cops;
+    const moved = target != null && !beforeUnits.includes(target);
+    const mine =
+      !this.duel || this.local || before.side === (this.live ? this.liveSide : this.role);
+    if (mine && moved && !c.trial && !c.data.helpSeen.move) {
+      c.data.helpSeen.move = true;
+      c.save.write();
+    }
     const captured =
       this.board.robbers.filter((n) => n < 0).length > before.robbers.filter((n) => n < 0).length;
+    // Resolve the turn once, then play the patrol and escape legs in order.
+    const duration = (from: number[], to: number[], dropped: boolean) => {
+      let seconds = 0;
+      for (let i = 0; i < from.length; i++) {
+        if (from[i] === to[i]) continue;
+        const a = this.points[from[i]],
+          b = this.points[to[i]];
+        if (a && b)
+          seconds = Math.max(
+            seconds,
+            Math.min(0.48, 0.24 + Math.hypot(b.x - a.x, b.y - a.y) / 950),
+          );
+      }
+      return dropped && seconds ? 0.12 : seconds;
+    };
+    const copsTime = duration(before.cops, this.board.cops, !!released && before.side !== 'runner');
+    const robbersTime = duration(
+      before.robbers,
+      this.lastRobbers,
+      !!released && before.side === 'runner',
+    );
     this.animation =
-      this.c.motion && (!this.live || target !== undefined) ? { before, time: 0 } : null;
+      c.motion && (copsTime || robbersTime)
+        ? { before, released, time: 0, copsTime, robbersTime }
+        : null;
     const point = this.points[target];
     if (point) this.c.pulse(point.x, point.y, captured);
-    this.selectDefault();
+    this.selectDefault(this.duel ? -1 : this.units.indexOf(target));
     this.c.refresh();
   }
   private check() {
@@ -500,9 +591,9 @@ export class Game {
     }
     c.finish(
       win,
-      win ? '成功合围' : '突围了',
+      win ? '成功合围' : b.robbers.includes(-2) ? '小偷逃走了' : '步数用尽',
       win
-        ? '用时 ' + b.turn + ' 步    最优 ' + campaignPar(this.map, kind(this.mode)) + ' 步'
+        ? '用了 ' + b.turn + ' 步    最优 ' + campaignPar(this.map, kind(this.mode)) + ' 步'
         : b.robbers.includes(-2)
           ? '小偷到达了出口，试试提前封路。'
           : '步数用完了，换个方向试试。',
@@ -531,10 +622,8 @@ export class Game {
       this.board = state.board;
       const old = before.side === 'runner' ? before.robbers : before.cops;
       const next = before.side === 'runner' ? this.board.robbers : this.board.cops;
-      this.changed(
-        before,
-        next.find((n, i) => n !== old[i]),
-      );
+      const target = next.find((n, i) => n !== old[i]);
+      this.changed(before, target, this.submitted?.target === target ? this.submitted : null);
     }
     this.c.refresh();
   }
@@ -545,7 +634,7 @@ export class Game {
     if (!this.canUndo()) return;
     this.c.assist();
     this.done = false;
-    this.animation = null;
+    this.stop();
     this.board = this.history.pop();
     if (this.duel && !this.local && !this.turn && this.history.length)
       this.board = this.history.pop();
@@ -569,7 +658,7 @@ export class Game {
     return this.c.ads && !this.c.trial && !this.hints.has(this.board);
   }
   guide() {
-    if (this.live || !this.turn || this.done) return;
+    if (this.live || !this.playable) return;
     const c = this.c,
       board = this.board,
       map = this.map;
@@ -618,12 +707,48 @@ export class Game {
       );
     else suggest();
   }
-  tick(dt: number) {
+  private advanceMove(dt: number) {
     if (this.animation) {
-      this.animation.time += dt;
-      if (this.animation.time > 0.28) this.animation = null;
+      const a = this.animation;
+      a.time += dt;
+      if (!this.c.motion || a.time >= a.copsTime + a.robbersTime) this.animation = null;
       this.c.refresh();
     }
+  }
+  tickResult(dt: number) {
+    if (this.c.page === 'celebrate') {
+      if (this.animation) this.advanceMove(dt);
+      else this.reactionTime += dt;
+      this.c.refresh();
+      return !this.c.motion || this.reactionTime >= 1.12;
+    }
+    if (this.popupTime < 1.56) {
+      this.popupTime += dt;
+      this.c.refresh();
+    }
+    return true;
+  }
+  drawResultActor(x: number, y: number, size: number) {
+    const unit = (this.winner === 'runner' ? 1 : 0) + (this.c.equip['皮肤'] === 'costume' ? 2 : 0);
+    const lift = this.c.motion ? jump(this.popupTime, 0.52, 3) : 0;
+    const width = size * 0.86;
+    this.c.v.image(
+      'reaction' + unit,
+      x,
+      y + size * (0.06 - lift * 0.14),
+      width,
+      width,
+      '#FFFFFF',
+      lift * 5,
+    );
+  }
+  tick(dt: number) {
+    this.advanceMove(dt);
+    if (this.teaching && this.c.motion && this.guideTime < 3.6) {
+      this.guideTime += dt;
+      this.c.refresh();
+    }
+    if (this.submitted && !this.c.net.roomBusy) this.submitted = null;
     if (this.duel && !this.live && !this.local && !this.turn && !this.done && !this.animation) {
       this.botDelay -= dt;
       if (this.botDelay <= 0) {
@@ -714,6 +839,15 @@ export class Game {
       selected: this.selected,
       targets: this.board ? this.targets(this.selected) : [],
       hint: this.hint,
+      teaching: this.teaching,
+      dragging: this.drag?.target,
+      moving: this.animation
+        ? this.animation.time < this.animation.copsTime
+          ? 'cops'
+          : 'robbers'
+        : '',
+      reaction: this.reactionTime,
+      winner: this.c.page === 'celebrate' || this.c.page === 'result' ? this.winner : undefined,
       points: this.points,
       level: this.number,
       duel: this.duel,
