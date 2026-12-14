@@ -1,0 +1,126 @@
+{
+  "engine": "Cocos Creator 3.8.8",
+  "date": "2026-12-14T16:12:06.723Z",
+  "checks": [
+    "Native Cocos home, locked chapter grid, help and persisted settings; offline play has no leaderboard button",
+    "Touch brake, drag, touchcancel, pause freeze and simulated browser blur preserve input and timer boundaries",
+    "First route completed through real touch input, result and second-route unlock saved",
+    "Failure, one free continue, second failure and retry form a complete loop",
+    "Thin, middle, snow and rain routes completed through shared-challenge touch input; returning home restores camera and normal progress",
+    "Blur while a delayed start request is pending requires explicit resume and preserves zero elapsed time",
+    "Endless passes 80 floors through the first natural atmosphere transition; failed-run buttons have unique, visible labels and retry works",
+    "Development mode snapshot remains read-only; developer actions are isolated from saved progress",
+    "320px narrow screen and landscape letterbox retain playable native controls with at least 44px hit areas"
+  ],
+  "errors": [],
+  "screenshots": [
+    "01-home-390x844.png",
+    "02-chapters-390x844.png",
+    "03-guide-390x844.png",
+    "04-space-390x844.png",
+    "05-pause-390x844.png",
+    "06-result-390x844.png",
+    "07-thin-air-390x844.png",
+    "08-middle-clouds-390x844.png",
+    "09-low-snow-390x844.png",
+    "09b-low-rain-390x844.png",
+    "10-endless-first-transition-390x844.png",
+    "10b-endless-result-390x844.png",
+    "11-endless-transition-fixture-390x844.png",
+    "cycle-1-to-2-fixture-390x844.png",
+    "cycle-2-to-3-fixture-390x844.png",
+    "cycle-3-to-2-fixture-390x844.png",
+    "cycle-2-to-1-fixture-390x844.png",
+    "cycle-1-to-0-fixture-390x844.png",
+    "responsive-320x568.png",
+    "responsive-844x390.png"
+  ],
+  "sourceHash": "92788a7f2c966a33d098a80e5d58db11ba83271f940f28f416ed2c1d583bb850",
+  "apiBase": "http://127.0.0.1:4463/api/competition/v1",
+  "videoCues": [
+    {
+      "name": "01-home-390x844",
+      "timeSeconds": 0.9160761
+    },
+    {
+      "name": "02-chapters-390x844",
+      "timeSeconds": 1.1777419
+    },
+    {
+      "name": "03-guide-390x844",
+      "timeSeconds": 1.6171549
+    },
+    {
+      "name": "04-space-390x844",
+      "timeSeconds": 1.830069
+    },
+    {
+      "name": "05-pause-390x844",
+      "timeSeconds": 2.5473904
+    },
+    {
+      "name": "06-result-390x844",
+      "timeSeconds": 8.9164727
+    },
+    {
+      "name": "07-thin-air-390x844",
+      "timeSeconds": 10.5292366
+    },
+    {
+      "name": "08-middle-clouds-390x844",
+      "timeSeconds": 19.483203
+    },
+    {
+      "name": "09-low-snow-390x844",
+      "timeSeconds": 36.9040756
+    },
+    {
+      "name": "09b-low-rain-390x844",
+      "timeSeconds": 58.3321941
+    },
+    {
+      "name": "10-endless-first-transition-390x844",
+      "timeSeconds": 88.4669824
+    },
+    {
+      "name": "10b-endless-result-390x844",
+      "timeSeconds": 88.7231237
+    },
+    {
+      "name": "11-endless-transition-fixture-390x844",
+      "timeSeconds": 89.6764767
+    },
+    {
+      "name": "cycle-1-to-2-fixture-390x844",
+      "timeSeconds": 89.97483189999998
+    },
+    {
+      "name": "cycle-2-to-3-fixture-390x844",
+      "timeSeconds": 90.21836379999999
+    },
+    {
+      "name": "cycle-3-to-2-fixture-390x844",
+      "timeSeconds": 90.4285685
+    },
+    {
+      "name": "cycle-2-to-1-fixture-390x844",
+      "timeSeconds": 90.6640162
+    },
+    {
+      "name": "cycle-1-to-0-fixture-390x844",
+      "timeSeconds": 90.9042525
+    },
+    {
+      "name": "responsive-320x568",
+      "timeSeconds": 91.8726115
+    },
+    {
+      "name": "responsive-844x390",
+      "timeSeconds": 92.74407190000001
+    }
+  ],
+  "video": "reports/tower-brake-cocos-touch-390x844.webm",
+  "engineWarnings": [
+    "Ignored attempt to cancel a touchcancel event with cancelable=false, for example because scrolling is in progress and cannot be interrupted."
+  ]
+}

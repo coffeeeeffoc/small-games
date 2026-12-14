@@ -55,7 +55,10 @@ test('each exposed side has exactly one beveled body cap and separate non-overla
   const caps = Object.values(ringGeometry(layer)).flatMap(triangles).filter(radial);
   const trimBevel = 0.029 / 3;
   const expected =
-    2 * 0.25 - 0.045 ** 2 + 2 * (0.08 * 0.029 - trimBevel ** 2) + (0.07 * 0.029 - trimBevel ** 2);
+    (2.72 - 1.15) * 0.25 -
+    0.045 ** 2 +
+    2 * (0.08 * 0.029 - trimBevel ** 2) +
+    (0.07 * 0.029 - trimBevel ** 2);
   for (const boundary of [0.4, 1.6]) {
     const total = caps
       .filter((t) => angleDifference(boundary, Math.atan2(t[0][2], t[0][0])) < 1e-7)

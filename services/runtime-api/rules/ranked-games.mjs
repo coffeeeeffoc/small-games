@@ -99,7 +99,7 @@ export const rankedRules = [
     create: (board, seed, levelId) => create(board, seed, levelId, tower, towerLevels),
     apply(state, frames) {
       for (const { input, ticks } of frames) {
-        inputFields(input, ['rotation', 'brake']);
+        inputFields(input, ['rotation', 'brake', 'leap']);
         if (
           input.rotation !== undefined &&
           (!Number.isFinite(input.rotation) || Math.abs(input.rotation) > 10000)
@@ -109,6 +109,9 @@ export const rankedRules = [
           throw new Error('Invalid brake');
         if (state.game.status !== 'playing') throw new Error('Run ended');
         if (input.rotation !== undefined) tower.rotate(state.game, input.rotation);
+        if (input.leap !== undefined && typeof input.leap !== 'boolean')
+          throw new Error('Invalid leap');
+        if (input.leap && !tower.leap(state.game)) throw new Error('Cannot leap');
         if (input.brake && !tower.brake(state.game)) throw new Error('Cannot brake');
         for (let tick = 0; tick < ticks; tick++) {
           if (state.game.status !== 'playing') throw new Error('Run ended');

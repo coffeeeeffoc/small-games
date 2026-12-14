@@ -8,9 +8,9 @@ import { LEVELS, createEndlessLayer } from '../levels.mjs';
 import { normalizeAngle, BALL_ANGLE, layerRotationAt } from '../engine.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const evidence = new URL('../docs/design/cocos-2026-10-22/', import.meta.url);
-const screenshots = new URL('../publishing/gameplay/screenshots/', import.meta.url);
-const videos = new URL('../publishing/gameplay/videos/', import.meta.url);
+const evidence = new URL('../docs/design/cloud-temple/', import.meta.url);
+const screenshots = new URL('../docs/design/cloud-temple/', import.meta.url);
+const videos = new URL('../reports/', import.meta.url);
 for (const dir of [evidence, screenshots, videos]) await mkdir(dir, { recursive: true });
 const port = Number(process.env.TOWER_BRAKE_TEST_PORT || 4463),
   origin = 'http://127.0.0.1:' + port;
@@ -98,9 +98,26 @@ page.on('console', (m) => {
     errors.add(m.text().split('\n')[0]);
 });
 page.on('response', (r) => {
-  if (r.status() >= 400 && !isCompetitionRequest(r.url()))
-    errors.add(r.status() + ' ' + r.url());
+  if (r.status() >= 400 && !isCompetitionRequest(r.url())) errors.add(r.status() + ' ' + r.url());
 });
+async function savedProgress() {
+  return page.evaluate(async () => {
+    if (localStorage.getItem('tower-brake-v1')) throw Error('Legacy key should be read only');
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('tower-brake');
+      req.onsuccess = () => {
+        const db = req.result,
+          tx = db.transaction('progress'),
+          get = tx.objectStore('progress').get('tower-brake-v1');
+        tx.oncomplete = () => {
+          db.close();
+          resolve(JSON.parse(get.result));
+        };
+        tx.onabort = () => reject(tx.error);
+      };
+    });
+  });
+}
 const snap = async () => {
   const s = await page.evaluate(() => globalThis.__tower?.snapshot());
   if (!s) return s;
@@ -195,14 +212,16 @@ async function shot(name) {
 }
 async function win() {
   // Keep a real finger down to avoid repeated gesture setup between samples.
-  let x = 180, latencyChecked = false;
-  const touch = async (type) => cdp.send('Input.dispatchTouchEvent', {
-    type,
-    touchPoints: type === 'touchEnd' ? [] : [{ ...(await point(x, 350)), id: 1 }],
-  });
+  let x = 180,
+    latencyChecked = false;
+  const touch = async (type) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ ...(await point(x, 350)), id: 1 }],
+    });
   await touch('touchStart');
   try {
-    for (let i = 0; i < 500; i++) {
+    for (let i = 0; i < 1200; i++) {
       const s = await snap();
       if (s.screen === 'result') break;
       if (!latencyChecked && s.landing?.number === 3 && s.landing.y - s.state.y < 70) {
@@ -229,7 +248,12 @@ async function win() {
   assert.equal(
     result.state.status,
     'won',
-    'route ' + result.selected + ', floor ' + result.landing?.number + ', elapsed ' + result.state.elapsed,
+    'route ' +
+      result.selected +
+      ', floor ' +
+      result.landing?.number +
+      ', elapsed ' +
+      result.state.elapsed,
   );
 }
 async function lose() {
@@ -291,6 +315,14 @@ try {
   await tap('start');
   await waitScreen('playing');
   await shot('04-space-390x844');
+  await page.clock.runFor(760);
+  await waitSnapshot(
+    (s) => s.controls.some((c) => c.id === 'leap' && !c.disabled),
+    'airborne jump',
+  );
+  await tap('leap');
+  assert.ok((await snap()).state.v < 0);
+  assert.equal((await snap()).state.leapReady, false);
   const before = await snap();
   assert.ok(
     before.ringMeshes.some((n) => n >= 4),
@@ -332,10 +364,7 @@ try {
   );
   await shot('06-result-390x844');
   assert.equal((await snap()).unlocked, 2);
-  assert.equal(
-    JSON.parse(await page.evaluate(() => localStorage.getItem('tower-brake-v1'))).unlocked,
-    2,
-  );
+  assert.equal((await savedProgress()).unlocked, 2);
   check('First route completed through real touch input, result and second-route unlock saved');
   await tap('home');
   assert.ok((await snap()).cameraReference <= 121, 'home resets the camera after a full descent');
@@ -376,10 +405,7 @@ try {
   assert.equal((await snap()).selected, 0, 'normal start cannot inherit a locked challenge route');
   await tap('pause');
   await tap('home');
-  assert.equal(
-    JSON.parse(await page.evaluate(() => localStorage.getItem('tower-brake-v1'))).unlocked,
-    2,
-  );
+  assert.equal((await savedProgress()).unlocked, 2);
   check(
     'Thin, middle, snow and rain routes completed through shared-challenge touch input; returning home restores camera and normal progress',
   );
@@ -391,7 +417,10 @@ try {
   await ready();
   await tap('start');
   await waitScreen('connecting');
-  assert.ok(delayedRequests > delayedBeforeStart, 'start must wait on a request intercepted by the delayed API mock');
+  assert.ok(
+    delayedRequests > delayedBeforeStart,
+    'start must wait on a request intercepted by the delayed API mock',
+  );
   const screenAtBlur = await page.evaluate(() => {
     const screen = globalThis.__tower.snapshot().screen;
     dispatchEvent(new Event('blur'));
@@ -513,7 +542,7 @@ try {
   await context.close();
   const raw = await video.path();
   await copyFile(raw, new URL('tower-brake-cocos-touch-390x844.webm', videos));
-  report.video = 'publishing/gameplay/videos/tower-brake-cocos-touch-390x844.webm';
+  report.video = 'reports/tower-brake-cocos-touch-390x844.webm';
 } finally {
   releaseRequests();
   report.errors = [...errors];

@@ -1,6 +1,6 @@
 import { createEndlessLevel, createEndlessLayer, environmentAt, PICKUPS } from './levels.mjs';
 // Bump for ranked simulation/content/scoring changes; presentation changes keep this version.
-export const RANKED_RULE_VERSION = 'tower-ranked-v2';
+export const RANKED_RULE_VERSION = 'tower-ranked-v3';
 /** DOM-free, deterministic Tower Brake simulation. Distances are world units. */
 export const TAU = Math.PI * 2;
 export const BALL_ANGLE = Math.PI / 2;
@@ -84,6 +84,8 @@ export function createGame(level) {
     events: [],
     lastCheckpoint: { layer: 0, y: first.y - environment.radius, rotation: 0 },
     continued: false,
+    leapReady: true,
+    bells: 0,
     passes: 0,
     score: 0,
     bounces: 0,
@@ -113,6 +115,23 @@ function extendEndless(state) {
 export function rotate(state, delta) {
   if (state.status !== 'playing' || state.paused || !Number.isFinite(delta)) return false;
   state.rotation = normalizeAngle(state.rotation + delta);
+  return true;
+}
+
+/** Kick off a pocket of air. Three precision landings restore the jump. */
+export function leap(state) {
+  if (
+    !state.leapReady ||
+    state.paused ||
+    state.status !== 'playing' ||
+    state.v < 0 ||
+    state.brakeLeft > 0
+  )
+    return false;
+  state.leapReady = false;
+  state.v = BOUNCE_SPEED * 0.87;
+  state.streak = 0;
+  emit(state, 'leap');
   return true;
 }
 
@@ -217,9 +236,17 @@ function advancePhysics(state, duration) {
         state.totalFloors += 1;
         state.streak += 1;
         state.maxStreak = Math.max(state.maxStreak, state.streak);
-        const points = 100 * Math.min(5, state.streak);
+        const center = layer.gap.start + normalizeAngle(layer.gap.end - layer.gap.start) / 2;
+        const perfect =
+          Math.abs(
+            signedAngle(
+              BALL_ANGLE - state.rotation - layerRotationAt(layer, state.elapsed) - center,
+            ),
+          ) <= 0.15;
+        if (perfect && ++state.bells % 3 === 0) state.leapReady = true;
+        const points = 100 * Math.min(5, state.streak) + (perfect ? 50 : 0);
         state.score += points;
-        emit(state, 'pass', { layer: layerIndex, streak: state.streak, points });
+        emit(state, 'pass', { layer: layerIndex, streak: state.streak, perfect, points });
         if (state.streak % 3 === 0 && state.charge === 0) {
           state.charge = 1;
           emit(state, 'charge', { layer: layerIndex, streak: state.streak });

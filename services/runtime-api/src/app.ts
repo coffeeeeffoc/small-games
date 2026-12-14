@@ -103,6 +103,7 @@ export function createRuntimeService(
     if (env.COMPETITION_ENABLED === 'true') {
       const rules = new Map<string, Rule>();
       for (const name of [
+        'tower',
         'cops',
         'letters',
         'realtime',

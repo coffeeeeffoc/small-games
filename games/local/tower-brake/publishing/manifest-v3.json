@@ -1,0 +1,120 @@
+{
+  "game": "tower-brake",
+  "version": "3.0.0",
+  "date": "2026-12-15",
+  "sourceHash": "92788a7f2c966a33d098a80e5d58db11ba83271f940f28f416ed2c1d583bb850",
+  "files": [
+    {
+      "file": "copy/introduction.md",
+      "bytes": 673,
+      "sha256": "30bd43868b9feb18476dad3ad36353ec8abb518469e973306067182542906cbb",
+      "encoding": "UTF-8"
+    },
+    {
+      "file": "copy/tagline.md",
+      "bytes": 64,
+      "sha256": "c275eb4273c759584279142334d32c18c0f707a918be6ba065643a68267a9a46",
+      "encoding": "UTF-8"
+    },
+    {
+      "file": "copy/developer-note.md",
+      "bytes": 468,
+      "sha256": "3987c940c8513843ba048719646b6397f05932cb31571bca9ea748a1c772875b",
+      "encoding": "UTF-8"
+    },
+    {
+      "file": "icon/sprout.png",
+      "bytes": 2125596,
+      "sha256": "167b511aa684a0db3f4748c5c804d7494a2c57dee5930e0da79dfd0fe4ece798",
+      "codec_name": "png",
+      "width": 1254,
+      "height": 1254,
+      "pix_fmt": "rgb24"
+    },
+    {
+      "file": "promo/images/wide.jpg",
+      "bytes": 605254,
+      "sha256": "25c1e9a06cd267f2057acc07080fd3e7d8d49b8ab6640c754762f2a109563b9b",
+      "codec_name": "mjpeg",
+      "width": 1920,
+      "height": 1080,
+      "pix_fmt": "yuvj444p",
+      "duration": "0.040000"
+    },
+    {
+      "file": "promo/images/square.jpg",
+      "bytes": 622886,
+      "sha256": "d2723175d4c98ac3dd66c43dd6e4f980c10715ef0ebb4058a46ce69b23e9be5a",
+      "codec_name": "mjpeg",
+      "width": 1440,
+      "height": 1440,
+      "pix_fmt": "yuvj444p",
+      "duration": "0.040000"
+    },
+    {
+      "file": "promo/videos/sprout.mp4",
+      "bytes": 4185994,
+      "sha256": "7c680d33178a9cd07c8458fe35d72ded5bae8c5d2ffa1300dbec3f7c078e50ad",
+      "codec_name": "h264",
+      "width": 1280,
+      "height": 720,
+      "pix_fmt": "yuvj420p",
+      "duration": "18.000000",
+      "nb_frames": "450"
+    },
+    {
+      "file": "gameplay/screenshots/endless.jpg",
+      "bytes": 366643,
+      "sha256": "f41b27971a7df5abe325f23fc8c95c1813763b8d680387deb2beb65a73a1388f",
+      "codec_name": "mjpeg",
+      "width": 780,
+      "height": 1688,
+      "pix_fmt": "yuvj420p",
+      "duration": "0.040000"
+    },
+    {
+      "file": "gameplay/screenshots/race.jpg",
+      "bytes": 381137,
+      "sha256": "4cb48c2dda4f514a4e93ffba217d1c264da20d347522da2327071d25130239ed",
+      "codec_name": "mjpeg",
+      "width": 780,
+      "height": 1688,
+      "pix_fmt": "yuvj420p",
+      "duration": "0.040000"
+    },
+    {
+      "file": "gameplay/screenshots/rain.jpg",
+      "bytes": 359639,
+      "sha256": "ad5bb0268413930a38605c31051fd05927bf324e165fe185ecb52e8097fa3282",
+      "codec_name": "mjpeg",
+      "width": 780,
+      "height": 1688,
+      "pix_fmt": "yuvj420p",
+      "duration": "0.040000"
+    },
+    {
+      "file": "gameplay/screenshots/snow.jpg",
+      "bytes": 352769,
+      "sha256": "ab3ed20f3e9766d3aff8fb40fb5bfad52007b661a452c76da19376aa8ff12cc1",
+      "codec_name": "mjpeg",
+      "width": 780,
+      "height": 1688,
+      "pix_fmt": "yuvj420p",
+      "duration": "0.040000"
+    },
+    {
+      "file": "gameplay/videos/cloud-temple.mp4",
+      "bytes": 40746328,
+      "sha256": "c06ee6a3f779d2ea5b38068cd164926e2966a021e0c04e8fc99e95d42d05d91d",
+      "codec_name": "h264",
+      "width": 780,
+      "height": 1688,
+      "pix_fmt": "yuvj420p",
+      "duration": "18.600000",
+      "nb_frames": "465",
+      "side_data_list": [
+        {}
+      ]
+    }
+  ]
+}

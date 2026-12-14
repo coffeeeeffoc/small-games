@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   LEVELS,
-  LAYER_COUNT,
+  floorsFor,
   LEVEL_HEIGHT,
   FIRST_LAYER_Y,
   validateLevel,
@@ -44,13 +44,13 @@ function until(state, predicate, { fps = 240, timeout = 10 } = {}) {
 const alignGap = (state) => rotate(state, getLanding(state).rotationToGap);
 const setLocalAngle = (state, angle) => rotate(state, BALL_ANGLE - angle - state.rotation);
 
-test('thirty independent, valid 12-layer routes end on a completely safe platform', () => {
+test('thirty independent, valid 24–60 layer routes end on a completely safe platform', () => {
   assert.equal(LEVELS.length, 30);
   assert.equal(validateLevels(), true);
   assert.equal(new Set(LEVELS.map((level) => JSON.stringify(level.layers))).size, 30);
   for (const level of LEVELS) {
     assert.equal(validateLevel(level), true);
-    assert.equal(level.layers.length, LAYER_COUNT);
+    assert.equal(level.layers.length, floorsFor(level.order));
     for (const layer of level.layers)
       assert.equal(layer.y, FIRST_LAYER_Y + layer.index * LEVEL_HEIGHT);
     const finish = level.layers.at(-1);
@@ -67,9 +67,9 @@ test('content validation rejects duplicate IDs, missing finish, overlaps, bad or
   assert.throws(() => validateLevels(data), /unique/);
   data = broken();
   data[0].layers.pop();
-  assert.throws(() => validateLevels(data), /12 layers/);
+  assert.throws(() => validateLevels(data), /24 layers/);
   data = broken();
-  data[0].layers[11].danger = [{ start: 0, end: 1 }];
+  data[0].layers.at(-1).danger = [{ start: 0, end: 1 }];
   assert.throws(() => validateLevels(data), /safe/);
   data = broken();
   data[0].layers[2].danger = [data[0].layers[2].gap];
@@ -272,7 +272,7 @@ test('all thirty routes are reachable with a modest rotation speed and player-co
   for (const level of LEVELS) {
     const state = createGame(level);
     let ticks = 0;
-    while (state.status === 'playing' && ticks < fps * 25) {
+    while (state.status === 'playing' && ticks < fps * 90) {
       const landing = getLanding(state);
       const distanceToContact = landing.y - BALL_RADIUS - state.y;
       if (landing.type === 'danger' && distanceToContact < 90 && state.v > 0 && state.charge)
@@ -286,8 +286,8 @@ test('all thirty routes are reachable with a modest rotation speed and player-co
       ticks += 1;
     }
     assert.equal(state.status, 'won', `${level.id} must be reachable`);
-    assert.equal(state.nextLayer, 12);
-    assert.equal(state.passes, 11);
+    assert.equal(state.nextLayer, level.layers.length);
+    assert.equal(state.passes, level.layers.length - 1);
     assert.equal(state.continued, false);
     assert.equal(state.events.filter((event) => event.type === 'won').length, 1);
     const finalY = state.y;
@@ -311,11 +311,12 @@ test('continuous drops earn capped multipliers and braking trades combo for safe
     alignGap(game);
     until(game, (state) => state.nextLayer > layer);
   }
-  assert.equal(game.score, 100 + 200 + 300 + 400 + 500 + 500);
+  assert.equal(game.bells, 6);
+  assert.equal(game.score, 100 + 200 + 300 + 400 + 500 + 500 + 6 * 50);
   assert.equal(brake(game), true);
   alignGap(game);
   until(game, (state) => state.nextLayer === 7);
-  assert.equal(game.score, 2100);
+  assert.equal(game.score, 2100 + 7 * 50);
 });
 
 test('endless generates over one thousand playable floors with a bounded ring buffer', () => {

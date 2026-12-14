@@ -128,6 +128,7 @@ export async function prepare() {
           '.ts': 'typescript',
           '.js': 'javascript',
           '.png': 'image',
+          '.jpg': 'image',
           '.scene': 'scene',
           '.wav': 'audio-clip',
         }[ext];
@@ -141,8 +142,8 @@ export async function prepare() {
       'audio-clip': '1.0.12',
     }[importer];
     const meta = { ver, importer, imported: true, uuid, files: [], subMetas: {}, userData: {} };
-    if (ext === '.png') {
-      meta.files = ['.json', '.png'];
+    if (ext === '.png' || ext === '.jpg') {
+      meta.files = ['.json', ext];
       meta.userData = { type: 'texture', hasAlpha: false, redirect: uuid + '@6c48a' };
       meta.subMetas['6c48a'] = {
         ver: '1.0.22',

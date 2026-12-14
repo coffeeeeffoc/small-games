@@ -686,7 +686,7 @@ export function createCompetitionStore(
           : release;
       const rule = clientRule(game, buildId, currentRelease);
       // Preserve the actual ruleset mode. A queue ticket is never a joinable friend room.
-      if (isClubDuel(game)) {
+      if (isClubDuel(game) || game === 'tower-brake') {
         await lockMatch(tx, game);
         await assertResourceAuth(tx, auth, game, now());
         assertGameControl(policy, policy?.killEpoch, true);
@@ -1330,14 +1330,14 @@ export function createCompetitionStore(
         await lockMatch(tx, previewRoom.game);
       // Community invitations, emotes and the room list lock the player before
       // reading a room. Use the same order for polling and commands.
-      const club = isClubDuel(previewRoom.game);
-      if (club) await assertResourceAuth(tx, auth, previewRoom.game, now());
+      const lockPlayerFirst = isClubDuel(previewRoom.game) || previewRoom.game === 'tower-brake';
+      if (lockPlayerFirst) await assertResourceAuth(tx, auth, previewRoom.game, now());
       const rows = await tx.execute(
         sql`select data from runtime.competition_rooms where code=${code} for update`,
       );
       if (!rows[0]) throw new CompetitionError('INVITATION_NOT_FOUND', 404);
       const room = rows[0].data as Room;
-      if (!club || previewRoom.game !== room.game)
+      if (!lockPlayerFirst || previewRoom.game !== room.game)
         await assertResourceAuth(tx, auth, room.game, now());
       if (policy && policy.gameId !== room.game) throw new CompetitionError('WRONG_GAME');
       if (input.game && room.game !== input.game) throw new CompetitionError('WRONG_GAME', 409);

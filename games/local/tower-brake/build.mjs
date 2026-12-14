@@ -1,1 +1,2 @@
-import './scripts/build.mjs';
+import { buildTower } from './scripts/build.mjs';
+await buildTower();

@@ -1,9 +1,9 @@
 {
   "name": "@coffeeeeffoc/tower-brake",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "穿云落星：转动青玉轨道，穿越星际与云海",
+  "description": "穿云落星：和栗栗跃下风铃塔，穿越星际与云海",
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",

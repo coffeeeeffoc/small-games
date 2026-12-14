@@ -21,7 +21,50 @@ const messages = {
   finished: '成绩已同步',
   practice: '试玩 / 好友挑战',
 };
+// Read the legacy key once. Do not start a fresh writer after a failed read.
+const key = 'tower-brake-v1';
+async function openProgress(onFailure) {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('tower-brake', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('progress');
+    request.onerror = request.onblocked = () => reject(Error('Progress unavailable'));
+    request.onsuccess = () => resolve(request.result);
+  });
+  db.onversionchange = () => db.close();
+  let raw = await new Promise((resolve, reject) => {
+    const tx = db.transaction('progress');
+    const request = tx.objectStore('progress').get(key);
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () => reject(tx.error);
+  });
+  raw ??= localStorage.getItem(key);
+  if (raw) {
+    const value = JSON.parse(raw);
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value) ||
+      (value.version !== undefined && value.version !== 1)
+    )
+      throw Error('Unknown save');
+  }
+  return {
+    getItem: () => raw,
+    setItem(k, value) {
+      const tx = db.transaction('progress', 'readwrite');
+      tx.oncomplete = () => {
+        raw = value;
+      };
+      tx.onabort = onFailure;
+      tx.objectStore('progress').put(value, k);
+    },
+  };
+}
 globalThis.__towerHost = {
+  openProgress,
+  get raceApi() {
+    return services;
+  },
   get available() {
     return available;
   },

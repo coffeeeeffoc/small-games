@@ -795,6 +795,22 @@ test('Ashfall H5 uses its own optional configuration and rejects unavailable bac
   );
 });
 
+test('Tower Brake packages a portrait guest project and requires a dedicated release AppID', () => {
+  const plan = (release) =>
+    gameBuildPlan(
+      parseGameBuildConfig({
+        version: 2,
+        games: ['tower-brake'],
+        ads: [false],
+        backend: [false],
+        targets: [{ platform: 'wechat', type: 'minigame', release, appIds: {} }],
+      }),
+    );
+  assert.equal(plan(false)[0].delivery, 'minigame-directory');
+  assert.equal(plan(false)[0].effectiveAdsEnabled, false);
+  assert.throws(() => plan(true), /WeChat release requires/);
+});
+
 test('Carrom native resources stay in the project; explicit release requires a WeChat identity', () => {
   const plan = (release, appIds, adUnits = {}, ads = [false]) =>
     gameBuildPlan(

@@ -1,4 +1,4 @@
-import { LEVELS } from './levels.mjs';
+import { LEVELS, LAYER_COUNT } from './levels.mjs';
 export const STORAGE_KEY = 'tower-brake-v1';
 
 const MAX_LEVELS = LEVELS.length;
@@ -30,13 +30,19 @@ function sanitizeResult(result) {
     result.elapsed <= 0 ||
     !Number.isSafeInteger(result.maxStreak) ||
     result.maxStreak < 0 ||
-    result.maxStreak > 12 ||
+    result.maxStreak >= LAYER_COUNT ||
     !Number.isSafeInteger(result.brakesUsed) ||
     result.brakesUsed < 0
   )
     return null;
 
   return {
+    ...(Number.isInteger(result.stars) && result.stars >= 1 && result.stars <= 3
+      ? { stars: result.stars }
+      : {}),
+    ...(Number.isFinite(result.classicTime) && result.classicTime > 0
+      ? { classicTime: result.classicTime }
+      : {}),
     elapsed: result.elapsed,
     maxStreak: result.maxStreak,
     brakesUsed: result.brakesUsed,
@@ -77,6 +83,8 @@ function sanitizeProgress(saved, levels) {
     Number.isSafeInteger(saved.endlessBest) && saved.endlessBest >= 0 ? saved.endlessBest : 0;
   progress.sound = saved.sound !== false;
   progress.reducedMotion = saved.reducedMotion === true;
+  if (Number.isInteger(saved.tips) && saved.tips >= 0 && saved.tips <= 3)
+    progress.tips = saved.tips;
   progress.skin = SKINS.has(saved.skin) ? saved.skin : 'mint';
   progress.best = sanitizeScores(saved.best, allowedIds);
   progress.continuedBest = sanitizeScores(saved.continuedBest, allowedIds);
@@ -122,8 +130,15 @@ export function recordWin(progress, levelIndex, levelId, result, { practice = fa
   const next = sanitizeProgress(progress);
   const scores = result.continued === true ? next.continuedBest : next.best;
   const previous = scores[levelId];
-  if (!result.rewardRefillUsed && (!previous || score.elapsed < previous.elapsed))
-    scores[levelId] = score;
+  if (!result.rewardRefillUsed) {
+    // A twelve-floor record stays visible to old saves without competing with the longer route.
+    const upgrade = previous && score.stars && !previous.stars;
+    const best = !previous || upgrade || score.elapsed < previous.elapsed ? score : previous;
+    const classicTime = upgrade ? previous.elapsed : previous?.classicTime;
+    if (classicTime) best.classicTime = classicTime;
+    const stars = Math.max(previous?.stars || 0, score.stars || 0);
+    scores[levelId] = stars ? { ...best, stars } : best;
+  }
   next.unlocked = Math.min(MAX_LEVELS, Math.max(next.unlocked, levelIndex + 2));
   Object.assign(progress, next);
   return progress;

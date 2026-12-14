@@ -48,7 +48,7 @@ const supportedTargets = new Map([
   [
     'wechat-minigame',
     {
-      games: ['night-overwatch', 'carrom-club', ...clubGames],
+      games: ['night-overwatch', 'carrom-club', 'tower-brake', ...clubGames],
       plan: planWechatJob,
       build: buildWechatJobs,
     },
@@ -331,7 +331,7 @@ export function parseGameBuildConfig(config) {
 
 function planWechatJob(job, target, settings, config) {
   const { game, ads, backend, release } = job;
-  const bundled = game === 'carrom-club' || clubGames.includes(game);
+  const bundled = game === 'tower-brake' || game === 'carrom-club' || clubGames.includes(game);
   const resourceUrl = target.resourceUrls[game];
   if (bundled) assert(!resourceUrl, 'BUILD_BUNDLED_RESOURCES: ' + game);
   if (
@@ -487,7 +487,7 @@ async function syncWechatMain(source, destination) {
 async function buildWechatJobs(jobs, output, { workspace, env, buildNative = buildWechat }) {
   const variants = [];
   for (const job of jobs) {
-    if (job.game === 'carrom-club' || clubGames.includes(job.game)) {
+    if (job.game === 'tower-brake' || job.game === 'carrom-club' || clubGames.includes(job.game)) {
       const options = {
         production: job.release,
         buildType: job.buildType,
@@ -501,12 +501,17 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
           COMPETITION_PUBLIC_API_URL: job.apiUrl,
         },
       };
-      const result = clubGames.includes(job.game)
-        ? await buildClub(job.game, 'wechatgame', {
-            ...options,
-            buildType: job.buildType || (job.release ? 'production' : 'test'),
-          })
-        : await buildCarrom('wechatgame', options);
+      const result =
+        job.game === 'tower-brake'
+          ? await (
+              await import('../games/local/tower-brake/scripts/build.mjs')
+            ).buildTower('wechatgame', options)
+          : clubGames.includes(job.game)
+            ? await buildClub(job.game, 'wechatgame', {
+                ...options,
+                buildType: job.buildType || (job.release ? 'production' : 'test'),
+              })
+            : await buildCarrom('wechatgame', options);
       const directory =
         job.game + (job.ads ? '-ads' : '-no-ads') + (job.backend ? '-online' : '-offline');
       await cp(result.directory, path.join(output, directory), {

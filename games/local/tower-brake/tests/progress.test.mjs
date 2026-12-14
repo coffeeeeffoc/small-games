@@ -93,7 +93,7 @@ test('score restoration keeps stable known ids and drops unknown or malformed re
       [LEVELS[0].id]: score(15),
       [LEVELS[1].id]: { ...score(), elapsed: 0 },
       [LEVELS[2].id]: { ...score(), elapsed: '8' },
-      [LEVELS[3].id]: { ...score(), maxStreak: 13 },
+      [LEVELS[3].id]: { ...score(), maxStreak: 60 },
       [LEVELS[4].id]: { ...score(), brakesUsed: -1 },
       [LEVELS[5].id]: { ...score(), maxStreak: 2.5 },
       [LEVELS[6].id]: { ...score(), brakesUsed: Number.MAX_SAFE_INTEGER + 1 },
@@ -186,7 +186,7 @@ test('invalid win indices, identifiers, and statistics do not settle any reward'
     [0, LEVELS[0].id, { ...score(), elapsed: NaN }],
     [0, LEVELS[0].id, { ...score(), elapsed: Infinity }],
     [0, LEVELS[0].id, { ...score(), elapsed: -1 }],
-    [0, LEVELS[0].id, { ...score(), maxStreak: 13 }],
+    [0, LEVELS[0].id, { ...score(), maxStreak: 60 }],
     [0, LEVELS[0].id, { ...score(), brakesUsed: 1.5 }],
     [0, LEVELS[0].id, { ...score(), continued: 'true' }],
   ];

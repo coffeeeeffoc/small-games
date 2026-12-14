@@ -203,6 +203,29 @@ export const clubBuild = clubProfile(clubGames);
 // 修改此处即可切换默认项目，也可用 SMALL_GAMES_BUILD_PROFILE 临时选择。
 const profiles = {
   'club-games': clubBuild,
+  'tower-brake': {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: ['tower-brake'],
+    buildType: 'test',
+    apiUrls: {
+      test: process.env.TOWER_BRAKE_API_URL || localApi,
+      ...(process.env.TOWER_BRAKE_PRODUCTION_API_URL
+        ? { production: process.env.TOWER_BRAKE_PRODUCTION_API_URL }
+        : {}),
+    },
+    ads: [false],
+    backend: [process.env.TOWER_BRAKE_OFFLINE !== '1'],
+    targets: [
+      {
+        platform: 'wechat',
+        type: 'minigame',
+        ads: 'configured',
+        appIds: { 'tower-brake': process.env.TOWER_BRAKE_WECHAT_APP_ID || '' },
+        adUnits: { 'tower-brake': process.env.TOWER_BRAKE_WECHAT_AD_UNIT_ID || '' },
+      },
+    ],
+  },
   ...Object.fromEntries(clubGames.map((game) => [game, clubProfile([game])])),
   'night-overwatch': nightBuild,
   'carrom-club': {

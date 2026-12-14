@@ -22,6 +22,7 @@ import {
   step,
   rotate,
   brake,
+  leap,
   refillBrake,
   resumeCheckpoint,
   getLanding,
@@ -30,6 +31,7 @@ import {
 import { LEVELS, CHAPTERS, environmentAt, createEndlessLayer } from './core/levels.js';
 import { readProgress, saveProgress, recordWin } from './core/progress.js';
 import { TowerUI, W, C } from './TowerUI';
+import { Race } from './Race';
 import { TowerWorld } from './TowerWorld';
 const { ccclass, property } = _decorator;
 const web = globalThis as any;
@@ -42,6 +44,11 @@ export class TowerBrake extends Component {
   state: any;
   progress: any;
   storage: any;
+  storeReady = false;
+  saveFailed = false;
+  controlPointer = -1;
+  race?: Race;
+  windup = 0;
   screen = 'home';
   selected = 0;
   chapter = 0;
@@ -72,9 +79,16 @@ export class TowerBrake extends Component {
   unlockAudio = false;
   onLoad() {
     try {
-      this.storage = web.localStorage;
+      this.storage = web.wx?.getStorageSync
+        ? {
+            getItem: (k: string) => web.wx.getStorageSync(k),
+            setItem: (k: string, v: string) => web.wx.setStorageSync(k, v),
+          }
+        : undefined;
     } catch {}
     this.progress = readProgress(this.storage, LEVELS);
+    this.storeReady = !!this.storage;
+    if (!this.storeReady) this.loadProgress();
     this.selected = this.progress.selected;
     this.ui = new TowerUI(this.node);
     this.world = new TowerWorld(this.node, this.surface!);
@@ -90,7 +104,11 @@ export class TowerBrake extends Component {
           this.windAudio.loop = true;
         }
       });
-    const params = new URLSearchParams(web.location?.search || '');
+    const query = web.wx?.getLaunchOptionsSync?.()?.query;
+    const params =
+      query || typeof URLSearchParams === 'undefined'
+        ? { get: (key: string) => query?.[key] }
+        : new URLSearchParams(web.location?.search || '');
     if (params.get('challenge') === 'tower-v1') {
       this.challengeIndex = LEVELS.findIndex((l: any) => l.id === params.get('level'));
       this.targetScore = Math.max(0, Math.min(100000, Number(params.get('targetScore')) || 0));
@@ -107,7 +125,7 @@ export class TowerBrake extends Component {
     view.on('canvas-resize', this.resize, this);
     web.addEventListener?.('blur', this.hide);
     web.addEventListener?.('pagehide', this.pageHide);
-    web.document?.addEventListener('visibilitychange', this.visibility);
+    web.document?.addEventListener?.('visibilitychange', this.visibility);
     web.__tower = Object.freeze({ snapshot: () => this.snapshot() });
     web.__towerHost?.connect({
       action: (id: string) => this.action(id),
@@ -140,7 +158,7 @@ export class TowerBrake extends Component {
         },
       ]);
     this.draw();
-    web.document?.getElementById('tower-loading')?.remove();
+    web.document?.getElementById?.('tower-loading')?.remove?.();
   }
   resize = () => {
     this.cancel();
@@ -169,9 +187,16 @@ export class TowerBrake extends Component {
     port?.cancel?.();
   }
   async requestRefill() {
-    const state = this.state, port = web.SmallGamesRewardAds;
-    if (this.rewardPending || this.screen !== 'paused' || state.status !== 'playing' ||
-        state.charge !== 0 || state.rewardRefillUsed) return;
+    const state = this.state,
+      port = web.SmallGamesRewardAds;
+    if (
+      this.rewardPending ||
+      this.screen !== 'paused' ||
+      state.status !== 'playing' ||
+      state.charge !== 0 ||
+      state.rewardRefillUsed
+    )
+      return;
     if (!port?.available) {
       this.say('补给暂不可用 · 可继续免费游玩');
       this.draw();
@@ -183,7 +208,9 @@ export class TowerBrake extends Component {
     this.say('正在准备补给 · 可取消');
     this.draw();
     let status = 'failed';
-    try { status = (await port.offer({ id: 'tower-brake:refill' }))?.status; } catch {}
+    try {
+      status = (await port.offer({ id: 'tower-brake:refill' }))?.status;
+    } catch {}
     if (token !== this.rewardToken || this.state !== state || this.screen !== 'paused') return;
     this.rewardPending = false;
     this.rewardPort = null;
@@ -193,9 +220,24 @@ export class TowerBrake extends Component {
     } else this.say(status === 'dismissed' ? '已取消 · 未获得补给' : '未获得补给 · 可继续游玩');
     this.draw();
   }
+  async loadProgress() {
+    try {
+      this.storage = await web.__towerHost.openProgress(() => (this.saveFailed = true));
+      this.progress = readProgress(this.storage, LEVELS);
+      this.selected = this.progress.selected;
+    } catch {
+      this.saveFailed = true;
+      try {
+        this.progress = readProgress(web.localStorage, LEVELS);
+        this.selected = this.progress.selected;
+      } catch {}
+    }
+    this.storeReady = true;
+    if (this.isValid) this.state = createGame(LEVELS[this.selected]);
+  }
   save() {
     if (!this.practice && !this.challenge && !web.SmallGamesDev?.isEnabled())
-      saveProgress(this.storage, this.progress);
+      this.saveFailed ||= !saveProgress(this.storage, this.progress);
   }
   say(message: string, seconds = 2.6) {
     this.toast = message;
@@ -228,6 +270,7 @@ export class TowerBrake extends Component {
     if (token !== this.generation) return;
     this.state = endless ? createEndlessGame(run?.seed ?? 0) : createGame(LEVELS[this.selected]);
     this.world.level = null;
+    this.windup = 0.44;
     this.state.paused = this.pauseOnStart || !!web.document?.hidden;
     this.screen = this.state.paused ? 'paused' : 'playing';
     this.accumulator = 0;
@@ -236,10 +279,7 @@ export class TowerBrake extends Component {
       this.progress.selected = this.selected;
       this.save();
     }
-    this.say(
-      `${this.environmentName} · 球体 ${Math.round((this.state.ballRadius / 12) * 100)}% · 速度 ${Math.round(this.state.speedScale * 100)}%`,
-      3.5,
-    );
+    this.say(`${this.environmentName} · 滑动转塔，穿过金铃中心 +50`, 3.5);
     this.draw();
   }
   // Development-only visual fixture never records progress or ranked input.
@@ -261,7 +301,10 @@ export class TowerBrake extends Component {
   }
   action(id: string) {
     this.unlockAudio = true;
-    if (id === 'reward-refill') { void this.requestRefill(); return; }
+    if (id === 'reward-refill') {
+      void this.requestRefill();
+      return;
+    }
     if (id === 'reward-cancel') {
       this.cancelReward();
       this.say('已取消 · 未获得补给');
@@ -271,6 +314,34 @@ export class TowerBrake extends Component {
     this.cancelReward();
     if (id === 'retry-assets') {
       this.ui.load();
+      return;
+    }
+    if (id === 'tips-off' || id === 'tips-on') {
+      this.progress.tips = id === 'tips-off' ? 3 : 0;
+      this.save();
+      this.draw();
+      return;
+    }
+    if (id === 'race') {
+      this.cancel();
+      this.race = new Race(web.__towerHost?.raceApi, (state) => {
+        this.state = state;
+        this.screen = 'playing';
+        this.selected = 2;
+        this.windup = 0.44;
+        this.accumulator = 0;
+        this.world.level = null;
+        this.environmentName = state.environment.name;
+        this.say('你在正中 · 穿檐更多者胜，通关比用时');
+      });
+      this.screen = 'lobby';
+      void this.race.request('list');
+      return;
+    }
+    if (this.race && id.startsWith('race-')) {
+      const op = id.slice(5);
+      if (op.startsWith('bot')) this.race.train(op === 'bot1' ? 2.82 : 4.9);
+      else void this.race.request(op);
       return;
     }
     if (id === 'start') {
@@ -306,6 +377,10 @@ export class TowerBrake extends Component {
       this.cancel();
     } else if (id === 'home') {
       ++this.generation;
+      this.race?.close();
+      this.race = undefined;
+      this.world.peer = null;
+      this.windup = 0;
       web.__towerHost?.invalidate();
       this.screen = 'home';
       this.practice = this.challenge = false;
@@ -334,8 +409,20 @@ export class TowerBrake extends Component {
       this.accumulator = 0;
       this.world.level = null;
       this.say('免费续关 · 本局不计排行榜');
+    } else if (id === 'leap' && leap(this.state)) {
+      this.record({ leap: true }, 0);
+      if (!this.race && !this.practice && !this.challenge && this.progress.tips === 1) {
+        this.progress.tips = 2;
+        this.save();
+      }
+      this.sound('bounce');
+      this.say('踏云再跳 · 集齐三枚金铃恢复', 1.4);
     } else if (id === 'brake' && brake(this.state)) {
-      web.__towerHost?.record({ brake: true }, 0);
+      this.record({ brake: true }, 0);
+      if (!this.race && !this.practice && !this.challenge && this.progress.tips === 2) {
+        this.progress.tips = 3;
+        this.save();
+      }
       this.sound('brake');
       this.say('刹车 0.8秒 · 现在转动轨道', 1.2);
     } else if (id === 'sound') {
@@ -369,7 +456,7 @@ export class TowerBrake extends Component {
     this.draw();
   }
   pause() {
-    if (this.screen !== 'playing') return;
+    if (this.screen !== 'playing' || this.race) return;
     this.state.paused = true;
     this.screen = 'paused';
     this.accumulator = 0;
@@ -377,9 +464,24 @@ export class TowerBrake extends Component {
     this.windAudio.stop();
     this.draw();
   }
+  record(input: any, ticks: number) {
+    if (this.race) this.race.record(input, ticks);
+    else web.__towerHost?.record(input, ticks);
+  }
   turn(delta: number) {
-    if (this.screen === 'playing' && rotate(this.state, delta))
-      web.__towerHost?.record({ rotation: delta }, 0);
+    if (this.screen === 'playing' && rotate(this.state, delta)) {
+      this.record({ rotation: delta }, 0);
+      if (
+        !this.race &&
+        !this.practice &&
+        !this.challenge &&
+        !this.progress.tips &&
+        Math.abs(delta) > 0.005
+      ) {
+        this.progress.tips = 1;
+        this.save();
+      }
+    }
   }
   down(x: number, y: number, id: number) {
     this.unlockAudio = true;
@@ -387,7 +489,8 @@ export class TowerBrake extends Component {
     if (control) {
       this.pressed = control.id;
       this.ui.pressed = control.id;
-      this.action(control.id);
+      if (['leap', 'brake'].includes(control.id)) this.action(control.id);
+      else this.controlPointer = id;
       return;
     }
     if (this.screen === 'playing' && this.pointer === -1) {
@@ -400,7 +503,18 @@ export class TowerBrake extends Component {
     this.turn((-(x - this.lastX) * Math.PI * 1.7) / W);
     this.lastX = x;
   }
+  release(x: number, y: number, id: number) {
+    const action = this.pressed;
+    const valid = id === this.controlPointer && this.ui.at(x, y)?.id === action;
+    if (id === this.pointer) this.pointer = -1;
+    if (id === this.controlPointer || this.controlPointer === -1) {
+      this.controlPointer = -1;
+      this.ui.pressed = this.pressed = '';
+    }
+    if (valid) this.action(action);
+  }
   cancel = () => {
+    this.controlPointer = -1;
     this.pointer = -1;
     this.pressed = '';
     if (this.ui) this.ui.pressed = '';
@@ -414,8 +528,8 @@ export class TowerBrake extends Component {
     this.move(e.getUILocation().x, e.getID() ?? 0);
   }
   touchEnd(e: EventTouch) {
-    if ((e.getID() ?? 0) === this.pointer) this.cancel();
-    this.ui.pressed = '';
+    const p = e.getUILocation();
+    this.release(p.x, this.ui.H - p.y, e.getID() ?? 0);
   }
   mouseDown(e: EventMouse) {
     if (this.clock - this.touched < 0.7 || e.getButton() !== 0) return;
@@ -425,8 +539,9 @@ export class TowerBrake extends Component {
   mouseMove(e: EventMouse) {
     this.move(e.getUILocation().x, -2);
   }
-  mouseUp() {
-    this.cancel();
+  mouseUp(e: EventMouse) {
+    const p = e.getUILocation();
+    this.release(p.x, this.ui.H - p.y, -2);
   }
   keyDown(e: EventKeyboard) {
     if (e.keyCode === KeyCode.ESCAPE) {
@@ -434,6 +549,7 @@ export class TowerBrake extends Component {
       else if (this.screen === 'paused') this.action('resume');
     }
     if (this.screen !== 'playing') return;
+    if (e.keyCode === KeyCode.ARROW_UP) this.action('leap');
     if (e.keyCode === KeyCode.SPACE) this.action('brake');
     if ([KeyCode.ARROW_LEFT, KeyCode.KEY_A].includes(e.keyCode)) this.turn(0.18);
     if ([KeyCode.ARROW_RIGHT, KeyCode.KEY_D].includes(e.keyCode)) this.turn(-0.18);
@@ -442,10 +558,12 @@ export class TowerBrake extends Component {
     this.clock += dt;
     this.toastLeft = Math.max(0, this.toastLeft - dt);
     if (this.screen === 'playing') {
-      this.accumulator += Math.min(dt, 0.1);
+      const frame = Math.min(dt, 0.1);
+      this.accumulator += Math.max(0, frame - this.windup);
+      this.windup = Math.max(0, this.windup - frame);
       while (this.accumulator >= STEP && this.state.status === 'playing') {
         step(this.state, STEP);
-        web.__towerHost?.record({}, 1);
+        this.record({}, 1);
         this.accumulator -= STEP;
       }
       for (const event of this.state.events.splice(0)) {
@@ -455,6 +573,11 @@ export class TowerBrake extends Component {
         }
         if (event.type === 'pass' && event.streak > 1)
           this.say(`连穿 ${event.streak} 层 · +${event.points}`, 1);
+        if (event.perfect)
+          this.say(
+            `正中金铃 ×${this.state.bells} · 连穿 ${event.streak} 层 +${event.points}`,
+            0.85,
+          );
         if (event.type === 'charge') this.say('连穿成功 · 刹车已补充', 1.7);
         if (event.type === 'pickup')
           this.say(
@@ -469,12 +592,18 @@ export class TowerBrake extends Component {
       }
       if (this.environmentName !== this.state.environment.name) {
         this.environmentName = this.state.environment.name;
-        this.say(`进入${this.environmentName} · 球体与速度正在变化`, 4);
+        this.say(`进入${this.environmentName} · 风向与速度正在变化`, 4);
       }
-      if (this.state.status !== 'playing') this.finish();
+      if (this.state.status !== 'playing' && !this.race) this.finish();
+    }
+    if (this.race) {
+      this.race.update(this.windup > 0 ? 0 : Math.min(dt, 0.1));
+      this.world.peer = this.race.ghost.pose;
+      if (this.race.finished) this.screen = 'raceResult';
     }
     const paused = this.screen === 'paused';
     if (!paused) {
+      this.world.windup = this.windup;
       this.world.update(
         this.state,
         dt,
@@ -509,10 +638,20 @@ export class TowerBrake extends Component {
     this.cancel();
     void web.__towerHost?.finish();
     if (this.state.status === 'won')
+      this.state.stars =
+        1 +
+        Number(this.state.maxStreak >= 6) +
+        Number(this.state.bells >= Math.ceil(this.state.passes * 0.5));
+    if (this.state.status === 'won')
       recordWin(this.progress, this.selected, LEVELS[this.selected].id, this.state, {
         practice: this.practice || this.challenge,
       });
-    if (this.state.mode === 'endless' && !this.practice && !this.challenge && !this.state.rewardRefillUsed)
+    if (
+      this.state.mode === 'endless' &&
+      !this.practice &&
+      !this.challenge &&
+      !this.state.rewardRefillUsed
+    )
       this.progress.endlessBest = Math.max(this.progress.endlessBest, this.state.totalFloors);
     this.save();
   }
@@ -526,33 +665,32 @@ export class TowerBrake extends Component {
       h = u.H,
       s = this.state;
     u.begin();
-    if (!u.ready) {
+    const home = this.screen === 'home';
+    u.cover.node.active = home;
+    this.world.root.active = !home;
+    if (!home && ['settings', 'help', 'boards', 'lobby'].includes(this.screen))
+      u.panel(0, 0, W, h, '#0c143793', '', 0);
+    if (!u.ready || !this.storeReady) {
       this.title('穿云落星', '正在打开天空');
       if (u.error) u.button('retry-assets', u.error, 26, h / 2, 308);
       u.end();
       return;
     }
     if (this.screen === 'home') {
-      this.title('穿云落星', '转动轨道，穿云而下');
       const primaryH = Math.max(60, u.hitSize),
         row = u.hitSize + 12;
       const startY = h - 50 - 2 * row - primaryH - 12;
-      u.text(
-        'home-chapter',
-        `${CHAPTERS.find((c: any) => this.selected + 1 <= c.to)?.name}  /  第 ${this.selected + 1} 关`,
-        180,
-        145,
-        15,
-      );
+      u.panel(0, startY - 46, W, h - startY + 46, '#1014438c', '', 0);
       u.text(
         'home-best',
-        `已抵达 ${this.progress.unlocked} / 30 关 · 无尽纪录 ${this.progress.endlessBest} 层`,
+        `第 ${this.selected + 1} 关 · ${LEVELS[this.selected].layers.length} 层   /   无尽纪录 ${this.progress.endlessBest} 层`,
         180,
         startY - 24,
         13,
       );
       u.button('start', '开始旅程', 42, startY, 276, primaryH, true);
-      u.button('endless', '无尽下落', 42, startY + primaryH + 12, 276);
+      u.button('endless', '无尽下落', 42, startY + primaryH + 12, 132);
+      u.button('race', '双人竞速', 186, startY + primaryH + 12, 132);
       for (const [i, item] of [
         ['levels', '航线'],
         ['help', '指南'],
@@ -560,10 +698,98 @@ export class TowerBrake extends Component {
       ].entries())
         u.button(item[0], item[1], 24 + i * 108, h - 50 - u.hitSize, 96);
       if (this.challengeIndex >= 0) u.button('challenge', '好友航线挑战', 66, 183, 228);
-      else if (web.__towerHost?.available) u.button('boards', '航行榜', 244, 185, 98);
-      u.text('home-foot', '滑动转塔 · 避开红色 · 连穿三层补刹车', 180, h - 28, 12);
+      else if (web.__towerHost?.available) u.button('boards', '航行榜', 244, h * 0.29, 98);
+      u.text(
+        'home-foot',
+        this.saveFailed ? '存档不可用 · 仍可本地游玩' : '滑动转塔 · 避开红色 · 连穿三层补刹车',
+        180,
+        h - 28,
+        12,
+      );
+    } else if (this.screen === 'lobby' && this.race) {
+      const r = this.race,
+        room = r.room;
+      this.title('风铃竞速', '左右回转 · 同跑 24 层 · 竞速不影响主线');
+      u.panel(16, 134, 328, h - 251, '#141d44f5', C.border, 22);
+      const row = u.hitSize + 10;
+      if (room) {
+        u.text('room-code', room.quickMatch ? '寻找对手…' : '房号 ' + room.code, 180, 186, 19);
+        u.text(
+          'room-count',
+          room.players.length +
+            ' / 2 人 · ' +
+            room.players.filter((p: any) => p.ready).length +
+            ' 人准备',
+          180,
+          232,
+          16,
+        );
+        if (!room.quickMatch)
+          u.button(
+            'race-ready',
+            '准备开跳',
+            48,
+            265,
+            264,
+            u.hitSize,
+            true,
+            r.queuedReady || room.players[room.you]?.ready,
+          );
+        u.text('waiting', r.message || '双方准备后开跳 · 离开会结束本场', 180, 388, 14, 295);
+      } else {
+        u.text('lobby-info', r.message, 180, 160, 14, 296);
+        const controls = [
+          ['create', '建公开房'],
+          ['match', '随机匹配'],
+          ['bot1', '轻松陪练'],
+          ['bot2', '进阶陪练'],
+        ];
+        controls.forEach(([op, label], i) =>
+          u.button(
+            'race-' + op,
+            label,
+            30 + (i % 2) * 154,
+            185 + Math.floor(i / 2) * row,
+            146,
+            u.hitSize,
+            i < 2,
+            r.pending && (i < 2 || !r.listing),
+          ),
+        );
+        const y = 185 + 2 * row;
+        u.button('race-list', '刷新房间', 70, y, 220, u.hitSize, false, r.pending);
+        r.rooms
+          .slice(0, Math.min(4, Math.floor((h - 120 - y - row) / row)))
+          .forEach((item: any, i: number) =>
+            u.button(
+              'race-join-' + item.code,
+              '加入 ' + item.code,
+              44,
+              y + (i + 1) * row,
+              272,
+              u.hitSize,
+              false,
+              r.pending,
+            ),
+          );
+      }
+      u.button('home', room ? '退出房间' : '返回启程', 66, h - 99, 228);
+    } else if (this.screen === 'raceResult' && this.race) {
+      u.panel(24, h / 2 - 145, 312, 290, '#141d44f5', C.border, 22);
+      u.text('race-result', this.race.result, 180, h / 2 - 78, 25);
+      if (this.race.playing)
+        u.text(
+          'race-count',
+          `我穿过 ${s.totalFloors} 层 · 对手 ${this.race.room?.state?.runners[1 - this.race.room.you]?.totalFloors ?? this.race.bot?.totalFloors ?? 0} 层`,
+          180,
+          h / 2 - 18,
+          17,
+        );
+      u.button('home', '返回启程', 60, h / 2 + 38, 240, u.hitSize, true);
     } else if (this.screen === 'levels') {
-      this.title('选择航线', '30段短旅程，每关停留在一种天空');
+      u.panel(0, 0, W, h, '#0c143797', '', 0);
+      this.title('选择航线', '30 关 · 连穿 6 层、半数正中各加一星');
+      u.panel(15, 198, 330, Math.min(h - 302, 338), '#141d44ec', C.border, 24);
       CHAPTERS.forEach((c: any, i: number) =>
         u.button(
           'chapter-' + i,
@@ -576,12 +802,23 @@ export class TowerBrake extends Component {
         ),
       );
       const chapter = CHAPTERS[this.chapter];
-      u.text('chapter-name', chapter.name, 180, 137 + u.hitSize + 20, 16);
+      u.text(
+        'chapter-name',
+        chapter.name +
+          '  ·  ' +
+          LEVELS[chapter.from - 1].layers.length +
+          ' 至 ' +
+          LEVELS[chapter.to - 1].layers.length +
+          ' 层',
+        180,
+        137 + u.hitSize + 20,
+        16,
+      );
       for (let i = chapter.from - 1; i < chapter.to; i++) {
         const n = i - chapter.from + 1;
         u.button(
           'level-' + i,
-          `${i + 1}${this.progress.best[LEVELS[i].id] ? ' ★' : ''}`,
+          `${i + 1} ${'★'.repeat(this.progress.best[LEVELS[i].id]?.stars || Number(!!this.progress.best[LEVELS[i].id]))}`,
           33 + (n % 3) * 102,
           137 + u.hitSize + 40 + Math.floor(n / 3) * (Math.max(58, u.hitSize) + 12),
           90,
@@ -598,52 +835,58 @@ export class TowerBrake extends Component {
             ? '第9关侧风 · 第13关刹车补给'
             : this.chapter === 2
               ? '第17关缓降 · 第19关薄雾'
-              : '雨雪与云海 · 大球低速下落',
+              : '雨雪与云海 · 低速下落',
         180,
-        h - 123,
+        Math.min(h - 123, 508),
         15,
       );
       u.button('home', '返回启程', 66, h - 99, 228);
     } else if (this.screen === 'playing' || this.screen === 'paused' || this.screen === 'result') {
       if (this.screen !== 'result') {
-        u.panel(14, 20, 258, 64, '#10273bbd');
+        u.panel(12, web.wx ? 48 : 20, web.wx ? 218 : 258, 64, '#102147ee');
         u.text(
           'score',
           s.mode === 'endless'
             ? `${s.totalFloors} 层 · ${s.score} 分`
             : `第${this.selected + 1}关 · ${s.score} 分`,
-          139,
-          42,
+          web.wx ? 122 : 139,
+          web.wx ? 70 : 42,
           22,
           238,
         );
         u.text(
           'progress',
-          `${s.environment.name}  ·  ${s.mode === 'endless' ? '持续下行' : Math.min(12, s.nextLayer + 1) + ' / 12层'}`,
-          139,
-          68,
+          `${s.environment.name}  ·  ${s.mode === 'endless' ? '持续下行' : Math.min(s.level.layers.length, s.nextLayer + 1) + ' / ' + s.level.layers.length + ' 层'}`,
+          web.wx ? 122 : 139,
+          web.wx ? 95 : 68,
           13,
           238,
         );
       }
       if (this.screen === 'playing') {
-        u.pause(290, 24);
-        u.radar(getLanding(s), 308, 139);
+        u.panel(12, web.wx ? 117 : 89, 194, 55, '#102147d8');
+        if (this.race) u.button('home', '退出', 278, 88, 76);
+        else u.pause(286, web.wx ? 87 : 24);
+        u.radar(getLanding(s), 308, web.wx || this.race ? 187 : 139);
         u.text(
           'physics',
-          `球体 ${Math.round((s.ballRadius / 12) * 100)}%  ·  速度 ${Math.round(s.speedScale * 100)}%`,
-          122,
-          108,
+          this.race
+            ? `对手 ${this.race.ghost.pose?.totalFloors || 0} 层 · 你在正中`
+            : `金铃 ${s.bells}   ·   速度 ${Math.round(s.speedScale * 100)}%`,
+          109,
+          web.wx ? 132 : 105,
           13,
-          210,
+          188,
         );
         u.text(
           'wind',
-          Math.abs(s.wind) < 0.003
-            ? '气流平静'
-            : `${s.wind > 0 ? '←' : '→'} 侧风 · ${Math.abs(s.wind) > 0.03 ? '渐强' : '轻柔'}`,
+          this.race && (this.race.message || s.status !== 'playing' || this.race.ghost.age > 1)
+            ? this.race.message || (s.status !== 'playing' ? '等待对手完赛' : '对手同步中…')
+            : Math.abs(s.wind) < 0.003
+              ? '气流平静'
+              : `${s.wind > 0 ? '←' : '→'} 侧风 · ${Math.abs(s.wind) > 0.03 ? '渐强' : '轻柔'}`,
           111,
-          133,
+          web.wx ? 155 : 128,
           13,
           190,
         );
@@ -654,14 +897,36 @@ export class TowerBrake extends Component {
           h - 184,
           16,
         );
+        u.panel(0, h - 48, W, 48, '#0e1c3caa', '', 0);
         u.brake(h - 108, s.charge, s.brakeLeft);
+        u.button(
+          'leap',
+          s.leapReady ? '云跃' : '铃 ' + (s.bells % 3) + '/3',
+          34,
+          h - 145,
+          84,
+          58,
+          false,
+          !s.leapReady || s.v < 0 || s.brakeLeft > 0 || s.status !== 'playing',
+        );
+        u.panel(32, h - 77, 88, 26, '#102147da');
+        u.text('jump-tip', s.leapReady ? '下落再跳' : '集铃恢复', 76, h - 63, 12, 110);
+        const tips =
+          !this.practice && !this.challenge && !this.race && (this.progress.tips || 0) < 3;
+        if (tips) u.button('tips-off', '跳过提示', 244, h - 145, 96, 58);
         u.text(
           'gesture',
           this.practice
             ? '开发试玩 · 不保存、不计榜'
             : this.challenge
               ? `好友挑战 · 目标 ${this.targetScore}分`
-              : '左右滑动转塔  ·  红色区域不可碰',
+              : tips
+                ? [
+                    '左右滑动，把缺口转到栗栗脚下',
+                    '下落时点左侧云跃，起跳避险',
+                    '点中间刹车，悬停时仍可转塔',
+                  ][this.progress.tips || 0]
+                : '左右滑动转塔  ·  红色区域不可碰',
           180,
           h - 28,
           12,
@@ -682,10 +947,9 @@ export class TowerBrake extends Component {
           else if (s.charge === 0 && !s.rewardRefillUsed)
             actions.push({ id: 'reward-refill', label: '观看后补满刹车 · 本局一次' });
           actions.push({ id: 'retry', label: '重新开始' });
-        }
-        else if (!won && s.mode !== 'endless' && !s.continued)
+        } else if (!won && s.mode !== 'endless' && !s.continued)
           actions.push({ id: 'continue', label: '免费续关 · 本局一次' });
-        else if (s.mode !== 'endless' && !this.practice)
+        else if (s.mode !== 'endless' && !this.practice && web.__towerHost?.share)
           actions.push({ id: 'share', label: '分享这段航线' });
         actions.push({ id: 'home', label: '返回航程' });
         const buttonH = Math.max(56, u.hitSize),
@@ -695,7 +959,7 @@ export class TowerBrake extends Component {
         u.panel(26, top, 308, panelH, '#142239f5', C.border, 20);
         u.text(
           'overlay-title',
-          paused ? '旅程暂停' : won ? '穿云成功' : '旅程结束',
+          paused ? '旅程暂停' : won ? '穿云成功  ' + '★'.repeat(s.stars) : '踩中红刺',
           180,
           top + 38,
           26,
@@ -712,8 +976,12 @@ export class TowerBrake extends Component {
         u.text(
           'overlay-detail',
           paused
-            ? this.rewardPending ? '准备补给中 · 完成观看才领取' : s.rewardRefillUsed ? '补给已使用 · 本局不计纪录' : '天空会等你 · 补给局不计纪录'
-            : `${s.mode === 'endless' ? s.totalFloors + '层' : '第' + (this.selected + 1) + '关'}  ·  连穿最高 ${s.maxStreak} 层`,
+            ? this.rewardPending
+              ? '准备补给中 · 完成观看才领取'
+              : s.rewardRefillUsed
+                ? '补给已使用 · 本局不计纪录'
+                : '天空会等你 · 补给局不计纪录'
+            : `${s.mode === 'endless' ? s.totalFloors + '层' : '第' + (this.selected + 1) + '关'} · 连穿 ${s.maxStreak} 层 · 金铃 ${s.bells}`,
           180,
           top + 120,
           14,
@@ -744,11 +1012,11 @@ export class TowerBrake extends Component {
         276,
       );
       const skinY = 260 + 2 * u.hitSize;
-      u.text('skin-label', '球体外观 · 全部免费', 180, skinY - 30, 18);
+      u.text('skin-label', '围巾染色 · 全部免费', 180, skinY - 30, 18);
       ['mint', 'amber', 'ice'].forEach((v, i) =>
         u.button(
           'skin-' + v,
-          ['星光', '琥珀', '冰晶'][i],
+          ['薄荷', '琥珀', '冰晶'][i],
           34 + i * 100,
           skinY,
           92,
@@ -758,7 +1026,7 @@ export class TowerBrake extends Component {
       );
       u.text(
         'save-note',
-        '进度保存在本机，清理浏览器数据会丢失',
+        this.saveFailed ? '进度暂时无法保存' : '进度保存在本机，清理数据会丢失',
         180,
         Math.max(473, skinY + u.hitSize + 24),
         12,
@@ -766,27 +1034,29 @@ export class TowerBrake extends Component {
       );
       u.button('home', '返回启程', 66, h - 99, 228);
     } else if (this.screen === 'help') {
-      this.title('下落指南', '找到缺口，让星光一路向下');
+      this.title('下落指南', '找到缺口，让栗栗一路向下');
+      u.button('tips-on', this.progress.tips ? '重看提示' : '提示已开启', 34, h - 99, 139);
       u.panel(18, 145, 324, h - 270, '#10263eea', C.border);
       const lines = [
         '左右滑动 / 方向键：旋转轨道',
-        '轻点刹车 / 空格：定格球体0.8秒',
-        '连穿3层补刹车；红色斜纹是危险',
+        '轻点刹车 / 空格：悬停0.8秒',
+        '连穿3层补刹车；红色尖刺是危险',
         '护盾挡一次撞击；缓降持续4秒',
-        '雷达显示下一落点，球体边缘也参与碰撞',
-        '闯关同景巡游，无尽沿相邻天空循环',
-        '空气改变球体与速度；风会轻推轨道',
+        '下落点云跃 / ↑ 再跳，三枚金铃恢复',
+        '雷达显示下一落点，缺口正中可收集金铃',
+        '连穿6层、金铃过半各加一星',
+        '竞速先比层数，通关比用时，同层比金铃',
       ];
-      lines.forEach((v, i) => u.text('help-' + i, v, 180, 180 + i * 39, 14, 300));
+      lines.forEach((v, i) => u.text('help-' + i, v, 180, 170 + i * 37, 14, 300));
       u.text(
         'help-scenery',
         '沿途：空间站与星链 → 飞机 → 鸟群和云海',
         180,
-        Math.min(488, h - 154),
+        Math.min(504, h - 146),
         12,
         300,
       );
-      u.button('home', '返回启程', 66, h - 99, 228);
+      u.button('home', '返回启程', 187, h - 99, 139);
     } else if (this.screen === 'boards') {
       this.title('航行榜', '只记录服务端验证的完整挑战');
       u.button('board-campaign', '闯关榜', 30, 145, 145);
@@ -796,8 +1066,8 @@ export class TowerBrake extends Component {
       u.button('home', '返回启程', 66, h - 99, 228);
     } else this.title('准备启程', '正在检查航线，离线也能继续');
     if (this.toastLeft > 0 && this.screen === 'playing') {
-      u.panel(30, 177, 300, 42, '#10263ee8');
-      u.text('toast', this.toast, 180, 198, 13, 286, C.white, 34);
+      u.panel(14, web.wx ? 179 : 153, 236, 36, '#10263ee8');
+      u.text('toast', this.toast, 132, web.wx ? 197 : 171, 13, 223, C.white, 33);
     }
     u.end();
     web.__towerHost?.sync(this.snapshot());
@@ -808,7 +1078,17 @@ export class TowerBrake extends Component {
     return {
       engine: 'Cocos Creator 3.8.8',
       screen: this.screen,
-      assetReady: this.ui.ready,
+      race: this.race
+        ? {
+            code: this.race.room?.code,
+            seq: this.race.room?.seq,
+            peer: this.race.ghost.pose?.y,
+            age: this.race.ghost.age,
+            result: this.race.result,
+          }
+        : null,
+      pose: this.world.hero.pose,
+      assetReady: this.ui.ready && this.storeReady,
       width: W,
       height: this.ui.H,
       controls: this.ui.controls.map((c) => ({ ...c })),
@@ -850,7 +1130,10 @@ export class TowerBrake extends Component {
         elapsed: s.elapsed,
         nextLayer: s.nextLayer,
         totalFloors: s.totalFloors,
+        leapReady: s.leapReady,
         score: s.score,
+        bells: s.bells,
+        stars: s.stars,
         streak: s.streak,
         maxStreak: s.maxStreak,
         charge: s.charge,
@@ -892,9 +1175,10 @@ export class TowerBrake extends Component {
     view.off('canvas-resize', this.resize, this);
     web.removeEventListener?.('blur', this.hide);
     web.removeEventListener?.('pagehide', this.pageHide);
-    web.document?.removeEventListener('visibilitychange', this.visibility);
+    web.document?.removeEventListener?.('visibilitychange', this.visibility);
     web.__towerHost?.invalidate();
     delete web.__tower;
+    this.race?.close();
     this.ui?.dispose();
     this.world?.dispose();
   }

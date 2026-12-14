@@ -58,6 +58,7 @@ export class TowerUI {
   loadId = 0;
   frames: SpriteFrame[] = [];
   skies: Sprite[] = [];
+  cover: Sprite;
   constructor(parent: Node) {
     const makeCanvas = (name: string, layer: number, priority: number) => {
       const root = this.node(name, parent, layer);
@@ -83,6 +84,7 @@ export class TowerUI {
     this.skyCamera = bg.cam;
     for (let i = 0; i < 4; i++)
       this.skies.push(this.node('Sky' + i, this.sky, SKY).addComponent(Sprite));
+    this.cover = this.node('Title', this.sky, SKY).addComponent(Sprite);
     this.graphics = this.node('Ornament', this.root).addComponent(Graphics);
     this.resize();
     this.load();
@@ -118,7 +120,7 @@ export class TowerUI {
     this.textures.forEach((t) => t.destroy());
     this.frames = [];
     this.textures = [];
-    ['sky-atlas', 'sky-alternate'].forEach((name, atlas) =>
+    ['sky-atlas', 'sky-alternate', 'title'].forEach((name, atlas) =>
       resources.load(name, ImageAsset, (error, asset) => {
         if (this.disposed || id !== this.loadId) return;
         if (error) {
@@ -128,13 +130,20 @@ export class TowerUI {
         const texture = new Texture2D();
         texture.image = asset;
         this.textures[atlas] = texture;
-        for (let i = 0; i < 4; i++) {
+        if (atlas === 2) {
           const f = new SpriteFrame();
           f.texture = texture;
-          f.rect = new Rect((i * asset.width) / 4 + 1, 0, asset.width / 4 - 2, asset.height);
-          this.frames[atlas * 4 + i] = f;
-        }
-        this.ready = this.frames.filter(Boolean).length === 8;
+          this.frames[8] = f;
+          this.cover.spriteFrame = f;
+          this.cover.sizeMode = Sprite.SizeMode.CUSTOM;
+        } else
+          for (let i = 0; i < 4; i++) {
+            const f = new SpriteFrame();
+            f.texture = texture;
+            f.rect = new Rect((i * asset.width) / 4 + 1, 0, asset.width / 4 - 2, asset.height);
+            this.frames[atlas * 4 + i] = f;
+          }
+        this.ready = this.frames.filter(Boolean).length === 9;
       }),
     );
   }
@@ -168,6 +177,7 @@ export class TowerUI {
     this.controls = [];
     this.seen.clear();
     this.graphics.clear();
+    this.cover.node.getComponent(UITransform)!.setContentSize(W, this.H);
   }
   end() {
     for (const [id, n] of this.nodes) if (!this.seen.has(id)) n.active = false;
@@ -249,15 +259,15 @@ export class TowerUI {
   ) {
     h = Math.max(h, this.hitSize);
     const pressed = this.pressed === id;
-    this.panel(x, y + 3, w, h - 3, primary ? '#659d98' : '#0b1427b0', '', 13);
+    this.panel(x, y + 3, w, h - 3, primary ? '#249d82' : '#0b1427b0', '', 18);
     this.panel(
       x,
       y + (pressed ? 3 : 0),
       w,
       h - 3,
-      disabled ? '#293b53' : primary ? '#b8eadc' : '#263b5bed',
-      primary ? '#e0fff280' : C.border,
-      13,
+      disabled ? '#293b53' : primary ? '#6af0bb' : '#2b3764f5',
+      primary ? '#ddfff5' : C.border,
+      18,
     );
     this.text(
       'b:' + id,
@@ -343,6 +353,7 @@ export class TowerUI {
     this.skyCamera.node.destroy();
     this.frames.forEach((f) => f.destroy());
     this.textures.forEach((t) => t.destroy());
+    resources.release('title', ImageAsset);
     resources.release('sky-atlas', ImageAsset);
     resources.release('sky-alternate', ImageAsset);
   }

@@ -104,8 +104,132 @@ export function arc(g, start, end, inner, outer, top, bottom, caps = [true, true
   }
 }
 
+// Tile ridges, eave beams and the two faces of each thorn share one mesh per material.
+function roof(batches, start, end, danger, boost) {
+  const count = Math.ceil((end - start) / 0.18);
+  const span = (end - start) / count;
+  if (span < 0.00001) return;
+  for (let i = 0; i < count; i++) {
+    const a = start + (i + 0.025) * span,
+      b = a + span * 0.94,
+      m = (a + b) / 2;
+    const normal = [Math.cos(m), 0, Math.sin(m)];
+    quad(
+      batches.wood,
+      [
+        point(2.728, a, -0.044),
+        point(2.728, b, -0.044),
+        point(2.728, b, -0.36),
+        point(2.728, a, -0.36),
+      ],
+      normal,
+    );
+    quad(
+      batches.gold,
+      [
+        point(2.734, a, -0.13),
+        point(2.734, b, -0.13),
+        point(2.734, b, -0.17),
+        point(2.734, a, -0.17),
+      ],
+      normal,
+    );
+    if (danger) {
+      const spike = point(2.12, m, 0.52);
+      const base = [
+        point(1.78, m, 0.03),
+        point(2.12, b, 0.03),
+        point(2.44, m, 0.03),
+        point(2.12, a, 0.03),
+      ];
+      for (let j = 0; j < 4; j++) {
+        const theta = m + ((j - 1.5) * Math.PI) / 2;
+        quad(
+          j % 2 ? batches.coral : batches.thorn,
+          [base[j], base[(j + 1) % 4], spike],
+          [0.8 * Math.cos(theta), 0.6, 0.8 * Math.sin(theta)],
+        );
+      }
+      continue;
+    }
+    for (const [l, r, sign] of [
+      [a, m, -1],
+      [m, b, 1],
+    ]) {
+      const y = sign < 0 ? 0.038 : 0.11,
+        z = sign < 0 ? 0.11 : 0.038;
+      quad(
+        batches.tile,
+        [
+          point(1.18, l, y + 0.235),
+          point(1.18, r, z + 0.235),
+          point(2.65, r, z),
+          point(2.65, l, y),
+        ],
+        [
+          0.12 * normal[0] - sign * 0.29 * normal[2],
+          0.95,
+          0.12 * normal[2] + sign * 0.29 * normal[0],
+        ],
+      );
+      quad(
+        batches.tile,
+        [
+          point(1.18, l, y + 0.235),
+          point(1.18, r, z + 0.235),
+          point(1.18, r, 0.001),
+          point(1.18, l, 0.001),
+        ],
+        normal.map((x) => -x),
+      );
+      quad(
+        batches.tile,
+        [point(2.65, l, y), point(2.65, r, z), point(2.65, r, 0.001), point(2.65, l, 0.001)],
+        normal,
+      );
+    }
+    if (i % 3 === 0) {
+      quad(
+        batches.wood,
+        [
+          point(0.51, a, -0.06),
+          point(0.51, b, -0.06),
+          point(1.34, b, -0.12),
+          point(1.34, a, -0.12),
+        ],
+        [0, 1, 0],
+      );
+      quad(
+        batches.wood,
+        [
+          point(2.79, a, -0.21),
+          point(2.79, b, -0.21),
+          point(2.79, b, -0.52),
+          point(2.79, a, -0.52),
+        ],
+        normal,
+      );
+    }
+    if (boost && i % 2 === 0) {
+      quad(
+        batches.stripe,
+        [point(1.32, a, 0.34), point(1.32, b, 0.34), point(1.87, m, 0.255)],
+        [0, 1, 0],
+      );
+    }
+  }
+}
+
 export function ringGeometry(layer) {
-  const batches = { jade: geometry(), gold: geometry(), coral: geometry(), stripe: geometry() };
+  const batches = {
+    thorn: geometry(),
+    tile: geometry(),
+    wood: geometry(),
+    jade: geometry(),
+    gold: geometry(),
+    coral: geometry(),
+    stripe: geometry(),
+  };
   const cuts = Array.from(
     new Set([
       0,
@@ -122,10 +246,11 @@ export function ringGeometry(layer) {
     if (end - start < 1e-8 || inside(middle, layer.gap)) continue;
     const caps = [!!inside(start - 1e-7, layer.gap), !!inside(end + 1e-7, layer.gap)];
     const danger = layer.danger.some((a) => inside(middle, a));
-    arc(batches[danger ? 'coral' : 'jade'], start, end, 0.72, 2.72, 0, -0.25, caps, batches.gold);
+    roof(batches, start, end, danger, layer.gravityScale > 1);
+    arc(batches[danger ? 'coral' : 'jade'], start, end, 1.15, 2.72, 0, -0.25, caps, batches.gold);
     // Trim sits above/below the body; it never duplicates the exposed side wall.
     arc(batches.gold, start, end, 2.68, 2.76, 0.035, 0.006, caps);
-    arc(batches.gold, start, end, 0.69, 0.76, 0.035, 0.006, caps);
+    arc(batches.gold, start, end, 1.12, 1.19, 0.359, 0.33, caps);
     arc(batches.gold, start, end, 2.68, 2.76, -0.256, -0.285, caps);
     if (danger)
       for (let a = start + 0.04; a < end - 0.03; a += 0.15) {
@@ -134,8 +259,8 @@ export function ringGeometry(layer) {
         quad(
           batches.stripe,
           [
-            point(0.78, a, 0.012),
-            point(0.78, b, 0.012),
+            point(1.2, a, 0.012),
+            point(1.2, b, 0.012),
             point(2.66, b + offset, 0.012),
             point(2.66, a + offset, 0.012),
           ],

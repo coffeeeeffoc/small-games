@@ -2,7 +2,8 @@
 export const LEVEL_SCHEMA_VERSION = 1;
 export const LEVEL_HEIGHT = 115;
 export const FIRST_LAYER_Y = 120;
-export const LAYER_COUNT = 12;
+export const floorsFor = (stage) => 24 + 6 * Math.floor((stage - 1) / 5) + (stage === 30 ? 6 : 0);
+export const LAYER_COUNT = floorsFor(30);
 
 export const CHAPTERS = [
   { name: '星际空间', from: 1, to: 8, radius: 12, speed: 1, color: '#172947' },
@@ -213,7 +214,7 @@ const designs = [
   {
     id: 'last-descent',
     name: '最后一跃',
-    subtitle: '十二层，把节奏握在手里',
+    subtitle: '穿过星门，把节奏握在手里',
     difficulty: 4,
     rows: [
       [0, 78, 225, 94],
@@ -232,9 +233,9 @@ const designs = [
 ];
 
 function ringMechanics(stage, index) {
-  const pickup = PICKUPS.find((item) => stage >= item.start && index === item.ring)?.kind;
+  const pickup = PICKUPS.find((item) => stage >= item.start && index % 15 === item.ring)?.kind;
   if (stage < 9) return pickup ? { pickup } : {};
-  const active = index > 0 && index < 11;
+  const active = index > 0;
   const spin = active && stage !== 13 && stage !== 19 && index >= 3;
   const accelerated = active && stage >= 13 && stage !== 19 && index % 3 !== 0;
   return {
@@ -321,6 +322,26 @@ export function createEndlessLevel(seed = 0) {
   };
 }
 
+// Keep the authored opening, then alternate short flights with turning landings.
+// The first roof of each flight covers the previous opening with thorns.
+function extend(rows, stage) {
+  const route = rows.slice();
+  let center = rows.at(-1)[0];
+  for (let flight = 0; route.length < floorsFor(stage) - 1; flight++) {
+    const direction = (flight + Math.floor(flight / 3) + stage) % 2 ? 1 : -1;
+    const turn = 78 + ((stage * 7 + flight * 5) % 15);
+    const width = 88 - stage - (flight % 3) * 3;
+    const span = 3 + ((flight + stage) % 2);
+    const previous = center;
+    center += direction * turn;
+    for (let j = 0; j < span && route.length < floorsFor(stage) - 1; j++) {
+      if (j) center += direction * ((flight + stage) % 4) * 3;
+      route.push([center, width + (j ? 0 : 4), j ? center + 180 : previous, j ? 92 + stage : 50]);
+    }
+  }
+  return route;
+}
+
 export const LEVELS = designs.map(({ rows, ...description }, order) => ({
   ...description,
   schemaVersion: LEVEL_SCHEMA_VERSION,
@@ -329,7 +350,7 @@ export const LEVELS = designs.map(({ rows, ...description }, order) => ({
   mechanicHint: mechanicHint(order + 1),
   unlockAfter: order === 0 ? null : designs[order - 1].id,
   layers: [
-    ...rows.map(([gapCenter, gapWidth, dangerCenter, dangerWidth], index) => ({
+    ...extend(rows, order + 1).map(([gapCenter, gapWidth, dangerCenter, dangerWidth], index) => ({
       ...ringMechanics(order + 1, index),
       index,
       y: FIRST_LAYER_Y + index * LEVEL_HEIGHT,
@@ -337,7 +358,13 @@ export const LEVELS = designs.map(({ rows, ...description }, order) => ({
       danger: [arc(dangerCenter, dangerWidth)],
       finish: false,
     })),
-    { index: 11, y: FIRST_LAYER_Y + 11 * LEVEL_HEIGHT, gap: null, danger: [], finish: true },
+    {
+      index: floorsFor(order + 1) - 1,
+      y: FIRST_LAYER_Y + (floorsFor(order + 1) - 1) * LEVEL_HEIGHT,
+      gap: null,
+      danger: [],
+      finish: true,
+    },
   ],
 }));
 
@@ -347,8 +374,8 @@ export function validateLevel(level) {
   if (!level?.id) throw new Error('A level ID is required.');
   if (level.schemaVersion !== LEVEL_SCHEMA_VERSION)
     throw new Error(`Unsupported schema: ${level.id}`);
-  if (!Array.isArray(level.layers) || level.layers.length !== LAYER_COUNT)
-    throw new Error(`Expected 12 layers: ${level.id}`);
+  if (!Array.isArray(level.layers) || level.layers.length !== floorsFor(level.order))
+    throw new Error(`Expected ${floorsFor(level.order)} layers: ${level.id}`);
   for (const [index, layer] of level.layers.entries()) {
     if (
       layer.index !== index ||
@@ -373,7 +400,7 @@ export function validateLevel(level) {
       throw new Error(`Invalid pickup: ${level.id}/${index}`);
     if (index === 0 && layer.spinSpeed)
       throw new Error(`Initial platform must stay still: ${level.id}`);
-    if (index === 11) {
+    if (index === level.layers.length - 1) {
       if (!layer.finish || layer.gap || layer.danger.length)
         throw new Error(`Finish must be safe: ${level.id}`);
       continue;

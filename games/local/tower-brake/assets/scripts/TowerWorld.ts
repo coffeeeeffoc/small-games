@@ -13,7 +13,8 @@ import {
   view,
   gfx,
 } from 'cc';
-import { layerRotationAt, normalizeAngle, ORBIT_RADIUS, TAU } from './core/engine.js';
+import { getLanding, layerRotationAt, normalizeAngle, ORBIT_RADIUS, TAU } from './core/engine.js';
+import { Sprout } from './Sprout';
 import { color } from './TowerUI';
 import { geometry, quad, arc, ringGeometry } from './core/geometry.js';
 type Geo = { positions: number[]; normals: number[]; indices: number[] };
@@ -48,7 +49,14 @@ export class TowerWorld {
   root: Node;
   tower: Node;
   camera: Camera;
-  ball: Node;
+  hero: Sprout;
+  rival?: Sprout;
+  windup = 0;
+  peer: any;
+  chimes: Node[] = [];
+  spire: Node;
+  shaft: Node;
+  shadow: Node;
   halo: Node;
   pulse: Node;
   trails: Node[] = [];
@@ -106,16 +114,32 @@ export class TowerWorld {
     const light = sun.addComponent(DirectionalLight);
     light.color = new Color(255, 239, 208);
     light.illuminance = 46000;
-    this.shape('IvoryShaft', this.tower, this.cylinder, 'ivory', [0, -12, 0], [0.42, 28, 0.42]);
-    this.shape('GoldCrown', this.tower, this.sphere, 'gold', [0, 2, 0], [0.52, 0.18, 0.52]);
-    this.ball = this.shape(
-      'WarmStar',
+    this.shadow = this.shape(
+      'Shadow',
       this.root,
       this.sphere,
-      'star',
-      [0, 0.3, 2.2],
-      [0.6, 0.6, 0.6],
+      '#285966',
+      [0, 0, 0],
+      [0.6, 0.018, 0.41],
     );
+    this.spire = this.node('Spire', this.tower);
+    this.shaft = this.shape(
+      'Vermilion',
+      this.tower,
+      this.cylinder,
+      'wood',
+      [0, -13, 0],
+      [0.8, 30, 0.8],
+    );
+    for (const [y, r, h] of [
+      [2, 0.94, 0.18],
+      [2.15, 0.7, 0.21],
+      [2.34, 0.34, 0.24],
+    ]) {
+      this.shape('Finial', this.spire, this.cylinder, 'gold', [0, y, 0], [r, h, r]);
+    }
+    this.shape('GoldCrown', this.spire, this.sphere, 'gold', [0, 2, 0], [0.52, 0.18, 0.52]);
+    this.hero = new Sprout(this, this.sphere);
     this.halo = this.ringObject('ShieldHalo', this.root, 0.43, 0.46, 'cyan');
     this.pulse = this.ringObject('SizeWave', this.root, 0.45, 0.48, 'star');
     for (let i = 0; i < 8; i++)
@@ -162,11 +186,14 @@ export class TowerWorld {
     let m = this.materials.get(name);
     if (m) return m;
     const colors: Record<string, string> = {
-      jade: '#63bfb1',
+      wood: '#862f31',
+      tile: '#4cb6ad',
+      jade: '#164568',
       jadeDark: '#347e7b',
-      gold: '#d9ad5d',
+      gold: '#ffcf72',
       ivory: '#eee2c8',
-      coral: '#ed6861',
+      coral: '#fb2849',
+      thorn: '#ffa174',
       stripe: '#ffe6a4',
       star: '#fff6d5',
       cyan: '#7be9ee',
@@ -188,10 +215,18 @@ export class TowerWorld {
     m.setProperty('mainColor', color(colors[name] || name));
     m.setProperty('roughness', name === 'gold' ? 0.24 : 0.48);
     m.setProperty('metallic', name === 'gold' ? 0.55 : 0.08);
-    if (['star', 'cyan', 'sun'].includes(name))
+    if (['star', 'cyan', 'sun', 'gold'].includes(name))
       m.setProperty(
         'emissive',
-        color(name === 'star' ? '#65552c' : name === 'cyan' ? '#245a65' : '#9c894e'),
+        color(
+          name === 'gold'
+            ? '#65400f'
+            : name === 'star'
+              ? '#65552c'
+              : name === 'cyan'
+                ? '#245a65'
+                : '#9c894e',
+        ),
       );
     this.materials.set(name, m);
     return m;
@@ -222,13 +257,48 @@ export class TowerWorld {
     for (const [name, g] of Object.entries(batches))
       if (g.positions.length) this.meshObject(name, root, g, name, meshes);
     let pickup: Node | undefined;
-    if (layer.pickup && layer.gap) {
-      const a = layer.gap.start + normalizeAngle(layer.gap.end - layer.gap.start) / 2;
-      pickup = this.shape(
-        layer.pickup,
+    this.shape('Collar', root, this.cylinder, 'gold', [0, 0.48, 0], [0.89, 0.13, 0.89]);
+    this.shape('Hub', root, this.cylinder, 'wood', [0, -0.07, 0], [1.24, 0.49, 1.24]);
+    this.shape('RoofCap', root, this.cylinder, 'gold', [0, 0.397, 0], [1.33, 0.056, 1.33]);
+    for (let i = 0; i < 7; i++) {
+      const a = (Math.PI * 2 * i) / 7;
+      this.shape(
+        'Pillar',
         root,
         this.box,
-        layer.pickup === 'shield' ? 'cyan' : 'gold',
+        'wood',
+        [0.57 * Math.cos(a), 0.25, 0.57 * Math.sin(a)],
+        [0.088, 0.28, 0.088],
+      );
+    }
+    this.shape('LanternLight', root, this.cylinder, 'sun', [0, 0.23, 0], [1.13, 0.24, 1.13]);
+    if (layer.gap) {
+      for (const [edge, sign] of [
+        [layer.gap.start, -1],
+        [layer.gap.end, 1],
+      ]) {
+        const angle = edge + sign * 0.066;
+        const n = this.node('WindBell', root);
+        n.setPosition(2.69 * Math.cos(angle), -0.25, 2.69 * Math.sin(angle));
+        this.shape('Cord', n, this.cylinder, 'gold', [0, -0.19, 0], [0.029, 0.38, 0.029]);
+        this.shape('Chime', n, this.sphere, 'gold', [0, -0.423, 0], [0.31, 0.35, 0.31]);
+        this.shape('Rim', n, this.cylinder, 'sun', [0, -0.51, 0], [0.34, 0.056, 0.34]);
+        this.shape('Clapper', n, this.sphere, 'gold', [0, -0.62, 0], [0.096, 0.16, 0.096]);
+        this.shape('Scroll', n, this.sphere, 'gold', [0, 0.4, 0], [0.21, 0.31, 0.21]);
+        this.chimes.push(n);
+      }
+      const a = layer.gap.start + normalizeAngle(layer.gap.end - layer.gap.start) / 2;
+      pickup = this.shape(
+        layer.pickup || 'Perfect',
+        root,
+        layer.pickup ? this.box : this.sphere,
+        layer.pickup === 'shield'
+          ? 'cyan'
+          : layer.pickup === 'slow'
+            ? 'jade'
+            : layer.pickup
+              ? 'star'
+              : 'gold',
         [Math.cos(a) * 2.2, 0.32, Math.sin(a) * 2.2],
         [0.22, 0.34, 0.22],
       );
@@ -366,6 +436,16 @@ export class TowerWorld {
       this.oldRadius = state.ballRadius;
       this.reference = state.y + state.ballRadius;
     }
+    if (this.chimes.length > 14) this.chimes = this.chimes.filter((n) => n.isValid);
+    this.chimes.forEach(
+      (n, i) =>
+        n.isValid &&
+        n.setRotationFromEuler(
+          0,
+          0,
+          reduced ? 0 : Math.sin(this.time * 4 + i) * 9 + state.wind * 155,
+        ),
+    );
     this.time += dt * (reduced ? 0.18 : 1);
     this.feedback = Math.max(0, this.feedback - dt);
     this.impact = Math.max(0, this.impact - dt);
@@ -398,24 +478,47 @@ export class TowerWorld {
       );
       if (r.pickup) {
         r.pickup.active = layer.index > state.rewardedThrough;
-        r.pickup.setScale(0.22 * (1 + Math.sin(t * 3) * 0.12), 0.34, 0.22);
+        const size = layer.pickup?.length ? 0.33 : 0.213;
+        r.pickup.setScale(size * (1 + Math.sin(t * 3) * 0.12), size * 1.12, size);
+        r.pickup.setRotationFromEuler(0, t * 80, 45);
       }
+    }
+    const climb = Math.min(10, (reference - 120) * 0.025);
+    this.shaft.setPosition(0, -13 + climb, 0);
+    this.spire.setPosition(0, climb, 0);
+    const next = state.level.layers[state.nextLayer];
+    this.shadow.active = !!next && getLanding(state)?.type === 'normal';
+    if (this.shadow.active) {
+      const shade = Math.max(0.23, 0.73 - (next.y - state.y) * 0.004);
+      this.shadow.setPosition(0, (reference - next.y) * 0.025 + 0.185, 2.2);
+      this.shadow.setScale(shade, 0.018, shade * 0.57);
     }
     const ballY = (reference - state.y) * 0.025,
       diameter = state.ballRadius * 0.05;
     const squash = !reduced && this.impactKind === 'bounce' ? this.impact : 0;
-    this.ball.setPosition(0, ballY, ORBIT_RADIUS * 0.025);
-    this.ball.setScale(diameter * (1 + squash), diameter * (1 - squash), diameter * (1 + squash));
+    const characterSize = diameter * 1.99;
+    this.hero.root.setPosition(0, ballY - diameter * 0.5 + 0.13, ORBIT_RADIUS * 0.025);
+    this.hero.root.setScale(characterSize, characterSize, characterSize);
+    this.hero.animate(state, t, reduced, skin, this.windup, squash);
+    if (this.peer && !this.rival) this.rival = new Sprout(this, this.sphere, true);
+    if (this.rival) {
+      const node = this.rival.root;
+      node.active = !!this.peer && Math.abs(this.peer.y - state.y) < 380;
+      if (node.active) {
+        node.setPosition(-1.34, (reference - this.peer.y) * 0.025, 1.88);
+        node.setScale(0.97, 0.97, 0.97);
+        this.rival.animate(this.peer, t, reduced, skin === 'ice' ? 'amber' : 'ice', 0, 0);
+      }
+    }
     this.camera.node.setPosition(
       !reduced && this.impactKind === 'lost' ? Math.sin(t * 70) * this.impact * 0.15 : 0,
       10.4,
       14.4,
     );
-    this.ball
-      .getComponent(MeshRenderer)!
-      .setMaterial(this.material(skin === 'ice' ? 'cyan' : skin === 'amber' ? 'gold' : 'star'), 0);
+
     this.halo.active = state.shield;
-    this.halo.setPosition(0, ballY, 2.2);
+    this.halo.setPosition(0, ballY + 0.46, 2.2);
+    this.halo.setScale(2, 2, 2);
     this.halo.setRotationFromEuler(55, t * 30, 0);
     if (Math.abs(state.ballRadius - this.oldRadius) > 0.03) {
       this.feedback = 0.6;
@@ -427,8 +530,8 @@ export class TowerWorld {
     this.trails.forEach((n, i) => {
       n.active = !reduced && state.v > 30 && !state.paused;
       const s = diameter * (1 - i / 9) * 0.26;
-      n.setScale(s, s, s);
-      n.setPosition(0, ballY + (i + 1) * 0.16, 2.2);
+      n.setScale(s * 0.53, s * (state.v > 300 ? 3 : 1), s * 0.53);
+      n.setPosition((i % 2 ? 1 : -1) * (0.34 + i * 0.018), ballY + 1 + (i + 1) * 0.18, 2.1);
     });
     this.visibleNames = [];
     for (let i = 0; i < this.decorations.length; i++) {
@@ -475,14 +578,14 @@ export class TowerWorld {
         d.node.setRotationFromEuler(10, Math.sin(t * 0.022) * 15, 12);
       this.visibleNames.push(d.name);
     }
-    const density = Math.min(1, (e.from + (e.to - e.from) * e.blend) / 2);
+    const density = Math.max(0.32, Math.min(1, (e.from + (e.to - e.from) * e.blend) / 2));
     this.clouds.forEach((n, i) => {
       n.active = density > 0.05;
       if (!n.active) return;
       const near = i < 4,
         z = near ? 3 + i * 0.7 : -12 - (i % 5) * 7;
       // Foreground banks stay outside the collision lane; far banks pass behind the tower.
-      const x = (i % 2 ? -1 : 1) * (near ? 5.8 : 8) + Math.sin(t * 0.045 + i) * 1.1;
+      const x = (i % 2 ? -1 : 1) * (near ? 5.3 : 8) + Math.sin(t * 0.045 + i) * 1.1;
       const position = (this.distance * (near ? 0.42 : 0.11) + i * 3 + t * 0.11) % 28;
       const y = -14 + position;
       n.setPosition(x, y, z);
@@ -497,7 +600,7 @@ export class TowerWorld {
       n.setScale(snow ? 0.065 : rain ? 0.018 : 0.5, snow ? 0.065 : rain ? 0.46 : 0.018, 0.018);
       const side = i % 2 ? -1 : 1;
       n.setPosition(
-        side * (3.4 + (i % 4) * 0.35) + Math.sin(t * 0.35 + i) * 0.15,
+        side * (1.6 + (i % 5) * 0.46) + Math.sin(t * 3 + i) * 0.55,
         7 - ((t * (rain ? 4 : snow ? 0.4 : 0.6) + i * 0.78) % 17),
         1 + (i % 3),
       );
