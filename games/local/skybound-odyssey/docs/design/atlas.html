@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>无界滑行 · 交互总图</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 3vw 4vw;
+      background: #0a1c2b;
+      color: #fce9cb;
+      font: 16px/1.65 system-ui;
+    }
+    h1 {
+      font:
+        clamp(22px, 4vw, 38px) KaiTi,
+        serif;
+      margin: 0 0 1em;
+    }
+    button {
+      font: inherit;
+      background: #163247;
+      border: 1px solid #686046;
+      border-radius: 5px;
+      color: inherit;
+      padding: 6px 14px;
+      margin: 3px;
+      cursor: pointer;
+    }
+    button:hover,
+    button:focus,
+    button[aria-current='true'] {
+      border-color: #ffd398;
+      color: #ffdb84;
+      background: #2d464a;
+    }
+    main {
+      max-width: 1280px;
+      margin: auto;
+    }
+    section {
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+      margin: 20px 0 12px;
+      aspect-ratio: 2.1;
+      background: #1a3952;
+    }
+    img {
+      position: absolute;
+      max-width: none;
+    }
+    section button {
+      position: absolute;
+      margin: 0;
+      padding: 0;
+      background: #fcb85d12;
+      border: 1px dashed #fedb8f;
+    }
+    section button:is(:hover, :focus) {
+      background: #ffdb8752;
+    }
+    p {
+      max-width: 66em;
+    }
+    aside {
+      color: #b1d0d5;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+    }
+  </style>
+  <main>
+    <h1>无界滑行 · 交互总图</h1>
+    <nav></nav>
+    <section><img alt="设计参考图" /></section>
+    <aside></aside>
+    <p></p>
+    <footer>
+      点金框跳转，方向键翻页，Esc
+      回首页。图中的数据和文字为示意，操作说明及最终名称以游戏为准。本图不运行游戏。
+    </footer>
+  </main>
+  <script>
+    const pages = [
+      [
+        '首页',
+        '从「开始滑行」直接穿越十境，或先观赏。体感需主动开启，首次使用会在可用时申请权限。',
+        [
+          ['开始滑行', 2, 12, 65, 35, 16],
+          ['航线', 1, 14, 83, 14, 14],
+          ['观赏', 2, 31, 83, 15, 14],
+          ['设置', 4, 87, 2, 6, 13],
+          ['指南', 6, 93, 2, 6, 13],
+        ],
+      ],
+      [
+        '航线',
+        '依次解锁三条挑战。锁票说明前置条件。无尽可直接进入。第二张的锁定按真实存档显示。',
+        [
+          ['返回', 0, 1, 2, 12, 12],
+          ...['雪岭天路', '翠瀑云谷', '金潮海城', '无尽星海'].map((k, i) => [
+            k,
+            2,
+            7 + i * 22.5,
+            15,
+            21,
+            77,
+          ]),
+        ],
+      ],
+      [
+        '飞行',
+        '左右倾斜或左右拖动。前后倾斜或上下拖动调速。追星可冲刺，避开赤晶，挑战金门提前收速。观赏时点场景接管，辅助局不记分。',
+        [
+          ['暂停', 3, 91, 2, 8, 16],
+          ['顺利抵达', 5],
+          ['挑战机会用尽', 7],
+          ['失焦暂停', 3],
+        ],
+      ],
+      [
+        '暂停',
+        '暂停时冻结场景与声音。打开设置和帮助后原路返回。',
+        [
+          ['继续滑行', 2, 32, 48, 36, 17],
+          ['设置', 4, 33, 69, 10, 17],
+          ['指南', 6, 45, 69, 10, 17],
+          ['返回主页', 0, 57, 69, 10, 17],
+          ['重试', 2],
+        ],
+      ],
+      [
+        '设置',
+        '音效、音乐、震动、体感及减弱动态等开关即时生效。体感校准失败保留触屏。',
+        [
+          ['返回来路', 0, 0, 0, 13, 17],
+          ['传感器不可用', 4],
+        ],
+      ],
+      [
+        '抵达',
+        '显示实际时间、收集与里程。挑战成功开放下一程。',
+        [
+          ['再飞一次', 2, 25, 72, 32, 14],
+          ['返回主页', 0, 59, 72, 20, 14],
+          ['下一程', 2],
+        ],
+      ],
+      [
+        '飞行指南',
+        '翻页查看转向和收速、星光和风险、挑战与观赏。可重看首次引导。',
+        [
+          ['返回来路', 0, 0, 0, 13, 17],
+          ['重看引导', 6],
+        ],
+      ],
+      [
+        '失误',
+        '出现失误原因，选择同种子重试或更换路线。普通穿越只减速。',
+        [
+          ['再飞一次', 2, 25, 70, 31, 12],
+          ['返回主页', 0, 57, 70, 19, 12],
+          ['换路线', 1],
+        ],
+      ],
+    ];
+    const $ = (q) => document.querySelector(q);
+    let current = 0,
+      from = 0;
+    function control(name, index) {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.onclick = () => show(index);
+      return b;
+    }
+    pages.forEach(([name], index) => $('nav').append(control(name, index)));
+    function show(index) {
+      if (index === 4 || index === 6) {
+        if (current !== index) from = current;
+      }
+      current = index;
+      const [title, copy, links] = pages[index],
+        extra = index >= 6;
+      document
+        .querySelectorAll('nav button')
+        .forEach((b, i) => b.setAttribute('aria-current', i === index));
+      const img = $('img');
+      img.src = extra ? 'states.png' : 'atlas.png';
+      const [w, h, l, t] = extra
+        ? [1288, 1222, 0, index === 6 ? 0 : 584]
+        : [1484, 1060, (index % 2) * 742, Math.floor(index / 2) * 353];
+      const a = extra ? w : 742,
+        b = extra ? (index === 6 ? 584 : 638) : 353;
+      $('section').style.aspectRatio = a + '/' + b;
+      Object.assign(img.style, {
+        width: (w / a) * 100 + '%',
+        left: (-l / a) * 100 + '%',
+        top: (-t / b) * 100 + '%',
+      });
+      $('section').replaceChildren(img);
+      $('aside').replaceChildren();
+      for (const [label, n, x, y, w, h] of links) {
+        const to = label === '返回来路' ? from : n;
+        if (x != null) {
+          const el = control(label, to);
+          el.title = label;
+          el.textContent = '';
+          el.setAttribute('aria-label', label);
+          Object.assign(el.style, { left: x + '%', top: y + '%', width: w + '%', height: h + '%' });
+          $('section').append(el);
+        }
+        $('aside').append(control(label, to));
+      }
+      $('p').textContent = copy;
+    }
+    show(0);
+    onkeydown = (e) => {
+      if (e.key === 'Escape') show(0);
+      if (e.key === 'ArrowLeft') show((current + 7) % 8);
+      if (e.key === 'ArrowRight') show((current + 1) % 8);
+    };
+  </script>
+</html>

@@ -1,0 +1,180 @@
+{
+  "environment": "Android Emulator 34.2.13, API 34, WebView 113, 808 x 393 CSS px, 1616 x 786 WebGL, host NVIDIA RTX 3070 Ti",
+  "path": "Android WebView tour, seed 1049. No simulated clock. An independent requestAnimationFrame observer sampled intervals above 44 ms. Long tasks use PerformanceObserver. A title-only mask was previewed on the earlier build.",
+  "frameColumns": [
+    "distance_m",
+    "scene",
+    "elapsed_ms",
+    "interval_ms",
+    "canvas_width"
+  ],
+  "taskColumns": [
+    "distance_at_observation_m",
+    "start_ms",
+    "duration_ms",
+    "name"
+  ],
+  "before": {
+    "runtime": "f4971ce8727732ce5e0669eda7c98f201b354a01923d0e211d1e99ae8dcbb1ef",
+    "elapsed": 90.591888,
+    "samples": 5331,
+    "slow": [
+      [
+        94,
+        "雪岭晨曦",
+        2125,
+        100,
+        1616
+      ],
+      [
+        97,
+        "雪岭晨曦",
+        2225,
+        50,
+        1616
+      ],
+      [
+        106,
+        "雪岭晨曦",
+        2442,
+        50,
+        1616
+      ],
+      [
+        745,
+        "悬瀑千重",
+        19509,
+        117,
+        1616
+      ],
+      [
+        1078,
+        "风暴之眼",
+        28742,
+        50,
+        1616
+      ],
+      [
+        1296,
+        "风暴之眼",
+        34442,
+        50,
+        1616
+      ],
+      [
+        1415,
+        "原野来信",
+        38192,
+        67,
+        1616
+      ],
+      [
+        1753,
+        "日落列车",
+        47492,
+        133,
+        1616
+      ],
+      [
+        2088,
+        "霓虹天际",
+        56392,
+        67,
+        1616
+      ]
+    ],
+    "jobs": [
+      [
+        94,
+        2033,
+        101,
+        "self"
+      ],
+      [
+        745,
+        19394,
+        120,
+        "self"
+      ],
+      [
+        1078,
+        28695,
+        55,
+        "self"
+      ],
+      [
+        1293,
+        34388,
+        52,
+        "self"
+      ],
+      [
+        1415,
+        38127,
+        75,
+        "self"
+      ],
+      [
+        1753,
+        47361,
+        145,
+        "self"
+      ],
+      [
+        2088,
+        56328,
+        76,
+        "self"
+      ]
+    ]
+  },
+  "after": {
+    "runtime": "3d397072f453021c8da201d854cd5e090952b166b0d34f59524f0782cb40e73e",
+    "elapsed": 90.50365599999998,
+    "samples": 5364,
+    "slow": [
+      [
+        92,
+        "雪岭晨曦",
+        2037,
+        50,
+        1616
+      ],
+      [
+        116,
+        "雪岭晨曦",
+        2654,
+        50,
+        1616
+      ],
+      [
+        623,
+        "万年之枝",
+        16520,
+        50,
+        1616
+      ],
+      [
+        1296,
+        "风暴之眼",
+        34387,
+        50,
+        1616
+      ]
+    ],
+    "jobs": [
+      [
+        92,
+        1993,
+        62,
+        "self"
+      ],
+      [
+        1293,
+        34336,
+        50,
+        "self"
+      ]
+    ]
+  }
+}

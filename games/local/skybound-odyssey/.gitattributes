@@ -1,0 +1,7 @@
+# Keep the copied assets and publishing checksums stable across Git checkouts.
+index.html text eol=lf
+style.css text eol=lf
+art/*.svg text eol=lf
+publishing/copy/*.md text eol=lf
+# This build captured the shared development helper with Windows line endings.
+dev-mode.js text eol=crlf

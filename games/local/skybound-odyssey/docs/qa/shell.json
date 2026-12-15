@@ -1,0 +1,57 @@
+{
+  "warnings": [
+    "Shell root /favicon.ico 404 (automatic browser request, outside game)"
+  ],
+  "game": "skybound-odyssey",
+  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "build": "Pages with target game mounted in isolated public directory",
+  "shellManifest": "5d2479f338faa93ef4e803613ebd1c0531d248839584da6f46d7f7e2cfd558b8",
+  "checks": [
+    {
+      "viewport": [
+        1366,
+        768
+      ],
+      "mobile": false,
+      "passed": [
+        "routes",
+        "settings",
+        "help",
+        "outer navigation",
+        "exerciseStandalone",
+        "exit"
+      ]
+    },
+    {
+      "viewport": [
+        844,
+        390
+      ],
+      "mobile": true,
+      "passed": [
+        "routes",
+        "settings",
+        "help",
+        "outer navigation",
+        "exerciseStandalone",
+        "exit"
+      ]
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "mobile": true,
+      "passed": [
+        "routes",
+        "settings",
+        "help",
+        "outer navigation",
+        "exerciseStandalone",
+        "exit"
+      ]
+    }
+  ],
+  "errors": []
+}

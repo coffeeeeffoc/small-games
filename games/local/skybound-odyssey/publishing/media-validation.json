@@ -1,161 +1,294 @@
 {
-  "date": "2026-10-28",
-  "environment": "Desktop Chromium with real CDP touch input; actual Canvas capture, not a physical phone.",
-  "files": [
-    {
-      "path": "publishing/gameplay/screenshots/cloud-1280x720.png",
-      "bytes": 136804,
-      "programs": [],
-      "stream_groups": [],
-      "streams": [
-        {
-          "codec_name": "png",
-          "width": 1280,
-          "height": 720,
-          "pix_fmt": "rgb24"
-        }
-      ],
-      "format": {
-        "size": "136804"
-      }
+  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "files": {
+    "copy/introduction.md": {
+      "sha256": "1a067620d31eadc7c21974b9c7481310a6562ca47f042b7cb644996c73db544b",
+      "characters": 325
     },
-    {
-      "path": "publishing/gameplay/screenshots/falls-1280x720.png",
-      "bytes": 144460,
-      "programs": [],
-      "stream_groups": [],
-      "streams": [
-        {
-          "codec_name": "png",
-          "width": 1280,
-          "height": 720,
-          "pix_fmt": "rgb24"
-        }
-      ],
-      "format": {
-        "size": "144460"
-      }
+    "copy/tagline.md": {
+      "sha256": "77e87e15a6aa0affc68b68db8f139311a6ac4978dea978038f3f94c1a846985a",
+      "characters": 22
     },
-    {
-      "path": "publishing/gameplay/screenshots/forest-1280x720.png",
-      "bytes": 134289,
-      "programs": [],
-      "stream_groups": [],
-      "streams": [
-        {
-          "codec_name": "png",
-          "width": 1280,
-          "height": 720,
-          "pix_fmt": "rgb24"
-        }
-      ],
-      "format": {
-        "size": "134289"
-      }
+    "copy/developer-note.md": {
+      "sha256": "946f9100c85ed68a2b99202175c8d9efe7225a16712d57bfd7cd903e4cf7dd9e",
+      "characters": 212
     },
-    {
-      "path": "publishing/gameplay/screenshots/ocean-1280x720.png",
-      "bytes": 150563,
-      "programs": [],
-      "stream_groups": [],
-      "streams": [
-        {
-          "codec_name": "png",
-          "width": 1280,
-          "height": 720,
-          "pix_fmt": "rgb24"
-        }
-      ],
-      "format": {
-        "size": "150563"
-      }
+    "icon/courier-1024.png": {
+      "bytes": 1960957,
+      "sha256": "235eda6c281a6a7f1a9d6361710963c629ddab2e57b042505f4e23ec9c835dbe",
+      "width": 1024,
+      "height": 1024,
+      "codec": "png",
+      "pixelFormat": "rgb24"
     },
-    {
-      "path": "publishing/gameplay/screenshots/snow-1280x720.png",
-      "bytes": 137248,
-      "programs": [],
-      "stream_groups": [],
-      "streams": [
-        {
-          "codec_name": "png",
-          "width": 1280,
-          "height": 720,
-          "pix_fmt": "rgb24"
-        }
-      ],
-      "format": {
-        "size": "137248"
-      }
+    "promo/images/skybound-1920x1080.jpg": {
+      "bytes": 871311,
+      "sha256": "8f6bf6ead85c73fa14250b6415069078cdb6bd70ac7c5aa47de23cb01cb79395",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj444p"
     },
-    {
-      "path": "publishing/gameplay/videos/browser-canvas-1280x720.mp4",
-      "bytes": 3484983,
-      "programs": [],
-      "stream_groups": [],
-      "streams": [
-        {
-          "codec_name": "h264",
-          "width": 1280,
-          "height": 720,
-          "pix_fmt": "yuv420p"
-        }
-      ],
-      "format": {
-        "duration": "52.800000",
-        "size": "3484983"
-      }
+    "gameplay/screenshots/01-snow-1920x1080.jpg": {
+      "bytes": 776048,
+      "sha256": "21c978970e05398990ac70963d24271a3840aca8de48b9569899ce8d48076fc5",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 80,
+      "distance": 41
     },
-    {
-      "path": "publishing/icon/icon-1254.png",
-      "bytes": 1317093,
-      "programs": [],
-      "stream_groups": [],
-      "streams": [
-        {
-          "codec_name": "png",
-          "width": 1254,
-          "height": 1254,
-          "pix_fmt": "rgb24"
-        }
-      ],
-      "format": {
-        "size": "1317093"
-      }
+    "gameplay/screenshots/02-bough-1920x1080.jpg": {
+      "bytes": 891452,
+      "sha256": "84929a6fb3022114c04a2f4b76ede6596e46bc784f609fb1f81d92bab009808f",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 710,
+      "distance": 437
     },
-    {
-      "path": "publishing/promo/images/cover-1672x941.png",
-      "bytes": 1640897,
-      "programs": [],
-      "stream_groups": [],
-      "streams": [
-        {
-          "codec_name": "png",
-          "width": 1672,
-          "height": 941,
-          "pix_fmt": "rgb24"
-        }
-      ],
-      "format": {
-        "size": "1640897"
-      }
+    "gameplay/screenshots/03-falls-1920x1080.jpg": {
+      "bytes": 799690,
+      "sha256": "8cdd4d66e7cd324568915f33c0cdf5e8f5dd37df6dfa006cabd3034cefb7f2b2",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 1404,
+      "distance": 846
     },
-    {
-      "path": "publishing/promo/videos/journey-montage-1280x720.mp4",
-      "bytes": 1235514,
-      "programs": [],
-      "stream_groups": [],
-      "streams": [
-        {
-          "codec_name": "h264",
-          "width": 1280,
-          "height": 720,
-          "pix_fmt": "yuv420p"
-        }
-      ],
-      "format": {
-        "duration": "18.000000",
-        "size": "1235514"
-      }
+    "gameplay/screenshots/04-cloud-1920x1080.jpg": {
+      "bytes": 748806,
+      "sha256": "bf1eb45e5a7a548934195f8d3f65b2dca0fb95be45fad378c55d5b9b0c5b9850",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 1885,
+      "distance": 1139
+    },
+    "gameplay/screenshots/05-meadow-1920x1080.jpg": {
+      "bytes": 1027921,
+      "sha256": "232b4e35c542b8fe61ea67d5cb2b6ee64911aa204ec098657b998d7cd5f81047",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 2484,
+      "distance": 1522
+    },
+    "gameplay/screenshots/06-rail-1920x1080.jpg": {
+      "bytes": 857403,
+      "sha256": "f1d7613109466780bc28164ac4042c2c896efeee792553dc7a0d2d53ee2352cd",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 2937,
+      "distance": 1787
+    },
+    "gameplay/screenshots/07-city-1920x1080.jpg": {
+      "bytes": 865317,
+      "sha256": "170b9acb4495be0188a35ade1c504f9b57e81561f17697a1e88f0118c37ffde2",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 3581,
+      "distance": 2194
+    },
+    "gameplay/screenshots/08-tide-1920x1080.jpg": {
+      "bytes": 775882,
+      "sha256": "3a5ead9157d090fc60209537c7e18e59e717addf05b79864867014231bb3c2e5",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 4136,
+      "distance": 2527
+    },
+    "gameplay/screenshots/09-rift-1920x1080.jpg": {
+      "bytes": 558874,
+      "sha256": "a4e1b3b87950aec77911e6d7e34bc35c84f4a6f4a65cd3c55361532bd51989ab",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 4688,
+      "distance": 2861
+    },
+    "gameplay/screenshots/10-orbit-1920x1080.jpg": {
+      "bytes": 828229,
+      "sha256": "1430081f40340a74265cddb59c2aee7c3f8e9e997660636a2c56d1fd6189df6a",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg",
+      "pixelFormat": "yuvj420p",
+      "sourceFrame": 5241,
+      "distance": 3211
+    },
+    "gameplay/videos/tilt-journey-1920x1080.mp4": {
+      "bytes": 89038522,
+      "sha256": "a92514779885efe2c25c907d4b73970d265abfabd6d480008e517d7d23cce689",
+      "width": 1920,
+      "height": 1080,
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "seconds": 93.616667,
+      "fps": 60,
+      "frames": 5617,
+      "audio": "aac",
+      "channels": 2,
+      "sampleRate": 44100,
+      "integratedLUFS": -17.6,
+      "truePeakDb": -2.5,
+      "fullDecode": true,
+      "blackouts": 0,
+      "steadyFramesAtEndFrom": [
+        91.583333
+      ]
+    },
+    "promo/videos/skybound-1920x1080.mp4": {
+      "bytes": 69768651,
+      "sha256": "618353e8ada0bdd60689822d74404dfa54d09dc3e0681adc81d6fe765031d098",
+      "width": 1920,
+      "height": 1080,
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "seconds": 40.4,
+      "fps": 60,
+      "frames": 2424,
+      "audio": "aac",
+      "channels": 2,
+      "sampleRate": 44100,
+      "integratedLUFS": -17.5,
+      "truePeakDb": -2.4,
+      "fullDecode": true,
+      "blackouts": 0,
+      "steadyFramesAtEndFrom": [
+        37.8
+      ]
     }
-  ]
+  },
+  "capture": {
+    "browser": "140.0.7339.186",
+    "seed": 1049,
+    "control": "60 Hz synthetic deviceorientation and fixed frame timestamps in Chromium",
+    "audio": "Running Web Audio graph rendered offline, constant gain, final fade",
+    "finish": {
+      "frames": 5467,
+      "stars": 230,
+      "d": 3360,
+      "screen": "飞越星海"
+    }
+  },
+  "trailer": {
+    "source": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+    "shots": [
+      [
+        "浪从脚边涌起",
+        4002,
+        72
+      ],
+      [
+        "灼浪",
+        4455,
+        36
+      ],
+      [
+        "飞羽",
+        1740,
+        36
+      ],
+      [
+        "星门",
+        5240,
+        36
+      ],
+      [
+        "循着星光离开雪线",
+        404,
+        180
+      ],
+      [
+        "古树枝头",
+        704,
+        108
+      ],
+      [
+        "展翼离崖",
+        1044,
+        144
+      ],
+      [
+        "水雾中的桥",
+        1342,
+        90
+      ],
+      [
+        "在风眼里降落鹰背",
+        1677,
+        270
+      ],
+      [
+        "远古巨兽",
+        2256,
+        90
+      ],
+      [
+        "与虎并肩",
+        2452,
+        72
+      ],
+      [
+        "失落的邮机",
+        2565,
+        54
+      ],
+      [
+        "日落小镇",
+        2742,
+        72
+      ],
+      [
+        "与列车擦肩",
+        2878,
+        108
+      ],
+      [
+        "车顶连跳",
+        3504,
+        198
+      ],
+      [
+        "鲸跃",
+        4054,
+        144
+      ],
+      [
+        "海的尽头",
+        4324,
+        144
+      ],
+      [
+        "冲出大气层",
+        4835,
+        144
+      ],
+      [
+        "穿梭空间站",
+        5158,
+        162
+      ],
+      [
+        "抵达星盘",
+        5340,
+        108
+      ]
+    ],
+    "total": 2424,
+    "mode": "Separate in-game tour camera, timed cuts and musical arrangement, cover dissolve"
+  }
 }

@@ -1,19 +1,72 @@
 {
-  "method": "Chromium full playback to ended at 2x; contact sheets visually reviewed separately",
-  "checks": [
-    {
-      "file": "games/local/skybound-odyssey/publishing/gameplay/videos/browser-canvas-1280x720.mp4",
+  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "channel": "chrome",
+  "browser": "159.0.8154.58",
+  "rate": 1,
+  "files": {
+    "gameplay/videos/tilt-journey-1920x1080.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "duration": 93.616667,
+      "playedSeconds": 93.616667,
+      "elapsedSeconds": 94.01780000000075,
       "ended": true,
-      "duration": 52.8,
-      "width": 1280,
-      "height": 720
+      "seeks": 0,
+      "rate": 1,
+      "events": [
+        {
+          "name": "waiting",
+          "at": 0
+        },
+        {
+          "name": "loadeddata",
+          "at": 0
+        },
+        {
+          "name": "playing",
+          "at": 0
+        }
+      ],
+      "samples": 4948,
+      "first": 0,
+      "last": 93.6,
+      "nativeFrames": 5617,
+      "frames": 5617,
+      "dropped": 0,
+      "errors": 0,
+      "sha256": "a92514779885efe2c25c907d4b73970d265abfabd6d480008e517d7d23cce689"
     },
-    {
-      "file": "games/local/skybound-odyssey/publishing/promo/videos/journey-montage-1280x720.mp4",
+    "promo/videos/skybound-1920x1080.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "duration": 40.4,
+      "playedSeconds": 40.4,
+      "elapsedSeconds": 40.5205,
       "ended": true,
-      "duration": 18,
-      "width": 1280,
-      "height": 720
+      "seeks": 0,
+      "rate": 1,
+      "events": [
+        {
+          "name": "waiting",
+          "at": 0
+        },
+        {
+          "name": "loadeddata",
+          "at": 0.002
+        },
+        {
+          "name": "playing",
+          "at": 0.003
+        }
+      ],
+      "samples": 2391,
+      "first": 0,
+      "last": 40.383333,
+      "nativeFrames": 2424,
+      "frames": 2424,
+      "dropped": 0,
+      "errors": 0,
+      "sha256": "618353e8ada0bdd60689822d74404dfa54d09dc3e0681adc81d6fe765031d098"
     }
-  ]
+  }
 }

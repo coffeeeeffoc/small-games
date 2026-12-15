@@ -16,15 +16,15 @@
       "opportunities": ["challenge"],
       "schedule": "current",
       "implementationStatus": "implemented",
-      "scheduleReason": "本次实现H5规则与手感原型，后续根据真实试玩扩展Cocos移动端版本。",
-      "strengths": ["同种子重试、变化航线与三载具衔接形成可学习的速度挑战"],
-      "weaknesses": ["目前为透视Canvas原型，体感手感和持续游玩意愿尚需手机真机与用户测试"],
-      "improvements": ["验证手机姿态与手感，再扩展移动平台和更多载具"],
+      "scheduleReason": "已重做为 Three.js 横屏 H5，优先验证从雪岭到近地轨道的连续滑行和体感操控。",
+      "strengths": ["十段立体场景连续切换，观赏时可接管，三条挑战支持同种子重试"],
+      "weaknesses": ["手机传感器精度、持续帧率和重玩意愿仍需真机与玩家测试"],
+      "improvements": ["按真机握持角度与性能数据调整校准、转向响应和画面质量"],
       "evidence": [
         "games/local/skybound-odyssey/README.md",
         "games/local/skybound-odyssey/docs/design/product.md"
       ],
-      "delivered": ["五种场景、三载具、三航线解锁、种子重试及无尽远征的H5原型"]
+      "delivered": ["十境穿越、滑板展翼与冲浪、体感及触控、观赏接管、三条航线挑战和无尽模式"]
     },
     {
       "id": "carrom-club",

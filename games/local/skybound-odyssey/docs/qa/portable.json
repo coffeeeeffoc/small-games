@@ -1,0 +1,23 @@
+{
+  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "file": "783cf994deef204189750599614f238575304d0635aed9d7baca3af4fdf80573",
+  "browser": "140.0.7339.186",
+  "requests": [],
+  "errors": [],
+  "scenes": [
+    "snow",
+    "bough",
+    "falls",
+    "cloud",
+    "meadow",
+    "rail",
+    "city",
+    "tide",
+    "rift",
+    "orbit"
+  ],
+  "finish": {
+    "d": 3360,
+    "text": "飞越星海"
+  }
+}

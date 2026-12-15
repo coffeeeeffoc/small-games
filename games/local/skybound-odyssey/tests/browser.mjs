@@ -1,351 +1,603 @@
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-import { chromium, expect } from '@playwright/test';
-import { referenceInput } from '../src/core.mjs';
-const root = fileURLToPath(new URL('../', import.meta.url));
-const out = path.join(root, 'docs/qa');
-await mkdir(out, { recursive: true });
-await mkdir(path.join(root, 'publishing/gameplay/screenshots'), { recursive: true });
-await mkdir(path.join(root, 'outputs'), { recursive: true });
-const port = Number(process.env.SKYBOUND_TEST_PORT || 4478);
-execFileSync(process.execPath, ['build.mjs'], { cwd: root, stdio: 'inherit' });
-const server = spawn(
-  process.execPath,
-  ['server.mjs', '--dist', '--port', String(port), '--host', '127.0.0.1'],
-  { cwd: root, stdio: 'pipe' },
-);
-const origin = 'http://127.0.0.1:' + port;
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(origin)).ok) break;
-  } catch {}
-  await new Promise((r) => setTimeout(r, 50));
-}
-const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
-  headless: true,
-  args: ['--no-sandbox'],
-});
+import {
+  runBrowser,
+  installClock,
+  driver,
+  click,
+  calibrate,
+  frame,
+  screen,
+  checkBrowser,
+} from '../scripts/browser-tools.mjs';
+import { JOURNEY, LENGTH, routeById } from '../src/content.mjs';
+import { buildId } from '../scripts/identity.mjs';
+
+const save = process.argv.includes('--evidence');
+const dir = save ? 'docs/qa' : 'outputs/qa';
 const report = {
-  environment: 'Desktop Chromium, mobile viewport + native CDP multi-touch. Not a physical phone.',
-  browser: await browser.version(),
+  platform: 'Chromium desktop, emulated touch and synthetic deviceorientation',
+  runtime: await buildId(),
+  sizes: [],
+  routes: [],
   checks: [],
   errors: [],
-  screenshots: [],
 };
-const context = await browser.newContext({
-  viewport: { width: 844, height: 390 },
-  isMobile: true,
-  hasTouch: true,
-  deviceScaleFactor: 1,
-});
-const visualOnly = process.env.SKYBOUND_VISUAL_ONLY === '1';
-if (visualOnly)
-  await context.addInitScript(() => {
-    localStorage.setItem(
-      'skybound-odyssey:host:progress',
-      JSON.stringify({
-        version: 'visual-fixture',
-        value: { version: 1, completed: ['snowline', 'cloudpass'] },
-      }),
-    );
-  });
-const page = await context.newPage();
-page.on('pageerror', (e) => report.errors.push(e.message));
-page.on('response', (r) => {
-  if (r.status() >= 400) report.errors.push(r.url() + ':' + r.status());
-});
-const capture = async (name) => {
-  await page.screenshot({ path: path.join(out, name + '.png') });
-  report.screenshots.push(name + '.png');
+const errors = report.errors;
+await mkdir(dir, { recursive: true });
+const check = (label) => {
+  console.log('OK', label);
+  report.checks.push(label);
 };
-const snap = () => page.evaluate(() => window.SmallGamesDev.inspect().game);
-async function boot() {
-  await page.goto(origin + '/?dev=1');
-  await expect(page.locator('#game')).toHaveAttribute('data-ready', 'true');
-  await page.evaluate(() => window.SmallGamesDev.setPanelHidden(true));
-}
-async function driveCurrent({ shots = false } = {}) {
-  const session = await context.newCDPSession(page);
-  let count = 0;
-  const samples = [];
-  const seen = new Set();
-  const deadline = Date.now() + 150000;
-  try {
-    while (Date.now() < deadline) {
-      const s = await snap();
-      if (s.screen === 'result') {
-        assert.equal(
-          s.run.status,
-          'complete',
-          JSON.stringify({
-            reason: s.run.reason,
-            distance: s.run.distance,
-            seed: s.run.seed,
-            samples,
-          }),
-        );
-        (report.runs ||= []).push({
-          seed: s.run.seed,
-          route: s.run.routeId,
-          distance: s.run.distance,
-          elapsed: s.run.elapsed,
-          status: s.run.status,
-          vehicle: s.run.vehicle,
-        });
-        return s;
-      }
-      const input = referenceInput(s.run);
-      samples.push({ z: s.run.distance, x: s.run.x, actual: s.input, desired: input });
-      if (samples.length > 12) samples.shift();
-      const points = await page.evaluate(({ steer, brake }) => {
-        const map = (el, x, y) => {
-          const b = el.getBoundingClientRect();
-          return el.closest('[data-rotated="true"]')
-            ? {
-                x: b.right - (y / el.clientHeight) * b.width,
-                y: b.top + (x / el.clientWidth) * b.height,
-              }
-            : {
-                x: b.left + (x / el.clientWidth) * b.width,
-                y: b.top + (y / el.clientHeight) * b.height,
-              };
-        };
-        const pad = document.querySelector('#steering-pad'),
-          b = document.querySelector('#brake');
-        const p = map(pad, pad.clientWidth * (0.5 + steer * 0.49), pad.clientHeight * 0.5);
-        const result = [{ id: 1, ...p }];
-        if (brake) result.push({ id: 2, ...map(b, b.clientWidth / 2, b.clientHeight / 2) });
-        return result;
-      }, input);
-      if (!count) {
-        const center = await page.locator('.steer-dot').boundingBox();
-        await session.send('Input.dispatchTouchEvent', {
-          type: 'touchStart',
-          touchPoints: [{ id: 1, x: center.x + center.width / 2, y: center.y + center.height / 2 }],
-        });
-        count = 1;
-      }
-      if (points.length !== count) {
-        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        const center = await page.locator('.steer-dot').boundingBox();
-        const starts = [{ id: 1, x: center.x + center.width / 2, y: center.y + center.height / 2 }];
-        if (points.length === 2) starts.push(points[1]);
-        await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: starts });
-      }
-      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points });
-      count = points.length;
-      if (shots && !seen.has(s.run.scene) && s.run.distance % 240 > 85) {
-        seen.add(s.run.scene);
-        await page.screenshot({
-          path: path.join(root, 'publishing/gameplay/screenshots', s.run.scene + '-1280x720.png'),
-        });
-        console.log('Captured scene', s.run.scene);
-      }
-      await page.waitForTimeout(65);
-    }
-    throw new Error('Natural touch play timed out');
-  } finally {
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await session.detach();
-  }
-}
-try {
-  await boot();
-  if (!visualOnly) {
-    await capture('home-844x390');
-    await page.locator('#choose-route').tap();
-    await expect(page.locator('.route-card:disabled')).toHaveCount(2);
-    await capture('routes-844x390');
-    await page.locator('#routes-screen [data-home]').tap();
-    await page.locator('#help-button').tap();
-    await capture('help-844x390');
-    await page.locator('#help-screen [data-home]').tap();
-    await page.locator('#settings-button').tap();
-    await page.locator('#motion-toggle').tap();
-    await page.waitForTimeout(2700);
-    await expect(page.locator('#motion-status')).toContainText(/触屏/);
-    await capture('settings-844x390');
-    await page.locator('#settings-screen [data-home]').tap();
-    await page.locator('#start-game').tap();
-    await page.waitForTimeout(400);
-    await capture('play-844x390');
-    const session = await context.newCDPSession(page);
-    const left = await page.locator('#steer-left').boundingBox(),
-      brake = await page.locator('#brake').boundingBox();
-    await session.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [
-        { id: 1, x: left.x + left.width / 2, y: left.y + left.height / 2 },
-        { id: 2, x: brake.x + brake.width / 2, y: brake.y + brake.height / 2 },
-      ],
-    });
-    await page.waitForTimeout(220);
-    assert.ok((await snap()).run.x < -0.05);
-    assert.ok((await snap()).run.speed < 20);
-    await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
-    assert.deepEqual((await snap()).input, { steer: 0, brake: false });
-    await session.detach();
-    report.checks.push('Real multi-touch steer + brake and touchCancel release');
-    await page.locator('#pause-button').tap();
-    await capture('pause-844x390');
-    const paused = (await snap()).run.distance;
-    await page.waitForTimeout(300);
-    assert.equal((await snap()).run.distance, paused);
-    await page.locator('#resume-game').tap();
-    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-    await expect(page.locator('#game')).toHaveAttribute('data-screen', 'pause');
-    report.checks.push('Pause freezes simulation; blur pauses without auto-resume');
-    await page.locator('#pause-retry').tap();
-    const seed = (await snap()).run.seed;
-    await expect(page.locator('#result-screen')).toBeVisible({ timeout: 8000 });
-    await capture('failure-844x390');
-    assert.match((await snap()).run.reason, /撞上/);
-    await page.locator('#retry-game').tap();
-    assert.equal((await snap()).run.seed, seed);
-    await page.locator('#pause-button').tap();
-    await page.locator('#pause-screen [data-home]').tap();
-    report.checks.push('Uncontrolled run fails; retry preserves seed');
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('#game')).toHaveAttribute('data-rotated', 'true');
-    await capture('home-390x844');
-    await page.locator('#start-game').tap();
-    const rs = await context.newCDPSession(page),
-      rp = await page.locator('#steer-right').boundingBox();
-    await rs.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ id: 1, x: rp.x + rp.width / 2, y: rp.y + rp.height / 2 }],
-    });
-    await page.waitForTimeout(200);
-    assert.ok((await snap()).run.x > 0.05);
-    await rs.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await rs.detach();
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page.locator('#game')).toHaveAttribute('data-screen', 'pause');
-    report.checks.push(
-      'Portrait CSS rotation maps real touch correctly; resize preserves and pauses run',
+async function snap(p, name, wait = 409) {
+  if (wait) await p.waitForTimeout(wait);
+  const wrong = await p.evaluate(() => {
+    const buttons = Array.from(document.querySelectorAll('#game button')).filter(
+      (b) => b.offsetWidth && getComputedStyle(b).visibility === 'visible',
     );
-    await page.locator('#pause-retry').tap();
-    const first = await driveCurrent();
-    assert.ok(first.progress.completed.includes('snowline'));
-    await capture('complete-844x390');
-    console.log('Natural touch: first route complete');
-    await page.reload();
-    await expect(page.locator('#game')).toHaveAttribute('data-ready', 'true');
-    await page.evaluate(() => window.SmallGamesDev.setPanelHidden(true));
-    await page.locator('#choose-route').tap();
-    await expect(page.locator('.route-card:disabled')).toHaveCount(1);
-    await page.locator('[data-route="cloudpass"]').tap();
-    await driveCurrent();
-    console.log('Natural touch: second route complete');
-    report.checks.push(
-      'Natural touch completes first two routes; progression and refresh restore work',
-    );
-    await page.locator('#result-screen [data-home]').tap();
-  }
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.locator('#choose-route').tap();
-  await page.locator('[data-route="wavecrest"]').tap();
-  // Record the actual canvas output while real touch controls advance the run.
-  await page.evaluate(() => {
-    const canvas = document.querySelector('#scene');
-    const stream = canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9' });
-    const chunks = [];
-    recorder.ondataavailable = (e) => {
-      if (e.data.size) chunks.push(e.data);
-    };
-    window.__capture = { recorder, chunks, stream };
-    recorder.start();
-  });
-  const last = await driveCurrent({ shots: true });
-  assert.equal(last.run.vehicle, 'surf');
-  const recording = await page.evaluate(async () => {
-    const cap = window.__capture;
-    await new Promise((resolve) => {
-      cap.recorder.onstop = resolve;
-      cap.recorder.stop();
-    });
-    cap.stream.getTracks().forEach((t) => t.stop());
-    return await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1]);
-      reader.readAsDataURL(new Blob(cap.chunks, { type: 'video/webm' }));
+    const notice = document.getElementById('notice');
+    const toast = notice.hidden ? null : notice.getBoundingClientRect();
+    return buttons.flatMap((b) => {
+      const r = b.getBoundingClientRect(),
+        x = r.x + r.width / 2,
+        y = r.y + r.height / 2;
+      if (
+        r.left < -0.5 ||
+        r.top < -0.5 ||
+        r.bottom > innerHeight + 0.5 ||
+        r.right > innerWidth + 0.5 ||
+        Math.min(r.width, r.height) < 43.9 ||
+        (toast &&
+          r.left < toast.right &&
+          r.right > toast.left &&
+          r.top < toast.bottom &&
+          r.bottom > toast.top) ||
+        !b.contains(document.elementFromPoint(x, y))
+      )
+        return [b.id || b.innerText || b.ariaLabel, r.toJSON()];
+      return [];
     });
   });
-  await writeFile(path.join(root, 'outputs/gameplay.webm'), Buffer.from(recording, 'base64'));
-  report.checks.push(
-    'Natural multi-touch completes all five scenes and all three vehicles; real canvas recording captured',
+  assert.deepEqual(
+    wrong,
+    [],
+    name + ' has obscured or undersized buttons ' + JSON.stringify(wrong),
   );
-  await page.locator('#new-run').tap();
-  assert.notEqual((await snap()).run.seed, last.run.seed);
-  await page.locator('#pause-button').tap();
-  await page.locator('#pause-screen [data-home]').tap();
-  await page.locator('#endless-game').tap();
-  assert.equal((await snap()).run.routeId, 'endless');
-  report.checks.push('New journey changes seed; endless entry starts');
-  await page.goto(origin + '/?dev=0');
-  await expect(page.locator('#game')).toHaveAttribute('data-ready', 'true');
-  assert.equal(await page.evaluate(() => window.SmallGamesDev.isEnabled()), false);
-  assert.equal(await page.evaluate(() => window.SmallGamesDev.inspect().game), undefined);
-  report.checks.push('Explicit dev=0 disables game diagnostics');
-  const blocked = await browser.newContext({
+  const { width, height } = p.viewportSize();
+  if (name) await p.screenshot({ path: dir + '/' + name + '-' + width + 'x' + height + '.png' });
+}
+const read = (p) => p.evaluate(() => window.SmallGamesDev.inspect().game);
+const distance = (p) => p.evaluate(() => Number(document.querySelector('#game').dataset.distance));
+const state = (p) => p.locator('#game').getAttribute('data-screen');
+async function press(p, sel, key) {
+  await click(p, sel);
+  try {
+    await screen(p, key);
+  } catch (e) {
+    console.log(
+      'Stalled transition',
+      sel,
+      key,
+      await state(p),
+      errors.slice(-3),
+      await p.textContent('#loading-label'),
+    );
+    await p.screenshot({ path: 'outputs/qa/last-error.png' });
+    throw e;
+  }
+}
+
+async function layouts(b, url) {
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+    [568, 320],
+    [667, 320],
+    [844, 360],
+    [896, 414],
+    [1024, 768],
+    [1366, 768],
+  ]) {
+    const p = await b.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    checkBrowser(p, errors);
+    await p.goto(url);
+    await screen(p, 'home');
+    const main = width === 844 && height === 390,
+      portrait = width === 390;
+    assert.equal(await p.locator('#game').getAttribute('data-rotated'), String(portrait));
+    assert.equal(await p.locator('[data-toggle]').count(), 0);
+    let label = (id) => (main ? id : '');
+    await snap(p, main || portrait || width === 1024 ? 'home' : '');
+    await press(p, '#routes-button', 'routes');
+    await snap(p, label('routes'));
+    await click(p, '[data-route=cloudpass]');
+    assert.equal(await state(p), 'routes');
+    assert.match(await p.textContent('#notice'), /完成/);
+    await snap(p, '', 100);
+    await press(p, '#routes-screen .back', 'home');
+    await press(p, '#help-button', 'help');
+    await snap(p, label('help'));
+    for (let i = 1; i <= 2; i++) {
+      await click(p, '[data-page="' + i + '"]');
+      assert.equal(await p.locator('[data-page="' + i + '"]').getAttribute('aria-pressed'), 'true');
+      await snap(p, label('guide-' + i), 132);
+    }
+    await press(p, '#help-screen .back', 'home');
+    await press(p, '#settings-button', 'settings');
+    await snap(p, label('settings'));
+    await click(p, '[data-choice=music]');
+    assert.equal(await p.locator('[data-choice=music]').getAttribute('aria-checked'), 'false');
+    await press(p, '#settings-screen .back', 'home');
+    await press(p, '#start-game', 'play');
+    await snap(p, main || portrait ? 'play' : '');
+    const touch = await p.context().newCDPSession(p);
+    const box = await p.locator('#steer-right').boundingBox();
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await p.waitForFunction(() => Number(document.getElementById('game').dataset.x) > 0.51);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await p.waitForTimeout(410);
+    assert.ok(Number(await p.locator('#game').getAttribute('data-x')) < 4.2);
+    await press(p, '#pause-button', 'pause');
+    const stopped = await distance(p);
+    await snap(p, label('pause'));
+    assert.equal(await distance(p), stopped);
+    if (main) {
+      await press(p, '#pause-screen [data-go=settings]', 'settings');
+      await press(p, '#settings-screen .back', 'pause');
+      await press(p, '#pause-screen [data-go=help]', 'help');
+      await press(p, '#help-screen .back', 'pause');
+      assert.equal(await distance(p), stopped);
+    }
+    await press(p, '#resume-game', 'play');
+    await p.waitForFunction(
+      (d) => Number(document.querySelector('#game').dataset.distance) > d,
+      stopped,
+    );
+    await p.evaluate(() => dispatchEvent(new Event('blur')));
+    await screen(p, 'pause');
+    await press(p, '#pause-screen [data-go=home]', 'home');
+    if (main) {
+      await p.reload();
+      await screen(p, 'home');
+      await press(p, '#settings-button', 'settings');
+      assert.equal(await p.locator('[data-choice=music]').getAttribute('aria-checked'), 'false');
+    }
+    report.sizes.push([width, height]);
+    await p.close();
+    console.log(width + 'x' + height, 'touch, hit targets, pause, blur');
+  }
+  check(
+    'Touch targets, rotated coordinates, background pause, nested navigation, settings persistence',
+  );
+}
+
+async function guide(b, url) {
+  const page = await b.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 844, height: 390 },
+  });
+  checkBrowser(page, errors);
+  await installClock(page);
+  await page.goto(url + '?dev=1');
+  await screen(page, 'home');
+  await page.evaluate(() => window.sessionDriver.arm());
+  await press(page, '#start-game', 'play');
+  assert.match(await page.textContent('#tutorial'), /左右拖动/);
+  await click(page, '#tutorial');
+  assert.equal((await read(page)).progress.seen, 15);
+  await press(page, '#pause-button', 'pause');
+  await press(page, '#pause-retry', 'play');
+  assert.equal(await page.locator('#tutorial').isVisible(), false);
+  await page.waitForTimeout(110);
+  await page.reload();
+  await screen(page, 'home');
+  assert.equal((await read(page)).progress.seen, 15);
+  await press(page, '#help-button', 'help');
+  await click(page, '#relearn');
+  assert.equal((await read(page)).progress.seen, 0);
+  await snap(page, '', 160);
+  await press(page, '#help-screen .back', 'home');
+  await page.evaluate(() => window.sessionDriver.arm());
+  await press(page, '#start-game', 'play');
+  assert.match(await page.textContent('#tutorial'), /左右拖动/);
+  const tick = async (n) => {
+    for (let i = 0; i < n; i++) await frame(page, 0.1);
+  };
+  await tick(52);
+  assert.match(await page.textContent('#tutorial'), /上滑加速/);
+  await tick(50);
+  assert.match(await page.textContent('#tutorial'), /追风/);
+  await tick(42);
+  assert.equal((await read(page)).progress.seen, 7);
+  await press(page, '#pause-button', 'pause');
+  await press(page, '#pause-screen [data-go=home]', 'home');
+  await press(page, '#routes-button', 'routes');
+  await press(page, '[data-route=snowline]', 'play');
+  assert.match(await page.textContent('#tutorial'), /90 km\/h/);
+  await tick(43);
+  assert.equal((await read(page)).progress.seen, 15);
+  await tick(1);
+  assert.equal(await page.locator('#tutorial').isVisible(), false);
+  await page.close();
+  check(
+    'Skip, retry, durable hints, manual replay of steering/speed/combo and challenge gate hint',
+  );
+}
+
+async function sensors(b, url) {
+  const opts = { isMobile: true, hasTouch: true, viewport: { width: 844, height: 390 } };
+  const p = await b.newPage(opts);
+  checkBrowser(p, errors);
+  await installClock(p);
+  await p.goto(url + '?dev=1');
+  await screen(p, 'home');
+  await calibrate(p);
+  await p.evaluate(() => window.sessionDriver.arm());
+  await press(p, '#start-game', 'play');
+  const touch = await p.context().newCDPSession(p);
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ id: 1, x: 425, y: 157 }],
+  });
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ id: 1, x: 426, y: 254 }],
+  });
+  for (let i = 0; i < 8; i++) await frame(p, 0.05, [12, -31]);
+  const combined = await read(p);
+  assert.ok(combined.vx > 4 && combined.speed < 19, 'tilt can steer during vertical braking');
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  // Let Chromium retire the CDP drag gesture before Playwright starts a tap.
+  // Verify that the live throttle has actually returned to cruise on release.
+  for (let i = 0; i < 4; i++) await frame(p, 0.05, [0, -31]);
+  assert.ok((await read(p)).speed > combined.speed + 3);
+  await touch.detach();
+  await press(p, '#pause-button', 'pause');
+  await press(p, '#pause-retry', 'play');
+  for (let i = 0; i < 8; i++) await frame(p, 0.05, [15, -12]);
+  let s = await read(p);
+  assert.ok(s.x > 1.67 && s.speed > 33, JSON.stringify(s));
+  for (let i = 0; i < 11; i++) await frame(p, 0.05, [-17, -50]);
+  s = await read(p);
+  assert.ok(s.x < 1 && s.speed < 19);
+  await press(p, '#pause-button', 'pause');
+  await press(p, '#pause-screen [data-go=settings]', 'settings');
+  await click(p, '#calibrate');
+  await p.evaluate(() => window.sessionDriver.sensor(-8, -24));
+  await press(p, '#settings-screen .back', 'pause');
+  await press(p, '#resume-game', 'play');
+  for (let i = 0; i < 14; i++) await frame(p, 0.05, [-8, -24]);
+  assert.ok(Math.abs((await read(p)).vx) < 0.07);
+  await press(p, '#pause-button', 'pause');
+  await press(p, '#pause-retry', 'play');
+  for (let i = 0; i < 7; i++) await frame(p, 0.05, [1, -14]);
+  const last = await read(p);
+  assert.ok(last.x > 0.52 && last.vx > 2);
+  for (let i = 0; i < 23; i++) await frame(p, 0.05);
+  assert.ok(Math.abs((await read(p)).vx) < 0.2, 'old samples clear after signal loss');
+  const gestures = await p.context().newCDPSession(p);
+  const dispatch = (type, touchPoints) =>
+    gestures.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const r = await p.locator('#pause-button').boundingBox();
+  const button = { id: 2, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  await dispatch('touchStart', [button]);
+  await dispatch('touchMove', [{ ...button, y: 190 }]);
+  await dispatch('touchEnd', []);
+  assert.equal(await state(p), 'play', 'sliding off the pause button cancels the tap');
+  const steering = { id: 1, x: 90, y: 193 };
+  await dispatch('touchStart', [steering]);
+  await frame(p, 0.04);
+  await dispatch('touchStart', [steering, button]);
+  await dispatch('touchEnd', []);
+  await screen(p, 'pause');
+  await gestures.detach();
+  await press(p, '#resume-game', 'play');
+  for (let i = 0; i < 13; i++) await frame(p, 0.05);
+  assert.ok(Math.abs((await read(p)).vx) < 0.2, 'steering released while paused');
+  check('Touch release off pause cancels; another finger can pause during steering');
+  await p.close();
+  check(
+    'Opt-in, neutral calibration, steering, pitch, touch braking during tilt, stale device data',
+  );
+
+  const denied = await b.newPage(opts);
+  checkBrowser(denied, errors);
+  await installClock(denied, { permissions: 'denied' });
+  await denied.goto(url);
+  await screen(denied, 'home');
+  await click(denied, '#tilt-home');
+  assert.match(await denied.textContent('#notice'), /权限/);
+  assert.equal(await denied.locator('#tilt-home').getAttribute('aria-pressed'), 'false');
+  await press(denied, '#start-game', 'play');
+  const session = await denied.context().newCDPSession(denied);
+  const multi = (type, touchPoints) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const finger = { id: 1, x: 729, y: 224 };
+  await multi('touchStart', [finger, { id: 2, x: 421, y: 142 }]);
+  await multi('touchMove', [finger, { id: 2, x: 421, y: 260 }]);
+  await denied.waitForFunction(
+    () =>
+      Number(document.querySelector('#game').dataset.x) > 1 &&
+      Number(document.querySelector('#speed b').textContent) < 66,
+  );
+  await multi('touchEnd', []);
+  await denied.setViewportSize({ width: 390, height: 844 });
+  await denied.waitForFunction(() => document.querySelector('#game').dataset.rotated === 'true');
+  await press(denied, '#pause-button', 'pause');
+  await denied.close();
+  check('Denied permission, two-finger turn with independent braking, rotation during play');
+
+  const quiet = await b.newPage(opts);
+  checkBrowser(quiet, errors);
+  await installClock(quiet);
+  await quiet.goto(url);
+  await screen(quiet, 'home');
+  await click(quiet, '#tilt-home');
+  await quiet.waitForFunction(() =>
+    document.querySelector('#notice').textContent.includes('未收到体感数据'),
+  );
+  assert.equal(await quiet.locator('#tilt-home').getAttribute('aria-pressed'), 'false');
+  await quiet.close();
+  check('No samples after permission, automatic touch fallback');
+}
+
+async function journeys(b, url) {
+  const p = await b.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 844, height: 390 },
+  });
+  checkBrowser(p, errors);
+  await installClock(p);
+  await p.goto(url + '?dev=1');
+  await screen(p, 'home');
+  const gl = await p.evaluate(() => {
+    const context = document.querySelector('canvas').getContext('webgl2');
+    const ext = context.getExtension('WEBGL_debug_renderer_info');
+    return ext ? context.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'WebGL 2';
+  });
+  report.gpu = gl;
+  await calibrate(p);
+  await p.evaluate(() => window.sessionDriver.arm());
+  await press(p, '#watch', 'play');
+  for (let i = 0; i < 20 && (await distance(p)) < 28; i++) await frame(p, 0.08);
+  assert.equal((await read(p)).render.preparing, true);
+  await press(p, '#pause-button', 'pause');
+  await press(p, '#pause-retry', 'play');
+  const fresh = await read(p);
+  assert.equal(fresh.render.preparing, false);
+  assert.equal(fresh.render.landscapes, 1);
+  assert.equal(fresh.d, 0);
+  check('Discard a partially built landscape on immediate retry');
+  for (let i = 0; i < 58; i++) await frame(p, 0.08);
+  assert.equal(await p.locator('#game').getAttribute('data-cinema'), 'true');
+  assert.equal(await p.locator('#effect').evaluate((el) => el.classList.contains('show')), false);
+  const distanceBefore = await distance(p);
+  await p.touchscreen.tap(440, 224);
+  const stateAfter = await read(p);
+  assert.ok(!stateAfter.watch && stateAfter.practice);
+  assert.equal(await distance(p), distanceBefore);
+  assert.equal(await p.locator('#game').getAttribute('data-cinema'), 'false');
+  assert.match(await p.textContent('#mode'), /不记成绩/);
+  for (let i = 0; i < 2600 && (await frame(p, 0.1, [0, -31]))[0] === 'play'; i++);
+  assert.equal((await read(p)).progress.runs, 0);
+  assert.equal((await read(p)).status, 'complete');
+  await press(p, '#result-screen [data-go=home]', 'home');
+  check('Hands-off tour, continuous handoff, practice reward isolation, finish without steering');
+  await press(p, '#routes-button', 'routes');
+  await press(p, '[data-route=snowline]', 'play');
+  let failure;
+  for (let i = 0; i < 800; i++) {
+    const a = await frame(p, 0.05, [0, -31]);
+    if (a[0] === 'result') {
+      failure = await read(p);
+      break;
+    }
+  }
+  assert.equal(failure?.status, 'failed');
+  assert.ok(await p.textContent('#reason'));
+  assert.deepEqual(failure.progress.completed, []);
+  await press(p, '#retry', 'play');
+  assert.equal((await read(p)).seed, failure.seed);
+  check('Challenge failure, explanation, same-seed retry without unlock');
+  let attempt = 1;
+  for (const id of ['snowline', 'cloudpass', 'wavecrest', 'endless', 'dream']) {
+    if (id === 'dream') {
+      await press(p, '#pause-button', 'pause');
+      await press(p, '#pause-screen [data-go=home]', 'home');
+      await press(p, '#start-game', 'play');
+    }
+    const start = await read(p);
+    assert.equal(start.route, id);
+    const { run, next } = driver(id, start.seed);
+    const set = new Set();
+    let peakTextures = 0,
+      peakGeometry = 0,
+      peakCalls = 0,
+      final;
+    for (let i = 0; i < 7000; i++) {
+      const [screen, d] = await frame(p, 0.05, next(0.05));
+      if (i % 39 === 0 || screen === 'result') {
+        const s = await read(p);
+        set.add(s.stage);
+        assert.ok(s.render.landscapes <= 2);
+        if (s.d % LENGTH >= 100) {
+          assert.equal(s.render.preparing, false, 'Next landscape unfinished at ' + s.d);
+          const next = Math.floor(s.d / LENGTH) + 1;
+          assert.equal(s.render.landscapes, next * LENGTH < run.length ? 2 : 1);
+        }
+        peakTextures = Math.max(peakTextures, s.render.textures);
+        peakGeometry = Math.max(peakGeometry, s.render.geometries);
+        peakCalls = Math.max(peakCalls, s.render.calls);
+        final = s;
+      }
+      if (screen === 'result' || (id === 'endless' && d > LENGTH * (JOURNEY.length + 1))) break;
+    }
+    assert.equal(set.size, routeById(id).scenes.length);
+    const row = {
+      id,
+      peakTextures,
+      peakGeometry,
+      peakCalls,
+      status: final.status,
+      stages: Array.from(set),
+      d: Math.floor(final.d),
+      stars: final.stars,
+    };
+    report.routes.push(row);
+    console.log(JSON.stringify(row));
+    assert.ok(peakTextures <= 11);
+    assert.equal(
+      final.status,
+      id === 'endless' ? 'playing' : 'complete',
+      id + ' ' + (await p.textContent('#reason')),
+    );
+    assert.ok(final.hearts === run.route.hearts);
+    if (id !== 'endless') {
+      assert.equal(final.progress.runs, ++attempt);
+      assert.ok(final.progress.completed.includes(id));
+      if (id !== 'dream') await press(p, '#next', 'play');
+    }
+  }
+  await p.reload();
+  await screen(p, 'home');
+  const stored = await read(p);
+  assert.equal(stored.progress.runs, 5);
+  assert.deepEqual(stored.progress.completed.sort(), [
+    'cloudpass',
+    'dream',
+    'snowline',
+    'wavecrest',
+  ]);
+  await p.close();
+  check(
+    'Four completions, sequential unlocks and clean gates; endless orbit, bounded residency and reload',
+  );
+
+  // Capture winning and losing states from an ordinary build without debug UI.
+  for (const [width, height] of [
+    [844, 390],
+    [568, 320],
+  ]) {
+    const q = await b.newPage({ isMobile: true, hasTouch: true, viewport: { width, height } });
+    checkBrowser(q, errors);
+    await installClock(q);
+    await q.goto(url + '?dev=0');
+    await screen(q, 'home');
+    await calibrate(q);
+    await q.evaluate(() => window.sessionDriver.arm());
+    await press(q, '#routes-button', 'routes');
+    await press(q, '[data-route=snowline]', 'play');
+    for (let i = 0; i < 680 && (await frame(q, 0.05, [0, -31]))[0] === 'play'; i++);
+    await screen(q, 'result');
+    await snap(q, width === 844 ? 'failure' : '');
+    await press(q, '#retry', 'play');
+    const drive = driver('snowline');
+    for (let i = 0; i < 1310; i++) {
+      const [state, d] = await frame(q, 0.05, drive.next(0.05));
+      if (d >= 216 && d < 218 && width === 844) await snap(q, 'gate', 55);
+      if (state === 'result') break;
+    }
+    await screen(q, 'result');
+    assert.equal(await q.textContent('#ending'), '航线完成');
+    if (width === 844) await snap(q, 'challenge');
+    await press(q, '#result-screen [data-go=home]', 'home');
+    await press(q, '#start-game', 'play');
+    const dream = driver();
+    for (let i = 0; i < 2600 && (await frame(q, 0.05, dream.next(0.05)))[0] === 'play'; i++);
+    assert.equal(await q.textContent('#ending'), '飞越星海');
+    await snap(q, width === 844 ? 'complete' : '');
+    await q.close();
+  }
+  check('Locked-off developer controls and usable end states at 844×390 and 568×320');
+}
+async function persistence(b, url) {
+  const page = await b.newPage({
     viewport: { width: 667, height: 320 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  checkBrowser(page, errors);
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'indexedDB', {
+      get() {
+        throw Error('unavailable');
+      },
+    }),
+  );
+  await page.goto(url);
+  await screen(page, 'home');
+  assert.match(await page.textContent('#notice'), /本机存档不可用/);
+  await snap(page, 'small-storage-blocked');
+  await press(page, '#start-game', 'play');
+  await page.waitForFunction(() => Number(document.querySelector('#game').dataset.distance) > 10);
+  await page.close();
+  const old = await b.newPage({
+    viewport: { width: 844, height: 390 },
     isMobile: true,
     hasTouch: true,
   });
-  await blocked.addInitScript(() => {
-    Object.defineProperty(window, 'localStorage', {
-      get() {
-        throw new Error('blocked');
-      },
-    });
+  checkBrowser(old, errors);
+  await old.addInitScript(() => {
+    localStorage.setItem(
+      'skybound-odyssey:host:progress',
+      JSON.stringify({
+        version: '8',
+        value: { version: 1, completed: ['snowline'], runs: 11, records: { snowline: 9876 } },
+      }),
+    );
   });
-  const bp = await blocked.newPage();
-  await bp.goto(origin + '/?dev=1');
-  await expect(bp.locator('#game')).toHaveAttribute('data-ready', 'true');
-  await bp.evaluate(() => window.SmallGamesDev.setPanelHidden(true));
-  await bp.locator('#start-game').tap();
-  await expect(bp.locator('#result-screen')).toBeVisible({ timeout: 8000 });
-  await bp.locator('#retry-game').tap();
-  await expect(bp.locator('#game')).toHaveAttribute('data-screen', 'play');
-  await bp.screenshot({ path: path.join(out, 'small-storage-blocked-667x320.png') });
-  await blocked.close();
-  report.checks.push('667×320 touch flow works with blocked storage');
-  const unreadable = await browser.newContext({
-    viewport: { width: 844, height: 390 },
-    hasTouch: true,
-  });
-  await unreadable.addInitScript(() => {
-    window.__saveWrites = 0;
-    Storage.prototype.getItem = function (key) {
-      if (key.startsWith('skybound-odyssey:')) throw new Error('read temporarily unavailable');
-      return null;
-    };
-    Storage.prototype.setItem = function () {
-      window.__saveWrites++;
-    };
-  });
-  const up = await unreadable.newPage();
-  await up.goto(origin + '/?dev=0');
-  await expect(up.locator('#game')).toHaveAttribute('data-ready', 'true');
-  await up.locator('#settings-button').click();
-  await up.locator('#sound-toggle').click();
-  assert.equal(await up.evaluate(() => window.__saveWrites), 0);
-  await unreadable.close();
-  report.checks.push('Unreadable existing storage is never overwritten by settings');
-
-  assert.deepEqual(report.errors, []);
-  report.passed = true;
-} finally {
-  await writeFile(
-    path.join(out, visualOnly ? 'visual-report.json' : 'report.json'),
-    JSON.stringify(report, null, 2) + '\n',
-  );
-  await browser.close();
-  server.kill();
+  await old.goto(url);
+  await screen(old, 'home');
+  await press(old, '#routes-button', 'routes');
+  assert.equal(await old.locator('[data-route=cloudpass]').getAttribute('data-locked'), 'false');
+  assert.match(await old.textContent('[data-route=snowline]'), /9876/);
+  await press(old, '#routes-screen .back', 'home');
+  await press(old, '#settings-button', 'settings');
+  await click(old, '[data-choice=music]');
+  await old.waitForTimeout(100);
+  await old.reload();
+  await screen(old, 'home');
+  await press(old, '#settings-button', 'settings');
+  assert.equal(await old.locator('[data-choice=music]').getAttribute('aria-checked'), 'false');
+  await old.close();
+  check('Blocked save fallback and v1 storage migration into IndexedDB');
 }
-console.log('PASS', JSON.stringify(report.checks));
+async function developer(b, url) {
+  const p = await b.newPage({ viewport: { width: 1096, height: 616 } });
+  checkBrowser(p, errors);
+  await p.goto(url + '?dev=1');
+  await screen(p, 'home');
+  await p.getByRole('button', { name: '开发者调试', exact: true }).click();
+  assert.equal(await p.locator('[data-actions] button').count(), 10);
+  await p.getByRole('button', { name: /试玩 · 星海彼岸/ }).click();
+  await screen(p, 'play');
+  const s = await read(p);
+  assert.equal(s.stage, 'orbit');
+  assert.ok(s.practice);
+  await p.waitForFunction(() => document.activeElement?.id === 'surface', null, { timeout: 2600 });
+  await p.keyboard.down('ArrowRight');
+  await p.waitForFunction(() => Number(document.querySelector('#game').dataset.x) > 0.35);
+  await p.keyboard.up('ArrowRight');
+  await p.keyboard.press('Escape');
+  await screen(p, 'pause');
+  await p.locator('#pause-retry').click();
+  await screen(p, 'play');
+  assert.equal((await read(p)).stage, 'orbit');
+  await p.close();
+  check('Developer scene picker and practice retry; keyboard input, Escape');
+}
+
+await runBrowser(async (b, url) => {
+  report.browser = b.version();
+  for (const suite of [layouts, guide, sensors, persistence, developer, journeys]) {
+    if (!process.env.SUITE || process.env.SUITE === suite.name) await suite(b, url);
+  }
+});
+assert.deepEqual(errors, []);
+assert.equal(report.runtime, await buildId(), 'Runtime changed during browser tests');
+if (!process.env.SUITE)
+  await writeFile(dir + '/report.json', JSON.stringify(report, null, 2) + '\n');
+console.log('Browser scenarios passed');

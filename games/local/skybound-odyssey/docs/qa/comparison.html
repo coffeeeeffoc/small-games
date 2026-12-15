@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>无界滑行 · 设计参考与游玩画面</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #0b1d2e;
+        color: #f7eace;
+        margin: 0 auto;
+        padding: 24px;
+        max-width: 1752px;
+        font: 16px/1.7 system-ui;
+      }
+      h1,
+      h2 {
+        font:
+          600 1.6em/1.5 KaiTi,
+          serif;
+        margin: 0.5em 0;
+      }
+      h1 {
+        font-size: 2em;
+      }
+      a {
+        color: #ffd488;
+      }
+      p,
+      figcaption {
+        color: #c1cfda;
+      }
+      section {
+        padding: 12px 0 24px;
+        border-top: 1px solid #2b4556;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+      figure {
+        margin: 0;
+      }
+      img,
+      .crop {
+        display: block;
+        width: 100%;
+        aspect-ratio: 844/390;
+        position: relative;
+        overflow: hidden;
+      }
+      .crop img {
+        position: absolute;
+        max-width: none;
+        aspect-ratio: auto;
+      }
+      figcaption {
+        padding-top: 5px;
+      }
+      @media (max-width: 880px) {
+        .pair {
+          grid-template-columns: 1fr;
+        }
+        body {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>无界滑行 · 设计参考与游玩画面</h1>
+    <p>
+      每组采用相同的 844 × 390 画幅。先看本轮<a href="../design/atlas.html">设计稿</a>，再看
+      Chromium 实际运行截图。窄屏按上下排列。点图可打开原图。
+    </p>
+    <main></main>
+    <script>
+      const screens = [
+        [
+          '首页',
+          'home',
+          '保留左侧题字和主操作，右侧留给滑板与围巾。体感是独立开关，首次使用需授权。',
+        ],
+        [
+          '航线',
+          'routes',
+          '四张金边景观票展示实际航线。依次挑战前两条后开放第三条，无尽航线可以直接选。',
+        ],
+        [
+          '滑行',
+          'play',
+          '实景有独立景深和跟随镜头。左上是星光与里程，速度在右下，航程与当前景名在顶部。',
+        ],
+        ['暂停', 'pause', '停住当前画面，纸鹤下方是继续按钮。底部还有设置、指南、原路重试和返回。'],
+        ['设置', 'settings', '六个开关和体感校准替代示意项。前后调速可单独关闭。'],
+        [
+          '抵达',
+          'complete',
+          '显示当前局的实际成绩。主线可重试、换路线、回首页，挑战通关时有下一程。',
+        ],
+        ['飞行指南', 'help', '操作演示分为三页，保留三列图示。第二页讲追风，第三页讲挑战和观赏。'],
+        ['机会耗尽', 'failure', '保留暗红背景和金羽，给出这次失败的具体原因，并提供同路线重试。'],
+      ];
+      for (const [i, [title, key, description]] of screens.entries()) {
+        const extra = i > 5;
+        const [file, w, h, x, y, frameW, frameH] = extra
+          ? ['states', 1288, 1222, 0, i === 6 ? 0 : 584, 1288, i === 6 ? 584 : 638]
+          : ['atlas', 1484, 1060, (i % 2) * 742, Math.floor(i / 2) * 353, 742, 353];
+        const section = document.createElement('section');
+        section.id = key;
+        const source = '../design/' + file + '.png',
+          actual = key + '-844x390.png';
+        section.innerHTML =
+          '<h2>' +
+          title +
+          '</h2><div class="pair"><figure><a class="crop" href="' +
+          source +
+          '"><img alt="' +
+          title +
+          '参考" src="' +
+          source +
+          '"/></a><figcaption>设计参考</figcaption></figure><figure><a href="' +
+          actual +
+          '"><img src="' +
+          actual +
+          '" alt="' +
+          title +
+          '实测"/></a><figcaption>运行截图</figcaption></figure></div><p>' +
+          description +
+          '</p>';
+        const image = section.querySelector('.crop img');
+        Object.assign(image.style, {
+          width: (w / frameW) * 100 + '%',
+          height: (h / frameH) * 100 + '%',
+          left: (-x / frameW) * 100 + '%',
+          top: (-y / frameH) * 100 + '%',
+        });
+        document.querySelector('main').append(section);
+      }
+    </script>
+  </body>
+</html>

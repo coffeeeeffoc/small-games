@@ -1,20 +1,56 @@
-# 无界滑行 · Skybound Odyssey
+# 无界滑行
 
-横屏 H5 速度冒险原型。雪山→古树→瀑布→云海→浪尖，滑板、滑翔机、冲浪板自动接力；躲避橙色障碍、减速对准金色门，收集偏离稳妥路线的星屑。撞击、离轨和错误过门会失败。同路线重试保留种子，换路线生成新组合；三航线依次解锁，无尽远征首局开放。
+横握手机，跟着星光下山。滑板会在树梢张开双翼，借着气流穿过瀑布，收翼落到鹰背上。沿着草地上的溪流往前，就能看见日落时分驶来的列车。最后一跳从熔岩峡谷开始，终点在地球上空。
 
-- 触屏：左下按住左右或拖动转向，右下按住减速。支持多点触控。
-- 倾斜：设置内主动开启并校准；权限拒绝或无传感器数据时仍可触屏。
-- 键盘：← → / A D 转向，空格减速，Esc 暂停。
-- 静态独立地址 `/games/skybound-odyssey/index.html`；Shell `#/games/skybound-odyssey`。
-- `?dev=1` 使用公共开发模式；试玩不写入通关进度。
+![穿过瀑布](publishing/gameplay/screenshots/03-falls-1920x1080.jpg)
 
-```sh
-pnpm --filter @coffeeeeffoc/skybound-odyssey dev
-pnpm --filter @coffeeeeffoc/skybound-odyssey test
-pnpm --filter @coffeeeeffoc/skybound-odyssey build
-PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm --filter @coffeeeeffoc/skybound-odyssey test:browser
+[完整游玩录像](publishing/gameplay/videos/tilt-journey-1920x1080.mp4) · [短片](publishing/promo/videos/skybound-1920x1080.mp4) · [十个场景](publishing/STATUS.md) · [页面对照](docs/qa/comparison.html)
+
+## 首次滑行
+
+点「开始滑行」进入 3,360 米的无界之旅。首次穿越可以放心试错，失手时会减速、断连或被拉回航线。按「观赏」能自动飞完全程，途中轻触画面或按方向键可随时接手，这一程不记成绩。
+
+| 设备 | 转向 | 加速与减速 |
+| --- | --- | --- |
+| 有体感的手机 | 自然横握，点首页「开启体感」，授权后保持片刻，向左右倾斜 | 前压加速、后仰收速。在设置里可关掉前后调速，保留倾斜转向 |
+| 触屏或鼠标 | 左右拖动，或按住画面两侧 | 向上拖加速、向下拖减速。触屏可双指配合，也可边倾斜边下滑 |
+| 键盘 | 左右方向键或 A、D | 上下方向键或 W、S，空格减速，Esc 暂停或返回 |
+
+松开后自动巡航。体感偏了，可以在暂停里的设置中点「以当前握姿校准」。浏览器需要提供 WebGL 2。体感需要支持方向传感器的安全上下文和用户授权。普通局域网 HTTP 地址、权限被拒或传感器没有响应时，仍能直接拖动。竖持时游戏会把界面转成横向，并同步换算触点。
+
+## 把下一趟滑得更漂亮
+
+连收 6 颗星会触发追风，擦过赤晶得 75 分，穿环得 120 分。升空后有横风，冲浪时回正比雪地稍慢。靠近边缘看到红色提示，往中间转。
+
+| 入口 | 路程 | 规则 |
+| --- | ---: | --- |
+| 开始滑行 | 3,360 米 | 一次穿过十境，失误不会提前结束 |
+| 航线 · 雪岭天路 | 1,008 米 | 雪岭、古树、悬瀑，3 次机会 |
+| 航线 · 翠瀑云谷 | 1,344 米 | 悬瀑到列车，2 次机会，完成雪岭天路后解锁 |
+| 航线 · 金潮海城 | 1,680 米 | 列车到星海，2 次机会，完成翠瀑云谷后解锁 |
+| 航线 · 无尽星海 | 不限 | 3 次机会，直接开放。每圈镜像弯道、逐渐提高巡航速度 |
+
+挑战和无尽模式会出现限速金门。看见提示后把速度收至 90 km/h 以内，对准金门穿过。撞击、越界、漏门或超速会扣一次机会。「再飞一次」复用这条星光路线，「新路线」重新安排星光和赤晶。暂停、重试和重看指南都免费。
+
+## 本地运行
+
+在仓库根目录安装工作区依赖。以下命令从本游戏目录运行。
+
+```powershell
+pnpm dev
+pnpm build
+pnpm preview --port 4478
 ```
 
-默认端口4477。无第三方运行依赖。核心模拟与内容配置独立，Game Host 本地存档不可用时保留会话内进度。渲染采用Canvas透视，不是自由3D或Cocos原生平台制品。本次范围来自用户的“初步原型”要求；正式移动端扩展按产品方案分批实施。
+开发地址为 [127.0.0.1:4477](http://127.0.0.1:4477/)。构建输出为 `dist/`，可按目录原样放在静态站点。大厅通过同源 iframe 和 `#/games/skybound-odyssey` 加载。只有游戏首页显示外层「返回目录」。[开发者模式](../../../docs/game-dev-mode.md)使用项目通用入口，开发时加 `?dev=1` 可从十个场景分别试玩，不写成绩。
 
-[产品与分批实施方案](docs/design/product.md) · [设计效果图](docs/design/concept.png) · [验证记录](docs/qa/verification.md) · [上架资料状态](publishing/STATUS.md)
+- `pnpm build:portable` 生成 `outputs/无界滑行.html`，可在支持 WebGL 2 的桌面浏览器直接打开，所有美术和脚本均内嵌。浏览器对本地文件的存档和传感器权限可能不同。
+- `pnpm preview:android` 把已有 `dist/` 放进本地离线 WebView 测试容器，输出 `outputs/skybound-android-preview.apk`。需要 JDK 17、Android SDK Platform 34 和 Build Tools 34.0.0。每次使用独立的临时测试签名，不作渠道发布。不同签名的安装包无法相互覆盖。
+- 进度保存在当前来源的 IndexedDB。初次读取会兼容原版格式，旧存档保留。多窗口冲突、禁用存储或格式不明时显示提示，避免覆盖旧记录。文件版、测试容器和不同站点各自保存。
+
+## 代码及证据
+
+- [方案](docs/design/product.md)、[交互总图](docs/design/atlas.html)、[美术来源与提示词](docs/design/prompts.md)、[功能核对](docs/qa/checklist.md)、[实测记录](docs/qa/verification.md)。
+- `src/content.mjs` 定义航线与连续曲线，`src/flight.mjs` 用 120 Hz 固定步进处理输入、连击与碰撞。`src/world/` 负责地形、载具、动物、风场和跟拍。界面、声音、控制、存档与生命周期分别位于 `menu`、`audio`、`controls`、`archive` 和 `main`。
+- `pnpm test` 检查规则、存档和镜头。`pnpm test:browser`、`pnpm test:portable`、`pnpm test:shell` 各自检查已构建的独立页、离线文件和大厅。`pnpm test:realtime` 用浏览器原生时钟跑完观赏模式。浏览器测试需要本机 Playwright Chromium，大厅测试还需工作区的 Shell 依赖。安卓模拟器的限定条件和触控实测见[验证记录](docs/qa/verification.md#安卓离线试玩)。
+- [素材验证](publishing/STATUS.md)区分连续操作录像和另行剪辑的宣传片。运行时图像来自本轮生成的绘画和本地三维绘制。Web Audio 负责音乐与反馈音，Three.js 许可随构建携带。

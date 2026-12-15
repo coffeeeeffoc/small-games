@@ -1,0 +1,183 @@
+{
+  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "package": "com.coffeeeeffoc.skybound.preview",
+  "file": "skybound-android-preview.apk",
+  "debug": true,
+  "signature": "local test only, v2 verified",
+  "internet": false,
+  "orientation": "sensorLandscape",
+  "bytes": 8780396,
+  "sha256": "fe0e5ef85c237b786d1ab43f3f9b0fcf1f65728733ba70d8812b401bf70f6adc",
+  "airplaneMode": true,
+  "device": "Pixel 3a profile, isolated local Android Emulator x86_64",
+  "api": "34",
+  "errors": [],
+  "steps": [
+    "Home, guide, native back",
+    "Emulated XYZ accelerometer to WebView orientation, steer both ways, speed up, brake",
+    "Tap, steering, pause, native back resumes",
+    "Android Home, resume paused, return to title",
+    "Settings persist through WebView reload",
+    "Watch all ten stages from snow to orbit"
+  ],
+  "webview": {
+    "url": "https://appassets.androidplatform.net/index.html?dev=0",
+    "secure": true,
+    "webgl2": true,
+    "gpu": "Android Emulator OpenGL ES Translator (NVIDIA GeForce RTX 3070 Ti/PCIe/SSE2)",
+    "ua": "Mozilla/5.0 (Linux; Android 14; sdk_gphone64_x86_64 Build/UE1A.230829.036.A2; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/113.0.5672.136 Mobile Safari/537.36",
+    "viewport": [
+      808,
+      393
+    ],
+    "pixelRatio": 2.75,
+    "angle": 90,
+    "api": "function",
+    "screen": "home",
+    "dialMask": true
+  },
+  "calibrated": {
+    "state": "home",
+    "d": null,
+    "x": null,
+    "tilt": "true",
+    "speed": 0,
+    "orientation": [
+      0,
+      -30.700000000000003
+    ],
+    "stage": "",
+    "warning": "已校准 · 左右倾斜转向"
+  },
+  "sensorTrace": [
+    {
+      "state": "play",
+      "d": 11,
+      "x": 0,
+      "tilt": "true",
+      "speed": 100,
+      "orientation": [
+        0,
+        -30.6
+      ],
+      "stage": "雪岭晨曦",
+      "warning": ""
+    },
+    {
+      "state": "play",
+      "d": 42,
+      "x": 1.21,
+      "tilt": "true",
+      "speed": 123,
+      "orientation": [
+        8.9,
+        -18.2
+      ],
+      "stage": "雪岭晨曦",
+      "warning": ""
+    },
+    {
+      "state": "play",
+      "d": 87,
+      "x": -0.37,
+      "tilt": "true",
+      "speed": 67,
+      "orientation": [
+        -12.8,
+        -47.1
+      ],
+      "stage": "雪岭晨曦",
+      "warning": ""
+    }
+  ],
+  "measuredSteering": true,
+  "measuredSpeed": true,
+  "touchTrace": [
+    {
+      "state": "play",
+      "d": 95,
+      "x": -3.08,
+      "tilt": "true",
+      "speed": 69,
+      "orientation": [
+        -7.7,
+        -40.400000000000006
+      ],
+      "stage": "雪岭晨曦",
+      "warning": ""
+    },
+    {
+      "state": "play",
+      "d": 111,
+      "x": 0.21,
+      "tilt": "true",
+      "speed": 93,
+      "orientation": [
+        -2.5,
+        -33.800000000000004
+      ],
+      "stage": "雪岭晨曦",
+      "warning": ""
+    }
+  ],
+  "journey": {
+    "stages": [
+      [
+        "雪岭晨曦",
+        8
+      ],
+      [
+        "万年之枝",
+        349
+      ],
+      [
+        "悬瀑千重",
+        695
+      ],
+      [
+        "风暴之眼",
+        1027
+      ],
+      [
+        "原野来信",
+        1354
+      ],
+      [
+        "日落列车",
+        1691
+      ],
+      [
+        "霓虹天际",
+        2034
+      ],
+      [
+        "潮汐之巅",
+        2368
+      ],
+      [
+        "熔心裂谷",
+        2688
+      ],
+      [
+        "星海彼岸",
+        3024
+      ]
+    ],
+    "finish": {
+      "state": "result",
+      "d": 3360,
+      "x": -0.09,
+      "tilt": "true",
+      "speed": 103,
+      "stage": "星海彼岸",
+      "warning": ""
+    },
+    "elapsed": 91.34,
+    "cadence": {
+      "samples": 5353,
+      "meanRAF": 58.88,
+      "p95ms": 17,
+      "over100ms": 1
+    }
+  }
+}

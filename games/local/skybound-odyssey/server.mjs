@@ -1,63 +1,63 @@
-import http from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
-import path from 'node:path';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { build } from 'esbuild';
 
-const root = fileURLToPath(
-  new URL(process.argv.includes('--dist') ? './dist/' : './', import.meta.url),
-);
-const option = (flag, fallback) => {
-  const index = process.argv.indexOf(flag);
-  return index < 0 ? fallback : process.argv[index + 1];
-};
+const preview = process.argv.includes('--dist');
+const root = fileURLToPath(new URL(preview ? './dist/' : './', import.meta.url));
+function option(name, fallback) {
+  const i = process.argv.indexOf(name);
+  return i < 0 ? fallback : process.argv[i + 1];
+}
 const port = Number(option('--port', process.env.PORT || 4477));
-const host = option('--host', process.env.HOST || '0.0.0.0');
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid port');
-const mime = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.wav': 'audio/wav',
-  '.mp3': 'audio/mpeg',
-  '.ogg': 'audio/ogg',
-  '.woff2': 'font/woff2',
-  '.webp': 'image/webp',
+const host = option('--host', process.env.HOST || '127.0.0.1');
+const types = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  woff2: 'font/woff2',
+  txt: 'text/plain; charset=utf-8',
 };
-
-const server = http.createServer(async (request, response) => {
-  if (!['GET', 'HEAD'].includes(request.method)) {
-    response.writeHead(405, { Allow: 'GET, HEAD' }).end('Method not allowed');
-    return;
-  }
+const server = createServer(async (request, response) => {
   try {
+    if (!['GET', 'HEAD'].includes(request.method)) return response.writeHead(405).end();
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-    let target = path.resolve(root, '.' + pathname);
-    const relative = path.relative(root, target);
-    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
-      response.writeHead(403).end('Forbidden');
-      return;
-    }
-    if ((await stat(target)).isDirectory()) target = path.join(target, 'index.html');
-    const bytes = await readFile(target);
+    const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+    if (
+      !['index.html', 'style.css', 'flight.js', 'dev-mode.js', 'THREE-LICENSE.txt'].includes(
+        name,
+      ) &&
+      !/^art\/[a-z0-9_\/-]+\.(png|svg|webp|jpg|woff2)$/i.test(name)
+    )
+      return response.writeHead(404).end();
+    const data =
+      !preview && name === 'flight.js'
+        ? (
+            await build({
+              entryPoints: [path.join(root, 'src/main.mjs')],
+              bundle: true,
+              format: 'esm',
+              target: 'es2020',
+              write: false,
+            })
+          ).outputFiles[0].contents
+        : await readFile(path.join(root, name));
     response.writeHead(200, {
-      'Content-Type': mime[path.extname(target)] || 'application/octet-stream',
-      'Cache-Control': 'no-store',
+      'Content-Type': types[path.extname(name).slice(1)],
+      'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
     });
-    response.end(request.method === 'HEAD' ? undefined : bytes);
+    response.end(request.method === 'GET' ? data : undefined);
   } catch (error) {
-    response.writeHead(error instanceof URIError ? 400 : 404).end('Not found');
+    if (error.errors) console.error(error.errors);
+    response.writeHead(error.errors ? 500 : 404).end();
   }
 });
-
-server.on('error', (error) => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
-server.listen(port, host, () => console.log(`无界滑行 http://${host}:${port}/`));
+server.listen(port, host, () =>
+  console.log('无界滑行 http://' + host + ':' + server.address().port + '/'),
+);

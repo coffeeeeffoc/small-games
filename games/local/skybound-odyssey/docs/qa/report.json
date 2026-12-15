@@ -1,55 +1,145 @@
 {
-  "environment": "Desktop Chromium, mobile viewport + native CDP multi-touch. Not a physical phone.",
-  "browser": "151.0.7922.173",
-  "checks": [
-    "Real multi-touch steer + brake and touchCancel release",
-    "Pause freezes simulation; blur pauses without auto-resume",
-    "Uncontrolled run fails; retry preserves seed",
-    "Portrait CSS rotation maps real touch correctly; resize preserves and pauses run",
-    "Natural touch completes first two routes; progression and refresh restore work",
-    "Natural multi-touch completes all five scenes and all three vehicles; real canvas recording captured",
-    "New journey changes seed; endless entry starts",
-    "Explicit dev=0 disables game diagnostics",
-    "667×320 touch flow works with blocked storage",
-    "Unreadable existing storage is never overwritten by settings"
+  "platform": "Chromium desktop, emulated touch and synthetic deviceorientation",
+  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "sizes": [
+    [
+      844,
+      390
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      568,
+      320
+    ],
+    [
+      667,
+      320
+    ],
+    [
+      844,
+      360
+    ],
+    [
+      896,
+      414
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      1366,
+      768
+    ]
   ],
-  "errors": [],
-  "screenshots": [
-    "home-844x390.png",
-    "routes-844x390.png",
-    "help-844x390.png",
-    "settings-844x390.png",
-    "play-844x390.png",
-    "pause-844x390.png",
-    "failure-844x390.png",
-    "home-390x844.png",
-    "complete-844x390.png"
-  ],
-  "runs": [
+  "routes": [
     {
-      "seed": 3806100481,
-      "route": "snowline",
-      "distance": 720,
-      "elapsed": 34.94999999999866,
+      "id": "snowline",
+      "peakTextures": 9,
+      "peakGeometry": 74,
+      "peakCalls": 100,
       "status": "complete",
-      "vehicle": "glider"
+      "stages": [
+        "snow",
+        "bough",
+        "falls"
+      ],
+      "d": 1008,
+      "stars": 53
     },
     {
-      "seed": 477280067,
-      "route": "cloudpass",
-      "distance": 960,
-      "elapsed": 43.89999999999815,
+      "id": "cloudpass",
+      "peakTextures": 9,
+      "peakGeometry": 80,
+      "peakCalls": 162,
       "status": "complete",
-      "vehicle": "glider"
+      "stages": [
+        "falls",
+        "cloud",
+        "meadow",
+        "rail"
+      ],
+      "d": 1344,
+      "stars": 72
     },
     {
-      "seed": 1272480710,
-      "route": "wavecrest",
-      "distance": 1200,
-      "elapsed": 52.73333333333098,
+      "id": "wavecrest",
+      "peakTextures": 9,
+      "peakGeometry": 77,
+      "peakCalls": 105,
       "status": "complete",
-      "vehicle": "surf"
+      "stages": [
+        "rail",
+        "city",
+        "tide",
+        "rift",
+        "orbit"
+      ],
+      "d": 1680,
+      "stars": 90
+    },
+    {
+      "id": "endless",
+      "peakTextures": 9,
+      "peakGeometry": 79,
+      "peakCalls": 164,
+      "status": "playing",
+      "stages": [
+        "snow",
+        "bough",
+        "falls",
+        "cloud",
+        "meadow",
+        "rail",
+        "city",
+        "tide",
+        "rift",
+        "orbit"
+      ],
+      "d": 3653,
+      "stars": 203
+    },
+    {
+      "id": "dream",
+      "peakTextures": 9,
+      "peakGeometry": 79,
+      "peakCalls": 160,
+      "status": "complete",
+      "stages": [
+        "snow",
+        "bough",
+        "falls",
+        "cloud",
+        "meadow",
+        "rail",
+        "city",
+        "tide",
+        "rift",
+        "orbit"
+      ],
+      "d": 3360,
+      "stars": 230
     }
   ],
-  "passed": true
+  "checks": [
+    "Touch targets, rotated coordinates, background pause, nested navigation, settings persistence",
+    "Skip, retry, durable hints, manual replay of steering/speed/combo and challenge gate hint",
+    "Touch release off pause cancels; another finger can pause during steering",
+    "Opt-in, neutral calibration, steering, pitch, touch braking during tilt, stale device data",
+    "Denied permission, two-finger turn with independent braking, rotation during play",
+    "No samples after permission, automatic touch fallback",
+    "Blocked save fallback and v1 storage migration into IndexedDB",
+    "Developer scene picker and practice retry; keyboard input, Escape",
+    "Discard a partially built landscape on immediate retry",
+    "Hands-off tour, continuous handoff, practice reward isolation, finish without steering",
+    "Challenge failure, explanation, same-seed retry without unlock",
+    "Four completions, sequential unlocks and clean gates; endless orbit, bounded residency and reload",
+    "Locked-off developer controls and usable end states at 844×390 and 568×320"
+  ],
+  "errors": [],
+  "browser": "140.0.7339.186",
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 Ti (0x00002482) Direct3D11 vs_5_0 ps_5_0, D3D11)"
 }

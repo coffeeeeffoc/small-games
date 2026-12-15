@@ -1,16 +1,33 @@
 {
   "name": "@coffeeeeffoc/skybound-odyssey",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "无界滑行：跨越雪山、古树、瀑布与浪尖，在可复现的随机航线中失败、重试、继续远征",
+  "description": "无界滑行 · 循着星光，从雪山飞到地球上空的体感滑行之旅",
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
     "build": "node build.mjs",
     "preview": "node server.mjs --dist",
+    "build:portable": "node build.mjs && node scripts/portable.mjs",
+    "preview:android": "node scripts/android-preview.mjs",
+    "test:portable": "node tests/portable.mjs",
+    "capture": "node scripts/capture.mjs",
+    "encode": "node scripts/export-media.mjs",
+    "verify:media": "node scripts/verify-media.mjs",
+    "test:playback": "node scripts/playback.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:android": "node tests/android.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:realtime": "node tests/realtime.mjs",
+    "test:shell": "node tests/shell.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.1",
+    "esbuild": "0.28.2"
   },
   "coffeeeeffoc": {
     "role": "game"

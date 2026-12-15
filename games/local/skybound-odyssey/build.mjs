@@ -1,8 +1,31 @@
 import { cp, mkdir, rm } from 'node:fs/promises';
-const output = new URL('./dist/', import.meta.url);
-await rm(output, { recursive: true, force: true });
-await mkdir(output, { recursive: true });
-for (const file of ['index.html', 'style.css', 'dev-mode.js', 'src']) {
-  await cp(new URL(file, import.meta.url), new URL(file, output), { recursive: true });
+import { build } from 'esbuild';
+
+const dist = new URL('./dist/', import.meta.url);
+await rm(dist, { recursive: true, force: true });
+await mkdir(dist, { recursive: true });
+for (const entry of [
+  'index.html',
+  'style.css',
+  'dev-mode.js',
+  'art',
+  'node_modules/three/LICENSE',
+]) {
+  await cp(
+    new URL(entry, import.meta.url),
+    new URL(entry.endsWith('LICENSE') ? 'THREE-LICENSE.txt' : entry, dist),
+    { recursive: true },
+  );
 }
-console.log('Built 无界滑行 → dist/');
+await build({
+  entryPoints: ['src/main.mjs'],
+  bundle: true,
+  minify: true,
+  legalComments: 'eof',
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2020',
+  outfile: 'dist/flight.js',
+  logLevel: 'info',
+});
+console.log('无界滑行 · 静态资源已写入 dist/');

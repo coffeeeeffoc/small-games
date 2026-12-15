@@ -1,0 +1,145 @@
+{
+  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "clock": "Desktop Chromium requestAnimationFrame, unmodified, tour mode",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "errors": [],
+  "browser": "140.0.7339.186",
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 Ti (0x00002482) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "trip": {
+    "result": "result",
+    "distance": 3360,
+    "elapsedSeconds": 91.16,
+    "total": {
+      "frames": 5457,
+      "meanFPS": 59.91,
+      "p95ms": 16.8,
+      "longestMs": 50.1,
+      "over50ms": 1
+    },
+    "stages": [
+      {
+        "name": "雪岭晨曦",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 559,
+        "meanFPS": 60,
+        "p95ms": 16.8,
+        "longestMs": 16.9,
+        "over50ms": 0
+      },
+      {
+        "name": "万年之枝",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 531,
+        "meanFPS": 60,
+        "p95ms": 16.8,
+        "longestMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "name": "悬瀑千重",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 538,
+        "meanFPS": 59.89,
+        "p95ms": 16.8,
+        "longestMs": 33.3,
+        "over50ms": 0
+      },
+      {
+        "name": "风暴之眼",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 545,
+        "meanFPS": 59.78,
+        "p95ms": 16.8,
+        "longestMs": 33.5,
+        "over50ms": 0
+      },
+      {
+        "name": "原野来信",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 563,
+        "meanFPS": 59.79,
+        "p95ms": 16.8,
+        "longestMs": 49.9,
+        "over50ms": 0
+      },
+      {
+        "name": "日落列车",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 563,
+        "meanFPS": 59.79,
+        "p95ms": 16.8,
+        "longestMs": 50.1,
+        "over50ms": 1
+      },
+      {
+        "name": "霓虹天际",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 541,
+        "meanFPS": 59.89,
+        "p95ms": 16.8,
+        "longestMs": 33.3,
+        "over50ms": 0
+      },
+      {
+        "name": "潮汐之巅",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 527,
+        "meanFPS": 60,
+        "p95ms": 16.8,
+        "longestMs": 16.9,
+        "over50ms": 0
+      },
+      {
+        "name": "熔心裂谷",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 538,
+        "meanFPS": 60,
+        "p95ms": 16.8,
+        "longestMs": 16.8,
+        "over50ms": 0
+      },
+      {
+        "name": "星海彼岸",
+        "pixels": [
+          1920,
+          1080
+        ],
+        "frames": 552,
+        "meanFPS": 60,
+        "p95ms": 16.8,
+        "longestMs": 17.3,
+        "over50ms": 0
+      }
+    ]
+  }
+}
