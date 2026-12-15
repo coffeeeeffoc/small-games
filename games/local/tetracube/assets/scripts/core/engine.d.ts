@@ -30,6 +30,7 @@ export type MotionEvent = {
   plane: string;
   direction: number;
 };
+export function rotateCells(cells: Vec[], plane: string, direction?: number): Vec[];
 export class Game {
   constructor(options?: { seed?: number; config?: unknown });
   dims: Vec;
@@ -52,6 +53,7 @@ export class Game {
   readonly fallInterval: number;
   cells(piece?: Piece | null): Vec[];
   ghost(): Vec[];
+  fits(piece: Piece): boolean;
   move(axis: number, delta: number): boolean;
   rotate(plane: string, direction?: number): boolean;
   tick(): boolean;

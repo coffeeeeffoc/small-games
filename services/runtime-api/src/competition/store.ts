@@ -481,12 +481,18 @@ export function createCompetitionStore(
     }
     // ponytail: serialize settlements per board; use narrower rating locks if measured contention grows.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${boardOf(rule)}))`);
+    const settledAt = now();
     let rated = true;
     if (rule.duel) {
       const ids = room.players.map((p) => p.id).sort();
       if (room.players.every((p) => p.result?.eligible)) {
+        // Tetracube uses the same Shanghai day for both opponents' rewards
+        // and their daily tasks. Other ladders keep their existing UTC reset.
+        const day = Math.floor(
+          (settledAt + (room.game === 'tetracube' ? 8 * 3600000 : 0)) / 86400000,
+        );
         const recorded = await tx.execute(
-          sql`insert into runtime.competition_duels values(${boardOf(rule)},${Math.floor(now() / 86400000)},${ids[0]},${ids[1]},${room.code}) on conflict do nothing returning match_id`,
+          sql`insert into runtime.competition_duels values(${boardOf(rule)},${day},${ids[0]},${ids[1]},${room.code}) on conflict do nothing returning match_id`,
         );
         rated = recorded.length > 0;
       } else rated = false;
@@ -495,7 +501,7 @@ export function createCompetitionStore(
       const result = player.result!;
       if (result.finished && result.eligible && rated) {
         if (isClubDuel(room.game))
-          await creditClubGame(tx, player.id, 'duel:' + room.code, room.game);
+          await creditClubGame(tx, player.id, 'duel:' + room.code, room.game, undefined, settledAt);
         const previous = rule.duel ? (await ranking(boardOf(rule), player.id, tx)).me : null;
         await record(
           tx,
@@ -1653,7 +1659,17 @@ export function createCompetitionStore(
     ...createCompetitionIdentities(db, now),
     clubs: sharedClubGames
       .filter((id) => rules.has(id))
-      .map((id) => ({ id, store: createClubStore(db, now, control, id, rules.get(id)?.version) })),
+      .map((id) => ({
+        id,
+        store: createClubStore(
+          db,
+          now,
+          control,
+          id,
+          rules.get(id)?.version,
+          rules.get(id)?.roomSize,
+        ),
+      })),
     gameDefinitions: () => [...rules.values()],
     ranking,
     ruleFor,

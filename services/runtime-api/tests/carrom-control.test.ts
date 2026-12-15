@@ -95,6 +95,57 @@ it('refuses disabled/recovered old rounds before timeout scoring, while leave ne
   expect(f.gate.events.indexOf('control')).toBeLessThan(f.gate.events.indexOf('room-lock'));
 });
 
+it('keeps bulletin grants and retries separate when Tetracube and a second game reuse the same IDs', async () => {
+  const gift = {
+    id: 'opening',
+    title: '星环试飞',
+    body: '感谢参与',
+    enabled: true,
+    startsAt: 10,
+    compensation: { coins: 12, claimUntil: 20 },
+  };
+  const saved = new Map<string, string>(),
+    receipts = new Map();
+  const { db } = controlDatabase((sql, p) => {
+    const key = JSON.stringify(p.slice(0, 2));
+    if (sql.includes('select wallet from')) return [{ wallet: JSON.parse(saved.get(key)!) }];
+    if (sql.includes('insert into runtime.carrom_wallets') && !saved.has(key))
+      saved.set(key, String(p[2]));
+    if (sql.includes('update runtime.carrom_wallets'))
+      saved.set(JSON.stringify(p.slice(1)), String(p[0]));
+    if (sql.includes('select operation,result')) {
+      const receipt = receipts.get(JSON.stringify(p));
+      return receipt ? [receipt] : [];
+    }
+    if (sql.includes('insert into runtime.carrom_wallet_receipts'))
+      receipts.set(JSON.stringify(p.slice(0, 3)), { operation: p[3], result: p[4] });
+    if (sql.includes('carrom_operations.game_published'))
+      return [
+        {
+          announcements:
+            p[0] === 'tetracube'
+              ? [gift]
+              : [{ ...gift, compensation: { ...gift.compensation, coins: 27 } }],
+        },
+      ];
+    return [];
+  });
+  let at = 11;
+  const wallet = (game: 'tetracube' | 'xiangqi-five') =>
+    createCarromWallet(db, () => at, undefined, game);
+  const command = { action: 'claim', id: gift.id, requestId: randomUUID() };
+  const orbit = wallet('tetracube');
+  expect((await orbit('a', command)).wallet.balance).toBe(12);
+  expect((await orbit('a', command)).wallet.balance).toBe(12);
+  expect((await wallet('xiangqi-five')('a', command)).wallet.balance).toBe(27);
+  gift.compensation.coins = 35;
+  const reopened = wallet('tetracube');
+  expect((await reopened('a', { ...command, requestId: randomUUID() })).wallet.balance).toBe(12);
+  expect((await reopened('a')).wallet.receipts).toEqual(['bulletin:opening']);
+  at = 20;
+  expect((await reopened('b', command)).wallet.balance).toBe(0);
+});
+
 it('credits only active published compensation once, independent of request id', async () => {
   let at = 100;
   const gift = {

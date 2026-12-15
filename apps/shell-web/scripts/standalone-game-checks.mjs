@@ -448,6 +448,11 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
       await (mobile ? canvas.tap({ position }) : canvas.click({ position }));
     };
     await expect.poll(async () => (await snapshot())?.screen).toBe('home');
+    // Use the two top corners: the catalog's exit control must not cover the canvas.
+    await control('settings');
+    await expect.poll(async () => (await snapshot()).screen).toBe('settings');
+    await control('back');
+    await expect.poll(async () => (await snapshot()).screen).toBe('home');
     await control('start');
     await expect.poll(async () => (await snapshot()).screen).toBe('playing');
     const placed = (await snapshot()).game.placed;

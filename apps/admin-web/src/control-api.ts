@@ -18,6 +18,7 @@ export type Snapshot = {
   nightOperations?: NightOperations;
 };
 export const bulletinGames = {
+  tetracube: '空间俄罗斯方块',
   'carrom-club': '克朗棋',
   'cops-robbers': '围捕小队',
   'cops-robbers-realtime': '别跑！街区围捕',

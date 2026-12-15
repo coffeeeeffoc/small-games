@@ -714,8 +714,8 @@ try {
         await press(p, 'home');
         const stored = () =>
           p.evaluate(() => [
-            localStorage.getItem('tetracube.save.v1'),
-            localStorage.getItem('tetracube.best.v1'),
+            globalThis.__tetracubeVault.getItem('tetracube.save.v1'),
+            globalThis.__tetracubeVault.getItem('tetracube.best.v1'),
           ]);
         const before = await stored();
         await p.evaluate(() => {

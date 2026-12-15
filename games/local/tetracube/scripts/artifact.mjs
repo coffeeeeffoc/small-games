@@ -29,6 +29,11 @@ export async function sourceHash(directory = root) {
   // Runtime wrappers and the actual Creator launcher participate in provenance.
   for (const file of [
     '../../carding-car/scripts/toolchain.mjs',
+    '../../carding-car/scripts/cocos-branding.mjs',
+    '../../carrom-club/scripts/build-platform.mjs',
+    '../../carrom-club/scripts/wechat-host.mjs',
+    '../../carrom-club/src/club-wallet.mjs',
+    '../../../../packages/native-game-shell/src/creator-ads.ts',
     '../../carding-car/scripts/native-targets.mjs',
     '../../carding-car/scripts/clear-output.mjs',
     '../../../../scripts/h5-ad-config.mjs',

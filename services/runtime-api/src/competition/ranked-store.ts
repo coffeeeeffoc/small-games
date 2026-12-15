@@ -214,7 +214,20 @@ export function createRankedStore(
                 await tx.execute(sql`insert into runtime.competition_results(match_id,board,player_id,score,secondary,created_at)
               values(${matchId},${eventBoard},${run.playerId},${settlement.score},${settlement.secondary},${now()}) on conflict do nothing returning player_id`);
               if (!inserted.length) return;
-              if (run.game === 'cops-robbers' || run.game === 'xiangqi-five') {
+              if (run.game === 'tetracube' && run.board === 'campaign') {
+                const { game } = run.state as { game: { score: number } };
+                await recordClubClear(
+                  tx,
+                  run.game,
+                  run.playerId,
+                  run.board,
+                  settlement.score,
+                  game.score,
+                  now() - run.createdAt,
+                  now(),
+                  matchId,
+                );
+              } else if (run.game === 'cops-robbers' || run.game === 'xiangqi-five') {
                 await recordClubClear(
                   tx,
                   run.game,

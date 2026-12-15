@@ -203,6 +203,35 @@ export const clubBuild = clubProfile(clubGames);
 // 修改此处即可切换默认项目，也可用 SMALL_GAMES_BUILD_PROFILE 临时选择。
 const profiles = {
   'club-games': clubBuild,
+  tetracube: {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: ['tetracube'],
+    buildType: 'test',
+    apiUrls: {
+      test: process.env.TETRACUBE_API_URL || localApi,
+      ...(process.env.TETRACUBE_PRODUCTION_API_URL
+        ? { production: process.env.TETRACUBE_PRODUCTION_API_URL }
+        : {}),
+    },
+    ads: [false],
+    backend: [process.env.TETRACUBE_OFFLINE !== '1'],
+    targets: [
+      {
+        platform: 'taptap',
+        type: 'h5',
+        ads: 'configured',
+        adUnits: { tetracube: process.env.TETRACUBE_TAPTAP_AD_UNIT_ID || '' },
+      },
+      {
+        platform: 'wechat',
+        type: 'minigame',
+        ads: 'configured',
+        appIds: { tetracube: process.env.TETRACUBE_WECHAT_APP_ID || '' },
+        adUnits: { tetracube: process.env.TETRACUBE_WECHAT_AD_UNIT_ID || '' },
+      },
+    ],
+  },
   'tower-brake': {
     version: 2,
     outputRoot: nightBuild.outputRoot,

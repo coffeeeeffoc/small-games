@@ -123,6 +123,8 @@ const localPorts = new Set([
   4428,
   5173,
   4173,
+  4178,
+  4189,
   43003,
   49373,
   process.env.COMPETITION_GATEWAY_PORT || 43010,

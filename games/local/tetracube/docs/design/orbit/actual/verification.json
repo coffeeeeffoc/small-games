@@ -1,0 +1,1175 @@
+{
+  "checked": "2026-12-15",
+  "batch": {
+    "name": "20261214T191238866Z-96d56e",
+    "game": "tetracube",
+    "gameVersion": "3.0.0",
+    "sourceHash": "6235a1a5c767a3fc470a00b41d173f4e30b05a56efa7bb10478bf401ef3f2c60",
+    "commit": "c78d2b28bd1bcd7d8ca6be11babcf4b59f90f385",
+    "uncommitted": true,
+    "environment": "test",
+    "api": "https://nas.hc2a5c9f0.nyat.app:29549/games-test/api/competition/v1",
+    "h5": {
+      "archive": "tetracube-taptap-h5-test-ads-off-service-on.zip",
+      "entry": "dist/index.html",
+      "bytes": 5936410,
+      "sha256": "74c825e75b1e206e90d4b551338b5f8268843f8675307a998b7bf9937c8d2c5e",
+      "files": 69,
+      "ads": false,
+      "dev": false
+    },
+    "wechat": {
+      "directory": "tetracube-no-ads-online",
+      "preview": true,
+      "mainBytes": 2188854,
+      "totalBytes": 7551672,
+      "files": 59,
+      "inventorySha256": "212ae988f4c7f966206d4ddbbd8c5fc36ab1f9d19d8e5dab8738115f502974a8",
+      "ads": false,
+      "dev": false
+    }
+  },
+  "browser": "Chromium 159.0.8154.58",
+  "simulatedTouch": true,
+  "physicalDevices": false,
+  "browserVisual": {
+    "390x844": {
+      "pages": 34,
+      "controls": 331,
+      "minimumPx": 44
+    },
+    "320x568": {
+      "pages": 34,
+      "controls": 331,
+      "minimumPx": 44
+    },
+    "640x360": {
+      "pages": 34,
+      "controls": 331,
+      "minimumPx": 44
+    },
+    "568x320": {
+      "pages": 34,
+      "controls": 331,
+      "minimumPx": 44
+    },
+    "844x390": {
+      "pages": 34,
+      "controls": 331,
+      "minimumPx": 44
+    },
+    "1280x800": {
+      "pages": 34,
+      "controls": 351,
+      "minimumPx": 44
+    },
+    "1280x720": {
+      "pages": 34,
+      "controls": 351,
+      "minimumPx": 44
+    },
+    "720x1280": {
+      "pages": 34,
+      "controls": 331,
+      "minimumPx": 44
+    },
+    "320x640": {
+      "pages": 34,
+      "controls": 331,
+      "minimumPx": 44
+    }
+  },
+  "browserFlows": {
+    "catalog": {
+      "pages": 48,
+      "controls": 255,
+      "minimumPx": 44
+    },
+    "local": {
+      "pages": 31,
+      "controls": 289,
+      "minimumPx": 44
+    },
+    "online": {
+      "pages": 45,
+      "controls": 382,
+      "minimumPx": 44
+    },
+    "web": {
+      "pages": 2,
+      "controls": 18,
+      "minimumPx": 44
+    }
+  },
+  "gestureDemo": {
+    "file": "guide.mp4",
+    "sha256": "03d6fd6f9ce5af18e478d7b88e28a30859f82e483255c4171f46268dcb18faf6",
+    "bytes": 1706029,
+    "columns": [
+      "target",
+      "t",
+      "x",
+      "y",
+      "width",
+      "height"
+    ],
+    "targets": [
+      [
+        "help",
+        1.32,
+        219,
+        12,
+        49,
+        49
+      ],
+      [
+        "help-next",
+        2.47,
+        332,
+        782,
+        48,
+        48
+      ],
+      [
+        "rotate-XY-plus",
+        3.463,
+        78,
+        428,
+        55,
+        48
+      ],
+      [
+        "rotate-XZ-plus",
+        4.443,
+        139,
+        428,
+        55,
+        48
+      ],
+      [
+        "rotate-YZ-plus",
+        5.436,
+        200,
+        428,
+        55,
+        48
+      ],
+      [
+        "reverse",
+        6.562,
+        261,
+        428,
+        48,
+        48
+      ],
+      [
+        "rotate-YZ-minus",
+        7.529,
+        200,
+        428,
+        55,
+        48
+      ],
+      [
+        "back-help",
+        8.641,
+        67,
+        782,
+        256,
+        48
+      ],
+      [
+        "settings",
+        9.532,
+        331,
+        12,
+        49,
+        49
+      ],
+      [
+        "tip",
+        10.89,
+        10,
+        96,
+        370,
+        44
+      ],
+      [
+        "back",
+        11.61,
+        10,
+        27,
+        44,
+        44
+      ],
+      [
+        "settings",
+        12.413,
+        331,
+        12,
+        49,
+        49
+      ],
+      [
+        "reset-hints",
+        13.399,
+        10,
+        726,
+        370,
+        76
+      ],
+      [
+        "dismiss-notice",
+        14.346,
+        10,
+        96,
+        370,
+        44
+      ],
+      [
+        "back",
+        15.484,
+        10,
+        27,
+        44,
+        44
+      ],
+      [
+        "levels",
+        16.511,
+        33,
+        582,
+        325,
+        71
+      ],
+      [
+        "level-space-01",
+        17.666,
+        10,
+        145,
+        179,
+        202
+      ],
+      [
+        "drop",
+        19.368,
+        247,
+        630,
+        133,
+        75
+      ],
+      [
+        "next-level",
+        21.749,
+        199,
+        696,
+        173,
+        60
+      ],
+      [
+        "nudge-open",
+        23.341,
+        10,
+        782,
+        88,
+        52
+      ],
+      [
+        "nudge-0-p",
+        24.25,
+        198,
+        572,
+        86,
+        47
+      ],
+      [
+        "nudge-1-p",
+        25.141,
+        289,
+        572,
+        86,
+        47
+      ],
+      [
+        "nudge-open",
+        26.016,
+        10,
+        782,
+        88,
+        52
+      ],
+      [
+        "drop",
+        27.134,
+        247,
+        630,
+        133,
+        75
+      ]
+    ]
+  },
+  "simulator": {
+    "teams": [
+      {
+        "mode": "pair",
+        "stars": [
+          5
+        ],
+        "winner": 0,
+        "harmony": 5,
+        "elapsedMs": 15776
+      },
+      {
+        "mode": "relay",
+        "stars": [
+          5,
+          2
+        ],
+        "winner": 0,
+        "harmony": 0,
+        "elapsedMs": 15691
+      }
+    ],
+    "delayedPolls": 116,
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "coordinateSpace": "css-px"
+    },
+    "columns": [
+      "capture",
+      "page",
+      "guide",
+      "controls"
+    ],
+    "pages": [
+      [
+        "home",
+        "home",
+        "",
+        13
+      ],
+      [
+        "settings",
+        "settings",
+        "settings",
+        10
+      ],
+      [
+        "help",
+        "help",
+        "",
+        4
+      ],
+      [
+        "rotate",
+        "help",
+        "",
+        8
+      ],
+      [
+        "levels",
+        "levels",
+        "levels",
+        10
+      ],
+      [
+        "challenge",
+        "playing",
+        "drop",
+        13
+      ],
+      [
+        "result",
+        "result",
+        "result",
+        6
+      ],
+      [
+        "classic",
+        "playing",
+        "more",
+        20
+      ],
+      [
+        "top",
+        "playing",
+        "",
+        20
+      ],
+      [
+        "layers",
+        "playing",
+        "layer",
+        17
+      ],
+      [
+        "pause",
+        "paused",
+        "pause",
+        6
+      ],
+      [
+        "profile",
+        "profile",
+        "profile",
+        6
+      ],
+      [
+        "daily",
+        "daily",
+        "daily",
+        8
+      ],
+      [
+        "signed",
+        "daily",
+        "",
+        7
+      ],
+      [
+        "wheel",
+        "wheel",
+        "wheel",
+        5
+      ],
+      [
+        "odds",
+        "odds",
+        "",
+        3
+      ],
+      [
+        "spinprice",
+        "wheel",
+        "",
+        2
+      ],
+      [
+        "history",
+        "history",
+        "",
+        3
+      ],
+      [
+        "shop",
+        "shop",
+        "shop",
+        16
+      ],
+      [
+        "theme",
+        "detail",
+        "",
+        3
+      ],
+      [
+        "purchase",
+        "detail",
+        "",
+        2
+      ],
+      [
+        "equipped",
+        "detail",
+        "",
+        3
+      ],
+      [
+        "supply",
+        "detail",
+        "",
+        3
+      ],
+      [
+        "bag",
+        "bag",
+        "bag",
+        5
+      ],
+      [
+        "social",
+        "social",
+        "friends",
+        10
+      ],
+      [
+        "friends",
+        "social",
+        "",
+        8
+      ],
+      [
+        "chat",
+        "chat",
+        "chat",
+        7
+      ],
+      [
+        "mail",
+        "mail",
+        "mail",
+        7
+      ],
+      [
+        "letters",
+        "mail",
+        "",
+        6
+      ],
+      [
+        "bonus",
+        "mail",
+        "",
+        6
+      ],
+      [
+        "ranking",
+        "ranking",
+        "rank",
+        12
+      ],
+      [
+        "progress",
+        "ranking",
+        "rank",
+        12
+      ],
+      [
+        "times",
+        "ranking",
+        "",
+        13
+      ],
+      [
+        "points",
+        "ranking",
+        "",
+        11
+      ],
+      [
+        "battle",
+        "battle",
+        "battle",
+        13
+      ],
+      [
+        "queue",
+        "room",
+        "quick-match",
+        3
+      ],
+      [
+        "pair",
+        "create",
+        "",
+        6
+      ],
+      [
+        "relay",
+        "create",
+        "",
+        6
+      ],
+      [
+        "lobby",
+        "lobby",
+        "rooms",
+        5
+      ],
+      [
+        "invite",
+        "join",
+        "invite",
+        4
+      ],
+      [
+        "room",
+        "room",
+        "room",
+        6
+      ],
+      [
+        "race",
+        "playing",
+        "sync",
+        14
+      ],
+      [
+        "reply",
+        "playing",
+        "race",
+        14
+      ],
+      [
+        "defeat",
+        "result",
+        "rematch",
+        4
+      ],
+      [
+        "pairrotate",
+        "playing",
+        "duet",
+        13
+      ],
+      [
+        "pairmove",
+        "playing",
+        "",
+        12
+      ],
+      [
+        "bothready",
+        "playing",
+        "",
+        12
+      ],
+      [
+        "pairwin",
+        "result",
+        "rematch",
+        4
+      ],
+      [
+        "relaywait",
+        "playing",
+        "relay",
+        13
+      ],
+      [
+        "relayloss",
+        "playing",
+        "",
+        14
+      ],
+      [
+        "relaypilot",
+        "playing",
+        "relay",
+        14
+      ],
+      [
+        "relaywin",
+        "result",
+        "rematch",
+        4
+      ]
+    ]
+  },
+  "fields": [
+    "capture",
+    "width",
+    "height",
+    "guide",
+    "controls"
+  ],
+  "selected": {
+    "home": [
+      "390x844-home",
+      390,
+      844,
+      "",
+      13
+    ],
+    "play": [
+      "390x844-playing",
+      390,
+      844,
+      "drop",
+      13
+    ],
+    "battle": [
+      "wx-battle",
+      390,
+      844,
+      "battle",
+      13
+    ],
+    "shop": [
+      "390x844-shop",
+      390,
+      844,
+      "shop",
+      16
+    ],
+    "levels": [
+      "390x844-levels",
+      390,
+      844,
+      "levels",
+      10
+    ],
+    "duel": [
+      "390x844-duel",
+      390,
+      844,
+      "race",
+      14
+    ],
+    "pause": [
+      "390x844-paused",
+      390,
+      844,
+      "pause",
+      6
+    ],
+    "win": [
+      "390x844-result",
+      390,
+      844,
+      "result",
+      6
+    ],
+    "settings": [
+      "390x844-settings",
+      390,
+      844,
+      "settings",
+      10
+    ],
+    "help": [
+      "390x844-rotation",
+      390,
+      844,
+      "",
+      8
+    ],
+    "room": [
+      "online-relay-room",
+      390,
+      844,
+      "",
+      6
+    ],
+    "match": [
+      "online-queue",
+      390,
+      844,
+      "quick-match",
+      3
+    ],
+    "friends": [
+      "online-friends",
+      390,
+      844,
+      "",
+      9
+    ],
+    "mail": [
+      "wx-mail",
+      390,
+      844,
+      "mail",
+      7
+    ],
+    "tasks": [
+      "390x844-daily",
+      390,
+      844,
+      "daily",
+      8
+    ],
+    "wheel": [
+      "390x844-wheel",
+      390,
+      844,
+      "wheel",
+      5
+    ],
+    "classic": [
+      "390x844-classic",
+      390,
+      844,
+      "move",
+      13
+    ],
+    "tiny": [
+      "320x568-playing",
+      320,
+      568,
+      "drop",
+      13
+    ],
+    "phone": [
+      "568x320-duel",
+      568,
+      320,
+      "race",
+      14
+    ],
+    "tablet": [
+      "local-pad-gold",
+      1280,
+      800,
+      "",
+      16
+    ],
+    "pair-move": [
+      "online-move",
+      390,
+      844,
+      "duet",
+      13
+    ],
+    "pair-rotate": [
+      "online-rotate",
+      640,
+      360,
+      "duet",
+      13
+    ],
+    "pair-clear": [
+      "online-pair-result",
+      390,
+      844,
+      "rematch",
+      4
+    ],
+    "relay-wait": [
+      "online-relay-watch",
+      640,
+      360,
+      "relay",
+      13
+    ],
+    "race-win": [
+      "online-race-result",
+      390,
+      844,
+      "rematch",
+      4
+    ],
+    "storm": [
+      "online-storm",
+      640,
+      360,
+      "sync",
+      13
+    ],
+    "emote": [
+      "online-emote",
+      390,
+      844,
+      "",
+      18
+    ],
+    "loss": [
+      "online-disconnected",
+      640,
+      360,
+      "",
+      14
+    ],
+    "detach": [
+      "online-detach",
+      640,
+      360,
+      "pause",
+      2
+    ],
+    "reopen": [
+      "online-online-menu",
+      390,
+      844,
+      "pause",
+      5
+    ],
+    "arrival": [
+      "online-invite-tab",
+      640,
+      360,
+      "",
+      8
+    ],
+    "preview": [
+      "local-try-dawn",
+      390,
+      844,
+      "",
+      3
+    ],
+    "supply": [
+      "local-equipped",
+      390,
+      844,
+      "move",
+      13
+    ],
+    "receipt": [
+      "local-paid-history",
+      390,
+      844,
+      "",
+      3
+    ],
+    "dev": [
+      "local-dev",
+      390,
+      844,
+      "dev",
+      8
+    ],
+    "hand-off": [
+      "local-pass",
+      390,
+      844,
+      "",
+      1
+    ],
+    "pass-score": [
+      "local-pass-score",
+      390,
+      844,
+      "rematch",
+      4
+    ],
+    "styles": [
+      "catalog-390-tab2",
+      390,
+      844,
+      "",
+      15
+    ],
+    "transitions": [
+      "catalog-390-tab3",
+      390,
+      844,
+      "",
+      13
+    ],
+    "effect": [
+      "catalog-390-ice-spark",
+      390,
+      844,
+      "",
+      3
+    ],
+    "sakura": [
+      "catalog-568-sakura",
+      568,
+      320,
+      "",
+      3
+    ],
+    "pack": [
+      "catalog-confirmation",
+      390,
+      844,
+      "",
+      2
+    ],
+    "paid-emote": [
+      "catalog-received",
+      568,
+      320,
+      "sync",
+      18
+    ],
+    "gear": [
+      "online-equipped",
+      390,
+      844,
+      "",
+      13
+    ],
+    "dual": [
+      "online-dm",
+      390,
+      844,
+      "inbox",
+      11
+    ],
+    "wx-shop": [
+      "wx-shop",
+      390,
+      844,
+      "shop",
+      16
+    ],
+    "wx-progress": [
+      "wx-progress",
+      390,
+      844,
+      "rank",
+      12
+    ],
+    "wx-gear": [
+      "wx-equipped",
+      390,
+      844,
+      "",
+      3
+    ],
+    "wx-draw": [
+      "wx-history",
+      390,
+      844,
+      "",
+      3
+    ],
+    "wx-queue": [
+      "wx-queue",
+      390,
+      844,
+      "quick-match",
+      3
+    ],
+    "wx-theme": [
+      "wx-theme",
+      390,
+      844,
+      "",
+      3
+    ],
+    "wx-rewards": [
+      "wx-signed",
+      390,
+      844,
+      "",
+      7
+    ],
+    "wx-chat": [
+      "wx-chat",
+      390,
+      844,
+      "chat",
+      7
+    ],
+    "wx-time": [
+      "wx-times",
+      390,
+      844,
+      "",
+      13
+    ],
+    "wx-board": [
+      "wx-points",
+      390,
+      844,
+      "",
+      11
+    ],
+    "wx-wait": [
+      "wx-lobby",
+      390,
+      844,
+      "rooms",
+      5
+    ],
+    "wx-invite": [
+      "wx-invite",
+      390,
+      844,
+      "invite",
+      4
+    ],
+    "wx-pair": [
+      "wx-pairrotate",
+      390,
+      844,
+      "duet",
+      13
+    ],
+    "wx-sync": [
+      "wx-bothready",
+      390,
+      844,
+      "",
+      12
+    ],
+    "wx-paired": [
+      "wx-pairwin",
+      390,
+      844,
+      "rematch",
+      4
+    ],
+    "wx-loss": [
+      "wx-relayloss",
+      390,
+      844,
+      "",
+      14
+    ],
+    "wx-watch": [
+      "wx-relaywait",
+      390,
+      844,
+      "relay",
+      13
+    ],
+    "wx-pilot": [
+      "wx-relaypilot",
+      390,
+      844,
+      "relay",
+      14
+    ],
+    "wx-relay-end": [
+      "wx-relaywin",
+      390,
+      844,
+      "rematch",
+      4
+    ],
+    "wx-start": [
+      "wx-home",
+      390,
+      844,
+      "",
+      13
+    ],
+    "wx-core": [
+      "wx-challenge",
+      390,
+      844,
+      "drop",
+      13
+    ],
+    "wx-room": [
+      "wx-room",
+      390,
+      844,
+      "room",
+      6
+    ],
+    "wx-end": [
+      "wx-defeat",
+      390,
+      844,
+      "rematch",
+      4
+    ],
+    "web-end": [
+      "web-victory",
+      390,
+      844,
+      "rematch",
+      4
+    ],
+    "wx-emote": [
+      "wx-reply",
+      390,
+      844,
+      "race",
+      14
+    ],
+    "wx-rotation": [
+      "wx-rotate",
+      390,
+      844,
+      "",
+      8
+    ]
+  },
+  "atlas": {
+    "pages": 16,
+    "reels": 8,
+    "frames": [
+      390,
+      844
+    ],
+    "brokenRoutes": 0
+  }
+}

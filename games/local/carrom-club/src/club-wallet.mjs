@@ -126,6 +126,124 @@ export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].in
 // probabilities use the same contract on the client and on the authoritative server.
 export function gameGoods(game) {
   if (game === 'carrom-club') return GOODS;
+  if (game === 'tetracube')
+    return [
+      {
+        id: 'pulse',
+        slot: '补给',
+        name: '消层脉冲',
+        price: 30,
+        detail: '经典每局一次。清掉最高一层，不加分，本局不入榜。',
+      },
+      {
+        id: 'swap',
+        slot: '补给',
+        name: '量子换块',
+        price: 15,
+        detail: '经典每局一次。随机换一个不同的方块，本局不入榜。',
+      },
+      {
+        id: 'slow',
+        slot: '补给',
+        name: '时间沙漏',
+        price: 15,
+        detail: '经典每局一次。12 秒内自动下落减半，本局不入榜。',
+      },
+      {
+        id: 'prism',
+        slot: '皮肤',
+        name: '星切晶体',
+        price: 55,
+        detail: '方块带有透亮的金边与晶面高光。',
+      },
+      {
+        id: 'dawn',
+        slot: '主题',
+        name: '蜜桃星港',
+        price: 45,
+        detail: '粉金行星和紫霞，配莓果色控制台。',
+      },
+      {
+        id: 'chime',
+        slot: '音效',
+        name: '浮空八音盒',
+        price: 25,
+        detail: '移动与落定变成清亮的八音盒和弦。',
+      },
+      {
+        id: 'dusk',
+        slot: '主题',
+        name: '极光冰湖',
+        price: 45,
+        detail: '极光与冰晶相映，配深海青控制台。',
+      },
+      {
+        id: 'sea-glass',
+        slot: '主题色',
+        name: '海盐青',
+        price: 20,
+        detail: '主按钮换上薄荷青，不改变星空。',
+      },
+      {
+        id: 'sakura',
+        slot: '主题色',
+        name: '樱花粉',
+        price: 20,
+        detail: '主按钮换上珊瑚粉，不改变星空。',
+      },
+      {
+        id: 'sunset',
+        slot: '皮肤',
+        name: '落日软糖',
+        price: 40,
+        detail: '蜜桔、粉桃和青柠糖块，保留落影。',
+      },
+      {
+        id: 'bloom',
+        slot: '特效',
+        name: '星河花火',
+        price: 30,
+        detail: '消层和命中时绽放一圈金色星星。',
+      },
+      {
+        id: 'ice-spark',
+        slot: '特效',
+        name: '冰晶涟漪',
+        price: 25,
+        detail: '落地时泛起冰蓝光环。',
+      },
+      {
+        id: 'tea-stickers',
+        slot: '表情',
+        name: '喵星应援',
+        price: 20,
+        days: 7,
+        detail: '七天内解锁两张贴纸，聊天和对局都能用。',
+      },
+      {
+        id: 'portrait',
+        slot: '头像',
+        name: '橘星船长',
+        price: 15,
+        detail: '用橘猫船长作为个人头像。',
+      },
+      {
+        id: 'laurel',
+        slot: '装饰',
+        name: '流星轨道',
+        price: 20,
+        detail: '个人头像外绕着一枚流星。',
+      },
+      { id: 'slide', slot: '转场', name: '引力滑行', price: 20, detail: '切换页面时平滑滑入。' },
+      { id: 'zoom', slot: '转场', name: '轻盈跳跃', price: 20, detail: '切换页面时轻弹入场。' },
+      {
+        id: 'dissolve',
+        slot: '转场',
+        name: '星雾渐显',
+        price: 15,
+        detail: '新页面从薄雾里渐渐显现。',
+      },
+    ];
   const chess = game === 'xiangqi-five',
     street = game === 'cops-robbers-realtime';
   return [
@@ -301,6 +419,14 @@ export function transact(
   catalog = GOODS,
 ) {
   const item = catalog.find((x) => x.id === value);
+  if (action === 'daily' && catalog.some((g) => g.id === 'pulse')) {
+    if (wallet.lastPlayed !== day) return '今天先完成一次挑战或计分对战';
+    if (wallet.dailyClaim === day) return '今日奖励已领取';
+    wallet.dailyClaim = day;
+    wallet.balance += 15;
+    return '每日任务 · +15 金币';
+  }
+  if (item?.slot === '补给' && action !== 'purchase') return '补给可在经典局直接使用';
   if (action === 'sign') {
     if (wallet.lastSign >= day) return '今天已经签过到了';
     wallet.lastSign = day;

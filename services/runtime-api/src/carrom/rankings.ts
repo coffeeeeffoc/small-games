@@ -72,7 +72,7 @@ export async function recordClubClear(
     values(${game},${owner},${mode},${level},${score},${Math.max(1, elapsed)},${now})
     on conflict(game,player_id,mode,level) do update set score=greatest(best.score,excluded.score),
     elapsed_ms=least(best.elapsed_ms,excluded.elapsed_ms)`);
-  await creditClubGame(tx, owner, `clear:${mode}:${level}`, game, matchId);
+  await creditClubGame(tx, owner, `clear:${mode}:${level}`, game, matchId, now);
 }
 
 const gameBoard = z
@@ -91,11 +91,13 @@ export async function clubBoard(
 ) {
   const { board, mode, level } = gameBoard.parse(raw);
   const sizes: Record<string, number> =
-    game === 'cops-robbers'
-      ? { campaign: 120, relay: 120, quick: 120 }
-      : game === 'xiangqi-five'
-        ? { tactics: 8 }
-        : { challenge: 100, quick: 3 };
+    game === 'tetracube'
+      ? { campaign: 18 }
+      : game === 'cops-robbers'
+        ? { campaign: 120, relay: 120, quick: 120 }
+        : game === 'xiangqi-five'
+          ? { tactics: 8 }
+          : { challenge: 100, quick: 3 };
   const duel = board === 'points' || board === 'win-rate';
   if (
     duel

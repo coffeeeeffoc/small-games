@@ -253,6 +253,7 @@ export async function prepareBackend(destination, workspace = root) {
     'services/runtime-api/dist',
     'services/runtime-api/rules',
     'games/local/tetracube/assets/scripts/core/session.js',
+    'games/local/tetracube/assets/scripts/core/arena.js',
     'games/local/tetracube/assets/scripts/core/campaign.js',
     'games/local/tetracube/assets/scripts/core/engine.js',
     'games/local/tetracube/assets/scripts/core/config.js',
@@ -410,6 +411,7 @@ async function main() {
     '021-carrom-rankings.sql',
     '022-carrom-wallet.sql',
     '023-game-clubs.sql',
+    '024-tetracube-club.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));
   await writeFile(

@@ -21,6 +21,7 @@ type Wallet = {
   expires: Record<string, number>;
   receipts: string[];
   lastSign: string;
+  lastPlayed?: string;
   lastDraw: string;
   lastPrize?: { index: number; id: string; coins: number };
 };
@@ -36,6 +37,7 @@ const mutation = z
       'equip',
       'unequip',
       'sign',
+      'daily',
       'draw',
       'drawPaid',
       'claim',
@@ -64,6 +66,7 @@ export async function creditClubGame(
   receipt: string,
   game: ClubGame = 'carrom-club',
   matchId?: string,
+  at = Date.now(),
 ) {
   const wallet = await lockedWallet(tx, playerId, game);
   // A verified replay advances the tasks, but only the first clear pays.
@@ -79,6 +82,8 @@ export async function creditClubGame(
   if (!rows.length && !matchId) return;
   if (rows.length) wallet.balance += 10;
   wallet.games++;
+  if (game === 'tetracube')
+    wallet.lastPlayed = new Date(at + 8 * 3600000).toISOString().slice(0, 10);
   await save(tx, playerId, wallet, game);
 }
 export async function assertCarromSticker(
@@ -135,14 +140,16 @@ export function createCarromWallet(
       const { gameGoods, transact, CLUB_TASKS, claimTask } = await rules;
       const goods = gameGoods(game);
       if (
-        ['sign', 'draw', 'drawPaid'].includes(cmd.action)
-          ? !!cmd.id
-          : cmd.action === 'claim'
-            ? !cmd.id
-            : cmd.action === 'task'
-              ? game === 'carrom-club' ||
-                !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id)
-              : !goods.some((g: { id: string }) => g.id === cmd.id)
+        cmd.action === 'daily'
+          ? game !== 'tetracube' || !!cmd.id
+          : ['sign', 'draw', 'drawPaid'].includes(cmd.action)
+            ? !!cmd.id
+            : cmd.action === 'claim'
+              ? !cmd.id
+              : cmd.action === 'task'
+                ? game === 'carrom-club' ||
+                  !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id)
+                : !goods.some((g: { id: string }) => g.id === cmd.id)
       )
         throw new CompetitionError('INVALID_ITEM', 422);
       const key = JSON.stringify([cmd.action, cmd.id]);

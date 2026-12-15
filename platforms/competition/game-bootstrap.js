@@ -3,7 +3,12 @@ import { createGameServices, createRunRecorder } from './game-services.js';
 export function connectGameServices() {
   const config = globalThis.__COMPETITION_CONFIG__;
   if (!config?.competitionEnabled || !config.apiUrl) return undefined;
-  const storage = config.game === 'night-overwatch' ? globalThis.__nightStorage : undefined;
+  const storage =
+    config.game === 'night-overwatch'
+      ? globalThis.__nightStorage
+      : config.game === 'tetracube'
+        ? globalThis.__tetracubeVault
+        : undefined;
   const observers = new Set();
   const onRequest = (result) => {
     for (const listener of observers) {
@@ -65,5 +70,10 @@ if (typeof window !== 'undefined') {
   if (globalThis.__COMPETITION_CONFIG__?.game === 'night-overwatch') {
     if (globalThis.__nightStorageReady)
       void globalThis.__nightStorageReady.then(connect).catch(() => {});
+  } else if (
+    globalThis.__COMPETITION_CONFIG__?.game === 'tetracube' &&
+    globalThis.__tetracubeVaultReady
+  ) {
+    void globalThis.__tetracubeVaultReady.then(connect);
   } else connect();
 }

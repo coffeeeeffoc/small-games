@@ -37,6 +37,7 @@ if (mode === 'stop') {
     '021-carrom-rankings.sql',
     '022-carrom-wallet.sql',
     '023-game-clubs.sql',
+    '024-tetracube-club.sql',
   ])
     await run(
       'docker',

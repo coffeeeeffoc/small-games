@@ -12,11 +12,15 @@ import {
   game,
   input,
   resources,
-  sys,
   view,
   VERSION,
 } from 'cc';
-import { Game, type Cell, type MotionEvent, type Vec } from './core/engine.js';
+import { OrbitHub } from './OrbitHub';
+import { requestId } from './core/club.js';
+import { OrbitHud } from './OrbitHud';
+import { OrbitPages } from './OrbitPages';
+import { native, browser, safeArea, type Vault } from './OrbitHost';
+import { Game, rotateCells, type Cell, type MotionEvent, type Vec } from './core/engine.js';
 import { adPolicy, createRewardController, REVIVE_LIMIT } from './core/rewards.js';
 import { createSaveStore } from './core/storage.js';
 import { C, TetracubeView, type Rect } from './TetracubeView';
@@ -33,6 +37,7 @@ import {
 import { createProgressStore } from './core/progress.js';
 const { ccclass } = _decorator;
 type Screen =
+  | 'hub'
   | 'home'
   | 'levels'
   | 'playing'
@@ -42,6 +47,7 @@ type Screen =
   | 'reward'
   | 'settings'
   | 'ranking'
+  | 'dev'
   | 'connecting';
 type Recorder = {
   start(value: {
@@ -60,6 +66,10 @@ type RankingRow = {
   score: number;
   secondary: number;
   playerId?: string;
+  value?: number;
+  wins?: number;
+  played?: number;
+  publicId?: string;
 };
 type RewardKind = 'invert' | 'revive';
 type RewardResult = { status: 'completed' | 'dismissed' | 'unavailable' | 'failed' };
@@ -118,7 +128,7 @@ export class Tetracube extends Component {
   progress!: ReturnType<typeof createProgressStore>;
   chapter = 0;
   reverse = false;
-  drawer: '' | 'view' | 'layer' | 'more' = '';
+  drawer: '' | 'view' | 'layer' | 'more' | 'nudge' = '';
   selectedLayer = -1;
   layerSlice = false;
   recorder: Recorder | null = null;
@@ -141,6 +151,7 @@ export class Tetracube extends Component {
   rewards!: ReturnType<typeof createRewardController>;
   runStarted = false;
   practice = false;
+  decorations = true;
   pauseAfterConnect = false;
   tutorialStep = 0;
   best = 0;
@@ -170,19 +181,71 @@ export class Tetracube extends Component {
   accessibilityKey = '';
   rewardAttempt = 0;
   safe = { top: 0, right: 0, bottom: 0, left: 0 };
-  start() {
+  vault!: Vault;
+  hub!: OrbitHub;
+  pages!: OrbitPages;
+  hud!: OrbitHud;
+  initialized = false;
+  inArena = false;
+  arenaPose = '';
+  arenaTurn = -1;
+  hints = true;
+  musicEnabled = true;
+  vibration = true;
+  sensitivity = 1;
+  music!: AudioSource;
+  unlockedAudio = false;
+  pageStart = -1;
+  backwards = false;
+  burstAt = -4;
+  burstClear = false;
+  burstChain = 0;
+  devSpeed = 1;
+  transient = false;
+  devLog: string[] = [];
+  official: {
+    run: Tetracube['run'];
+    recordStatus: string;
+    recorder: Recorder | null;
+    used: number;
+    tutorialStep: number;
+    settled: boolean;
+    chapter: number;
+  } | null = null;
+  get development() {
+    return native
+      ? (platform as any).__SMALL_GAMES_BUILD__?.type === 'development'
+      : !!platform.SmallGamesDev?.isEnabled();
+  }
+  trace(line: string) {
+    if (this.development)
+      this.devLog = [Math.floor(this.time) + 's   ' + line, ...this.devLog].slice(0, 9);
+  }
+  async start() {
+    if (browser) await (platform as any).__tetracubeVaultReady;
+    if (this.disposed) return;
+    this.vault = browser
+      ? (platform as any).__tetracubeVault
+      : {
+          getItem: (key: string) => native.getStorageSync(key) || null,
+          setItem: (key: string, value: string) => native.setStorageSync(key, value),
+        };
     view.enableAutoFullScreen(false);
     view.resizeWithBrowserSize(true);
     this.ui = new TetracubeView(this.node);
     this.audio = this.node.addComponent(AudioSource);
-    this.store = createSaveStore({
-      getItem: (key: string) => sys.localStorage.getItem(key),
-      setItem: (key: string, value: string) => sys.localStorage.setItem(key, value),
-    });
-    this.progress = createProgressStore({
-      getItem: (key: string) => sys.localStorage.getItem(key),
-      setItem: (key: string, value: string) => sys.localStorage.setItem(key, value),
-    });
+    this.music = this.node.addComponent(AudioSource);
+    this.music.loop = true;
+    this.music.volume = 0.26;
+    this.store = createSaveStore(this.vault);
+    this.progress = createProgressStore(this.vault);
+    this.hub = new OrbitHub(
+      this,
+      platform.SmallGamesServices?.services,
+      (platform as any).__orbitWallet,
+    );
+    this.pages = new OrbitPages(this);
+    this.hud = new OrbitHud(this);
     const saved = this.store.read();
     if (saved) {
       this.run = saved.run;
@@ -194,13 +257,18 @@ export class Tetracube extends Component {
     try {
       this.best = Math.max(
         0,
-        Number(JSON.parse(sys.localStorage.getItem('tetracube.best.v1') || '0')) || 0,
+        Number(JSON.parse(this.vault.getItem('tetracube.best.v1') || '0')) || 0,
       );
-      const s = JSON.parse(sys.localStorage.getItem('tetracube.settings.v1') || '{}');
+      const s = JSON.parse(this.vault.getItem('tetracube.settings.v1') || '{}');
       this.soundEnabled = s?.sound !== false;
       this.reducedMotion = s?.reducedMotion === true;
+      this.musicEnabled = s?.music !== false;
+      this.vibration = s?.vibration !== false;
+      this.hints = s?.hints !== false;
+      this.decorations = s?.decorations !== false;
+      this.sensitivity = [0.7, 1, 1.35].includes(s?.sensitivity) ? s.sensitivity : 1;
     } catch {}
-    if (sys.isBrowser) {
+    if (browser) {
       this.reducedMotion ||= window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.addEventListener('blur', this.blur);
       window.addEventListener('pagehide', this.exit);
@@ -213,9 +281,12 @@ export class Tetracube extends Component {
       document.body.append(this.accessibility);
       platform.__tetracube = { snapshot: () => this.snapshot() };
     }
-    for (const name of ['click', 'merge', 'win'])
+    for (const name of ['click', 'merge', 'win', 'bell', 'glass', 'shine', 'orbit'])
       resources.load('audio/' + name, AudioClip, (err, clip) => {
-        if (!err && !this.disposed) this.clips[name] = clip;
+        if (!err && !this.disposed) {
+          this.clips[name] = clip;
+          if (name === 'orbit') this.backgroundMusic();
+        }
       });
     input.on(Input.EventType.TOUCH_START, this.touchStart, this);
     input.on(Input.EventType.TOUCH_MOVE, this.touchMove, this);
@@ -230,10 +301,46 @@ export class Tetracube extends Component {
     game.on(CocosGame.EVENT_HIDE, this.suspend, this);
     game.on(CocosGame.EVENT_SHOW, this.resumeVisibility, this);
     view.on('canvas-resize', this.resize, this);
+    if (native && (platform as any).__SMALL_GAMES_BUILD__?.type !== 'production')
+      platform.__tetracube = { snapshot: () => this.snapshot() };
+    if (this.development) {
+      this.trace('Tetracube · Creator ' + VERSION);
+      const unsubscribe = (platform.SmallGamesServices as any)?.subscribeRequests?.((v: any) => {
+        // Only log the operation and outcome. No player details or request bodies.
+        const end =
+          String(v.path || '')
+            .split('?')[0]
+            .split('/')
+            .pop() || '';
+        this.trace(
+          v.method +
+            '  ' +
+            (/^[a-z-]{1,22}$/.test(end) ? end : 'room') +
+            '  ' +
+            (v.error ? '失败' : 'OK'),
+        );
+      });
+      if (unsubscribe) this.unregister.push(unsubscribe);
+    }
     if (platform.SmallGamesDev) {
       this.unregister.push(platform.SmallGamesDev.registerSnapshot(() => this.snapshot()));
       this.unregister.push(
         platform.SmallGamesDev.registerActions([
+          {
+            id: 'tetracube-select',
+            label: '试玩选关 · 不存档不上榜',
+            run: () => this.devAction('select'),
+          },
+          {
+            id: 'tetracube-speed',
+            label: '试玩速度 ×1 / ×2 / ×4',
+            run: () => this.devAction('speed'),
+          },
+          {
+            id: 'tetracube-style',
+            label: '临时试装 / 还原',
+            run: () => this.devAction('style'),
+          },
           {
             id: 'tetracube-danger',
             label: '试玩：出生区堵塞（不存档）',
@@ -247,9 +354,37 @@ export class Tetracube extends Component {
         ]),
       );
     }
+    this.initialized = true;
     this.resize();
     this.display();
-    if (!this.store.writable) this.notify('存档读取失败，原存档已保留；本次仍可游玩');
+    this.hub.start();
+    if (!this.store.writable || this.vault.failed) this.notify('存储不可用，仍可单机游玩');
+  }
+  devAction(key: string) {
+    if (
+      !this.development ||
+      this.hub.match.room ||
+      this.hub.busy ||
+      this.hub.spinning ||
+      ['connecting', 'reward'].includes(this.screen)
+    )
+      return;
+    this.trace('试玩 ' + key);
+    if (key === 'panel') this.goto('dev');
+    else if (key === 'select') {
+      this.transient = true;
+      this.goto('levels');
+    } else if (key === 'speed') {
+      this.devSpeed = this.devSpeed === 4 ? 1 : this.devSpeed * 2;
+      this.notify('仅试玩局 · ×' + this.devSpeed);
+    } else if (key === 'style') {
+      this.hub.devOutfit = this.hub.devOutfit['皮肤']
+        ? {}
+        : { 皮肤: 'prism', 主题: 'dusk', 特效: 'bloom', 转场: 'zoom' };
+      this.transition();
+    } else if (key === 'danger' || key === 'chain') this.fixture(key);
+    else if (key === 'back') this.goto('settings');
+    else if (key === 'classic') void this.begin(true);
   }
   provider() {
     return platform.TetracubeHost?.ads || platform.SmallGamesRewardAds;
@@ -285,11 +420,7 @@ export class Tetracube extends Component {
     if (!this.ui) return;
     this.clearInput();
     this.ui.resize();
-    if (sys.isBrowser) {
-      const style = getComputedStyle(document.documentElement);
-      for (const edge of ['top', 'right', 'bottom', 'left'] as const)
-        this.safe[edge] = parseFloat(style.getPropertyValue('--safe-' + edge)) || 0;
-    }
+    this.safe = safeArea(this.ui.w, this.ui.h);
     this.render();
   };
   clearInput = () => {
@@ -307,6 +438,7 @@ export class Tetracube extends Component {
     if (this.screen === 'reward') this.rewardWasHidden = true;
     this.clearInput();
     this.audio?.stop();
+    this.music?.pause();
     this.fall = 0;
     if (this.screen === 'playing') this.goto('paused');
     this.persist();
@@ -325,6 +457,12 @@ export class Tetracube extends Component {
   };
   resumeVisibility = () => {
     this.hidden = false;
+    this.backgroundMusic();
+    if (this.hub?.match.live && !this.hub.match.local) {
+      this.hub.match.lost = true;
+      this.hub.match.pollAt = 0;
+    }
+    this.hub.nextSocial = 0;
     this.fall = 0;
     this.waitVisible?.({ status: 'completed' });
     this.waitVisible = null;
@@ -343,20 +481,43 @@ export class Tetracube extends Component {
   goto(screen: Screen) {
     this.clearInput();
     this.drawer = '';
+    this.transition(screen === 'home' || screen === 'playing');
     this.screen = screen;
+    this.backgroundMusic();
+    if (screen === 'home') {
+      this.transient = false;
+      this.hub.devOutfit = {};
+      if (this.official) {
+        const { used, ...save } = this.official;
+        Object.assign(this, save);
+        this.practice = false;
+        this.state = this.run.game;
+        this.setupRewards(used);
+        this.official = null;
+        this.animations = [];
+        this.motions = [];
+        this.selectedLayer = -1;
+        this.layerSlice = false;
+        this.mode = 'move';
+        this.reverse = false;
+        this.viewName = 'iso';
+        this.ui.projection.setView('iso');
+        this.trace('返回正式存档');
+      }
+    }
     this.fall = 0;
     this.display();
     this.render();
   }
   display() {
-    if (sys.isBrowser && window.parent !== window) {
+    if (browser && window.parent !== window) {
       try {
         window.parent.postMessage(
           {
             type: 'small-games:display-state',
             gameId: 'tetracube',
             screen:
-              ['home', 'levels', 'ranking', 'settings'].includes(this.screen) ||
+              ['home', 'hub', 'levels', 'ranking', 'settings'].includes(this.screen) ||
               (this.screen === 'help' && this.returnScreen === 'home')
                 ? 'home'
                 : 'playing',
@@ -367,28 +528,211 @@ export class Tetracube extends Component {
     }
   }
   persist() {
-    if (this.practice || !this.runStarted) return;
+    if (this.inArena || this.practice || !this.runStarted || !this.initialized) return;
     this.store.write(this.state, this.rewards.used, this.tutorialStep, this.run);
   }
   notify(text: string) {
     this.toast = text;
-    this.toastUntil = this.time + 3.5;
+    this.toastUntil = this.time + (text.length > 14 ? 2.9 : 1.9);
   }
   sound(name = 'click') {
+    if (this.ui?.outfit['音效'] === 'chime')
+      name =
+        ({ click: 'bell', merge: 'glass', win: 'shine' } as Record<string, string>)[name] || name;
     if (this.soundEnabled && !this.hidden && this.clips[name])
       this.audio.playOneShot(this.clips[name], 0.35);
   }
+  settingsChanged() {
+    if (this.reducedMotion) {
+      this.motions = [];
+      this.ui.projection.stopOrbit();
+    }
+    this.backgroundMusic();
+    try {
+      this.vault.setItem(
+        'tetracube.settings.v1',
+        JSON.stringify({
+          sound: this.soundEnabled,
+          music: this.musicEnabled,
+          reducedMotion: this.reducedMotion,
+          vibration: this.vibration,
+          hints: this.hints,
+          decorations: this.decorations,
+          sensitivity: this.sensitivity,
+        }),
+      );
+    } catch {
+      this.notify('设置暂时无法保存');
+    }
+  }
+  backgroundMusic() {
+    if (!this.music || !this.clips.orbit) return;
+    if (!this.unlockedAudio || this.hidden || !this.musicEnabled || this.screen === 'reward') {
+      if (this.music.playing) this.music.pause();
+    } else if (!this.music.playing) {
+      if (this.music.clip !== this.clips.orbit) this.music.clip = this.clips.orbit;
+      this.music.play();
+    }
+  }
+  transition(back = false) {
+    this.backwards = back;
+    this.pageStart = this.time;
+  }
+  burst(clear: boolean, chain = 0) {
+    this.burstChain = chain;
+    this.burstAt = this.time;
+    this.burstClear = clear;
+    if (this.vibration && !this.hidden && this.screen === 'playing') {
+      try {
+        if (native) native.vibrateShort?.({ type: clear ? 'medium' : 'light' });
+        else if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(clear ? 18 : 8);
+      } catch {}
+    }
+  }
+  enterArena() {
+    if (!this.inArena) this.persist();
+    this.inArena = true;
+    this.arenaPose = '';
+    this.arenaTurn = -1;
+    this.selectedLayer = -1;
+    this.layerSlice = false;
+    this.reverse = false;
+    this.motions = [];
+    this.animations = [];
+    this.mode = ['wait', 'rotate'].includes(this.hub.match.role) ? 'observe' : 'move';
+    this.viewName = 'iso';
+    this.ui.projection.setView(this.viewName);
+    this.toast = '';
+    this.syncArena();
+    this.goto('playing');
+  }
+  leaveArena() {
+    if (!this.inArena) return;
+    this.inArena = false;
+    this.state = this.run.game;
+    this.animations = [];
+    this.motions = [];
+    this.selectedLayer = -1;
+    this.layerSlice = false;
+    this.mode = 'move';
+    this.reverse = false;
+    this.viewName = 'iso';
+    this.ui.projection.setView(this.viewName);
+  }
+  syncArena(cmd?: Record<string, unknown>) {
+    const m = this.hub.match;
+    if (!this.inArena || !m.lane || !m.state) return;
+    const lane = m.lane;
+    const pose = lane.turn + '|' + JSON.stringify(lane.active);
+    if (this.arenaPose === pose) return;
+    const before = this.state;
+    const next = m.game!;
+    if (this.arenaTurn >= 0 && this.arenaTurn < lane.turn) {
+      const board = [...before.board],
+        dims = [...before.dims];
+      if (m.live && lane.last !== 'timeout' && before.active) {
+        before.hardDrop();
+        this.consume(dims, board);
+      } else this.motions = [];
+      this.selectedLayer = -1;
+      this.layerSlice = false;
+      if (lane.last === 'clear') {
+        if (m.live && !this.animations.some((a) => a.event.type === 'clear')) {
+          // The partner may have rotated and dropped between two samples.
+          this.burst(true, lane.combo);
+          this.sound('win');
+        }
+      } else this.notify(lane.last === 'timeout' ? '方块落定 · 再试一次' : '差一点，再试一次');
+      if (this.drawer === 'nudge' && (m.role === 'rotate' || m.role === 'wait')) this.drawer = '';
+      if (m.state.mode === 'relay') {
+        this.mode = m.role === 'wait' ? 'observe' : 'move';
+        this.clearInput();
+      }
+      if (m.state.mode === 'pair' && lane.last === 'clear') {
+        this.mode = m.role === 'rotate' ? 'observe' : 'move';
+        this.clearInput();
+      }
+    } else if (
+      this.arenaTurn === lane.turn &&
+      before.active &&
+      next.active &&
+      !this.reducedMotion
+    ) {
+      const from = before.cells(),
+        to = next.cells();
+      const event = { type: 'move', from, to, plane: '', direction: 1 } as MotionEvent;
+      if (cmd?.action === 'rotate') {
+        event.type = 'rotate';
+        event.plane = String(cmd.plane);
+        event.direction = Number(cmd.direction);
+      } else if (
+        !cmd &&
+        JSON.stringify(before.active.cells) !== JSON.stringify(next.active.cells)
+      ) {
+        // A partner's rotation uses the same geometric interpolation when
+        // the two snapshots differ by one quarter turn.
+        for (const plane of ['XY', 'XZ', 'YZ'])
+          for (const direction of [-1, 1]) {
+            if (
+              JSON.stringify(rotateCells(before.active.cells, plane, direction)) ===
+              JSON.stringify(next.active.cells)
+            ) {
+              event.type = 'rotate';
+              event.plane = plane;
+              event.direction = direction;
+            }
+          }
+      }
+      this.motions.push({ event, elapsed: 0, duration: event.type === 'rotate' ? 0.14 : 0.095 });
+    } else this.motions = [];
+    this.arenaTurn = lane.turn;
+    this.arenaPose = pose;
+    this.state = next;
+  }
+  playOnline(payload: Record<string, unknown>) {
+    if (!this.inArena) return;
+    const m = this.hub.match;
+    if (!m.live || !['move', 'rotate', 'drop', 'storm'].includes(String(payload.action))) return;
+    if (!m.input(payload)) {
+      if (m.role === 'wait') this.notify('等队友落下就轮到你');
+      else if (m.role === 'rotate' && payload.action === 'move')
+        this.notify('你负责转向，队友负责移动');
+      else if (payload.action === 'rotate')
+        this.notify(m.role === 'move' ? '转向交给队友' : '试试反转或移开');
+      return;
+    }
+    this.syncArena(payload);
+    if (payload.action === 'storm') {
+      this.sound('glass');
+      this.notify('流星雨已出发');
+    } else if (payload.action !== 'drop' || m.state.mode === 'pair') this.sound('click');
+    this.hub.closeTip(String(payload.action));
+  }
   get level() {
+    if (this.inArena) return undefined;
     return LEVELS.find((item) => item.id === this.run.levelId);
   }
   async begin(practice = false, mode = 'endless', levelId?: string) {
+    if (this.inArena || this.hub.match.room) return;
     if (mode === 'campaign') {
       const level = LEVELS.find((item) => item.id === levelId);
       if (!level || (!practice && !this.progress.unlocked(level.index))) return;
     }
+    if (practice && !this.development) return;
+    if (practice && !this.practice && this.runStarted) {
+      this.official = {
+        run: this.run,
+        recordStatus: this.recordStatus,
+        recorder: this.recorder,
+        used: this.rewards.used,
+        tutorialStep: this.tutorialStep,
+        settled: this.settled,
+        chapter: this.level?.chapter || 0,
+      };
+    }
     const token = ++this.runToken;
     this.cancelReward();
-    this.recorder?.invalidate();
+    if (!practice) this.recorder?.invalidate();
     this.recorder = null;
     this.pauseAfterConnect = false;
     this.recordStatus = practice ? 'practice' : 'local';
@@ -410,6 +754,7 @@ export class Tetracube extends Component {
       if (online) seed = online.seed;
     }
     this.practice = practice;
+    this.transient = false;
     this.run = createRun(mode, seed, levelId);
     this.state = this.run.game;
     this.setupRewards();
@@ -432,6 +777,7 @@ export class Tetracube extends Component {
     const token = ++this.rankToken,
       board = this.rankBoard;
     this.rankState = 'loading';
+    this.hub.rankPage = 0;
     this.rankRows = [];
     this.rankMe = undefined;
     const bridge = platform.SmallGamesServices;
@@ -447,6 +793,20 @@ export class Tetracube extends Component {
       }
       if (!bridge.metadata?.capabilities?.leaderboards) {
         if (token === this.rankToken) this.rankState = 'unavailable';
+        return;
+      }
+      // The two original boards retain verified history and the steps tie-breaker.
+      if (board !== 'endless' && board !== 'campaign' && this.hub.club.api?.club) {
+        const c = this.hub.club;
+        await c.ensure();
+        const data = await c.call('rankings', {
+          board,
+          ...(board.startsWith('level-') ? { mode: 'campaign', level: this.hub.rankLevel } : {}),
+        });
+        if (this.disposed || token !== this.rankToken || this.screen !== 'ranking') return;
+        this.rankRows = data.entries;
+        this.rankMe = data.me || undefined;
+        this.rankState = 'ready';
         return;
       }
       const result = await bridge.services.leaderboard({ boardId: board });
@@ -465,7 +825,7 @@ export class Tetracube extends Component {
     if (this.screen !== 'playing' || this.hidden || this.animating || this.rewards.pending) return;
     const dims = [...this.state.dims],
       before = this.state.board.map((c) => ({ ...c }));
-    if (this.run.status !== 'playing') return;
+    if (!this.inArena && this.run.status !== 'playing') return;
     const payload: Record<string, unknown> =
       action === 'move'
         ? { action, axis: Number(arg), direction }
@@ -474,6 +834,7 @@ export class Tetracube extends Component {
           : action === 'flip'
             ? { action, turn: String(arg) }
             : { action };
+    if (this.inArena) return this.playOnline(payload);
     const ok = applyInput(this.run, payload);
     if (ok) this.recorder?.record(payload, 0);
     if (ok && this.run.assisted) this.recorder?.invalidate('assisted');
@@ -481,8 +842,9 @@ export class Tetracube extends Component {
       if (action === 'rotate') this.notify('这个方向被挡住，试试反转或移开');
       return;
     }
+    this.hub.closeTip(action);
     this.consume(dims, before);
-    if (action !== 'tick') this.sound(action === 'drop' || action === 'flip' ? 'merge' : 'click');
+    if (action !== 'tick' && action !== 'drop') this.sound(action === 'flip' ? 'merge' : 'click');
     if (['move', 'rotate', 'drop', 'flip'][this.tutorialStep] === action) this.tutorialStep++;
     if (action === 'drop' || action === 'flip') this.fall = 0;
     this.persist();
@@ -509,24 +871,40 @@ export class Tetracube extends Component {
             : event.type === 'flip'
               ? 0.48
               : event.type === 'drop'
-                ? 0.2
-                : 0.24,
+                ? this.inArena
+                  ? 0.16
+                  : 0.2
+                : this.inArena
+                  ? 0.2
+                  : 0.24,
         });
         if (event.type === 'flip') dims = [...event.afterDims];
       }
       if (['lock', 'flip', 'compact', 'clear', 'revive'].includes(event.type)) board = event.after;
-      if (event.type === 'clear') {
+      if (event.type === 'revive') this.burst(false);
+    }
+  }
+  // Keep audio, vibration and particles on the visible contact frame. A
+  // drop followed by a clear has one impact even in reduced-motion mode.
+  feedback(event: MotionEvent) {
+    if (event.type === 'drop') {
+      if (this.animations[0]?.event.type !== 'clear') {
+        this.burst(false);
+        this.sound('merge');
+      }
+    } else if (event.type === 'clear') {
+      this.burst(true, this.inArena ? this.hub.match.lane.combo : event.combo);
+      this.sound('win');
+      if (!this.inArena)
         this.notify(
           event.combo > 1
             ? '连锁 ×' + event.combo + '   +' + event.points
             : '整层消除  +' + event.points,
         );
-        this.sound('win');
-      }
     }
   }
   settle() {
-    if (this.animating) return;
+    if (this.inArena || this.animating) return;
     checkRun(this.run);
     if (this.run.status !== 'playing' && this.screen === 'playing') {
       const result = runResult(this.run);
@@ -540,13 +918,25 @@ export class Tetracube extends Component {
         if (this.store.writable && this.state.score > this.best && this.run.mode === 'endless') {
           this.best = this.state.score;
           try {
-            sys.localStorage.setItem('tetracube.best.v1', JSON.stringify(this.best));
+            this.vault.setItem('tetracube.best.v1', JSON.stringify(this.best));
           } catch {}
+        }
+        if (this.hub.club.local && this.level && result.eligible) {
+          const id = 'level-' + this.level.id;
+          void this.hub.club
+            .grant('finish', id, null, requestId())
+            .then((data) => {
+              if (data?.message?.includes('10')) this.notify('首次通关 · +10 金币');
+            })
+            .catch((e) => this.hub.error(e));
         }
         const token = this.runToken;
         void this.recorder?.finish().then((receipt) => {
           if (token !== this.runToken || this.disposed) return;
-          if (receipt?.accepted) this.notify('成绩已通过验证，已更新排行榜');
+          if (receipt?.accepted) {
+            this.notify('成绩已验证');
+            if (this.hub.club.online) void this.hub.club.refreshWallet().catch(() => {});
+          }
         });
       }
       this.goto('result');
@@ -554,6 +944,7 @@ export class Tetracube extends Component {
     }
   }
   askReward(kind: RewardKind) {
+    if (this.inArena || (this.practice && this.provider()?.available)) return;
     if (this.animating || this.rewards.pending) return;
     if (kind === 'invert' && this.level && this.state.flipCount >= this.level.maxFlips) {
       this.notify('本关的整舱重排次数已用完');
@@ -614,21 +1005,38 @@ export class Tetracube extends Component {
     }
   }
   activate(id: string) {
-    if (this.hidden) return;
-    this.sound();
+    if (this.hidden || (this.hub.busy && this.screen === 'hub')) return;
+    this.ui.released = id;
+    this.ui.releasedAt = this.reducedMotion ? -1 : this.time;
+    id = ({ 'home-result': 'home', 'back-help': 'back' } as Record<string, string>)[id] || id;
+    this.toast = '';
+    if (id === 'dismiss-notice') return;
+    if (!this.unlockedAudio) {
+      this.unlockedAudio = true;
+      this.backgroundMusic();
+    }
+    if (
+      this.screen !== 'playing' ||
+      !/^(rotate-|nudge-[01]-|drop$|hold$|left$|right$|storm$)/.test(id)
+    )
+      this.sound();
+    this.hub.closeTip(id);
+    if (id.startsWith('dev:')) return this.devAction(id.slice(4));
+    if (this.screen === 'help' && this.hub.manual === 1 && this.pages.demoAction(id)) return;
     if (id === 'start') return this.begin();
     if (id === 'restart') return this.begin(this.practice, this.run.mode, this.run.levelId);
     if (id === 'levels') {
+      if (this.practice && this.screen === 'result') this.transient = true;
       this.goto('levels');
       return;
     }
     if (id === 'next-level' && this.level) {
       const next = LEVELS[this.level.index + 1];
-      if (next) return this.begin(false, 'campaign', next.id);
+      if (next) return this.begin(this.practice, 'campaign', next.id);
       this.goto('levels');
       return;
     }
-    if (id.startsWith('level-')) return this.begin(false, 'campaign', id.slice(6));
+    if (id.startsWith('level-')) return this.begin(this.transient, 'campaign', id.slice(6));
     if (id === 'chapter-prev' || id === 'chapter-next') {
       this.chapter = Math.max(
         0,
@@ -641,7 +1049,16 @@ export class Tetracube extends Component {
       void this.loadRanking();
       return;
     }
-    if (id === 'rank-campaign' || id === 'rank-endless') {
+    if (
+      [
+        'rank-campaign',
+        'rank-endless',
+        'rank-level-score',
+        'rank-level-time',
+        'rank-points',
+        'rank-win-rate',
+      ].includes(id)
+    ) {
       this.rankBoard = id.slice(5);
       void this.loadRanking();
       return;
@@ -653,6 +1070,12 @@ export class Tetracube extends Component {
     if (id === 'settings') {
       this.returnScreen = this.screen;
       this.goto('settings');
+      return;
+    }
+    if (id === 'nudge-open') {
+      this.drawer = this.drawer === 'nudge' ? '' : 'nudge';
+      this.mode = 'move';
+      this.clearInput();
       return;
     }
     if (id === 'view-open' || id === 'layer-open' || id === 'more-open') {
@@ -695,7 +1118,7 @@ export class Tetracube extends Component {
       this.layerSlice = false;
       return;
     }
-    if (id === 'finish-run') {
+    if (id === 'finish-run' && !this.inArena) {
       this.goto('playing');
       this.command('end');
       return;
@@ -710,10 +1133,15 @@ export class Tetracube extends Component {
       return;
     }
     if (id === 'resume') {
+      if (this.inArena) {
+        if (this.hub.match.live) this.goto('playing');
+        return;
+      }
       this.goto(this.run.status === 'playing' ? 'playing' : 'result');
       return;
     }
     if (id === 'home') {
+      if (this.inArena) return;
       if (this.screen === 'connecting') {
         this.runToken++;
         this.recorder?.invalidate();
@@ -725,6 +1153,8 @@ export class Tetracube extends Component {
       return;
     }
     if (id === 'help') {
+      this.pages.resetDemo();
+      this.hub.manual = 0;
       this.returnScreen = this.screen;
       this.goto('help');
       return;
@@ -733,19 +1163,32 @@ export class Tetracube extends Component {
       this.goto(this.returnScreen);
       return;
     }
-    if (id === 'sound' || id === 'motion') {
+    if (
+      [
+        'sound',
+        'music',
+        'motion',
+        'vibrate',
+        'sensitivity',
+        'hints',
+        'decorations',
+        'reset-hints',
+      ].includes(id)
+    ) {
       if (id === 'sound') this.soundEnabled = !this.soundEnabled;
-      else this.reducedMotion = !this.reducedMotion;
-      if (this.reducedMotion) {
-        this.motions = [];
-        this.ui.projection.stopOrbit();
+      if (id === 'music') this.musicEnabled = !this.musicEnabled;
+      if (id === 'motion') this.reducedMotion = !this.reducedMotion;
+      if (id === 'decorations') this.decorations = !this.decorations;
+      if (id === 'vibrate') this.vibration = !this.vibration;
+      if (id === 'sensitivity')
+        this.sensitivity = this.sensitivity === 1 ? 1.35 : this.sensitivity === 1.35 ? 0.7 : 1;
+      if (id === 'hints') this.hints = !this.hints;
+      if (id === 'reset-hints') {
+        this.hints = true;
+        this.hub.club.resetGuide();
+        this.notify('新手引导已重置');
       }
-      try {
-        sys.localStorage.setItem(
-          'tetracube.settings.v1',
-          JSON.stringify({ sound: this.soundEnabled, reducedMotion: this.reducedMotion }),
-        );
-      } catch {}
+      this.settingsChanged();
       return;
     }
     if (id === 'cancel') {
@@ -788,7 +1231,14 @@ export class Tetracube extends Component {
       this.command('flip', id);
       return;
     }
-    if (id === 'drop' || id === 'hold') this.command(id);
+    if (id === 'drop' || id === 'hold') return this.command(id);
+    if (id.startsWith('nudge-')) {
+      this.mode = 'move';
+      const [, a, d] = id.split('-');
+      this.command('move', Number(a), d === 'p' ? 1 : -1);
+      return;
+    }
+    void this.hub.activate(id).catch((e) => this.hub.error(e));
   }
   point(event: EventTouch | EventMouse) {
     const p = event.getUILocation();
@@ -842,8 +1292,8 @@ export class Tetracube extends Component {
     }
     if (this.animating) return;
     const delta = this.ui.projection.planeDelta(dx, dy, p.anchor);
-    p.dx += delta.x;
-    p.dy += delta.y;
+    p.dx += delta.x * this.sensitivity;
+    p.dy += delta.y * this.sensitivity;
     for (const [axis, field] of [
       [0, 'dx'],
       [1, 'dy'],
@@ -965,6 +1415,11 @@ export class Tetracube extends Component {
     this.pressEnd(-1, p.x, p.y);
   }
   keyDown(e: EventKeyboard) {
+    if (this.hub.confirm) {
+      if (e.keyCode === KeyCode.ESCAPE && !this.hub.busy) this.hub.confirm = '';
+      return;
+    }
+    if (browser && document.getElementById('orbit-field')) return;
     if (e.keyCode === KeyCode.SHIFT_LEFT || e.keyCode === KeyCode.SHIFT_RIGHT) {
       this.shift = true;
       return;
@@ -1026,516 +1481,98 @@ export class Tetracube extends Component {
   layout() {
     const u = this.ui,
       s = this.safe,
-      land = u.w > u.h * 1.15,
-      m = 10;
+      land = u.w > u.h * 1.15;
+    const m = land && u.h < 390 ? 6 : 10;
     const x = s.left + m,
       y = s.top + m,
       w = u.w - s.left - s.right - m * 2,
       h = u.h - s.top - s.bottom - m * 2;
-    const cw = land ? Math.min(310, w * 0.39) : Math.min(540, w),
+    const spacious = land && h >= 472;
+    const cw = land
+        ? Math.min(spacious ? 460 : 385, Math.max(244, w * (spacious ? 0.407 : 0.433)))
+        : Math.min(535, w),
       cx = land ? x + w - cw : x + (w - cw) / 2;
-    const controls: Rect = { x: cx, y: land ? y + 46 : y + h - 148, w: cw, h: 148 };
-    const drawerHeight = this.drawer ? (this.drawer === 'layer' ? 156 : 106) : 0;
+    const ch = spacious
+      ? Math.min(264, Math.max(198, h * 0.346))
+      : land
+        ? Math.min(187, Math.max(144, h - 162))
+        : Math.min(218, Math.max(156, h * 0.247));
+    const preview = spacious ? Math.min(92, h * 0.124) : 41;
+    const below = land && !spacious;
+    const controls: Rect = { x: cx, y: below ? y + 47 : y + h - ch, w: cw, h: ch };
+    const dh = this.drawer ? (this.drawer === 'layer' ? 145 : 106) : 0;
     const drawer: Rect = {
       x: cx,
-      y: land ? controls.y + controls.h + 6 : controls.y - drawerHeight - 6,
+      y: below ? controls.y + ch + 6 : controls.y - dh - 6,
       w: cw,
-      h: land ? Math.min(drawerHeight, y + h - controls.y - controls.h - 6) : drawerHeight,
+      h: below ? Math.min(dh, y + h - controls.y - ch - 6) : dh,
     };
-    const scene: Rect = land
-      ? { x, y: y + 68, w: w - cw - 12, h: h - 72 }
-      : { x, y: y + 116, w, h: Math.max(120, (this.drawer ? drawer.y : controls.y) - y - 126) };
-    return { land, x, y, w, h, scene, controls, drawer };
+    const padY = y + preview + 9;
+    const pad: Rect | null = spacious
+      ? { x: cx, y: padY, w: cw, h: (this.drawer ? drawer.y : controls.y) - 9 - padY }
+      : null;
+    const top = land ? 48 : h < 675 ? 92 : 110;
+    const hintH = this.inArena || this.hints || this.practice || this.run.assisted ? 44 : 6;
+    const cap = land ? y + h - hintH : (this.drawer ? drawer.y : controls.y) - hintH;
+    const scene: Rect = {
+      x: land ? x : cx,
+      y: y + top,
+      w: land ? w - cw - 10 : cw,
+      h: Math.max(60, cap - y - top),
+    };
+    return { land, x, y, w, h, scene, controls, drawer, preview, pad };
   }
   render() {
-    if (!this.ui || this.disposed) return;
+    if (!this.initialized || this.disposed) return;
     const u = this.ui,
-      l = this.layout();
+      l = this.layout(),
+      hub = this.hub;
     u.begin();
-    u.background(
-      this.screen === 'home' || (this.screen === 'help' && this.returnScreen === 'home'),
+    u.notice = this.time < this.toastUntil ? this.toast : '';
+    u.clock = this.reducedMotion ? 0 : this.time;
+    u.outfit = hub.outfit;
+    hub.guide = '';
+    u.interference = !!(
+      this.inArena &&
+      hub.match.lane &&
+      hub.match.lane.storm > hub.match.state.ms
     );
+    u.background(this.screen === 'home' || this.screen === 'levels' || this.screen === 'hub');
     if (!u.ready) {
-      u.text('loading', u.error || '正在连接空间俄罗斯方块…', u.w / 2, u.h / 2, 20, u.w - 30);
-      if (u.error) u.button('retry-assets', '重新加载', u.w / 2 - 80, u.h / 2 + 35, 160);
+      u.star(u.w / 2, u.h / 2 - 32, 18, C.amber);
+      u.text('loading', u.error || '正在点亮星空…', u.w / 2, u.h / 2 + 12, 18, u.w - 30);
+      if (u.error) u.button('retry-assets', '重新加载', u.w / 2 - 80, u.h / 2 + 48, 160);
       u.end();
       return;
     }
     if (!this.ready) {
       this.ready = true;
-      if (sys.isBrowser) {
+      if (browser) {
         document.body.dataset.tetracubeReady = 'true';
         document.getElementById('tetracube-loading')?.remove();
       }
     }
-    if (this.screen === 'home') this.home(l);
-    else if (this.screen === 'levels') this.levels(l);
-    else if (this.screen === 'ranking') this.ranking(l);
-    else if (this.screen === 'settings') this.settings(l);
-    else if (this.screen === 'help' && this.returnScreen === 'home') {
-      this.home(l);
-      this.overlay();
-    } else if (this.screen === 'connecting') {
-      u.text('connect-title', '准备挑战', u.w / 2, u.h / 2 - 25, 28, l.w);
-      u.text(
-        'connect-copy',
-        '正在连接排行榜，稍后即可开始',
-        u.w / 2,
-        u.h / 2 + 15,
-        14,
-        l.w,
-        C.muted,
-      );
-      u.button('home', '返回首页', u.w / 2 - 100, u.h / 2 + 65, 200);
-    } else {
-      this.playfield(l);
-      if (this.screen !== 'playing') this.overlay();
+    const playing = this.screen === 'playing';
+    if (playing) {
+      this.playfield(l.scene);
+      this.hud.draw(l);
+    } else this.pages.draw(l);
+    this.hud.effects(l);
+    if (u.notice && this.screen !== 'connecting') {
+      const tw = Math.min(playing ? l.scene.w : l.w - 4, Math.max(145, u.notice.length * 15 + 40));
+      const cx = playing ? l.scene.x + l.scene.w / 2 : l.x + l.w / 2;
+      const cy = playing ? l.scene.y + 23 : l.y + l.h * 0.33;
+      u.panel(cx - tw / 2, cy - 18, tw, 36, '#0c164afc', '#6f9fea', 18, 7);
+      u.text('toast', u.notice, cx, cy, 14, tw - 18, C.text, 8, 34);
     }
-    if (this.toast && this.time < this.toastUntil && this.screen === 'playing') {
-      const w = Math.min(u.w - 20, 460);
-      u.panel((u.w - w) / 2, this.safe.top + 65, w, 44, '#0e1e38ee', '#789dbb', 10, 5);
-      u.text('toast', this.toast, u.w / 2, this.safe.top + 87, 13, w - 12, C.text, 6, 38);
-    }
-    if (this.practice)
-      u.text(
-        'practice',
-        '开发试玩 · 不保存',
-        u.w / 2,
-        u.h - this.safe.bottom - 8,
-        10,
-        180,
-        C.amber,
-        6,
-      );
+    const duration = this.reducedMotion ? 0 : 0.26;
+    const progress = duration ? (this.time - this.pageStart) / duration : 1;
+    u.animate(progress, playing ? 'dissolve' : u.outfit['转场'] || 'lift', this.backwards);
     u.end();
     this.accessible();
   }
-  pageTitle(title: string, l: ReturnType<Tetracube['layout']>, back = 'home') {
+  playfield(scene: Rect) {
     const u = this.ui;
-    u.button(back, '‹', l.x, l.y, 44, 44);
-    u.text('page-title', title, l.x + l.w / 2, l.y + 22, 25, l.w - 110);
-    u.line({ x: l.x, y: l.y + 56 }, { x: l.x + l.w, y: l.y + 56 }, '#24415a', 1, 3);
-  }
-  home(l: ReturnType<Tetracube['layout']>) {
-    const u = this.ui,
-      menuW = l.land ? Math.min(350, l.w * 0.46) : Math.min(370, l.w),
-      x = l.land ? l.x + l.w - menuW : l.x + (l.w - menuW) / 2;
-    const center = x + menuW / 2;
-    const titleX = l.land ? l.x + (l.w - menuW) / 2 : u.w / 2;
-    u.text(
-      'title',
-      '空间俄罗斯方块',
-      titleX,
-      l.y + (l.land ? 40 : 45),
-      Math.min(33, l.w / 10),
-      l.land ? l.w - menuW : l.w,
-      C.text,
-    );
-    u.text(
-      'subtitle',
-      '立体堆叠 · 旋转消层',
-      titleX,
-      l.y + (l.land ? 74 : 80),
-      13,
-      l.land ? l.w - menuW : l.w,
-      C.mint,
-    );
-    const footer = l.y + l.h - 48;
-    const cardsY = l.land ? l.y + 24 : footer - (this.runStarted ? 258 : 206);
-    const hero = l.land
-      ? { x: l.x, y: l.y + 94, w: l.w - menuW - 14, h: l.h - 108 }
-      : { x: l.x, y: l.y + 100, w: l.w, h: Math.max(90, cardsY - l.y - 108) };
-    u.hero(hero);
-    let row = cardsY;
-    if (this.runStarted) {
-      u.button(
-        'continue',
-        this.run.status === 'playing' ? '继续上次对局' : '查看上次成绩',
-        x,
-        row,
-        menuW,
-        44,
-        'mint',
-      );
-      row += 52;
-    }
-    const card = (
-      id: string,
-      title: string,
-      caption: string,
-      metric: string,
-      tone: string,
-      yy: number,
-    ) => {
-      u.button(id, '', x, yy, menuW, 88, tone);
-      u.mini(
-        id,
-        id === 'levels'
-          ? [
-              [0, 0, 0],
-              [1, 0, 0],
-              [1, 0, 1],
-              [1, 1, 0],
-            ]
-          : [
-              [0, 0, 0],
-              [1, 0, 0],
-              [2, 0, 0],
-              [2, 0, 1],
-            ],
-        id === 'levels' ? C.amber : '#75cde8',
-        x + 38,
-        yy + 43,
-        13,
-      );
-      u.text(
-        id + '-title',
-        title,
-        x + menuW * 0.57,
-        yy + 23,
-        21,
-        menuW - 80,
-        id === 'levels' ? C.ink : C.text,
-      );
-      u.text(
-        id + '-caption',
-        caption,
-        x + menuW * 0.57,
-        yy + 47,
-        11,
-        menuW - 70,
-        id === 'levels' ? '#56391c' : C.muted,
-      );
-      u.text(
-        id + '-metric',
-        metric,
-        x + menuW * 0.57,
-        yy + 68,
-        12,
-        menuW - 70,
-        id === 'levels' ? '#56391c' : C.mint,
-      );
-      u.controls[u.controls.length - 1].label = title;
-    };
-    card(
-      'levels',
-      '关卡挑战',
-      '观察空间，完成消层挑战',
-      Object.keys(this.progress.levels).length + ' / ' + LEVELS.length + ' 关',
-      'amber',
-      row,
-    );
-    card('start', '经典积分', '自由堆叠，挑战更高得分', '最高得分  ' + this.best, 'blue', row + 98);
-    const bw = (menuW - 16) / 3;
-    for (const [i, [id, label]] of [
-      ['ranking', '排行榜'],
-      ['help', '玩法'],
-      ['settings', '设置'],
-    ].entries())
-      u.button(id, label, x + i * (bw + 8), l.land ? Math.min(footer, row + 202) : footer, bw, 44);
-  }
-  levels(l: ReturnType<Tetracube['layout']>) {
-    const u = this.ui;
-    this.pageTitle('关卡挑战', l);
-    u.text('chapter', CHAPTERS[this.chapter], u.w / 2, l.y + 80, 20, l.w, C.mint);
-    const cols = l.land ? 3 : 2,
-      rows = l.land ? 2 : 3,
-      gap = 10,
-      cw = (l.w - gap * (cols - 1)) / cols;
-    const top = l.y + (l.land ? 102 : 110),
-      footer = l.y + l.h - 44,
-      ch = (footer - top - 20 - gap * (rows - 1)) / rows;
-    for (const level of LEVELS.slice(this.chapter * 6, this.chapter * 6 + 6)) {
-      const i = level.index % 6,
-        x = l.x + (i % cols) * (cw + gap),
-        y = top + Math.floor(i / cols) * (ch + gap),
-        entry = this.progress.levels[level.id];
-      const unlocked = this.progress.unlocked(level.index);
-      u.button('level-' + level.id, '', x, y, cw, ch, unlocked ? 'blue' : 'blue', !unlocked);
-      u.text(
-        'level-number-' + i,
-        String(level.index + 1).padStart(2, '0'),
-        x + 24,
-        y + 20,
-        20,
-        40,
-        unlocked ? C.text : C.muted,
-      );
-      u.text(
-        'level-stars-' + i,
-        entry
-          ? '★'.repeat(entry.stars) + '☆'.repeat(3 - entry.stars)
-          : unlocked
-            ? '新挑战'
-            : '未解锁',
-        x + cw - 47,
-        y + 20,
-        12,
-        84,
-        entry ? C.amber : C.muted,
-      );
-      u.mini(
-        'level-mini-' + i,
-        level.target,
-        unlocked ? ['#62cbe4', '#e8bd7e', '#aa97e2'][this.chapter] : '#46566d',
-        x + cw / 2,
-        y + ch * 0.49,
-        Math.min(18, ch * 0.15),
-      );
-      u.text(
-        'level-name-' + i,
-        level.name,
-        x + cw / 2,
-        y + ch - 35,
-        Math.min(15, cw / 9),
-        cw - 12,
-        unlocked ? C.text : C.muted,
-      );
-      u.text(
-        'level-goal-' + i,
-        level.targetLines +
-          ' 层 · ' +
-          level.dims[0] +
-          '×' +
-          level.dims[1] +
-          ' · ' +
-          level.pieceLimit +
-          ' 块',
-        x + cw / 2,
-        y + ch - 17,
-        11,
-        cw - 10,
-        C.muted,
-      );
-      u.controls[u.controls.length - 1].label = '第' + (level.index + 1) + '关 ' + level.name;
-    }
-    u.button('chapter-prev', '‹ 上一章', l.x, footer, 110, 44, 'blue', this.chapter === 0);
-    u.text(
-      'chapter-index',
-      '第 ' + (this.chapter + 1) + ' / ' + CHAPTERS.length + ' 章',
-      u.w / 2,
-      footer + 22,
-      13,
-      105,
-      C.muted,
-    );
-    u.button(
-      'chapter-next',
-      '下一章 ›',
-      l.x + l.w - 110,
-      footer,
-      110,
-      44,
-      'blue',
-      this.chapter === CHAPTERS.length - 1,
-    );
-  }
-  ranking(l: ReturnType<Tetracube['layout']>) {
-    const u = this.ui;
-    this.pageTitle('排行榜', l);
-    const w = Math.min(600, l.w),
-      x = l.x + (l.w - w) / 2,
-      bw = (w - 8) / 2;
-    u.button(
-      'rank-campaign',
-      '关卡榜',
-      x,
-      l.y + 70,
-      bw,
-      44,
-      this.rankBoard === 'campaign' ? 'amber' : 'blue',
-    );
-    u.button(
-      'rank-endless',
-      '积分榜',
-      x + bw + 8,
-      l.y + 70,
-      bw,
-      44,
-      this.rankBoard === 'endless' ? 'amber' : 'blue',
-    );
-    u.text(
-      'rank-rule',
-      this.rankBoard === 'campaign'
-        ? '最高验证通关优先，同关步数更少优先'
-        : '单局积分优先，同分步数更少优先',
-      u.w / 2,
-      l.y + 137,
-      13,
-      w,
-      C.muted,
-    );
-    const top = l.y + 158,
-      footer = l.y + l.h - 48;
-    const compact = footer - top < 220;
-    if (this.rankState === 'ready' && this.rankRows.length) {
-      const count = Math.max(1, Math.min(8, Math.floor((footer - top - 64) / 46)));
-      this.rankRows.slice(0, count).forEach((row, i) => {
-        const yy = top + i * 46;
-        u.panel(x, yy, w, 40, i % 2 ? '#0b2135' : '#102a40', '', 6);
-        u.text(
-          'rank-no-' + i,
-          String(row.rank),
-          x + 24,
-          yy + 20,
-          18,
-          40,
-          i < 3 ? C.amber : C.muted,
-        );
-        u.text(
-          'rank-name-' + i,
-          (row.name || row.nickname || '玩家').slice(0, 12),
-          x + w * 0.38,
-          yy + 20,
-          14,
-          w * 0.43,
-        );
-        u.text(
-          'rank-score-' + i,
-          row.score +
-            (this.rankBoard === 'campaign' ? ' 关' : ' 分') +
-            ' · ' +
-            row.secondary +
-            ' 步',
-          x + w * 0.8,
-          yy + 20,
-          12,
-          w * 0.37,
-          C.mint,
-        );
-      });
-    } else {
-      const title =
-        this.rankState === 'loading'
-          ? '正在读取排行榜…'
-          : this.rankState === 'ready'
-            ? '还没有上榜成绩'
-            : this.rankState === 'offline'
-              ? '当前为离线模式'
-              : this.rankState === 'unavailable'
-                ? '排行榜暂未启用'
-                : '暂时无法连接排行榜';
-      u.mini(
-        'rank-empty',
-        [
-          [0, 0, 0],
-          [1, 0, 0],
-          [0, 1, 0],
-          [0, 0, 1],
-        ],
-        C.amber,
-        u.w / 2,
-        top + (compact ? 30 : 60),
-        compact ? 18 : 24,
-      );
-      u.text('rank-empty-title', title, u.w / 2, top + (compact ? 77 : 126), compact ? 17 : 19, w);
-      u.text(
-        'rank-empty-copy',
-        this.rankState === 'ready'
-          ? '完成一次公平挑战，留下你的成绩'
-          : '本地挑战和存档仍可正常使用',
-        u.w / 2,
-        top + (compact ? 103 : 162),
-        13,
-        w,
-        C.muted,
-      );
-    }
-    u.text(
-      'my-rank',
-      this.rankMe
-        ? '我的名次 ' +
-            this.rankMe.rank +
-            ' · ' +
-            this.rankMe.score +
-            (this.rankBoard === 'campaign' ? ' 关' : ' 分')
-        : '我的成绩：尚未入榜',
-      u.w / 2,
-      footer - 30,
-      13,
-      w,
-      C.amber,
-    );
-    u.button('rank-refresh', '刷新排行榜', x, footer, w, 44, 'blue', this.rankState === 'loading');
-  }
-  settings(l: ReturnType<Tetracube['layout']>) {
-    const u = this.ui;
-    this.pageTitle('设置', l, 'back');
-    const w = Math.min(360, l.w),
-      x = (u.w - w) / 2,
-      y = l.y + 100;
-    u.button('sound', this.soundEnabled ? '音效：开' : '音效：关', x, y, w, 52, 'blue');
-    u.button(
-      'motion',
-      this.reducedMotion ? '动态效果：简化' : '动态效果：完整',
-      x,
-      y + 66,
-      w,
-      52,
-      'blue',
-    );
-    u.text(
-      'settings-copy',
-      '音效与动态设置保存在当前设备。\n缩放与观察不会改变方块的位置。',
-      u.w / 2,
-      y + 164,
-      14,
-      w,
-      C.muted,
-      4,
-      54,
-    );
-  }
-  playfield(l: ReturnType<Tetracube['layout']>) {
-    const u = this.ui,
-      { x, y, scene, controls: r } = l,
-      fieldW = l.land ? scene.w : l.w;
-    u.text(
-      'run-title',
-      this.level
-        ? '第 ' + String(this.level.index + 1).padStart(2, '0') + ' 关 · ' + this.level.name
-        : '经典积分',
-      x + fieldW / 2 - 15,
-      y + 15,
-      17,
-      fieldW - 62,
-    );
-    u.pause(x + fieldW - 44, y);
-    u.text('score', '得分 ' + this.state.score, x + 70, y + 48, 17, 140, C.amber);
-    u.text(
-      'lines',
-      this.level
-        ? this.state.lines +
-            '/' +
-            this.level.targetLines +
-            '层 · 余' +
-            Math.max(0, this.level.pieceLimit - this.state.placed) +
-            '块'
-        : '已消除 ' + this.state.lines + ' 层',
-      x + fieldW - 80,
-      y + 48,
-      15,
-      145,
-      C.mint,
-    );
-    const previewX = l.land ? r.x : x,
-      previewY = l.land ? y : y + 70,
-      previewW = l.land ? r.w : fieldW;
-    const pw = (previewW - 16) / 3;
-    this.state.next.slice(0, 3).forEach((next, i) => {
-      const px = previewX + i * (pw + 8);
-      u.panel(px, previewY, pw, 40, '#0d273d', '#284b65', 7);
-      u.text(
-        'next-label-' + i,
-        i === 0 ? '下一块' : String(i + 1),
-        px + 19,
-        previewY + 20,
-        10,
-        36,
-        C.muted,
-      );
-      u.mini('next-' + i, next.cells, next.color, px + pw * 0.65, previewY + 20, 9);
-    });
     let dims = this.state.dims,
       board = this.state.board,
       active = this.state.cells(),
@@ -1584,7 +1621,7 @@ export class Tetracube extends Component {
       dims,
       board,
       active,
-      this.state.active?.color || C.amber,
+      a?.event.piece?.color || this.state.active?.color || C.amber,
       ghost,
       flip,
       activeTurn,
@@ -1593,418 +1630,6 @@ export class Tetracube extends Component {
         : Math.min(this.selectedLayer, dims[2] - 1),
       this.layerSlice,
     );
-    const disabled = this.animating || this.screen !== 'playing';
-    const gap = 6,
-      compact = r.w < 280,
-      third = (r.w - gap * 2) / 3,
-      quarter = (r.w - gap * 3) / 4;
-    for (const [i, [id, label]] of [
-      ['move', compact ? '移动' : '移动方块'],
-      ['observe', compact ? '观察' : '观察旋转'],
-    ].entries())
-      u.button(
-        id,
-        label + (this.mode === id ? ' ✓' : ''),
-        r.x + i * (third + gap),
-        r.y,
-        third,
-        48,
-        this.mode === id ? 'mint' : 'blue',
-        this.screen !== 'playing',
-      );
-    u.button(
-      'drop',
-      compact ? '↓ 落下' : '↓ 直接落下',
-      r.x + 2 * (third + gap),
-      r.y,
-      third,
-      48,
-      'amber',
-      disabled,
-    );
-    for (const [i, plane] of ['XY', 'XZ', 'YZ'].entries())
-      u.button(
-        'rotate-' + plane + (this.reverse ? '-minus' : '-plus'),
-        (compact ? '' : '↻ ') + ['平转', '前后', '左右'][i],
-        r.x + i * (quarter + gap),
-        r.y + 54,
-        quarter,
-        44,
-        'blue',
-        disabled,
-      );
-    u.button(
-      'reverse',
-      this.reverse ? '反向 ✓' : '反向',
-      r.x + 3 * (quarter + gap),
-      r.y + 54,
-      quarter,
-      44,
-      this.reverse ? 'mint' : 'blue',
-      disabled,
-    );
-    for (const [i, [id, label]] of [
-      ['view', '视角'],
-      ['layer', '层面'],
-      ['more', '更多'],
-    ].entries())
-      u.button(
-        id + '-open',
-        label + (this.drawer === id ? ' ▴' : ' ▾'),
-        r.x + i * (third + gap),
-        r.y + 104,
-        third,
-        44,
-        this.drawer === id ? 'mint' : 'blue',
-        this.screen !== 'playing',
-      );
-    if (this.drawer) this.quickControls(l.drawer, disabled);
-  }
-  quickControls(r: Rect, disabled: boolean) {
-    const u = this.ui,
-      x = r.x + 6,
-      y = r.y + 6,
-      w = r.w - 12,
-      quarter = (w - 18) / 4,
-      third = (w - 12) / 3;
-    u.panel(r.x, r.y, r.w, r.h, '#0c263c', '#284b65', 9);
-    if (this.drawer === 'view') {
-      for (const [i, name] of ['iso', 'top', 'front', 'side'].entries())
-        u.button(
-          'view-' + name,
-          ['立体', '俯视', '正面', '侧面'][i],
-          x + i * (quarter + 6),
-          y,
-          quarter,
-          44,
-          this.viewName === name ? 'mint' : 'blue',
-        );
-      for (const [i, [id, label]] of [
-        ['zoom-out', '− 缩小'],
-        ['fit', Math.round(u.projection.zoom * 100) + '%'],
-        ['zoom-in', '＋ 放大'],
-        ['pan', this.mode === 'pan' ? '平移 ✓' : '平移'],
-      ].entries())
-        u.button(
-          id,
-          label,
-          x + i * (quarter + 6),
-          y + 50,
-          quarter,
-          44,
-          id === 'pan' && this.mode === 'pan' ? 'mint' : 'blue',
-        );
-    } else if (this.drawer === 'layer') {
-      const layer =
-        this.selectedLayer < 0
-          ? Math.max(0, Math.min(...this.state.ghost().map((c) => c[2]), this.state.dims[2] - 1))
-          : Math.min(this.selectedLayer, this.state.dims[2] - 1);
-      const [columns, rows] = this.state.dims,
-        occupied = this.state.board.filter((c) => c.z === layer),
-        cells = new Map(occupied.map((c) => [c.x + ',' + c.y, c.color])),
-        ghosts = new Set(
-          this.state
-            .ghost()
-            .filter((c) => c[2] === layer)
-            .map((c) => c[0] + ',' + c[1]),
-        ),
-        gridW = Math.min(120, w * 0.4),
-        cell = Math.min(gridW / columns, (r.h - 34) / rows),
-        gx = x + (gridW - columns * cell) / 2,
-        gy = y + 22,
-        bx = x + gridW + 8,
-        by = r.h < 150 ? y : gy,
-        bw = (w - gridW - 14) / 2;
-      u.text(
-        'layer-info',
-        (r.h < 150 ? layer + 1 + '层·' : '第 ' + (layer + 1) + ' 层 · ') +
-          occupied.length +
-          '/' +
-          columns * rows +
-          (r.h < 150 ? '' : ' 格'),
-        r.h < 150 ? x + gridW / 2 : r.x + r.w / 2,
-        y + 8,
-        12,
-        r.h < 150 ? gridW : w,
-        C.amber,
-      );
-      for (let yy = 0; yy < rows; yy++)
-        for (let xx = 0; xx < columns; xx++) {
-          const key = xx + ',' + yy;
-          u.panel(
-            gx + xx * cell,
-            gy + yy * cell,
-            cell,
-            cell,
-            cells.get(key) || '#173149',
-            ghosts.has(key) ? '#81edce' : '#6b879d',
-            0,
-          );
-        }
-      u.button('layer-down', '− 下层', bx, by, bw, 44, 'blue', layer === 0);
-      u.button(
-        'layer-up',
-        '＋ 上层',
-        bx + bw + 6,
-        by,
-        bw,
-        44,
-        'blue',
-        layer === this.state.dims[2] - 1,
-      );
-      u.button(
-        'layer-slice',
-        this.layerSlice ? '看全层' : '藏上层',
-        bx,
-        by + 50,
-        bw,
-        44,
-        this.layerSlice ? 'mint' : 'blue',
-      );
-      u.button(
-        'layer-auto',
-        bw < 70 ? '跟随' : '跟随落点',
-        bx + bw + 6,
-        by + 50,
-        bw,
-        44,
-        this.selectedLayer < 0 && !this.layerSlice ? 'mint' : 'blue',
-      );
-    } else {
-      const limit = !!this.level && this.state.flipCount >= this.level.maxFlips;
-      u.button(
-        'hold',
-        this.state.held ? '换入' : '暂存',
-        x,
-        y,
-        third,
-        44,
-        'blue',
-        disabled || this.state.holdUsed,
-      );
-      if (this.state.held)
-        u.mini('held', this.state.held.cells, this.state.held.color, x + third - 15, y + 10, 4);
-      u.button('left', '左翻90°', x + third + 6, y, third, 44, 'violet', disabled || limit);
-      u.button('right', '右翻90°', x + 2 * (third + 6), y, third, 44, 'violet', disabled || limit);
-      u.button('invert', '辅助180°', x, y + 50, third, 44, 'violet', disabled || limit);
-      u.text(
-        'tools-tip',
-        '180°辅助不计排行' +
-          (this.level ? '\n重排 ' + this.state.flipCount + '/' + this.level.maxFlips + ' 次' : ''),
-        x + third + 6 + (w - third - 6) / 2,
-        y + 72,
-        12,
-        w - third - 8,
-        C.muted,
-        4,
-        40,
-      );
-    }
-  }
-  overlay() {
-    const u = this.ui;
-    u.controls = [];
-    u.panel(0, 0, u.w, u.h, '#05091bba', '', 0, 5);
-    const wide = u.w > u.h * 1.15;
-    const w = Math.min(
-        this.screen === 'help' && wide ? 660 : 370,
-        u.w - this.safe.left - this.safe.right - 24,
-      ),
-      h = Math.min(this.screen === 'help' ? 520 : 420, u.h - this.safe.top - this.safe.bottom - 24),
-      x = (u.w - w) / 2,
-      y = this.safe.top + (u.h - this.safe.top - this.safe.bottom - h) / 2;
-    u.panel(x, y, w, h, '#101c35f8', '#6a92bc', 18, 5);
-    const title =
-      this.screen === 'paused'
-        ? '暂停'
-        : this.screen === 'result'
-          ? this.run.status === 'won'
-            ? '挑战完成'
-            : this.level
-              ? '挑战结束'
-              : '本局结束'
-          : this.screen === 'reward'
-            ? this.rewardKind === 'revive'
-              ? '救援续局'
-              : '空间重排'
-            : '玩法说明';
-    u.text('modal-title', title, u.w / 2, y + 38, 29, w - 20, C.text, 6);
-    const button = (id: string, label: string, row: number, tone = 'blue', disabled = false) =>
-      u.button(id, label, x + 18, y + row, w - 36, 46, tone, disabled, 5);
-    if (this.screen === 'paused') {
-      u.text(
-        'paused-score',
-        '得分 ' + this.state.score + '  ·  已消除 ' + this.state.lines + ' 层',
-        u.w / 2,
-        y + 78,
-        14,
-        w - 20,
-        C.mint,
-        6,
-      );
-      if (h < 400) {
-        button('resume', '继续游戏', 106, 'amber');
-        const bw = (w - 44) / 2;
-        u.button(
-          'sound',
-          this.soundEnabled ? '音效：开' : '音效：关',
-          x + 18,
-          y + 162,
-          bw,
-          46,
-          'blue',
-          false,
-          5,
-        );
-        u.button(
-          'motion',
-          this.reducedMotion ? '动态：简化' : '动态：完整',
-          x + 26 + bw,
-          y + 162,
-          bw,
-          46,
-          'blue',
-          false,
-          5,
-        );
-        u.button(
-          this.level ? 'help' : 'finish-run',
-          this.level ? '玩法说明' : '结算本局',
-          x + 18,
-          y + 218,
-          bw,
-          46,
-          'blue',
-          false,
-          5,
-        );
-        u.button('home', '返回首页', x + 26 + bw, y + 218, bw, 46, 'blue', false, 5);
-      } else {
-        const start = h - 270;
-        button('resume', '继续游戏', start, 'amber');
-        button('sound', this.soundEnabled ? '音效：开' : '音效：关', start + 52);
-        button('motion', this.reducedMotion ? '动态效果：简化' : '动态效果：完整', start + 104);
-        button(
-          this.level ? 'help' : 'finish-run',
-          this.level ? '玩法说明' : '结算本局',
-          start + 156,
-        );
-        button('home', '返回首页', start + 208);
-      }
-    } else if (this.screen === 'result') {
-      const result = runResult(this.run),
-        won = this.run.status === 'won',
-        compact = h < 400;
-      u.text(
-        'reason',
-        won
-          ? '消层目标已达成'
-          : this.level && this.state.placed >= this.level.pieceLimit
-            ? '可用方块已用完'
-            : this.state.pending
-              ? '出生区没有空间容纳下一块'
-              : '本次空间挑战已结束',
-        u.w / 2,
-        y + (compact ? 66 : 78),
-        13,
-        w - 20,
-        C.muted,
-        6,
-      );
-      u.text(
-        'result-score',
-        won ? '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars) : String(this.state.score),
-        u.w / 2,
-        y + (compact ? 98 : 120),
-        32,
-        w - 20,
-        C.amber,
-        6,
-      );
-      u.text(
-        'result-detail',
-        '得分 ' +
-          this.state.score +
-          ' · 消层 ' +
-          this.state.lines +
-          ' · ' +
-          this.run.steps +
-          ' 步\n最高连锁 ' +
-          this.state.bestCombo +
-          ' · 用时 ' +
-          Math.floor(result.elapsedMs / 1000) +
-          ' 秒',
-        u.w / 2,
-        y + (compact ? 138 : 172),
-        12,
-        w - 24,
-        C.text,
-        6,
-        40,
-      );
-      u.text(
-        'result-ranked',
-        this.run.assisted
-          ? '使用过辅助：仅保存本地成绩'
-          : this.recordStatus === 'recording' || this.recordStatus === 'syncing'
-            ? '正在验证排行榜成绩…'
-            : this.recordStatus === 'finished'
-              ? '成绩已入榜'
-              : '本地成绩已保存',
-        u.w / 2,
-        y + (compact ? 171 : 213),
-        11,
-        w - 24,
-        C.muted,
-        6,
-      );
-      if (won && this.level && this.level.index < LEVELS.length - 1)
-        button('next-level', '下一关', h - 166, 'amber');
-      else if (
-        !won &&
-        adPolicy(this.provider()).showRevive &&
-        this.rewards.used < REVIVE_LIMIT &&
-        !!this.state.pending
-      )
-        button('revive', '救援续局 · 观看视频', h - 166, 'violet');
-      button('restart', won ? '再挑战一次' : '重新开始', h - 112, won ? 'blue' : 'amber');
-      button('home', '返回首页', h - 58);
-    } else if (this.screen === 'reward') {
-      u.text(
-        'reward-copy',
-        this.rewardKind === 'revive'
-          ? '完整观看后清理顶部四层，\n让原方块重新进入。每局最多两次。\n使用后保留本地进度，不计排行榜。'
-          : '完整观看后，方舱颠倒180°，\n所有方块重新落定。\n使用后保留本地进度，不计排行榜。',
-        u.w / 2,
-        y + 140,
-        16,
-        w - 30,
-        C.text,
-        6,
-        120,
-      );
-      button(
-        'watch',
-        this.rewards.pending ? '准备广告／观看中…' : '观看视频并获得效果',
-        h - 126,
-        'violet',
-        this.rewards.pending,
-      );
-      button('cancel', '取消，返回游戏', h - 70);
-    } else {
-      const touch =
-        '目标：填满水平层，消除获得连锁。\n关卡需在方块数限制内达到消层目标。\n\n移动模式：拖动当前方块。\n观察模式：抓住方舱，随手旋转。\n双指缩放和平移；视角内一键适配。\n加减选层，层面图显示真实占用。';
-      const keys =
-        '暂存每块一次，落地后恢复。\n视角、层面、更多点击展开操作。\n免费旋转的次数随关卡变化。\n\n方向键/WASD移动，空格落下；\nQ/E/R旋转，Shift反转，C暂存；\nG颠倒，P/Esc暂停。';
-      const contentH = h - 148,
-        cy = y + 72 + contentH / 2;
-      if (wide) {
-        u.text('help-touch', touch, x + w / 4, cy, 13, w / 2 - 22, C.text, 6, contentH);
-        u.text('help-keys', keys, x + (w * 3) / 4, cy, 13, w / 2 - 22, C.text, 6, contentH);
-      } else
-        u.text('help-copy', touch + '\n\n' + keys, u.w / 2, cy, 13, w - 24, C.text, 6, contentH);
-      button('back', '返回', h - 66, 'amber');
-    }
   }
   accessible() {
     if (!this.accessibility) return;
@@ -2024,7 +1649,60 @@ export class Tetracube extends Component {
   snapshot() {
     return {
       engine: VERSION,
+      page: this.screen === 'hub' ? this.hub.page : this.screen,
+      toast: this.time < this.toastUntil ? this.toast : '',
+      rankCount: this.rankRows.length,
+      myRank: this.rankMe?.rank,
+      hint: this.hub.guide,
+      onTarget: this.ui.onTarget,
+      settings: {
+        vibration: this.vibration,
+        music: this.musicEnabled,
+        sound: this.soundEnabled,
+        hints: this.hints,
+        decorations: this.decorations,
+        reducedMotion: this.reducedMotion,
+        sensitivity: this.sensitivity,
+      },
+      online: this.hub.club.online,
+      local: this.hub.club.local,
+      busy: this.hub.busy,
+      balance: this.hub.club.available ? this.hub.club.wallet.balance : null,
+      owned: [...this.hub.club.wallet.owned],
+      equipped: { ...this.ui.outfit },
+      guide: this.hub.guide,
+      demo: this.screen === 'help' && this.hub.manual === 1 ? this.pages.demo : undefined,
+      supplies: [...((this.run as any).supplies || [])],
+      slow: Math.max(0, ((this.run as any).slowUntil || 0) - this.run.ticks),
+      particles: this.time - this.burstAt < 0.55,
+      room: this.hub.match.room
+        ? {
+            code: this.hub.match.room.code,
+            mode: this.hub.match.room.mode,
+            status: this.hub.match.room.status,
+            seat: this.hub.match.seat,
+            players: this.hub.match.room.players.length,
+            ready: this.hub.match.room.players.map((p: any) => p.ready),
+            role: this.hub.match.role,
+            turn: this.hub.match.lane?.turn,
+            stars: this.hub.match.state?.lanes.map((v: any) => v.stars),
+            ms: this.hub.match.state?.ms,
+            countdown: this.hub.match.remaining,
+            synced: !this.hub.match.lost,
+            seq: this.hub.match.room.seq,
+            local: this.hub.match.local,
+            seed: this.hub.match.state?.seed,
+            winner: this.hub.match.state?.winner,
+            team: this.hub.match.team,
+            charge: this.hub.match.lane?.charge,
+            storm: this.ui.interference,
+            emote: this.time < this.hub.emoteEnd ? this.hub.emote : -1,
+            harmony: this.hub.match.lane?.harmony,
+          }
+        : null,
       ready: this.ready,
+      dev: this.development,
+      events: this.devLog.slice(),
       screen: this.screen,
       drawer: this.drawer,
       game: this.state.getSnapshot(),
@@ -2070,7 +1748,8 @@ export class Tetracube extends Component {
     };
   }
   fixture(kind: string) {
-    if (!platform.SmallGamesDev?.isEnabled()) return;
+    if (!this.development || this.hub.match.room || ['connecting', 'reward'].includes(this.screen))
+      return;
     this.begin(true);
     const snapshot = this.state.getSnapshot();
     snapshot.active = null;
@@ -2095,15 +1774,25 @@ export class Tetracube extends Component {
   }
   update(dt: number) {
     this.time += Math.min(dt, 0.1);
-    if (!this.ui) return;
+    if (!this.initialized || this.disposed) return;
+    const m = this.hub.match;
+    if (!this.hidden) {
+      this.hub.update();
+      if (m.room && (!m.local || this.screen === 'playing')) {
+        m.tick(Math.max(0, dt * 1000));
+        if (m.live) this.syncArena();
+      }
+    }
     if (!this.hidden && this.screen === 'playing') {
       if (this.mode === 'observe' && !this.press && !this.reducedMotion)
         this.ui.projection.coast(Math.min(dt, 0.05));
       if (this.animations.length) {
         const a = this.animations[0];
+        if (a.elapsed === 0 && a.event.type === 'clear') this.feedback(a.event);
         a.elapsed += Math.min(dt, 0.05);
         if (a.elapsed >= a.duration) {
           this.animations.shift();
+          if (a.event.type === 'drop') this.feedback(a.event);
           this.settle();
         }
       } else {
@@ -2116,7 +1805,11 @@ export class Tetracube extends Component {
           remaining -= step;
           if (motion.elapsed >= motion.duration) this.motions.shift();
         }
-        this.fall += Math.min(dt, 0.05) * 120;
+        if (this.inArena) {
+          this.render();
+          return;
+        }
+        this.fall += Math.min(dt, 0.05) * 120 * (this.practice ? this.devSpeed : 1);
         const ticks = Math.floor(this.fall);
         this.fall -= ticks;
         const falling =
@@ -2140,9 +1833,13 @@ export class Tetracube extends Component {
   }
   onDestroy() {
     this.disposed = true;
+    if (!this.initialized) return;
+    this.hub.match.reset();
+    this.music.stop();
     this.runToken++;
     this.rankToken++;
     this.recorder?.invalidate();
+    this.official?.recorder?.invalidate();
     this.persist();
     this.cancelReward();
     this.rewards?.dispose();
@@ -2161,7 +1858,7 @@ export class Tetracube extends Component {
     game.off(CocosGame.EVENT_HIDE, this.suspend, this);
     game.off(CocosGame.EVENT_SHOW, this.resumeVisibility, this);
     view.off('canvas-resize', this.resize, this);
-    if (sys.isBrowser) {
+    if (browser) {
       window.removeEventListener('blur', this.blur);
       window.removeEventListener('pagehide', this.exit);
       document.removeEventListener('visibilitychange', this.visibility);

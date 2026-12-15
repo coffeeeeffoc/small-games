@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { suite, press, phase, snap, capture, delay, wait } from './orbit-browser-kit.mjs';
+const widths = (process.env.ORBIT_SIZES || '390x844,320x640,844x390,640x360,1280x800').split(',');
+const defects = [];
+await suite(async (open) => {
+  for (const size of widths) {
+    const [w, h] = size.split('x').map(Number);
+    const p = await open(w, h);
+    const step = async (key, id, screen = key) => {
+      if (id) await press(p, id);
+      if (screen) await phase(p, screen);
+      const bad = await capture(p, size + '-' + key, key === 'result' ? 820 : 340);
+      for (const issue of bad) defects.push(size + ' ' + key + ': ' + issue);
+    };
+    try {
+      await step('home');
+      await step('battle', 'battle');
+      await step('home-again', 'hub-back', 'home');
+      await step('levels', 'levels');
+      await step('playing', 'level-space-01');
+      await step('result', 'drop');
+      assert.equal((await snap(p)).progress['space-01'].stars, 3);
+      await step('second', 'next-level', 'playing');
+      await step('view', 'view-open', 'playing');
+      await step('fine', 'nudge-open', 'playing');
+      await step('layer', 'layer-open', 'playing');
+      await step('more', 'more-open', 'playing');
+      await step('paused', 'pause');
+      await step('settings', 'settings');
+      await press(p, 'back');
+      await step('help', 'help');
+      await step('rotation', 'help-next', 'help');
+      await press(p, 'back');
+      await step('resume-home', 'home', 'home');
+      await step('ranking', 'ranking');
+      await press(p, 'home');
+      await step('profile', 'profile');
+      await step('daily', 'daily');
+      await step('signed', 'sign', 'daily');
+      await step('wheel', 'wheel');
+      await step('odds', 'page:odds');
+      await press(p, 'hub-back');
+      await press(p, 'draw');
+      await delay(p, 3300);
+      await step('history', 'page:history');
+      for (let i = 0; i < 4; i++) await press(p, 'hub-back');
+      await step('shop', 'shop');
+      await step('detail', 'goods:0');
+      await step('buy', 'confirm:purchase', 'detail');
+      await press(p, 'trade:purchase');
+      await wait(p, () => globalThis.__tetracube.snapshot().owned.includes('pulse'));
+      await press(p, 'hub-back');
+      await step('bag', 'bag');
+      await press(p, 'shop');
+      await press(p, 'goods:4');
+      await step('dawn', 'preview', 'detail');
+      await press(p, 'hub-back');
+      await press(p, 'hub-back');
+      await step('classic', 'start', 'playing');
+      await step('supply', 'more-open', 'playing');
+      await press(p, 'more-open');
+      await press(p, 'drop');
+      await wait(p, () => !globalThis.__tetracube.snapshot().animating);
+      await press(p, 'more-open');
+      await press(p, 'supply:pulse');
+      await wait(p, () => globalThis.__tetracube.snapshot().assisted);
+      await press(p, 'pause');
+      await press(p, 'home');
+      const before = (await snap(p)).game;
+      await press(p, 'battle');
+      await step('countdown', 'local-bot', 'playing');
+      await delay(p, 2540);
+      await step('duel', null, 'playing');
+      await step('arena-menu', 'pause', 'paused');
+      await step('leave', 'confirm:leave', 'paused');
+      await press(p, 'quit');
+      await phase(p, 'battle');
+      await press(p, 'hub-back');
+      const after = await snap(p);
+      assert.equal(after.screen, 'home');
+      assert.deepEqual(after.game, before);
+      console.log('Verified', size, 'preserved solo save', after.balance);
+    } finally {
+      await p.context().close();
+    }
+  }
+});
+assert.deepEqual(defects, []);

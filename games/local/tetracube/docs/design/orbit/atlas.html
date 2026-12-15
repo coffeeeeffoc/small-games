@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空间俄罗斯方块 · 星环交互总图</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1250px;background:radial-gradient(ellipse at top,#18336a,#080e26 70%);color:#faf7ff;font:16px/1.6 system-ui;padding:2vw}h1{font-size:clamp(20px,4vw,34px);margin:1em 0 .4em}p{color:#bcd2ff}a{color:inherit;text-decoration:none}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,42vw),1fr));gap:18px 12px}nav a{display:grid;text-align:center;gap:8px}a:hover,a:focus{color:#ffdc72;outline:2px solid;border-radius:14px}main{display:flex;max-width:820px;margin:auto;gap:24px;align-items:center;justify-content:center}.phone{aspect-ratio:390/844;display:block;border-radius:3%;position:relative;box-shadow:0 0 0 1px #7697e766;overflow:hidden}main .phone{flex:0 0 min(39vh,45%)}main .phone a{position:absolute;border:1.6px dashed #ffe481aa;border-radius:10px}main .phone a:first-child{border:2px solid #ffce56;box-shadow:0 0 20px #ffe49377 inset}section{flex:1}section a{display:inline-block;border-radius:14px;padding:10px 14px;border:1px solid #48c6ef80;background:#172e58;margin:4px}small{color:#ffdd91}em{font-style:normal;color:#52efd8}footer{padding:24px 0;color:#91abda}button{font:inherit;color:#faf7ff;background:transparent;border:none;cursor:pointer}@media(max-width:620px){main{flex-direction:column;gap:0}main .phone{width:min(31vh,86vw)}h1{margin:.3em 0}section{max-width:96vw}}
+.compare{display:flex;align-items:center;gap:28px;flex-wrap:wrap}.twins{display:grid;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:min(1.6vw,20px);width:min(100%,800px)}.twins figure{margin:0;min-width:0}.twins figcaption{margin:0 0 .55em;font-size:clamp(12px,2vw,16px);text-align:center;color:#badfff}.twins img{width:100%;height:auto;display:block;border-radius:3%}.compare section{min-width:min(289px,94vw);max-width:660px}.jump{display:inline-block;color:#ffe28c;padding:6px 0;margin-bottom:16px}
+#reel{max-width:1050px;margin:auto}#reel h1{margin:.35em 0}#reel .bar{display:flex;flex-wrap:wrap;gap:.5em}#reel a{margin:0;min-height:44px;display:inline-grid;align-items:center;line-height:1.45}#reel .bar a{font-size:15px;padding:.35em .8em}#reel a[aria-current]{background:#f8cb59;color:#201849;border-color:#ffedb4;font-weight:700}#reel .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(192px,43vw),1fr));gap:10px;align-items:start}#reel .strip a{padding:0;display:grid;overflow:hidden;background:#132246;text-align:center;max-width:285px}#reel .strip img{display:block;width:100%;height:auto}#reel .strip span{padding:.65em .3em;font-size:14px}#reel .media{margin-bottom:1.2em}#reel .media a{background:#253963;border-color:#6787c5}#reel .media a:first-child{background:#174266;color:#83ffe9}#reel .strip.wide{grid-template-columns:repeat(auto-fit,minmax(min(335px,100%),1fr))}#reel .wide a{max-width:100%}.jump+.jump{margin-left:16px}@media(max-width:520px){#reel .strip{grid-template-columns:repeat(2,minmax(0,1fr))}#reel .strip.wide{grid-template-columns:1fr}#reel .bar a{font-size:14px}}
+</style>
+<div id="app"></div>
+<script>
+const screens = [
+ ['home','首页','黄键选关，青键自由堆叠。紫键进入多人。','关卡:4 7 63 86 11|经典:1 4 75 44 9|对战:2 50 75 46 9|好友:12 3 88 17 10|活动:14 41 88 17 10|商城:3 60 88 17 10|背包:3 79 88 17 10|信箱:13 64 1 17 9|设置:8 82 1 16 9|玩法:9'],
+ ['play','实战','看薄荷色落影。移动对齐后，用双箭头落下。','落下:7 68 71 29 8|转向:9 4 80 71 9|暂停:6 84 1 14 7|旋转 / 层面 / 翻舱:1 3 91 94 8|失手重试:4'],
+ ['battle','星环对战','同题抢五颗星、同舱合拍，或一人一块接力。','竞速:5 2 20 96 18|同舱:10 2 39 96 18|接力:10 2 58 96 18|匹配:11 10 78 80 9|好友房:10 10 88 80 9|人机 / 同机:5|返回:0'],
+ ['shop','星辰商店与背包','先预览效果和价格。确认购买后，在背包中装备。单机道具按局重置。','预览辅助:1 3 23 45 60|预览装扮:8 51 23 45 60|转盘:15|返回:0'],
+ ['levels','关卡','选亮起的星图。锁住的关卡需要先通过前一关。','第一关:1 4 20 45 20|玩法:9|返回:0 1 1 23 12'],
+ ['duel','多人实战','对照星轨，两人合拍看队友就位。接力每次落定换手。','完赛:7 64 69 31 10|打开菜单（计时继续）:8|掉线返房:10|再匹配:11'],
+ ['pause','暂停','单机暂停，继续回到原来的落点。','继续:1 9 52 82 13|设置:8 10 66 80 10|回家:0 10 78 80 11'],
+ ['win','结算','星星记录成绩。下一关或再试一次。','继续:4 54 78 44 11|重试:1 2 78 48 11|再战:10|返回:0'],
+ ['settings','设置','开启减弱动态，关闭大幅位移。可重看各项提示。','重看引导:9 6 61 88 13|返回暂停:6|返回首页:0 2 1 20 10'],
+ ['help','图解操作','旋转键上弧线绕过的面，正是转动的方向。','开始:1 10 79 80 12|返回:0'],
+ ['room','好友房','选玩法，密码单独发。核对邀请后加入，所有人准备才开局。','邀请:12 7 76 86 10|准备:5 7 87 86 10|错密重输:10|失效 / 离开:2 1 1 21 10'],
+ ['match','随机匹配','同一版本自动配对。等待时可以取消。','匹配成功:5 5 24 90 42|取消:2 10 81 80 12'],
+ ['friends','玩家与好友','查看名片，发送申请，给好友捎一句话。','名片 / 私信:13 3 21 94 13|约战:10|返回:0 1 1 21 10'],
+ ['mail','信箱','切换私信、邀请和公告，补偿每人只领一次。','领取:14 12 62 76 11|收到邀请:10|回复:12|返回:0 1 1 21 10'],
+ ['tasks','签到与任务','点亮的奖励可领。金币可购买装扮或加转。','签到:15 8 80 84 12|去商城:3|返回:0 1 1 21 10'],
+ ['wheel','幸运转盘','先看奖池和概率。每日首转免费，加转前核对价格。','查看背包:3 9 77 82 12|返回:14 1 1 21 10|首页:0']
+];
+function phone(i,links=''){
+ const cols=i<4?4:6, rows=i<4?1:2, k=i<4?i:i-4;
+ return '<div class="phone" style="background-image:url('+(i<4?'concept':'states')+'.png);background-size:'+cols*100+'% '+rows*100+'%;background-position:'+((k%cols)/(cols-1)*100)+'% '+(Math.floor(k/cols)*100)+'%">'+links+'</div>'
+}
+const compare=new URLSearchParams(location.search).has('compare');
+const comparisons=[
+  ['首页 · 浏览器','保留大标题、星环猫和三种开局。帮助和信箱常驻，底栏图标补两字标签。'],
+  ['挑战 · 浏览器','改成可自由绕看的立体玻璃舱。关卡显示余块和俯视缺口，经典局保留三块预告。落点对齐会变金。'],
+  ['对战 · 微信开发者工具','三张模式卡沿用原画方向。先选模式，再匹配或建房。人机、难度、同机另占一行。'],
+  ['商店 · 浏览器','按两列陈列。每件都有图标、名称和实际价格，购买前先预览，再明确确认。'],
+  ['星图 · 浏览器','每章六关。锁、星数和待拼形状来自当前存档，关卡名称给出线索。'],
+  ['竞速 · 浏览器','双排星轨替代示意分值。顶部同时给出目标、双方实时落影和剩余时间。'],
+  ['暂停 · 浏览器','保留睡着的太空猫，继续是主操作。可调设置、看帮助、重试，联机菜单会继续计时。'],
+  ['结算 · 浏览器','举杯、星星依次弹出。显示实际用时、成绩性质和连消。首次奖励与新手提示错时出现。'],
+  ['设置 · 浏览器','开关加图形。音乐、音效、震动、动态效果、灵敏度、操作提示、装扮和重看分开。'],
+  ['图解 · 浏览器','立体方块可以直接操作。三轴与反转使用对局中的同一套图标，操作不影响存档。'],
+  ['四人房 · 浏览器','上下两队，按座位标明第几棒。正式房号是十二位，复制、分享、约战、准备均可直接点。'],
+  ['匹配 · 浏览器','两只猫绕行星飞行，计时条和取消键独立。只在联网包出现，匹配成功自动开局。'],
+  ['星友 · 浏览器','头像打开名片，编号区分同名玩家。新增好友、申请和已发出标签。'],
+  ['信箱 · 微信开发者工具','区分私信、邀请、公告和补偿。空信箱显示插图，不虚构奖励。'],
+  ['任务 · 浏览器','签到、每日任务、三档成长奖励用进度条和动态按钮表示。可直达转盘。'],
+  ['转盘 · 浏览器','八格与实际奖池一一对应。指针停在结果位置，具体概率和历史记录分屏查看。']
+];
+function comparison(i,links){
+ const key=screens[i][0];
+ app.innerHTML='<div class="compare"><div class="twins"><figure><figcaption>设计参照</figcaption>'+phone(i)+'</figure><figure><figcaption>'+comparisons[i][0]+'</figcaption><img alt="'+comparisons[i][0]+'" src="actual/'+key+'.jpg" width="390" height="844"></figure></div><section><small>星环 · 运行对照　'+(i+1)+' / '+screens.length+'</small><h1>'+screens[i][1]+'</h1><p>'+comparisons[i][1]+'</p><a href="'+links[(i+15)%16]+'">← 上一页</a><a href="'+links[(i+1)%16]+'">下一页 →</a><br><a href="#">总览</a><a href="?'+links[i]+'">交互原型</a><p>左右键翻页，Esc 返回总览。原图与实际画布均按 390 × 844 显示，小屏等比缩放。实录来自触屏模拟及微信开发者工具。</p></section></div>';
+ scrollTo(0,0);
+}
+const scenes=[
+ ['单人','金色落影表示这一落可以消层。点三轴旋钮调整朝向，放大后用微调键移一格。',[
+ ['home','首页'],['help','试转方块'],['play','关卡挑战'],['classic','经典方舱'],['win','挑战结算']
+ ]],
+ ['1v1','同一题序，抢先通关五题。消层后可消耗一次闪电，短暂隐去对方的预告。',[
+ ['wx-queue','微信 · 匹配'],['duel','双排星轨'],['storm','流星雨'],['wx-emote','微信 · 挥手'],['web-end','H5 · 完赛']
+ ]],
+ ['1+1','一人移块，一人转向。两人就绪后才落下，消层后互换职责。',[
+ ['pair-move','H5 · 移动'],['wx-pair','微信 · 转向'],['wx-sync','共同对齐'],['wx-paired','微信 · 合拍成绩'],['pair-clear','H5 · 双人通关']
+ ]],
+ ['2v2','每队两人，一人一块。接力等待中可以看队友走位，也能发贴纸。',[
+ ['room','四人准备'],['wx-watch','微信 · 等待队友'],['wx-loss','微信 · 等待重连'],['wx-pilot','微信 · 轮到我'],['wx-relay-end','微信 · 终点']
+ ]],
+ ['装扮','虚拟金币解锁。预览不会扣款，经典补给与竞技成绩隔离。',[
+ ['shop','星辰商店'],['styles','皮肤与动效'],['transitions','转场与表情'],['wx-gear','微信 · 已装备'],['gear','H5 · 重进首页']
+ ]],
+ ['星友','好友可以私聊、邀约开房，转发链接不包含密码。',[
+ ['friends','星友'],['dual','贴纸私信'],['arrival','约战邀请'],['wx-invite','微信 · 确认入房'],['wx-room','微信 · 房间']
+ ]],
+ ['成长','签到和首局奖励可以换取装扮。点开抽奖记录能看到每次转盘的结果。',[
+ ['wx-rewards','微信 · 任务'],['wheel','转盘'],['wx-draw','微信 · 记录'],['wx-progress','微信 · 进度榜'],['wx-time','微信 · 速通榜']
+ ]],
+ ['横屏','横握时左右分区，尽量让操作手指留在方舱外。',[
+ ['phone','小屏对战'],['tablet','平板微调'],['sakura','主题色预览']
+ ]]
+];
+function reel(index){
+ const [title,tip,shots]=scenes[index];
+ const media='../../../publishing/';
+ app.innerHTML='<section id="reel"><div class="bar"><a href="#">← 总览</a><a href="?compare=1#home">设计与实录</a></div><h1>空间俄罗斯方块 · '+title+'</h1>'+
+ '<div class="bar media"><a href="'+media+'promo/videos/taptap/orbit-trailer-1280x720.mp4">▶ 24 秒看对战</a><a href="actual/guide.mp4">▶ 操作示范</a><a href="'+media+'gameplay/videos/taptap/orbit-gameplay-720x1280.mp4">▶ 关卡实录</a></div>'+
+ '<div class="bar tabs">'+scenes.map(([name],i)=>'<a '+(index===i?'aria-current="page" ':'')+'href="#live-'+i+'">'+name+'</a>').join('')+'</div>'+
+ '<p>'+tip+'</p><div class="strip'+(title==='横屏'?' wide':'')+'">'+shots.map(([key,label])=>'<a href="actual/'+key+'.jpg"><img src="actual/'+key+'.jpg" alt="'+label+'"><span>'+label+'</span></a>').join('')+
+ '</div><footer>点击图片查看原尺寸。画面来自浏览器触屏模拟和微信开发者工具。左右键切换，Esc 回到总览。</footer></section>';
+ scrollTo(0,0);
+}
+const reelIndex=()=>scenes.findIndex((_,i)=>location.hash==='#live-'+i);
+let current=-1,seen=new Set();
+function draw(){
+ const live=reelIndex();
+ if(live>=0){reel(live);return}
+ current=screens.findIndex(s=>s[0]===location.hash.slice(1));const i=current,showHint=!seen.has(i);
+ const links=screens.map(s=>'#'+s[0]);
+ const foot='<footer>方案预览 · 图中的价格、房号、字样和局面为示意。实际方舱可自由旋转，正式房号为 12 位。← → 翻页，Esc 总览。</footer>';
+ if(i<0){app.innerHTML='<h1>空间俄罗斯方块 · 星环</h1><p>16 屏交互设计 · 点击任一画面，沿金色热区体验。</p><a class="jump" href="'+(compare?'?':'?compare=1#home')+'">'+(compare?'打开交互原型':'查看逐页运行对照 →')+'</a><a class="jump" href="#live-0">看实录与玩法 →</a><nav>'+screens.map((s,k)=>'<a href="'+links[k]+'">'+phone(k)+s[1]+'</a>').join('')+'</nav>'+foot;return}
+ if(compare){comparison(i,links);return}
+ const [key,name,hint,items]=screens[i],routes=items.split('|').map(item=>{const [label,points]=item.split(':');return [label,...points.split(/\s+/)]});
+ const areas=routes.map(([label,to,x,y,w,h])=>x?'<a title="'+label+'" aria-label="'+label+'" href="'+links[to]+'" style="left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%"></a>':'').join('');
+ app.innerHTML='<main>'+phone(i,areas)+'<section><a href="#">总览</a><a href="?compare=1'+links[i]+'">运行对照</a><h1>'+name+'</h1><small>'+(i+1)+' / 16</small><p><em>'+(seen.has(i)?'':hint)+'</em> <button id="skip">'+(seen.has(i)?'重看':'跳过')+'</button></p>'+routes.map(([label,to])=>'<a href="'+links[to]+'">'+label+'</a>').join('')+foot+'</section></main>';
+ document.getElementById('skip').onclick=()=>{if(showHint)seen.add(i);else seen.delete(i);draw()};
+ seen.add(i);scrollTo(0,0)
+}
+addEventListener('hashchange',draw);addEventListener('keydown',e=>{if(e.key==='Escape')location.hash='';if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const d=e.key==='ArrowRight'?1:-1,k=reelIndex();location.hash=k>=0?'live-'+((k+d+scenes.length)%scenes.length):screens[(current+d+screens.length)%screens.length][0]}});draw();
+</script></html>

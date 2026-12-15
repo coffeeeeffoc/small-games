@@ -21,6 +21,7 @@ export function createClubStore(
   control?: CompetitionControl,
   game: ClubGame = 'carrom-club',
   version?: string,
+  roomSize?: (mode?: string) => number,
 ) {
   const access = async (tx: Tx, auth: PlayerAuth) => {
     const policy = await gamePolicy(control, tx, game);
@@ -170,7 +171,12 @@ export function createClubStore(
               (!('visibility' in room) || room.visibility !== 'public' || room.passwordHash)) ||
             room.quickMatch ||
             room.status !== 'waiting' ||
-            room.players.length >= (game === 'carrom-club' ? room.settings.maxPlayers : 2)
+            room.players.length >=
+              (game === 'carrom-club'
+                ? room.settings.maxPlayers
+                : (roomSize?.(
+                    'mode' in room && typeof room.mode === 'string' ? room.mode : undefined,
+                  ) ?? 2))
           )
             throw new CompetitionError('INVITATION_UNAVAILABLE', 422);
         }

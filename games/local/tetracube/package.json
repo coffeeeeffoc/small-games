@@ -1,9 +1,9 @@
 {
   "name": "@coffeeeeffoc/tetracube",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "空间俄罗斯方块：三轴旋转、空间堆叠与容器颠倒连锁消除",
+  "description": "空间俄罗斯方块：三轴旋转、连锁消层、同题竞速、双人合拍与四人接力",
   "coffeeeeffoc": {
     "role": "game"
   },
@@ -11,9 +11,14 @@
     "dev": "node server.mjs --dist",
     "start": "node server.mjs --dist",
     "build": "node scripts/build.mjs web-mobile",
+    "build:wechat": "node scripts/build.mjs wechatgame",
     "preview": "node server.mjs --dist",
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
+    "test:visual": "node tests/orbit-visual.mjs",
+    "test:local": "node tests/orbit-local.mjs",
+    "test:online": "node tests/orbit-online.mjs",
+    "test:wechat": "node tests/orbit-wechat.mjs",
     "typecheck": "node scripts/typecheck.mjs"
   },
   "uuid": "6dc37829-f802-4ac5-b5bd-d82608323f3e",

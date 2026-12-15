@@ -104,6 +104,7 @@ export function createRuntimeService(
       const rules = new Map<string, Rule>();
       for (const name of [
         'tower',
+        'tetracube',
         'cops',
         'letters',
         'realtime',

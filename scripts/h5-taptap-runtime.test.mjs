@@ -231,6 +231,7 @@ test('bootstrap and Runtime child environment use only owned credentials and req
       '021-carrom-rankings.sql',
       '022-carrom-wallet.sql',
       '023-game-clubs.sql',
+      '024-tetracube-club.sql',
       '001-admin-auth.sql',
       '002-control-center.sql',
       '003-night-overwatch-control.sql',

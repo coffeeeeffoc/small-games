@@ -91,7 +91,7 @@ export function advanceTicks(run, ticks) {
   for (let i = 0; i < ticks; i++) {
     if (run.status !== 'playing') throw new Error('Run ended');
     run.ticks++;
-    run.fallTicks++;
+    if (!run.slowUntil || run.ticks > run.slowUntil || run.ticks % 2 === 0) run.fallTicks++;
     if (run.fallTicks * 1000 >= run.game.fallInterval * STEP_HZ) {
       run.fallTicks = 0;
       run.game.tick();
@@ -123,6 +123,24 @@ export function restoreRun(value) {
   run.steps = value.steps;
   run.fallTicks = value.fallTicks;
   run.assisted = value.assisted;
+  if (value.supplies !== undefined || value.slowUntil !== undefined) {
+    const used = value.supplies;
+    if (
+      !run.assisted ||
+      run.mode !== 'endless' ||
+      !Array.isArray(used) ||
+      new Set(used).size !== used.length ||
+      used.some((id) => !['pulse', 'swap', 'slow'].includes(id)) ||
+      (used.includes('slow')
+        ? !Number.isSafeInteger(value.slowUntil) ||
+          value.slowUntil < 12 * STEP_HZ ||
+          value.slowUntil > run.ticks + 12 * STEP_HZ
+        : value.slowUntil !== undefined)
+    )
+      throw Error('Invalid supply save');
+    run.supplies = used.slice();
+    if (used.includes('slow')) run.slowUntil = value.slowUntil;
+  }
   checkRun(run);
   if (run.status !== value.status) throw new Error('Invalid run status');
   return run;

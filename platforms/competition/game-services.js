@@ -220,6 +220,33 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
       await auth.acceptProfile(profile, credential);
       return profile;
     },
+    // Keep club requests under the current game's scope and the original wallet owner.
+    async club(operation, input, expectedPlayerId) {
+      if (
+        !['lobby', 'friends', 'messages', 'presence', 'wallet', 'rankings', 'emotes'].includes(
+          operation,
+        )
+      )
+        throw failure('INVALID_OPERATION');
+      const credential = await auth.current();
+      if (!expectedPlayerId || credential.playerId !== expectedPlayerId)
+        throw failure('IDENTITY_CHANGED');
+      let suffix = operation === 'lobby' ? '' : '/' + operation;
+      if (operation === 'rankings') {
+        suffix +=
+          '?' +
+          Object.entries(input)
+            .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v)))
+            .join('&');
+        input = undefined;
+      }
+      if (operation === 'emotes') {
+        if (!/^[A-F0-9]{12}$/.test(input?.code)) throw failure('INVALID_ROOM');
+        suffix = '/rooms/' + input.code + '/emotes';
+        input = input.message;
+      }
+      return request(path + '/club' + suffix, input, credential);
+    },
     listRooms: () => request(path + '/rooms'),
     history: ({ cursor } = {}) =>
       request(path + '/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),

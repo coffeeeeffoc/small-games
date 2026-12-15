@@ -50,7 +50,7 @@ it('retains only the selected Game public parameters', () => {
   ).toBe(`${river}?route=bridges&renderDetail=original`);
 });
 
-it.each(['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'])(
+it.each(['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube'])(
   'retains only an unambiguous public invitation for %s',
   (id) => {
     const query = 'room=0051ABCDEF89';
@@ -68,6 +68,8 @@ it.each(['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'])(
 );
 
 const challenges = [
+  ['tetracube', 'level=18'],
+  ['tetracube', 'room=0051ABCDEF89'],
   ['porcelain-puzzle', 'level=100'],
   ['porcelain-puzzle', 'room=ABC123'],
   ['chase-thief', 'chaseChallenge=1&level=canal&time=59.9&mistakes=2'],
@@ -136,6 +138,10 @@ it.each([
 });
 
 it.each([
+  ['tetracube', 'level=0'],
+  ['tetracube', 'level=19'],
+  ['tetracube', 'game=another-game&level=1'],
+  ['tetracube', 'level=2&room=0051ABCDEF89'],
   ['chase-thief', 'chaseChallenge=1&level=canal&time=60.1&mistakes=2'],
   ['chase-thief', 'chaseChallenge=1&level=canal&time=10.0'],
   ['tiny-signals', 'challenge=1&level=garden&targetMoves=0'],

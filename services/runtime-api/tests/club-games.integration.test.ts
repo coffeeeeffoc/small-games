@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { openDatabase } from '@coffeeeeffoc/service-kit';
 import { expect, it } from 'vitest';
+import { checkOrbitRooms } from './tetracube-room.fixture.js';
 import { registerCompetition } from '../src/competition/routes.js';
 import { createCompetitionStore } from '../src/competition/store.js';
 import { createRankedStore } from '../src/competition/ranked-store.js';
@@ -11,20 +12,24 @@ import type { Rule } from '../src/competition/types.js';
 const url = process.env.COMPETITION_TEST_DATABASE_URL;
 const integration = url ? it : it.skip;
 integration(
-  'three games share HTTP contracts but isolate friends, receipts, rooms and verified scores',
+  'four games share HTTP contracts but isolate friends, receipts, rooms and verified scores',
   async () => {
     if (!url || new URL(url).pathname !== '/competition_test')
       throw new Error('Use only the isolated competition_test database');
     const moduleAt = (file: string) =>
       import(new URL('../rules/' + file + '.mjs', import.meta.url).href);
     const rules: Rule[] = await Promise.all(
-      ['cops', 'realtime', 'chess'].map(async (name) => (await moduleAt(name)).default),
+      ['cops', 'realtime', 'chess', 'tetracube'].map(
+        async (name) => (await moduleAt(name)).default,
+      ),
     );
     const { rankedRules }: { rankedRules: RankedRule[] } = await moduleAt('ranked-games');
     const database = openDatabase(url, 'runtime');
+    const clock: { now: number | undefined } = { now: undefined };
     const store = createCompetitionStore(
       database.db,
       new Map(rules.map((rule) => [rule.id, rule])),
+      () => clock.now ?? Date.now(),
     );
     const ranked = createRankedStore(
       database.db,
@@ -111,7 +116,7 @@ integration(
         ).toBe(false);
         await post('/rooms/join', { code }, b, 403);
         await post('/rooms/join', { code, password: '5555' }, b, 403);
-        await request('/rooms/join', b.token, { game, code }, 403);
+        await request('/rooms/join', b.token, { game, code }, game === 'tetracube' ? 422 : 403);
         const invitation = {
           requestId: randomUUID(),
           text: '来对战吧',
@@ -201,16 +206,24 @@ integration(
           continue;
         }
         const chess = game === 'xiangqi-five';
-        const board = chess ? 'tactics' : 'quick',
-          version = chess ? 'five-puzzles-v1' : 'patrol-puzzles-v1';
-        const run = await post('/runs', { board, version, levelId: '1' });
+        const orbit = game === 'tetracube',
+          levelId = orbit ? 'space-01' : '1';
+        const board = orbit ? 'campaign' : chess ? 'tactics' : 'quick',
+          version = orbit
+            ? 'tetracube-20261031-1'
+            : chess
+              ? 'five-puzzles-v1'
+              : 'patrol-puzzles-v1';
+        const run = await post('/runs', { board, version, levelId });
         const runPath = '/runs/' + run.id;
-        const inputs = chess
-          ? [{ from: 14, to: 41 }]
-          : [
-              { actor: 0, target: 1 },
-              { actor: 1, target: 3 },
-            ];
+        const inputs = orbit
+          ? [{ action: 'drop' }]
+          : chess
+            ? [{ from: 14, to: 41 }]
+            : [
+                { actor: 0, target: 1 },
+                { actor: 1, target: 3 },
+              ];
         await post(
           runPath + '/actions',
           { seq: 1, frames: [{ ticks: 0, input: { score: 999999 } }] },
@@ -223,9 +236,17 @@ integration(
         });
         await post(runPath + '/finish', { seq: 1 });
         await post(runPath + '/finish', { seq: 1 });
+        if (orbit) {
+          const before = await get('/club/wallet');
+          for (let retry = 0; retry < 2; retry++)
+            expect(
+              (await post('/club/wallet', { requestId: randomUUID(), action: 'daily' })).wallet
+                .balance,
+            ).toBe(before.wallet.balance + 15);
+        }
         const completed = await get('/club/wallet');
         expect(completed.wallet.games).toBe(1);
-        const again = await post('/runs', { board, version, levelId: '1' });
+        const again = await post('/runs', { board, version, levelId });
         await post('/runs/' + again.id + '/actions', {
           seq: 1,
           frames: inputs.map((input) => ({ ticks: 0, input })),
@@ -254,6 +275,7 @@ integration(
           });
           expect(claim.wallet.balance).toBe(completed.wallet.balance + 20);
         }
+        if (orbit) await checkOrbitRooms({ a, b, other, guest, get, post, clock });
       }
     } finally {
       await app.close();

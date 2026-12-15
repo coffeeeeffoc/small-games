@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { nightAnnouncementSchema } from './night-operations.js';
 
-export const sharedClubGames = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'] as const;
+export const sharedClubGames = [
+  'cops-robbers',
+  'cops-robbers-realtime',
+  'xiangqi-five',
+  'tetracube',
+] as const;
 export const clubGameSchema = z.enum(['carrom-club', ...sharedClubGames]);
 export type ClubGame = z.infer<typeof clubGameSchema>;
 

@@ -109,6 +109,10 @@ const challengeProtocols: Readonly<Record<string, ChallengeProtocol>> = {
     },
     required: ['challenge', 'level', 'faces'],
   },
+  tetracube: {
+    fields: { level: integer(18, 1) },
+    required: ['level'],
+  },
   'tower-brake': {
     fields: {
       challenge: oneOf('tower-v1'),
@@ -206,7 +210,14 @@ export function publicGameQuery(gameId: string, search: string): string {
   const incoming = new URLSearchParams(search);
   const parameters = new URLSearchParams();
   if (
-    ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].includes(gameId) &&
+    gameId === 'tetracube' &&
+    ((incoming.has('room') && incoming.has('level')) ||
+      (incoming.has('game') &&
+        (incoming.getAll('game').length !== 1 || incoming.get('game') !== gameId)))
+  )
+    return '';
+  if (
+    ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube'].includes(gameId) &&
     incoming.has('room')
   ) {
     const rooms = incoming.getAll('room'),

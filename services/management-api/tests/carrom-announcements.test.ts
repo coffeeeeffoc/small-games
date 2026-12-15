@@ -77,7 +77,12 @@ it('publishes an optional grant through the authenticated announcement API only 
     );
     expect((await post('publish', 3)).json().published).toEqual([entry]);
     expect((await post('draft', 4, { announcements })).statusCode).toBe(200);
-    for (const game of ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'] as const) {
+    for (const game of [
+      'cops-robbers',
+      'cops-robbers-realtime',
+      'xiangqi-five',
+      'tetracube',
+    ] as const) {
       const scoped = (path: string, expectedVersion: number, entries?: typeof announcements) =>
         f.app.inject({
           method: 'POST',
@@ -91,6 +96,10 @@ it('publishes an optional grant through the authenticated announcement API only 
       expect(saved.json()).toEqual({ draft: rows, published: [], revision: 1 });
       expect((await scoped('publish', 1)).json().published).toEqual(rows);
       expect((await memory.service.carromBulletins(memory.session, game)).revision).toBe(2);
+    }
+    for (const game of ['xiangqi-five', 'tetracube'] as const) {
+      const result = await memory.service.carromBulletins(memory.session, game);
+      expect(result.published).toEqual([{ ...entry, compensation, title: game }]);
     }
     for (const param of ['xiangqi-five', 'not-registered', 'carrom-club']) {
       expect((await post('draft?game=' + param, 5, { announcements: [] })).statusCode).toBe(422);
