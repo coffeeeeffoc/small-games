@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { main as selectScope } from './pages-test-scope.mjs';
+import { isDevRecovery, main as selectScope } from './pages-test-scope.mjs';
 import { validateTree } from './validate-tree.mjs';
 import { run } from './validate-push.mjs';
 import { createBrowserPreparation } from './browser-preparation.mjs';
@@ -33,7 +33,17 @@ export async function ciValidation({
   );
   if (env.TURBO_SCM_HEAD)
     assert.equal(plan.diff_head, env.TURBO_SCM_HEAD, 'CI plan target SHA mismatch');
+  if (plan.recovery) {
+    assert(
+      plan.full &&
+        plan.browser &&
+        plan.cocos &&
+        isDevRecovery(env, plan.diff_base, plan.diff_head, root),
+      'Invalid dev recovery plan',
+    );
+  }
   const incremental =
+    !plan.recovery &&
     typeof plan.diff_base === 'string' &&
     plan.diff_base.trim().length > 0 &&
     !/^0+$/.test(plan.diff_base);

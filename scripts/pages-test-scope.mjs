@@ -622,6 +622,27 @@ export async function readSavedDevBaseline(env = process.env, fetchFn = fetch) {
   return deployment.sha.toLowerCase();
 }
 
+// These two successful dev baselines predate the Creator migrations. Validate
+// the accumulated release in full, retaining both SHAs in the frozen plan.
+// Once a workflow succeeds its own baseline advances and normal selection resumes.
+const recoveryAnchor = '14b38c3be6723ee37b6b192ae3b758aa1e395eb5';
+const recoveryBases = new Set([
+  '6dfea874ca08978e65dce6edec43b0f5b581e95d', // Pages
+  'baaae8d717559610df529aff43a0cb2a31961393', // CI
+]);
+export function isDevRecovery(env, base, head, root = ROOT) {
+  if (
+    env.GITHUB_EVENT_NAME !== 'push' ||
+    env.GITHUB_REF_NAME !== 'dev' ||
+    !recoveryBases.has(base) ||
+    !/^[0-9a-f]{40}$/.test(head)
+  )
+    return false;
+  git(root, ['merge-base', '--is-ancestor', base, recoveryAnchor]);
+  git(root, ['merge-base', '--is-ancestor', recoveryAnchor, head]);
+  return true;
+}
+
 export async function main(env = process.env, root = ROOT, fetchFn = fetch) {
   const catalog = await loadGameCatalog(root);
   const eventName = env.GITHUB_EVENT_NAME || 'push';
@@ -654,6 +675,18 @@ export async function main(env = process.env, root = ROOT, fetchFn = fetch) {
       headCommitForRisk = headCommit;
       diffBaseForRisk = diffBase;
       console.log(`Pages comparison: ${diffBase}..${headCommit}`);
+      if (env.VALIDATION_RISK_PLAN === 'true' && isDevRecovery(env, diffBase, headCommit, root)) {
+        const scope = selectPagesScope({ ...catalog, eventName: 'workflow_dispatch' });
+        return outputPlan(env, {
+          ...riskPlan({ changedPaths, scope }),
+          recovery: true,
+          reason: 'Full regression of accumulated dev Creator migrations',
+          browser: true,
+          cocos: true,
+          diff_base: diffBase,
+          diff_head: headCommit,
+        });
+      }
       const removed = parseChangedEntries(
         git(root, [
           'diff',
@@ -841,6 +874,10 @@ export async function main(env = process.env, root = ROOT, fetchFn = fetch) {
       diff_base: diffBaseForRisk || '',
       diff_head: headCommitForRisk || env.PAGES_DIFF_HEAD || 'HEAD',
     };
+  return outputPlan(env, result);
+}
+
+async function outputPlan(env, result) {
   const output = Object.entries(result)
     .map(([key, value]) => `${key}=${JSON.stringify(value)}\n`)
     .join('');

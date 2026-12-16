@@ -48,7 +48,7 @@ test('extraction respects pause and survives checkpoint restore without speeding
 });
 
 test('in-flight rounds finish and friendly loss still wins over extraction success', () => {
-  const s = new Simulation(); s.start(); s.choose(0);
+  const s = new Simulation(); s.start(); s.choose(1);
   const post = s.units.find(u => u.group === 3)!;
   for (const u of s.units) if (u.group === 3) u.hp = u === post ? 1 : 0;
   s.setAim(post); assert(s.flightTime() > 3); assert(s.fire());

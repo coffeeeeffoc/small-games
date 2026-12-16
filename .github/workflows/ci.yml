@@ -84,7 +84,7 @@ jobs:
       always() && !cancelled() && needs.plan.result == 'success' && needs.validation-tools.result == 'success' &&
       ((needs.plan.outputs.cocos == 'true' && needs.kart.result == 'success') ||
        (needs.plan.outputs.cocos == 'false' && needs.kart.result == 'skipped'))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Isolated runners retain the same source/build inputs without sharing mutable fixtures.
     timeout-minutes: 90
     env:

@@ -73,6 +73,8 @@ pnpm install --frozen-lockfile
 
 `cops-robbers`、`cops-robbers-realtime` 和 `xiangqi-five` 的微信小游戏、TapTap H5 和 TapTap 原生包由根目录 `game-build.local.mjs` 构建。`pnpm --dir apps/shell-web dev:club` 从本机 Docker 预览读取已构建的三款 Creator 游戏，保留独立 iframe、临时隐藏游戏内的站点导航，并按游戏 ID 过滤邀请。只在局域开发机回环端口启动该模式。直接进入 `http://127.0.0.1:49373/#/games/<游戏 ID>`。普通静态站与旧书签仍走原独立 Web 入口，相关规则由原游戏代码复用。见[构建指南](operations/game-builds.md)与[运行说明](../platforms/creator-club/README.md)。
 
+GitHub Pages 的 `/dev/` 使用三款游戏的 Creator Web 版。Windows 任务为当前提交编译 `web-mobile` 测试包，关闭广告和开发工具，使用聚合站公开 API。Linux 构建在普通 Web 打包后检查提交、游戏标识、版本和服务地址，同步替换游戏与站点的输出，再校验两处文件和桌面、触屏操作。`main`、`test` 和本地普通构建保留上述原 Web 入口。微信小游戏工程仍走独立渠道构建。
+
 ## 构建、开发与测试
 
 ```sh

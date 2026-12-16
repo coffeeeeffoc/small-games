@@ -104,7 +104,19 @@ test('parallel Pages logic builds Shell dependencies and keeps Node test gates',
   const validation = await read('.github/workflows/pages-validate.yml');
   const turbo = await read('turbo.json');
   const { build, logic } = validation.jobs;
-  assert.equal(build.needs, 'kart');
+  assert.deepEqual(build.needs, ['kart', 'club']);
+  const { club } = validation.jobs;
+  assert.equal(club.if, "(github.base_ref || github.ref_name) == 'dev'");
+  assert(build.if.includes("needs.club.result == 'success'"));
+  assert(build.if.includes("!= 'dev' && needs.club.result == 'skipped'"));
+  const install = build.steps.findIndex(
+    (step) => step.run === 'node scripts/pages-creator-club.mjs install',
+  );
+  assert(install > build.steps.findIndex((step) => step.run === 'pnpm build:pages'));
+  assert(install < build.steps.findIndex((step) => step.run === 'pnpm check:games --artifacts'));
+  assert.equal(build.steps[install].if, club.if);
+  for (const job of [build, validation.jobs.smoke, validation.jobs.regression])
+    assert.equal(job['runs-on'], 'ubuntu-24.04');
   assert.equal(logic.needs, 'kart');
   assert.equal(logic.if, undefined);
   assert.equal(logic['continue-on-error'], undefined);
@@ -165,6 +177,7 @@ test('all Cocos consumers download every source-verified artifact and pass them 
     'game-castle-cannon': 'CASTLE_CANNON_PREBUILT_DIR',
     'ashfall-front': 'ASHFALL_FRONT_PREBUILT_DIR',
     'vibeJam-myself-nullrange': 'NULLRANGE_PREBUILT_DIR',
+    'carrom-club': 'CARROM_CLUB_PREBUILT_DIR',
   };
   const producer = await read('.github/workflows/carding-car.yml');
   assert.deepEqual(producer.jobs.creator.strategy.matrix.game, Object.keys(artifacts));

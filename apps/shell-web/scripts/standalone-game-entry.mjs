@@ -37,9 +37,9 @@ export const markers = {
   'carding-car': 'body[data-kart-ready="true"]',
   'night-overwatch': '#GameCanvas',
   'merge-front': '#GameCanvas',
-  'xiangqi-five': '#home-start',
-  'cops-robbers': '#home-start',
-  'cops-robbers-realtime': '#levels-button',
+  'xiangqi-five': '#home-start, #GameCanvas',
+  'cops-robbers': '#home-start, #GameCanvas',
+  'cops-robbers-realtime': '#levels-button, #GameCanvas',
 
   'letters-words2': '#focus-button',
 

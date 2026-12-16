@@ -4,6 +4,53 @@ import { readFile } from 'node:fs/promises';
 import yaml from 'js-yaml';
 import { ciValidation } from './ci-validation.mjs';
 import { incrementalPlan } from './incremental-validation.mjs';
+import { isDevRecovery, main as selectScope } from './pages-test-scope.mjs';
+
+test('accumulated dev migrations retain exact baselines and run the full gates once', async () => {
+  const head = '14b38c3be6723ee37b6b192ae3b758aa1e395eb5';
+  const env = {
+    GITHUB_EVENT_NAME: 'push',
+    GITHUB_REF_NAME: 'dev',
+    VALIDATION_RISK_PLAN: 'true',
+    PAGES_DIFF_HEAD: head,
+    TURBO_SCM_HEAD: head,
+  };
+  const games = JSON.parse(
+    await readFile(new URL('../apps/shell-web/src/standalone-games.json', import.meta.url)),
+  );
+  for (const base of [
+    '6dfea874ca08978e65dce6edec43b0f5b581e95d',
+    'baaae8d717559610df529aff43a0cb2a31961393',
+  ]) {
+    const plan = await selectScope({ ...env, PAGES_VALIDATED_BASE: base });
+    assert.equal(plan.diff_base, base);
+    assert.equal(plan.diff_head, head);
+    assert(plan.required && plan.full && plan.recovery && plan.cocos && plan.browser);
+    assert.deepEqual(plan.browser_ids, games.map((game) => game.id).sort());
+    const calls = [];
+    await ciValidation({
+      env: { ...env, CI_VALIDATION_PLAN: JSON.stringify(plan) },
+      browserExecutable: () => '/fixture/installed/chromium',
+      treeValidator: async (options) => {
+        assert.equal(options.incremental, false);
+        assert.equal(options.stage, 'all');
+        assert.equal(options.head, head);
+      },
+      execute: (_command, args) => calls.push(args[0]),
+    });
+    assert.deepEqual(calls.slice(-5), [
+      'test',
+      'test:contract',
+      'test:integration',
+      'test:dialogs',
+      'smoke',
+    ]);
+    assert(!isDevRecovery({ ...env, GITHUB_REF_NAME: 'main' }, base, head));
+    assert(!isDevRecovery({ ...env, GITHUB_EVENT_NAME: 'pull_request' }, base, head));
+    assert.throws(() => isDevRecovery(env, base, base));
+  }
+  assert(!isDevRecovery(env, head, head));
+});
 test('CI consumes the same comparison SHAs and never installs/launches browsers for docs or pure metadata', async () => {
   for (const risk of ['metadata', 'rules']) {
     const plan = {

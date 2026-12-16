@@ -5,6 +5,13 @@ import { enterStandalone } from './standalone-game-entry.mjs';
 export { markers } from './standalone-game-entry.mjs';
 
 export async function exerciseStandalone(frame, id, mobile = false) {
+  if (
+    ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].includes(id) &&
+    (await frame.locator('meta[name="creator-club"]').count())
+  ) {
+    const { exerciseClub } = await import('./game-checks/creator-club.mjs');
+    return exerciseClub(frame, id, mobile);
+  }
   await enterStandalone(frame, id, mobile);
   await assertStandaloneGameplay(frame, id, mobile);
 }

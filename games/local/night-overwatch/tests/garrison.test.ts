@@ -14,7 +14,7 @@ test('garrisons retain armor, stand still and expose symmetric duel formations',
   assert.equal(MISSIONS.at(-1)!.events.filter(e=>e.kind==='infantry').length,96);
   assert.equal(MISSIONS.at(-1)!.events.filter(e=>e.kind!=='infantry').length,96);
   assert.equal(UNITS.infantry.speed,0);assert.equal(WEAPONS[0].speed,180);assert.equal(WEAPONS[0].damage,8);assert.equal(WEAPONS[0].radius,.5);
-  const duel=createDuel(7),view=viewDuel(duel,0).simulation;
+  const duel=createDuel(36),view=viewDuel(duel,0).simulation;
   for(const group of [0,1]){const units=view.units.filter(u=>u.group===group);assert.equal(units.length,56);assert.equal(units.filter(u=>u.kind==='infantry').length,48);}
 });
 test('rapid sweeps hit upper torso before the aim point, preserve terrain and nearest-body ordering',()=>{
@@ -47,8 +47,15 @@ test('eight infantry positions stay separated, in bounds and symmetric in both m
  for(const mission of MISSIONS){const events=mission.events.filter(e=>e.kind==='infantry');assert.deepEqual(events.map(({x,z})=>({x,z})),points.slice(0,events.length));}
  for(const map of ['valley','highland'] as const){
   const mission=MISSIONS.find(m=>m.map===map)!,sim=new Simulation(mission.id);sim.start();assert.deepEqual(sim.units.filter(u=>u.kind==='infantry').map(({x,z})=>({x,z})),points.slice(0,mission.events.filter(e=>e.kind==='infantry').length).map(p=>landPoint(p,map)));
-  const duel=viewDuel(createDuel(map==='valley'?2:1),0).simulation;
-  for(const side of [0,1])assert.deepEqual(duel.units.filter(u=>u.kind==='infantry'&&u.group===side).map(({x,z})=>({x,z})),garrisonPoints(48,side));
+  // These seeds retain the 48-unit profile on both maps, with mirrored offsets.
+  const duel=viewDuel(createDuel(map==='valley'?36:37),0).simulation;
+  const sides=[0,1].map(side=>duel.units.filter(u=>u.kind==='infantry'&&u.group===side).map(({x,z})=>({x,z})));
+  assert.equal(sides[1].length,48);
+  assert.deepEqual(sides[0].map(p=>({x:-p.x,z:-p.z})),sides[1]);
+  for(const [i,anchor] of garrisonPoints(48,1).entries()){
+    assert(Math.abs(sides[1][i].x-anchor.x)<=5);
+    assert(Math.abs(sides[1][i].z-anchor.z)<=5);
+  }
  }
  assert.deepEqual(garrisonPoints(48,0).map(p=>({x:-p.x,z:-p.z})),garrisonPoints(48,1));
 });

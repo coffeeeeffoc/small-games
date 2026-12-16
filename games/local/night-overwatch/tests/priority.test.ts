@@ -4,7 +4,7 @@ import { Simulation } from '../assets/scripts/core/Simulation.ts';
 
 test('priority uses the same warmup, cooldown, range and damage as real attacks without mutating state', () => {
   const sim = new Simulation(); sim.start();
-  const enemy = sim.units.find(u => !u.friendly)!;
+  const enemy = sim.units.find(u => !u.friendly && u.kind === 'turret')!;
   sim.units.filter(u => !u.friendly && u !== enemy).forEach(u => u.hp = 0);
   sim.units.filter(u => u.friendly && u !== sim.rescue).forEach(u => u.hp = 0);
   enemy.x = sim.rescue.x + 5; enemy.z = sim.rescue.z; enemy.attack = 3; enemy.born = -30;

@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { sourceHash } from '../scripts/artifact.mjs';
+import { wechatSourceInputs } from '../scripts/wechat-source-inputs.mjs';
 
 test('restores matching web artifacts without Creator and rejects stale or incomplete artifacts before replacing output', async () => {
   const temp = await mkdtemp(path.join(os.tmpdir(), 'night-artifact-'));
@@ -19,7 +20,7 @@ test('restores matching web artifacts without Creator and rejects stale or incom
     for (const name of ['Replay', 'Duel'])
       await cp(new URL(`../assets/scripts/core/${name}.ts`, import.meta.url), path.join(game, `assets/scripts/core/${name}.ts`));
     await mkdir(path.join(temp, 'games/local/carding-car/scripts'), { recursive: true });
-    for (const name of ['build.mjs', 'artifact.mjs', 'write-report.mjs'])
+    for (const name of ['build.mjs', 'artifact.mjs', 'write-report.mjs', 'wechat-source-inputs.mjs'])
       await cp(new URL(`../scripts/${name}`, import.meta.url), path.join(game, 'scripts', name));
     for (const name of ['toolchain.mjs', 'native-targets.mjs', 'clear-output.mjs', 'cocos-branding.mjs'])
       await cp(new URL('../../carding-car/scripts/' + name, import.meta.url),
@@ -28,6 +29,7 @@ test('restores matching web artifacts without Creator and rejects stale or incom
       'platforms/competition/client.js', 'platforms/competition/game-services.js', 'platforms/competition/game-bootstrap.js',
       'platforms/competition/legacy-polyfills.js',
       ...nightStorageSourceFiles,
+      ...wechatSourceInputs,
       'platforms/taptap/competition-identity.mjs', 'platforms/taptap/calls.mjs']) {
       await mkdir(path.dirname(path.join(temp, file)), { recursive: true });
       await cp(new URL('../../../../' + file, import.meta.url), path.join(temp, file));

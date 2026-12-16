@@ -15,7 +15,11 @@ const games = JSON.parse(await readFile(new URL('../src/standalone-games.json', 
 const selectedGames = selectPagesGames(games, process.env.PAGES_GAME_IDS);
 const builtInCount = 0;
 const basePath = process.env.PAGES_BASE_PATH ?? '/small-games/';
+const creatorClub = (id) =>
+  basePath.endsWith('/dev/') &&
+  ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].includes(id);
 const immersiveGame = (id) =>
+  creatorClub(id) ||
   [
     'waterline-station',
     'bullet-garden',
@@ -150,6 +154,11 @@ try {
       // Static controls can appear before module scripts attach their event listeners.
       const gameFrame = await (await page.locator('iframe').elementHandle()).contentFrame();
       await gameFrame.waitForLoadState();
+      if (creatorClub(game.id))
+        await expect(frame.locator('meta[name="creator-club"]')).toHaveAttribute(
+          'content',
+          game.id,
+        );
     });
     await phase(result, 'embedded-gameplay', () => exerciseStandalone(frame, game.id));
     result.embedded = 'passed';
@@ -263,6 +272,7 @@ try {
         await expect(page.locator('.standalone-page nav')).toBeVisible();
         await expect(page.getByRole('link', { name: '独立打开' })).toHaveCount(0);
       } else if (
+        creatorClub(game.id) ||
         game.id === 'waterline-station' ||
         game.id === 'bullet-garden' ||
         game.id === 'tianxia-chalu' ||
@@ -336,7 +346,10 @@ try {
       await expect(page).toHaveURL(url);
       await expect(page.locator('iframe')).toHaveCount(0);
     });
-    const viewport = mobileGameViewport(game.id);
+    const viewport =
+      creatorClub(game.id) && game.id === 'cops-robbers-realtime'
+        ? { width: 844, height: 390 }
+        : mobileGameViewport(game.id);
     result.viewport = viewport;
     const mobileContext = await browser.newContext({ ...devices['Pixel 7'], viewport });
     const direct = await mobileContext.newPage();

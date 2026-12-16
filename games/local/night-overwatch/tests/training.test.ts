@@ -103,7 +103,8 @@ test('public task shortcuts choose only one known task, and the original three e
   for (const mission of MISSIONS) {
     assert.equal(mission.mode, 'escort'); assert(mission.duration >= 390 && mission.duration <= 420);
   }
-  assert.deepEqual(MISSIONS.slice(0, 3).map(mission => mission.events.length), [4, 6, 8]);
+  assert.deepEqual(MISSIONS.slice(0, 3).map(m => m.events.filter(e => e.kind === 'turret').length), [4, 6, 8]);
+  assert.deepEqual(MISSIONS.slice(0, 3).map(m => m.events.length), [28, 42, 56]);
   assert.equal(readTrainingRecord('{broken'), undefined);
   assert.equal(readTrainingRecord('{"time":10,"fired":1,"hitShots":2}'), undefined);
   assert.deepEqual(readTrainingRecord('{"time":61,"fired":10,"hitShots":5}'), {time:61,fired:10,hitShots:5,ammoSpent:10});

@@ -219,6 +219,20 @@
       "env": ["COCOS_CREATOR", "TOWER_BRAKE_PREBUILT_DIR", "COMPETITION_PUBLIC_API_URL"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/local/tower-brake/.prebuilt/**"]
     },
+    "@coffeeeeffoc/carrom-club#build": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "outputs": ["dist/**"],
+      "env": [
+        "COCOS_CREATOR",
+        "CARROM_CLUB_PREBUILT_DIR",
+        "H5_ADS_ENABLED",
+        "TAPTAP_CARROM_CLUB_AD_UNIT_ID",
+        "COMPETITION_SERVICE_ENABLED",
+        "COMPETITION_PUBLIC_API_URL"
+      ],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/local/carrom-club/.prebuilt/**"]
+    },
     "@coffeeeeffoc/tetracube#build": {
       "dependsOn": ["^build"],
       "cache": false,
