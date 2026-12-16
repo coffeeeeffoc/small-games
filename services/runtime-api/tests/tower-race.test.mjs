@@ -28,6 +28,10 @@ it('replays cloud jumps in one lane, preserves the other lane and settles server
     0,
   );
   expect(s.runners[0].totalFloors).toBeGreaterThan(0);
+  for (const runner of s.runners) {
+    expect(runner).not.toHaveProperty('level');
+    expect(runner).not.toHaveProperty('events');
+  }
   expect(s.runners[1]).toEqual(other);
   expect(rule.view(s).winner).toBeNull();
   rule.advance(s, rule.durationMs);

@@ -4,7 +4,12 @@ const run = rankedRules.find((rule) => rule.id === 'tower-brake');
 const course = 'left-right';
 const durationMs = 90000;
 const fresh = () => run.create('campaign', 0, course);
-const strip = ({ level, events, ...pose }) => pose;
+function strip(game) {
+  const pose = { ...game };
+  delete pose.level;
+  delete pose.events;
+  return pose;
+}
 const done = (p) => p.status !== 'playing';
 
 // Only replay input. Both devices receive the same validated snapshots, never peer-supplied scores.

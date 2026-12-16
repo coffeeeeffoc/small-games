@@ -1,5 +1,7 @@
+import { createRankedRuns } from '../src/competition/ranked-runs.js';
 import { CompetitionError } from '../src/competition/types.js';
 import type {
+  RankedRule,
   RankedRun,
   Receipt,
   RunRepository,
@@ -56,4 +58,59 @@ export function memoryRuns() {
     },
   };
   return { repository, runs, receipts, results };
+}
+
+export const rule: RankedRule = {
+  id: 'sample',
+  title: 'Sample',
+  version: 'v1',
+  boards: [
+    {
+      id: 'endless',
+      title: 'Endless',
+      guestAllowed: true,
+      description: '',
+      scoreUnit: '层',
+      secondaryUnit: 'milliseconds',
+    },
+    {
+      id: 'members',
+      title: 'Members',
+      guestAllowed: false,
+      description: '',
+      scoreUnit: '层',
+      secondaryUnit: 'milliseconds',
+    },
+  ],
+  create: () => ({ ticks: 0 }),
+  apply(state, frames) {
+    const game = state as { ticks: number };
+    for (const frame of frames) {
+      if (Object.keys(frame.input).length) throw new Error('Only wait is accepted');
+      game.ticks += frame.ticks;
+    }
+    return game;
+  },
+  result: (state) => ({
+    complete: (state as { ticks: number }).ticks >= 120,
+    eligible: true,
+    score: (state as { ticks: number }).ticks,
+    secondary: 1000,
+  }),
+};
+export function setup(game = rule.id) {
+  const memory = memoryRuns();
+  let time = 1000;
+  const rules = new Map([[game, { ...rule, id: game }]]);
+  const authenticated = async (playerId: string) => ({ authenticated: playerId === 'member' });
+  const build = () => createRankedRuns(memory.repository, rules, authenticated, () => time);
+  return {
+    ...memory,
+    service: build(),
+    build,
+    rules,
+    advance: (ms: number) => {
+      time += ms;
+    },
+  };
 }
