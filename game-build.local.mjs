@@ -253,6 +253,13 @@ const profiles = {
         appIds: { 'tower-brake': process.env.TOWER_BRAKE_WECHAT_APP_ID || '' },
         adUnits: { 'tower-brake': process.env.TOWER_BRAKE_WECHAT_AD_UNIT_ID || '' },
       },
+      {
+        platform: 'taptap',
+        type: 'h5',
+        backend: [false],
+        ads: 'configured',
+        adUnits: { 'tower-brake': process.env.TOWER_BRAKE_TAPTAP_AD_UNIT_ID || '' },
+      },
     ],
   },
   ...Object.fromEntries(clubGames.map((game) => [game, clubProfile([game])])),

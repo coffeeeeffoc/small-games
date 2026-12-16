@@ -1,0 +1,186 @@
+{
+  "frame": 25,
+  "width": 1280,
+  "height": 720,
+  "count": 676,
+  "duration": 27.04,
+  "cards": [
+    {
+      "id": "hello",
+      "at": 0,
+      "count": 130
+    },
+    {
+      "id": "companions",
+      "at": 124,
+      "count": 70
+    },
+    {
+      "id": "first-steps",
+      "at": 188,
+      "count": 72
+    },
+    {
+      "id": "clouds",
+      "at": 254,
+      "count": 110
+    },
+    {
+      "id": "comfort",
+      "at": 358,
+      "count": 132
+    },
+    {
+      "id": "success",
+      "at": 484,
+      "count": 144
+    },
+    {
+      "id": "end",
+      "at": 622,
+      "count": 54
+    }
+  ],
+  "cues": [
+    {
+      "at": 6,
+      "id": "greet-0",
+      "gain": 0.42
+    },
+    {
+      "at": 49,
+      "id": "laugh-0",
+      "gain": 0.42
+    },
+    {
+      "at": 94,
+      "id": "bounce",
+      "gain": 0.31
+    },
+    {
+      "at": 130,
+      "id": "gift",
+      "gain": 0.32
+    },
+    {
+      "at": 148,
+      "id": "greet-1",
+      "gain": 0.37
+    },
+    {
+      "at": 171,
+      "id": "laugh-3",
+      "gain": 0.24
+    },
+    {
+      "at": 198,
+      "id": "bounce",
+      "gain": 0.24
+    },
+    {
+      "at": 209,
+      "id": "bounce",
+      "gain": 0.31
+    },
+    {
+      "at": 225,
+      "id": "perfect",
+      "gain": 0.28
+    },
+    {
+      "at": 243,
+      "id": "pass",
+      "gain": 0.22
+    },
+    {
+      "at": 264,
+      "id": "bounce",
+      "gain": 0.42
+    },
+    {
+      "at": 275,
+      "id": "bounce",
+      "gain": 0.3
+    },
+    {
+      "at": 294,
+      "id": "pass",
+      "gain": 0.22
+    },
+    {
+      "at": 304,
+      "id": "pass",
+      "gain": 0.22
+    },
+    {
+      "at": 318,
+      "id": "perfect",
+      "gain": 0.22
+    },
+    {
+      "at": 330,
+      "id": "pass",
+      "gain": 0.22
+    },
+    {
+      "at": 344,
+      "id": "pass",
+      "gain": 0.22
+    },
+    {
+      "at": 355,
+      "id": "pass",
+      "gain": 0.22
+    },
+    {
+      "at": 384,
+      "id": "lost",
+      "gain": 0.34
+    },
+    {
+      "at": 389,
+      "id": "whimper-0",
+      "gain": 0.42
+    },
+    {
+      "at": 439,
+      "id": "greet-0",
+      "gain": 0.37
+    },
+    {
+      "at": 495,
+      "id": "pass",
+      "gain": 0.2
+    },
+    {
+      "at": 512,
+      "id": "pass",
+      "gain": 0.2
+    },
+    {
+      "at": 534,
+      "id": "pass",
+      "gain": 0.2
+    },
+    {
+      "at": 551,
+      "id": "pass",
+      "gain": 0.2
+    },
+    {
+      "at": 559,
+      "id": "won",
+      "gain": 0.42
+    },
+    {
+      "at": 574,
+      "id": "laugh-0",
+      "gain": 0.42
+    },
+    {
+      "at": 626,
+      "id": "gift",
+      "gain": 0.35
+    }
+  ]
+}

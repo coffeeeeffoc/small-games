@@ -8,8 +8,8 @@ import { LEVELS, createEndlessLayer } from '../levels.mjs';
 import { normalizeAngle, BALL_ANGLE, layerRotationAt } from '../engine.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const evidence = new URL('../docs/design/cloud-temple/', import.meta.url);
-const screenshots = new URL('../docs/design/cloud-temple/', import.meta.url);
+const evidence = new URL('../reports/touch/', import.meta.url);
+const screenshots = new URL('../reports/touch/', import.meta.url);
 const videos = new URL('../reports/', import.meta.url);
 for (const dir of [evidence, screenshots, videos]) await mkdir(dir, { recursive: true });
 const port = Number(process.env.TOWER_BRAKE_TEST_PORT || 4463),
@@ -128,13 +128,39 @@ const snap = async () => {
   );
   assert.ok(!s.labels.some((l) => l.id === 'sighting'), 'scenery must not have floating labels');
   for (const c of s.controls) {
-    if (['pause', 'brake'].includes(c.id)) continue;
-    const label = s.labels.find((l) => l.id === 'b:' + c.id);
-    assert.equal(label?.text, c.label, c.id + ' visible Cocos label');
-    assert.ok(
-      Math.abs(label.x - c.x - c.w / 2) < 0.1 && Math.abs(label.y - c.y - c.h / 2) < 3,
-      c.id + ' label centered on its own button',
-    );
+    assert.ok(c.label, c.id + ' has a spoken label');
+    if (c.visual === 'actor')
+      assert.ok(s.actor && s.pose, 'the interactive 3D character is rendered');
+    else if (c.visual === 'icon') {
+      const key =
+        c.id === 'profile'
+          ? 'avatar:me'
+          : c.id === 'wallet'
+            ? 'wallet'
+            : ['mail', 'settings'].includes(c.id)
+              ? 'top-' + c.id
+              : c.id === 'hint'
+                ? 'avatar:hint'
+                : c.id.startsWith('level-')
+                  ? c.id
+                  : 'dock:' + c.id;
+      assert.ok(
+        s.illustrations.some((id) => id.endsWith(':' + key)),
+        c.id + ' visible Cocos artwork',
+      );
+    } else if (['pause', 'brake'].includes(c.id)) {
+      assert.ok(
+        s.illustrations.some((id) => id.endsWith(':' + c.id)),
+        c.id + ' has a visible icon',
+      );
+    } else {
+      const label = s.labels.find((l) => l.id === 'b:' + c.id);
+      assert.equal(label?.text, c.label, c.id + ' visible Cocos label');
+      assert.ok(
+        Math.abs(label.x - c.x - c.w / 2) < 0.1 && Math.abs(label.y - c.y - c.h / 2) < 3,
+        c.id + ' label centered on its own button',
+      );
+    }
     for (const d of s.controls)
       if (c !== d)
         assert.ok(
@@ -179,12 +205,19 @@ async function point(x, y) {
   };
 }
 async function tap(id) {
+  const first = await snap();
+  if (first.screen === 'result')
+    await waitSnapshot(
+      (s) => !s.busy && s.controls.some((v) => v.id === id && !v.disabled),
+      'settlement before ' + id,
+    );
   const s = await snap(),
     c = s.controls.find((v) => v.id === id && !v.disabled);
   assert.ok(c, 'enabled ' + id);
   const p = await point(c.x + c.w / 2, c.y + c.h / 2);
   await page.touchscreen.tap(p.x, p.y);
   await page.clock.runFor(40);
+  await waitSnapshot((s) => !s.busy, 'save ' + id);
 }
 async function turn(angle, cancel = false) {
   if (Math.abs(angle) < 0.003) return;

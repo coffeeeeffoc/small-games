@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>穿云落星 · 云朵游乐园交互总图</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#584384,#1d1740 80%);font:16px/1.6 'Microsoft YaHei',sans-serif;color:#fff7eb;margin:0;min-height:100vh}
+main{max-width:1270px;margin:auto;padding:2vw}h1{font-size:clamp(20px,4vw,38px);margin:12px 0 0}small,p{color:#e5d6ff}a,button{font:inherit;border:0;cursor:pointer;color:#491944}
+a{text-decoration:none;border-radius:18px;padding:.45em 1em;display:inline-block;margin:4px;background:#f8dfff}
+a:first-child,a:hover{background:#ffcb64}
+#sheets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px}
+.tile{background:#573670;border-radius:16px;overflow:hidden;padding:0;box-shadow:0 3px 0 #140f2a;color:#fff8e3;font-weight:bold}
+.tile:hover,.tile:focus-visible{outline:3px solid #ffcb64}
+.art{width:100%;aspect-ratio:1/2;background-repeat:no-repeat;position:relative;display:block}
+.tile .art{margin-bottom:6px}.tile{padding-bottom:6px}
+dialog{background:#302450;color:inherit;border:1px solid #8464ac;padding:14px;max-width:min(96vw,780px);border-radius:23px}dialog::backdrop{background:#170e31d9}
+#detail{display:grid;grid-template-columns:min(49vw,39vh) 1fr;align-items:center;gap:18px}
+.hot{position:absolute;background:transparent;border-radius:14px}
+.hot:hover,.hot:focus-visible,.hot.first{outline:3px dashed #ffab45;outline-offset:-3px;background:#ffcb6426}
+#guide{border-left:4px solid #ffcb64;padding:0 10px}
+button.link{background:transparent;color:#ffe0a5;text-decoration:underline;padding:5px}
+@media(max-width:610px){#detail{display:block}#art{max-width:25vh;margin:auto}h2{font-size:18px;margin:4px}p{margin:6px 0}a{font-size:14px}}
+.tile .tall{width:50%;margin:auto;aspect-ratio:1/4}
+#art.tall{aspect-ratio:1/4;max-width:19vh;margin:auto}
+#art.actual{aspect-ratio:390/844;max-width:36vh;margin:auto}
+.tile .actual{aspect-ratio:390/844;width:92.4%;margin:auto}
+.tile small{display:block;padding:1px 8px 4px;color:#decafd}
+@media(max-width:610px){
+#art.tall{max-width:10.5svh}#art.actual{max-width:20svh}
+#art{max-width:20svh}
+button.link,nav a{min-height:42px}
+}
+</style>
+<main><h1>穿云落星 · 云朵游乐园</h1><p>交互设计稿　点击单页查看操作路径，左右键翻页，Esc 返回。前 14 页为概念图，插画中的文字、奖励与关卡仅作示意。末 6 页来自游戏，演示角色解锁、试跑与成长的操作路径。</p><p><a href="review.html">实拍与设计对照</a><a href="review.html#actions">四名伙伴的动作清单</a></p><section id="sheets"></section>
+<dialog><div id="detail"><div class="art" id="art"></div><div><h2></h2><p id="guide"></p><button class="link" id="hint">跳过提示</button><nav></nav><p id="note"></p><a href="#">回总览</a></div></div></dialog></main>
+<script>
+const pages={
+ home:['启程','摸摸宝宝，等一会儿看看它会做什么。点金色按钮出发。','头像看成长，功能页只留一个带路的宝宝。',['开始旅程','play',3,56,94,9],['航线','map',8,65,84,6],['无尽','play',8,71,84,6],['竞速','race',8,77,84,6],['我的旅程','me',0,0,44,11],['伙伴小屋','friends'],['行囊','bag'],['任务','tasks'],['幸运转盘','wheel'],['信箱','mail'],['设置','settings']],
+ map:['选择航线','点亮着的数字，带我穿过瓦檐吧。','可切换四章，未通过的前置关卡保持上锁。',['第 1 关','play',3,38,31,11],['返回','home']],
+ play:['踏云下落','左右滑动，让缺口转到我脚下。','下落时能再跳一次。连穿三层补刹车，三枚金铃补云跃。',['暂停','pause',78,0,22,11],['穿过终点','win'],['碰到红刺','hurt']],
+ pause:['稍歇','点继续，从原处出发。','刹车耗尽且渠道可用时才出现一次补给。取消不影响游玩。',['继续','play',7,49,86,8],['重试','play',7,57,86,7],['设置','settings'],['返回','home',7,64,86,7]],
+ hurt:['碰疼了','没关系。点一下宝宝安慰它，也可以再来一次。','普通关卡可以从安全点免费续关一次。',['再试','play',6,64,88,9],['续关','play'],['返回','home',6,75,88,9]],
+ friends:['伙伴小屋','选一位小伙伴，听一听，陪它试跑一局。','试跑回到原卡。购买须确认，拥有后可单独换上。',['试跑','trial',5,24,90,29],['确认解锁','confirm',4,73,92,12],['看另一位','friends',0,53,100,9],['去赚金币','tasks'],['返回','home']],
+ tasks:['心愿清单','先签到，再到今日、每周和成长清单看进度。','达成后手动领取，已领取不再计入可领数量。',['领取','me',69,45,28,13],['转盘','wheel'],['信箱','mail'],['返回','home']],
+ wheel:['幸运转盘','先看概率，每天可以免费转一次。','加转前显示价格和次数上限，结果可在历史里查询。',['抽奖','wheel',8,81,84,10],['奖品放进行囊','shop'],['返回','home']],
+ shop:['星星商店与行囊','点补给看效果、持有数量和价格。','可取消确认。带入普通单机的辅助会使本局退出正式排行。',['查看补给','equip',4,42,46,23],['查看行囊','bag'],['伙伴小屋','friends'],['返回','home']],
+ mail:['云朵信箱','读完来信再收下补偿，留意期限。','过期或收下后不可再领。',['收下','me',5,78,90,10],['返回','home']],
+ me:['我的旅程','看旅程等级和下一级奖励，点行囊查找补给。','成长只影响普通单机收益和辅助。',['查看加成','growth'],['行囊','bag',10,76,80,11],['伙伴小屋','friends'],['返回','home']],
+ race:['风铃竞速','选陪练或两人轮流玩。联网后可以建房、邀请或匹配。','同机每人一次，交给下一位后点准备。公开房邀请只带房号，核对后手动加入。',['陪练','play',4,51,44,12],['同机双人','duo'],['邀请好友','race'],['准备开跳','play'],['返回','home']],
+ settings:['航行设置','调整声音、震动和动态效果。','从暂停进来，返回时仍暂停。指南可重看。',['回到暂停','pause'],['查看引导','play'],['返回','home']],
+ win:['穿云成功','继续下一段航线！','连穿六层、金铃过半可各加一星。',['下一关','play',5,64,90,9],['再玩','play'],['返回','home']],
+ trial:['试跑中暂停','结束时回到所选伙伴。','试跑无消耗，不写入正式成绩或资产。',['返回小屋','friends',18,90,65,8],['继续体验','play']],
+ confirm:['持有与价格','看清永久价格、现有金币和取消按钮。','图中余额不足。实际购买须手动确认，拥有后再选择同行。',['取消','friends'],['去做心愿','tasks']],
+ growth:['加成与上限','当前伙伴同行升级，单人带上的补给才享受加成。','金币成长有上限，竞速不受影响。',['我的旅程','me',1,90,30,10]],
+ bag:['我的行囊','选择一件已拥有的补给。','确认后可以放回。',['查看补给','equip'],['逛商店','shop'],['返回首页','home']],
+ equip:['使用与消耗','开局前可以放回，出发后消耗一件。','好友挑战与竞速不消耗。',['放回','bag'],['准备出发','home']],
+ duo:['双人交接','把设备交给下一位。','准备前赛事计时停止，双方使用相同航线。',['准备','play'],['返回','race']]
+};
+const keys=Object.keys(pages),q=s=>document.querySelector(s),dlg=q('dialog'),skipped=new Set();
+function paint(n,i){
+ n.classList.toggle('tall',i<6);
+ n.classList.toggle('actual',i>=14);
+ if(i>=14){
+   const cell=[16,17,20,22,23,25][i-14];
+   n.style.backgroundImage='url(screens/pages.webp)';
+   n.style.backgroundSize='400% 700%';
+   n.style.backgroundPosition=(cell%4)*100/3+'% '+Math.floor(cell/4)*100/6+'%';
+   return;
+ }
+ const a=i<6,col=a?6:4,row=a?1:2,k=a?i:i-6;
+ n.style.backgroundImage='url('+(a?'atlas':'menus')+'.png)';
+ n.style.backgroundSize=col*100+'% '+row*100+'%';
+ n.style.backgroundPosition=(k%col)*100/(col-1)+'% '+(a?0:Math.floor(k/col)*100)+'%';
+}
+keys.forEach((key,i)=>{
+ const b=document.createElement('button');b.className='tile';b.innerHTML='<span class="art"></span>'+pages[key][0]+'<small>'+(i<14?'概念图':'游戏画面')+'</small>';
+ paint(b.firstChild,i);b.onclick=()=>location.hash=key;q('#sheets').append(b);
+});
+function show(){
+ const key=location.hash.slice(1),i=keys.indexOf(key);
+ if(i<0){dlg.close();return}
+ const [title,guide,note,...actions]=pages[key],art=q('#art'),nav=q('nav');
+ if(!dlg.open)dlg.showModal();
+ q('h2').textContent=title;q('#guide').textContent=guide;q('#guide').hidden=skipped.has(key);q('#note').textContent=note;
+ q('#hint').textContent=skipped.has(key)?'重看提示':'跳过提示';q('#hint').onclick=()=>{if(skipped.has(key))skipped.delete(key);else skipped.add(key);show()};
+ art.replaceChildren();nav.replaceChildren();paint(art,i);
+ actions.forEach(([name,to,x,y,w,h],index)=>{
+ const a=document.createElement('a');a.textContent=name;a.href='#'+to;nav.append(a);
+ if(x==null)return;
+ const b=document.createElement('button');b.className='hot'+(index===0&&!skipped.has(key)?' first':'');b.title=name;b.setAttribute('aria-label',name);b.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%';b.onclick=()=>a.click();art.append(b)
+ });
+}
+dlg.oncancel=()=>location.hash='';addEventListener('hashchange',show);
+addEventListener('keydown',e=>{if(dlg.open&&['ArrowLeft','ArrowRight'].includes(e.key))location.hash=keys[(keys.indexOf(location.hash.slice(1))+(e.key==='ArrowLeft'?-1:1)+keys.length)%keys.length]});show();
+</script>
+</html>

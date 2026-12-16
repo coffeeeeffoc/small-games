@@ -49,6 +49,32 @@ async function openProgress(onFailure) {
       throw Error('Unknown save');
   }
   return {
+    readJournal() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('progress');
+        const read = tx.objectStore('progress').get('tower-dream-v1');
+        tx.oncomplete = () => resolve(read.result ?? null);
+        tx.onabort = () => reject(tx.error);
+      });
+    },
+    writeJournal(next, expected) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('progress', 'readwrite');
+        const store = tx.objectStore('progress');
+        const read = store.get('tower-dream-v1');
+        let changed = false;
+        read.onsuccess = () => {
+          if ((read.result ?? null) !== expected) return;
+          store.put(next, 'tower-dream-v1');
+          changed = true;
+        };
+        tx.oncomplete = () => resolve(changed);
+        tx.onabort = () => reject(tx.error);
+      });
+    },
+    close() {
+      db.close();
+    },
     getItem: () => raw,
     setItem(k, value) {
       const tx = db.transaction('progress', 'readwrite');
@@ -62,6 +88,21 @@ async function openProgress(onFailure) {
 }
 globalThis.__towerHost = {
   openProgress,
+  insets() {
+    const root = document.documentElement;
+    root.style.setProperty('--tower-top', 'env(safe-area-inset-top, 0px)');
+    root.style.setProperty('--tower-bottom', 'env(safe-area-inset-bottom, 0px)');
+    const styles = getComputedStyle(root);
+    return {
+      top: parseFloat(styles.getPropertyValue('--tower-top')) || 0,
+      bottom: parseFloat(styles.getPropertyValue('--tower-bottom')) || 0,
+    };
+  },
+  haptic() {
+    try {
+      navigator.vibrate?.(16);
+    } catch {}
+  },
   get raceApi() {
     return services;
   },
@@ -113,6 +154,18 @@ globalThis.__towerHost = {
       return '航行榜暂未连接\n本地挑战可以继续。';
     }
   },
+  async shareRoom(code) {
+    const outcome = await shareChallenge({
+      title: '穿云落星 · 风铃竞速',
+      text: '来公开房 ' + code + '，和我一起穿过风铃塔。',
+      params: { towerRoom: code },
+    });
+    return (
+      { shared: '已打开系统分享', copied: '公开房邀请链接已复制', cancelled: '已取消分享' }[
+        outcome.status
+      ] || '请好友从公开房列表加入'
+    );
+  },
   async share(level, score) {
     const outcome = await shareChallenge({
       title: '穿云落星',
@@ -126,21 +179,32 @@ globalThis.__towerHost = {
     );
   },
   sync(snapshot) {
-    document.body.dataset.screen = snapshot.screen;
-    document.body.dataset.ready = String(snapshot.assetReady);
     const canvas = document.getElementById('GameCanvas');
     if (!canvas) return;
-    canvas.setAttribute(
-      'aria-label',
-      `穿云落星，${snapshot.environment.name}，${messages[snapshot.rankStatus] || '本地挑战'}`,
-    );
     const rect = canvas.getBoundingClientRect(),
       scale = Math.min(rect.width / snapshot.width, rect.height / snapshot.height);
     const x = rect.x + (rect.width - snapshot.width * scale) / 2,
       y = rect.y + (rect.height - snapshot.height * scale) / 2;
-    const next = JSON.stringify([snapshot.screen, snapshot.controls, x, y, scale]);
+    const next = JSON.stringify([
+      snapshot.screen,
+      snapshot.controls,
+      snapshot.environment.name,
+      snapshot.rankStatus,
+      x,
+      y,
+      scale,
+    ]);
     if (next === signature) return;
     signature = next;
+    document.body.dataset.screen = snapshot.screen;
+    document.body.dataset.ready = String(snapshot.assetReady);
+    canvas.setAttribute(
+      'aria-label',
+      '穿云落星，' +
+        snapshot.environment.name +
+        '，' +
+        (messages[snapshot.rankStatus] || '本地挑战'),
+    );
     const old = new Map([...controls.children].map((node) => [node.dataset.control, node]));
     for (const c of snapshot.controls) {
       let button = old.get(c.id);

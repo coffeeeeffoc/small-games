@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>穿云落星 · 云端相册</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--h:min(73vh,785px);--cream:#fff9e7;--gold:#ffdf97}
+body{margin:0;background:#22143e radial-gradient(ellipse at 40% 0%,#5b408e,#241640 68%) fixed;color:var(--cream);font:16px/1.64 'Microsoft YaHei',sans-serif}
+main{width:min(1220px,94%);margin:auto;padding:24px 0 72px}
+header,nav,.move,.pair,.thumb{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.move{justify-content:space-between}header{border-bottom:1px solid #f7ddff33;padding-bottom:15px}
+header img{width:64px;border-radius:22px}.title{flex:1}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(20px,3vw,30px)}h2{font-size:clamp(20px,3vw,28px)}
+h3{margin:22px 0 10px}
+small,p{color:#e3d8fb}small{font-size:14px}a{color:var(--gold);text-underline-offset:5px}
+button,select{border:1px solid #dbc4ff52;color:inherit;background:#4e3475;border-radius:14px;padding:8px 14px;font:inherit;min-height:44px;cursor:pointer}
+button:hover,button[aria-pressed=true],button:focus-visible,a:focus-visible{background:#ffdb91;color:#5c2749;outline-offset:4px}
+.workspace{display:grid;grid-template-columns:1fr minmax(280px,340px);gap:26px;align-items:start;margin-top:21px}
+.pair{justify-content:center;align-items:start;flex-wrap:nowrap}.pair figure{width:min(calc(var(--h)*390/844),48%);text-align:center}
+.frame{width:100%;aspect-ratio:390/844;overflow:hidden;background:#180e2c;border-radius:21px;border:1px solid #dbbdff50;box-shadow:0 13px 31px #140d2f88;display:flex;align-items:center;justify-content:center}
+.picture{background-repeat:no-repeat}.frame .picture{width:100%;height:100%}figcaption{padding:8px 0;font-size:14px;color:#ffebc2}
+aside{padding:15px 0}.notes{margin:12px 0 16px;min-height:4.8em}
+.move{margin-bottom:18px}.move select{min-width:0;flex:1}
+.thumb{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+.thumb button{padding:0;overflow:hidden;aspect-ratio:390/844;border-radius:7px}.thumb button[aria-pressed=true]{outline:3px solid var(--gold)}
+.gallery{padding-top:35px;margin-top:30px;border-top:1px solid #e8cdfa40}
+#cast{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+#cast figure{text-align:center}#cast .picture{aspect-ratio:1;border-radius:18px}
+#poses{display:flex;flex-wrap:wrap;gap:8px}#poses button{font-size:15px}
+section p{margin-top:8px}
+@media(max-width:890px){.workspace{grid-template-columns:1fr}aside{padding:0}.notes{min-height:0}.thumb{display:none}#cast{grid-template-columns:1fr 1fr}.pair figure{width:min(48%,280px)}}
+@media(max-width:540px){main{padding-top:12px}.pair{gap:7px}button,select{padding:6px 9px}header img{width:50px}nav{font-size:14px}#poses{gap:5px}#poses button{font-size:13px}.frame{border-radius:12px}.workspace{gap:7px}small{font-size:12px}.move{gap:6px;margin:8px 0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="../../../startup/icon.png" alt="栗栗">
+<div class="title"><h1>穿云落星 · 云端相册</h1><small>4.0　原创设计与 Cocos Creator 游戏画面对照</small></div>
+<nav><a href="atlas.html">交互总图</a><a href="#actions">角色表演</a><a href="../../../publishing/promo/videos/dream.mp4">看短片</a><a href="../../../publishing/gameplay/videos/dream.mp4">连续实录</a></nav>
+</header>
+<div class="workspace">
+<div class="pair">
+<figure><div class="frame"><div id="ref" class="picture" role="img"></div></div><figcaption id="label">设计稿</figcaption></figure>
+<figure><div class="frame"><div id="real" class="picture" role="img"></div></div><figcaption>Creator 网页版 · 390 × 844</figcaption></figure>
+</div>
+<aside>
+<div class="move"><button id="prev" aria-label="上一页">←</button><select aria-label="选择页面"></select><button id="next" aria-label="下一页">→</button></div>
+<h2 id="title"></h2><p class="notes"></p>
+<div class="thumb"></div>
+<small>前 14 页按交互总图的顺序对照，保持原画比例。后续页面配有相关的实际操作画面。箭头键可以翻页。余额、等级和装扮来自不同测试存档。</small>
+</aside>
+</div>
+<section id="actions" class="gallery">
+<h2>四个伙伴，同一个动作</h2>
+<p>选一个动作，一起看它们的眼睛、手脚、耳朵和尾巴。每格取自游戏里对应伙伴的动作预览，完整过程可在小屋里轻点宝宝查看。</p>
+<div id="cast"></div><div id="poses"></div>
+</section>
+</main>
+<script src="screens/catalogue.js"></script>
+<script>
+const {pages,actions,characters}=globalThis.dreamGallery;
+const q=s=>document.querySelector(s);
+const el=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n};
+function frame(n,src,i,cols,rows,name){
+ n.style.backgroundImage='url('+src+')';n.style.backgroundSize=(cols*100)+'% '+rows*100+'%';
+ n.style.backgroundPosition=(cols===1?0:i%cols*100/(cols-1))+'% '+(rows===1?0:Math.floor(i/cols)*100/(rows-1))+'%';
+ n.setAttribute('role',n.tagName==='BUTTON'?'button':'img');n.setAttribute('aria-label',name);
+}
+const shot=(node,i)=>frame(node,'screens/pages.webp',i,4,Math.ceil(pages.length/4),pages[i].name);
+const tiles=pages.map(({id,name},i)=>{
+ const o=el('option');o.value=id;o.textContent=(i+1)+'　'+name;q('select').append(o);
+ const button=el('button','picture');button.title=name;shot(button,i);
+ button.onclick=()=>location.hash=id;q('.thumb').append(button);return button;
+});
+let current=0;
+function show(){
+ const index=pages.findIndex(v=>v.id===location.hash.slice(1));
+ if(index<0&&location.hash==='#actions'&&q('h2').textContent)return;
+ current=Math.max(0,index);
+ const {name,note,id}=pages[current],art=q('#ref');
+ q('select').value=id;q('#title').textContent=name;q('.notes').textContent=note;
+ shot(q('#real'),current);
+ if(current<14){
+   const a=current<6;
+   art.style.width=(a?54.1:100)+'%';art.style.height=(a?100:92.42)+'%';
+   frame(art,a?'atlas.png':'menus.png',a?current:current-6,a?6:4,a?1:2,'方案 · '+name);
+   q('#label').textContent='设计稿 · 原始比例';
+ }else{
+   const related=[0,0,5,5,4,6,10,10,8,22,2,11,25,2][current-14];
+   art.style.width=art.style.height='100%';shot(art,related);q('#label').textContent='关联画面 · '+pages[related].name;
+ }
+ tiles.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===current)));
+}
+function turn(d){location.hash=pages[(current+d+pages.length)%pages.length].id}
+q('select').onchange=e=>location.hash=e.target.value;q('#prev').onclick=()=>turn(-1);q('#next').onclick=()=>turn(1);
+addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')turn(-1);if(e.key==='ArrowRight')turn(1)});
+addEventListener('hashchange',show);show();
+const cast=characters.map(f=>{const figure=el('figure'),n=el('div','picture'),caption=el('figcaption');caption.textContent=f.name;figure.append(n,caption);q('#cast').append(figure);return n});
+function pose(i){
+ characters.forEach((f,k)=>frame(cast[k],'screens/'+f.id+'.webp',i,6,Math.ceil(actions.length/6),f.name+' · '+actions[i][1]));
+ Array.from(q('#poses').children).forEach((n,k)=>n.setAttribute('aria-pressed',String(k===i)));
+}
+actions.forEach(([id,name],i)=>{const b=el('button');b.textContent=name;b.onclick=()=>pose(i);q('#poses').append(b)});
+pose(actions.findIndex(a=>a[0]==='hello'));
+</script>
+</body></html>

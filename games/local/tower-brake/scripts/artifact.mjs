@@ -36,7 +36,7 @@ export async function sourceHash(directory = root) {
     const bytes = await readFile(path.join(directory, file));
     hash.update(file + '\0');
     hash.update(
-      /\.(ts|js|mjs|json|meta|scene|mtl|html|css)$/.test(file)
+      /\.(ts|js|mjs|json|meta|scene|mtl|effect|html|css)$/.test(file)
         ? bytes.toString('utf8').replaceAll('\r\n', '\n')
         : bytes,
     );
@@ -45,6 +45,13 @@ export async function sourceHash(directory = root) {
   for (const file of [
     '../../carding-car/scripts/toolchain.mjs',
     '../../carding-car/scripts/cocos-branding.mjs',
+    '../../carding-car/scripts/native-targets.mjs',
+    '../../carrom-club/scripts/wechat-host.mjs',
+    '../../carrom-club/scripts/build-platform.mjs',
+    '../../../../packages/native-game-shell/src/creator-ads.ts',
+    '../../../../packages/native-game-shell/src/ads.ts',
+    '../../../../packages/native-game-shell/src/douyin-ads.ts',
+    '../../../../packages/ad-runtime/src/index.ts',
     '../../../../platforms/competition/game-services.js',
     '../../../../platforms/competition/client.js',
     '../../../../platforms/h5/publishing.js',

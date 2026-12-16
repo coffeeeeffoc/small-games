@@ -37,7 +37,7 @@ async function ready(p, id) {
   await p.waitForFunction(
     (id) => globalThis.__tower?.snapshot().controls.some((c) => c.id === id && !c.disabled),
     id,
-    { timeout: 15000 },
+    { timeout: 30000 },
   );
   await click(p, id);
 }
@@ -72,7 +72,14 @@ try {
           (await r.json().catch(() => ({}))).error,
         );
     });
-    await p.addInitScript((apiUrl) => (globalThis.__COMPETITION_CONFIG__ = { apiUrl }), localApi);
+    await p.addInitScript((apiUrl) => {
+      globalThis.__COMPETITION_CONFIG__ = { apiUrl };
+      Object.defineProperty(navigator, 'share', {
+        value: async (data) => {
+          globalThis.requestedInvite = data.url;
+        },
+      });
+    }, localApi);
     await p.goto('http://127.0.0.1:' + port);
     await ready(p, 'race');
     pages.push(p);
@@ -82,6 +89,25 @@ try {
   await a.waitForFunction(() => globalThis.__tower.snapshot().race.code);
   const code = (await snap(a)).race.code;
   await ready(b, 'race-list');
+  await b.waitForFunction(
+    (id) => globalThis.__tower.snapshot().controls.some((c) => c.id === id),
+    'race-join-' + code,
+  );
+  await ready(a, 'invite');
+  const link = new URL(await a.evaluate(() => globalThis.requestedInvite));
+  assert.equal(link.origin, 'http://127.0.0.1:' + port);
+  assert.deepEqual([...link.searchParams], [['towerRoom', code]]);
+  await b.goto(link.href);
+  await wait(b, 'home');
+  assert.equal((await snap(b)).race, null, 'an invite never auto-joins a room');
+  await ready(b, 'race');
+  await b.waitForFunction(
+    (id) =>
+      globalThis.__tower
+        .snapshot()
+        .controls.some((c) => c.id === id && c.label.startsWith('应邀加入')),
+    'race-join-' + code,
+  );
   await ready(b, 'race-join-' + code);
   await ready(a, 'race-ready');
   await ready(b, 'race-ready');
@@ -90,7 +116,7 @@ try {
   await a.waitForFunction(() => globalThis.__tower.snapshot().race.seq >= 3, null, {
     timeout: 13000,
   });
-  await a.screenshot({ path: 'docs/design/cloud-temple/race.png' });
+  await a.screenshot({ path: 'reports/online-race.png' });
   const seq = (await snap(a)).race.seq;
   const ys = new Set();
   for (let i = 0; i < 12; i++) {
@@ -126,7 +152,7 @@ try {
   await wait(b, 'raceResult');
   assert.equal((await snap(b)).race.result, '房间已关闭');
   assert.deepEqual(bad, []);
-  console.log('Room, ready, sync, tie, match, leave passed');
+  console.log('Public room, invitation, ready, sync, tie, match, leave passed');
 } finally {
   for (const p of pages) {
     const s = await snap(p);

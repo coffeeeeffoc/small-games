@@ -105,13 +105,43 @@ export function arc(g, start, end, inner, outer, top, bottom, caps = [true, true
 }
 
 // Tile ridges, eave beams and the two faces of each thorn share one mesh per material.
+// Rounded, stitched pads. The visual surface ends at the rule cut even for a partial pad.
+// Vertex normals round over the seams without additional overlaid or coplanar faces.
+function cushion(g, a, b) {
+  const base = g.positions.length / 3;
+  const seam = [0, 0.07, 0.22, 0.5, 0.78, 0.93, 1];
+  const ribs = [1.15, 1.21, 1.36, 2.0, 2.53, 2.66, 2.72];
+  const depth = Math.min(1, (b - a) * 4.3);
+  for (const [i, r] of ribs.entries()) {
+    const inner = 1 - (r - 1.15) / 1.57;
+    const lip = [-0.92, -0.33, -0.05, 0.04, 0.18, 0.47, 0.93][i];
+    for (const [j, f] of seam.entries()) {
+      const angle = a + (b - a) * f,
+        c = Math.cos(angle),
+        s = Math.sin(angle);
+      const across = [-0.026, 0.044, 0.071, 0.083, 0.071, 0.044, -0.026][j] * depth;
+      const rise = [-0.04, 0.02, 0.049, 0.067, 0.043, 0.008, -0.045][i];
+      const y = 0.027 + (0.172 * inner + rise + 0.064) * Math.min(1, f * 12, (1 - f) * 12) + across;
+      const side = [-0.93, -0.42, -0.08, 0, 0.08, 0.42, 0.93][j] * depth;
+      const ny = 1 - 0.63 * Math.max(Math.abs(lip), Math.abs(side));
+      const norm = Math.hypot(lip, ny, side);
+      g.positions.push(r * c, Math.max(0.001, y), r * s);
+      g.normals.push((lip * c - side * s) / norm, ny / norm, (lip * s + side * c) / norm);
+      if (!i || !j) continue;
+      const k = base + i * seam.length + j,
+        p = k - seam.length;
+      g.indices.push(p - 1, p, k, k, k - 1, p - 1);
+    }
+  }
+}
+
 function roof(batches, start, end, danger, boost) {
-  const count = Math.ceil((end - start) / 0.18);
+  const count = Math.ceil((end - start) / (danger ? 0.18 : 0.435));
   const span = (end - start) / count;
   if (span < 0.00001) return;
   for (let i = 0; i < count; i++) {
-    const a = start + (i + 0.025) * span,
-      b = a + span * 0.94,
+    const a = start + (i + 0.004) * span,
+      b = a + span * 0.992,
       m = (a + b) / 2;
     const normal = [Math.cos(m), 0, Math.sin(m)];
     quad(
@@ -152,43 +182,8 @@ function roof(batches, start, end, danger, boost) {
       }
       continue;
     }
-    for (const [l, r, sign] of [
-      [a, m, -1],
-      [m, b, 1],
-    ]) {
-      const y = sign < 0 ? 0.038 : 0.11,
-        z = sign < 0 ? 0.11 : 0.038;
-      quad(
-        batches.tile,
-        [
-          point(1.18, l, y + 0.235),
-          point(1.18, r, z + 0.235),
-          point(2.65, r, z),
-          point(2.65, l, y),
-        ],
-        [
-          0.12 * normal[0] - sign * 0.29 * normal[2],
-          0.95,
-          0.12 * normal[2] + sign * 0.29 * normal[0],
-        ],
-      );
-      quad(
-        batches.tile,
-        [
-          point(1.18, l, y + 0.235),
-          point(1.18, r, z + 0.235),
-          point(1.18, r, 0.001),
-          point(1.18, l, 0.001),
-        ],
-        normal.map((x) => -x),
-      );
-      quad(
-        batches.tile,
-        [point(2.65, l, y), point(2.65, r, z), point(2.65, r, 0.001), point(2.65, l, 0.001)],
-        normal,
-      );
-    }
-    if (i % 3 === 0) {
+    cushion(i % 2 ? batches.tile : batches.floss, a, b);
+    if (i % 2 === 0) {
       quad(
         batches.wood,
         [
@@ -199,21 +194,15 @@ function roof(batches, start, end, danger, boost) {
         ],
         [0, 1, 0],
       );
-      quad(
-        batches.wood,
-        [
-          point(2.79, a, -0.21),
-          point(2.79, b, -0.21),
-          point(2.79, b, -0.52),
-          point(2.79, a, -0.52),
-        ],
-        normal,
-      );
     }
     if (boost && i % 2 === 0) {
       quad(
         batches.stripe,
-        [point(1.32, a, 0.34), point(1.32, b, 0.34), point(1.87, m, 0.255)],
+        [
+          point(1.32, a + 0.1 * span, 0.364),
+          point(1.32, b - 0.1 * span, 0.364),
+          point(1.87, m, 0.286),
+        ],
         [0, 1, 0],
       );
     }
@@ -224,6 +213,7 @@ export function ringGeometry(layer) {
   const batches = {
     thorn: geometry(),
     tile: geometry(),
+    floss: geometry(),
     wood: geometry(),
     jade: geometry(),
     gold: geometry(),

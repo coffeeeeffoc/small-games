@@ -14,7 +14,8 @@ import {
   gfx,
 } from 'cc';
 import { getLanding, layerRotationAt, normalizeAngle, ORBIT_RADIUS, TAU } from './core/engine.js';
-import { Sprout } from './Sprout';
+import { Sprout, Velvet } from './Sprout';
+import { flightPerformance, type Action } from './Companions';
 import { color } from './TowerUI';
 import { geometry, quad, arc, ringGeometry } from './core/geometry.js';
 type Geo = { positions: number[]; normals: number[]; indices: number[] };
@@ -50,6 +51,12 @@ export class TowerWorld {
   tower: Node;
   camera: Camera;
   hero: Sprout;
+  fabric: Velvet;
+  cast: Node;
+  portrait?: Sprout;
+  stageCamera: Camera;
+  reactionAge = 30;
+  reaction = '';
   rival?: Sprout;
   windup = 0;
   peer: any;
@@ -83,7 +90,9 @@ export class TowerWorld {
   constructor(
     parent: Node,
     private surface: Material,
+    velvet: Material,
   ) {
+    this.fabric = new Velvet(velvet);
     this.root = this.node('Atmosphere3D', parent);
     this.tower = this.node('JadeTower', this.root);
     this.sphere = utils.createMesh(primitives.sphere(0.5, { segments: 16 }));
@@ -118,16 +127,16 @@ export class TowerWorld {
       'Shadow',
       this.root,
       this.sphere,
-      '#285966',
+      '#704a90',
       [0, 0, 0],
       [0.6, 0.018, 0.41],
     );
     this.spire = this.node('Spire', this.tower);
     this.shaft = this.shape(
-      'Vermilion',
+      'SpiralRibbon',
       this.tower,
       this.cylinder,
-      'wood',
+      'spiral',
       [0, -13, 0],
       [0.8, 30, 0.8],
     );
@@ -138,8 +147,29 @@ export class TowerWorld {
     ]) {
       this.shape('Finial', this.spire, this.cylinder, 'gold', [0, y, 0], [r, h, r]);
     }
-    this.shape('GoldCrown', this.spire, this.sphere, 'gold', [0, 2, 0], [0.52, 0.18, 0.52]);
-    this.hero = new Sprout(this, this.sphere);
+    this.shape('GoldCrown', this.spire, this.sphere, 'gold', [0, 2.47, 0], [0.46, 0.54, 0.46]);
+    for (const side of [-1, 1]) {
+      const wing = this.shape(
+        'WishingBow',
+        this.spire,
+        this.sphere,
+        'tile',
+        [side * 0.36, 2.38, 0],
+        [0.64, 0.39, 0.25],
+      );
+      wing.setRotationFromEuler(0, 0, side * 32);
+    }
+    this.hero = new Sprout(this.root, this.fabric, 'lili');
+    this.cast = this.node('CloudTheatre', parent);
+    this.stageCamera = this.node('TheatreCamera', parent).addComponent(Camera);
+    this.stageCamera.projection = Camera.ProjectionType.ORTHO;
+    this.stageCamera.clearFlags = Camera.ClearFlag.DEPTH_ONLY;
+    this.stageCamera.priority = 2;
+    this.stageCamera.visibility = 1 << 18;
+    this.stageCamera.near = 0.1;
+    this.stageCamera.far = 1500;
+    this.stageCamera.node.setPosition(0, 0, 640);
+    this.stageCamera.enabled = false;
     this.halo = this.ringObject('ShieldHalo', this.root, 0.43, 0.46, 'cyan');
     this.pulse = this.ringObject('SizeWave', this.root, 0.45, 0.48, 'star');
     for (let i = 0; i < 8; i++)
@@ -183,13 +213,19 @@ export class TowerWorld {
     return n;
   }
   material(name: string) {
+    if (name === 'perfect') return this.fabric.get('#ffd754', 2);
     let m = this.materials.get(name);
     if (m) return m;
     const colors: Record<string, string> = {
-      wood: '#862f31',
-      tile: '#4cb6ad',
-      jade: '#164568',
-      jadeDark: '#347e7b',
+      wood: '#a9549c',
+      spiral: '#f6bcea',
+      tile: '#80dcd7',
+      floss: '#99bbf2',
+      sky: '#77cef3',
+      lilac: '#b9a3e7',
+      cream: '#ffe9b9',
+      jade: '#9068be',
+      jadeDark: '#5cb2bd',
       gold: '#ffcf72',
       ivory: '#eee2c8',
       coral: '#fb2849',
@@ -207,6 +243,27 @@ export class TowerWorld {
       sun: '#fff0b4',
       bird: '#f2ead6',
     };
+    const kind = ['tile', 'floss', 'sky', 'lilac', 'cream'].includes(name)
+      ? 6
+      : name === 'spiral'
+        ? 7
+        : name === 'gold'
+          ? 8
+          : [
+                'coral',
+                'thorn',
+                'stripe',
+                'wood',
+                'jade',
+                'jadeDark',
+                'sun',
+                'cyan',
+                'star',
+                'ivory',
+              ].includes(name)
+            ? 9
+            : 0;
+    if (kind) return this.fabric.get(colors[name], kind);
     m = new Material();
     m.initialize({
       effectAsset: this.surface.effectAsset!,
@@ -255,7 +312,17 @@ export class TowerWorld {
       meshes: Mesh[] = [];
     const batches = ringGeometry(layer);
     for (const [name, g] of Object.entries(batches))
-      if (g.positions.length) this.meshObject(name, root, g, name, meshes);
+      if (g.positions.length) {
+        const colours = [
+          ['tile', 'floss'],
+          ['sky', 'lilac'],
+          ['tile', 'sky'],
+          ['lilac', 'cream'],
+        ];
+        const swatch = colours[Math.floor(layer.index / 4) % colours.length];
+        const dye = name === 'tile' ? swatch[0] : name === 'floss' ? swatch[1] : name;
+        this.meshObject(name, root, g, dye, meshes);
+      }
     let pickup: Node | undefined;
     this.shape('Collar', root, this.cylinder, 'gold', [0, 0.48, 0], [0.89, 0.13, 0.89]);
     this.shape('Hub', root, this.cylinder, 'wood', [0, -0.07, 0], [1.24, 0.49, 1.24]);
@@ -291,14 +358,14 @@ export class TowerWorld {
       pickup = this.shape(
         layer.pickup || 'Perfect',
         root,
-        layer.pickup ? this.box : this.sphere,
+        this.sphere,
         layer.pickup === 'shield'
           ? 'cyan'
           : layer.pickup === 'slow'
             ? 'jade'
             : layer.pickup
               ? 'star'
-              : 'gold',
+              : 'perfect',
         [Math.cos(a) * 2.2, 0.32, Math.sin(a) * 2.2],
         [0.22, 0.34, 0.22],
       );
@@ -423,8 +490,49 @@ export class TowerWorld {
   bump(kind: string) {
     this.impact = 0.18;
     this.impactKind = kind;
+    if (kind !== 'pass') {
+      this.reaction = kind;
+      this.reactionAge = 0;
+    }
   }
-  update(state: any, dt: number, reduced: boolean, skin: string, menu = false) {
+  stage(
+    id: string,
+    skin: string,
+    x: number,
+    feet: number,
+    size: number,
+    h: number,
+    act: Action,
+    t: number,
+    reduced: boolean,
+  ) {
+    this.stageCamera.enabled = true;
+    this.stageCamera.orthoHeight = h / 2;
+    this.stageCamera.rect = this.camera.rect;
+    if (this.portrait?.id !== id) {
+      this.portrait?.dispose();
+      this.portrait = new Sprout(this.cast, this.fabric, id, true, 1 << 18);
+    }
+    const puppet = this.portrait;
+    puppet.root.setScale(size, size, size);
+    puppet.root.setPosition(x - 180, h / 2 - feet, 0);
+    puppet.setDye(this.fabric, skin);
+    puppet.animate(act, t, reduced);
+  }
+  viewport() {
+    const f = view.getFrameSize(),
+      h = Math.max(640, Math.min(960, (360 * f.height) / f.width)),
+      scale = Math.min(f.width / 360, f.height / h);
+    const width = (360 * scale) / f.width,
+      height = (h * scale) / f.height;
+    this.camera.rect = new Rect((1 - width) / 2, (1 - height) / 2, width, height);
+  }
+  update(state: any, dt: number, reduced: boolean, skin: string, menu = false, actor = 'lili') {
+    this.viewport();
+    if (menu) {
+      this.reference = state.y + state.ballRadius;
+      return;
+    }
     if (this.level !== state.level) {
       for (const ring of this.rings.values()) {
         ring.node.destroy();
@@ -435,6 +543,8 @@ export class TowerWorld {
       this.setTheme(state.level.order || 1);
       this.oldRadius = state.ballRadius;
       this.reference = state.y + state.ballRadius;
+      this.reactionAge = 30;
+      this.reaction = '';
     }
     if (this.chimes.length > 14) this.chimes = this.chimes.filter((n) => n.isValid);
     this.chimes.forEach(
@@ -478,9 +588,13 @@ export class TowerWorld {
       );
       if (r.pickup) {
         r.pickup.active = layer.index > state.rewardedThrough;
-        const size = layer.pickup?.length ? 0.33 : 0.213;
+        const size = layer.pickup?.length ? 0.42 : 0.36;
         r.pickup.setScale(size * (1 + Math.sin(t * 3) * 0.12), size * 1.12, size);
-        r.pickup.setRotationFromEuler(0, t * 80, 45);
+        r.pickup.setRotationFromEuler(
+          -35,
+          ((state.rotation + layerRotationAt(layer, state.elapsed)) * 180) / Math.PI,
+          Math.sin(t * 3) * 17,
+        );
       }
     }
     const climb = Math.min(10, (reference - 120) * 0.025);
@@ -490,24 +604,35 @@ export class TowerWorld {
     this.shadow.active = !!next && getLanding(state)?.type === 'normal';
     if (this.shadow.active) {
       const shade = Math.max(0.23, 0.73 - (next.y - state.y) * 0.004);
-      this.shadow.setPosition(0, (reference - next.y) * 0.025 + 0.185, 2.2);
+      this.shadow.setPosition(0, (reference - next.y) * 0.025 + 0.315, 2.2);
       this.shadow.setScale(shade, 0.018, shade * 0.57);
     }
     const ballY = (reference - state.y) * 0.025,
       diameter = state.ballRadius * 0.05;
-    const squash = !reduced && this.impactKind === 'bounce' ? this.impact : 0;
-    const characterSize = diameter * 1.99;
+    this.reactionAge += dt;
+    if (actor !== this.hero.id) {
+      this.hero.dispose();
+      this.hero = new Sprout(this.root, this.fabric, actor);
+    }
+    const characterSize = diameter * 1.9;
     this.hero.root.setPosition(0, ballY - diameter * 0.5 + 0.13, ORBIT_RADIUS * 0.025);
     this.hero.root.setScale(characterSize, characterSize, characterSize);
-    this.hero.animate(state, t, reduced, skin, this.windup, squash);
-    if (this.peer && !this.rival) this.rival = new Sprout(this, this.sphere, true);
+    this.hero.setDye(this.fabric, skin);
+    this.hero.animate(
+      flightPerformance(state, this.windup, this.reaction, this.reactionAge),
+      this.windup > 0 ? Math.max(0, 0.25 - this.windup) : t,
+      reduced,
+      true,
+    );
+    if (this.peer && !this.rival) this.rival = new Sprout(this.root, this.fabric, 'tuantuan');
     if (this.rival) {
       const node = this.rival.root;
       node.active = !!this.peer && Math.abs(this.peer.y - state.y) < 380;
       if (node.active) {
         node.setPosition(-1.34, (reference - this.peer.y) * 0.025, 1.88);
         node.setScale(0.97, 0.97, 0.97);
-        this.rival.animate(this.peer, t, reduced, skin === 'ice' ? 'amber' : 'ice', 0, 0);
+        this.rival.setDye(this.fabric, skin === 'ice' ? 'amber' : 'ice');
+        this.rival.animate(flightPerformance(this.peer, 0, '', 4), t, reduced, true);
       }
     }
     this.camera.node.setPosition(
@@ -611,15 +736,14 @@ export class TowerWorld {
     const haze = !!state.level.layers[state.nextLayer]?.fog;
     fog.fogStart += ((haze ? 18 : 27) - fog.fogStart) * (1 - Math.exp(-dt));
     fog.fogEnd += ((haze ? 72 : 100) - density * 25 - fog.fogEnd) * (1 - Math.exp(-dt));
-    // Keep the perspective stage in the same centered portrait viewport as the Cocos UI.
-    const f = view.getFrameSize(),
-      h = Math.max(640, Math.min(960, (360 * f.height) / f.width)),
-      scale = Math.min(f.width / 360, f.height / h);
-    const width = (360 * scale) / f.width,
-      height = (h * scale) / f.height;
-    this.camera.rect = new Rect((1 - width) / 2, (1 - height) / 2, width, height);
   }
   dispose() {
+    this.hero.dispose();
+    this.rival?.dispose();
+    this.portrait?.dispose();
+    this.stageCamera.node.destroy();
+    this.cast.destroy();
+    this.fabric.dispose();
     for (const r of this.rings.values()) r.meshes.forEach((m) => m.destroy());
     this.decorations.forEach((d) => d.meshes.forEach((m) => m.destroy()));
     this.meshes.forEach((m) => m.destroy());

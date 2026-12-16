@@ -1,9 +1,11 @@
-import { mkdir, writeFile, readFile, cp, rm } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, cp, rm, rename } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { editor, runCreator } from '../../carding-car/scripts/toolchain.mjs';
 import { brandCocos } from '../../carding-car/scripts/cocos-branding.mjs';
+import { biliConfig, biliHost, identifyBiliGame, requireBiliBuilder } from './bilibili.mjs';
+import { nativeTarget, verifyNativeOutput } from '../../carding-car/scripts/native-targets.mjs';
 import { prepare, sceneUuid } from './prepare.mjs';
 import { competitionBootstrapSource } from '../api-config.mjs';
 import { pathToFileURL } from 'node:url';
@@ -11,20 +13,31 @@ import { sourceHash, verifyPrebuilt, runtimeManifest } from './artifact.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 export async function buildTower(target = 'web-mobile', options = {}) {
   await prepare();
-  const native = target === 'wechatgame';
+  const bili = target === 'bilibili',
+    native = target === 'wechatgame' || bili;
+  const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   const env = options.env || process.env;
-  const platform = native ? await import('../../carrom-club/scripts/build-platform.mjs') : null;
-  const wx = native
-    ? platform.carromWechatConfiguration(
-        {
-          wechatAppId: env.WECHAT_APP_ID,
-          wechatApiUrl: env.COMPETITION_PUBLIC_API_URL,
-          wechatAdUnitId: env.WECHAT_AD_UNIT_ID,
-        },
-        !!options.production,
-      )
-    : null;
-  if (!['web-mobile', 'web-desktop', 'wechatgame'].includes(target))
+  const biliEnv = { BILIBILI_APP_ID: env.TOWER_BRAKE_BILIBILI_APP_ID || env.BILIBILI_APP_ID || '' };
+  const descriptor = bili ? nativeTarget('bilibili', {}, biliEnv) : null;
+  const channel = descriptor?.channel || 'wechat';
+  const outputName = descriptor?.outputName || target;
+  if (bili && options.production && !descriptor.configured)
+    throw Error('Bilibili release requires TOWER_BRAKE_BILIBILI_APP_ID');
+  const platform =
+    native && !bili ? await import('../../carrom-club/scripts/build-platform.mjs') : null;
+  const nativeSettings = bili
+    ? { ...descriptor, ...biliConfig(env), appId: descriptor.outputAppId }
+    : native
+      ? platform.carromWechatConfiguration(
+          {
+            wechatAppId: env.WECHAT_APP_ID,
+            wechatApiUrl: env.COMPETITION_PUBLIC_API_URL,
+            wechatAdUnitId: env.WECHAT_AD_UNIT_ID,
+          },
+          !!options.production,
+        )
+      : null;
+  if (!['web-mobile', 'web-desktop', 'wechatgame', 'bilibili'].includes(target))
     throw Error('Unsupported Tower Brake build target.');
   if (target === 'web-mobile' && process.env.TOWER_BRAKE_PREBUILT_DIR) {
     const source = await verifyPrebuilt(process.env.TOWER_BRAKE_PREBUILT_DIR);
@@ -45,13 +58,14 @@ export async function buildTower(target = 'web-mobile', options = {}) {
     if (JSON.parse(await readFile(enginePackage, 'utf8')).version !== '3.8.8')
       throw Error('Tower Brake requires Cocos Creator 3.8.8.');
     await mkdir(path.join(root, 'reports'), { recursive: true });
+    if (bili) await requireBiliBuilder();
     const config = {
       name: 'tower-brake',
-      platform: target,
+      platform: descriptor?.platform || target,
       debug: false,
       md5Cache: !native,
       buildPath: 'project://build',
-      outputName: target,
+      outputName,
       replaceSplashScreen: true,
       useSplashScreen: true,
       splashScreen: {
@@ -76,13 +90,31 @@ export async function buildTower(target = 'web-mobile', options = {}) {
       startScene: sceneUuid,
       scenes: [{ url: 'db://assets/scenes/main.scene', uuid: sceneUuid }],
       packages: native
-        ? { wechatgame: { appid: wx.appId, orientation: 'portrait', separateEngine: false } }
+        ? {
+            wechatgame: {
+              appid: nativeSettings.appId,
+              orientation: 'portrait',
+              separateEngine: false,
+            },
+            ...(bili
+              ? {
+                  'biligame-builder': {
+                    isBiliGame: true,
+                    biliGameAppId: nativeSettings.appId,
+                    biliGameVersion: version,
+                  },
+                }
+              : existsSync(path.join(root, 'extensions/biligame-builder/package.json'))
+                ? { 'biligame-builder': { isBiliGame: false } }
+                : {}),
+          }
         : { 'web-mobile': { embedWebDebugger: false, orientation: 'portrait' } },
     };
     const configPath = path.join(root, `reports/build-${target}.json`);
     await writeFile(configPath, JSON.stringify(config, null, 2));
     // A failed build cannot accidentally relabel yesterday's generated files.
-    await rm(path.join(root, 'build', target), { recursive: true, force: true });
+    await rm(path.join(root, 'build', outputName), { recursive: true, force: true });
+    if (bili) await rm(path.join(root, 'build', 'biligame'), { recursive: true, force: true });
     const inputHash = await sourceHash();
     const { code, output } = await runCreator(
       ['--project', root, '--build', `configPath=${configPath}`],
@@ -96,11 +128,18 @@ export async function buildTower(target = 'web-mobile', options = {}) {
     if ((await sourceHash()) !== inputHash)
       throw Error('Source changed during Creator build; rebuild before publishing.');
     const out = path.join(root, 'build', target);
+    // The official plugin treats biligame/ as scratch space when generating WeChat projects.
+    if (bili) {
+      await rm(path.join(root, 'build', 'bilibili'), { recursive: true, force: true });
+      await rename(path.join(root, 'build', 'biligame'), out);
+    }
     if (native) {
-      const { verifyNativeOutput } = await import('../../carding-car/scripts/native-targets.mjs');
+      if (bili) await identifyBiliGame(out, nativeSettings.appId);
       await brandCocos(out, path.join(root, 'startup/icon.png'));
       const buildType = options.buildType || 'test';
-      const bootstrap = await platform.wechatHost(wx, { buildType }, 'tower-brake');
+      const bootstrap = bili
+        ? await biliHost(biliConfig(env), buildType)
+        : await platform.wechatHost(nativeSettings, { buildType }, 'tower-brake');
       const { build } = await import('vite');
       const result = await build({
         configFile: false,
@@ -113,31 +152,38 @@ export async function buildTower(target = 'web-mobile', options = {}) {
           lib: {
             entry: path.join(root, 'startup/wechat.js'),
             formats: ['iife'],
-            name: 'TowerWechat',
+            name: 'TowerNative',
           },
         },
       });
       const chunks = (Array.isArray(result) ? result : [result]).flatMap((r) => r.output);
       if (chunks.length !== 1 || chunks[0].type !== 'chunk')
-        throw Error('Expected one WeChat host bundle');
+        throw Error('Expected one Creator host bundle');
       await writeFile(path.join(out, 'tower-host.js'), bootstrap + chunks[0].code);
       const entry = path.join(out, 'game.js');
       await writeFile(entry, "require('./tower-host.js');\n" + (await readFile(entry, 'utf8')));
       const projectFile = path.join(out, 'project.config.json');
       const project = JSON.parse(await readFile(projectFile, 'utf8'));
-      project.projectname = '穿云落星';
+      if (bili) project.appid = nativeSettings.appId;
+      project.projectname = bili
+        ? '穿云落星' + (descriptor.configured ? '' : '-preview-only')
+        : '穿云落星';
       project.setting ??= {};
-      project.setting.urlCheck = !!options.production || wx.configured;
+      project.setting.urlCheck = !!options.production || nativeSettings.configured;
       await writeFile(projectFile, JSON.stringify(project, null, 2) + '\n');
-      const budget = await verifyNativeOutput(out, {
-        outputAppId: wx.appId,
-        orientation: 'portrait',
-        configured: wx.configured,
-        variable: 'WECHAT_APP_ID',
-      });
-      const version = '3.0.0';
       await writeFile(
-        path.join(out, 'wechat-manifest.json'),
+        path.join(out, 'build-info.json'),
+        JSON.stringify({ creator: '3.8.8', target, sourceHash: inputHash }),
+      );
+      const budget = await verifyNativeOutput(out, {
+        outputAppId: nativeSettings.appId,
+        orientation: 'portrait',
+        configured: nativeSettings.configured,
+        variable: bili ? 'TOWER_BRAKE_BILIBILI_APP_ID' : 'WECHAT_APP_ID',
+      });
+
+      await writeFile(
+        path.join(out, channel + '-manifest.json'),
         JSON.stringify(
           {
             game: 'tower-brake',
@@ -145,15 +191,15 @@ export async function buildTower(target = 'web-mobile', options = {}) {
             creator: '3.8.8',
             sourceHash: inputHash,
             buildType,
-            serviceEnabled: !!wx.apiUrl,
-            adsEnabled: !!wx.adUnitId,
+            serviceEnabled: !!nativeSettings.apiUrl,
+            adsEnabled: !!nativeSettings.adUnitId,
             ...budget,
           },
           null,
           2,
         ),
       );
-      console.log('Built WeChat', budget, out);
+      console.log('Built ' + channel, budget, out);
       return { directory: out, version };
     }
     await brandCocos(out);
@@ -164,11 +210,11 @@ export async function buildTower(target = 'web-mobile', options = {}) {
       .replace('minimal-ui=true', 'viewport-fit=cover')
       .replace(
         /<body([^>]*)>/,
-        '<body$1><div id="tower-loading" role="status" style="position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:18px;background:#101c35;color:#d6eee9;font:18px sans-serif"><img src="./icon.png" width="96" height="96" style="border-radius:22px" alt=""><strong>穿云落星</strong><span style="font-size:13px;color:#b8c9df">正在载入天空…</span></div>',
+        '<body$1><div id="tower-loading" role="status" style="position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(ellipse at bottom,#bb79c4,#583d9a 56%,#25195d);color:#fff3d6;font:18px sans-serif"><img src="./icon.png" width="96" height="96" style="border:3px solid #ffd394;border-radius:32px" alt=""><strong>穿云落星</strong><span style="font-size:13px;color:#b8c9df">云朵正在铺床…</span></div>',
       )
       .replace(
         '</head>',
-        '<link rel="icon" href="./icon.png"><style>html,body{height:100%;width:100%;margin:0;background:#061522;overflow:hidden}canvas{touch-action:none;outline:none}[hidden]{display:none!important}#GameDiv{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0}#GameCanvas{width:100%;height:100%}</style><script src="./dev-mode.js"></script><script src="./competition-config.js"></script><script type="module" src="./host.js"></script></head>',
+        '<link rel="icon" href="./icon.png"><style>html,body{height:100%;width:100%;margin:0;background:linear-gradient(#25195d,#8a60b5);overflow:hidden}canvas{touch-action:none;outline:none}[hidden]{display:none!important}#GameDiv{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0}#GameCanvas{width:100%;height:100%}</style><script src="./dev-mode.js"></script><script src="./competition-config.js"></script><script type="module" src="./host.js"></script></head>',
       );
     await writeFile(path.join(out, 'index.html'), html);
     for (const file of ['dev-mode.js'])

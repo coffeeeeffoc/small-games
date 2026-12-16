@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile, readdir, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { sounds } from './lullaby.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 export const sceneUuid = 'a61b756d-39e8-42f7-bc63-22a01979c082';
 export const componentUuid = 'cd17eaaf-b7b9-4218-8f85-088cf8c8ca54';
@@ -46,6 +47,10 @@ export async function prepare() {
       __type__: compressedUuid(componentUuid),
       node: { __id__: 2 },
       _enabled: true,
+      velvet: {
+        __uuid__: 'ae8c896a-456d-4ea8-bff4-718997043a8d',
+        __expectedType__: 'cc.Material',
+      },
       surface: {
         __uuid__: 'b6a21aa0-fb1a-471d-ac8c-f4cf75bc0123',
         __expectedType__: 'cc.Material',
@@ -56,41 +61,7 @@ export async function prepare() {
     path.join(root, 'assets/scenes/main.scene'),
     JSON.stringify(scene, null, 2) + '\n',
   );
-  for (const [name, frequency] of Object.entries({
-    pass: 880,
-    brake: 330,
-    bounce: 440,
-    lost: 150,
-    won: 660,
-    wind: 0,
-  })) {
-    const rate = 16000,
-      count = name === 'wind' ? rate * 2 : Math.round(rate * 0.24),
-      bytes = Buffer.alloc(44 + count * 2);
-    bytes.write('RIFF', 0);
-    bytes.writeUInt32LE(bytes.length - 8, 4);
-    bytes.write('WAVEfmt ', 8);
-    bytes.writeUInt32LE(16, 16);
-    bytes.writeUInt16LE(1, 20);
-    bytes.writeUInt16LE(1, 22);
-    bytes.writeUInt32LE(rate, 24);
-    bytes.writeUInt32LE(rate * 2, 28);
-    bytes.writeUInt16LE(2, 32);
-    bytes.writeUInt16LE(16, 34);
-    bytes.write('data', 36);
-    bytes.writeUInt32LE(count * 2, 40);
-    let noise = 0,
-      seed = 17;
-    for (let i = 0; i < count; i++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      noise = noise * 0.96 + (seed / 4294967296 - 0.5) * 0.04;
-      const t = i / rate,
-        envelope = Math.sin((Math.PI * i) / count) ** 2;
-      const value = frequency
-        ? Math.sin(2 * Math.PI * frequency * t) * Math.exp(-t * 15) * envelope
-        : noise * envelope;
-      bytes.writeInt16LE(Math.round(value * 14000), 44 + i * 2);
-    }
+  for (const [name, bytes] of Object.entries(sounds())) {
     await writeFile(path.join(root, 'assets/resources', name + '.wav'), bytes);
   }
   await mkdir(path.join(root, 'assets/scripts/core'), { recursive: true });
@@ -139,12 +110,16 @@ export async function prepare() {
       javascript: '4.0.24',
       image: '1.0.27',
       scene: '1.1.50',
-      'audio-clip': '1.0.12',
+      'audio-clip': '1.0.0',
     }[importer];
     const meta = { ver, importer, imported: true, uuid, files: [], subMetas: {}, userData: {} };
+    if (ext === '.wav') {
+      meta.files = ['.json', ext];
+      meta.userData = { downloadMode: 0 };
+    }
     if (ext === '.png' || ext === '.jpg') {
       meta.files = ['.json', ext];
-      meta.userData = { type: 'texture', hasAlpha: false, redirect: uuid + '@6c48a' };
+      meta.userData = { type: 'texture', hasAlpha: ext === '.png', redirect: uuid + '@6c48a' };
       meta.subMetas['6c48a'] = {
         ver: '1.0.22',
         importer: 'texture',

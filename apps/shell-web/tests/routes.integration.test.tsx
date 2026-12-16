@@ -78,6 +78,7 @@ describe('Web Shell routes', () => {
   });
   it.each([
     ['tower-brake', 'challenge=tower-v1&level=first-brake&targetScore=450'],
+    ['tower-brake', 'towerRoom=AF3012345CDE'],
     ['cage-rescue', 'challenge=rescue-v1&level=rescue-01&targetRescued=3&targetCombo=2'],
     ['ball-roguelite', 'challenge=orbit-v1&level=stardust&seed=42&targetScore=250'],
     ['ember-bounce', 'emberChallenge=2&level=first-spark&turns=9'],

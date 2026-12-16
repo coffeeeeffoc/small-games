@@ -1,17 +1,21 @@
 {
   "name": "@coffeeeeffoc/tower-brake",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
-  "description": "穿云落星：和栗栗跃下风铃塔，穿越星际与云海",
+  "description": "穿云落星，带着栗栗和毛绒伙伴从梦中的风铃塔跃入云海",
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",
     "preview": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs web-mobile",
+    "build:bilibili": "node scripts/build.mjs bilibili",
     "typecheck": "node scripts/typecheck.mjs",
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs && node tests/dream.browser.mjs",
+    "test:dream": "node tests/dream.browser.mjs",
+    "test:wechat": "node tests/wechat.mjs",
+    "test:race": "node tests/race.browser.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.55.1",

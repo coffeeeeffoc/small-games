@@ -1,0 +1,154 @@
+{
+  "game": "tower-brake",
+  "name": "穿云落星",
+  "version": "4.0.0",
+  "creator": "3.8.8",
+  "sourceHash": "56e1b8aa75d2940f3ed7dc065e56173850892e7eea670eceedf7a3563ce65901",
+  "checked": "2026-12-17",
+  "capture": "Creator web-mobile / Chromium 390x844 touch simulation at DPR 2, controlled clock. Local input only. Text digests use LF.",
+  "files": [
+    {
+      "category": "游戏简介",
+      "path": "copy/introduction.md",
+      "bytes": 884,
+      "sha256": "253021f0bdd8a58e9af74b9c045df9c56917d0430598afb0506eec01166ece6f"
+    },
+    {
+      "category": "一句话推荐",
+      "path": "copy/tagline.md",
+      "bytes": 61,
+      "sha256": "78ec789d2d473db8ac895b514a9ff6248b2fbf98f5181f3b219ba0cd6e053d84"
+    },
+    {
+      "category": "开发者的话",
+      "path": "copy/developer-note.md",
+      "bytes": 491,
+      "sha256": "b53daf902401e9a6bd7f8580fd7506124e6875513c3680d18fb623eb9421cd0d"
+    },
+    {
+      "category": "图标",
+      "path": "icon/dream.png",
+      "bytes": 2673370,
+      "sha256": "83ca1e2645c560daf94f15e0502f002047f540ab076b99121b84b3d445310e37",
+      "width": 1254,
+      "height": 1254,
+      "codec": "png"
+    },
+    {
+      "category": "宣传图",
+      "path": "promo/images/dream-wide.jpg",
+      "bytes": 851479,
+      "sha256": "5d1fd69841194e5994bf008e9af2b6d228ad9889315c945d4bd003e2320feb84",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "宣传图",
+      "path": "promo/images/dream-square.jpg",
+      "bytes": 971463,
+      "sha256": "c7838f4553832a261bb2b3decf4206d3304b557c1b20289bcfb19c576f9efb2c",
+      "width": 1440,
+      "height": 1440,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "游戏截图",
+      "path": "gameplay/screenshots/dream-endless.jpg",
+      "bytes": 414651,
+      "sha256": "0a0ad3b0ab3be6d877a9352b179e07fceac6382d2321f71640f0340fcdbb0908",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "游戏截图",
+      "path": "gameplay/screenshots/dream-race.jpg",
+      "bytes": 428559,
+      "sha256": "27e522be2fe6b1c05857ed36c2992a7f54211613b02535257831e638dbe380c5",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "游戏截图",
+      "path": "gameplay/screenshots/dream-bunny.jpg",
+      "bytes": 446006,
+      "sha256": "23abe4d07caf759038a4682c8fcbf0a1f8137f2df1e9f49e1528b2916856f21e",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "游戏截图",
+      "path": "gameplay/screenshots/dream-snow.jpg",
+      "bytes": 422113,
+      "sha256": "f0cde3d7de5ba6f417acfe06a0e84373dff090eaa40dbb84268b5642cc57e338",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "游戏截图",
+      "path": "gameplay/screenshots/dream-fox.jpg",
+      "bytes": 432647,
+      "sha256": "ebcf942989ae39d9d0979cc5716f26bc163523e1f9e756c2ed11cb0d28fadead",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "游戏截图",
+      "path": "gameplay/screenshots/dream-rain.jpg",
+      "bytes": 460922,
+      "sha256": "2b14511fc2b6592852ff547ef12eff55e27b9a523fd7860b0bc425c94d75b6c7",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "游戏截图",
+      "path": "gameplay/screenshots/dream-comfort.jpg",
+      "bytes": 345732,
+      "sha256": "75ca1cbbd6d7cab496ba5cfb9dc5ae44447030b1a2d7a6e342d45d77848dec92",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "游戏截图",
+      "path": "gameplay/screenshots/dream-win.jpg",
+      "bytes": 362395,
+      "sha256": "f03d82b03e71077046c9f310716a55889c4251cd412eba1468fa9c1c39d7c84a",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "category": "游戏实录",
+      "path": "gameplay/videos/dream.mp4",
+      "bytes": 30556720,
+      "sha256": "4a88dd8d8e57b0e5260f41344e756f6967c92fe6ea34ccb7faa7eeca8ffe1532",
+      "width": 780,
+      "height": 1688,
+      "codec": "h264",
+      "frames": 465,
+      "seconds": 18.6,
+      "fps": "25/1",
+      "audio": null
+    },
+    {
+      "category": "宣传视频",
+      "path": "promo/videos/dream.mp4",
+      "bytes": 11212125,
+      "sha256": "a33f7a7ab2b94cc4f8daba15cdf637b48c288bb1f98d8d177fe74fde3483c3de",
+      "width": 1280,
+      "height": 720,
+      "codec": "h264",
+      "frames": 676,
+      "seconds": 27.04,
+      "fps": "25/1",
+      "audio": "aac"
+    }
+  ]
+}

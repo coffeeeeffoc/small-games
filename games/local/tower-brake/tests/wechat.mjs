@@ -13,6 +13,13 @@ function probe(url) {
   const delay = (t) => new Promise((resolve) => setTimeout(resolve, t));
   const get = () => globalThis.__tower?.snapshot();
   const hooks = {};
+  // Isolate the probe's two saves from any manually played game in the shared guest application.
+  const namespace = 'tower-simulator-' + Date.now() + '-';
+  const keys = ['tower-brake-v1', 'tower-dream-v1'];
+  for (const method of ['getStorageSync', 'setStorageSync']) {
+    const native = wx[method].bind(wx);
+    wx[method] = (k, ...rest) => native(keys.includes(k) ? namespace + k : k, ...rest);
+  }
   for (const key of ['onTouchStart', 'onTouchEnd']) {
     const original = wx[key],
       list = (hooks[key] = []);
@@ -65,6 +72,28 @@ function probe(url) {
     await send({ name: 'boot' });
     await until((s) => s?.assetReady);
     await capture('home');
+    if (get().temporary || get().ads) throw Error('Unexpected guest save or ad configuration');
+    await tap('friends');
+    await tap('pick-2');
+    await until((s) => s.actor === 'tuantuan');
+    await capture('friends');
+    await tap('trial');
+    await until((s) => s.screen === 'playing' && s.trial === 'tuantuan' && s.practice);
+    await capture('trial');
+    await tap('pause');
+    await tap('trial-back');
+    await until((s) => s.screen === 'friends' && s.actor === 'tuantuan' && !s.trial);
+    await tap('console-back');
+    await tap('mail');
+    await tap('read-cloud-v4');
+    await until((s) => !s.busy && s.journal.coins === 500 && s.journal.items.shield === 1);
+    await tap('console-back');
+    await tap('shop');
+    await tap('item-feather');
+    await capture('purchase');
+    await tap('accept');
+    await until((s) => !s.busy && s.journal.coins === 420 && s.journal.items.feather === 1);
+    await tap('console-back');
     await tap('start');
     await until((s) => s.screen === 'playing');
     await capture('play');
@@ -73,8 +102,14 @@ function probe(url) {
     await tap('pause');
     await until((s) => s.screen === 'paused');
     await capture('paused');
+    if (get().controls.some((c) => c.id === 'reward-refill'))
+      throw Error('Unavailable reward must be hidden');
+    await tap('settings');
+    await capture('settings');
+    await tap('close-settings');
     await tap('home');
     await tap('race');
+    await tap('race-list');
     await until((s) =>
       s.labels.some((l) => l.id === 'lobby-info' && /暂无公开房|点房号/.test(l.text)),
     );
@@ -82,6 +117,8 @@ function probe(url) {
     await tap('race-bot1');
     await until((s) => s.race?.peer > 0);
     await capture('training');
+    await tap('home');
+    for (const k of keys) wx.removeStorageSync(namespace + k);
     await send({ name: 'done' });
   }
   setTimeout(() => run().catch((e) => send({ error: String(e.message) })), 540);
@@ -89,7 +126,12 @@ function probe(url) {
 
 const src = path.resolve('build/wechatgame');
 const manifest = JSON.parse(await readFile(path.join(src, 'wechat-manifest.json')));
-assert.ok(!manifest.configured && manifest.buildType === 'test' && manifest.serviceEnabled);
+assert.ok(
+  !manifest.configured &&
+    !manifest.adsEnabled &&
+    manifest.buildType === 'test' &&
+    manifest.serviceEnabled,
+);
 const folder = await mkdtemp(path.resolve('reports/simulator-'));
 await cp(src, folder, { recursive: true });
 const key = '/' + randomUUID();
@@ -101,8 +143,21 @@ const server = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   const { name, jpeg, error, screen, pose, rankStatus } = JSON.parse(body);
   console.log(name, screen, pose, rankStatus, error || '');
-  if (jpeg && ['home', 'play', 'paused', 'lobby', 'training'].includes(name))
-    await writeFile('docs/design/cloud-temple/wx-' + name + '.jpg', Buffer.from(jpeg, 'base64'));
+  if (
+    jpeg &&
+    [
+      'home',
+      'friends',
+      'trial',
+      'purchase',
+      'settings',
+      'play',
+      'paused',
+      'lobby',
+      'training',
+    ].includes(name)
+  )
+    await writeFile('reports/wx-' + name + '.jpg', Buffer.from(jpeg, 'base64'));
   res.writeHead(200, { 'content-type': 'application/json' }).end('{}');
   if (name === 'done' || error) finish(name === 'done');
 });

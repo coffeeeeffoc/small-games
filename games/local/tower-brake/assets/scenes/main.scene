@@ -60,6 +60,10 @@
       "__id__": 2
     },
     "_enabled": true,
+    "velvet": {
+      "__uuid__": "ae8c896a-456d-4ea8-bff4-718997043a8d",
+      "__expectedType__": "cc.Material"
+    },
     "surface": {
       "__uuid__": "b6a21aa0-fb1a-471d-ac8c-f4cf75bc0123",
       "__expectedType__": "cc.Material"

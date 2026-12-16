@@ -216,11 +216,16 @@ export function publicGameQuery(gameId: string, search: string): string {
         (incoming.getAll('game').length !== 1 || incoming.get('game') !== gameId)))
   )
     return '';
+  const towerInvite = gameId === 'tower-brake' && incoming.has('towerRoom');
+  if (towerInvite && ['challenge', 'level', 'targetScore', 'room'].some((key) => incoming.has(key)))
+    return '';
   if (
-    ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube'].includes(gameId) &&
-    incoming.has('room')
+    towerInvite ||
+    (['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube'].includes(gameId) &&
+      incoming.has('room'))
   ) {
-    const rooms = incoming.getAll('room'),
+    const roomKey = towerInvite ? 'towerRoom' : 'room';
+    const rooms = incoming.getAll(roomKey),
       games = incoming.getAll('game');
     if (
       rooms.length !== 1 ||
@@ -229,7 +234,7 @@ export function publicGameQuery(gameId: string, search: string): string {
       (games.length === 1 && games[0] !== gameId)
     )
       return '';
-    return new URLSearchParams({ room: rooms[0] }).toString();
+    return new URLSearchParams({ [roomKey]: rooms[0] }).toString();
   }
   const protocol = challengeProtocols[gameId];
   if (protocol) {

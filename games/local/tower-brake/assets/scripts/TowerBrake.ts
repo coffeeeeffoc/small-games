@@ -30,24 +30,81 @@ import {
 } from './core/engine.js';
 import { LEVELS, CHAPTERS, environmentAt, createEndlessLayer } from './core/levels.js';
 import { readProgress, saveProgress, recordWin } from './core/progress.js';
-import { TowerUI, W, C } from './TowerUI';
+import { TowerUI, W } from './TowerUI';
 import { Race } from './Race';
+import { Relay, RELAY_LIMIT, invitedRoom } from './Relay';
 import { TowerWorld } from './TowerWorld';
+import { Storybook } from './Storybook';
+import { DreamPages } from './DreamPages';
+import { VoyagePages } from './VoyagePages';
+import { Keepsakes, nativeStore } from './Keepsakes';
+import { benefits, item, journey, settle, type Journey } from './Journal';
+import { companion, FRIENDS, VOICES } from './Companions';
 const { ccclass, property } = _decorator;
 const web = globalThis as any;
 const STEP = 1 / 120;
 @ccclass('TowerBrake')
 export class TowerBrake extends Component {
   @property(Material) surface: Material | null = null;
+  @property(Material) velvet: Material | null = null;
   ui!: TowerUI;
   world!: TowerWorld;
+  book!: Storybook;
+  pages!: DreamPages;
+  voyage!: VoyagePages;
+  keeps!: Keepsakes;
+  equipped = '';
+  fromPause = false;
+  trip?: Journey;
+  aidUsed = false;
+  settling = false;
+  earned?: ReturnType<typeof settle>;
+  receiptError = '';
+  board = 'endless';
+  lastVoice = -10;
+  lastVibration = -10;
+  hidden = false;
   state: any;
+  get actor() {
+    return this.relay?.actor || this.pages?.previewHero || this.keeps?.value.actor || 'lili';
+  }
+  get online() {
+    return !!web.__towerHost?.available;
+  }
+  get canShare() {
+    return !!web.__towerHost?.share;
+  }
+  get canInvite() {
+    return !!web.__towerHost?.shareRoom;
+  }
+  get development() {
+    const type = web.__SMALL_GAMES_BUILD__?.type;
+    if (type === 'development' || type === 'test' || type === 'production')
+      return type === 'development';
+    return !!web.SmallGamesDev?.isEnabled();
+  }
+  get adsAvailable() {
+    return (
+      !this.practice &&
+      !this.challenge &&
+      !this.race &&
+      !this.development &&
+      !!web.SmallGamesRewardAds?.available
+    );
+  }
   progress: any;
   storage: any;
   storeReady = false;
   saveFailed = false;
   controlPointer = -1;
   race?: Race;
+  relay?: Relay;
+  invite = '';
+  stopInvites?: () => void;
+  giftDay = -1;
+  get giftRetry() {
+    return this.giftDay === this.keeps.value.day && !this.keeps.value.video;
+  }
   windup = 0;
   screen = 'home';
   selected = 0;
@@ -76,39 +133,71 @@ export class TowerBrake extends Component {
   clips = new Map<string, AudioClip>();
   audio!: AudioSource;
   windAudio!: AudioSource;
+  music!: AudioSource;
+  lastPop = -2;
   unlockAudio = false;
   onLoad() {
+    const sdk = web.__towerHost?.sdk || web.wx;
     try {
-      this.storage = web.wx?.getStorageSync
+      this.storage = sdk?.getStorageSync
         ? {
-            getItem: (k: string) => web.wx.getStorageSync(k),
-            setItem: (k: string, v: string) => web.wx.setStorageSync(k, v),
+            getItem: (k: string) => sdk.getStorageSync(k),
+            setItem: (k: string, v: string) => sdk.setStorageSync(k, v),
           }
         : undefined;
     } catch {}
     this.progress = readProgress(this.storage, LEVELS);
-    this.storeReady = !!this.storage;
-    if (!this.storeReady) this.loadProgress();
+    this.keeps = new Keepsakes();
     this.selected = this.progress.selected;
     this.ui = new TowerUI(this.node);
-    this.world = new TowerWorld(this.node, this.surface!);
+    this.world = new TowerWorld(this.node, this.surface!, this.velvet!);
+    this.book = new Storybook(this.ui, this.world);
+    this.pages = new DreamPages(this);
+    this.voyage = new VoyagePages(this);
+    void this.loadProgress();
     this.state = createGame(LEVELS[this.selected]);
     this.audio = this.node.addComponent(AudioSource);
     this.windAudio = this.node.addComponent(AudioSource);
-    for (const name of ['pass', 'brake', 'bounce', 'lost', 'won', 'wind'])
+    this.music = this.node.addComponent(AudioSource);
+    const voices = FRIENDS.flatMap((f) => VOICES.map((key) => key + '-' + f.row));
+    for (const name of [
+      'pass',
+      'perfect',
+      'brake',
+      'bounce',
+      'lost',
+      'won',
+      'wind',
+      'tap',
+      'gift',
+      'spin',
+      'music',
+      ...voices,
+    ])
       resources.load(name, AudioClip, (err, clip) => {
         if (err || !this.isValid) return;
         this.clips.set(name, clip);
+        if (name === 'music') {
+          this.music.clip = clip;
+          this.music.loop = true;
+        }
         if (name === 'wind') {
           this.windAudio.clip = clip;
           this.windAudio.loop = true;
         }
       });
-    const query = web.wx?.getLaunchOptionsSync?.()?.query;
+    let query: Record<string, string> | undefined;
+    try {
+      query = sdk?.getLaunchOptionsSync?.()?.query;
+    } catch {}
     const params =
       query || typeof URLSearchParams === 'undefined'
         ? { get: (key: string) => query?.[key] }
         : new URLSearchParams(web.location?.search || '');
+    this.invite = invitedRoom(params.get('towerRoom'));
+    this.stopInvites = web.__towerHost?.watchInvites?.((code: unknown) => {
+      this.invite = invitedRoom(code);
+    });
     if (params.get('challenge') === 'tower-v1') {
       this.challengeIndex = LEVELS.findIndex((l: any) => l.id === params.get('level'));
       this.targetScore = Math.max(0, Math.min(100000, Number(params.get('targetScore')) || 0));
@@ -122,6 +211,8 @@ export class TowerBrake extends Component {
     input.on(Input.EventType.MOUSE_UP, this.mouseUp, this);
     input.on(Input.EventType.KEY_DOWN, this.keyDown, this);
     game.on(Game.EVENT_HIDE, this.hide, this);
+    game.on(Game.EVENT_SHOW, this.show, this);
+    web.addEventListener?.('focus', this.show);
     view.on('canvas-resize', this.resize, this);
     web.addEventListener?.('blur', this.hide);
     web.addEventListener?.('pagehide', this.pageHide);
@@ -136,8 +227,8 @@ export class TowerBrake extends Component {
       },
     });
     web.SmallGamesDev?.registerSnapshot(() => this.snapshot());
-    if (web.SmallGamesDev?.isEnabled())
-      web.SmallGamesDev.registerActions([
+    if (this.development)
+      web.SmallGamesDev?.registerActions([
         {
           id: 'tower-next',
           label: '试玩下一关',
@@ -167,13 +258,20 @@ export class TowerBrake extends Component {
   };
   visibility = () => {
     if (web.document?.hidden) this.hide();
+    else this.show();
+  };
+  show = () => {
+    this.hidden = false;
+    this.keeps?.tick();
   };
   hide = () => {
+    this.hidden = true;
     if (this.screen === 'connecting') this.pauseOnStart = true;
     if (this.screen === 'playing') this.pause();
     this.cancel();
     this.audio?.stop();
     this.windAudio?.stop();
+    this.music?.pause();
   };
   pageHide = () => {
     this.cancelReward();
@@ -194,7 +292,11 @@ export class TowerBrake extends Component {
       this.screen !== 'paused' ||
       state.status !== 'playing' ||
       state.charge !== 0 ||
-      state.rewardRefillUsed
+      state.rewardRefillUsed ||
+      this.practice ||
+      this.challenge ||
+      this.race ||
+      this.development
     )
       return;
     if (!port?.available) {
@@ -220,23 +322,72 @@ export class TowerBrake extends Component {
     } else this.say(status === 'dismissed' ? '已取消 · 未获得补给' : '未获得补给 · 可继续游玩');
     this.draw();
   }
+  async requestGift() {
+    if (
+      (!this.adsAvailable && !this.giftRetry) ||
+      this.keeps.temporary ||
+      this.rewardPending ||
+      this.screen !== 'mail' ||
+      this.keeps.pending ||
+      this.keeps.value.video
+    )
+      return;
+    if (this.giftRetry) return this.collectGift();
+    const port = web.SmallGamesRewardAds,
+      token = ++this.rewardToken,
+      day = this.keeps.value.day;
+    this.rewardPending = true;
+    this.rewardPort = port;
+    this.draw();
+    let status;
+    try {
+      status = (await port.offer({ id: 'tower-brake:gift' }))?.status;
+    } catch {}
+    if (token !== this.rewardToken || this.screen !== 'mail') return;
+    this.rewardPending = false;
+    this.rewardPort = null;
+    if (status === 'completed') {
+      this.giftDay = day;
+      await this.collectGift();
+    } else
+      this.say(status === 'dismissed' ? '已取消 · 未获得补给' : '补给暂不可用 · 可继续免费游玩');
+    if (this.isValid) this.draw();
+  }
+  async collectGift() {
+    await this.pages.apply({ type: 'video', day: this.giftDay }, () => {
+      this.giftDay = -1;
+      this.sound('gift');
+      this.book.animate('gift', this.clock);
+    });
+  }
   async loadProgress() {
     try {
-      this.storage = await web.__towerHost.openProgress(() => (this.saveFailed = true));
+      const native = !!this.storage;
+      if (!native)
+        this.storage = await web.__towerHost?.openProgress(() => (this.saveFailed = true));
+      if (!this.storage) throw Error('no local storage');
       this.progress = readProgress(this.storage, LEVELS);
-      this.selected = this.progress.selected;
+      await this.keeps.open(
+        native ? nativeStore(this.storage) : this.storage,
+        this.progress.skin,
+        this.development,
+      );
     } catch {
       this.saveFailed = true;
       try {
         this.progress = readProgress(web.localStorage, LEVELS);
-        this.selected = this.progress.selected;
       } catch {}
+      await this.keeps.open(undefined, this.progress.skin, this.development);
     }
+    this.selected = this.progress.selected;
     this.storeReady = true;
-    if (this.isValid) this.state = createGame(LEVELS[this.selected]);
+    if (this.isValid) {
+      this.state = createGame(LEVELS[this.selected]);
+      this.book.since = this.clock;
+    } else this.storage?.close?.();
   }
   save() {
-    if (!this.practice && !this.challenge && !web.SmallGamesDev?.isEnabled())
+    if (!this.practice && !this.challenge && !this.development)
       this.saveFailed ||= !saveProgress(this.storage, this.progress);
   }
   say(message: string, seconds = 2.6) {
@@ -245,30 +396,82 @@ export class TowerBrake extends Component {
   }
   sound(name: string) {
     const clip = this.clips.get(name);
-    if (clip && this.progress.sound && this.unlockAudio)
-      this.audio.playOneShot(clip, name === 'bounce' ? 0.22 : 0.45);
+    if (!clip || !this.progress.sound || !this.unlockAudio || this.hidden || this.rewardPending)
+      return;
+    if (name === 'pass' || name === 'bounce') {
+      if (this.clock - this.lastPop < 0.21) return;
+      this.lastPop = this.clock;
+    }
+    this.audio.playOneShot(clip, name === 'bounce' ? 0.24 : name.includes('-') ? 0.5 : 0.42);
+  }
+  voice(name: (typeof VOICES)[number], id = this.actor) {
+    if (this.hidden || this.clock - this.lastVoice < 1.05) return;
+    this.sound(name + '-' + companion(id).row);
+    this.lastVoice = this.clock;
+  }
+  vibrate() {
+    if (!this.hidden && this.keeps?.value.vibrate && this.clock - this.lastVibration > 0.27) {
+      web.__towerHost?.haptic?.();
+      this.lastVibration = this.clock;
+    }
+  }
+  restoreRoute() {
+    this.selected = Math.min(this.progress.selected, this.progress.unlocked - 1);
+    this.state = createGame(LEVELS[this.selected]);
+    this.world.level = null;
+    this.trip = undefined;
+    this.earned = undefined;
+    this.receiptError = '';
+    this.fromPause = false;
   }
   async beginRun(index: number, endless = false, practice = false, challenge = false) {
     this.cancelReward();
-    if (this.screen === 'connecting') return;
+    if (this.screen === 'connecting' || this.settling || this.race) return;
     const token = ++this.generation;
     this.cancel();
-    this.practice = practice || !!web.SmallGamesDev?.isEnabled();
+    this.practice = practice || this.development;
     this.challenge = challenge;
     this.selected = Math.max(
       0,
       Math.min(this.practice || challenge ? 29 : this.progress.unlocked - 1, index),
     );
     this.pauseOnStart = false;
+    this.earned = undefined;
+    this.receiptError = '';
+    this.trip = undefined;
+    this.aidUsed = false;
+    this.fromPause = false;
+    const local = !this.practice && !challenge;
+    const aid = local ? this.equipped : '';
     this.screen = 'connecting';
     this.draw();
     const run = await web.__towerHost?.start({
       mode: endless ? 'endless' : 'campaign',
       levelId: endless ? undefined : LEVELS[this.selected].id,
-      practice: this.practice || challenge,
+      practice: !local || !!aid,
     });
     if (token !== this.generation) return;
+    if (aid) {
+      try {
+        await this.keeps.do({ type: 'use', id: aid });
+        if (token !== this.generation) return;
+        this.equipped = '';
+      } catch (error) {
+        this.equipped = '';
+        this.action('home');
+        this.say((error as Error).message);
+        return;
+      }
+    }
+    if (local && this.keeps)
+      this.trip = journey(
+        Date.now() + '-' + token + '-' + Math.random().toString(36).slice(2, 8),
+        aid,
+        this.actor,
+      );
     this.state = endless ? createEndlessGame(run?.seed ?? 0) : createGame(LEVELS[this.selected]);
+    if (aid === 'shield') this.state.shield = true;
+    if (aid === 'feather') this.state.slowLeft = benefits(this.keeps.value).feather;
     this.world.level = null;
     this.windup = 0.44;
     this.state.paused = this.pauseOnStart || !!web.document?.hidden;
@@ -279,12 +482,15 @@ export class TowerBrake extends Component {
       this.progress.selected = this.selected;
       this.save();
     }
-    this.say(`${this.environmentName} · 滑动转塔，穿过金铃中心 +50`, 3.5);
+    this.say(
+      aid ? item(aid)!.name + '已使用 · 本局不计榜' : this.environmentName + ' · 对准金铃 +50 分',
+      2.6,
+    );
     this.draw();
   }
   // Development-only visual fixture never records progress or ranked input.
   fixtureDepth(floor: number) {
-    if (!web.SmallGamesDev?.isEnabled() || !this.practice || this.state.mode !== 'endless') return;
+    if (!this.development || !this.practice || this.state.mode !== 'endless') return;
     const s = this.state;
     s.level.layers = Array.from({ length: 24 }, (_, i) => createEndlessLayer(floor + i, s.seed));
     s.layerOffset = floor;
@@ -301,6 +507,8 @@ export class TowerBrake extends Component {
   }
   action(id: string) {
     this.unlockAudio = true;
+    if (this.settling || (this.keeps?.pending && id !== 'reward-cancel')) return;
+    if (id === 'ad-gift' && this.rewardPending) return;
     if (id === 'reward-refill') {
       void this.requestRefill();
       return;
@@ -312,18 +520,76 @@ export class TowerBrake extends Component {
       return;
     }
     this.cancelReward();
+    if (this.audio && this.screen !== 'playing' && !this.rewardPending) this.sound('tap');
+    if (this.pages?.action(id)) {
+      this.draw();
+      return;
+    }
+    if (id === 'retry-receipt' && this.screen === 'result' && this.receiptError && this.trip) {
+      void this.payOut(this.trip);
+      return;
+    }
+    if (id === 'comfort') {
+      this.voyage.comforted = true;
+      this.book.animate('comfort', this.clock);
+      this.voice('greet');
+      this.draw();
+      return;
+    }
     if (id === 'retry-assets') {
       this.ui.load();
       return;
     }
     if (id === 'tips-off' || id === 'tips-on') {
+      if (id === 'tips-on') void this.pages.apply({ type: 'resetGuides' });
       this.progress.tips = id === 'tips-off' ? 3 : 0;
       this.save();
       this.draw();
       return;
     }
+    if (id === 'relay') {
+      this.race?.close();
+      this.race = undefined;
+      this.world.peer = null;
+      this.relay = new Relay(this.keeps.value.actor);
+      this.practice = true;
+      this.trip = undefined;
+      this.pages.go('handoff');
+      this.draw();
+      return;
+    }
+    if (id === 'relay-change' && this.relay) {
+      this.relay.change(this.keeps.value.friends);
+      this.voice('greet');
+      this.draw();
+      return;
+    }
+    if (id === 'relay-start' && this.relay && this.screen === 'handoff') {
+      void this.beginRun(2, false, true);
+      return;
+    }
+    if (
+      id === 'invite' &&
+      this.race?.room &&
+      !this.race.room.quickMatch &&
+      this.screen === 'lobby'
+    ) {
+      const code = this.race.room.code;
+      void web.__towerHost
+        ?.shareRoom?.(code)
+        .then((message: string) => {
+          if (this.race?.room?.code === code && this.screen === 'lobby') this.say(message);
+        })
+        .catch(() => this.say('分享未完成，好友也可以从列表加入'));
+      return;
+    }
     if (id === 'race') {
       this.cancel();
+      this.race?.close();
+      this.world.peer = null;
+      this.relay = undefined;
+      this.trip = undefined;
+      this.practice = this.challenge = false;
       this.race = new Race(web.__towerHost?.raceApi, (state) => {
         this.state = state;
         this.screen = 'playing';
@@ -335,11 +601,12 @@ export class TowerBrake extends Component {
         this.say('你在正中 · 穿檐更多者胜，通关比用时');
       });
       this.screen = 'lobby';
-      void this.race.request('list');
+      if (this.online) void this.race.request('list');
       return;
     }
     if (this.race && id.startsWith('race-')) {
       const op = id.slice(5);
+      if (op === 'join-' + this.invite) this.invite = '';
       if (op.startsWith('bot')) this.race.train(op === 'bot1' ? 2.82 : 4.9);
       else void this.race.request(op);
       return;
@@ -379,16 +646,21 @@ export class TowerBrake extends Component {
       ++this.generation;
       this.race?.close();
       this.race = undefined;
+      this.relay = undefined;
       this.world.peer = null;
       this.windup = 0;
       web.__towerHost?.invalidate();
       this.screen = 'home';
+      this.toastLeft = 0;
       this.practice = this.challenge = false;
-      this.selected = Math.min(this.progress.selected, this.progress.unlocked - 1);
-      this.state = createGame(LEVELS[this.selected]);
-      this.world.level = null;
+      if (this.pages) this.pages.previewHero = '';
+      this.restoreRoute();
       this.cancel();
     } else if (['levels', 'help', 'settings'].includes(id)) {
+      this.fromPause = this.screen === 'paused';
+      if (id === 'settings') this.pages.settingsTab = 0;
+      if (id === 'help') this.pages.helpTab = 0;
+      this.toastLeft = 0;
       this.screen = id;
       this.chapter = Math.max(
         0,
@@ -408,23 +680,32 @@ export class TowerBrake extends Component {
       this.screen = 'playing';
       this.accumulator = 0;
       this.world.level = null;
+      this.earned = undefined;
+      this.receiptError = '';
       this.say('免费续关 · 本局不计排行榜');
     } else if (id === 'leap' && leap(this.state)) {
       this.record({ leap: true }, 0);
+      this.world.bump('leap');
+      if (this.trip?.aid === 'spring' && !this.aidUsed) {
+        this.aidUsed = true;
+        this.state.leapReady = true;
+      }
       if (!this.race && !this.practice && !this.challenge && this.progress.tips === 1) {
         this.progress.tips = 2;
         this.save();
       }
       this.sound('bounce');
-      this.say('踏云再跳 · 集齐三枚金铃恢复', 1.4);
+      this.say(this.state.leapReady ? '弹跳星星 · 云跃已恢复' : '集齐三枚金铃恢复云跃', 1.4);
     } else if (id === 'brake' && brake(this.state)) {
       this.record({ brake: true }, 0);
+      if (this.trip?.aid === 'time') this.state.brakeLeft += benefits(this.keeps.value).time;
+      this.vibrate();
       if (!this.race && !this.practice && !this.challenge && this.progress.tips === 2) {
         this.progress.tips = 3;
         this.save();
       }
       this.sound('brake');
-      this.say('刹车 0.8秒 · 现在转动轨道', 1.2);
+      this.say('刹车 ' + Number(this.state.brakeLeft.toFixed(2)) + '秒 · 现在转动轨道', 1.2);
     } else if (id === 'sound') {
       this.progress.sound = !this.progress.sound;
       if (!this.progress.sound) {
@@ -435,12 +716,6 @@ export class TowerBrake extends Component {
     } else if (id === 'motion') {
       this.progress.reducedMotion = !this.progress.reducedMotion;
       this.save();
-    } else if (id.startsWith('skin-')) {
-      const skin = id.slice(5);
-      if (['mint', 'amber', 'ice'].includes(skin)) {
-        this.progress.skin = skin;
-        this.save();
-      }
     } else if (id === 'share') {
       void web.__towerHost
         ?.share(LEVELS[this.selected].id, this.state.score)
@@ -449,8 +724,9 @@ export class TowerBrake extends Component {
       this.screen = 'boards';
       this.boardText = '正在读取成绩…';
       const board = id === 'board-campaign' ? 'campaign' : 'endless';
+      this.board = board;
       void web.__towerHost?.leaderboard(board).then((text: string) => {
-        this.boardText = text;
+        if (this.board === board) this.boardText = text;
       });
     }
     this.draw();
@@ -458,6 +734,7 @@ export class TowerBrake extends Component {
   pause() {
     if (this.screen !== 'playing' || this.race) return;
     this.state.paused = true;
+    this.toastLeft = 0;
     this.screen = 'paused';
     this.accumulator = 0;
     this.cancel();
@@ -469,6 +746,7 @@ export class TowerBrake extends Component {
     else web.__towerHost?.record(input, ticks);
   }
   turn(delta: number) {
+    if (this.keeps?.value.reverse) delta = -delta;
     if (this.screen === 'playing' && rotate(this.state, delta)) {
       this.record({ rotation: delta }, 0);
       if (
@@ -487,6 +765,7 @@ export class TowerBrake extends Component {
     this.unlockAudio = true;
     const control = this.ui.at(x, y);
     if (control) {
+      if (this.controlPointer !== -1) return;
       this.pressed = control.id;
       this.ui.pressed = control.id;
       if (['leap', 'brake'].includes(control.id)) this.action(control.id);
@@ -498,7 +777,15 @@ export class TowerBrake extends Component {
       this.lastX = x;
     }
   }
-  move(x: number, id: number) {
+  move(x: number, y: number, id: number) {
+    if (id === this.controlPointer) {
+      const target = this.ui.controls.find((c) => c.id === this.pressed);
+      if (
+        target &&
+        (x < target.x || x > target.x + target.w || y < target.y || y > target.y + target.h)
+      )
+        this.pressed = this.ui.pressed = '';
+    }
     if (this.pointer !== id) return;
     this.turn((-(x - this.lastX) * Math.PI * 1.7) / W);
     this.lastX = x;
@@ -525,7 +812,8 @@ export class TowerBrake extends Component {
     this.down(p.x, this.ui.H - p.y, e.getID() ?? 0);
   }
   touchMove(e: EventTouch) {
-    this.move(e.getUILocation().x, e.getID() ?? 0);
+    const p = e.getUILocation();
+    this.move(p.x, this.ui.H - p.y, e.getID() ?? 0);
   }
   touchEnd(e: EventTouch) {
     const p = e.getUILocation();
@@ -537,13 +825,15 @@ export class TowerBrake extends Component {
     this.down(p.x, this.ui.H - p.y, -2);
   }
   mouseMove(e: EventMouse) {
-    this.move(e.getUILocation().x, -2);
+    const p = e.getUILocation();
+    this.move(p.x, this.ui.H - p.y, -2);
   }
   mouseUp(e: EventMouse) {
     const p = e.getUILocation();
     this.release(p.x, this.ui.H - p.y, -2);
   }
   keyDown(e: EventKeyboard) {
+    this.unlockAudio = true;
     if (e.keyCode === KeyCode.ESCAPE) {
       if (this.screen === 'playing') this.pause();
       else if (this.screen === 'paused') this.action('resume');
@@ -555,6 +845,7 @@ export class TowerBrake extends Component {
     if ([KeyCode.ARROW_RIGHT, KeyCode.KEY_D].includes(e.keyCode)) this.turn(-0.18);
   }
   update(dt: number) {
+    if (Math.floor(this.clock + dt) !== Math.floor(this.clock)) this.keeps.tick();
     this.clock += dt;
     this.toastLeft = Math.max(0, this.toastLeft - dt);
     if (this.screen === 'playing') {
@@ -562,14 +853,31 @@ export class TowerBrake extends Component {
       this.accumulator += Math.max(0, frame - this.windup);
       this.windup = Math.max(0, this.windup - frame);
       while (this.accumulator >= STEP && this.state.status === 'playing') {
+        // A four-second pickup must not shorten an upgraded feather. Ranked play is unchanged.
+        const remaining = this.trip?.aid === 'feather' ? this.state.slowLeft - STEP : 0;
         step(this.state, STEP);
+        if (remaining > this.state.slowLeft) this.state.slowLeft = remaining;
         this.record({}, 1);
         this.accumulator -= STEP;
+        if (this.relay && this.state.elapsed >= RELAY_LIMIT) break;
       }
       for (const event of this.state.events.splice(0)) {
         if (['pass', 'bounce', 'lost', 'won'].includes(event.type)) {
-          this.sound(event.type);
+          this.sound(event.perfect ? 'perfect' : event.type);
           this.world.bump(event.type);
+        }
+        if (event.type === 'brake-end' && this.trip?.aid === 'chime' && !this.aidUsed) {
+          this.aidUsed = true;
+          this.state.charge = 1;
+          this.say('备用风铃 · 刹车已恢复', 1.6);
+        }
+        if (event.perfect) {
+          this.world.bump('perfect');
+          if (event.streak >= 3) this.vibrate();
+        }
+        if (event.type === 'shield-hit' || event.type === 'lost') {
+          this.world.bump(event.type);
+          this.vibrate();
         }
         if (event.type === 'pass' && event.streak > 1)
           this.say(`连穿 ${event.streak} 层 · +${event.points}`, 1);
@@ -584,7 +892,7 @@ export class TowerBrake extends Component {
             event.kind === 'shield'
               ? '护盾就绪 · 抵挡一次危险碰撞'
               : event.kind === 'slow'
-                ? '缓降 4秒 · 从容找准缺口'
+                ? '缓降 ' + this.state.slowLeft.toFixed(1) + '秒 · 从容找准缺口'
                 : '拾取补给 · 刹车就绪',
             2.3,
           );
@@ -594,7 +902,19 @@ export class TowerBrake extends Component {
         this.environmentName = this.state.environment.name;
         this.say(`进入${this.environmentName} · 风向与速度正在变化`, 4);
       }
-      if (this.state.status !== 'playing' && !this.race) this.finish();
+      if (this.relay && this.relay.record(this.state)) {
+        this.windup = 0;
+        this.accumulator = 0;
+        web.__towerHost?.invalidate('practice');
+        if (this.relay.turns.length === 1) {
+          this.relay.change(this.keeps.value.friends);
+          this.pages.go('handoff');
+        } else {
+          const winner = this.relay.winner;
+          if (winner) this.relay.actor = this.relay.turns[winner - 1].actor;
+          this.pages.go('relayResult');
+        }
+      } else if (this.state.status !== 'playing' && !this.race) this.finish();
     }
     if (this.race) {
       this.race.update(this.windup > 0 ? 0 : Math.min(dt, 0.1));
@@ -608,22 +928,31 @@ export class TowerBrake extends Component {
         this.state,
         dt,
         this.progress.reducedMotion,
-        this.progress.skin,
+        this.keeps.value.dye,
         this.screen !== 'playing',
+        this.actor,
       );
-      this.ui.background(
-        this.state.environment,
-        this.world.time,
-        this.progress.reducedMotion,
-        this.world.distance,
-      );
+      if (this.screen === 'playing')
+        this.ui.background(
+          this.state.environment,
+          this.world.time,
+          this.progress.reducedMotion,
+          this.world.distance,
+        );
     }
     const environment = this.state.environment;
     const wind = Math.min(
       1,
       environment.from + (environment.to - environment.from) * environment.blend,
     );
-    this.windAudio.volume = this.screen === 'playing' && this.progress.sound ? wind * 0.14 : 0;
+    this.windAudio.volume =
+      !this.hidden && this.screen === 'playing' && this.progress.sound ? wind * 0.14 : 0;
+    const musicEnabled =
+      this.keeps.value.music && this.unlockAudio && !this.hidden && !this.rewardPending;
+    if (musicEnabled && this.music.clip) {
+      this.music.volume = this.screen === 'playing' ? 0.095 : 0.165;
+      if (!this.music.playing) this.music.play();
+    } else if (this.music.playing) this.music.pause();
     if (
       this.unlockAudio &&
       this.windAudio.volume > 0 &&
@@ -635,6 +964,13 @@ export class TowerBrake extends Component {
   }
   finish() {
     this.screen = 'result';
+    if (this.voyage) {
+      this.voyage.comforted = false;
+      this.voice(
+        this.state.status === 'won' ? 'laugh' : this.state.mode === 'endless' ? 'sigh' : 'whimper',
+      );
+    }
+    this.toastLeft = 0;
     this.cancel();
     void web.__towerHost?.finish();
     if (this.state.status === 'won')
@@ -643,17 +979,39 @@ export class TowerBrake extends Component {
         Number(this.state.maxStreak >= 6) +
         Number(this.state.bells >= Math.ceil(this.state.passes * 0.5));
     if (this.state.status === 'won')
-      recordWin(this.progress, this.selected, LEVELS[this.selected].id, this.state, {
-        practice: this.practice || this.challenge,
-      });
+      recordWin(
+        this.progress,
+        this.selected,
+        LEVELS[this.selected].id,
+        this.trip?.aid ? { ...this.state, rewardRefillUsed: true } : this.state,
+        {
+          practice: this.practice || this.challenge,
+        },
+      );
     if (
       this.state.mode === 'endless' &&
       !this.practice &&
       !this.challenge &&
+      !this.trip?.aid &&
       !this.state.rewardRefillUsed
     )
       this.progress.endlessBest = Math.max(this.progress.endlessBest, this.state.totalFloors);
     this.save();
+    if (this.trip) void this.payOut(this.trip);
+  }
+  async payOut(trip: Journey) {
+    this.receiptError = '';
+    this.settling = true;
+    try {
+      const receipt = await this.keeps.update((j) => settle(j, trip, this.state));
+      this.earned = receipt;
+      this.trip = receipt.trip;
+    } catch (e) {
+      this.receiptError = (e as Error).message;
+    } finally {
+      this.settling = false;
+      if (this.isValid && this.screen === 'result') this.draw();
+    }
   }
   title(text: string, subtitle: string) {
     this.ui.text('title', text, W / 2, 64, 31);
@@ -664,413 +1022,27 @@ export class TowerBrake extends Component {
     const u = this.ui,
       h = u.H,
       s = this.state;
-    u.begin();
-    const home = this.screen === 'home';
-    u.cover.node.active = home;
-    this.world.root.active = !home;
-    if (!home && ['settings', 'help', 'boards', 'lobby'].includes(this.screen))
-      u.panel(0, 0, W, h, '#0c143793', '', 0);
+    this.book.begin(this.screen, this.clock, this.progress.reducedMotion);
     if (!u.ready || !this.storeReady) {
       this.title('穿云落星', '正在打开天空');
       if (u.error) u.button('retry-assets', u.error, 26, h / 2, 308);
       u.end();
       return;
     }
-    if (this.screen === 'home') {
-      const primaryH = Math.max(60, u.hitSize),
-        row = u.hitSize + 12;
-      const startY = h - 50 - 2 * row - primaryH - 12;
-      u.panel(0, startY - 46, W, h - startY + 46, '#1014438c', '', 0);
-      u.text(
-        'home-best',
-        `第 ${this.selected + 1} 关 · ${LEVELS[this.selected].layers.length} 层   /   无尽纪录 ${this.progress.endlessBest} 层`,
-        180,
-        startY - 24,
-        13,
-      );
-      u.button('start', '开始旅程', 42, startY, 276, primaryH, true);
-      u.button('endless', '无尽下落', 42, startY + primaryH + 12, 132);
-      u.button('race', '双人竞速', 186, startY + primaryH + 12, 132);
-      for (const [i, item] of [
-        ['levels', '航线'],
-        ['help', '指南'],
-        ['settings', '设置'],
-      ].entries())
-        u.button(item[0], item[1], 24 + i * 108, h - 50 - u.hitSize, 96);
-      if (this.challengeIndex >= 0) u.button('challenge', '好友航线挑战', 66, 183, 228);
-      else if (web.__towerHost?.available) u.button('boards', '航行榜', 244, h * 0.29, 98);
-      u.text(
-        'home-foot',
-        this.saveFailed ? '存档不可用 · 仍可本地游玩' : '滑动转塔 · 避开红色 · 连穿三层补刹车',
-        180,
-        h - 28,
-        12,
-      );
-    } else if (this.screen === 'lobby' && this.race) {
-      const r = this.race,
-        room = r.room;
-      this.title('风铃竞速', '左右回转 · 同跑 24 层 · 竞速不影响主线');
-      u.panel(16, 134, 328, h - 251, '#141d44f5', C.border, 22);
-      const row = u.hitSize + 10;
-      if (room) {
-        u.text('room-code', room.quickMatch ? '寻找对手…' : '房号 ' + room.code, 180, 186, 19);
-        u.text(
-          'room-count',
-          room.players.length +
-            ' / 2 人 · ' +
-            room.players.filter((p: any) => p.ready).length +
-            ' 人准备',
-          180,
-          232,
-          16,
-        );
-        if (!room.quickMatch)
-          u.button(
-            'race-ready',
-            '准备开跳',
-            48,
-            265,
-            264,
-            u.hitSize,
-            true,
-            r.queuedReady || room.players[room.you]?.ready,
-          );
-        u.text('waiting', r.message || '双方准备后开跳 · 离开会结束本场', 180, 388, 14, 295);
-      } else {
-        u.text('lobby-info', r.message, 180, 160, 14, 296);
-        const controls = [
-          ['create', '建公开房'],
-          ['match', '随机匹配'],
-          ['bot1', '轻松陪练'],
-          ['bot2', '进阶陪练'],
-        ];
-        controls.forEach(([op, label], i) =>
-          u.button(
-            'race-' + op,
-            label,
-            30 + (i % 2) * 154,
-            185 + Math.floor(i / 2) * row,
-            146,
-            u.hitSize,
-            i < 2,
-            r.pending && (i < 2 || !r.listing),
-          ),
-        );
-        const y = 185 + 2 * row;
-        u.button('race-list', '刷新房间', 70, y, 220, u.hitSize, false, r.pending);
-        r.rooms
-          .slice(0, Math.min(4, Math.floor((h - 120 - y - row) / row)))
-          .forEach((item: any, i: number) =>
-            u.button(
-              'race-join-' + item.code,
-              '加入 ' + item.code,
-              44,
-              y + (i + 1) * row,
-              272,
-              u.hitSize,
-              false,
-              r.pending,
-            ),
-          );
-      }
-      u.button('home', room ? '退出房间' : '返回启程', 66, h - 99, 228);
-    } else if (this.screen === 'raceResult' && this.race) {
-      u.panel(24, h / 2 - 145, 312, 290, '#141d44f5', C.border, 22);
-      u.text('race-result', this.race.result, 180, h / 2 - 78, 25);
-      if (this.race.playing)
-        u.text(
-          'race-count',
-          `我穿过 ${s.totalFloors} 层 · 对手 ${this.race.room?.state?.runners[1 - this.race.room.you]?.totalFloors ?? this.race.bot?.totalFloors ?? 0} 层`,
-          180,
-          h / 2 - 18,
-          17,
-        );
-      u.button('home', '返回启程', 60, h / 2 + 38, 240, u.hitSize, true);
-    } else if (this.screen === 'levels') {
-      u.panel(0, 0, W, h, '#0c143797', '', 0);
-      this.title('选择航线', '30 关 · 连穿 6 层、半数正中各加一星');
-      u.panel(15, 198, 330, Math.min(h - 302, 338), '#141d44ec', C.border, 24);
-      CHAPTERS.forEach((c: any, i: number) =>
-        u.button(
-          'chapter-' + i,
-          ['星际', '稀薄', '中层', '表层'][i],
-          12 + i * 87,
-          137,
-          81,
-          52,
-          this.chapter === i,
-        ),
-      );
-      const chapter = CHAPTERS[this.chapter];
-      u.text(
-        'chapter-name',
-        chapter.name +
-          '  ·  ' +
-          LEVELS[chapter.from - 1].layers.length +
-          ' 至 ' +
-          LEVELS[chapter.to - 1].layers.length +
-          ' 层',
-        180,
-        137 + u.hitSize + 20,
-        16,
-      );
-      for (let i = chapter.from - 1; i < chapter.to; i++) {
-        const n = i - chapter.from + 1;
-        u.button(
-          'level-' + i,
-          `${i + 1} ${'★'.repeat(this.progress.best[LEVELS[i].id]?.stars || Number(!!this.progress.best[LEVELS[i].id]))}`,
-          33 + (n % 3) * 102,
-          137 + u.hitSize + 40 + Math.floor(n / 3) * (Math.max(58, u.hitSize) + 12),
-          90,
-          58,
-          i === this.selected,
-          i >= this.progress.unlocked,
-        );
-      }
-      u.text(
-        'chapter-info',
-        this.chapter === 0
-          ? '第5关解锁护盾'
-          : this.chapter === 1
-            ? '第9关侧风 · 第13关刹车补给'
-            : this.chapter === 2
-              ? '第17关缓降 · 第19关薄雾'
-              : '雨雪与云海 · 低速下落',
-        180,
-        Math.min(h - 123, 508),
-        15,
-      );
-      u.button('home', '返回启程', 66, h - 99, 228);
-    } else if (this.screen === 'playing' || this.screen === 'paused' || this.screen === 'result') {
-      if (this.screen !== 'result') {
-        u.panel(12, web.wx ? 48 : 20, web.wx ? 218 : 258, 64, '#102147ee');
-        u.text(
-          'score',
-          s.mode === 'endless'
-            ? `${s.totalFloors} 层 · ${s.score} 分`
-            : `第${this.selected + 1}关 · ${s.score} 分`,
-          web.wx ? 122 : 139,
-          web.wx ? 70 : 42,
-          22,
-          238,
-        );
-        u.text(
-          'progress',
-          `${s.environment.name}  ·  ${s.mode === 'endless' ? '持续下行' : Math.min(s.level.layers.length, s.nextLayer + 1) + ' / ' + s.level.layers.length + ' 层'}`,
-          web.wx ? 122 : 139,
-          web.wx ? 95 : 68,
-          13,
-          238,
-        );
-      }
-      if (this.screen === 'playing') {
-        u.panel(12, web.wx ? 117 : 89, 194, 55, '#102147d8');
-        if (this.race) u.button('home', '退出', 278, 88, 76);
-        else u.pause(286, web.wx ? 87 : 24);
-        u.radar(getLanding(s), 308, web.wx || this.race ? 187 : 139);
-        u.text(
-          'physics',
-          this.race
-            ? `对手 ${this.race.ghost.pose?.totalFloors || 0} 层 · 你在正中`
-            : `金铃 ${s.bells}   ·   速度 ${Math.round(s.speedScale * 100)}%`,
-          109,
-          web.wx ? 132 : 105,
-          13,
-          188,
-        );
-        u.text(
-          'wind',
-          this.race && (this.race.message || s.status !== 'playing' || this.race.ghost.age > 1)
-            ? this.race.message || (s.status !== 'playing' ? '等待对手完赛' : '对手同步中…')
-            : Math.abs(s.wind) < 0.003
-              ? '气流平静'
-              : `${s.wind > 0 ? '←' : '→'} 侧风 · ${Math.abs(s.wind) > 0.03 ? '渐强' : '轻柔'}`,
-          111,
-          web.wx ? 155 : 128,
-          13,
-          190,
-        );
-        u.text(
-          'buffs',
-          `${s.shield ? '◈ 护盾就绪' : ''}${s.slowLeft > 0 ? '  缓降 ' + s.slowLeft.toFixed(1) + '秒' : ''}`,
-          180,
-          h - 184,
-          16,
-        );
-        u.panel(0, h - 48, W, 48, '#0e1c3caa', '', 0);
-        u.brake(h - 108, s.charge, s.brakeLeft);
-        u.button(
-          'leap',
-          s.leapReady ? '云跃' : '铃 ' + (s.bells % 3) + '/3',
-          34,
-          h - 145,
-          84,
-          58,
-          false,
-          !s.leapReady || s.v < 0 || s.brakeLeft > 0 || s.status !== 'playing',
-        );
-        u.panel(32, h - 77, 88, 26, '#102147da');
-        u.text('jump-tip', s.leapReady ? '下落再跳' : '集铃恢复', 76, h - 63, 12, 110);
-        const tips =
-          !this.practice && !this.challenge && !this.race && (this.progress.tips || 0) < 3;
-        if (tips) u.button('tips-off', '跳过提示', 244, h - 145, 96, 58);
-        u.text(
-          'gesture',
-          this.practice
-            ? '开发试玩 · 不保存、不计榜'
-            : this.challenge
-              ? `好友挑战 · 目标 ${this.targetScore}分`
-              : tips
-                ? [
-                    '左右滑动，把缺口转到栗栗脚下',
-                    '下落时点左侧云跃，起跳避险',
-                    '点中间刹车，悬停时仍可转塔',
-                  ][this.progress.tips || 0]
-                : '左右滑动转塔  ·  红色区域不可碰',
-          180,
-          h - 28,
-          12,
-        );
-      }
-      if (this.screen !== 'playing') {
-        const paused = this.screen === 'paused',
-          won = s.status === 'won';
-        const next = won && !this.practice && !this.challenge && this.selected < 29;
-        const actions = [
-          {
-            id: paused ? 'resume' : next ? 'next' : 'retry',
-            label: paused ? '继续下落' : next ? '下一段航线' : '再试一次',
-          },
-        ];
-        if (paused) {
-          if (this.rewardPending) actions.push({ id: 'reward-cancel', label: '取消补给' });
-          else if (s.charge === 0 && !s.rewardRefillUsed)
-            actions.push({ id: 'reward-refill', label: '观看后补满刹车 · 本局一次' });
-          actions.push({ id: 'retry', label: '重新开始' });
-        } else if (!won && s.mode !== 'endless' && !s.continued)
-          actions.push({ id: 'continue', label: '免费续关 · 本局一次' });
-        else if (s.mode !== 'endless' && !this.practice && web.__towerHost?.share)
-          actions.push({ id: 'share', label: '分享这段航线' });
-        actions.push({ id: 'home', label: '返回航程' });
-        const buttonH = Math.max(56, u.hitSize),
-          panelH = 148 + actions.length * (buttonH + 12) + 12;
-        const top = (h - panelH) / 2 + 18;
-        u.panel(0, 0, W, h, '#07122470', '', 0);
-        u.panel(26, top, 308, panelH, '#142239f5', C.border, 20);
-        u.text(
-          'overlay-title',
-          paused ? '旅程暂停' : won ? '穿云成功  ' + '★'.repeat(s.stars) : '踩中红刺',
-          180,
-          top + 38,
-          26,
-        );
-        u.text(
-          'overlay-info',
-          paused ? '准备好，再继续启程' : `${s.score} 分`,
-          180,
-          top + 84,
-          paused ? 16 : 32,
-          280,
-          paused ? C.white : C.jade,
-        );
-        u.text(
-          'overlay-detail',
-          paused
-            ? this.rewardPending
-              ? '准备补给中 · 完成观看才领取'
-              : s.rewardRefillUsed
-                ? '补给已使用 · 本局不计纪录'
-                : '天空会等你 · 补给局不计纪录'
-            : `${s.mode === 'endless' ? s.totalFloors + '层' : '第' + (this.selected + 1) + '关'} · 连穿 ${s.maxStreak} 层 · 金铃 ${s.bells}`,
-          180,
-          top + 120,
-          14,
-          280,
-          C.muted,
-        );
-        actions.forEach((action, i) =>
-          u.button(
-            action.id,
-            action.label,
-            50,
-            top + 148 + i * (buttonH + 12),
-            260,
-            buttonH,
-            i === 0,
-          ),
-        );
-      }
-    } else if (this.screen === 'settings') {
-      this.title('航行设置', '让手感与节奏适合你');
-      u.panel(20, 154, 320, 360, '#11283be8', C.border);
-      u.button('sound', `声音：${this.progress.sound ? '开' : '关'}`, 42, 180, 276);
-      u.button(
-        'motion',
-        `减少动态：${this.progress.reducedMotion ? '开' : '关'}`,
-        42,
-        196 + u.hitSize,
-        276,
-      );
-      const skinY = 260 + 2 * u.hitSize;
-      u.text('skin-label', '围巾染色 · 全部免费', 180, skinY - 30, 18);
-      ['mint', 'amber', 'ice'].forEach((v, i) =>
-        u.button(
-          'skin-' + v,
-          ['薄荷', '琥珀', '冰晶'][i],
-          34 + i * 100,
-          skinY,
-          92,
-          58,
-          this.progress.skin === v,
-        ),
-      );
-      u.text(
-        'save-note',
-        this.saveFailed ? '进度暂时无法保存' : '进度保存在本机，清理数据会丢失',
-        180,
-        Math.max(473, skinY + u.hitSize + 24),
-        12,
-        300,
-      );
-      u.button('home', '返回启程', 66, h - 99, 228);
-    } else if (this.screen === 'help') {
-      this.title('下落指南', '找到缺口，让栗栗一路向下');
-      u.button('tips-on', this.progress.tips ? '重看提示' : '提示已开启', 34, h - 99, 139);
-      u.panel(18, 145, 324, h - 270, '#10263eea', C.border);
-      const lines = [
-        '左右滑动 / 方向键：旋转轨道',
-        '轻点刹车 / 空格：悬停0.8秒',
-        '连穿3层补刹车；红色尖刺是危险',
-        '护盾挡一次撞击；缓降持续4秒',
-        '下落点云跃 / ↑ 再跳，三枚金铃恢复',
-        '雷达显示下一落点，缺口正中可收集金铃',
-        '连穿6层、金铃过半各加一星',
-        '竞速先比层数，通关比用时，同层比金铃',
-      ];
-      lines.forEach((v, i) => u.text('help-' + i, v, 180, 170 + i * 37, 14, 300));
-      u.text(
-        'help-scenery',
-        '沿途：空间站与星链 → 飞机 → 鸟群和云海',
-        180,
-        Math.min(504, h - 146),
-        12,
-        300,
-      );
-      u.button('home', '返回启程', 187, h - 99, 139);
-    } else if (this.screen === 'boards') {
-      this.title('航行榜', '只记录服务端验证的完整挑战');
-      u.button('board-campaign', '闯关榜', 30, 145, 145);
-      u.button('board-endless', '无尽榜', 185, 145, 145);
-      u.panel(20, 217, 320, h - 345, '#10263eee', C.border);
-      u.text('board-list', this.boardText, 180, (h - 128 + 217) / 2, 16, 292, C.white, h - 365);
-      u.button('home', '返回启程', 66, h - 99, 228);
-    } else this.title('准备启程', '正在检查航线，离线也能继续');
-    if (this.toastLeft > 0 && this.screen === 'playing') {
-      u.panel(14, web.wx ? 179 : 153, 236, 36, '#10263ee8');
-      u.text('toast', this.toast, 132, web.wx ? 197 : 171, 13, 223, C.white, 33);
-    }
+    if (!this.pages.draw()) this.voyage.draw();
+    if (this.toastLeft > 0 && this.screen !== 'playing' && this.screen !== 'connecting')
+      this.book.toast(this.toast);
     u.end();
-    web.__towerHost?.sync(this.snapshot());
+    // The accessibility mirror only needs public layout, never the frame-by-frame replay or wallet.
+    web.__towerHost?.sync({
+      screen: this.screen,
+      assetReady: true,
+      width: W,
+      height: h,
+      controls: u.controls,
+      environment: { name: s.environment.name },
+      rankStatus: this.rankStatus,
+    });
   }
   snapshot() {
     const s = this.state,
@@ -1078,6 +1050,9 @@ export class TowerBrake extends Component {
     return {
       engine: 'Cocos Creator 3.8.8',
       screen: this.screen,
+      relay: this.relay
+        ? { rounds: this.relay.turns.map((v) => ({ ...v })), winner: this.relay.winner }
+        : null,
       race: this.race
         ? {
             code: this.race.room?.code,
@@ -1087,7 +1062,18 @@ export class TowerBrake extends Component {
             result: this.race.result,
           }
         : null,
-      pose: this.world.hero.pose,
+      pose: (this.world.stageCamera.enabled ? this.world.portrait : this.world.hero)?.pose,
+      actor: this.world.stageCamera.enabled ? this.world.portrait?.id : this.actor,
+      trial: this.pages.previewHero,
+      busy: this.pages.busy || this.settling,
+      guide: this.book.guide,
+      journal: JSON.parse(JSON.stringify(this.keeps.value)),
+      equipped: this.equipped,
+      aid: this.trip?.aid,
+      earned: this.earned && JSON.parse(JSON.stringify(this.earned)),
+      temporary: this.keeps.temporary,
+      audio: { loaded: this.clips.size, music: this.music.playing, wind: this.windAudio.playing },
+      ads: this.adsAvailable,
       assetReady: this.ui.ready && this.storeReady,
       width: W,
       height: this.ui.H,
@@ -1099,7 +1085,7 @@ export class TowerBrake extends Component {
       pointerActive: this.pointer !== -1,
       reducedMotion: this.progress.reducedMotion,
       sound: this.progress.sound,
-      skin: this.progress.skin,
+      skin: this.keeps.value.dye,
       rankStatus: this.rankStatus,
       toast: this.toastLeft > 0 ? this.toast : '',
       sightings: [...this.world.visibleNames],
@@ -1112,8 +1098,11 @@ export class TowerBrake extends Component {
         alpha: s.color.a,
         frame: this.ui.frames.indexOf(s.spriteFrame!),
       })),
+      illustrations: Array.from(this.ui.nodes.entries())
+        .filter(([, n]) => n.active && !n.getComponent(Label))
+        .map(([id]) => id),
       labels: Array.from(this.ui.nodes.entries())
-        .filter(([, n]) => n.active)
+        .filter(([, n]) => n.active && n.getComponent(Label))
         .map(([id, n]) => ({
           id,
           text: n.getComponent(Label)?.string,
@@ -1158,6 +1147,7 @@ export class TowerBrake extends Component {
     };
   }
   onDestroy() {
+    this.stopInvites?.();
     this.cancelReward();
     ++this.generation;
     for (const [event, handler] of [
@@ -1171,6 +1161,9 @@ export class TowerBrake extends Component {
       [Input.EventType.KEY_DOWN, this.keyDown],
     ] as const)
       input.off(event, handler as any, this);
+    this.storage?.close?.();
+    game.off(Game.EVENT_SHOW, this.show, this);
+    web.removeEventListener?.('focus', this.show);
     game.off(Game.EVENT_HIDE, this.hide, this);
     view.off('canvas-resize', this.resize, this);
     web.removeEventListener?.('blur', this.hide);
