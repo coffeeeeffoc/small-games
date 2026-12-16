@@ -5,6 +5,7 @@ let services,
   controller,
   available = false,
   generation = 0,
+  display = '',
   signature = '';
 const controls = document.createElement('div');
 controls.id = 'tower-accessibility';
@@ -196,6 +197,15 @@ globalThis.__towerHost = {
     ]);
     if (next === signature) return;
     signature = next;
+    // Only the home screen has space for the arcade's return control.
+    const screen = snapshot.screen === 'home' ? 'home' : 'playing';
+    if (display !== screen && globalThis.parent !== globalThis && location.origin !== 'null') {
+      globalThis.parent?.postMessage(
+        { type: 'small-games:display-state', gameId: 'tower-brake', screen },
+        location.origin,
+      );
+      display = screen;
+    }
     document.body.dataset.screen = snapshot.screen;
     document.body.dataset.ready = String(snapshot.assetReady);
     canvas.setAttribute(
