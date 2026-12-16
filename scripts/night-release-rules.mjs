@@ -38,6 +38,11 @@ export async function freezeNightRules(destination = baselineDirectory) {
   // mkdir without recursive prevents replacing a frozen release in place.
   await mkdir(dirname(destination), { recursive: true });
   await mkdir(destination);
+  // Store exactly the bytes hashed below even if the author has core.autocrlf enabled.
+  await writeFile(
+    resolve(destination, '.gitattributes'),
+    '*.mjs -text whitespace=-blank-at-eol,-blank-at-eof\nmanifest.json -text\n',
+  );
   const files = [];
   for (const [path, entry] of modules) {
     let output = entry.output;

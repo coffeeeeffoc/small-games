@@ -1,23 +1,20 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
 import { chromium, expect } from '@playwright/test';
 import { levels } from '../src/levels.js';
 import { solutions } from '../src/solutions.js';
 import { initialState, step } from '../src/engine.js';
 
-// Without BASE_URL, serve the actual game source on an ephemeral port for CI.
-const server = process.env.BASE_URL ? null : createServer(async (request, response) => {
-  const pathname = new URL(request.url, 'http://localhost').pathname;
-  const file = pathname === '/' ? 'index.html' : pathname.slice(1);
-  if (!/^(index\.html|favicon\.svg|dev-mode\.js|src\/[a-z0-9-]+\.(js|css)|assets\/[a-z0-9-]+\.webp)$/.test(file)) { response.writeHead(404).end(); return; }
-  try {
-    response.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.webp') ? 'image/webp' : 'text/html; charset=utf-8');
-    response.end(await readFile(new URL(`../${file}`, import.meta.url)));
-  } catch { response.writeHead(404).end(); }
-});
-if (server) await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+// Reuse the game server so the same shared H5 modules and configuration are served.
+let server;
+if (!process.env.BASE_URL) {
+  process.env.PORT = '0';
+  process.env.COMPETITION_SERVICE_ENABLED = '0';
+  server = (await import('./serve.mjs')).server;
+  if (!server.listening) await once(server, 'listening');
+}
 const base = process.env.BASE_URL || `http://127.0.0.1:${server.address().port}`;
 let browser;
 
@@ -34,7 +31,8 @@ for (const map of levels) {
 }
 assert.ok(loss);
 try {
-  const executablePath = process.env.BROWSER_EXECUTABLE || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
+  const executablePath = process.env.BROWSER_EXECUTABLE || process.env.PLAYWRIGHT_EXECUTABLE_PATH ||
+    process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch(executablePath ? { executablePath } : { channel: process.env.BROWSER_CHANNEL || 'msedge' });
   await mkdir('outputs', { recursive: true });
   for (const [width, height, touch] of [[1440, 900, false], [390, 844, true], [320, 568, true], [844, 390, true]]) {

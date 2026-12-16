@@ -14,6 +14,7 @@ test('Night freezes an independently executable closure and rejects edits or rep
     destination = join(root, 'frozen');
   try {
     const manifest = await freezeNightRules(destination);
+    assert.match(await readFile(join(destination, '.gitattributes'), 'utf8'), /^\*\.mjs -text\b/m);
     assert.deepEqual(await verifyNightRules(destination), manifest);
     assert(manifest.files.some((file) => file.file === 'Simulation.mjs'));
     const { default: ranked } = await import(

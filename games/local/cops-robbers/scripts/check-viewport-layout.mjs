@@ -298,8 +298,7 @@ async function openCompetition(page) {
   if (!(await page.locator('.competition-dialog').count())) {
     await page.evaluate(async origin => {
       // Test the retained controller explicitly; released HTML keeps it disabled.
-      const friend = document.getElementById('friend-duel');
-      friend.removeAttribute('data-competition-launch'); friend.disabled = false;
+      globalThis.__COMPETITION_CONFIG__.competitionEnabled = true;
       const [{ mountCompetition }, { createRenderer }] = await Promise.all([
         import(`${origin}/platforms/competition/h5.js`), import(`${origin}/src/competition-renderer.js`),
       ]);
