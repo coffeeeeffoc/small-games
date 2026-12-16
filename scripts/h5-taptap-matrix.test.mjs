@@ -652,6 +652,7 @@ test('explicit profiles require twelve local QA variants and only three online-a
     'out-of-frame': 'landscape',
     'surprise-kept': 'preserve',
     'two-sided-box': 'landscape',
+    'skybound-odyssey': 'landscape',
   });
   assert.equal(productionCompetitionApi, 'https://api.nenggongzhiren.cn/small-games/v1');
   assert.equal(matrixContract(fixture(false)).port, 43810);

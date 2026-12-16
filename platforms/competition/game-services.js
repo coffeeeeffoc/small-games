@@ -251,10 +251,18 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
     history: ({ cursor } = {}) =>
       request(path + '/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),
     createRoom: (input = {}) => openRoom('', input),
-    async match() {
+    async match(options) {
       const credential = matchOwner ? await auth.forOwner(matchOwner) : await auth.current();
       matchOwner = { ...credential };
-      const room = await request(path + '/match', {}, credential);
+      const queue =
+        gameId === 'skybound-odyssey'
+          ? {
+              mode: options?.mode,
+              version: ruleVersion,
+              ...(options?.recover ? { recover: true } : {}),
+            }
+          : {};
+      const room = await request(path + '/match', queue, credential);
       rememberRoom(room.code, credential);
       if (room.leaseId) roomLeases.set(room.code, room.leaseId);
       return room;

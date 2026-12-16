@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-export const previewGames = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube'];
+export const previewGames = [
+  'cops-robbers',
+  'cops-robbers-realtime',
+  'xiangqi-five',
+  'tetracube',
+  'skybound-odyssey',
+];
 
 // Resolve the local preview at request time. Rebuilding either stack must not
 // change which Runtime handles a request or break a standalone Night gateway.

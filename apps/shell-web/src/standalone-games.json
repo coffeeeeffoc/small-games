@@ -3,7 +3,7 @@
     "id": "skybound-odyssey",
     "source": "games/local/skybound-odyssey",
     "title": "无界滑行",
-    "description": "戴上狐耳兜帽，从雪岭滑向星海。倾斜手机或拖动转向，沿古树冲出瀑布，踏上鹰背，跃过列车和海啸。也可以先观赏，随时接管。",
+    "description": "循着双铃跃过断崖，倾斜或拖动避开赤晶。从雪岭到星海，和四位英雄一起踏上鹰背、追赶日落列车，或邀好友同场竞逐。",
     "output": "dist"
   },
   {

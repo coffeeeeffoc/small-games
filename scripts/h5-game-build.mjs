@@ -43,6 +43,7 @@ if (
     'out-of-frame',
     'surprise-kept',
     'two-sided-box',
+    'skybound-odyssey',
   ].includes(game)
 ) {
   execFileSync(process.execPath, ['build.mjs'], { cwd: root, stdio: 'inherit' });

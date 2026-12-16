@@ -209,6 +209,20 @@ export function publicGameQuery(gameId: string, search: string): string {
   if (search.length > 2048) return '';
   const incoming = new URLSearchParams(search);
   const parameters = new URLSearchParams();
+  if (gameId === 'skybound-odyssey') {
+    if (
+      incoming.getAll('game').length !== 1 ||
+      incoming.get('game') !== gameId ||
+      incoming.getAll('room').length + incoming.getAll('route').length !== 1
+    )
+      return '';
+    const room = incoming.get('room'),
+      route = incoming.get('route');
+    if (room && /^[A-F0-9]{12}$/.test(room)) return 'game=' + gameId + '&room=' + room;
+    if (route && oneOf('dream', 'snowline', 'cloudpass', 'wavecrest', 'endless')(route))
+      return 'game=' + gameId + '&route=' + route;
+    return '';
+  }
   if (
     gameId === 'tetracube' &&
     ((incoming.has('room') && incoming.has('level')) ||

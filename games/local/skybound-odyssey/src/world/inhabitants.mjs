@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Ink, TAU, V, shade } from './ink.mjs';
 import { LENGTH, landscape, smooth, clamp } from '../content.mjs';
 import { traffic } from './traffic.mjs';
+import { wishes } from './wishes.mjs';
 import { wildlife } from './wildlife.mjs';
 
 function station({ group, run, paint, base, stone, glow, rng }) {
@@ -285,6 +286,11 @@ function* funnel({ run, group, base, paint, rng }) {
 export function* inhabitants(scene) {
   const updates = yield* wildlife(scene);
   yield;
+  const breeze = wishes(scene);
+  if (breeze) {
+    updates.push(breeze);
+    yield;
+  }
   const roads = yield* traffic(scene);
   if (roads) updates.push(roads);
   if (scene.key === 'orbit' || scene.key === 'rift') updates.push(meteors(scene));

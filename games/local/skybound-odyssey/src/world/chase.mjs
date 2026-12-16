@@ -1,7 +1,23 @@
 import * as T from 'three';
 import { landscape, jumpHeight, wingAt, clamp, mix, smooth } from '../content.mjs';
-import { location } from './terrain.mjs';
+import { location, floorHeight } from './terrain.mjs';
+import { airHeight } from '../flight.mjs';
 import { V } from './ink.mjs';
+
+// Non-colliding rivals often share a line. Keep a little room for each
+// silhouette in a dead heat, blend back to true position while passing,
+// and shrink the trailing ghost before it could obscure the camera.
+export function frameRival(view, self, rider, side) {
+  const gap = rider.d - self.d,
+    lateral = rider.x - self.x;
+  if (Math.abs(lateral) > 1.65) side = Math.sign(lateral);
+  const overlap = (1 - smooth(0.05, 1.65, Math.abs(lateral))) * (1 - smooth(0, 5.6, Math.abs(gap)));
+  const offset = side * 1.66 * overlap * (1 - smooth(3.9, 5.8, rider.x * side));
+  view.pos.x += offset;
+  view.pos.y += floorHeight(view.current, rider.x + offset) - floorHeight(view.current, rider.x);
+  const distance = Math.hypot((lateral + offset) * 2.55, Math.max(0, gap));
+  return { side, scale: Math.min(0.88, Math.max(0.06, distance * 0.22)) * smooth(-3.6, -0.8, gap) };
+}
 
 // Follow the course's tangent and keep the takeoff independent of camera roll.
 // This rig is also exercised without a GPU in the projection tests.
@@ -19,7 +35,7 @@ export function chaseRig() {
   function track(run, dt, reduced) {
     const d = run.d,
       current = landscape(run, d),
-      jump = jumpHeight(run, d);
+      jump = jumpHeight(run, d) + airHeight(run) + (run.phase ? Math.min(run.phase, 0.4) * 1.8 : 0);
     const wing = wingAt(run, d);
     const before = landscape(run, d - 3),
       after = landscape(run, d + 3);
@@ -35,8 +51,14 @@ export function chaseRig() {
     // Follow the ballistic tangent with the board, leaving the horizon steady.
     const air = reduced ? 0 : smooth(0, 1.65, jump);
     const takeoff = air ? Math.atan((jumpHeight(run, d + 1) - jumpHeight(run, d - 1)) * 0.5) : 0;
+    const lift = run.air ? (run.air / run.airDuration - 0.5) * 0.58 : 0;
     const carve = smooth(2.4, 7, jump) * (1 - wing) * air;
-    rotation.set(slope + takeoff * 0.56 * air, -yaw - carve * 0.36, roll + carve * 0.125, 'YXZ');
+    rotation.set(
+      slope + (takeoff * 0.56 + lift) * air,
+      -yaw - carve * 0.36,
+      roll + carve * 0.125,
+      'YXZ',
+    );
     landing = Math.max(0, landing - 5.2 * dt);
     if (run.events.some((e) => e.type === 'land')) landing = 1;
     const ratioMovement = reduced ? 0.17 : 1;
@@ -73,7 +95,8 @@ export function chaseRig() {
       boost * 0.29 +
       wide * (1.05 + Math.sin(run.d * 0.034) * 0.49);
     const up = 2.91 + wing * 0.32 + jump * 0.108 + wide * (0.432 + 0.29 * Math.cos(run.d * 0.041));
-    const bob = (Math.sin(run.time * 3.3) * 0.037 + landing * 0.061) * ratioMovement;
+    const jolt = reduced ? 0 : 0.085 * Math.sin(94 * run.hit) * smooth(0.68, 0.95, run.hit);
+    const bob = (Math.sin(run.time * 3.3) * 0.037 + landing * 0.061) * ratioMovement + jolt;
     camera.position.set(
       pos.x - Math.sin(cameraYaw) * trailDistance - run.x * 0.261,
       pos.y + up - Math.sin(cameraSlope) * trailDistance + bob,

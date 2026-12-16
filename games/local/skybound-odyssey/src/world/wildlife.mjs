@@ -424,6 +424,220 @@ function tiger({ group, run, base, paint }) {
     for (let i = 0; i < legs.length; i++) legs[i].rotation.x = 0.72 * Math.cos(t + i * 1.756);
   };
 }
+// The courier meets this constellation over the aqueduct. Its ribbons and
+// flukes share the spine's phase, so the light follows each tail stroke.
+function starWhale({ group, base, paint }) {
+  const whale = new T.Group(),
+    shell = new Ink(),
+    dust = new Ink();
+  group.add(whale);
+  const knots = [
+    [-9.2, 0.13, 0.02, 0.04],
+    [-8.91, 0.31, 1.06, 0.95],
+    [-8.29, 0.43, 1.73, 1.47],
+    [-7, 0.42, 2.15, 1.87],
+    [-5, 0.34, 2.28, 2.12],
+    [-3, 0.22, 2.18, 2.05],
+    [-1, 0.04, 1.93, 1.74],
+    [1, -0.07, 1.44, 1.36],
+    [3, 0.13, 0.98, 0.82],
+    [5, 0.56, 0.58, 0.49],
+    [6.8, 0.94, 0.35, 0.27],
+    [7.86, 1.16, 0.04, 0.04],
+  ];
+  const spine = new T.CatmullRomCurve3(knots.map(([z, y]) => V(0, y, z)));
+  const sizes = new T.CatmullRomCurve3(knots.map(([z, , width, height]) => V(width, height, z)));
+  const rows = Array.from({ length: 45 }, (_, i) => {
+    const p = spine.getPoint(i / 44),
+      r = sizes.getPoint(i / 44);
+    return [0, p.y, p.z, r.x, r.y];
+  });
+  form(shell, rows, (i, j, c, s) => blend(0x674c97, 0xffbaa1, smooth(0.22, -0.58, s)), 36);
+  const gold = 0xffeba5,
+    light = 0xfffbd9;
+  for (const side of sides) {
+    const cheek = (i, u) => {
+      const [, y, z, w, h] = rows[i];
+      return [side * Math.cos(u) * (w + 0.025), y + Math.sin(u) * (h + 0.025), z];
+    };
+    for (let i = 0; i < 6; i++) {
+      const line = rows
+        .slice(2, 28)
+        .map((_, k) =>
+          cheek(k + 2, -0.15 - i * 0.175 * Math.sin(0.105 * k + 0.25) - 0.19 * Math.sin(0.102 * k)),
+        );
+      shell.tube(line, i === 0 ? 0.033 : 0.021, i === 0 ? light : gold, 34, 4);
+    }
+    for (let i = 0; i < 3; i++) {
+      const line = rows
+        .slice(10, 42)
+        .map((_, k) => cheek(k + 10, 0.46 + 0.26 * i + 0.26 * Math.sin(k * 0.21 + i * 0.85)));
+      shell.tube(line, 0.022, gold, 37, 4);
+      for (let k = 1; k < 32; k += 5) shell.ball(line[k], [0.07, 0.09, 0.083], light);
+    }
+    const eye = cheek(15, -0.025);
+    shell.ball(eye, [0.12, 0.181, 0.27], gold);
+    shell.ball([eye[0] + side * 0.054, eye[1], eye[2]], [0.12, 0.136, 0.21], 0x131634);
+    shell.ball(
+      [eye[0] + side * 0.166, eye[1] + 0.034, eye[2] - 0.072],
+      [0.04, 0.055, 0.066],
+      light,
+    );
+    // Fins bend out of the frame. The near flipper and the fork in the
+    // tail stay distinguishable even as the camera looks up from below.
+    for (const fluke of [false, true]) {
+      const ray = (t, v) => {
+        const bell = Math.sin(t * Math.PI),
+          sweep = t * (1 - t);
+        const breadth = (fluke ? 0.36 : 0.24) * (1 - t) + bell * (fluke ? 1.28 : 1.05);
+        const x = fluke ? t * 4.74 : 1.75 + 3.15 * t + bell * 0.68;
+        const y = fluke
+          ? 0.99 + 0.62 * t + 0.42 * t * t - 0.31 * bell
+          : -0.36 - 2.94 * t - 0.53 * bell;
+        const z = fluke ? 7.18 + t * 2.18 - 2.07 * sweep : -3.35 + 5.34 * t - 2.1 * sweep;
+        return [
+          side * (x - 0.26 * v * breadth),
+          y + 0.34 * v * breadth + 0.21 * bell * (1 - v * v),
+          z + v * breadth,
+        ];
+      };
+      for (let k = 0; k < 18; k++) {
+        const p = k / 18,
+          q = (k + 1) / 18;
+        for (let j = 0; j < 6; j++) {
+          const a = j / 3 - 1,
+            b = (j + 1) / 3 - 1;
+          shell.face(
+            [ray(p, a), ray(q, a), ray(q, b), ray(p, b)],
+            [0x7c74bc, 0x936fa4, 0xe8a7a9, 0x978ccc],
+            side < 0,
+          );
+        }
+      }
+      for (const v of [-1, -0.35, 0.45, 1]) {
+        shell.tube(
+          Array.from({ length: 18 }, (_, j) => ray(j / 17, v)),
+          Math.abs(v) === 1 ? 0.047 : 0.019,
+          gold,
+          23,
+          5,
+        );
+      }
+    }
+    // Scatter the trailing starlight in depth; these points also disappear
+    // behind an arch or a fir, unlike a screen-space sparkle layer.
+    for (let i = 0; i < 4; i++) {
+      const thread = Array.from({ length: 25 }, (_, j) => {
+        const t = j / 24;
+        return [
+          side * (0.23 + (1.2 + i * 0.65) * t + 0.62 * Math.sin(t * 6 + i) * t),
+          1.12 + t * (1 + i * 0.55) * Math.sin(t * 5 + i * 0.72),
+          6.9 + t * (9 + i * 1.79),
+        ];
+      });
+      shell.tube(thread, 0.018 + i * 0.004, gold, 36, 4);
+      for (let k = 1; k < 25; k += 3) {
+        shell.ball(thread[k], [0.061, 0.08, 0.082], light);
+        dust.point(...thread[k], gold, 0.51, k);
+      }
+    }
+  }
+  for (let i = 0; i < 160; i++) {
+    const t = i / 160;
+    dust.point(
+      Math.sin(i * 14.2) * 2.7,
+      Math.cos(3.739 * i) * (2.1 + t * 1.99) + 0.48,
+      27 * t - 8,
+      i % 4 ? 0xffddb4 : 0xfff7f1,
+      i % 11 === 0 ? 1.78 : 0.39 + 0.26 * Math.sin(i),
+      i * 0.94,
+    );
+  }
+  const motion = `
+    uniform float clock;
+    vec3 stroke(vec3 p){
+      float t=smoothstep(-5.,10.,p.z);
+      p.y+=sin(p.z*.34-clock*2.1)*t*1.65+sin(clock*1.32+p.z*.27)*.38;
+      p.x+=sin(p.z*.42-clock*1.8)*t*.43;
+      return p;
+    }`;
+  const pearl = (paint.skyWhale ??= paint.shader(`
+    varying vec3 surface;
+    void main(){
+      float edge=pow(1.-min(1.,abs(dot(normalize(N),normalize(E)))),1.38);
+      float vein=sin(surface.z*.73+surface.x)*.54;
+      vec2 flow=vec2(surface.z*.104,surface.y*.33+vein);
+      float brush=grit(flow*.59+clock*.017)*.28+grit(flow*2.4)*.26;
+      vec3 pastel=mix(vec3(.17,.21,.53),vec3(.86,.55,.73),ink.r*.68+brush*.48);
+      vec3 sky=distant();
+      vec3 color=mix(sky,pastel,.54)+vec3(.98,.69,.43)*(edge*.86+.24*brush);
+      if(ink.g>.89)color=vec3(1.,.74,.4)+vec3(.21,.26,.42)*ink.b;
+      else if(ink.r<.13)color=vec3(.13,.075,.25);
+      gl_FragColor=vec4(color,1.);
+    }`));
+  if (!pearl.userData.swims) {
+    pearl.userData.swims = true;
+    pearl.vertexShader = pearl.vertexShader
+      .replace(
+        'void main(){',
+        motion +
+          ' varying vec3 surface; void main(){surface=position;vec3 localPoint=stroke(position);',
+      )
+      .replaceAll('vec4(position,1.)', 'vec4(localPoint,1.)');
+  }
+  shell.attach(whale, pearl);
+  const sparks = (paint.whaleTrail ??= paint.shader(
+    `
+    varying vec4 ray;
+    void main(){
+      vec2 p=abs(gl_PointCoord-.5)*2.;
+      float a=max(0.,1.-length(p));
+      float crosshair=pow(max(0.,1.-min(p.x,p.y)*10.),2.)*a;
+      gl_FragColor=vec4(ray.rgb,(a*a+crosshair)*ray.a);
+    }`,
+    {
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      vertexShader:
+        motion +
+        `
+      uniform vec2 viewport;
+      attribute vec3 color;
+      varying vec4 ray;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(stroke(position),1.);
+        gl_Position=projectionMatrix*p;
+        float glow=.72+.28*sin(uv.y+clock*3.);
+        gl_PointSize=clamp(uv.x*glow*viewport.y*2.34/max(-p.z,.01),1.,54.);
+        ray=vec4(color,glow);
+      }`,
+    },
+  ));
+  const cloud = new T.BufferGeometry();
+  cloud.setAttribute('position', new T.Float32BufferAttribute(dust.positions, 3));
+  cloud.setAttribute('color', new T.Uint8BufferAttribute(dust.colors, 3, true));
+  cloud.setAttribute('uv', new T.Float32BufferAttribute(dust.uvs, 2));
+  whale.add(new T.Points(cloud, sparks));
+  whale.scale.setScalar(2.68);
+  return (r, dt, reduced) => {
+    const s = r.d - base;
+    whale.visible = s > -65 && s < 195;
+    if (!whale.visible) return;
+    const dive = smooth(93, 137, s);
+    whale.position.set(
+      92 - 0.51 * s - 0.0028 * s * s,
+      -3.8 + 4.1 * Math.cos(s * 0.056) - 0.036 * s - dive * 5,
+      -base - 134 - s * 0.52,
+    );
+    whale.rotation.set(
+      0.105 + 0.12 * Math.cos(s * 0.071),
+      1.23 + 0.16 * dive,
+      (reduced ? 0.12 : 0.27) * Math.sin(s * 0.043),
+    );
+  };
+}
+
 function whale({ group, run, base, paint }) {
   const whale = new T.Group(),
     a = new Ink();
@@ -496,5 +710,6 @@ export function* wildlife(scene) {
     actions.push(tiger(scene));
   }
   if (scene.key === 'tide') actions.push(whale(scene));
+  if (scene.key === 'snow') actions.push(starWhale(scene));
   return actions;
 }

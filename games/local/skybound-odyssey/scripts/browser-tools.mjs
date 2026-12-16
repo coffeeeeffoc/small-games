@@ -2,6 +2,7 @@
 // imported by the game. Exercise the built files, with normal DOM input only.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { saveEvidence } from './evidence.mjs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { advance, newRun, pilot } from '../src/flight.mjs';
@@ -43,6 +44,9 @@ export async function runBrowser(fn) {
   }
 }
 
+export async function snapshot(page, filename, options = {}) {
+  return saveEvidence(filename, await page.screenshot(options));
+}
 export function checkBrowser(page, errors) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
@@ -80,7 +84,8 @@ export function driver(id = 'dream', randomSeed = seed) {
       const command = pilot(run);
       // The user rolling the phone for the next arc sees further down the line
       // than the hands-off pilot. Let the board coast on the straightaways.
-      const aim = run.items.find((e) => e.d > run.d + 9 && e.type !== 'shard')?.x ?? 0;
+      const aim =
+        run.items.find((e) => e.d > run.d + 9 && ['star', 'ring', 'gate'].includes(e.type))?.x ?? 0;
       const target = clamp((aim - run.x - run.vx * 0.108) * 0.91, -1, 1);
       const beta = orient(target, 17);
       const gamma = -31 + orient(command.throttle, 19);
@@ -88,8 +93,8 @@ export function driver(id = 'dream', randomSeed = seed) {
       const amount = 1 - Math.exp(-14 * delta);
       steer += (goal.steer - steer) * amount;
       throttle += (goal.throttle - throttle) * amount;
-      advance(run, { steer, throttle }, delta);
-      return [beta, gamma];
+      advance(run, { steer, throttle, jump: command.jump }, delta);
+      return [beta, gamma, command.jump];
     },
   };
 }
@@ -169,7 +174,13 @@ export async function installClock(
         step(dt, pose) {
           if (!manual) throw Error('Clock was not started');
           t += dt * 1000;
-          if (pose) sensor(...pose);
+          if (pose) {
+            sensor(...pose);
+            if (pose[2]) {
+              window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+              window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+            }
+          }
           for (const [key, item] of timerQueue)
             if (item.at <= t) {
               timerQueue.delete(key);

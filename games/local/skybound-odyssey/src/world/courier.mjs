@@ -8,7 +8,71 @@ const navy = 0x293458,
   gold = 0xffda83,
   red = 0xea3321;
 const pair = [-1, 1];
-function hood(a) {
+const colors = {
+  fox: [0xec3221, 0xe92c19, 0xffcd44, 0x16848c],
+  hare: [0xfffafa, 0x345dbc, 0x9fedff, 0xaddaff],
+  deer: [0x11534b, 0x228668, 0xff8518, 0xffb538],
+  cat: [0x512098, 0x7737c2, 0xff57b3, 0xa049eb],
+};
+function dye(ink, color) {
+  for (let i = 0; i < ink.colors.length; i += 3) {
+    const r = ink.colors[i],
+      g = ink.colors[i + 1],
+      b = ink.colors[i + 2];
+    if (r < g * 2.8 || r < 100 || b > 100) continue;
+    const c = shade(color, (r + g * 0.15) / 249);
+    ink.colors[i] = c >> 16;
+    ink.colors[i + 1] = (c >> 8) & 255;
+    ink.colors[i + 2] = c & 255;
+  }
+}
+function crown(a, hero, helmet) {
+  if (helmet) {
+    a.ring([0, 0.69, -0.01], 0.391, 0.037, gold, [1.57, 0, 0], 32);
+    a.ball([0, 0.73, 0.379], [0.088, 0.109, 0.056], 0x7decff);
+    for (const side of pair)
+      for (let i = 0; i < 3; i++)
+        a.ball(
+          [side * (0.306 + i * 0.053), 0.76 - i * 0.027, 0.24 - i * 0.04],
+          [0.045, 0.153 - i * 0.019, 0.049],
+          i === 2 ? brass : 0xfff7dc,
+          [0.31, 0, -side * 0.78],
+        );
+  }
+  if (hero === 'hare') {
+    for (const s of pair) {
+      const angle = [0.64, 0, -s * 0.38];
+      a.ball([s * 0.265, 1.019, 0.236], [0.113, 0.469, 0.098], 0xffffed, angle);
+      a.ball([s * 0.26, 1.025, 0.296], [0.055, 0.328, 0.079], 0xffacc3, angle);
+    }
+  } else if (hero === 'deer') {
+    for (const s of pair) {
+      const points = [
+        [0.154 * s, 0.82, 0.04],
+        [0.298 * s, 1.033, 0],
+        [0.502 * s, 1.16, 0.115],
+        [0.531 * s, 1.32, 0.18],
+      ];
+      for (let i = 0; i < 3; i++) {
+        a.rod(points[i], points[i + 1], 0.056 - i * 0.011, 0.047 - i * 0.015, gold, 9);
+        if (i)
+          a.rod(
+            points[i],
+            [points[i][0] - s * 0.099, points[i][1] + 0.168, points[i][2]],
+            0.041,
+            0.009,
+            brass,
+            9,
+          );
+      }
+      a.ball([0.354 * s, 0.79, 0.06], [0.21, 0.083, 0.088], 0x109769, [0, 0, s * 0.4]);
+    }
+  } else if (hero === 'cat') {
+    a.ring([0.053, 0.742, 0.317], 0.126, 0.025, brass, [-0.37, 0, 2.32], 24, 4.3);
+    a.ball([0.074, 0.743, 0.35], [0.026, 0.045, 0.023], gold);
+  }
+}
+function hood(a, hero) {
   // Hood gathered at the nape, with a stitched raised seam and two dark-tipped ears.
   a.loft(
     [
@@ -24,16 +88,17 @@ function hood(a) {
     0.045,
   );
   for (const side of pair) {
-    a.loft(
-      [
-        [0.2 * side, 0.754, -0.005, 0.17, 0.16, 0xb0191d],
-        [0.244 * side, 0.859, 0.012, 0.142, 0.117, 0xf13b1d],
-        [0.3 * side, 1.015, 0.035, 0.079, 0.064, 0xff5e22],
-        [0.321 * side, 1.05, 0.046, 0.058, 0.047, 0x762129],
-        [0.354 * side, 1.139, 0.062, 0.005, 0.005, 0x321732],
-      ],
-      16,
-    );
+    if (hero === 'fox' || hero === 'cat')
+      a.loft(
+        [
+          [0.2 * side, 0.754, -0.005, 0.17, 0.16, 0xb0191d],
+          [0.244 * side, 0.859, 0.012, 0.142, 0.117, 0xf13b1d],
+          [0.3 * side, 1.015, 0.035, 0.079, 0.064, 0xff5e22],
+          [0.321 * side, 1.05, 0.046, 0.058, 0.047, 0x762129],
+          [0.354 * side, 1.139, 0.062, 0.005, 0.005, 0x321732],
+        ],
+        16,
+      );
     a.tube(
       [
         [side * 0.17, 0.87, 0.231],
@@ -44,15 +109,16 @@ function hood(a) {
       0.008,
       0xab151c,
     );
-    a.tube(
-      [
-        [side * 0.225, 0.882, 0.126],
-        [side * 0.283, 0.993, 0.113],
-        [side * 0.338, 1.096, 0.091],
-      ],
-      0.008,
-      0xff9950,
-    );
+    if (hero === 'fox' || hero === 'cat')
+      a.tube(
+        [
+          [side * 0.225, 0.882, 0.126],
+          [side * 0.283, 0.993, 0.113],
+          [side * 0.338, 1.096, 0.091],
+        ],
+        0.008,
+        0xff9950,
+      );
   }
   a.tube(
     [
@@ -164,8 +230,41 @@ function backpack(a) {
       4,
     );
   a.ball([0, -0.041, 0.432], [0.018, 0.018, 0.018], gold);
+  for (const s of pair) {
+    const strap = [
+      [s * 0.135, 0.18, 0.283],
+      [s * 0.155, 0.162, 0.36],
+      [s * 0.14, 0.034, 0.363],
+      [s * 0.119, -0.083, 0.321],
+    ];
+    a.tube(strap, 0.02, 0x593338, 10, 6);
+    a.rod(strap[1], [s * 0.128, 0.09, 0.371], 0.019, 0.016, 0xc46b31);
+    a.ball([s * 0.143, 0.107, 0.379], [0.016, 0.017, 0.008], gold);
+    a.tube(
+      [
+        [s * 0.023, 0.047, 0.369],
+        [s * 0.096, 0.049, 0.38],
+        [s * 0.168, 0.064, 0.367],
+      ],
+      0.007,
+      brass,
+      8,
+      5,
+    );
+    for (let i = 0; i < 5; i++)
+      a.rod(
+        [s * 0.074, 0.152 - i * 0.019, 0.367],
+        [s * 0.074, 0.14 - i * 0.019, 0.367],
+        0.004,
+        0.004,
+        gold,
+        4,
+      );
+    a.ball([s * 0.201, 0.042, 0.236], [0.052, 0.105, 0.074], 0x5d3040);
+    a.box([s * 0.206, 0.069, 0.293], [0.072, 0.036, 0.044], 0xa9572c);
+  }
 }
-function body(group, material) {
+function body(group, material, { hero, helmet, bracer }) {
   const a = new Ink();
   a.loft(
     [
@@ -182,8 +281,25 @@ function body(group, material) {
     22,
     0.04,
   );
+  hood(a, hero);
+  if (hero !== 'fox') dye(a, colors[hero][0]);
   backpack(a);
-  hood(a);
+  // The knot sits under the collar. Keep the gold hardware separate from
+  // the coat dye: the four palettes must all read in cool morning shadows.
+  const ribbon = colors[hero][2];
+  a.ball([-0.207, 0.391, 0.204], [0.132, 0.097, 0.09], shade(ribbon, 0.87), [0.45, 0.27, 0.4]);
+  for (const side of pair) {
+    const points = Array.from({ length: 8 }, (_, j) => {
+      const t = j / 7;
+      return [
+        side * (0.292 - t * 0.117),
+        0.373 + t * 0.024 + 0.073 * Math.sin(t * Math.PI),
+        0.142 + 0.146 * t,
+      ];
+    });
+    a.tube(points, 0.022, ribbon);
+  }
+  crown(a, hero, helmet);
   const chest = a.attach(group, material);
   const arms = pair.map((side) => {
     const b = new Ink(),
@@ -211,6 +327,52 @@ function body(group, material) {
       0.017,
       leather,
     );
+    if (hero !== 'fox') dye(b, colors[hero][1]);
+    const origin = V(0, 0, 0),
+      hem = V(...elbow);
+    for (const f of [0.33, 0.52, 0.72, 0.89]) {
+      b.rod(
+        origin.clone().lerp(hem, f).toArray(),
+        origin
+          .clone()
+          .lerp(hem, f + 0.066)
+          .toArray(),
+        0.132 - 0.028 * f,
+        0.122 - 0.021 * f,
+        f > 0.83 ? gold : shade(colors[hero][1], 1.064 - f * 0.23),
+        12,
+      );
+    }
+    b.rod(
+      V(...elbow)
+        .lerp(V(...hand), 0.88)
+        .toArray(),
+      hand,
+      0.078,
+      0.069,
+      leather,
+      11,
+    );
+    if (bracer) {
+      b.rod(elbow, hand, 0.097, 0.067, 0x15858d, 12);
+      b.rod(
+        elbow,
+        V(...elbow)
+          .lerp(V(...hand), 0.22)
+          .toArray(),
+        0.103,
+        0.105,
+        gold,
+        12,
+      );
+      b.ball(
+        V(...elbow)
+          .lerp(V(...hand), 0.47)
+          .toArray(),
+        [0.071, 0.092, 0.092],
+        brass,
+      );
+    }
     const arm = b.attach(chest, material);
     arm.position.set(0.246 * side, 0.224, 0);
     return arm;
@@ -264,7 +426,7 @@ function boots(group, material) {
   });
 }
 
-function deck(group, material) {
+function deck(group, material, finish) {
   const a = new Ink(),
     edge = [];
   const N = 42;
@@ -276,10 +438,10 @@ function deck(group, material) {
     edge.push([x, y, z]);
     a.point(x, y, z, gold);
     a.point(0.945 * x, y + 0.008, 0.965 * z, 0xffecaa);
-    a.point(0.89 * x, y + 0.011, 0.93 * z, 0x19858e);
-    a.point(0, 0.013, 0, 0x095778);
+    a.point(0.89 * x, y + 0.011, 0.93 * z, finish);
+    a.point(0, 0.013, 0, shade(finish, 0.62));
     a.point(x, y - 0.067, z, 0xb36119, 0, 0, x, 0, z / 3);
-    a.point(x * 0.95, y - 0.111, z * 0.99, 0x064469, 0, 0, 0, -1, 0);
+    a.point(x * 0.95, y - 0.111, z * 0.99, shade(finish, 0.8), 0, 0, 0, -1, 0);
     a.point(0, -0.09, 0, 0x44b9b6, 0, 0, 0, -1, 0);
     if (i)
       for (const [j, k] of [
@@ -373,16 +535,28 @@ function fabric(paints) {
       float edge=min(min(v,1.-v),1.-u);
       vec3 n=normalize(N);
       n*=dot(n,E)<0.?-1.:1.;
-      float thread=grit(tex*vec2(1.7,2.3));
+      float thread=grit(tex*vec2(2.3,2.1));
       float sheen=pow(max(0.,dot(n,normalize(vec3(.31,.81,.41)))),8.);
       float outline=stitch(edge-.029,.012)+.81*stitch(edge-.073,.005);
       vec3 baseInk=ink*(.82+thread*.32+sheen*.14);
       if(scarf){
-        baseInk=mix(baseInk,vec3(1.,.56,.06),.52*stitch(v-.29-.15*sin(u*12.),.048));
-        outline+=.7*stitch(v-.61-.18*sin(u*10.),.023);
+        float wind=v-.5-.22*sin(u*10.-.82);
+        float curl=stitch(wind,.024)+stitch(wind-.094,.012);
+        outline+=curl*.7+.46*stitch(abs(v-.5)-.325,.017);
+        float star=abs(fract(u*3.+.2)-.5)*4.4;
+        outline+=stitch(min(star,abs(wind))+.39*max(star,abs(wind)),.107);
+        baseInk*=.68+.33*pow(abs(sin(u*6.4+v*.81)),.62);
+        baseInk=mix(baseInk,vec3(1.,.89,.46),.21*smoothstep(.32,.97,u));
       } else {
         vec2 p=vec2(abs(v-.5), (u-.664)*1.27);
         float radius=length(p);
+        for(int i=0;i<2;i++){
+          vec2 curl=p-vec2(.274,-.181+.333*float(i));
+          float a=atan(curl.y,curl.x+.00001);
+          float r=length(curl);
+          float swirl=stitch(r-.071-.010*a,.008)*(1.-smoothstep(.12,.15,r));
+          outline+=swirl+.71*stitch(r-.034,.008);
+        }
         float border=stitch(radius-.17,.009)+stitch(radius-.202,.004);
         float star=min(p.x,abs(p.y))+.283*max(p.x,abs(p.y));
         float points=stitch(star,.058);
@@ -396,20 +570,22 @@ function fabric(paints) {
       }
       vec3 metallic=mix(vec3(.99,.56,.16),vec3(1.,.945,.61),clamp(sheen+thread*.96,0.,1.));
       vec3 silk=lit(baseInk,n,.58);
-      if(scarf) silk+=vec3(.19,.111,.039);
+      float edgeLight=pow(1.-min(1.,abs(dot(n,normalize(E)))),2.);
+      silk+=vec3(.32,.124,.07)*edgeLight;
+      if(scarf) silk+=vec3(.16,.105,.038)+vec3(.16,.121,.06)*smoothstep(.3,.95,u);
       vec3 c=mix(silk,metallic,clamp(outline,0.,1.));
       gl_FragColor=vec4(c,1.);
     }`);
 }
 
-function silk(group, material, scarf) {
+function silk(group, material, scarf, dyeColor) {
   const a = new Ink(),
     steps = 28,
-    strips = 10;
+    strips = 14;
   for (let i = 0; i <= steps; i++) {
     for (let j = 0; j <= strips; j++) {
       const k = i * (strips + 1) + j;
-      const c = scarf ? (j < 4 ? 0xffb023 : 0xffda50) : j < 4 ? 0xb71222 : 0xde291e;
+      const c = shade(dyeColor, j < 4 ? 0.8 : 1);
       a.point(
         0,
         0,
@@ -425,29 +601,31 @@ function silk(group, material, scarf) {
   mesh.frustumCulled = false;
   const p = mesh.geometry.attributes.position;
   p.setUsage(T.DynamicDrawUsage);
-  return (t, lean, distance) => {
+  return (t, lean, distance, air, thrust) => {
     for (let i = 0; i <= steps; i++) {
       const w = i / steps,
         amplitude = Math.min(1, w * 4);
       // Distance integrates speed, so braking never resets the wave phase.
-      const phase = w * 8 - t * 7 - distance * 0.08;
-      const sideWind = (Math.sin(phase) * 0.083 + Math.sin(phase * 0.51 + 0.5) * 0.064) * amplitude;
-      const x = (scarf ? -0.203 : 0.198) + w * ((scarf ? -2.31 : 0.02) - lean * 0.51) + sideWind;
+      const phase = w * (scarf ? 7 : 5.4) - t * 3.7 - distance * 0.079;
+      const gust = Math.sin(phase * 0.41 + t * 0.84) + 0.48 * Math.cos(t * 2.31 - distance * 0.017);
+      const sideWind = (0.083 * Math.sin(phase) + 0.11 * gust) * amplitude;
+      const x = (scarf ? -0.203 : 0.02) + w * ((scarf ? -1.82 : 0.315) - lean * 0.65) + sideWind;
       const y =
-        (scarf ? 0.397 : -0.021) +
-        w * (scarf ? 0.105 : -0.389) +
-        Math.sin(phase - 1.6) * (scarf ? 0.162 : 0.113) * amplitude;
-      const z = 0.137 + w * (scarf ? 0.843 : 1.147);
+        (scarf ? 0.401 : -0.135) +
+        w * (scarf ? 0.144 + air * 0.34 : -0.261 + air * 0.14) +
+        (Math.sin(phase - 1.6) * (scarf ? 0.187 : 0.078) + gust * 0.065) * amplitude;
+      const z = (scarf ? 0.204 : 0.13) + w * ((scarf ? 0.924 : 1.12) + thrust * 0.29);
       const width =
-        (scarf ? 0.18 + 0.014 * Math.sin(phase) : 0.436 + w * 0.367) * (1 - 0.18 * w ** 10);
+        (scarf ? 0.212 + 0.037 * Math.sin(phase) : 0.463 + w * 0.453) * (1 - 0.12 * w ** 10);
+      const twist = (scarf ? 0.78 : 0.25) + 0.52 * Math.sin(phase * 0.81) * w + lean * 0.2;
       for (let j = 0; j <= strips; j++) {
         const v = j / strips - 0.5;
         const fold = Math.sin(v * 6 + phase) * 0.037 + 0.013 * Math.sin(v * 13 + phase * 1.6);
         const notch = w ** 7 * (1 - Math.abs(v) * 2);
         p.setXYZ(
           i * (strips + 1) + j,
-          x + v * width * (scarf ? 0.58 : 1) + (scarf ? 0.16 * notch : 0),
-          y + fold + v * width * (scarf ? 0.89 : 0.27 * Math.sin(phase)) + 0.04 * notch,
+          x + v * width * Math.cos(twist) + (scarf ? 0.16 * notch : 0),
+          y + fold + v * width * Math.sin(twist) + 0.04 * notch,
           z + v * width * (scarf ? 0.39 : 0.09) - (scarf ? 0.045 : 0.14) * notch,
         );
       }
@@ -457,28 +635,50 @@ function silk(group, material, scarf) {
   };
 }
 
-export function courier(paints) {
+export function courier(paints, stats = { hero: 'fox' }, style = {}) {
   const root = new T.Group(),
     board = new T.Group();
   root.add(board);
-  const mat = paints.shader(`
+  const mat = (paints.garment ??= paints.shader(`
     void main(){
       vec3 n=normalize(N);
       float fleck=grit(tex*vec2(3.1,2.1));
       float brush=grit(tex*vec2(9.4,3.8));
       vec3 color=lit(ink,n,.61)*(.79+.31*fleck+.126*brush);
       float gloss=pow(max(0.,dot(reflect(normalize(-E),n),normalize(vec3(.7,.74,.22)))),18.);
-      color+=vec3(1.,.78,.35)*gloss*(.092+.18*ink.g);
+      float rim=pow(max(0.,1.-abs(dot(normalize(E),n))),2.7);
+      color+=vec3(1.,.74,.4)*gloss*(.177+.26*ink.g);
+      color+=vec3(.65,.29,.094)*rim*smoothstep(-.65,.69,dot(n,vec3(.73,.68,-.24)));
+      color*=.948+.11*smoothstep(-.4,.55,n.y);
       gl_FragColor=vec4(haze(color),1.);
-    }`);
-  deck(board, mat);
+    }`));
+  const palette = colors[stats.hero];
+  deck(board, mat, style.皮肤 ? 0xf7f6dd : palette[3]);
   const legs = boots(board, mat);
-  const { chest, arms } = body(board, mat);
-  const cloth = fabric(paints);
-  const tail = silk(chest, cloth, false),
-    scarf = silk(chest, cloth, true);
+  const { chest, arms } = body(board, mat, stats);
+  const cloth = (paints.cloth ??= fabric(paints));
+  const tail = silk(chest, cloth, false, style.皮肤 ? 0x90bced : palette[1]),
+    scarf = silk(chest, cloth, true, palette[2]);
   const wings = pair.map((side) => gullWing(root, mat, side));
-  function pose({ time, d, vx, braking, hit }, wing, jump, landing, reduced) {
+  const halo = new Ink();
+  halo.ring([0, 0, 0], 1.03, 0.017, 0xffe882, [0.45, 0, 0], 48, TAU * 0.83);
+  halo.ring([0, 0, 0], 0.92, 0.009, 0xb9fff3, [0.42, 0, 0], 44, TAU * 0.68);
+  for (let i = 0; i < 10; i++) {
+    const t = i * TAU * 0.099;
+    halo.ball([Math.cos(t), Math.sin(t) * 0.92, Math.sin(t) * 0.42], [0.043, 0.073, 0.024], gold);
+  }
+  const guard = halo.attach(root, paints.clear);
+  guard.position.set(0, 0.78, 0);
+  function pose(
+    { time, d, vx, braking, hit, phase, ward, air: jumping },
+    wing,
+    jump,
+    landing,
+    reduced,
+  ) {
+    guard.visible = !!phase || !!ward;
+    guard.rotation.z = reduced ? 0 : time * 2;
+    if (jumping || phase) wing = Math.max(wing, clamp(jump * 0.25, 0, phase ? 1 : 0.42));
     const lean = clamp(vx / 10, -1, 1),
       air = clamp(jump / 3, 0, 1);
     const bounce = reduced ? 0 : Math.sin(time * 5.2) * 0.018;
@@ -516,8 +716,8 @@ export function courier(paints) {
       joint.rotation.z = side * (0.05 + bounce * 2) - lean * 0.26;
       joint.rotation.x = braking ? 0.24 : 0;
     }
-    scarf(time, lean, d);
-    tail(time, lean, d);
+    scarf(time, lean, d, air, phase ? 1 : wing);
+    tail(time, lean, d, air, phase ? 1 : wing);
   }
   return { root, pose };
 }

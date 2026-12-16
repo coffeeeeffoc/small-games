@@ -32,6 +32,7 @@ export const h5Orientations = Object.freeze({
   'out-of-frame': 'landscape',
   'surprise-kept': 'preserve',
   'two-sided-box': 'landscape',
+  'skybound-odyssey': 'landscape',
 });
 export const productionCompetitionApi = 'https://api.nenggongzhiren.cn/small-games/v1';
 export const localCompetitionApi = 'http://127.0.0.1:43802/api/competition/v1';

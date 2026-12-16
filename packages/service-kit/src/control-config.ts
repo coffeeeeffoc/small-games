@@ -17,6 +17,7 @@ export const CONTROL_GAME_IDS = [
   'carding-car',
   'night-overwatch',
   'tetracube',
+  'skybound-odyssey',
 ] as const;
 export type ControlGameId = (typeof CONTROL_GAME_IDS)[number];
 export const controlStateSchema = z.enum(['enabled', 'draining', 'disabled']);
@@ -56,10 +57,16 @@ export type ControlSnapshot = z.infer<typeof controlSnapshotSchema>;
 export const storedControlSnapshotSchema = z.union([
   controlSnapshotSchema,
   controlSnapshotSchema.extend({
-    games: z.object(gameShape).omit({ tetracube: true }).strict(),
+    games: z.object(gameShape).omit({ 'skybound-odyssey': true }).strict(),
   }),
   controlSnapshotSchema.extend({
-    games: z.object(gameShape).omit({ 'night-overwatch': true, tetracube: true }).strict(),
+    games: z.object(gameShape).omit({ 'skybound-odyssey': true, tetracube: true }).strict(),
+  }),
+  controlSnapshotSchema.extend({
+    games: z
+      .object(gameShape)
+      .omit({ 'night-overwatch': true, tetracube: true, 'skybound-odyssey': true })
+      .strict(),
   }),
 ]);
 export type StoredControlSnapshot = z.infer<typeof storedControlSnapshotSchema>;
@@ -68,6 +75,7 @@ export function normalizeControlSnapshot(value: unknown): ControlSnapshot {
   const games = {
     'night-overwatch': 'disabled' as const,
     tetracube: 'disabled' as const,
+    'skybound-odyssey': 'disabled' as const,
     ...parsed.games,
   };
   return {

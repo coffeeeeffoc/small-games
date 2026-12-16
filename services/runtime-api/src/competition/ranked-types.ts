@@ -73,6 +73,7 @@ export type RankedRun = {
   settlement?: Settlement;
 };
 export type RunView = {
+  stats?: Record<string, unknown>;
   loadout?: import('./night-assets.js').BattleLoadout;
   id: string;
   game: string;

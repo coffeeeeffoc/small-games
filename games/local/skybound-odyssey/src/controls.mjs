@@ -64,11 +64,36 @@ export function inputFor(game, preferences, { active, takeOver, notice, changed,
     'ArrowDown',
     'ArrowUp',
     'Space',
+    'KeyJ',
+    'KeyK',
+    'ShiftLeft',
+    'ShiftRight',
   ]);
+  const impulses = { jump: false, skill: false };
+  const trigger = (id) => {
+    if (!active()) return;
+    takeOver();
+    impulses[id] = true;
+  };
+  for (const name of Object.keys(impulses)) {
+    const button = game.querySelector('#' + name);
+    // A long press and a tap have the same takeoff time.
+    on(button, 'pointerdown', (e) => {
+      if (e.button === 0) {
+        e.preventDefault();
+        trigger(name);
+      }
+    });
+    on(button, 'click', (e) => {
+      if (!e.detail) trigger(name);
+    });
+  }
   on(window, 'keydown', (e) => {
     if (!active() || !supported.has(e.code) || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     if (!e.repeat) {
+      if (e.code === 'Space' || e.code === 'KeyJ') return trigger('jump');
+      if (e.code === 'KeyK' || e.code.startsWith('Shift')) return trigger('skill');
       keys.add(e.code);
       takeOver();
     }
@@ -162,6 +187,7 @@ export function inputFor(game, preferences, { active, takeOver, notice, changed,
   }
   function reset() {
     keys.clear();
+    impulses.jump = impulses.skill = false;
     for (const id of pointers.keys())
       if (surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
     pointers.clear();
@@ -209,9 +235,11 @@ export function inputFor(game, preferences, { active, takeOver, notice, changed,
     }
     if (keys.size) {
       steer = pressed('ArrowRight', 'KeyD') - pressed('ArrowLeft', 'KeyA') || steer;
-      throttle = pressed('ArrowUp', 'KeyW') - pressed('ArrowDown', 'KeyS', 'Space') || throttle;
+      throttle = pressed('ArrowUp', 'KeyW') - pressed('ArrowDown', 'KeyS') || throttle;
     }
-    return { steer, throttle };
+    const command = { steer: clamp(steer * preferences.sensitivity, -1, 1), throttle, ...impulses };
+    impulses.jump = impulses.skill = false;
+    return command;
   }
   return {
     read,

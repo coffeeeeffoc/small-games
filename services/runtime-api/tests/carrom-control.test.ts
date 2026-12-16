@@ -131,19 +131,24 @@ it('keeps bulletin grants and retries separate when Tetracube and a second game 
     return [];
   });
   let at = 11;
-  const wallet = (game: 'tetracube' | 'xiangqi-five') =>
+  const wallet = (game: 'tetracube' | 'xiangqi-five' | 'skybound-odyssey') =>
     createCarromWallet(db, () => at, undefined, game);
   const command = { action: 'claim', id: gift.id, requestId: randomUUID() };
   const orbit = wallet('tetracube');
   expect((await orbit('a', command)).wallet.balance).toBe(12);
   expect((await orbit('a', command)).wallet.balance).toBe(12);
   expect((await wallet('xiangqi-five')('a', command)).wallet.balance).toBe(27);
+  const cloud = wallet('skybound-odyssey');
+  expect((await cloud('a', command)).wallet.balance).toBe(60 + 27);
+  expect((await cloud('a', { ...command, requestId: randomUUID() })).wallet.balance).toBe(87);
+  expect((await cloud('a')).wallet.receipts).toEqual(['bulletin:opening']);
   gift.compensation.coins = 35;
   const reopened = wallet('tetracube');
   expect((await reopened('a', { ...command, requestId: randomUUID() })).wallet.balance).toBe(12);
   expect((await reopened('a')).wallet.receipts).toEqual(['bulletin:opening']);
   at = 20;
   expect((await reopened('b', command)).wallet.balance).toBe(0);
+  expect((await cloud('b', command)).wallet.balance).toBe(60);
 });
 
 it('credits only active published compensation once, independent of request id', async () => {

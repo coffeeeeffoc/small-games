@@ -4,8 +4,16 @@ import { Ink, rgb } from './ink.mjs';
 
 // Background paintings are distant light and atmosphere only. The independent
 // foreground silhouettes, models, weather and course all live in world space.
-export function library(renderer, onLoad) {
-  const loader = new T.TextureLoader(),
+export function library(renderer, { image, time = () => performance.now(), onLoad } = {}) {
+  const loader = image
+      ? {
+          async loadAsync(path) {
+            const texture = new T.Texture(await image(path));
+            texture.needsUpdate = true;
+            return texture;
+          },
+        }
+      : new T.TextureLoader(),
     entries = new Map(),
     failed = new Map();
   let dead = false;
@@ -34,7 +42,7 @@ export function library(renderer, onLoad) {
       .catch((err) => {
         if (entries.get(name) === entry) {
           entries.delete(name);
-          failed.set(name, performance.now() + 3500);
+          failed.set(name, time() + 3500);
         }
         throw err;
       });
@@ -48,7 +56,7 @@ export function library(renderer, onLoad) {
     ready,
     get: (name) => entries.get(name)?.map,
     request(name) {
-      if (!dead && !entries.has(name) && performance.now() >= (failed.get(name) ?? 0))
+      if (!dead && !entries.has(name) && time() >= (failed.get(name) ?? 0))
         void fetch(name).promise.catch(() => {});
     },
     // Keep one previous vista while blending and one bend of lookahead.

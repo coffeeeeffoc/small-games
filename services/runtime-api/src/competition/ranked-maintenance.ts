@@ -16,7 +16,13 @@ const batch = z
       .object({
         id: z.uuid(),
         playerId: z.uuid(),
-        game: z.enum(['cage-rescue', 'tower-brake', 'night-overwatch', 'tetracube']),
+        game: z.enum([
+          'cage-rescue',
+          'tower-brake',
+          'night-overwatch',
+          'tetracube',
+          'skybound-odyssey',
+        ]),
       })
       .strict(),
   )

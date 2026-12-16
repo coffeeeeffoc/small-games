@@ -1,6 +1,8 @@
 import { Ink, blend, shade } from './ink.mjs';
 import { LENGTH, landscape, smooth } from '../content.mjs';
 
+import { breaksFor } from '../flight.mjs';
+
 const water = `
   vec3 sea(vec2 uv) {
     float a=grit(uv*.08+clock*.017);
@@ -253,7 +255,116 @@ function ridge(key, s, x, frame) {
   if (key === 'tide' && s > 316) h -= smooth(319, LENGTH, s) * smooth(5, 18, a) * 2.4;
   return [frame.x + x, frame.y + h, -(frame.n * LENGTH + s) + inset, col, x, s];
 }
-export function* ground({ run, group, key, base, mat, stone, glow }) {
+// Break the actual ski surface. A second, inset lip catches the sun and
+// hanging shards give the far side a readable face when seen edge-on.
+function rim(run, gap, key, stone, glow) {
+  const sea = key === 'tide';
+  const air = gap.thermal || sea || (key === 'city' && gap.d % LENGTH > 150);
+  const dark = sea ? 0x16466b : key === 'bough' ? 0x391631 : key === 'meadow' ? 0x30305e : 0x323662;
+  const ice =
+    key === 'snow' ? 0xb5e6ff : key === 'meadow' ? 0xa7cf57 : key === 'bough' ? 0xff9240 : 0x8994bf;
+  const far = gap.d + gap.width;
+  for (const d of [gap.d, far]) {
+    for (let i = -18; i < 18; i++) {
+      const x = i * 0.5;
+      const pt = (dx, h, z = 0) => location(run, d + z, x + dx, h);
+      if (!air) {
+        const depth = 1.19 + Math.sin(i * 37 + 3) * 0.63;
+        const lip = 0.18 + Math.abs(Math.sin(i * 1.8)) * 0.62;
+        const ridge = 1.38 + Math.sin(i * 0.76) * 0.61;
+        const ledge = d === far ? -0.43 : 0.43;
+        const rock = shade(dark, 0.87 + 0.31 * Math.sin(7 * i));
+        stone.face(
+          [pt(0, 0), pt(0.5, 0), pt(0.52, -11), pt(-0.02, -11)],
+          [dark, dark, 0x17142e, 0x231531],
+        );
+        stone.face(
+          [
+            pt(0, 0),
+            pt(0.5, 0),
+            pt(0.53, -ridge * 1.4, ledge),
+            pt(0.11, -ridge * 3.13, ledge * 0.54),
+          ],
+          [ice, shade(ice, 0.58), rock, shade(rock, 0.41)],
+        );
+        stone.face(
+          [
+            pt(0.43, -ridge, ledge),
+            pt(0.56, 0),
+            pt(0.71, -ridge * 3.41, ledge * 0.37),
+            pt(0.17, -ridge * 5.15, ledge * 0.43),
+          ],
+          [shade(rock, 1.29), rock, shade(rock, 0.86), shade(rock, 0.38)],
+        );
+        stone.face(
+          [
+            pt(0, 0),
+            pt(0.5, 0),
+            pt(0.5, -lip, d === far ? -0.15 : 0.15),
+            pt(0, -lip, d === far ? -0.18 : 0.18),
+          ],
+          [ice, ice, dark, dark],
+        );
+        stone.face(
+          [pt(0, 0.035), pt(0.5, 0.045), pt(0.23, -depth, d === far ? -0.33 : 0.33)],
+          [ice, key === 'snow' ? 0xfff3ef : ice, dark],
+        );
+      }
+      if (Math.abs(x + 0.25) > 5.6) continue;
+      glow.rod(pt(0, 0.066), pt(0.5, 0.066), 0.083, 0.083, d === far ? 0x80ffe5 : 0xff8529, 5);
+      if (d === gap.d && i % 2 === 0)
+        glow.rod(pt(0, 0.09, -0.52), pt(0.44, 0.09, -0.52), 0.072, 0.072, 0xffec99, 5);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const at = (d, x, y) => location(run, d, x * side, y);
+    for (const d of [gap.d, far]) {
+      const color = d === far ? 0x75f6e9 : 0xffb349;
+      const top = at(d, 5.4, 2.64);
+      glow.rod(at(d, 5.4, -0.07), top, 0.043, 0.024, color, 6);
+      glow.rod(top, at(d, 5.4, 3.01), 0.122, 0.008, 0xfff4b2, 6);
+      for (let j = 0; j < 4; j++) {
+        const vertex = (v, t) =>
+          at(d + v * 2.53, 5.42 + Math.sin(v * 6) * 0.22, 2.56 - v * 0.38 - t);
+        const t = j / 4,
+          u = (j + 1) / 4;
+        stone.face(
+          [vertex(t, 0), vertex(u, 0), vertex(u, 0.74 * (1 - u)), vertex(t, 0.74 * (1 - t))],
+          d === far ? 0x0ca1aa : 0xd92424,
+        );
+        glow.rod(vertex(t, 0), vertex(u, 0), 0.019, 0.019, color);
+      }
+    }
+    // Both lines start on the useful jump interval and curve over the void.
+    for (let i = 0; i < 26; i++) {
+      const arc = (t) =>
+        at(gap.d - 12 + t * (gap.width + 16), 4.5 - t * 0.55, 0.08 + 2.75 * 4 * t * (1 - t));
+      glow.rod(arc(i / 26), arc((i + 1) / 26), 0.044, 0.044, i % 3 ? 0xffb836 : 0xfff6bc, 5);
+    }
+    for (let i = 0; i < 3; i++) {
+      const d = gap.d - 6 - i * 5;
+      const a = at(d, 0, 0.105),
+        b = at(d - 1.6, 1.7, 0.105);
+      glow.rod(a, b, 0.118, 0.118, 0xff9a0d, 5);
+      glow.rod(at(d - 0.22, 0, 0.13), at(d - 1.82, 1.7, 0.13), 0.055, 0.055, 0xffefaf, 5);
+    }
+    if (air)
+      for (let i = 0; i < 11; i++) {
+        const p = i * 0.51;
+        const d = gap.d + gap.width * 0.54;
+        glow.rod(at(d, p, 0.12), at(d, p + 0.5, 0.12), 0.12, 0.12, 0xff6247, 6);
+        for (let j = 0; j < 4; j++) {
+          const arc = (k) =>
+            at(d + Math.sin(k * 0.83 + p * 0.7), p + Math.cos(p + k * 1.5) * 0.26, 0.14 - 1.4 * k);
+          glow.rod(arc(j), arc(j + 1), 0.046, 0.027, j ? 0xa896e1 : 0xff7554, 4);
+        }
+      }
+  }
+}
+
+export function* ground({ run, group, key, base, mat, stone, glow, paint }) {
+  const gaps = breaksFor(run, base / LENGTH);
+  for (const gap of gaps) rim(run, gap, key, stone, glow);
   if (!effects[key]) return;
   const a = new Ink();
   const half = {
@@ -276,15 +387,36 @@ export function* ground({ run, group, key, base, mat, stone, glow }) {
     frame.n = base / LENGTH;
     frame.s = s;
     frame.key = key;
+    const cut =
+      key !== 'tide' && gaps.some((g) => !g.thermal && base + s > g.d && base + s <= g.d + g.width);
     for (let i = 0; i <= sections; i++) {
       const t = (i / sections) * 2 - 1,
         x = half * (half > 18 ? 0.52 * t + 0.48 * t * t * t : t);
       const j = a.count;
       a.point(...ridge(key, s, x, frame));
-      if (s > start && i) a.quad(j - sections - 2, j - sections - 1, j, j - 1);
+      if (s > start && i && (!cut || Math.abs(x) > 8.5))
+        a.quad(j - sections - 2, j - sections - 1, j, j - 1);
     }
   }
   a.attach(group, mat(key));
+  if (key === 'snow') {
+    for (const side of [-1, 1]) {
+      const crags = new Ink();
+      for (let i = 0; i <= LENGTH; i += 2) {
+        const frame = landscape(run, base + i);
+        frame.n = base / LENGTH;
+        const [x, y, z] = ridge(key, i, side * half, frame);
+        const shake = Math.sin(i * 0.66) * 1.32 + Math.sin(i * 0.165) * 3.35;
+        const k = crags.count;
+        crags.point(x, y, z, 0xffefed);
+        crags.point(x + side * shake, y - 3.6 + shake * 0.62, z, 0x7c95bf);
+        crags.point(x - side * 1.35, y - 15 + shake, z, 0x3b406a);
+        crags.point(x - side * 12, y - 32 + shake * 2, z, 0x342b53);
+        if (i) for (let j = 0; j < 3; j++) crags.quad(k + j - 4, k + j - 3, k + j + 1, k + j);
+      }
+      group.add(crags.mesh(paint.stone, true));
+    }
+  }
   if (key === 'bough') {
     // Rounded underside with fluted edges, growing directly into the flying trunk.
     for (const side of [-1, 1]) {

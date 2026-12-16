@@ -67,7 +67,7 @@ test('malformed routes and out-of-range practice shortcuts cannot start', () => 
   assert.throws(() => validate([{ ...ROUTES[0], scenes: ['x'] }]));
   assert.throws(() => validate([{ ...ROUTES[1], unlock: 'wavecrest' }]));
   assert.throws(() => validate([ROUTES[1], ROUTES[1]]));
-  assert.throws(() => validate([{ ...ROUTES[1], hearts: 8 }]));
+  assert.throws(() => validate([{ ...ROUTES[1], difficulty: 8 }]));
   assert.throws(() => newRun('other', 0));
   for (const options of [
     { scene: 2 },
@@ -121,16 +121,42 @@ test('seeded steering reaches all ten horizons and every challenge without a col
     }
 });
 
-test('continuous tour never loses the ending, but missed stars and edges have a cost', () => {
-  const r = newRun('dream', 1049);
-  travel(r, { steer: 1 });
-  assert.equal(r.status, 'complete');
-  assert.ok(r.stars < 100);
-  assert.equal(r.d, r.length);
-  assert.ok(Math.abs(r.x) <= WIDTH + 0.4);
+test('a rider must act on every route, even if the throttle or steering key is held', () => {
+  for (const { id } of ROUTES)
+    for (let seed = 1; seed <= 50; seed++)
+      for (const input of [{}, { throttle: 1 }, { throttle: -1 }, { steer: 1 }]) {
+        const r = travel(newRun(id, seed), input);
+        assert.equal(r.status, 'failed');
+        assert.ok(r.d < 110 && r.time < 9);
+        assert.match(r.reason, /云隙|逆风|航线/);
+      }
   const t = travel(newRun('dream', 1049, { watch: true }));
-  assert.ok(score(t) > score(r));
-  assert.ok(t.time < r.time);
+  assert.equal(t.status, 'complete');
+  assert.equal(t.clearedGaps, 20);
+  assert.equal(t.jumps, 20);
+  assert.ok(t.practice);
+});
+
+test('lifting a thumb at the lip arrests momentum; holding a turn still sends the rider over', () => {
+  for (const scene of [0, 2, 7]) {
+    for (const sign of [-1, 1]) {
+      const start = () =>
+        Object.assign(newRun('dream', 1049, { scene, practice: true }), {
+          x: sign * (WIDTH - 0.28),
+          vx: sign * 9.5,
+        });
+      const released = start(),
+        held = start();
+      for (let i = 0; i < 13; i++) {
+        advance(released, {}, 0.05);
+        advance(held, { steer: sign }, 0.05);
+      }
+      assert.equal(released.status, 'playing');
+      assert.ok(Math.abs(released.x) < WIDTH && released.edge === 0);
+      assert.equal(held.status, 'failed');
+      assert.match(held.reason, /滑出了航线/);
+    }
+  }
 });
 
 test('manual speed, neutral glide, brake and glider wind are distinct', () => {
@@ -167,7 +193,7 @@ test('on the same challenge gate, late braking, missing, and a clean crossing re
   const { r, events } = cross(1, 22);
   assert.equal(events[0].type, 'ring');
   assert.equal(r.points, 120);
-  assert.equal(r.hearts, 3);
+  assert.equal(r.health, 100);
 });
 
 test('successive stars charge a boost and contact breaks the combo, with a short recovery window', () => {
@@ -186,7 +212,7 @@ test('successive stars charge a boost and contact breaks the combo, with a short
   advance(r, {}, 0.042);
   assert.equal(r.streak, 0);
   assert.equal(r.boost, 0);
-  assert.equal(r.hearts, 2);
+  assert.equal(r.health, 60);
   assert.equal(r.events.filter((e) => e.type === 'hit').length, 1);
   r.items = [{ type: 'shard', x: 2, d: r.d + 0.141, r: 1.2 }];
   advance(r, {}, 0.042);
@@ -284,7 +310,7 @@ test('v1 migration keeps valid records, drops invalid counters and respects unlo
   assert.deepEqual(source.completed, ['snowline']);
   assert.equal(source.records.snowline, 1183);
   assert.equal(source.records.dream, 0);
-  assert.equal(source.version, 2);
+  assert.equal(source.version, 3);
   assert.equal(source.sound, false);
   assert.equal(source.reduced, true);
   assert.equal(source.seen, 0);

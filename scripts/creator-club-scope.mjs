@@ -133,9 +133,51 @@ const projectFiles = new Set(
     'typecheck.mjs',
   ].map((path) => 'platforms/creator-club/' + path),
 );
+// Reviewed additions to the shared test proxy and migrations from dev
+// 333e4288, independent of the historical Creator integration above.
+const skyboundReviews = Object.freeze({
+  'infra/docker/carrom-preview.conf': {
+    before: '6de6eee827836d1db87d48dc2d37bc803080f9b18ae10e84799de14cbd0bfcb2',
+    after: '123d4336fc8d3508af3c1ad54b917653fcbd31bc221e968836c69671e244a531',
+    group: 'skyProxy',
+  },
+  'scripts/club-preview.mjs': {
+    before: '7d5f25842b96a14561cb03dcfbd051f1cb3ebb45658393792256124c6af494f0',
+    after: 'f763b14ae235b709c088428f1d3aef9af9917043b01345400a659e7e213fb4af',
+    group: 'skyProxy',
+  },
+  'scripts/competition-gateway.mjs': {
+    before: '078fb8c87e8a3c1ba39ff2cab0962f2b2b1fadee32ccb0d6333ec3289a760c8c',
+    after: 'f5171cbd792e849ddb490038e2e1e7173e3b9f5c6e78eec7b04986be27939a37',
+    group: 'skyProxy',
+  },
+  'scripts/competition.mjs': {
+    before: '12a3a19219cd6293ad792ba95621462bc29b7777549d8e4df5ca6f32c998e432',
+    after: '1a9c6f30290e14ded2d44ddaa5be2ca827e44805114bbacec25928fdade06ae3',
+    group: 'skyServices',
+  },
+  'scripts/platform.mjs': {
+    before: '0ef7b5774be3b7717ba177058d207ee22913abfa7fa07efd054ec8aeb2a1d39f',
+    after: '068b45a0948dcc3c6c6ef4d0c1eb1819775423c50b16323ab93ce03c86e7843b',
+    group: 'skyServices',
+  },
+  'scripts/deploy-tencent.mjs': {
+    before: 'f214e3c7086165b2bc775464156403c1cee4d7bee00b1f3cbdd9a5ba7ab5f0aa',
+    after: 'c118fa9ece01e92aabeb6357972f87356a75b1de583c89eac76bf444f30f4534',
+    group: 'skyServices',
+  },
+  'infra/migrations/025-skybound-club.sql': {
+    before: null,
+    after: 'f015630025de02598d9023282cb3dc712b30d83cf720a50ca4caa7b34aa89f2d',
+    group: 'skyServices',
+  },
+});
 const pagesEntry = 'scripts/pages-creator-club.mjs';
 export const isClubInput = (file) =>
-  file === pagesEntry || projectFiles.has(file) || Object.hasOwn(reviews, file);
+  file === pagesEntry ||
+  projectFiles.has(file) ||
+  Object.hasOwn(reviews, file) ||
+  Object.hasOwn(skyboundReviews, file);
 const digest = (text) => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
 export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
   if (file === pagesEntry) {
@@ -147,8 +189,10 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
       : null;
   }
   if (projectFiles.has(file)) return readHead(file)?.trim() ? 'creator' : null;
-  if (!Object.hasOwn(reviews, file)) return null;
-  const row = reviews[file];
+  const match =
+    Object.hasOwn(skyboundReviews, file) && digest(readHead(file)) === skyboundReviews[file].after;
+  if (!match && !Object.hasOwn(reviews, file)) return null;
+  const row = match ? skyboundReviews[file] : reviews[file];
   if (digest(readHead(file)) !== row.after) return null;
   if (row.before === null) {
     if (readBaseEntry?.(file) !== '') return null;

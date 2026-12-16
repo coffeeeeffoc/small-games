@@ -3,7 +3,7 @@
 export const LENGTH = 336;
 export const WIDTH = 5.1;
 export const GATE_LIMIT = 25;
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 export const STEP = 1 / 120;
 
 export const VEHICLES = {
@@ -22,7 +22,7 @@ export const SCENES = {
     x: [0, 10, 0, -15, -2, 7, 0],
     y: [0, -8, -13, -19, -11, -10, 0],
     leaps: [
-      [108, 148, 3.4],
+      [110, 148, 3.4],
       [242, 299, 7.8],
       [322, 347, 1.68],
     ],
@@ -154,14 +154,14 @@ export const SCENES = {
 };
 export const JOURNEY = Object.keys(SCENES);
 export const ROUTES = [
-  { id: 'dream', name: '无界之旅', scenes: JOURNEY, cover: 'snow', unlock: null, hearts: 0 },
+  { id: 'dream', name: '无界之旅', scenes: JOURNEY, cover: 'snow', unlock: null, difficulty: 0 },
   {
     id: 'snowline',
     name: '雪岭天路',
     scenes: ['snow', 'bough', 'falls'],
     cover: 'snow',
     unlock: null,
-    hearts: 3,
+    difficulty: 1,
   },
   {
     id: 'cloudpass',
@@ -169,7 +169,7 @@ export const ROUTES = [
     scenes: ['falls', 'cloud', 'meadow', 'rail'],
     cover: 'falls',
     unlock: 'snowline',
-    hearts: 2,
+    difficulty: 2,
   },
   {
     id: 'wavecrest',
@@ -177,10 +177,24 @@ export const ROUTES = [
     scenes: ['rail', 'city', 'tide', 'rift', 'orbit'],
     cover: 'rail',
     unlock: 'cloudpass',
-    hearts: 2,
+    difficulty: 3,
   },
-  { id: 'endless', name: '无尽星海', scenes: JOURNEY, cover: 'orbit', unlock: null, hearts: 3 },
+  { id: 'endless', name: '无尽星海', scenes: JOURNEY, cover: 'orbit', unlock: null, difficulty: 1 },
 ];
+// Distances are on the same 2 m course grid as the terrain strips. A thermal
+// breaks on flying sections, a piece of the trail breaks on the others.
+export const BREAKS = {
+  snow: [92, 198],
+  bough: [66, 152],
+  falls: [94, 194],
+  cloud: [78, 184],
+  meadow: [102, 212],
+  rail: [104, 214],
+  city: [100, 216],
+  tide: [106, 148],
+  rift: [74, 198],
+  orbit: [98, 178],
+};
 export const routeById = (id) => ROUTES.find((r) => r.id === id);
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -200,6 +214,14 @@ export function validate(routes = ROUTES, scenes = SCENES) {
   for (const [key, s] of Object.entries(scenes)) {
     if (!Object.hasOwn(VEHICLES, s.vehicle) || !s.name || !s.leaps)
       throw Error('Invalid landscape: ' + key);
+    const gaps = BREAKS[key];
+    if (
+      !gaps ||
+      gaps.some(
+        (d, i) => !Number.isInteger(d / 2) || d < 54 || d > 245 || (i && d - gaps[i - 1] < 42),
+      )
+    )
+      throw Error('Unsafe gap: ' + key);
     for (const curve of [s.x, s.y]) {
       if (curve.length !== 7 || curve[0] !== 0 || curve[6] !== 0 || !curve.every(Number.isFinite))
         throw Error('Bad spline: ' + key);
@@ -214,7 +236,8 @@ export function validate(routes = ROUTES, scenes = SCENES) {
       throw Error('Bad unlock: ' + r.id);
     if (!r.scenes.length || ![r.cover, ...r.scenes].every((k) => Object.hasOwn(scenes, k)))
       throw Error('Bad route: ' + r.id);
-    if (!Number.isInteger(r.hearts) || r.hearts < 0 || r.hearts > 3) throw Error('Bad chances');
+    if (!Number.isInteger(r.difficulty) || r.difficulty < 0 || r.difficulty > 3)
+      throw Error('Bad difficulty');
     known.add(r.id);
   }
 }

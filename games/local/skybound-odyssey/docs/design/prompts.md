@@ -6,6 +6,45 @@
 
 运行时图片采用 WebP，另有 [192 像素加载图](../../art/icon.png)。宣传画等比放大至覆盖 1920 × 1080，中心裁去极少量边缘，导出 JPG。可打开 [交互总图](atlas.html) 逐页查看参考。图集中可能出现的示例数字、个别错字和模板图标以实际交互为准。
 
+## 2.0 · 云上驿站
+
+使用内置 ImageGen。角色图沿用本游戏既有图标作参考。扩展稿参考首页、雪岭实景和角色图。驿站与透明物品图集以上述扩展稿为参考。运行时使用 FFmpeg 编码 WebP，图集按单元取样，转盘、星路、提示和数值独立绘制。
+
+### [couriers](../../art/couriers.webp)
+
+```text
+Use case: stylized-concept. Original character portrait atlas, for the high-end hand painted fantasy snowboarding game in the attached reference image. Deliver EXACTLY a two-by-two square grid of FOUR SQUARE ILLUSTRATIONS. Each quadrant is a completely separate full bleed square painting, touching edge to edge with straight cuts at exactly x50% y50%. Absolutely no margins, borders, panels, ornaments on the frame, logos, TEXT, numbers or typography. The reference supplies art direction and the hero design in the upper left. All four are adorable, courageous tiny adult dream couriers with stooped athletic poses on flying boards. All viewed closely from slightly behind, head fully visible high in the center, leaping forward, blowing scarves catching a dazzling rim of golden sunlight, backpacks with round gold compasses, detailed silk embroidered clothes. They should look like different heroes of the same game. Top LEFT: exactly the original vermilion fox-eared hood courier with gold scarf from image 1, indigo embroidered trousers and gold-trimmed teal board, sunrise snowy peaks and pink clouds. Top RIGHT: a new ivory white hooded courier with two long white snow rabbit ears blown back, pale cyan silk scarf, cobalt coat and moon-silver board sparkling over ice blue waterfalls and white sakura petals. Bottom LEFT: a forest guardian courier with a dark emerald green hood, a pair of little elegant branched golden deer antlers, mint embroidered coat and orange scarf sailing on a golden leaf board against a sunlit golden autumn treetop valley with scattered red leaves. Bottom RIGHT: a courier with midnight violet cat ears on an indigo hood decorated with a golden crescent moon, violet cloak and long magenta scarf gliding on an amethyst board through an extraordinary tropical starry night, swirling deep blue luminous sky, teal aurora above a violet glowing cloud sea. Very richly textured, exquisite glowing wide rim light and glittering star dust, incredible depth, dynamic dramatic elements in each quadrant, inviting you to enter a dream. No other characters. FOUR EQUAL SQUARES in one SQUARE image.
+```
+
+### [expansion](expansion.webp)
+
+```text
+Use case: ui-mockup. Design an expansion to this original game. Create a SINGLE art direction board with SIX full game screens, each a very wide 2.15:1 landscape mobile screenshot, arranged in 2 equal columns by 3 equal rows with flush, even edges and no devices, no external labels. Image ratio 1.43:1. References: 1 is the established title and art direction. 2 is the real game. 3 is our new painting of all four heroes. Extend this dream world with glossy illustrated depth, summery brushwork, strong backlight, tiny fairy lights, peach sunlight, distant blue-lavender misty valleys and gilded compass needles, poetic thin line icons on translucent ink-blue silk and firefly glints. Real Chinese in soft ivory kai script. Gilded ivory long tapered main button, subtle double stroke gold edges. Elegant, crisp, readable. Immersive, not busy.
+Top left: Full bleed 3D action shot in the snowy mountains. Jumping the edge of a broken ski run over clouds, the little red-hooded fox courier from behind on the teal and gold board, arcing golden 4 point stars, faint light from a huge flying luminous whale in the sky over snow capped mountains, two tiny ruby and turquoise gauges in the upper left, top center thin gold progress, small pause disc top right. Pair of transparent circular brass action buttons at bottom right with wing icon and curved jump arrow. No menu.
+Top right: '云上驿站' travel hub over dreamlike high mountain post house with tiled roofs above sunset clouds, warm hanging lanterns and paper cranes. Small return arrow at left by title. Gold coin indicator. 6 wide elegant illustrated navigation rows (2 columns x3), each with one beautiful detailed illustrated relief emblem at left and a short cream text, e.g. '英雄' '装备' '符文' '天赋' '任务' '商城'. Deep navy gradient, rounded gilded thin contour and tiny diamond sparkles, no modern dashboard.
+Middle left: '英雄' selection. Large square painting of one courier on left, 4 small selectable portraits across lower left, generous skill description on right with prominent '赤狐', tiny stat lines and long cream '出战' button. Backdrop of shining mountain.
+Middle right: '天赋' ornate interactive constellation tree, three rows of connected jewel medallion nodes in red, green and blue with thin luminous golden lines over vast deep blue nebula. A chosen node description in small gilded inset right and '点亮' cream button.
+Bottom left: '幸运转盘' exquisite luminous brass and blue celestial astrolabe wheel of prizes with eight keepsake relics around cut star on the left, muted dream clouds of dusk, short cream text with gold separators and ivory '转动' button on right.
+Bottom right: '对局大厅' illustrated glowing city in the sky. Two tabs. Left aligned three elegant navy and gold nameplate rows with a character portrait at left, cream short player name and '加入' at right; bottom row primary ivory '创建房间' and two secondary gold flat controls. Six gorgeous and meticulous screens for the same game. Do NOT put extra analysis/description text on the board.
+```
+
+### [skyport](../../art/skyport.webp)
+
+```text
+Use case: stylized-concept. Single extremely wide 2.2:1 horizontal illustrated BACKGROUND asset bleeding right to the edges of a landscape screen. Reference image is the visual direction of our original dream flight game. Paint just the luminous cloudscape from the TOP RIGHT screenshot filling one entire landscape painting. No frames, NO icons or UI whatsoever, no writing, absolutely no lettering anywhere. It's a sunset above the clouds. Leftmost third has a very close highly detailed beautifully glowing cozy Chinese mountain courier post station of lacquered wooden beams with gilded tiled roof, red fox-tail pennant with a gilt compass-star, luminous warm orange round paper lanterns dangling, romantic carved balustrades, pink cherry blossom tree above, a tiny rustic mail box holding white letters sealed with wax, one tiny golden paper crane. Warm light spills from windows. All this sits atop a sheer precipice with little waterfalls on the left dropping down to an incredible dreamscape of vivid rolling apricot and periwinkle clouds below and oh so far into the distance. Centre and right are an airy vista in deep blue twilight shadows over luminous cloud mountains, mighty distant small arched aqueducts with golden archways etched in sunlight on the horizon, peach and rose sunset gilding cloud edges low at right. Deep clear midnight teal sky fades to indigo with fine stars at top. A few floating cherry petals and a pair of paper cranes lit by the sun. Exquisite hand-painted fantasy animation, vibrant, delicate textures, cinematic glow, wonder, like you can just step inside the picture, a masterpiece of color and depth. Wide panorama. No people or text, no borders.
+```
+
+### [relics](../../art/relics.webp)
+
+```text
+Use case: stylized-concept. A SQUARE inventory icon SPRITE SHEET for the beautiful storybook game of our reference image, matching the miniature gilt icons of the top right panel. 16 hand painted independent three dimensional floating keepsake objects, evenly spaced on a perfectly regular invisible 4 columns x 4 rows grid. REAL TRANSPARENT BACKGROUND. Each object centered within its own square cell. Each with empty transparent padding all around. Big, bold, unmistakable silhouettes, opulent porcelain and enamel surfaces, rich precious saturated jewel colors, shimmering embossed gold rims and crisp golden rimlight, warm luminous amber, tiny stars. Must read when small. No drop shadows. NO writing, no typography, no frames or boxes. Each icon is a beautiful polished illustration of an OBJECT. Left to right in order:
+ROW 1: a vermilion and ivory fox mask with gold detailing, an elaborate small brown backpack with a gilt compass, a cluster of icy sapphire rune crystals with gold, a grand golden branching tree of life.
+ROW 2: a rolled ivory quest scroll tied with red silk and a red seal, a miniature glowing Chinese merchant pavilion with red and gold canopy and hanging paper lanterns, gilded ivory flying winged helmet with blue jewels, ornate teal leather and golden bracer with ruby stone.
+ROW 3: a pair of luminous white angel wings with golden halo, a pink crystal lotus with gold leaves, a potion bottle with sparkling turquoise liquid, an elegant heap of shiny gold coins with stars.
+ROW 4: folded ivory envelope with red wax seal, a golden compass star with blue center, a glowing golden crescent moon with purple gemstone, a large golden feather with amber rays.
+Absolute priority: clean separation and exact arrangement 4x4 on transparent. NO scenery, no cast shadows, no board, no background.
+```
+
 ## [atlas](atlas.png)
 
 ```text
@@ -171,4 +210,20 @@ Specific setting: Dusk in an epic colossal valley of fire and obsidian. A huge a
 ```text
 Use case: stylized-concept. One SINGLE very wide 2:1 horizontal panorama environment for the distant background of the original mobile game in the attached art direction sheet. Use its luminous cinematic animation painting style ONLY. One uninterrupted matte painting edge to edge. The viewer is in midair, looking horizontally into the far distance. The middle is an open, deep view with vanishing point toward center. The whole image is far distance, natural perspective, nothing close to camera. High definition big shapes and fine delicate gouache brush textures as in a masterfully crafted fantasy feature animation. Warm clear rim lights, vivid harmonious jewel tones, powerful atmospheric lighting, bold shadows. No user interface, no frames, NO lettering or icons. NO board, foreground, road, player character, trails or people, no screen or collage.
 Specific setting: A vista in near-earth orbit. Looking tangentially over the elegant shallow arc of the EARTH's enormous horizon, at about 60% from top, planet fills bottom 45% with intricately detailed wisps of cloud and atmosphere, gold lights of coastal cities and islands, sparkling dark sapphire blue seas. A bright cyan and golden atmospheric rim with peach dawn sunlight rising from behind the earth on the right. Rest is a rich dark navy and lapis night sky, an extraordinary luminous sweeping band of lavender nebulae on the left like a galaxy of glittering dust, few diagonal shooting stars, bright pinprick stars, sense of limitless eternity. Only one earth, no moons, no satellites, no ships or objects in foreground. Like the starry result panel on the reference.
+```
+
+### [poses](../../art/poses.webp)
+
+以本作 couriers 角色稿为参考，透明三行四列。第一排是首页出战角色，第二和第三排是顺利抵达与失足后的表情。
+
+```text
+Use case: stylized-concept. A transparent game atlas of 12 individual isolated painted cutouts of the 4 original fantasy gliding couriers pictured in the reference. Image 4:3 horizontal, exactly FOUR evenly spaced columns and THREE evenly spaced rows, so each sprite fits in its own square cell of a precise grid. No frames, text, shadow on ground, strokes around outline or dividers. Completely transparent background. Clear gaps on ALL sides of each figure, including transparent padding within each cell. Use rich high-end painted detail as in the reference, wonderful silky flowing scarf catching bright golden rim light, jewel colours, magical soft edges. Cute, determined tiny hooded adult animal couriers, festive storybook game art. All are different species, in this exact order left to right, same for all 3 rows:
+COLUMN ONE: red fox with two fox ears, deep vermilion embroidered hood and coat, golden yellow scarf, teal board with gold trim.
+COLUMN TWO: white hare with two long ears, white hood with a blue embroidered robe, pale cyan scarf, silver board.
+COLUMN THREE: green-hooded deer with two golden antlers, golden orange scarf, golden board.
+COLUMN FOUR: violet-hooded black cat with gold crescent on hood, two ears, long magenta scarf, purple board.
+TOP ROW: Four compact, extremely dynamic, FULL BODY separate flying snowboard poses from BEHIND facing LEFT, as in reference, feet strapped to their magical boards, speed in the pose and flowing scarves with golden sunlight on their silhouettes, brown backpacks with brass compass buckle, each character including board entirely inside its square area.
+MIDDLE ROW: Four close-up busts of the same four couriers, front view with their respective cute animal faces visible inside hoods, expressions of pure joy at winning, eyes sparkling, open smiles, one paw raised celebrating.
+BOTTOM ROW: Four close-up busts facing us as above but sad about having fallen in the snow, dejected, downcast eyes and a little bit of white snow on top of each one's hood, a small endearing pout.
+No environment or VFX. Each cutout entirely contained in its own cell with a margin of transparent pixels. The reference image is a character and style reference only. 4 columns 3 rows, transparent.
 ```

@@ -7,6 +7,7 @@ import { assertResourceAuth, playerIdOf, type PlayerAuth } from '../competition/
 import { gamePolicy, assertGameControl, type CompetitionControl } from '../competition/control.js';
 import { publicProfile } from '../competition/profile.js';
 import { CompetitionError } from '../competition/types.js';
+import type { RankedRun, Settlement } from '../competition/ranked-types.js';
 import type { Room, Shot } from './types.js';
 import { creditClubGame } from './wallet.js';
 
@@ -55,6 +56,32 @@ export async function recordDuelRound(tx: Tx, room: Room, previousRound: number)
   }
 }
 
+// Map each verified campaign's result to the shared per-level boards.
+// A glider's best time is the replay clock, which excludes time spent paused.
+export async function recordRankedClear(
+  tx: Tx,
+  run: RankedRun,
+  result: Settlement,
+  now: () => number,
+  match: string,
+) {
+  const { game, board, state, playerId } = run;
+  let score: number;
+  let elapsed: number;
+  if (game === 'skybound-odyssey' && board === 'campaign') {
+    const { run: flight } = state as { run: { points: number; d: number } };
+    score = flight.points + Math.floor(flight.d);
+    elapsed = result.secondary;
+  } else if (game === 'tetracube' && board === 'campaign') {
+    score = (state as { game: { score: number } }).game.score;
+    elapsed = now() - run.createdAt;
+  } else if (game === 'cops-robbers' || game === 'xiangqi-five') {
+    score = Math.max(1, 1000 - 10 * result.secondary);
+    elapsed = now() - run.createdAt;
+  } else return;
+  await recordClubClear(tx, game, playerId, board, result.score, score, elapsed, now(), match);
+}
+
 // Only call inside a verified finish transaction. New attempts may improve either
 // record, but the first-clear reward is unique even across different run IDs.
 export async function recordClubClear(
@@ -72,7 +99,8 @@ export async function recordClubClear(
     values(${game},${owner},${mode},${level},${score},${Math.max(1, elapsed)},${now})
     on conflict(game,player_id,mode,level) do update set score=greatest(best.score,excluded.score),
     elapsed_ms=least(best.elapsed_ms,excluded.elapsed_ms)`);
-  await creditClubGame(tx, owner, `clear:${mode}:${level}`, game, matchId, now);
+  if (game !== 'skybound-odyssey')
+    await creditClubGame(tx, owner, `clear:${mode}:${level}`, game, matchId, now);
 }
 
 const gameBoard = z
@@ -91,13 +119,15 @@ export async function clubBoard(
 ) {
   const { board, mode, level } = gameBoard.parse(raw);
   const sizes: Record<string, number> =
-    game === 'tetracube'
-      ? { campaign: 18 }
-      : game === 'cops-robbers'
-        ? { campaign: 120, relay: 120, quick: 120 }
-        : game === 'xiangqi-five'
-          ? { tactics: 8 }
-          : { challenge: 100, quick: 3 };
+    game === 'skybound-odyssey'
+      ? { campaign: 4 }
+      : game === 'tetracube'
+        ? { campaign: 18 }
+        : game === 'cops-robbers'
+          ? { campaign: 120, relay: 120, quick: 120 }
+          : game === 'xiangqi-five'
+            ? { tactics: 8 }
+            : { challenge: 100, quick: 3 };
   const duel = board === 'points' || board === 'win-rate';
   if (
     duel

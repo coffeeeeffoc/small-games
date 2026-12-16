@@ -17,6 +17,27 @@ pnpm build:games --target wechat-minigame
 
 配置随 Git 管理，保留各 H5 应用的公开广告位与 Tap 服务信息。JavaScript 配置使用 `export default`，支持注释；显式配置也可为 `.js` / `.json`。默认 `.mjs` 缺失时才读取旧 `game-build.local.json`；语法或导入错误直接终止。
 
+## 无界滑行
+
+在根目录执行下列命令。第一条只检查配置，第二条生成同一批次的微信、TapTap、哔哩哔哩小游戏项目目录与 TapTap 横屏 H5 ZIP。等价的根配置为 `SMALL_GAMES_BUILD_PROFILE=skybound-odyssey`。
+
+```powershell
+pnpm --dir games/local/skybound-odyssey build:channels --dry-run
+pnpm --dir games/local/skybound-odyssey build:channels
+pnpm --dir games/local/skybound-odyssey build:channels --target wechat-minigame --build-type development
+```
+
+| 目标                | 应用标识环境变量                   | 激励视频环境变量                        |
+| ------------------- | ---------------------------------- | --------------------------------------- |
+| `wechat-minigame`   | `SKYBOUND_ODYSSEY_WECHAT_APP_ID`   | `SKYBOUND_ODYSSEY_WECHAT_AD_UNIT_ID`    |
+| `taptap-minigame`   | `SKYBOUND_ODYSSEY_TAPTAP_APP_ID`   | `SKYBOUND_ODYSSEY_TAPTAP_AD_UNIT_ID`    |
+| `bilibili-minigame` | `SKYBOUND_ODYSSEY_BILIBILI_APP_ID` | `SKYBOUND_ODYSSEY_BILIBILI_AD_UNIT_ID`  |
+| `taptap-h5`         | 当前使用访客旅历                   | `SKYBOUND_ODYSSEY_TAPTAP_H5_AD_UNIT_ID` |
+
+默认生成联网测试包，测试端点来自 `SKYBOUND_ODYSSEY_API_URL` 或本地开发隧道。`SKYBOUND_ODYSSEY_OFFLINE=1` 输出本机版。`--build-type production` 为正式构建，三个原生目标各自需要游戏的正式应用标识，联网还需 `SKYBOUND_ODYSSEY_PRODUCTION_API_URL`。正式服务须先完成运行库迁移 025 和启用控制面时的管理库迁移 006，由运营人员为本游戏明确启用策略。构建不会部署服务、修改策略或提交平台审核。
+
+小游戏使用与 Web 同源的玩法、Three.js 场景和绘本菜单，宿主提供 WebGL 2、二维画布、触控、存储和生命周期。微信及哔哩哔哩按包体规则拆分资源，TapTap 原生按项目目录检查，H5 按 ZIP 检查。广告位留空即关闭该渠道入口，开发包隔离调试数据。领取补给还需要有效对局、渠道支持及完播确认。各平台的实测范围见[无界滑行复验说明](../../games/local/skybound-odyssey/docs/qa/verification.md)。
+
 ## 围捕小队、街区围捕与象五子棋
 
 三个游戏使用 Creator 3.8.8 和各自的 `creator/project.json`、场景适配器、规则、插画与存档。`game-build.local.mjs` 中的 `clubChannels` 按游戏管理公开标识。可直接填写，也可在构建进程中设置同名环境变量。构建需要工作树中完整的象五子棋子模块。登录密钥留在 Runtime，不放入客户端、仓库或构建清单。

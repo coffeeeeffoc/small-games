@@ -128,4 +128,5 @@ export const gameNames: Record<string, string> = {
   'carding-car': '卡丁车',
   'night-overwatch': '夜航守望',
   tetracube: '空间俄罗斯方块',
+  'skybound-odyssey': '无界滑行',
 };

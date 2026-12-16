@@ -447,21 +447,21 @@ class BackendContracts(unittest.TestCase):
             self.assertEqual(caught.exception.probeProcessId, 1234)
             self.assertEqual(caught.exception.originalCode, 'UNEXPECTED_FAILURE')
 
-    def test_control_schema_distinguishes_four_and_five_with_read_only_query(self):
-        for output in [b'[]', b'[1]', b'[2]', b'[3]', b'[6]', b'[4,4]', b'[4.0]', b'[true]', b'null', b'PRIVATE_CANARY']:
+    def test_control_schema_distinguishes_four_five_and_six_with_read_only_query(self):
+        for output in [b'[]', b'[1]', b'[2]', b'[3]', b'[7]', b'[4,4]', b'[4.0]', b'[true]', b'null', b'PRIVATE_CANARY']:
             with patch.object(backend, 'inventory', return_value={'id': 'pg'}), patch.object(backend, 'command', return_value=output) as command:
                 with self.assertRaisesRegex(backend.Stopped, '^AUTHORITY_FALLBACK_REQUIRED$'):
                     backend.guard_control_schema()
                 sql = command.call_args.args[-1]
                 self.assertIn('BEGIN TRANSACTION READ ONLY', sql)
                 self.assertNotIn('CREATE', sql)
-        for version in (4, 5):
+        for version in (4, 5, 6):
             with patch.object(backend, 'inventory', return_value={'id': 'pg'}), patch.object(backend, 'command', return_value=json.dumps([version]).encode()):
                 self.assertEqual(backend.guard_control_schema(), version)
             authority = backend.authority_module()
             with patch.object(backend, 'guard_control_schema', return_value=version), patch.object(authority, 'require_images', return_value={}) as probe:
                 backend.require_authority({'runtime': 'image'})
-                probe.assert_called_once_with({'runtime': 'image'}, 'AUTHORITY_IMAGE_REQUIRED', night_operations=version == 5)
+                probe.assert_called_once_with({'runtime': 'image'}, 'AUTHORITY_IMAGE_REQUIRED', control_catalog=5 if version == 6 else 4, night_operations=version >= 5)
 
     def test_existing_public_environment_must_already_match_before_mutation(self):
         selected = {'runtime': item('runtime')}

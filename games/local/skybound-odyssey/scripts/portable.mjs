@@ -56,6 +56,10 @@ const preload =
   ')document.documentElement.style.setProperty(name,"url("+window.skyboundImages[key]+")");</script>';
 const dev = await read('dev-mode.js');
 const doc = (await read('index.html'))
+  .replace(
+    /<script[^>]+src="\.\/(?:game-service-config|game-rewards|platform-config)\.js"><\/script>/g,
+    '',
+  )
   .replace(/<link rel="preload".*?\/>/g, '')
   .replace(
     '<link rel="stylesheet" href="./style.css" />',

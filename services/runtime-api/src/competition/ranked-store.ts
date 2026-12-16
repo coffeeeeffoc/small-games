@@ -1,4 +1,5 @@
-import { recordClubClear } from '../carrom/rankings.js';
+import { configureSkybound, creditSkybound } from '../carrom/wallet.js';
+import { recordRankedClear } from '../carrom/rankings.js';
 import { publishedNightRelease, retainedRule, type NightRelease } from './night-release.js';
 import {
   backfillNightClears,
@@ -58,6 +59,7 @@ export function createRankedStore(
         );
         run.killEpoch = policy?.killEpoch ?? 0;
         const rule = retainedRule(rules, run.game, run.version, release?.ranked)!;
+        if (run.game === 'skybound-odyssey') await configureSkybound(tx, run.playerId, run.state);
         if (run.game === 'night-overwatch' && rule.progression && rule.configure) {
           run.loadout = run.offline
             ? await verifyNightOfflineLoadout(
@@ -150,6 +152,10 @@ export function createRankedStore(
                 );
             },
             async reward(settlement) {
+              if (run.game === 'skybound-odyssey' && settlement.complete && settlement.participated)
+                Object.assign(settlement, {
+                  gain: await creditSkybound(tx, run.playerId, run.id, run.state, now()),
+                });
               const progression = current?.progression;
               if (run.game === 'night-overwatch' && progression)
                 Object.assign(
@@ -214,32 +220,7 @@ export function createRankedStore(
                 await tx.execute(sql`insert into runtime.competition_results(match_id,board,player_id,score,secondary,created_at)
               values(${matchId},${eventBoard},${run.playerId},${settlement.score},${settlement.secondary},${now()}) on conflict do nothing returning player_id`);
               if (!inserted.length) return;
-              if (run.game === 'tetracube' && run.board === 'campaign') {
-                const { game } = run.state as { game: { score: number } };
-                await recordClubClear(
-                  tx,
-                  run.game,
-                  run.playerId,
-                  run.board,
-                  settlement.score,
-                  game.score,
-                  now() - run.createdAt,
-                  now(),
-                  matchId,
-                );
-              } else if (run.game === 'cops-robbers' || run.game === 'xiangqi-five') {
-                await recordClubClear(
-                  tx,
-                  run.game,
-                  run.playerId,
-                  run.board,
-                  settlement.score,
-                  Math.max(1, 1000 - 10 * settlement.secondary),
-                  now() - run.createdAt,
-                  now(),
-                  matchId,
-                );
-              }
+              await recordRankedClear(tx, run, settlement, now, matchId);
               if (settlement.fastestEligible !== false)
                 await tx.execute(sql`insert into runtime.competition_best(board,player_id,score,secondary,match_id,updated_at)
               values(${run.boardKey},${run.playerId},${settlement.score},${settlement.secondary},${matchId},${now()})

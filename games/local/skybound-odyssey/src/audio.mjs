@@ -133,17 +133,47 @@ export function scoreGraph(ctx) {
   }
   function cue(event, t) {
     switch (event.type) {
+      case 'count': {
+        const note = [81, 76, 73, 69][event.value] ?? 69;
+        tone(fx, t, note, 0.066, 0.49);
+        tone(fx, t + 0.033, note + 12, 0.024, 0.32);
+        if (!event.value) tone(fx, t + 0.096, 88, 0.04, 0.78);
+        break;
+      }
       case 'tap':
         tone(fx, t, 78, 0.047, 0.156);
         tone(fx, t + 0.035, 85, 0.039, 0.221);
         break;
       case 'star': {
-        const n = 66 + steps[(event.value - 1) % steps.length];
+        const n = (event.chime ? 78 : 66) + steps[(event.value - 1) % steps.length];
         const ear = shimmer[event.x < 0 ? 0 : 1];
         tone(ear, t, n, 0.041, 0.43);
         tone(ear, t, n + 12, 0.011, 0.218);
         break;
       }
+      case 'jump':
+        whoosh(t, 0.24, 0.59, 1820);
+        tone(fx, t, 67, 0.081, 0.41, 'sine', 0.012, 9);
+        break;
+      case 'cross':
+        tone(fx, t, 81, 0.048, 0.65, 'sine', 0.012);
+        tone(fx, t + 0.089, 88, 0.027, 0.52);
+        break;
+      case 'tired':
+        tone(fx, t, 62, 0.04, 0.25, 'triangle', 0.017, -5);
+        break;
+      case 'lift':
+        tone(fx, t, 79, 0.08, 0.28);
+        tone(fx, t + 0.069, 86, 0.065, 0.32);
+        break;
+      case 'revive':
+      case 'skill':
+        [69, 76, 81, 85, 88].forEach((n, i) => tone(fx, t + i * 0.06, n, 0.055, 0.58));
+        break;
+      case 'fail':
+        whoosh(t, 0.4, 0.73, 740);
+        [69, 65, 57].forEach((n, i) => tone(fx, t + i * 0.115, n, 0.074, 0.9));
+        break;
       case 'land':
         whoosh(t, 0.38, 0.427, 680);
         tone(fx, t, 45, 0.129, 0.226, 'sine', 0.011, -12);
@@ -215,7 +245,7 @@ export function scoreGraph(ctx) {
   };
 }
 
-export function orchestra(preferences) {
+export function orchestra(preferences, createAudio = () => new AudioContext()) {
   let ctx,
     graph,
     beat = 0,
@@ -225,7 +255,7 @@ export function orchestra(preferences) {
     if (!preferences.sound && !preferences.music && !ctx) return;
     try {
       if (!ctx) {
-        ctx = new AudioContext();
+        ctx = createAudio();
         graph = scoreGraph(ctx);
         graph.set(preferences);
       }
@@ -250,6 +280,10 @@ export function orchestra(preferences) {
       awake();
       graph?.set(preferences);
     },
+    sample(type) {
+      awake();
+      graph?.cue({ type, value: 1, x: 1, chime: true }, ctx.currentTime);
+    },
     step(run, wing) {
       if (!graph) return;
       const now = ctx.currentTime;
@@ -262,7 +296,8 @@ export function orchestra(preferences) {
         graph.travel(now, run.speed, wing);
         lastWind = now;
       }
-      for (const e of run.events) graph.cue(e, now);
+      for (const e of run.events)
+        graph.cue(e.type === 'star' && run.style?.音效 ? { ...e, chime: true } : e, now);
     },
     finish() {
       if (graph) graph.travel(ctx.currentTime, 0, 0);

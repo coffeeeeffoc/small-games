@@ -10,7 +10,12 @@ function flags({ stone, glow, run }, d, side, span = 16) {
     q = location(run, d + span, side * 8.5, 0.05);
   for (const pos of [p, q]) {
     const [x, y, z] = pos;
-    stone.rod(pos, [x, y + 4.3, z], 0.116, 0.082, 0x8d512c);
+    stone.rod([x, y - 0.37, z], [x, y + 4.3, z], 0.116, 0.082, 0x8d512c);
+    for (const height of [0.49, 0.59, 3.39, 3.55]) {
+      stone.rod([x, y + height, z], [x, y + height + 0.056, z], 0.128, 0.128, 0xeead51);
+    }
+    stone.ball([x, y, z], [0.36, 0.226, 0.33], 0xfff5e6);
+    stone.box([x, y + 4.08, z], [0.244, 0.244, 0.244], 0xb15824, [0, 0, 0.785]);
     stone.rod([x, y + 3.9, z], [x, y + 4.09, z], 0.119, 0.13, 0xf9c354);
     glow.rod([x, y + 4.3, z], [x, y + 4.62, z], 0.126, 0.012, 0xffcf76);
   }
@@ -34,19 +39,67 @@ function flags({ stone, glow, run }, d, side, span = 16) {
       c = a.clone().lerp(b, 0.6);
     c.y -= 0.89;
     c.x += Math.sin(j * 4) * 0.27;
-    const col = [0xf04827, 0xedaf32, 0x2c7994, 0xffead5][j % 4];
-    stone.face([a.toArray(), b.toArray(), c.toArray()], [col, col, shade(col, 0.61)]);
+    const col = [0xdd241d, 0xa82724, 0xe2a030, 0x185576][j % 4];
+    const vertex = (u, t) => {
+      const v = a.clone().lerp(b, u).lerp(c, t);
+      v.x += 0.167 * Math.sin((t + 0.3 * u) * 5 + j) * t * (1 - t) * 3;
+      v.z -= 0.18 * Math.sin(t * 2.8) * u;
+      return v.toArray();
+    };
+    for (let k = 0; k < 4; k++) {
+      const t = k * 0.25,
+        next = t + 0.25;
+      stone.face(
+        [vertex(0, t), vertex(1, t), vertex(1, next), vertex(0, next)],
+        [shade(col, 0.87), shade(col, 1.04), shade(col, 1.09), shade(col, 0.91)],
+      );
+      for (const u of [0.03, 0.97])
+        stone.rod(vertex(u, t), vertex(u, next), 0.014, 0.014, 0xffd578, 4);
+    }
+    stone.rod(vertex(0.5, 0.09), vertex(0.5, 0.61), 0.025, 0.014, 0xffd490, 5);
+    stone.rod(vertex(0.31, 0.29), vertex(0.69, 0.29), 0.019, 0.022, 0xffd490, 5);
   }
+}
+// Snow collects on the eaves. Keep lamps outside the playable corridor.
+function lantern(stone, glow, x, y, z, drop) {
+  const h = y - drop;
+  stone.rod([x, y, z], [x, h, z], 0.039, 0.034, 0x5a2333, 5);
+  glow.ball([x, h, z], [0.364, 0.54, 0.352], 0xff8f27);
+  for (const s of sides) {
+    stone.rod([x, h + s * 0.426, z], [x, h + s * 0.56, z], 0.314, 0.243, 0xa75518, 8);
+    glow.ring([x, h + s * 0.21, z], 0.35, 0.024, 0xffed95, [1.57, 0, 0], 12);
+  }
+  stone.rod([x, h - 0.52, z], [x, h - 1.14, z], 0.042, 0.08, 0x962028, 6);
+  glow.rod([x, h - 0.671, z], [x, h - 0.758, z], 0.08, 0.073, 0xffca5e, 6);
+  for (const side of sides)
+    glow.rod(
+      [x, h, z + 0.364],
+      [x + side * 0.175, h + 0.174, z + 0.315],
+      0.035,
+      0.018,
+      0xffffb9,
+      4,
+    );
 }
 function stoneBridge({ run, stone, glow }, d, height, span, green = false) {
   const { x, y } = landscape(run, d),
     z = -d;
   const base = y + height;
-  const tint = green ? 0x6b8471 : 0x8f806f;
-  const trim = green ? 0xc6d798 : 0xffebc9;
+  const tint = green ? 0x6b8471 : 0x707193;
+  const trim = green ? 0xc6d798 : 0xfcdbac;
   const r = span / 2;
   for (const row of [-1, 0, 1]) {
     let prev;
+    const center = x + row * (span + 3);
+    const curve = Array.from({ length: 33 }, (_, j) => {
+      const angle = (j * Math.PI) / 32;
+      return [center + (r + 0.71) * Math.cos(angle), base + (r + 0.71) * Math.sin(angle), z + 1.77];
+    });
+    stone.tube(curve, 0.083, 0x96533a, 32, 6);
+    for (let j = 1; j < 32; j += 2) {
+      const [px, py, pz] = curve[j];
+      glow.ball([px, py, pz], [0.097, 0.097, 0.097], 0xffcd5e);
+    }
     for (let j = 0; j <= 22; j++) {
       const f = j / 22,
         angle = f * Math.PI,
@@ -85,7 +138,55 @@ function stoneBridge({ run, stone, glow }, d, height, span, green = false) {
       stone.box([a, base + r * 0.5 + 0.72, z], [3.1, r + 1.71, 3.16], tint);
       for (let j = 0; j < 5; j++)
         stone.box([a, base - j * 2.62, z + 1.57], [3.04, 0.098, 0.16], shade(trim, 0.78));
-      stone.box([a, base - 0.38, z], [3.82, 0.94, 3.76], trim);
+      stone.box([a, base - 0.38, z], [3.82, 0.76, 3.76], shade(trim, 0.76));
+      if (!green) {
+        const high = base + r + 1.52;
+        const gold = 0xffd270;
+        for (const dx of [-1.29, 1.29]) {
+          stone.box([a + dx, base - 8, z + 1.654], [0.162, 14.71, 0.177], 0x3e3c62);
+          stone.box([a + dx, base + 3.75, z + 1.689], [0.231, 7.037, 0.257], 0x936448);
+        }
+        for (const y of [base - 0.83, base - 0.67, base + 0.052, base + 0.25, base + 7.23])
+          stone.box([a, y, z], [3.97, 0.119, 3.92], y === base + 0.25 ? 0xfffafa : gold);
+        for (const y of [base + 1.74, base + 4.45, base + 7.16]) {
+          stone.box([a, y, z + 1.73], [1.82, 1.82, 0.157], 0x3b3e63, [0, 0, 0.785]);
+          stone.box([a, y, z + 1.83], [1.52, 1.52, 0.116], 0xa04431, [0, 0, 0.785]);
+          glow.box([a, y, z + 1.941], [0.693, 0.693, 0.104], gold, [0, 0, 0.785]);
+          for (const dir of sides)
+            glow.rod([a, y, z + 2], [a, y + dir * 0.91, z + 2], 0.19, 0.015, 0xffefab, 5);
+        }
+        stone.box([a, high - 1.11, z], [3.64, 1.91, 3.6], 0x782e2c);
+        stone.box([a, high + 0.68, z], [3.75, 2.79, 3.74], 0x973b24);
+        glow.box([a, high + 0.68, z + 1.92], [2.84, 1.72, 0.082], 0xffb441);
+        for (let i = -2; i <= 2; i++)
+          stone.box([a + i * 0.534, high + 0.68, z + 1.97], [0.12, 1.75, 0.13], 0x742735);
+        for (const level of [high - 1.1, high + 2.05]) {
+          const eave = Array.from({ length: 13 }, (_, j) => [
+            a + (j - 6) * 0.56,
+            level + 0.88 * ((j - 6) / 6) ** 4,
+            z + 2.44,
+          ]);
+          stone.tube(eave, 0.43, 0x243459, 17, 8);
+          stone.tube(
+            eave.map(([x, y, z]) => [x, y + 0.25, z]),
+            0.31,
+            0xe2eaff,
+            17,
+            7,
+          );
+          glow.tube(
+            eave.map(([x, y, z]) => [x, y - 0.29, z + 0.29]),
+            0.068,
+            gold,
+            17,
+            5,
+          );
+        }
+        for (const dx of [-2.21, 2.21]) {
+          lantern(stone, glow, a + dx, high - 1.14, z + 2.33, 1.36);
+          lantern(stone, glow, a + dx * 0.84, base - 1.02, z + 1.94, 1.54);
+        }
+      }
       stone.box([a, base + r + 2.19, z], [0.79, 1.34, 0.79], 0xa35730);
       glow.ball([a, base + r + 3, z], [0.48, 0.62, 0.48], 0xffbd4d);
     }
@@ -106,6 +207,13 @@ function stoneBridge({ run, stone, glow }, d, height, span, green = false) {
   }
   stone.box([x, base + r + 3.07, z], [span * 3 + 12, 0.173, 0.45], 0xa96134);
   stone.box([x, base + r + 1.6, z], [span * 3 + 12, 0.5, 3.7], trim);
+  if (!green) {
+    stone.box([x, base + r + 1.42, z], [span * 3 + 12, 0.46, 4.02], 0x914129);
+    glow.box([x, base + r + 1.53, z + 2.07], [span * 3 + 12, 0.106, 0.11], 0xffcf7c);
+    stone.box([x, base + r + 1.86, z], [span * 3 + 12, 0.37, 4.07], 0xfaf8ff);
+    for (const dx of [-(r * 0.73), r * 0.73])
+      lantern(stone, glow, x + dx, base + r * 0.81, z + 1.87, 2.7);
+  }
   stone.box([x, base + r + 2, z], [span * 3 + 12, 0.38, 3.45], green ? 0x7e9d35 : tint);
 }
 
@@ -474,14 +582,18 @@ function meadow({ run, base, rng, art, stone, group, paint, mat }) {
   for (let i = 0; i < 2400; i++) {
     const d = base + rng() * LENGTH,
       dx = (5.53 + rng() * 10) * (i % 2 ? 1 : -1);
-    const [x, y, z] = location(run, d, dx, -0.033);
-    const h = 0.19 + rng() * 0.68;
+    // Follow the bank of the same stream painted by terrain.mjs. Allow
+    // for the two metres of texture-driven variation at the water's edge.
+    const river = 6 * Math.sin((d - base) * 0.032) - 1;
+    if (Math.abs(dx - river) < 4.35 || d - base > LENGTH - 25) continue;
+    const [x, y, z] = location(run, d, dx, -0.088);
+    const h = 0.21 + rng() * 0.47;
     const col = blend(0x276033, 0xffe957, rng());
     stone.face(
       [
         [x - 0.18, y, z],
         [x + 0.092, y, z - 0.22],
-        [x - 0.32, y + h, z - 0.15],
+        [x - 0.15, y + h, z - 0.08],
       ],
       [0x306938, 0x6f9926, col],
     );

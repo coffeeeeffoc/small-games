@@ -67,7 +67,8 @@ def require_authority(images, failure='AUTHORITY_IMAGE_REQUIRED'):
         targets['runtime'] = inventory('small-games', 'runtime')['image']
     authority = authority_module()
     try:
-        proof = authority.require_images(targets, failure, night_operations=guard_control_schema() == 5)
+        schema = guard_control_schema()
+        proof = authority.require_images(targets, failure, control_catalog=5 if schema == 6 else 4, night_operations=schema >= 5)
     except authority.AuthorityError as error:
         stopped = Stopped(error.code)
         for key in ('ownedContainerId', 'probeUUID', 'probeName'):
@@ -274,7 +275,7 @@ def guard_control_schema():
         require(len(output) <= 64, 'AUTHORITY_FALLBACK_REQUIRED')
         versions = json.loads(output)
         require(isinstance(versions, list) and len(versions) == 1
-                and type(versions[0]) is int and versions[0] in (4, 5), 'AUTHORITY_FALLBACK_REQUIRED')
+                and type(versions[0]) is int and versions[0] in (4, 5, 6), 'AUTHORITY_FALLBACK_REQUIRED')
         return versions[0]
     except Stopped as error:
         if str(error) == 'SIGNAL_INTERRUPTED':

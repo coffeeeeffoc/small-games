@@ -11,6 +11,7 @@ import {
   h5BasicServiceGames,
   stampNightBuild,
 } from './h5-game-services.mjs';
+import { prepareH5Ads } from './h5-ad-config.mjs';
 import preset from '../infra/builds/five-taptap-h5.mjs';
 import { parseGameBuildConfig, gameBuildPlan } from './build-games.mjs';
 
@@ -34,7 +35,7 @@ test('Night build identity covers final files, API and channel and survives dete
     });
     assert.notEqual(await config(), before);
     assert.match(await config(), /"channel":"taptap-h5"/);
-    assert.match(await config(), /"ranked":"night-input-replay-v17"/);
+    assert.match(await config(), /"ranked":"night-input-replay-v18"/);
     await assert.rejects(stampNightBuild(directory, 'native'), /channel/);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -84,6 +85,19 @@ test('five-game delivery enables verified slots and a separate no-UI service boo
       const html = await readFile(path.join(dir, 'index.html'), 'utf8');
       assert(html.indexOf('game-service-config') < html.indexOf('entry.js'));
       assert(!html.includes('competition-renderer'));
+      if (game === 'skybound-odyssey') {
+        assert.equal(html.split('game-service-config').length, 2);
+        assert(!html.includes('game-bootstrap.js'));
+        for (const online of [true, false]) {
+          await prepareH5Ads(game, dir, {
+            env: { COMPETITION_SERVICE_ENABLED: online ? '1' : '0' },
+          });
+          const context = {};
+          vm.runInNewContext(await readFile(path.join(dir, 'platform-config.js'), 'utf8'), context);
+          assert.equal(context.SmallGamesH5Package.offline, !online);
+          assert.equal(context.SmallGamesPublishingConfig.adsEnabled, false);
+        }
+      }
       assert.equal(html.includes('night-storage.js'), game === 'night-overwatch');
       await prepareGameServices(game, dir, { env: {} });
       assert.match(await readFile(path.join(dir, 'game-service-config.js'), 'utf8'), /"apiUrl":""/);

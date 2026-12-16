@@ -1,5 +1,9 @@
-import { GATE_LIMIT, LENGTH, ROUTES, SCENES, VEHICLES } from './content.mjs';
-import { upcomingGate, score } from './flight.mjs';
+import { bonusInfo } from './supplies.mjs';
+import { lesson, raceOptions, optionTitle } from './tutorial.mjs';
+import { LENGTH, ROUTES, SCENES, VEHICLES } from './content.mjs';
+import { HEROES, levelOf } from './progression.mjs';
+import { raceReport } from './race.mjs';
+import { cue, score } from './flight.mjs';
 import { nextFlight, unlocked } from './archive.mjs';
 
 export const $ = (id) => document.getElementById(id);
@@ -27,22 +31,22 @@ const lessons = [
   [
     ['tilt', '倾斜转向', '点体感图标，自然横握手机。左右倾斜转向，前压加速，后仰减速。'],
     ['drag', '滑动控速', '拖动或按住画面两侧转向。上滑加速，下滑减速。松开恢复巡航。'],
-    ['compass', '追着星光走', '靠近星光自动收集。键盘用方向键或 WASD，空格减速，Esc 暂停。'],
+    ['compass', '跨过云隙', '崖前双铃响，点起跳。键盘用方向键，空格跳，K 施技能，Esc 暂停。'],
   ],
   [
     ['compass', '连星追风', '每连收 6 颗星就会提速。擦过赤晶能加分，撞上会减速并中断连击。'],
-    ['wind', '顺风展翼', '出崖时滑板自动展翼。空中有横风，落上浪尖后要提早回正。'],
-    ['calm', '控制边界', '画面边缘变红时往回转。无界之旅失误会自动回稳，可以一路滑到终点。'],
+    ['wind', '借风展翼', '跳跃和加速消耗能量，松手恢复。小圆印施放英雄技能。'],
+    ['calm', '看清落点', '越界或掉入云隙会坠落，空中逆风也需起跳。红圈和晶壁要绕开。'],
   ],
   [
     ['map', '航线挑战', '依次完成三条挑战。避开赤晶，金门前收速至 90 km/h 以内再穿过。'],
-    ['retry', '再试一次', '菱形是剩余机会。撞击、越界、错过金门或超速会扣除一次。重试沿用原路线。'],
+    ['retry', '再试一次', '受伤后四秒自动回血。护臂、头盔减伤，守护天使每程能救你一次。'],
     ['film', '观赏与接管', '观赏会自动飞行。触摸或按方向键即可接管，这一程不记成绩。'],
   ],
 ];
 
-export function interfaceFor(prefs, signal) {
-  let timer, popTimer;
+export function interfaceFor(prefs, signal, trip, supplies) {
+  let timer, popTimer, bonusEnd;
   const reduced = () => prefs.reduced;
   for (const el of $$('[data-icon]')) el.prepend(icon(el.dataset.icon));
   for (const el of $$('.specks')) {
@@ -68,7 +72,28 @@ export function interfaceFor(prefs, signal) {
         $('notice').hidden = true;
       }, seconds * 1000);
   }
+  function profile(wallet = prefs.wallet) {
+    $('game').dataset.theme = wallet.equipped.主题 || '';
+    $('game').dataset.tint = prefs.tint;
+    $('game').dataset.transition = prefs.transitions ? wallet.equipped.转场 || 'default' : 'none';
+    label($('rank'), 'Lv.' + levelOf(wallet));
+    const hero = HEROES.find((h) => h.id === wallet.equipped.英雄) ?? HEROES[0],
+      index = HEROES.indexOf(hero);
+    $('game').dataset.hero = hero.id;
+    $('arrival').style.backgroundPosition = (index * 100) / 3 + '% 0%';
+    const face = $('profile').firstElementChild;
+    face.style.backgroundPosition = (index % 2 ? 92 : 7) + '% ' + (index > 1 ? 92 : 6) + '%';
+    face.classList.toggle('face', !wallet.equipped.头像);
+    if (wallet.equipped.头像) face.style.backgroundPosition = '0 0';
+    $('profile').classList.toggle('laurel', !!wallet.equipped.装饰);
+  }
+  for (const [key] of raceOptions) {
+    const control = document.createElement('button');
+    control.dataset.livePref = key;
+    $('live-tools').insertBefore(control, $('return-live'));
+  }
   function settings() {
+    for (const el of $$('[data-live-pref]')) label(el, optionTitle(prefs, el.dataset.livePref));
     for (const el of $$('[data-choice]')) {
       el.setAttribute('role', 'switch');
       el.setAttribute('aria-checked', String(prefs[el.dataset.choice]));
@@ -81,13 +106,13 @@ export function interfaceFor(prefs, signal) {
     $('calibrate').disabled = !prefs.tilt;
     $('game').dataset.reduced = String(reduced());
   }
-  function routes(select) {
+  function routes(select, wallet) {
     const tickets = $('tickets');
     tickets.replaceChildren();
     for (const route of ROUTES.slice(1)) {
       const ticket = document.createElement('button');
-      const free = unlocked(prefs, route),
-        record = prefs.records[route.id];
+      const free = unlocked(wallet ? { completed: wallet.clears } : prefs, route),
+        record = (wallet?.best ?? prefs.records)[route.id];
       const prereq = ROUTES.find((r) => r.id === route.unlock);
       const title = document.createElement('strong'),
         detail = document.createElement('small');
@@ -105,7 +130,7 @@ export function interfaceFor(prefs, signal) {
           ? '最佳 ' + record
           : route.id === 'endless'
             ? '无限航程'
-            : route.scenes.length + ' 境 · ' + route.hearts + ' 次机会'
+            : route.scenes.length + ' 境 · ' + route.scenes.length * LENGTH + ' m'
         : '先过' + prereq.name;
       if (!free) detail.prepend(icon('lock'));
       ticket.append(title, detail);
@@ -139,9 +164,8 @@ export function interfaceFor(prefs, signal) {
   for (const button of $$('[data-page]'))
     button.addEventListener('click', () => guide(Number(button.dataset.page)), { signal });
   let stage = -1,
-    hearts = -1,
-    noticeTime = 0,
-    lastInput = 0;
+    skill,
+    noticeTime = 0;
   function pop(message) {
     if (!message) return;
     clearTimeout(popTimer);
@@ -152,8 +176,25 @@ export function interfaceFor(prefs, signal) {
     popTimer = setTimeout(() => $('effect').classList.remove('show'), 990);
   }
   function begin(run) {
-    stage = hearts = -1;
-    lastInput = noticeTime = 0;
+    stage = -1;
+    noticeTime = 0;
+    $('game').dataset.live = String(!!run.live);
+    $('live-tools').hidden = true;
+    $('pause-button').setAttribute('aria-label', run.live ? '竞逐设置' : '暂停');
+    for (const el of $$('[data-go="home"]')) {
+      if (el.classList.contains('circle'))
+        el.setAttribute('aria-label', run.trial ? '返回英雄' : '返回主页');
+      else label(el.lastChild, run.trial ? '返回英雄' : '返回主页');
+    }
+    $('game').dataset.fall = 'false';
+    skill = HEROES.find((h) => h.id === run.stats.hero);
+    label($('skill').querySelector('small'), skill.skill);
+    $('skill').setAttribute('aria-label', '英雄技能 · ' + skill.skill);
+    $('skill').title = skill.detail + ' 消耗 ' + skill.cost + ' 能量';
+    $('jump').title = '起跳消耗 ' + run.stats.jumpCost + ' 能量';
+    const icon = { fox: 15, hare: 8, deer: 9, cat: 14 }[skill.id];
+    $('skill').firstElementChild.style.backgroundPosition =
+      ((icon % 4) * 100) / 3 + '% ' + (Math.floor(icon / 4) * 100) / 3 + '%';
     delete $('tutorial').dataset.step;
     $('effect').classList.remove('show');
     $('stops').replaceChildren();
@@ -164,59 +205,98 @@ export function interfaceFor(prefs, signal) {
     }
     $('tutorial').hidden = true;
     label($('alert'), '');
-    label($('mode'), run.watch ? '观赏 · 轻触接管' : run.practice ? '试玩 · 不记成绩' : '');
+    label(
+      $('mode'),
+      run.race
+        ? run.race.mode === 'relay'
+          ? run.race.first
+            ? '二号旅人'
+            : '一号旅人'
+          : '竞逐'
+        : run.watch
+          ? '观赏 · 轻触接管'
+          : run.offline
+            ? '断线试滑 · 不记成绩'
+            : run.practice
+              ? '试玩 · 不记成绩'
+              : run.attempt?.fair
+                ? '公平挑战'
+                : '',
+    );
   }
 
   function hint(run, input) {
-    let mask = 0,
-      tip = '';
-    if (!run.practice) {
-      if (!(prefs.seen & 1) && run.time < 5) {
-        mask = 1;
-        tip = prefs.tilt ? '左右倾斜，跟随星光' : '左右拖动，跟随星光';
-        if (Math.abs(input.steer) > 0.13) lastInput++;
-      } else if (!(prefs.seen & 2) && run.time >= 5 && run.time < 10) {
-        mask = 2;
-        tip = prefs.tilt && prefs.throttleTilt ? '前压加速，后仰减速' : '上滑加速，下滑减速';
-        if (Math.abs(input.throttle) > 0.16) lastInput++;
-      } else if (!(prefs.seen & 4) && run.time >= 10 && run.time < 15) {
-        mask = 4;
-        tip = '连收 6 星追风，避开赤晶';
-      } else if (!(prefs.seen & 8) && run.route.hearts && run.time < 6) {
-        mask = 8;
-        tip = '金门前减速至 90 km/h 以内';
-      }
+    if (run.practice) {
+      $('tutorial').hidden = true;
+      return 0;
     }
-    const tutorial = $('tutorial');
-    tutorial.hidden = !tip;
-    if (tip) {
-      label(tutorial.firstElementChild, tip);
-      if (tutorial.dataset.step !== String(mask)) {
-        tutorial.dataset.step = String(mask);
-        lastInput = 0;
-        noticeTime = run.time;
-      }
-      if ((lastInput > 6 && run.time - noticeTime > 0.95) || run.time - noticeTime > 3.75) {
-        lastInput = 0;
-        return mask;
-      }
+    const tip = $('tutorial');
+    const [mask, copy, done] = lesson(run, input, trip.seen, prefs.tilt) || [];
+    tip.hidden = !copy;
+    if (!copy) return 0;
+    label(tip.firstElementChild, copy);
+    if (tip.dataset.step !== String(mask)) {
+      tip.dataset.step = String(mask);
+      noticeTime = run.time;
     }
-    return 0;
+    return done || run.time - noticeTime > 3.75 ? mask : 0;
   }
   const velocity = $('speed').querySelector('b');
   function hud(run, input) {
     const game = $('game');
-    if (hearts !== run.hearts) {
-      hearts = run.hearts;
-      const lives = $('hearts');
-      lives.replaceChildren();
-      for (let i = 0; i < run.route.hearts; i++) {
-        const s = document.createElement('i');
-        if (i >= hearts) s.className = 'lost';
-        lives.append(s);
-      }
-      lives.setAttribute('aria-label', '剩余机会 ' + hearts);
+    game.dataset.watch = String(run.watch);
+    $('launch-count').hidden = !run.race?.countdown;
+    if (run.live) {
+      label($('launch-count'), String(run.race.countdown));
+      label($('mode'), run.race.notice || '同场竞逐');
     }
+    $('rival').hidden = !run.rival;
+    if (run.rival) {
+      const r = run.rival,
+        d = Math.round(r.d - run.d);
+      label(
+        $('rival'),
+        r.name +
+          ' · ' +
+          (r.status === 'failed'
+            ? '折翼'
+            : r.status === 'complete'
+              ? '抵达'
+              : d === 0
+                ? '并肩'
+                : (d > 0 ? '领先 ' : '落后 ') + Math.abs(d) + ' m'),
+      );
+    }
+    game.dataset.lefty = String(prefs.leftHand);
+    game.dataset.hurt = String(run.hit > 0.57);
+    game.dataset.ward = String(run.ward > 0 || run.phase > 0);
+    const warning = run.watch ? null : cue(run);
+    game.dataset.urgent = String(!!warning?.jump && !!warning.urgent);
+    $('jump').style.setProperty('--ready', Math.round(360 * (warning?.progress ?? 0)) + 'deg');
+    $('skill').style.setProperty(
+      '--ready',
+      Math.round(
+        360 * (run.cooldown ? 1 - run.cooldown / (skill.cd * (1 - run.stats.cooldown)) : 0),
+      ) + 'deg',
+    );
+    const meters = $('vitals').children;
+    for (const [i, key] of ['health', 'energy'].entries()) {
+      const n = Math.ceil(run[key]),
+        meter = meters[i];
+      if (
+        meter.getAttribute('aria-valuenow') !== String(n) ||
+        meter.getAttribute('aria-valuemax') !== String(run.stats[key])
+      ) {
+        meter.setAttribute('aria-valuenow', n);
+        meter.setAttribute('aria-valuemax', run.stats[key]);
+        label(meter.lastElementChild, String(n));
+        meter.firstElementChild.style.width = (100 * n) / run.stats[key] + '%';
+      }
+    }
+    $('guardian').hidden = !run.angel;
+    $('jump').classList.toggle('low', run.energy < run.stats.jumpCost);
+    $('skill').classList.toggle('low', run.energy < skill.cost);
+    label($('skill').lastElementChild, run.cooldown ? String(Math.ceil(run.cooldown)) : '');
     if (stage !== run.index) {
       stage = run.index;
       label($('stage'), SCENES[run.key].name);
@@ -225,6 +305,7 @@ export function interfaceFor(prefs, signal) {
       );
     }
     game.dataset.cinema = String(run.watch && run.time > 3.6);
+    $('stage').style.opacity = String(run.d % LENGTH < 86 ? 1 : 0);
     const level = $('level');
     level.hidden = !prefs.tilt || run.watch;
     if (!level.hidden) level.firstElementChild.style.left = 50 + 45 * (input.steer || 0) + '%';
@@ -244,17 +325,7 @@ export function interfaceFor(prefs, signal) {
     label($('distance'), Math.floor(run.d).toLocaleString('en-US'));
     label($('combo'), run.streak >= 3 ? '×' + run.streak : '');
     label(velocity, String(Math.round(run.speed * 3.6)));
-    const gate = upcomingGate(run);
-    label(
-      $('alert'),
-      run.edge > 0
-        ? '向中间转'
-        : gate
-          ? run.speed > GATE_LIMIT
-            ? '减速至 90 km/h'
-            : '对准金门'
-          : '',
-    );
+    label($('alert'), warning?.label ?? '');
     for (const event of run.events) {
       if (run.watch) break;
       if (event.type === 'takeover') {
@@ -263,7 +334,9 @@ export function interfaceFor(prefs, signal) {
       }
       if (event.type === 'rush' && event.value <= 18) pop('追风 ×' + event.value);
       if (event.type === 'landscape') pop(VEHICLES[SCENES[event.value].vehicle].name);
-      if (event.type === 'hit') pop(event.value);
+      if (event.type === 'hit') pop('−' + event.amount + '  ' + event.value);
+      if (event.type === 'cross' && !run.race) pop('越过云隙  +55');
+      if (['skill', 'revive', 'tired'].includes(event.type)) pop(event.value);
       if (event.type === 'ring') pop('穿环 +120');
       if (event.type === 'skim') pop('擦身 +75');
       if (event.type === 'star' && !reduced() && $('stars').animate)
@@ -277,6 +350,8 @@ export function interfaceFor(prefs, signal) {
 
   function result(run) {
     const win = run.status === 'complete';
+    const index = HEROES.findIndex((h) => h.id === run.stats.hero);
+    $('expression').style.backgroundPosition = (index * 100) / 3 + '% ' + (win ? '50%' : '100%');
     $('result-screen').classList.toggle('lost', !win);
     label($('ending'), win ? (run.route.id === 'dream' ? '飞越星海' : '航线完成') : '折翼惜别');
     label(
@@ -287,6 +362,42 @@ export function interfaceFor(prefs, signal) {
           ? '观赏与试玩不计入纪录'
           : (run.newRecord ? '新纪录 ' : '得分 ') + score(run) + '　最佳连星 ' + run.bestStreak,
     );
+    const gain = run.gain;
+    label(
+      $('gains'),
+      gain
+        ? '+' +
+            gain.coins +
+            ' 金币　+' +
+            gain.xp +
+            ' 经验' +
+            (gain.levelUp ? '　升至 Lv.' + gain.level : '') +
+            (gain.fragment ? '　符文碎片 +1' : '')
+        : '',
+    );
+    clearTimeout(bonusEnd);
+    $('supplies').hidden = !supplies.available(run);
+    if ($('supplies').hidden) run.reviewBonus = false;
+    $('bonus-offer').hidden = !run.reviewBonus;
+    $('result-actions').hidden = !!run.reviewBonus;
+    if (run.reviewBonus) label($('gains'), bonusInfo);
+    if (!$('supplies').hidden && gain?.bonusUntil) {
+      bonusEnd = setTimeout(
+        () => {
+          if ($('game').dataset.screen === 'result') result(run);
+        },
+        Math.max(5, gain.bonusUntil - 60000 - (trip.club?.now() ?? Date.now()) + 1),
+      );
+    }
+    for (const id of ['next', 'retry', 'reroll'])
+      $(id).disabled = !!run.confirming || supplies.busy;
+    $('result-screen').querySelector('[data-go=home]').disabled = supplies.busy;
+    if (run.offline) label($('gains'), '断线试滑不计成绩 · 再飞一次可重连');
+    if (supplies.busy) label($('gains'), '正在等待播放结果…');
+    if (run.confirming) label($('gains'), '正在核验航程…');
+    else if (run.outstanding)
+      label($('gains'), run.retired ? run.outstanding : '回执待核对 · 在竞逐页重试');
+    else if (run.ranked) label($('gains'), '已上榜　' + $('gains').textContent);
     const sec = Math.floor(run.time);
     $('elapsed').replaceChildren(
       icon('time'),
@@ -299,12 +410,35 @@ export function interfaceFor(prefs, signal) {
     );
     $('next').hidden = !win || !nextFlight(run) || run.practice;
     $('reroll').hidden = !$('next').hidden || run.practice;
-    label($('retry'), run.practice && run.route.id === 'dream' ? '亲自滑行' : '再飞一次');
+    label(
+      $('retry'),
+      run.practice && !run.offline && run.route.id === 'dream' ? '亲自滑行' : '再飞一次',
+    );
+    if (run.race) {
+      const race = raceReport(run);
+      $('expression').style.backgroundPosition =
+        (index * 100) / 3 + '% ' + (race.expression ?? 2) * 50 + '%';
+      label($('ending'), race.title);
+      label($('reason'), race.reason);
+      label($('gains'), race.detail || '准备好后再出发');
+      label(
+        $('retry'),
+        run.live
+          ? run.race.interrupted
+            ? '返回竞逐'
+            : '返回房间'
+          : race.pass
+            ? '二号出发'
+            : '再赛一次',
+      );
+      $('next').hidden = $('reroll').hidden = true;
+    }
   }
   signal.addEventListener('abort', () => {
     clearTimeout(timer);
+    clearTimeout(bonusEnd);
     clearTimeout(popTimer);
   });
   settings();
-  return { begin, settings, routes, guide, hud, result, notify };
+  return { begin, settings, routes, guide, hud, result, notify, profile };
 }

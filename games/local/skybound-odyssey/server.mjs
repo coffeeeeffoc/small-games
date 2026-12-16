@@ -32,6 +32,12 @@ const server = createServer(async (request, response) => {
       !['index.html', 'style.css', 'flight.js', 'dev-mode.js', 'THREE-LICENSE.txt'].includes(
         name,
       ) &&
+      !(
+        preview &&
+        /^(?:game-service-config|game-rewards|platform-config|platform-ads|interstitial)\.js$/.test(
+          name,
+        )
+      ) &&
       !/^art\/[a-z0-9_\/-]+\.(png|svg|webp|jpg|woff2)$/i.test(name)
     )
       return response.writeHead(404).end();

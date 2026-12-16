@@ -67,6 +67,24 @@ it.each(['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube'])(
   },
 );
 
+it('keeps one Skybound invitation without a password, operator mode or mixed target', () => {
+  const id = 'skybound-odyssey';
+  const room = 'game=' + id + '&room=0051ABCDEF89';
+  const route = 'game=' + id + '&route=wavecrest';
+  for (const q of [room, route]) {
+    expect(publicGameQuery(id, q + '&password=1234&dev=1&token=secret')).toBe(q);
+    expect(parseGameRoute(gameRouteHash(id, q))).toEqual({ id, search: q });
+    expect(standaloneGameEntry(id, q)).toContain(q);
+  }
+  for (const q of [
+    room + '&route=dream',
+    room + '&room=0051ABCDEF89',
+    route + '&game=' + id,
+    'game=' + id + '&route=moon',
+    'game=other&route=wavecrest',
+  ])
+    expect(publicGameQuery(id, q)).toBe('');
+});
 const challenges = [
   ['tetracube', 'level=18'],
   ['tetracube', 'room=0051ABCDEF89'],

@@ -28,6 +28,11 @@ type Wallet = {
 const rules = import(
   new URL('../../../../games/local/carrom-club/src/club-wallet.mjs', import.meta.url).href
 );
+const skyId = 'skybound-odyssey';
+const sky = () =>
+  import(
+    new URL('../../../../games/local/skybound-odyssey/src/progression.mjs', import.meta.url).href
+  );
 const mutation = z
   .object({
     requestId: z.uuid(),
@@ -42,13 +47,19 @@ const mutation = z
       'drawPaid',
       'claim',
       'task',
+      'socket',
+      'forge',
+      'learn',
+      'reset',
+      'bonus',
     ]),
     id: z.string().max(48).default(''),
   })
   .strict();
 
 async function lockedWallet(tx: Tx, id: string, game: ClubGame): Promise<Wallet> {
-  await tx.execute(sql`insert into runtime.carrom_wallets(game,player_id,wallet) values(${game},${id},${JSON.stringify((await rules).newWallet())}::jsonb)
+  const initial = game === skyId ? (await sky()).freshWallet() : (await rules).newWallet();
+  await tx.execute(sql`insert into runtime.carrom_wallets(game,player_id,wallet) values(${game},${id},${JSON.stringify(initial)}::jsonb)
     on conflict do nothing`);
   const [row] = await tx.execute(
     sql`select wallet from runtime.carrom_wallets where game=${game} and player_id=${id} for update`,
@@ -97,7 +108,10 @@ export async function assertCarromSticker(
   );
   if (
     !row ||
-    !(await rules).ownsGood(row.wallet, 'tea-stickers', at, (await rules).gameGoods(game))
+    !(game === skyId
+      ? (await sky()).owns(row.wallet, 'tea-stickers', at) &&
+        (row.wallet as Wallet).equipped.表情 === 'tea-stickers'
+      : (await rules).ownsGood(row.wallet, 'tea-stickers', at, (await rules).gameGoods(game)))
   )
     throw new CompetitionError('STICKER_EXPIRED', 403);
 }
@@ -135,21 +149,30 @@ export function createCarromWallet(
       await assertResourceAuth(tx, auth, game, at);
       const id = playerIdOf(auth),
         wallet = await lockedWallet(tx, id, game);
+      if (game === skyId) (await sky()).refreshPeriods(wallet, at);
       if (input === undefined) return { wallet, serverNow: at };
       const cmd = mutation.parse(input);
       const { gameGoods, transact, CLUB_TASKS, claimTask } = await rules;
-      const goods = gameGoods(game);
+      const goods = game === skyId ? [] : gameGoods(game);
       if (
-        cmd.action === 'daily'
-          ? game !== 'tetracube' || !!cmd.id
-          : ['sign', 'draw', 'drawPaid'].includes(cmd.action)
-            ? !!cmd.id
-            : cmd.action === 'claim'
-              ? !cmd.id
-              : cmd.action === 'task'
-                ? game === 'carrom-club' ||
-                  !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id)
-                : !goods.some((g: { id: string }) => g.id === cmd.id)
+        game === skyId
+          ? !(cmd.action === 'claim'
+              ? !!cmd.id
+              : cmd.action === 'bonus'
+                ? z.uuid().safeParse(cmd.id).success
+                : (await sky()).validOrder(cmd.action, cmd.id))
+          : ['socket', 'forge', 'learn', 'reset', 'bonus'].includes(cmd.action)
+            ? true
+            : cmd.action === 'daily'
+              ? game !== 'tetracube' || !!cmd.id
+              : ['sign', 'draw', 'drawPaid'].includes(cmd.action)
+                ? !!cmd.id
+                : cmd.action === 'claim'
+                  ? !cmd.id
+                  : cmd.action === 'task'
+                    ? game === 'carrom-club' ||
+                      !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id)
+                    : !goods.some((g: { id: string }) => g.id === cmd.id)
       )
         throw new CompetitionError('INVALID_ITEM', 422);
       const key = JSON.stringify([cmd.action, cmd.id]);
@@ -171,17 +194,27 @@ export function createCarromWallet(
       const message: string =
         cmd.action === 'claim'
           ? await claimBulletin(tx, wallet, cmd.id, at, game)
-          : cmd.action === 'task'
-            ? claimTask(wallet, cmd.id)
-            : transact(
-                wallet,
-                cmd.action,
-                cmd.id,
-                day,
-                () => randomInt(0x100000000) / 0x100000000,
-                at,
-                goods,
-              );
+          : game === skyId
+            ? cmd.action === 'bonus'
+              ? await bonus(tx, id, wallet, cmd.id, at)
+              : (await sky()).transact(
+                  wallet,
+                  cmd.action,
+                  cmd.id,
+                  at,
+                  () => randomInt(0x100000000) / 0x100000000,
+                )
+            : cmd.action === 'task'
+              ? claimTask(wallet, cmd.id)
+              : transact(
+                  wallet,
+                  cmd.action,
+                  cmd.id,
+                  day,
+                  () => randomInt(0x100000000) / 0x100000000,
+                  at,
+                  goods,
+                );
       await save(tx, id, wallet, game);
       const prize = previousPrize !== wallet.lastPrize ? wallet.lastPrize : undefined;
       const receipt = prize ? JSON.stringify({ message, prize }) : message;
@@ -190,4 +223,48 @@ export function createCarromWallet(
       );
       return { wallet, message, prize, serverNow: at };
     });
+}
+
+type SkyWallet = Wallet & { clears: string[] };
+type SkyRun = {
+  assisted: boolean;
+  run: { route: { unlock: string | null }; stats: Record<string, unknown> };
+};
+
+// The seed, route, hero and stats are sealed before the first input frame.
+export async function configureSkybound(tx: Tx, owner: string, state: unknown) {
+  const { assisted, run } = state as SkyRun;
+  const wallet = (await lockedWallet(tx, owner, skyId)) as SkyWallet;
+  if (run.route.unlock && !wallet.clears.includes(run.route.unlock))
+    throw new CompetitionError('LEVEL_LOCKED', 422);
+  if (assisted) {
+    const stats = (await sky()).attributes(wallet);
+    Object.assign(run, { stats, health: stats.health, energy: stats.energy, angel: stats.angel });
+  }
+}
+export async function creditSkybound(
+  tx: Tx,
+  owner: string,
+  id: string,
+  state: unknown,
+  at: number,
+) {
+  const wallet = await lockedWallet(tx, owner, skyId);
+  const gain = (await sky()).rewardRun(wallet, (state as SkyRun).run, at);
+  if (!gain) return null;
+  await tx.execute(sql`insert into runtime.carrom_wallet_receipts(game,player_id,receipt,operation,result)
+     values(${skyId},${owner},${'run:' + id},'finish',${JSON.stringify({ at, gain })})`);
+  await save(tx, owner, wallet, skyId);
+  return gain as unknown;
+}
+async function bonus(tx: Tx, owner: string, wallet: Wallet, id: string, at: number) {
+  const [match] = await tx.execute(sql`select result from runtime.carrom_wallet_receipts
+    where game=${skyId} and player_id=${owner} and receipt=${'run:' + id} and operation='finish'`);
+  const completed = match && (JSON.parse(String(match.result)) as { at: number }).at;
+  if (!completed || at - completed > 900000) throw new CompetitionError('REWARD_EXPIRED', 422);
+  const claimed =
+    await tx.execute(sql`insert into runtime.carrom_wallet_receipts(game,player_id,receipt,operation,result)
+    values(${skyId},${owner},${'bonus:' + id},'bonus','1') on conflict do nothing returning receipt`);
+  if (!claimed.length) return '本局已领取';
+  return (await sky()).grantBonus(wallet, at) as string;
 }

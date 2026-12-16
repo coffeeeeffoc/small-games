@@ -1,7 +1,7 @@
 // Sample the actual requestAnimationFrame clock. Unlike the media recorder,
 // this test never overrides the sensor, RAF, RNG, timers or audio contexts.
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { saveEvidence } from '../scripts/evidence.mjs';
 import { runBrowser, checkBrowser, screen } from '../scripts/browser-tools.mjs';
 import { buildId } from '../scripts/identity.mjs';
 import { JOURNEY, SCENES, LENGTH } from '../src/content.mjs';
@@ -79,4 +79,4 @@ await runBrowser(async (browser, url) => {
 });
 assert.equal(report.runtime, await buildId());
 const dir = process.argv.includes('--evidence') ? 'docs/qa' : 'outputs';
-await writeFile(dir + '/realtime.json', JSON.stringify(report, null, 2) + '\n');
+await saveEvidence(dir + '/realtime.json', JSON.stringify(report, null, 2) + '\n');

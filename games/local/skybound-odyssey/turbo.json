@@ -1,0 +1,27 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/platforms/competition/client.js",
+        "$TURBO_ROOT$/platforms/competition/game-services.js",
+        "$TURBO_ROOT$/platforms/competition/legacy-polyfills.js",
+        "$TURBO_ROOT$/scripts/competition-service-config.mjs",
+        "$TURBO_ROOT$/scripts/h5-ad-config.mjs",
+        "$TURBO_ROOT$/scripts/h5-game-services.mjs",
+        "$TURBO_ROOT$/platforms/h5/platform-ads.js",
+        "$TURBO_ROOT$/platforms/h5/interstitial.js",
+        "$TURBO_ROOT$/platforms/h5/game-rewards.js"
+      ],
+      "env": [
+        "COMPETITION_SERVICE_ENABLED",
+        "COMPETITION_PUBLIC_API_URL",
+        "COMPETITION_LOCAL_BACKEND",
+        "H5_ADS_ENABLED",
+        "TAPTAP_SKYBOUND_ODYSSEY_AD_UNIT_ID",
+        "SKYBOUND_ODYSSEY_TAPTAP_H5_AD_UNIT_ID"
+      ]
+    }
+  }
+}

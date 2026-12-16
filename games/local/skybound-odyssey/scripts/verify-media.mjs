@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { readFile, readdir, stat, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, readdir, stat, mkdir } from 'node:fs/promises';
+import { saveEvidence } from './evidence.mjs';
 import assert from 'node:assert/strict';
 import { buildId, sha256, tree, digest } from './identity.mjs';
 import { JOURNEY, LENGTH } from '../src/content.mjs';
 
 const evidence = process.argv.includes('--evidence');
 const json = async (file) => JSON.parse(await readFile(file, 'utf8'));
-const save = (file, data) => writeFile(file, JSON.stringify(data, null, 2) + '\n');
+const save = (file, data) => saveEvidence(file, JSON.stringify(data, null, 2) + '\n');
 const runtime = await buildId();
 const expected = evidence ? null : await json('publishing/media-validation.json');
 if (expected) assert.equal(expected.runtime, runtime);
@@ -177,7 +178,8 @@ if (evidence) {
   result.capture = {
     browser: tilt.browser,
     seed: tilt.seed,
-    control: '60 Hz synthetic deviceorientation and fixed frame timestamps in Chromium',
+    control:
+      '60 Hz synthetic deviceorientation, Space takeoffs and fixed frame timestamps in Chromium',
     audio: 'Running Web Audio graph rendered offline, constant gain, final fade',
     finish: tilt.finish,
   };

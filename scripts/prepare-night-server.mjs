@@ -51,10 +51,10 @@ export async function writePreparation(directory, control, runtime, workspace = 
 源码：${runtime.sourceSHA}，Runtime 候选版本：${runtime.backendVersion}。本脚本只在本地构建和复制材料，没有 SSH、上传、迁移、重启或发布操作；正式执行前须重新核对远端版本与本候选。
 
 1. 只读核对现网 Runtime/管理台镜像、控制库版本、016/017/018、网关和版本运营配置。不要直接运行首次安装脚本或通用 deploy.sh。
-2. 按现有控制台部署流程完成二进制数据库备份，在隔离 PostgreSQL 恢复并比较旧表行数与摘要。控制库低于 v5 时，通过 controlBundle 中既有控制库恢复流程预演并应用 005-night-operations；不能直接跳过旧版本兼容检查。
+2. 按现有控制台部署流程完成二进制数据库备份，在隔离 PostgreSQL 恢复并比较旧表行数与摘要。控制库低于 v${control.manifest.controlSchemaVersion} 时，通过 controlBundle 中既有控制库恢复流程逐级预演并应用迁移，保留旧版本兼容检查。
 3. 016/017 是 018 的前置，仅补现网缺失项。在恢复副本执行 018 两次，核对旧表、聊天序列、权限和数据不变，新表约束/索引有效；再用新 Runtime 验证在线/忙碌状态、好友接受、永久历史分页与已读、离线留言、第三方不可见、忙碌拒邀、战后留房再战和旧客户端公开聊天。
 4. 维护窗口先应用已预演的缺失迁移，再激活同一候选的 Runtime 和配套管理服务/UI。核对健康、网关的 /social 精确路径、版本准入和新旧客户端；最后才择机更新客户端渠道包。
-5. 保留旧镜像、备份和全部回执。018 独立于公共聊天表，旧 Runtime 不会读到私信；但控制库 v5 不能切回不支持它的旧应用。schema 摘要变化可能使旧 journal 的 SCHEMA_CHANGED 守卫拒绝回滚，不要强制绕过；数据库恢复与应用回退须分别确认，并防止丢失迁移后的玩家写入。
+5. 保留旧镜像、备份和全部回执。018 独立于公共聊天表，旧 Runtime 不会读到私信；但控制库 v${control.manifest.controlSchemaVersion} 不能切回不支持它的旧应用。schema 摘要变化可能使旧 journal 的 SCHEMA_CHANGED 守卫拒绝回滚，不要强制绕过；数据库恢复与应用回退须分别确认，并防止丢失迁移后的玩家写入。
 
 准备包不是上线验收。preparation.json 中的 false 必须保持真实，正式上线另建回执。
 `,

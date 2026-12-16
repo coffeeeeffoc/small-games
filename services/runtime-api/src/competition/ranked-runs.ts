@@ -19,6 +19,9 @@ export function rankedRunDeadline(run: Pick<RankedRun, 'createdAt' | 'expiresAt'
 }
 const view = (run: RankedRun): RunView => ({
   ...(run.loadout ? { loadout: run.loadout } : {}),
+  ...(run.game === 'skybound-odyssey'
+    ? { stats: (run.state as { run: { stats: Record<string, unknown> } }).run.stats }
+    : {}),
   id: run.id,
   game: run.game,
   board: run.board,

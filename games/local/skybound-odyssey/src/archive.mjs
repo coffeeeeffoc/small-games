@@ -1,4 +1,5 @@
 import { ROUTES, routeById } from './content.mjs';
+import { restoreWallet, rewardRun } from './progression.mjs';
 import { score } from './flight.mjs';
 
 const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
@@ -17,7 +18,17 @@ export function readProgress(source, reduced = false) {
     records[route.id] = count(raw.records?.[route.id]);
   }
   return {
-    version: 2,
+    version: 3,
+    localId: /^[A-F0-9]{10}$/.test(raw.localId) ? raw.localId : '',
+    wallet: restoreWallet(raw.wallet),
+    nickname: typeof raw.nickname === 'string' ? raw.nickname.slice(0, 16) : '山间旅人',
+    guides: Array.isArray(raw.guides)
+      ? raw.guides.filter((item) => typeof item === 'string').slice(-1000)
+      : [],
+    tint: ['gold', 'sea', 'rose'].includes(raw.tint) ? raw.tint : 'gold',
+    transitions: raw.transitions !== false,
+    leftHand: !!raw.leftHand,
+    sensitivity: [0.75, 1, 1.3].includes(raw.sensitivity) ? raw.sensitivity : 1,
     completed,
     records,
     bestDistance: count(raw.bestDistance),
@@ -34,10 +45,11 @@ export function readProgress(source, reduced = false) {
 }
 export const unlocked = (progress, route) =>
   !route.unlock || progress.completed.includes(route.unlock);
-export function finish(progress, run) {
+export function finish(progress, run, at = Date.now()) {
   if (run.settled || run.practice || run.status === 'playing' || !unlocked(progress, run.route))
     return false;
   run.settled = true;
+  if (!run.online) run.gain = rewardRun(progress.wallet, run, at);
   const id = run.route.id;
   progress.runs++;
   progress.bestDistance = Math.max(progress.bestDistance, Math.floor(run.d));
@@ -114,7 +126,7 @@ export function localHost() {
     storage: {
       async read(key) {
         const saved = await access(key);
-        if (saved !== null) return saved;
+        if (saved !== null || key !== 'progress') return saved;
         const legacy = JSON.parse(localStorage.getItem('skybound-odyssey:host:' + key) ?? 'null');
         if (legacy === null) return null;
         if (!legacy.value || legacy.value.version !== 1) throw Error('无法识别旧存档');
@@ -130,7 +142,7 @@ export function localHost() {
     },
   };
 }
-export async function openArchive(host, onWarning, reduced) {
+export async function openArchive(host, onWarning, reduced, key = 'progress') {
   let record = null,
     disabled = false,
     queue = Promise.resolve();
@@ -139,8 +151,13 @@ export async function openArchive(host, onWarning, reduced) {
     onWarning('本机存档不可用，进度仅保留到关闭页面');
   };
   try {
-    record = await host.storage.read('progress');
-    if (record && ![1, 2].includes(record.value?.version)) throw Error('Unknown save');
+    record = await host.storage.read(key);
+    if (
+      record &&
+      (![1, 2, 3].includes(record.value?.version) ||
+        (record.value?.version === 3 && record.value.wallet?.version !== 1))
+    )
+      throw Error('Unknown save');
   } catch {
     record = null;
     fail();
@@ -150,8 +167,9 @@ export async function openArchive(host, onWarning, reduced) {
     const copy = JSON.parse(JSON.stringify(progress));
     queue = queue
       .then(async () => {
-        if (disabled) return;
-        record = await host.storage.write('progress', copy, record?.version ?? null);
+        if (disabled) return false;
+        record = await host.storage.write(key, copy, record?.version ?? null);
+        return true;
       })
       .catch(fail);
     return queue;

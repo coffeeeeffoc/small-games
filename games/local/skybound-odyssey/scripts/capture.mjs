@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { open, mkdir, writeFile } from 'node:fs/promises';
+import { open, mkdir } from 'node:fs/promises';
+import { saveEvidence } from './evidence.mjs';
 import {
   runBrowser,
   checkBrowser,
@@ -21,16 +22,16 @@ const fps = 60,
   width = 1920,
   height = 1080;
 const screens = [
-  ['snow', 41],
-  ['bough', 437],
-  ['falls', 846],
-  ['cloud', 1139],
-  ['meadow', 1522],
-  ['rail', 1787],
-  ['city', 2194],
+  ['snow', 87],
+  ['bough', 418],
+  ['falls', 749],
+  ['cloud', 1123],
+  ['meadow', 1475],
+  ['rail', 1748],
+  ['city', 2102],
   ['tide', 2527],
   ['rift', 2861],
-  ['orbit', 3211],
+  ['orbit', 3194],
 ];
 const initial = await buildId();
 const report = {
@@ -79,7 +80,7 @@ try {
         captureBeyondViewport: false,
       });
       const bytes = Buffer.from(data, 'base64');
-      await writeFile(filename, bytes);
+      await saveEvidence(filename, bytes);
       return bytes;
     };
     for (let i = 0; i < 120 * fps; i++) {
@@ -111,7 +112,7 @@ try {
           '-' +
           key +
           '-1920x1080.jpg';
-        await writeFile('publishing/' + path, bytes);
+        await saveEvidence('publishing/' + path, bytes);
         report.screenshots.push({ path, d, frame: i });
       }
       report.frames = i + 1;
@@ -131,5 +132,5 @@ try {
   await pcm.close();
 }
 assert.equal(await buildId(), initial, 'Runtime changed during recording');
-await writeFile(dest + '/record.json', JSON.stringify(report, null, 2) + '\n');
+await saveEvidence(dest + '/record.json', JSON.stringify(report, null, 2) + '\n');
 console.log('Captured', report.frames, mode, 'frames from', initial);

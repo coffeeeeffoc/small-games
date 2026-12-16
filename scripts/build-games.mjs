@@ -1,3 +1,5 @@
+import { bilibiliPlatform } from '../platforms/bilibili/build.mjs';
+import { taptapPlatform } from '../platforms/taptap/build.mjs';
 import { clubGames } from '../platforms/creator-club/stage.mjs';
 import { buildClub } from '../platforms/creator-club/build.mjs';
 import { planTapClub, buildTapClubs } from './build-tap-club.mjs';
@@ -42,13 +44,15 @@ import { buildPlatform as buildWechat } from '../games/local/night-overwatch/pla
 
 export const localConfig = 'game-build.local.mjs';
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+const skybound = 'skybound-odyssey';
 const supportedTargets = new Map([
   ['taptap-h5', { games: h5PackageGames }],
-  ['taptap-minigame', { games: clubGames, plan: planTapClub, build: buildTapClubs }],
+  ['taptap-minigame', { games: [...clubGames, skybound], plan: planTapClub, build: buildTapClubs }],
+  ['bilibili-minigame', { games: [skybound] }],
   [
     'wechat-minigame',
     {
-      games: ['night-overwatch', 'carrom-club', 'tower-brake', 'tetracube', ...clubGames],
+      games: ['night-overwatch', 'carrom-club', 'tower-brake', 'tetracube', skybound, ...clubGames],
       plan: planWechatJob,
       build: buildWechatJobs,
     },
@@ -267,14 +271,18 @@ export function parseGameBuildConfig(config) {
     };
     if (type === 'minigame') {
       assert(target.release === undefined || typeof target.release === 'boolean', 'BUILD_RELEASE');
+      if (platform === 'bilibili') {
+        assert(!target.latestDirs && !target.resourceUrls, 'BUILD_BUNDLED_RESOURCES');
+      }
       if (platform === 'taptap') {
-        assert(
-          typeof target.pluginArchive === 'string' &&
-            target.pluginArchive.trim() &&
-            /\.zip$/i.test(target.pluginArchive) &&
-            !target.pluginArchive.includes('\0'),
-          'BUILD_TAPTAP_PLUGIN_ARCHIVE',
-        );
+        if (games.some((id) => id !== skybound))
+          assert(
+            typeof target.pluginArchive === 'string' &&
+              target.pluginArchive.trim() &&
+              /\.zip$/i.test(target.pluginArchive) &&
+              !target.pluginArchive.includes('\0'),
+            'BUILD_TAPTAP_PLUGIN_ARCHIVE',
+          );
         const tapLogin = target.tapLogin ?? {};
         assert(
           record(tapLogin) &&
@@ -283,6 +291,7 @@ export function parseGameBuildConfig(config) {
             ),
           'BUILD_TAPTAP_LOGIN',
         );
+        assert(!tapLogin[skybound], 'BUILD_TAPTAP_LOGIN');
         return { ...common, appIds: identifiers(target.appIds, allowedGames, 'APP_IDS'), tapLogin };
       }
       const resourceUrls = target.resourceUrls === undefined ? {} : target.resourceUrls;
@@ -327,6 +336,44 @@ export function parseGameBuildConfig(config) {
     };
   });
   return { ...config, modes, targets };
+}
+
+function planSkybound(job, target, settings, config) {
+  const { platform, game, release, ads, backend } = job;
+  const buildType = settings.buildType || (release ? 'production' : 'test');
+  assert.equal(release, buildType === 'production', 'BUILD_RELEASE');
+  assert(!target.resourceUrls?.[game], 'BUILD_BUNDLED_RESOURCES');
+  const apiUrl = backend ? (settings.apiUrl ?? config.apiUrl) : '';
+  if (backend) validateService({ apiUrl }, false);
+  const adUnitId = ads ? target.adUnits[game] : '';
+  if (ads) assert(adUnitId, 'BUILD_AD_UNIT_REQUIRED: ' + game + '/' + platform);
+  let appId = target.appIds[game] || '',
+    configured = !!appId;
+  if (platform === 'wechat') {
+    ({ appId, configured } = carromWechatConfiguration(
+      { wechatAppId: appId, wechatApiUrl: apiUrl, wechatAdUnitId: adUnitId },
+      release,
+    ));
+  } else {
+    const rule = platform === 'bilibili' ? bilibiliPlatform : taptapPlatform;
+    if (appId)
+      assert(
+        rule.appId.test(appId) && !/^wx[a-f0-9]{16}$|^touristappid$/i.test(appId),
+        'BUILD_APP_IDS: ' + platform,
+      );
+    if (release) assert(appId, 'BUILD_APP_IDS: release requires ' + platform + ' AppID');
+  }
+  return {
+    ...job,
+    buildType,
+    devMode: buildType === 'development',
+    appId,
+    configured,
+    apiUrl,
+    adUnitId,
+    effectiveAdsEnabled: !!adUnitId,
+    delivery: 'minigame-directory',
+  };
 }
 
 function planWechatJob(job, target, settings, config) {
@@ -397,6 +444,8 @@ export function gameBuildPlan(config, cliBuildType) {
           ads,
           backend,
         };
+        if (game === skybound && job.type === 'minigame')
+          return planSkybound(job, target, settings, config);
         const plan = supportedTargets.get(targetKey(target)).plan;
         if (plan) return plan(job, target, settings, config);
         if (config.version === 2 && ads && !additionalH5Games.includes(game))
@@ -666,14 +715,16 @@ export async function main(
       );
       let variants;
       const nativeBuilder = supportedTargets.get(key).build;
-      if (nativeBuilder) {
+      if (target.type === 'minigame') {
         await mkdir(targetOutput);
-        variants = await nativeBuilder(selected, targetOutput, {
-          workspace,
-          env,
-          buildNative,
-          target,
-        });
+        const other = selected.filter((job) => job.game !== skybound);
+        variants = other.length
+          ? await nativeBuilder(other, targetOutput, { workspace, env, buildNative, target })
+          : [];
+        for (const job of selected.filter((job) => job.game === skybound)) {
+          const sky = await import('../games/local/skybound-odyssey/native/build.mjs');
+          variants.push(await sky.buildNative(job, targetOutput));
+        }
       } else {
         const buildEnv = {
           ...compilerEnvironment(env),

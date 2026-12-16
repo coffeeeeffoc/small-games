@@ -92,7 +92,9 @@ export function createCompetitionControl(
               p.revision !== 0 ||
               p.killEpoch !== 0 ||
               p.state !==
-                (['night-overwatch', 'tetracube'].includes(p.gameId) ? 'disabled' : 'enabled'),
+                (['night-overwatch', 'tetracube', 'skybound-odyssey'].includes(p.gameId)
+                  ? 'disabled'
+                  : 'enabled'),
           )
         )
           throw unavailable();

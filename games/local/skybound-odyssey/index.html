@@ -111,6 +111,7 @@
         <noscript>请开启 JavaScript 后重新打开游戏</noscript>
       </section>
       <section id="home-screen" hidden>
+        <i id="arrival" aria-hidden="true"></i>
         <div class="specks" aria-hidden="true"></div>
         <div class="home-tools tools">
           <button
@@ -124,6 +125,14 @@
           </button>
           <button id="settings-button" class="circle" aria-label="设置" data-icon="gear"></button>
           <button id="help-button" class="circle" aria-label="飞行指南" data-icon="help"></button>
+        </div>
+        <div class="harbour">
+          <button id="profile" aria-label="个人名片">
+            <i class="relic face"></i><b id="rank"></b>
+          </button>
+          <button id="port"><i class="relic post"></i>云上驿站</button>
+          <button id="race"><i class="relic dial-icon"></i>竞逐</button>
+          <button id="inbox" hidden aria-label="信箱"><i class="relic letter"></i></button>
         </div>
         <div class="home-menu">
           <h1 aria-label="无界滑行">
@@ -152,10 +161,14 @@
         </div>
         <div class="vignette"></div>
         <div class="rays" aria-hidden="true"></div>
+        <div id="vitals">
+          <div class="gauge hp" role="meter" aria-label="生命"><i></i><b></b></div>
+          <div class="gauge energy" role="meter" aria-label="能量"><i></i><b></b></div>
+          <span id="guardian" class="relic" aria-label="守护天使" hidden></span>
+        </div>
         <div class="corner values">
           <span><i class="spark"></i><b id="stars">0</b><span id="combo"></span></span>
           <span data-icon="peak"><b id="distance">0</b><small>m</small></span>
-          <div id="hearts"></div>
         </div>
         <div class="route-hud">
           <div id="thread">
@@ -169,7 +182,23 @@
           <span></span><span></span>
         </button>
         <div id="speed"><b>0</b> <small>km/h</small></div>
+        <button id="jump" class="seal" aria-label="起跳">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M4 40Q24 32 24 17L14 19 30 4 44 21 33 18Q32 39 4 40Z" />
+            <path d="M10 44Q28 40 36 26Q32 42 10 44Z" /></svg
+          ><small>起跳</small>
+        </button>
+        <button id="skill" class="seal" aria-label="英雄技能">
+          <i class="relic"></i><small></small><b></b>
+        </button>
+        <div id="launch-count" hidden role="status"></div>
+        <div id="live-tools" hidden>
+          <small>竞逐仍在继续</small>
+          <button id="return-live" data-icon="wind">继续滑行</button>
+          <button id="leave-race">退出竞逐</button>
+        </div>
         <div id="mode"></div>
+        <div id="rival" hidden></div>
         <div id="level" aria-hidden="true" hidden><b></b></div>
         <div id="alert" role="status"></div>
         <div id="effect" aria-hidden="true"></div>
@@ -192,6 +221,7 @@
         <header>
           <button class="back" data-back data-icon="back" aria-label="返回"></button>
           <h1 class="flourish">设置</h1>
+          <button id="tune" data-icon="wind">操作与外观</button>
         </header>
         <div id="preferences">
           <button data-choice="music" data-icon="music">音乐</button>
@@ -217,21 +247,48 @@
       </section>
       <section id="result-screen" class="center" hidden>
         <div class="specks" aria-hidden="true"></div>
-        <div class="award"><i class="trinket"></i></div>
+        <div class="award"><i id="expression" aria-hidden="true"></i></div>
         <h1 id="ending"></h1>
         <div class="flourish" id="reason"></div>
+        <div id="gains"></div>
         <div id="stats" class="row">
           <span data-icon="time" id="elapsed"></span><i class="sep"></i> <span id="count"></span
           ><i class="sep"></i>
           <span data-icon="peak" id="travelled"></span>
         </div>
         <i class="divider"></i>
-        <div class="row result-links">
+        <div id="bonus-offer" class="row result-links" hidden>
+          <button id="bonus-cancel">暂不观看</button>
+          <button id="bonus-watch" class="primary">观看广告</button>
+        </div>
+        <div id="result-actions" class="row result-links">
           <button id="retry" class="primary">再飞一次</button>
           <button id="next" data-icon="wind">下一程</button>
+          <button
+            id="supplies"
+            hidden
+            data-icon="film"
+            aria-label="看完广告领取 20 金币与碎片，每天最多三次"
+          >
+            看广告领补给
+          </button>
           <button id="reroll" data-icon="map">新路线</button>
           <button data-go="home" data-icon="home">返回主页</button>
         </div>
+      </section>
+      <section id="lodge-screen" hidden>
+        <canvas aria-label="云上驿站" id="lodge"></canvas>
+        <nav id="lodge-buttons" aria-label="驿站菜单"></nav>
+        <form id="letter-form" hidden autocomplete="off">
+          <div>
+            <label for="letter" id="letter-heading"></label>
+            <input id="letter" autocomplete="off" spellcheck="false" />
+            <div class="row">
+              <button type="button" id="letter-cancel">取消</button
+              ><button type="submit" class="primary">确认</button>
+            </div>
+          </div>
+        </form>
       </section>
       <div id="notice" role="status" hidden></div>
     </main>

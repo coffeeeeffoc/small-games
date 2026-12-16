@@ -26,6 +26,8 @@ export type Rule = {
   modes?: readonly { id: string; title: string }[];
   pollMs?: number;
   advance?(state: unknown, elapsedMs: number): unknown;
+  /** Return true to close just this lane and let the other rider finish. */
+  withdraw?(state: unknown, elapsedMs: number, seat: number): boolean;
   initial(seed: number, mode?: string, firstRole?: string): unknown;
   view(state: unknown, seat?: number): unknown;
   action(state: unknown, action: unknown, elapsedMs: number, seat?: number): unknown;

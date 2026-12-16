@@ -225,6 +225,7 @@ export const shellContractFiles = [
   'tests/catalog-filters.integration.test.tsx',
   'tests/catalog-links.test.tsx',
   'tests/catalog.integration.test.tsx',
+  'tests/game-sharing.test.tsx',
   'tests/play-entry.integration.test.tsx',
   'tests/routes.integration.test.tsx',
   'tests/standalone.integration.test.tsx',

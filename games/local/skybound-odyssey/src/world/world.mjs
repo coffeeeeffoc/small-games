@@ -2,17 +2,18 @@ import * as T from 'three';
 import { courier } from './courier.mjs';
 import { Ink, paints, releaseGeometry } from './ink.mjs';
 import { LENGTH, randomFor, sceneAt } from '../content.mjs';
-import { chaseRig } from './chase.mjs';
+import { chaseRig, frameRival } from './chase.mjs';
 import { makeSky, Scenery, library } from './sky.mjs';
 import { ground, terrainPaint } from './terrain.mjs';
 import { landmarks, wetPaint } from './landmarks.mjs';
 import { effects } from './wind.mjs';
 import { inhabitants } from './inhabitants.mjs';
 
-export function createWorld(canvas) {
+export function createWorld(canvas, host = {}) {
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    context: host.context,
+    antialias: host.antialias ?? true,
     alpha: false,
     powerPreference: 'high-performance',
   });
@@ -21,13 +22,14 @@ export function createWorld(canvas) {
   const rig = chaseRig();
   const { camera } = rig;
   const paint = paints();
-  const assets = library(renderer);
+  const assets = library(renderer, host);
   const sky = makeSky(scene, paint, assets);
-  const lead = courier(paint);
+  let lead, rival;
+  const second = chaseRig();
   const falls = wetPaint(paint),
     fx = effects(scene, paint);
   const mat = terrainPaint(paint, assets);
-  scene.add(lead.root);
+
   let width = 0,
     height = 0,
     ratio = 1,
@@ -39,12 +41,17 @@ export function createWorld(canvas) {
   function resize(w, h) {
     width = w;
     height = h;
-    ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2370000 / (width * height))) * quality;
+    ratio =
+      Math.min(
+        host.dpr || globalThis.devicePixelRatio || 1,
+        2,
+        Math.sqrt((host.maxPixels || 2370000) / (width * height)),
+      ) * quality;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(
-      Math.max(2, Math.round(width * ratio)),
-      Math.max(2, Math.round(height * ratio)),
+      Math.max(2, Math.round((host.rotated ? height : width) * ratio)),
+      Math.max(2, Math.round((host.rotated ? width : height) * ratio)),
       false,
     );
   }
@@ -109,12 +116,23 @@ export function createWorld(canvas) {
   }
   function start(flight) {
     for (const index of loaded.keys()) remove(index);
+    if (lead) releaseGeometry(lead.root);
+    lead = courier(paint, flight.stats, flight.style);
+    scene.add(lead.root);
+    if (rival) releaseGeometry(rival.root);
+    rival = null;
+    if (flight.rival) {
+      second.reset();
+      rival = courier(paint, { ...flight.stats, hero: 'hare' }, { 皮肤: 'moonboard' });
+      rival.side = 1;
+      scene.add(rival.root);
+    }
     run = flight;
     rig.reset();
     frames = cost = 0;
-    build(0, Infinity);
+    build(run.index, Infinity);
   }
-  function draw(dt, reduced) {
+  function draw(dt, reduced, fall = 0) {
     const {
       current,
       wing,
@@ -129,18 +147,48 @@ export function createWorld(canvas) {
       bank,
       boost,
     } = rig.track(run, dt, reduced);
+    if (!loaded.has(run.index)) build(run.index, Infinity);
     if (current.s > 25) {
       remove(run.index - 1);
       build(run.index + 1, current.s >= 100 ? Infinity : Math.ceil(20 * dt));
     }
     for (const stage of loaded.values()) stage.update?.(run, dt, reduced);
+    // A failed crossing is already final. Let the rider carry on into the
+    // ravine on the render clock, leaving the recorded replay untouched.
+    if (fall > 0) {
+      const drift = 1 - Math.exp(-4 * fall);
+      pos.y -= 13.5 * fall * fall + fall;
+      pos.z -= drift * 2;
+      pos.x += drift * 0.19 * run.vx;
+      rotation.x -= fall * 1.61;
+      rotation.z += fall * 0.88;
+      camera.rotation.x -= 0.49 * fall;
+      camera.position.z -= drift * 1.55;
+      camera.position.y -= drift * 0.44;
+    }
     lead.root.position.copy(pos);
     lead.root.rotation.copy(rotation);
     lead.pose(run, wing, jump, landing, reduced);
-    paint.uniforms.viewport.value.set(canvas.width, canvas.height);
+    if (rival) {
+      const r = run.rival;
+      const delta = r.d - run.d;
+      rival.root.visible = r.status === 'playing' && delta > -3.6 && delta < 80;
+      if (rival.root.visible) {
+        const other = second.track(r, dt, reduced);
+        const { scale, side } = frameRival(other, run, r, rival.side);
+        rival.side = side;
+        rival.root.position.copy(other.pos);
+        rival.root.scale.setScalar(scale);
+        rival.root.rotation.copy(other.rotation);
+        rival.pose(r, other.wing, other.jump, 0, reduced);
+      }
+    }
+    const screenHeight = host.rotated ? canvas.width : canvas.height;
+    paint.uniforms.viewport.value.set(host.rotated ? canvas.height : canvas.width, screenHeight);
     sky.update(run, camera.aspect, cameraYaw, pitch, bank, boost);
-    fx.update(run, dt, pos, roll, wing, canvas.height, reduced, slope, jump);
-    renderer.render(scene, camera);
+    fx.update(run, dt, pos, roll, wing, screenHeight, reduced, slope, jump, fall);
+    if (host.render) host.render(renderer, scene, camera);
+    else renderer.render(scene, camera);
     if (dt > 0 && dt < 0.119 && run.time > 1) {
       cost += dt;
       frames++;
@@ -154,6 +202,7 @@ export function createWorld(canvas) {
     }
   }
   return {
+    renderer,
     prepare,
     start,
     resize,

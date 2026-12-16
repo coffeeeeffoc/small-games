@@ -987,6 +987,8 @@ export const competitionIdentityConsumers = Object.freeze({
   'tower-brake': 'games/local/tower-brake',
   'wulong-city': 'games/local/wulong-city',
   'night-overwatch': 'games/local/night-overwatch',
+  tetracube: 'games/local/tetracube',
+  'skybound-odyssey': 'games/local/skybound-odyssey',
 });
 export const competitionIdentityScopePaths = Object.freeze([
   'scripts/competition-connection.test.mjs',
@@ -1149,6 +1151,7 @@ function assertSixH5(games, packages, readHead) {
     'out-of-frame',
     'surprise-kept',
     'two-sided-box',
+    'skybound-odyssey',
   ];
   assert.deepEqual(
     registered.filter((id) => !extraIds.includes(id)),
@@ -2468,6 +2471,19 @@ export function identityGatewayFileScope(before, after) {
 }
 
 const carromSource = 'games/local/carrom-club';
+const skyboundSource = 'games/local/skybound-odyssey';
+const skyboundRules = new Set(
+  ['content', 'flight', 'progression', 'protocol', 'race'].map(
+    (name) => skyboundSource + '/src/' + name + '.mjs',
+  ),
+);
+const extraClubGames = ['games/local/tetracube', skyboundSource];
+const skyboundNative = [
+  'apps/shell-minigame',
+  'platforms/wechat',
+  'platforms/taptap',
+  'platforms/bilibili',
+];
 const carromCore = `${carromSource}/src/core.mjs`;
 const carromContent = `${carromSource}/src/content.mjs`;
 const carromFriendsCore = `${carromSource}/src/friends-core.mjs`;
@@ -3554,6 +3570,7 @@ export const adminControlDeploymentScopePaths = [
   'infra/admin-console/migrations/003-night-overwatch-control.sql',
   'infra/admin-console/migrations/004-tetracube-control.sql',
   'infra/admin-console/migrations/005-night-operations.sql',
+  'infra/admin-console/migrations/006-skybound-control.sql',
 ];
 export const adminDeploymentScopePaths = [
   ...adminControlDeploymentScopePaths,
@@ -5076,6 +5093,14 @@ function creatorClubFileScopes({
       tap: [native, 'platforms/taptap'],
       services,
       proxy: [web, 'games/local/night-overwatch', ...services],
+      skyServices: [...services, ...extraClubGames],
+      skyProxy: [
+        web,
+        'games/local/night-overwatch',
+        'games/local/tower-brake',
+        ...services,
+        ...extraClubGames,
+      ],
       presets: [
         web,
         native,
@@ -5091,6 +5116,14 @@ function creatorClubFileScopes({
     for (const [file, group] of files) {
       try {
         const consumers = [...trio, ...targets[group]];
+        if (group === 'skyServices' || group === 'skyProxy') {
+          for (const source of extraClubGames) {
+            const id = source.split('/').at(-1);
+            const registered = games.filter((g) => g.source === source || g.id === id);
+            assert.equal(registered.length, 1);
+            assert(registered[0].id === id && registered[0].source === source);
+          }
+        }
         if (group === 'builder' || group === 'h5') {
           h5 ??= assertSixH5(games, packages, readHead);
           consumers.push(...h5);
@@ -5170,6 +5203,12 @@ export function reviewedSharedFileScopes({
   });
   for (const file of changedPaths) {
     try {
+      if (skyboundRules.has(file)) {
+        assert(packages.some((p) => p.dir === 'services/runtime-api'));
+        assert(games.some((g) => g.id === 'skybound-odyssey' && g.source === skyboundSource));
+        scopes.set(file, [skyboundSource, 'services/runtime-api']);
+        continue;
+      }
       if (clubScopes.has(file)) {
         scopes.set(file, clubScopes.get(file));
         continue;
@@ -6251,7 +6290,7 @@ export function reviewedSharedFileScopes({
           ...competitionServiceIds.map((id) => competitionConsumers[id]),
           ...assertSixH5(games, packages, readHead),
         ];
-        assert.equal(sources.length, 29);
+        assert.equal(sources.length, 30);
         assert.equal(new Set(sources).size, sources.length);
         for (const source of sources) {
           const entries = games.filter((game) => game.source === source);
@@ -6282,6 +6321,23 @@ export function reviewedSharedFileScopes({
         else {
           const h5Sources = assertSixH5(games, packages, readHead);
           if (file === 'infra/builds/six-taptap-h5.mjs') assert(sixH5PresetOnly(readHead(file)));
+          const serviceSources = [...sixH5Sources];
+          if (file === 'scripts/h5-game-services.mjs') {
+            const services = literalDeclaration(readHead(file), 'h5BasicServiceGames');
+            assert.equal(new Set(services).size, services.length);
+            for (const source of h5Sources)
+              if (services.includes(source.split('/').at(-1)) && !serviceSources.includes(source))
+                serviceSources.push(source);
+            assert(services.every((id) => serviceSources.includes('games/local/' + id)));
+          } else if (
+            file === 'platforms/competition/legacy-polyfills.js' ||
+            file === 'platforms/competition/game-bootstrap.js'
+          ) {
+            const extra = file.endsWith('game-bootstrap.js')
+              ? extraClubGames.slice(0, 1)
+              : [carromSource, ...extraClubGames];
+            serviceSources.push(...extra.filter((source) => h5Sources.includes(source)));
+          }
           const sharedConsumer = [
             'platforms/h5/game-rewards.js',
             'platforms/h5/interstitial.js',
@@ -6292,7 +6348,7 @@ export function reviewedSharedFileScopes({
             file === 'infra/builds/six-taptap-h5.mjs'
               ? presetH5Ids.map((id) => `games/local/${id}`)
               : [
-                  ...(sharedConsumer ? h5Sources : sixH5Sources),
+                  ...(sharedConsumer ? h5Sources : serviceSources),
                   ...flickRewardConsumers(file, games, packages).filter(
                     (source) => !h5Sources.includes(source),
                   ),
@@ -6352,6 +6408,14 @@ export function reviewedSharedFileScopes({
           readHead('scripts/h5-ad-config.mjs').includes('additionalH5Games')
         ) {
           sources.push(...assertSixH5(games, packages, readHead));
+          if (
+            ['scripts/build-games.mjs', 'game-build.local.mjs'].includes(file) &&
+            sources.includes(skyboundSource)
+          ) {
+            for (const dir of skyboundNative)
+              assert.equal(packages.filter((p) => p.dir === dir).length, 1);
+            sources.push(...skyboundNative);
+          }
         }
         if (file === 'scripts/competition-service-config.mjs') {
           assertSixH5(games, packages, readHead);
@@ -6406,6 +6470,11 @@ export function reviewedSharedFileScopes({
         if (gateway) assert(packages.some((pkg) => pkg.dir === 'apps/shell-web'));
         scopes.set(file, [
           ...Object.values(rankedConsumers),
+          ...extraClubGames.filter(
+            (source) =>
+              games.some((game) => game.source === source) &&
+              packages.some((pkg) => pkg.dir === source),
+          ),
           ...sixH5Sources.filter(
             (source) => !source.endsWith('/travel-bund') && !source.endsWith('/homebound-station'),
           ),
@@ -6615,6 +6684,7 @@ export function reviewedSharedFileScopes({
           ...(['scripts/deployment-bundle.mjs', 'scripts/deployment-bundle.test.mjs'].includes(file)
             ? [
                 ...competitionServiceIds.map((id) => competitionConsumers[id]),
+                ...extraClubGames.filter((source) => games.some((g) => g.source === source)),
                 ...sixH5Sources.filter(
                   (source) =>
                     !source.endsWith('/homebound-station') && !source.endsWith('/travel-bund'),

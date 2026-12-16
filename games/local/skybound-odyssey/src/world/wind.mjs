@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { aurora } from './aurora.mjs';
 import { Ink, V, TAU, rgb, blend } from './ink.mjs';
 import { location } from './terrain.mjs';
 import { GATE_LIMIT, SCENES, LENGTH, clamp, jumpHeight, randomFor, smooth } from '../content.mjs';
@@ -47,7 +48,25 @@ function token(type, paint, shine) {
     gem(a, 0.526, true);
     b.ring([0, 0, 0], 0.356, 0.012, 0xffae43, [0, 0, 0.41], 16, TAU * 0.79);
     halo(b, 2.18, 0xf68a0d);
-  } else if (type === 'shard') {
+  } else if (type === 'meteor') {
+    const core = new T.Group();
+    const rock = new Ink(),
+      fire = new Ink();
+    rock.ball([0, 0, 0], [0.86, 0.89, 0.76], 0x621336);
+    for (let i = 0; i < 11; i++) {
+      const x = Math.cos(i * 2.4) * 0.75,
+        z = Math.sin(i * 2.4) * 0.75;
+      rock.ball([x, Math.sin(i) * 0.51, z], [0.27, 0.36, 0.28], i % 3 ? 0xe74621 : 0xffad5a);
+      rock.rod([x, 0, z], [x * 0.5, 2.8 + Math.cos(i), z * 0.5], 0.19, 0.01, 0xff643a);
+    }
+    halo(fire, 5.3, 0xff5025);
+    rock.attach(core, paint.porcelain);
+    fire.attach(core, shine);
+    group.add(core);
+    a.ring([0, 0.14, 0], 1.35, 0.084, 0xff3616, [1.57, 0, 0]);
+    a.ring([0, 0.14, 0], 1.12, 0.05, 0xffad44, [1.57, 0, 0]);
+    for (const side of [-1, 1]) a.rod([side, 0.14, 0], [side * 1.7, 0.14, 0], 0.1, 0.03, 0xff925d);
+  } else if (type === 'shard' || type === 'spire') {
     for (const [x, h] of [
       [-0.53, 0.87],
       [0, 1.49],
@@ -110,14 +129,14 @@ function pickups(scene, paint) {
   const shine = paint.shader(radiant, additive);
   const prototypes = {},
     pools = {};
-  for (const key of ['star', 'shard', 'ring', 'red']) {
+  for (const key of ['star', 'shard', 'spire', 'meteor', 'ring', 'red']) {
     prototypes[key] = token(key, paint, shine);
     pools[key] = [];
   }
   function update(run) {
-    const counts = { star: 0, ring: 0, shard: 0, red: 0 };
+    const counts = { star: 0, ring: 0, shard: 0, spire: 0, meteor: 0, red: 0 };
     for (const o of run.items) {
-      if (o.passed || o.d > run.d + 139) continue;
+      if (o.type === 'gap' || o.passed || o.d > run.d + 139) continue;
       const key = o.type === 'gate' ? (run.speed > GATE_LIMIT ? 'red' : 'ring') : o.type;
       const index = counts[key]++;
       if (!pools[key][index]) {
@@ -129,12 +148,30 @@ function pickups(scene, paint) {
       obj.visible = true;
       const span = o.d - run.d;
       const star = key === 'star';
-      const height = star
-        ? 0.86 + 0.12 * Math.sin(run.time * 3 + o.d)
-        : key === 'shard'
-          ? 0.769
-          : 1.43;
-      const jump = jumpHeight(run, o.d);
+      if (key === 'meteor') {
+        const falling = obj.children[0];
+        falling.position.y =
+          0.92 + Math.min(32, Math.pow(span / Math.max(14, run.speed), 1.5) * 7.3);
+        falling.rotation.y = run.time * 3.9;
+      }
+      const height =
+        key === 'meteor'
+          ? 0
+          : key === 'spire'
+            ? 1.6
+            : star
+              ? 0.86 + 0.12 * Math.sin(run.time * 3 + o.d)
+              : key === 'shard'
+                ? 0.769
+                : 1.43;
+      const crossing =
+        star &&
+        run.items.find((g) => g.type === 'gap' && o.d >= g.d - 10 && o.d <= g.d + g.width + 8);
+      const jump =
+        jumpHeight(run, o.d) +
+        (crossing
+          ? 2.7 * Math.sin((Math.PI * (o.d - crossing.d + 10)) / (crossing.width + 18))
+          : 0);
       obj.position.fromArray(location(run, o.d, o.x, jump + height + 0.104));
       obj.rotation.set(
         0,
@@ -142,7 +179,7 @@ function pickups(scene, paint) {
         star ? Math.sin(o.d * 4 + run.time * 2) * 0.183 : 0,
       );
       const size = smooth(139, 99, span) * (star ? clamp(0.97 + span * 0.012, 1, 1.75) : 1);
-      obj.scale.setScalar(size);
+      obj.scale.set(size, key === 'spire' ? size * 2.22 : size, size);
     }
     for (const key of Object.keys(pools))
       for (let j = counts[key]; j < pools[key].length; j++) pools[key][j].visible = false;
@@ -156,16 +193,24 @@ function pickups(scene, paint) {
 }
 
 const sections = 32;
+function trailColor(run) {
+  if (run.ward > 0) return 0xaaffbc;
+  if (run.style?.特效 === 'ice-spark') return 0x71deff;
+  return { fox: 0xffae28, hare: 0x8deaff, deer: 0xff8625, cat: 0xee5aff }[run.stats.hero];
+}
 function trace(scene, paint) {
-  const bands = [];
+  const bands = [],
+    tone = { value: V(1, 1, 1) };
   const trailMaterial = paint.shader(
     `
+    uniform vec3 tone;
     void main(){
       float w=pow(1.-abs(2.*tex.x-1.),1.6);
       float streak=grit(vec2(tex.x*4.1,tex.y*1.7-clock*.9));
-      gl_FragColor=vec4(ink,w*(1.-tex.y)*(.16+.38*streak));
+      gl_FragColor=vec4(mix(ink,tone,.8),w*(1.-tex.y)*(.22+.45*streak));
     }`,
     additive,
+    { tone },
   );
   for (const offset of [-1, 1, 0]) {
     const a = new Ink();
@@ -182,6 +227,7 @@ function trace(scene, paint) {
   }
   const path = [];
   return (run, pos, wing, lean) => {
+    tone.value.copy(rgb(trailColor(run)));
     if (!path.length || path[0].d > run.d || path[0].d + 16 < run.d) path.length = 0;
     if (!path.length || path[0].d + 0.22 < run.d)
       path.unshift({ pos: pos.clone(), lean, d: run.d, wing });
@@ -276,7 +322,7 @@ function particles(scene, paint) {
   return (run, pos, dt, screen, reduced, wing) => {
     mat.uniforms.height.value = screen;
     const tint = rgb(SCENES[run.key].dust);
-    const gold = rgb(0xffb12a);
+    const gold = rgb(trailColor(run));
     if (!reduced) {
       puff(pos, Math.min(10, Math.ceil(dt * (run.boost ? 148 : 76))), 0.56, gold, 0.124, 3.4);
       if (wing < 0.15 && (run.key === 'snow' || run.key === 'meadow' || run.key === 'tide'))
@@ -290,6 +336,15 @@ function particles(scene, paint) {
             gold,
             0.193,
             8.7,
+          );
+        if (['revive', 'jump', 'skill'].includes(e.type))
+          puff(
+            pos,
+            e.type === 'jump' ? 32 : 84,
+            1.42,
+            e.type === 'revive' ? rgb(0xffefa6) : gold,
+            0.248,
+            11,
           );
         if (e.type === 'hit' || e.type === 'land')
           puff(pos, 63, 0.64, e.type === 'hit' ? rgb(0xff3818) : tint, 0.262, 10.7);
@@ -327,7 +382,8 @@ function particles(scene, paint) {
 }
 
 export function effects(scene, paint) {
-  const items = pickups(scene, paint);
+  const items = pickups(scene, paint),
+    magic = aurora(scene, paint);
   const trail = trace(scene, paint),
     dust = particles(scene, paint);
   const patch = new T.Mesh(
@@ -345,17 +401,24 @@ export function effects(scene, paint) {
   );
   scene.add(patch);
   return {
-    update(run, dt, pos, roll, wing, height, reduced, slope, jump) {
+    update(run, dt, pos, roll, wing, height, reduced, slope, jump, fall) {
       items.update(run);
+      magic.update(run, pos, reduced, slope, roll);
       trail(run, pos, wing, roll);
-      dust(run, pos, dt, height, reduced, wing);
+      if (!fall) dust(run, pos, dt, height, reduced, wing);
       const onCar = run.key === 'city' && run.d % LENGTH > 147 && run.d % LENGTH < 282;
-      patch.visible = wing < 0.98 && !onCar;
+      patch.visible =
+        wing < 0.98 &&
+        !onCar &&
+        !run.items.some((o) => o.type === 'gap' && o.d <= run.d && o.d + o.width > run.d);
       patch.position.fromArray(location(run, run.d, run.x, 0.104));
       patch.material.uniforms.strength.value = (1 - wing) * clamp(1 - jump * 0.19, 0, 1);
       patch.rotation.set(-Math.PI / 2 + slope, 0, 0);
       patch.rotateY(0.01);
     },
-    dispose: () => items.dispose(),
+    dispose() {
+      items.dispose();
+      magic.dispose();
+    },
   };
 }

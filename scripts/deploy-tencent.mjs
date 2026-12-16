@@ -257,6 +257,11 @@ export async function prepareBackend(destination, workspace = root) {
     'games/local/tetracube/assets/scripts/core/campaign.js',
     'games/local/tetracube/assets/scripts/core/engine.js',
     'games/local/tetracube/assets/scripts/core/config.js',
+    'games/local/skybound-odyssey/src/content.mjs',
+    'games/local/skybound-odyssey/src/flight.mjs',
+    'games/local/skybound-odyssey/src/progression.mjs',
+    'games/local/skybound-odyssey/src/protocol.mjs',
+    'games/local/skybound-odyssey/src/race.mjs',
     'games/local/night-overwatch/assets/scripts/core/Duel.ts',
     'games/local/night-overwatch/assets/scripts/core/Replay.ts',
     'games/local/night-overwatch/assets/scripts/core/Progression.ts',
@@ -412,6 +417,7 @@ async function main() {
     '022-carrom-wallet.sql',
     '023-game-clubs.sql',
     '024-tetracube-club.sql',
+    '025-skybound-club.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));
   await writeFile(

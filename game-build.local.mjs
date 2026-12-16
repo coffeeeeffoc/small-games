@@ -201,7 +201,40 @@ function clubProfile(games) {
 export const clubBuild = clubProfile(clubGames);
 
 // 修改此处即可切换默认项目，也可用 SMALL_GAMES_BUILD_PROFILE 临时选择。
+const skybound = 'skybound-odyssey';
+const skyChannel = (platform, type = 'minigame') => {
+  const name = platform.toUpperCase() + (type === 'h5' ? '_H5' : '');
+  return {
+    platform,
+    type,
+    ads: 'configured',
+    ...(type === 'minigame'
+      ? { appIds: { [skybound]: process.env['SKYBOUND_ODYSSEY_' + name + '_APP_ID'] || '' } }
+      : {}),
+    adUnits: { [skybound]: process.env['SKYBOUND_ODYSSEY_' + name + '_AD_UNIT_ID'] || '' },
+  };
+};
 const profiles = {
+  [skybound]: {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: [skybound],
+    buildType: 'test',
+    apiUrls: {
+      test: process.env.SKYBOUND_ODYSSEY_API_URL || localApi,
+      ...(process.env.SKYBOUND_ODYSSEY_PRODUCTION_API_URL
+        ? { production: process.env.SKYBOUND_ODYSSEY_PRODUCTION_API_URL }
+        : {}),
+    },
+    ads: [false],
+    backend: [process.env.SKYBOUND_ODYSSEY_OFFLINE !== '1'],
+    targets: [
+      skyChannel('wechat'),
+      skyChannel('taptap'),
+      skyChannel('bilibili'),
+      skyChannel('taptap', 'h5'),
+    ],
+  },
   'club-games': clubBuild,
   tetracube: {
     version: 2,

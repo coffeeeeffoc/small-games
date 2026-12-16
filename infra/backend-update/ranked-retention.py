@@ -10,7 +10,7 @@ ROOT = Path('/opt/small-games')
 BATCH = 100
 MAX_BATCHES = 10
 UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-GAMES = ('cage-rescue', 'tower-brake', 'night-overwatch', 'tetracube')
+GAMES = ('cage-rescue', 'tower-brake', 'night-overwatch', 'tetracube', 'skybound-odyssey')
 MODULE = 'file:///app/services/runtime-api/dist/competition/ranked-maintenance.js'
 STOP_REQUESTED = False
 

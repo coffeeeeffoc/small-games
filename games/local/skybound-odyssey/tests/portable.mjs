@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { writeFile } from 'node:fs/promises';
+import { saveEvidence } from '../scripts/evidence.mjs';
 import { chromium } from '@playwright/test';
 import {
   gpuArgs,
@@ -57,6 +57,16 @@ try {
   await page.screenshot({ path: 'outputs/offline-menu.jpg', quality: 95 });
   await click(page, '#routes-screen .back');
   await screen(page, 'home');
+  await click(page, '#port');
+  await screen(page, 'lodge');
+  for (const id of ['heroes', 'hare', 'back', 'runes', 'back', 'back']) {
+    const selector = '[data-act="' + id + '"]';
+    await page.waitForSelector(selector);
+    await click(page, selector);
+    await page.waitForTimeout(120);
+  }
+  await screen(page, 'home');
+  report.offlineJournal = ['hub', 'heroes', 'hare', 'runes'];
   await page.evaluate(() => window.sessionDriver.arm());
   await click(page, '#watch');
   await screen(page, 'play');
@@ -76,7 +86,7 @@ try {
   assert.deepEqual(report.errors, []);
   console.log('Offline tour passed', report.finish, report.file);
   const out = process.argv.includes('--evidence') ? 'docs/qa' : 'outputs';
-  await writeFile(out + '/portable.json', JSON.stringify(report, null, 2) + '\n');
+  await saveEvidence(out + '/portable.json', JSON.stringify(report, null, 2) + '\n');
 } finally {
   await browser.close();
 }

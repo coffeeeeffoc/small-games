@@ -63,6 +63,11 @@ const operationsMigration = await readFile(
   'utf8',
 );
 receipt.operationsMigrationSha256 = createHash('sha256').update(operationsMigration).digest('hex');
+const skyMigration = await readFile(
+  new URL('../infra/admin-console/migrations/006-skybound-control.sql', import.meta.url),
+  'utf8',
+);
+receipt.skyMigrationSha256 = createHash('sha256').update(skyMigration).digest('hex');
 const helperMigration = execFileSync(
   process.platform === 'win32' ? 'python' : 'python3',
   [
@@ -366,10 +371,9 @@ try {
   const legacy = {
     apiOrigins: ['http://localhost:8080'],
     games: Object.fromEntries(
-      CONTROL_GAMES.filter((id) => !['night-overwatch', 'tetracube'].includes(id)).map((id) => [
-        id,
-        'enabled',
-      ]),
+      CONTROL_GAMES.filter(
+        (id) => !['night-overwatch', 'tetracube', 'skybound-odyssey'].includes(id),
+      ).map((id) => [id, 'enabled']),
     ),
   };
   const legacyId = randomUUID(),
@@ -415,12 +419,30 @@ try {
   step('v4-to-v5-night-operations');
   rejectUnknownNightSchema(psql, operationsMigration, checked);
   assert.equal(history(), preserved);
-  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
-  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
-  rejectUnknownNightSchema(psql, operationsMigration, checked);
+  psql(operationsMigration);
   assert.equal(psql('select version from game_control.schema_version'), '5');
+  await managementHealth(503);
+  const priorPolicies = () =>
+    psql(
+      "select jsonb_agg(p order by game_id)::text from game_control.current_policy p where game_id<>'skybound-odyssey'",
+    );
+  const oldPolicies = priorPolicies();
+  step('v5-to-v6-skybound-control');
+  rejectUnknownNightSchema(psql, skyMigration, checked);
+  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  rejectUnknownNightSchema(psql, skyMigration, checked);
+  assert.equal(psql('select version from game_control.schema_version'), '6');
+  assert.equal(psql('select count(*) from game_control.current_policy'), '14');
+  assert.equal(priorPolicies(), oldPolicies);
+  assert.equal(
+    psql(
+      "select state||':'||kill_epoch||':'||revision from game_control.current_policy where game_id='skybound-odyssey'",
+    ),
+    'disabled:0:1',
+  );
   await managementHealth(200);
-  checked('control-enabled-management-health-rejects-schema2-3-4-and-accepts-schema5');
+  checked('control-enabled-management-health-rejects-schema2-3-4-5-and-accepts-schema6');
   assert.equal(history(), preserved);
   assert.equal(sentinel(), beforeSentinel);
   assert.equal(
@@ -430,7 +452,9 @@ try {
     'disabled:1',
   );
   assert.equal((await service.state(active)).digest, legacyDigest);
-  checked('v2-to-v3-to-v4-to-v5-idempotent-preserves-published-history-digest-policies-and-ACL');
+  checked(
+    'v2-to-v3-to-v4-to-v5-to-v6-idempotent-preserves-published-history-digest-policies-and-ACL',
+  );
   step('CAS-publish-rollback-and-kill-epoch');
   const snapshot = {
     apiOrigins: ['http://localhost:8080'],
@@ -522,6 +546,10 @@ try {
   );
   assert.equal(state.policies.find((policy) => policy.gameId === 'tetracube').state, 'disabled');
   assert.equal(
+    state.policies.find((policy) => policy.gameId === 'skybound-odyssey').state,
+    'disabled',
+  );
+  assert.equal(
     (await owner.db.execute(sql`select digest from game_control.revisions where id=${legacyId}`))[0]
       .digest,
     legacyDigest,
@@ -560,7 +588,7 @@ try {
     url: `postgres://runtime_app:${runtimePassword}@127.0.0.1:${guard()}/control_test`,
     checked,
   });
-  psql(operationsMigration);
+  psql(skyMigration);
   assert.equal((await service.state(active)).digest, state.digest);
   step('observation-and-restart-persistence');
   assert.equal(state.status, 'desired');
@@ -581,7 +609,7 @@ try {
   assert.equal((await restarted.state(active)).version, state.version);
   assert.equal((await restarted.members(active)).filter((member) => member.active).length, 1);
   assert.equal(sentinel(), beforeSentinel);
-  psql(operationsMigration);
+  psql(skyMigration);
   assert.deepEqual(
     (await restarted.state(active)).snapshot.nightOperations,
     state.snapshot.nightOperations,

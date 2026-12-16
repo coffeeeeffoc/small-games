@@ -4,10 +4,12 @@ import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { saveEvidence } from './evidence.mjs';
 import { buildId, sha256 } from './identity.mjs';
 
 const runtime = await buildId();
+const gpu = process.argv.includes('--gpu');
 const mobile = process.argv.includes('--mobile');
 const includeMasters = process.argv.includes('--masters');
 const evidence = process.argv.includes('--evidence');
@@ -30,6 +32,7 @@ const browser = await chromium.launch({
   channel,
   headless: true,
   args: [
+    ...(gpu ? ['--enable-gpu'] : []),
     '--autoplay-policy=no-user-gesture-required',
     '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding',
@@ -41,8 +44,20 @@ try {
   for (const [path, info] of entries) {
     assert.equal(await sha256(path), info.sha256);
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, offline: true });
+    // Ask the media pipeline which decoder it actually used. Enabling GPU
+    // support in a headless browser does not guarantee hardware decoding.
+    const decoder = {};
+    if (gpu) {
+      const session = await page.context().newCDPSession(page);
+      session.on('Media.playerPropertiesChanged', ({ properties }) => {
+        for (const { name, value } of properties)
+          if (['kVideoDecoderName', 'kIsPlatformVideoDecoder'].includes(name))
+            decoder[name] = value;
+      });
+      await session.send('Media.enable');
+    }
     const wrapper = resolve('outputs/player.html');
-    await writeFile(
+    await saveEvidence(
       wrapper,
       '<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;background:#000}video{width:100vw;height:100vh}</style><video playsinline muted preload="auto"></video>',
     );
@@ -110,6 +125,10 @@ try {
       },
       { url: pathToFileURL(resolve(path)).href, duration: info.seconds },
     );
+    if (gpu) {
+      state.decoder = decoder;
+      console.log('Decoder:', decoder);
+    }
     await page.close();
     assert.ok(state.ended && !state.errors && !state.seeks && state.rate === 1);
     assert.ok(
@@ -126,12 +145,12 @@ try {
     target.files[path.replace(/^publishing\//, '')] = { ...state, sha256: info.sha256 };
     console.log('Ended', path, state.frames, 'frames,', state.dropped, 'dropped by browser');
     if (Object.keys(report.files).length === 2)
-      await writeFile(
+      await saveEvidence(
         (evidence ? 'publishing' : 'outputs') + '/playback-validation.json',
         JSON.stringify(report, null, 2) + '\n',
       );
     if (target === masters)
-      await writeFile(
+      await saveEvidence(
         mobile ? 'outputs/mobile-playback.json' : 'outputs/masters-playback.json',
         JSON.stringify(masters, null, 2) + '\n',
       );

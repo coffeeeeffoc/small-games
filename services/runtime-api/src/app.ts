@@ -105,6 +105,7 @@ export function createRuntimeService(
       for (const name of [
         'tower',
         'tetracube',
+        'skybound',
         'cops',
         'letters',
         'realtime',

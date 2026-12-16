@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 spec = importlib.util.spec_from_file_location('retention', Path(__file__).with_name('ranked-retention.py'))
 retention = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(retention)
-RULES = {'cage-rescue':'rescue-ranked-v2','tower-brake':'tower-ranked-v2','night-overwatch':'night-input-replay-v12','tetracube':'tetracube-20261031-1'}
+RULES = {'cage-rescue':'rescue-ranked-v2','tower-brake':'tower-ranked-v2','night-overwatch':'night-input-replay-v12','tetracube':'tetracube-20261031-1','skybound-odyssey':'skybound-2'}
 CONTRACT = {'version':1,'maxAgeMs':86400000,'rules':RULES}
 POSTGRES = '--postgres' in sys.argv
 DOCKER = shutil.which('docker.exe') or 'docker'

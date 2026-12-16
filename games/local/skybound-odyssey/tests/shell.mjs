@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { mkdir, cp, writeFile, readFile } from 'node:fs/promises';
+import { saveEvidence } from '../scripts/evidence.mjs';
 import { chromium, expect } from '@playwright/test';
 import { exerciseStandalone } from '../../../../apps/shell-web/scripts/standalone-game-checks.mjs';
 import { gpuArgs } from '../scripts/browser-tools.mjs';
@@ -125,5 +126,5 @@ try {
   await browser.close();
   await server.close();
   const dir = process.argv.includes('--evidence') ? 'docs/qa' : 'outputs';
-  await writeFile(dir + '/shell.json', JSON.stringify(report, null, 2) + '\n');
+  await saveEvidence(dir + '/shell.json', JSON.stringify(report, null, 2) + '\n');
 }

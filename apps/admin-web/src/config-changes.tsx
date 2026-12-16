@@ -6,7 +6,12 @@ import { nightChanges } from './night-operations-model';
 export const stateNames = { enabled: '开放', draining: '停止新局', disabled: '停用并终止旧局结算' };
 export const editableSnapshot = (snapshot: Snapshot): Snapshot => ({
   ...snapshot,
-  games: { 'night-overwatch': 'disabled', tetracube: 'disabled', ...snapshot.games },
+  games: {
+    'night-overwatch': 'disabled',
+    tetracube: 'disabled',
+    'skybound-odyssey': 'disabled',
+    ...snapshot.games,
+  },
 });
 /** Diff grouped by what it affects, so game-specific edits read as belonging to that game. */
 export function changeGroups(before: Snapshot | null, after: Snapshot) {

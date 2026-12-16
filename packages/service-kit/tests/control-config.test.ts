@@ -13,7 +13,7 @@ const snapshot = () => ({
 });
 it('has exactly thirteen implemented IDs and the same canonical digest independent of JSON key order', () => {
   const normalized = normalizeControlSnapshot(snapshot());
-  expect(CONTROL_GAME_IDS).toHaveLength(13);
+  expect(CONTROL_GAME_IDS).toHaveLength(14);
   expect(CONTROL_GAME_IDS).not.toContain('tianxia-chalu');
   expect(normalized.apiOrigins).toEqual(['https://a.example', 'https://z.example']);
   const reversed = {
@@ -57,10 +57,9 @@ it('rejects missing/unknown game keys, origins, states, versions and digest drif
 
 it('verifies the original eleven-game digest before adding disabled night in memory', () => {
   const games = Object.fromEntries(
-    CONTROL_GAME_IDS.filter((id) => !['night-overwatch', 'tetracube'].includes(id)).map((id) => [
-      id,
-      'enabled',
-    ]),
+    CONTROL_GAME_IDS.filter(
+      (id) => !['night-overwatch', 'tetracube', 'skybound-odyssey'].includes(id),
+    ).map((id) => [id, 'enabled']),
   );
   const legacy = { apiOrigins: ['https://a.example'], games };
   const digest = createHash('sha256').update(JSON.stringify(legacy)).digest('hex');
@@ -80,7 +79,10 @@ it('verifies the original eleven-game digest before adding disabled night in mem
 
 it('preserves the twelve-game digest and rejects Tetracube without Night Overwatch', () => {
   const games = Object.fromEntries(
-    CONTROL_GAME_IDS.filter((id) => id !== 'tetracube').map((id) => [id, 'enabled']),
+    CONTROL_GAME_IDS.filter((id) => id !== 'tetracube' && id !== 'skybound-odyssey').map((id) => [
+      id,
+      'enabled',
+    ]),
   );
   const legacy = { apiOrigins: [], games };
   const digest = createHash('sha256').update(JSON.stringify(legacy)).digest('hex');
@@ -99,4 +101,19 @@ it('preserves the twelve-game digest and rejects Tetracube without Night Overwat
   };
   expect(() => normalizeControlSnapshot(wrong)).toThrow();
   expect(() => controlSnapshotDigest(wrong)).toThrow();
+});
+
+it('verifies the full signed 13-game catalog before normalizing skybound to disabled', () => {
+  const games = Object.fromEntries(
+    CONTROL_GAME_IDS.filter((id) => id !== 'skybound-odyssey').map((id) => [id, 'enabled']),
+  );
+  const old = { apiOrigins: [], games };
+  const before = createHash('sha256').update(JSON.stringify(old)).digest('hex');
+  expect(controlSnapshotDigest(old)).toBe(before);
+  const expanded = normalizeControlSnapshot(old);
+  expect(expanded.games['skybound-odyssey']).toBe('disabled');
+  expect(controlSnapshotDigest(expanded)).not.toBe(before);
+  const wrong = { ...games, 'skybound-odyssey': 'enabled' };
+  Reflect.deleteProperty(wrong, 'tetracube');
+  expect(() => controlSnapshotDigest({ ...old, games: wrong })).toThrow();
 });

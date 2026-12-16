@@ -1,7 +1,8 @@
 // Optional Android smoke test. Only run on the dedicated, offline AVD.
 // The WebView is observed over the test bridge. All input comes from Android.
 import { execFileSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { saveEvidence } from '../scripts/evidence.mjs';
 import { _android, expect as baseExpect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { buildId, sha256 } from '../scripts/identity.mjs';
@@ -36,7 +37,7 @@ const screen = async (name) => {
     windowsHide: true,
     maxBuffer: 18 * 1024 * 1024,
   });
-  await writeFile('outputs/android-' + name + '.png', buffer);
+  await saveEvidence('outputs/android-' + name + '.png', buffer);
   if (save && name !== 'error') {
     const jpg = execFileSync(
       'ffmpeg',
@@ -107,17 +108,18 @@ try {
       stage: document.querySelector('#stage')?.textContent,
       warning: document.getElementById('notice')?.innerText ?? '',
     }));
-  const tap = async (selector) => {
+  const tap = async (selector, delay = 455) => {
     await p.waitForFunction(() => !document.hidden && document.hasFocus());
-    await sleep(455);
-    const [x, y] = await p.locator(selector).evaluate((el) => {
+    if (delay) await sleep(delay);
+    adb('shell', 'input', 'tap', ...(await tapPoint(selector)));
+  };
+  const tapPoint = (selector) =>
+    p.locator(selector).evaluate((el) => {
       const r = el.getBoundingClientRect();
       return [r.x + r.width / 2, r.y + r.height / 2].map((v) =>
         String(Math.round(v * devicePixelRatio)),
       );
     });
-    adb('shell', 'input', 'tap', x, y);
-  };
   await sleep(700);
   report.webview = await p.evaluate(() => {
     const game = document.getElementById('game');
@@ -176,21 +178,21 @@ try {
   report.calibrated = calibrated;
   await tap('#start-game');
   await state('play');
-  await p.waitForFunction(() => Number(document.querySelector('#game').dataset.distance) > 8);
+  await p.waitForFunction(() => Number(document.querySelector('#game').dataset.distance) > 2);
   const before = await get();
   console.log('before', before);
-  sensor(2.1, 2.15, 9.35);
+  sensor(2.1, 3.05, 9.04);
   await p.waitForFunction(
     () =>
       window.latestGround?.[0] > 6 &&
       +document.querySelector('#speed b').textContent > 116 &&
-      +document.querySelector('#game').dataset.x > 1,
+      +document.querySelector('#game').dataset.x > 0.6,
     undefined,
     { timeout: 3700 },
   );
   const clockwise = await get();
   console.log('right', clockwise);
-  sensor(7.4, -2.7, 5.83);
+  sensor(7.4, -4.25, 4.8);
   await p.waitForFunction(
     () =>
       window.latestGround?.[0] < -6 &&
@@ -210,6 +212,58 @@ try {
   report.steps.push(
     'Emulated XYZ accelerometer to WebView orientation, steer both ways, speed up, brake',
   );
+  // Start the timing test from a known state. Direction and braking alone
+  // cannot carry this run across the first broken bridge.
+  await p.waitForSelector('#game[data-screen=result]', { timeout: 14000 });
+  assert.match(await p.locator('#result-screen').innerText(), /坠入云隙|滑出了航线/);
+  report.steps.push('Gravity steering alone cannot complete a run');
+  await tap('#retry');
+  await state('play');
+  // Separately measure a hands-off run after the emulated gravity has settled.
+  // PNG capture and JPEG encoding can outlast the next reaction window.
+  await p.waitForFunction(() => Number(document.querySelector('#game').dataset.distance) >= 53);
+  await screen('play');
+  await p.waitForSelector('#game[data-screen=result]', { timeout: 14000 });
+  const fall = await get();
+  assert.ok(fall.d >= 91 && fall.d <= 98);
+  assert.match(await p.locator('#result-screen').innerText(), /坠入云隙/);
+  report.steps.push('A hands-off run ends at the first cliff');
+  await screen('fall');
+  await tap('#retry');
+  await state('play');
+  const jumpPoint = await tapPoint('#jump'),
+    pausePoint = await tapPoint('#pause-button');
+  await p.evaluate(() => {
+    window.jumpTrace = [];
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        window.jumpTrace.push({
+          target: event.target.closest('button')?.id,
+          d: Number(document.querySelector('#game').dataset.distance),
+        });
+      },
+      { capture: true, once: true },
+    );
+  });
+  await p.waitForFunction(
+    () => document.querySelector('#game').dataset.urgent === 'true',
+    undefined,
+    { timeout: 10000 },
+  );
+  adb('shell', 'input', 'tap', ...jumpPoint);
+  const approach = await p.evaluate(() => window.jumpTrace[0]);
+  console.log('Takeoff', jumpPoint, approach);
+  assert.equal(approach?.target, 'jump');
+  await p.waitForFunction(
+    () => Number(document.querySelector('#game').dataset.distance) > 104,
+    undefined,
+    { timeout: 8000 },
+  );
+  await state('play');
+  const landing = await get();
+  report.jump = { fall: fall.d, approach: approach.d, landing: landing.d };
+  report.steps.push('Retry, native touch jump and clear the first gap');
   const touchBefore = await get();
   const [x, y] = await p.evaluate(() =>
     [innerWidth * 0.81, innerHeight * 0.6].map((v) => String(Math.round(v * devicePixelRatio))),
@@ -219,8 +273,7 @@ try {
   console.log('touch', touchBefore, touchAfter);
   report.touchTrace = [touchBefore, touchAfter];
   assert.ok(touchAfter.x > touchBefore.x + 0.1);
-  await screen('play');
-  await tap('#pause-button');
+  adb('shell', 'input', 'tap', ...pausePoint);
   await state('pause');
   const d = (await get()).d;
   await sleep(600);
@@ -307,8 +360,8 @@ try {
   }
   assert.deepEqual(report.errors, []);
   for (const [name, buffer] of pictures)
-    await writeFile(dest + '/android-' + name + '.jpg', buffer);
-  await writeFile(dest + '/android.json', JSON.stringify(report, null, 2) + '\n');
+    await saveEvidence(dest + '/android-' + name + '.jpg', buffer);
+  await saveEvidence(dest + '/android.json', JSON.stringify(report, null, 2) + '\n');
   console.log('Android checks passed', report.steps);
 } catch (e) {
   await screen('error').catch(() => {});

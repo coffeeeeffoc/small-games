@@ -39,6 +39,98 @@ const h5Configuration = {
   targets: [{ platform: 'taptap', type: 'h5' }],
 };
 
+test('Skybound bundles four channels and gates ads, tools, services and release identities per build', () => {
+  // Load the env-based profile in isolation: no real IDs, credentials or developer presets.
+  const config = (env = {}) => {
+    const setup = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        "import config from './game-build.local.mjs'; console.log(JSON.stringify(config))",
+      ],
+      {
+        cwd: fileURLToPath(new URL('../', import.meta.url)),
+        env: {
+          SMALL_GAMES_BUILD_PROFILE: 'skybound-odyssey',
+          SKYBOUND_ODYSSEY_API_URL: 'https://test.example/v1',
+          ...env,
+        },
+        windowsHide: true,
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(setup.status, 0, setup.stderr);
+    return parseGameBuildConfig(JSON.parse(setup.stdout));
+  };
+  const preview = gameBuildPlan(config());
+  assert.deepEqual(
+    preview.map((j) => [j.platform, j.type]),
+    [
+      ['wechat', 'minigame'],
+      ['taptap', 'minigame'],
+      ['bilibili', 'minigame'],
+      ['taptap', 'h5'],
+    ],
+  );
+  assert(
+    preview.every(
+      (j) =>
+        j.buildType === 'test' &&
+        !j.devMode &&
+        !j.effectiveAdsEnabled &&
+        j.backend &&
+        j.apiUrl === 'https://test.example/v1',
+    ),
+  );
+  const offline = gameBuildPlan(config({ SKYBOUND_ODYSSEY_OFFLINE: '1' }), 'development');
+  assert(offline.every((j) => j.devMode && !j.backend && !j.apiUrl));
+  assert.throws(() => gameBuildPlan(config(), 'production'), /BUILD_API_URL_REQUIRED/);
+  const ids = {
+    SKYBOUND_ODYSSEY_PRODUCTION_API_URL: 'https://example.test/live/v1',
+    SKYBOUND_ODYSSEY_WECHAT_APP_ID: 'wx0123456789abcdef',
+    SKYBOUND_ODYSSEY_TAPTAP_APP_ID: 'taptest123',
+    SKYBOUND_ODYSSEY_BILIBILI_APP_ID: 'biligameABC123',
+  };
+  for (const id of Object.keys(ids).filter((k) => k.endsWith('_APP_ID'))) {
+    assert.throws(
+      () => gameBuildPlan(config({ ...ids, [id]: '' }), 'production'),
+      /WeChat release requires|BUILD_APP_IDS/,
+    );
+  }
+  const releases = gameBuildPlan(
+    config({
+      ...ids,
+      SKYBOUND_ODYSSEY_WECHAT_AD_UNIT_ID: 'adunit-123abc',
+      SKYBOUND_ODYSSEY_TAPTAP_H5_AD_UNIT_ID: 'test-tap-h5',
+    }),
+    'production',
+  );
+  assert(
+    releases.every(
+      (j) =>
+        j.buildType === 'production' &&
+        !j.devMode &&
+        j.apiUrl === ids.SKYBOUND_ODYSSEY_PRODUCTION_API_URL,
+    ),
+  );
+  assert(releases.filter((j) => j.type === 'minigame').every((j) => j.release));
+  assert.deepEqual(
+    releases.map((j) => j.effectiveAdsEnabled),
+    [true, false, false, true],
+  );
+  assert.deepEqual(
+    gameBuildPlan(
+      config({
+        ...ids,
+        SKYBOUND_ODYSSEY_TAPTAP_AD_UNIT_ID: 'tap-test',
+        SKYBOUND_ODYSSEY_BILIBILI_AD_UNIT_ID: 'bili-test',
+      }),
+    ).map((j) => j.effectiveAdsEnabled),
+    [false, true, true, false],
+  );
+});
+
 test('twelve reward games package isolated ads-on/off H5 variants; castle stays excluded', async () => {
   const games = [
     'homebound-station',

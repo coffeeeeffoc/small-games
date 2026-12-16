@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
+import { saveEvidence } from '../scripts/evidence.mjs';
 import {
   runBrowser,
   installClock,
@@ -9,6 +10,7 @@ import {
   frame,
   screen,
   checkBrowser,
+  snapshot,
 } from '../scripts/browser-tools.mjs';
 import { JOURNEY, LENGTH, routeById } from '../src/content.mjs';
 import { buildId } from '../scripts/identity.mjs';
@@ -64,7 +66,7 @@ async function snap(p, name, wait = 409) {
     name + ' has obscured or undersized buttons ' + JSON.stringify(wrong),
   );
   const { width, height } = p.viewportSize();
-  if (name) await p.screenshot({ path: dir + '/' + name + '-' + width + 'x' + height + '.png' });
+  if (name) await snapshot(p, dir + '/' + name + '-' + width + 'x' + height + '.png');
 }
 const read = (p) => p.evaluate(() => window.SmallGamesDev.inspect().game);
 const distance = (p) => p.evaluate(() => Number(document.querySelector('#game').dataset.distance));
@@ -184,16 +186,16 @@ async function guide(b, url) {
   await screen(page, 'home');
   await page.evaluate(() => window.sessionDriver.arm());
   await press(page, '#start-game', 'play');
-  assert.match(await page.textContent('#tutorial'), /左右拖动/);
+  assert.match(await page.textContent('#tutorial'), /双铃/);
   await click(page, '#tutorial');
-  assert.equal((await read(page)).progress.seen, 15);
+  assert.equal((await read(page)).progress.seen, 63);
   await press(page, '#pause-button', 'pause');
   await press(page, '#pause-retry', 'play');
   assert.equal(await page.locator('#tutorial').isVisible(), false);
   await page.waitForTimeout(110);
   await page.reload();
   await screen(page, 'home');
-  assert.equal((await read(page)).progress.seen, 15);
+  assert.equal((await read(page)).progress.seen, 63);
   await press(page, '#help-button', 'help');
   await click(page, '#relearn');
   assert.equal((await read(page)).progress.seen, 0);
@@ -201,25 +203,40 @@ async function guide(b, url) {
   await press(page, '#help-screen .back', 'home');
   await page.evaluate(() => window.sessionDriver.arm());
   await press(page, '#start-game', 'play');
-  assert.match(await page.textContent('#tutorial'), /左右拖动/);
+  assert.match(await page.textContent('#tutorial'), /双铃/);
   const tick = async (n) => {
     for (let i = 0; i < n; i++) await frame(page, 0.1);
   };
-  await tick(52);
-  assert.match(await page.textContent('#tutorial'), /上滑加速/);
-  await tick(50);
-  assert.match(await page.textContent('#tutorial'), /追风/);
-  await tick(42);
-  assert.equal((await read(page)).progress.seen, 7);
+  await tick(27);
+  assert.match(await page.textContent('#alert'), /现在起跳/);
+  await click(page, '#jump');
+  await tick(5);
+  assert.match(await page.textContent('#tutorial'), /左右拖动/);
+  assert.equal((await read(page)).jumps, 1);
+  assert.ok((await read(page)).energy < 100);
+  await tick(28);
+  await click(page, '#skill');
+  await tick(1);
+  assert.equal((await read(page)).skills, 1);
+  assert.ok((await read(page)).progress.seen & 32);
   await press(page, '#pause-button', 'pause');
   await press(page, '#pause-screen [data-go=home]', 'home');
+  await calibrate(page);
   await press(page, '#routes-button', 'routes');
   await press(page, '[data-route=snowline]', 'play');
-  assert.match(await page.textContent('#tutorial'), /90 km\/h/);
-  await tick(43);
-  assert.equal((await read(page)).progress.seen, 15);
-  await tick(1);
-  assert.equal(await page.locator('#tutorial').isVisible(), false);
+  const drive = driver('snowline', (await read(page)).seed);
+  let gate = false,
+    boost = false,
+    combo = false;
+  for (let i = 0; i < 180; ++i) {
+    const tip = await page.textContent('#tutorial');
+    gate ||= tip.includes('金门');
+    boost ||= tip.includes('加速');
+    combo ||= tip.includes('六星');
+    if (gate && boost && combo) break;
+    await frame(page, 0.1, drive.next(0.1));
+  }
+  assert.ok(gate && boost && combo);
   await page.close();
   check(
     'Skip, retry, durable hints, manual replay of steering/speed/combo and challenge gate hint',
@@ -383,9 +400,10 @@ async function journeys(b, url) {
   assert.match(await p.textContent('#mode'), /不记成绩/);
   for (let i = 0; i < 2600 && (await frame(p, 0.1, [0, -31]))[0] === 'play'; i++);
   assert.equal((await read(p)).progress.runs, 0);
-  assert.equal((await read(p)).status, 'complete');
+  await screen(p, 'result');
+  assert.equal((await read(p)).status, 'failed');
   await press(p, '#result-screen [data-go=home]', 'home');
-  check('Hands-off tour, continuous handoff, practice reward isolation, finish without steering');
+  check('Hands-off tour, continuous handoff, practice reward isolation, failure without steering');
   await press(p, '#routes-button', 'routes');
   await press(p, '[data-route=snowline]', 'play');
   let failure;
@@ -396,6 +414,8 @@ async function journeys(b, url) {
       break;
     }
   }
+  await screen(p, 'result');
+  failure ??= await read(p);
   assert.equal(failure?.status, 'failed');
   assert.ok(await p.textContent('#reason'));
   assert.deepEqual(failure.progress.completed, []);
@@ -454,7 +474,7 @@ async function journeys(b, url) {
       id === 'endless' ? 'playing' : 'complete',
       id + ' ' + (await p.textContent('#reason')),
     );
-    assert.ok(final.hearts === run.route.hearts);
+    assert.ok(final.health >= 100 && final.gaps >= 2 * run.route.scenes.length);
     if (id !== 'endless') {
       assert.equal(final.progress.runs, ++attempt);
       assert.ok(final.progress.completed.includes(id));
@@ -571,11 +591,14 @@ async function developer(b, url) {
   await p.goto(url + '?dev=1');
   await screen(p, 'home');
   await p.getByRole('button', { name: '开发者调试', exact: true }).click();
-  assert.equal(await p.locator('[data-actions] button').count(), 10);
+  assert.equal(await p.locator('[data-actions] button').count(), 15);
+  await p.getByRole('button', { name: /开关 · 生命 350/ }).click();
   await p.getByRole('button', { name: /试玩 · 星海彼岸/ }).click();
   await screen(p, 'play');
   const s = await read(p);
   assert.equal(s.stage, 'orbit');
+  assert.equal(s.stats.health, 350);
+  assert.ok(s.history.length >= 2);
   assert.ok(s.practice);
   await p.waitForFunction(() => document.activeElement?.id === 'surface', null, { timeout: 2600 });
   await p.keyboard.down('ArrowRight');
@@ -599,5 +622,5 @@ await runBrowser(async (b, url) => {
 assert.deepEqual(errors, []);
 assert.equal(report.runtime, await buildId(), 'Runtime changed during browser tests');
 if (!process.env.SUITE)
-  await writeFile(dir + '/report.json', JSON.stringify(report, null, 2) + '\n');
+  await saveEvidence(dir + '/report.json', JSON.stringify(report, null, 2) + '\n');
 console.log('Browser scenarios passed');

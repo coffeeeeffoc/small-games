@@ -486,10 +486,11 @@ export function createCompetitionStore(
     if (rule.duel) {
       const ids = room.players.map((p) => p.id).sort();
       if (room.players.every((p) => p.result?.eligible)) {
-        // Tetracube uses the same Shanghai day for both opponents' rewards
+        // Tetracube and Skybound use the same Shanghai day for both opponents' rewards
         // and their daily tasks. Other ladders keep their existing UTC reset.
         const day = Math.floor(
-          (settledAt + (room.game === 'tetracube' ? 8 * 3600000 : 0)) / 86400000,
+          (settledAt + (['tetracube', 'skybound-odyssey'].includes(room.game) ? 8 * 3600000 : 0)) /
+            86400000,
         );
         const recorded = await tx.execute(
           sql`insert into runtime.competition_duels values(${boardOf(rule)},${day},${ids[0]},${ids[1]},${room.code}) on conflict do nothing returning match_id`,
@@ -682,7 +683,12 @@ export function createCompetitionStore(
     await finish(room, tx);
     room.deadline = Number.MAX_SAFE_INTEGER;
   }
-  async function match(auth: PlayerAuth, game: string, buildId?: string) {
+  async function match(
+    auth: PlayerAuth,
+    game: string,
+    buildId?: string,
+    queue?: { mode: string; version: string; recover?: true },
+  ) {
     const playerId = playerIdOf(auth);
     return db.transaction(async (tx) => {
       const policy = await gamePolicy(control, tx, game);
@@ -691,6 +697,11 @@ export function createCompetitionStore(
           ? publishedNightRelease(release, policy?.nightOperations)
           : release;
       const rule = clientRule(game, buildId, currentRelease);
+      if (game === 'skybound-odyssey') {
+        if (queue?.version !== rule.version) throw new CompetitionError('RULE_VERSION_CHANGED');
+        if (!rule.modes?.some((m) => m.id === queue.mode))
+          throw new CompetitionError('INVALID_MODE', 422);
+      }
       // Preserve the actual ruleset mode. A queue ticket is never a joinable friend room.
       if (isClubDuel(game) || game === 'tower-brake') {
         await lockMatch(tx, game);
@@ -699,12 +710,17 @@ export function createCompetitionStore(
         const [hit] = await tx.execute(sql`select data from runtime.competition_rooms
           where data->>'game'=${game} and data->>'version'=${rule.version}
           and data->>'quickMatch'='true' and expires_at>${now()}
+          ${queue ? sql`and not (data->'players' @> ${json([{ id: playerId, left: true }])}::jsonb)` : sql``}
+          ${queue ? sql`and (data->>'mode'=${queue.mode} or data->'players' @> ${json([{ id: playerId }])}::jsonb)` : sql``}
           and coalesce((data->>'killEpoch')::bigint,0)=${policy?.killEpoch ?? 0}
           and (data->>'status'='waiting' or (data->>'status'='playing' and data->'players' @> ${json([{ id: playerId }])}::jsonb))
           order by (data->'players' @> ${json([{ id: playerId }])}::jsonb) desc,
             (data->>'createdAt')::bigint,code limit 1 for update`);
         let ticket = hit?.data as Room | undefined;
         if (ticket?.players.some((p) => p.id === playerId)) return view(ticket, playerId, tx);
+        // A dropped response may only reclaim the caller's existing ticket.
+        // Never create a queue or pair them with another player on recovery.
+        if (queue?.recover) throw new CompetitionError('ROOM_NOT_FOUND', 404);
         if (ticket) {
           ticket.players.push({
             id: playerId,
@@ -718,7 +734,7 @@ export function createCompetitionStore(
           ticket = await create(
             auth,
             game,
-            { role: rule.roles?.[randomInt(rule.roles.length)] },
+            { role: rule.roles?.[randomInt(rule.roles.length)], mode: queue?.mode },
             tx,
           );
           ticket.quickMatch = true;
@@ -1324,7 +1340,7 @@ export function createCompetitionStore(
         previewRoom.game === 'night-overwatch' ||
         ruleFor(previewRoom.game, previewRoom.version).lobby;
       const policy =
-        operation !== 'leave' || lobby
+        operation !== 'leave' || lobby || previewRoom.game === 'skybound-odyssey'
           ? await gamePolicy(control, tx, previewRoom.game)
           : undefined;
       if (
@@ -1414,9 +1430,19 @@ export function createCompetitionStore(
       if (room.version !== rule.version) throw new CompetitionError('RULE_VERSION_CHANGED');
       if (rule.lobby) return lobbyAction(room, playerId, operation, input, tx, policy);
       if (operation === 'leave') {
-        if (!room.players.some((p) => p.id === playerId))
-          throw new CompetitionError('NOT_A_MEMBER', 403);
-        if (room.status === 'waiting' || room.status === 'playing') room.status = 'abandoned';
+        const seat = room.players.findIndex((p) => p.id === playerId);
+        if (seat < 0) throw new CompetitionError('NOT_A_MEMBER', 403);
+        if (
+          room.status === 'playing' &&
+          !invalid &&
+          rule.duel &&
+          rule.withdraw &&
+          rule.withdraw(room.players[0]!.state, now() - room.startedAt!, seat)
+        ) {
+          room.players[seat]!.left = true;
+          await finish(room, tx);
+        } else if (room.status === 'waiting' || room.status === 'playing')
+          room.status = 'abandoned';
         await tx.execute(
           sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${code}`,
         );
