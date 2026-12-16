@@ -43,7 +43,7 @@
       "0522891eccfc3bc7f1f6eb725f53b9ad8fbea8dfa683d4c120f3f6473e87c4f3"
     ]
   ],
-  "artifactSha256": "e37ba90872b60b76373a78a50e871794f502bd8de67c2aab00f9b9886e958283",
+  "artifactSha256": "5f90d427d08cb9e73707d2cc295f708500f9b3db99d88bca7bdd81bf87395995",
   "runtimeFiles": [
     {
       "path": "art/city-models.json",
@@ -97,8 +97,8 @@
     },
     {
       "path": "dev-mode.js",
-      "bytes": 16244,
-      "sha256": "ad9b2b90d7c3d9318b5655e27d932bfca1c4fe6b183c841fb78c70d3c247f2e1"
+      "bytes": 16833,
+      "sha256": "de902b1559ce86de29844939b9a4d860ecfb6fb25b15d0f031ad3acadb44536e"
     },
     {
       "path": "game/ChaseGame.js",

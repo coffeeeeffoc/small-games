@@ -1,551 +1,64 @@
-<!doctype html>
-<html lang="zh-CN">
-  <head><script data-competition-service>globalThis.__COMPETITION_CONFIG__={"tapServices":{"enabled":false},"game":"cops-robbers-realtime","platform":"h5","serviceManaged":true,"competitionEnabled":true,"apiUrl":"https://api.nenggongzhiren.cn/small-games/v1"};</script>
-    <script src="./dev-mode.js"></script>
-    <meta charset="UTF-8" />
-    <script defer src="./src/safe-area.js"></script>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#fff8eb" />
-    <meta
-      name="description"
-      content="指挥可爱的保安与小偷，封路、包抄、实时收网。100 个街区，试试你的包抄战术！"
-    />
-    <title>别跑！街区围捕 · 保安与小偷</title>
-    <link rel="stylesheet" href="./src/style.css" />
-    <link rel="stylesheet" href="./src/appearance.css" />
-    <link rel="stylesheet" href="./src/cartoon.css" />
-    <script>
-      globalThis.__CLASSIC_CHASE_ROLES__ = true;
-    </script>
-  <script src="./platform-config.js"></script></head>
-  <body data-screen="home">
-    <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <symbol id="i-settings" viewBox="0 0 24 24">
-          <path d="m9 3-1 3-3 1-2 3 2 2v3l3 2 1 4h6l1-4 3-2v-3l2-2-2-3-3-1-1-3z" />
-          <circle cx="12" cy="12" r="3" />
-        </symbol>
-        <symbol id="i-home" viewBox="0 0 24 24">
-          <path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" />
-        </symbol>
-        <symbol id="i-pause" viewBox="0 0 24 24">
-          <rect x="6" y="4" width="4" height="16" fill="currentColor" stroke="none" />
-          <rect x="14" y="4" width="4" height="16" fill="currentColor" stroke="none" />
-        </symbol>
-        <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 4 12 8-12 8z" /></symbol>
-        <symbol id="i-sound" viewBox="0 0 24 24">
-          <path d="m11 4-5 4H3v8h3l5 4zM15 8a6 6 0 0 1 0 8M18 4a11 11 0 0 1 0 16" />
-        </symbol>
-        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" /></symbol>
-        <symbol id="i-help" viewBox="0 0 24 24">
-          <rect x="5" y="4" width="14" height="18" rx="2" />
-          <path d="M9 2h6v5H9zM9 12h6M9 16h6" />
-        </symbol>
-        <symbol id="i-trophy" viewBox="0 0 24 24">
-          <path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v4q0 4 5 4M17 5h4v4q0 4-5 4M12 15v6M7 21h10" />
-        </symbol>
-        <symbol id="i-bolt" viewBox="0 0 24 24">
-          <path d="m14 2-9 12h6l-1 8 9-12h-6z" fill="currentColor" stroke="none" />
-        </symbol>
-        <symbol id="i-friends" viewBox="0 0 24 24">
-          <circle cx="8" cy="7" r="4" />
-          <path d="M1 21v-4a7 7 0 0 1 14 0v4zM16 3a4 4 0 0 1 0 8M17 14q6 0 6 7" />
-        </symbol>
-        <symbol id="i-shield" viewBox="0 0 24 24">
-          <path d="m12 2 8 3v7c0 5-8 10-8 10S4 17 4 12V5zM8 12l3 3 5-6" />
-        </symbol>
-        <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7" /></symbol>
-        <symbol id="i-map" viewBox="0 0 24 24">
-          <path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16" />
-        </symbol>
-        <symbol id="i-clock" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 6v6l4 2" />
-        </symbol>
-        <symbol id="i-star" viewBox="0 0 24 24">
-          <path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" />
-        </symbol>
-        <symbol id="i-flag" viewBox="0 0 24 24">
-          <path d="M5 22V3c5-4 9 4 14 0v10c-5 4-9-4-14 0" />
-        </symbol>
-      </defs>
-    </svg>
-    <main class="app-shell">
-      <section id="home-screen" class="screen home-screen" aria-label="街区围捕首页">
-        <header class="home-top">
-          <div class="home-greeting">
-            <span class="profile-portrait" data-home-avatar="cop" role="img" aria-label="街区围捕"></span>
-          </div>
-          <div class="home-tools">
-            <button id="settings-button" class="icon-button" aria-label="设置">
-              <svg><use href="#i-settings" /></svg>
-            </button>
-          </div>
-        </header>
-        <div class="home-hero">
-          <img class="home-city" src="./src/assets/home-city.webp" alt="阳光下的小小街区" />
-          <div class="home-title">
-            <span class="hero-sparkle" aria-hidden="true">✦</span>
-            <h1>别跑<span>！</span></h1>
-            <span class="title-ribbon">街 区 围 捕</span>
-          </div>
-          <div class="hero-characters" aria-hidden="true">
-            <div class="hero-cop" data-character="cop"></div>
-            <div class="hero-robber" data-character="robber"></div>
-            <span class="hero-dash">✦</span>
-          </div>
-          <span class="home-progress"
-            ><svg><use href="#i-shield" /></svg><span id="home-progress">0 个街区已完成</span></span
-          >
-        </div>
-        <div class="home-actions">
-          <button id="levels-button" class="button primary home-start">
-            <svg><use href="#i-play" /></svg>开始游戏<span class="button-star" aria-hidden="true"
-              >✦</span
-            >
-          </button>
-          <div class="home-shortcuts" hidden>
-            <button
-              id="friends-button"
-              class="shortcut-card friends-card"
-              data-competition-entry="friends"
-              hidden
-              disabled
-            >
-              <span class="shortcut-icon"
-                ><svg><use href="#i-friends" /></svg
-              ></span>
-              <div><strong>好友 PK</strong><small>叫上搭档，比一局</small></div>
-              <svg class="shortcut-arrow"><use href="#i-arrow" /></svg></button
-            ><button id="records-button" class="shortcut-card records-card" hidden disabled>
-              <span class="shortcut-icon"
-                ><svg><use href="#i-trophy" /></svg
-              ></span>
-              <div><strong>全站榜</strong><small>看看谁是围捕高手</small></div>
-              <svg class="shortcut-arrow"><use href="#i-arrow" /></svg>
-            </button>
-          </div>
-        </div>
-        <nav class="home-nav" aria-label="首页功能">
-          <button id="appearance-button">
-            <span data-home-avatar="cop"></span><strong>角色装扮</strong></button
-          ><button id="help-button">
-            <svg><use href="#i-help" /></svg><strong>行动手册</strong>
-          </button>
-        </nav>
-        <button id="home-share" class="button quiet">分享游戏</button>
-      </section>
-      <section
-        id="settings-page"
-        class="screen game-page settings-page"
-        data-game-page
-        aria-labelledby="settings-title"
-        hidden
-        tabindex="-1"
-      >
-        <header class="page-head">
-          <button class="icon-button" data-close aria-label="返回首页">
-            <svg><use href="#i-back" /></svg>
-          </button>
-          <div>
-            <h2 id="settings-title">小小设置站</h2>
-            <p>调到你喜欢的样子，再出发！</p>
-          </div>
-        </header>
-        <div class="settings-mascot" data-character="cop" aria-hidden="true"></div>
-        <div class="settings-card">
-          <span class="settings-icon"
-            ><svg><use href="#i-sound" /></svg
-          ></span>
-          <div>
-            <strong>游戏声音</strong>
-            <p>让追逐更热闹一点</p>
-          </div>
-          <button id="sound-button" class="button quiet" aria-label="关闭声音" aria-pressed="true">
-            已开启
-          </button>
-        </div>
-        <p class="settings-note">声音偏好会自动保存，下一次出发也记得。</p>
-        <button class="button primary wide" data-close>准备好啦，返回首页</button>
-      </section>
-      <section id="level-screen" class="screen level-screen" aria-label="出发准备" hidden>
-        <header class="page-head">
-          <button class="icon-button" data-home aria-label="返回首页">
-            <svg><use href="#i-back" /></svg>
-          </button>
-          <div>
-            <h2>出发去收网</h2>
-            <p>选好阵营，开始你的街区行动</p>
-          </div>
-          <span id="campaign-count">0 / 100</span>
-        </header>
-        <div class="selection-body">
-          <div class="setup-cheer">
-            <span aria-hidden="true">✦</span><strong>选好搭档，出发咯！</strong
-            ><small>今天的街区，等你来守护</small>
-          </div>
-          <div id="game-setup" class="game-setup" aria-label="开局设置">
-            <label class="choice-field role-field"
-              ><span>这次，你是哪一队？</span
-              ><select id="role-select" hidden aria-hidden="true" tabindex="-1">
-                <option value="cop">保安</option>
-                <option value="robber">小偷</option></select
-              ><span class="role-choices"
-                ><button
-                  type="button"
-                  class="role-choice cop-choice"
-                  data-choice-for="role-select"
-                  data-value="cop"
-                >
-                  <span data-character="cop"></span><strong>我是保安</strong
-                  ><small>封住退路，合作收网</small
-                  ><i class="choice-check" aria-hidden="true">✓</i></button
-                ><button
-                  type="button"
-                  class="role-choice robber-choice"
-                  data-choice-for="role-select"
-                  data-value="robber"
-                >
-                  <span data-character="robber"></span><strong>我是小偷</strong
-                  ><small>抓住空档，机灵突围</small><i class="choice-check" aria-hidden="true">✓</i>
-                </button></span
-              ></label
-            >
-            <label class="choice-field mode-field"
-              ><span>想怎么玩？</span
-              ><select id="mode-select" hidden aria-hidden="true" tabindex="-1">
-                <option value="challenge">街区挑战</option>
-                <option value="quick">战术试炼</option>
-                <option value="classic">自由追逐</option>
-                <option value="escape">出口竞速</option></select
-              ><span class="mode-choices"
-                ><button type="button" data-choice-for="mode-select" data-value="challenge">
-                  <svg><use href="#i-map" /></svg><strong>街区挑战</strong
-                  ><small>100 关 · 慢慢成为高手</small></button
-                ><button type="button" data-choice-for="mode-select" data-value="quick">
-                  <svg><use href="#i-star" /></svg><strong>战术试炼</strong
-                  ><small>3 张小图 · 轻松上手</small></button
-                ><button type="button" data-choice-for="mode-select" data-value="classic">
-                  <svg><use href="#i-shield" /></svg><strong>自由追逐</strong
-                  ><small>两分钟 · 斗智斗勇</small></button
-                ><button type="button" data-choice-for="mode-select" data-value="escape">
-                  <svg><use href="#i-flag" /></svg><strong>出口竞速</strong
-                  ><small>抢先封口 · 别让他跑了</small>
-                </button></span
-              ></label
-            >
-            <label class="choice-field"
-              ><span>谁先出发？<small id="initiative-note">先行动的一队提前 2 秒起步</small></span
-              ><select id="initiative-select" hidden aria-hidden="true" tabindex="-1">
-                <option value="random">系统分配</option>
-                <option value="first">我方先动</option>
-                <option value="second">对方先动</option></select
-              ><span class="segmented"
-                ><button type="button" data-choice-for="initiative-select" data-value="random">
-                  随机分配</button
-                ><button type="button" data-choice-for="initiative-select" data-value="first">
-                  我方先动</button
-                ><button type="button" data-choice-for="initiative-select" data-value="second">
-                  对方先动
-                </button></span
-              ></label
-            >
-            <label class="choice-field"
-              ><span>指挥小队的方式</span
-              ><select id="rule-select" hidden aria-hidden="true" tabindex="-1">
-                <option value="standard">自由调动</option>
-                <option value="relay">轮换指挥</option></select
-              ><span class="segmented"
-                ><button type="button" data-choice-for="rule-select" data-value="standard">
-                  自由调动<small>随时给队员下令</small></button
-                ><button type="button" data-choice-for="rule-select" data-value="relay">
-                  轮换指挥<small>每次调动换一位队员</small>
-                </button></span
-              ></label
-            >
-          </div>
-          <div class="selected-mission">
-            <button id="map-button" class="mission-card">
-              <span class="mission-map-icon"
-                ><svg><use href="#i-map" /></svg></span
-              ><span
-                ><small id="chapter-name"></small><strong id="mission-title"></strong
-                ><span id="mission-subtitle" class="muted"></span></span
-              ><svg><use href="#i-arrow" /></svg>
-            </button>
-            <div class="record-pair">
-              <div><span>我的最佳</span><strong id="selection-best">暂无</strong></div>
-              <div hidden><span>全站最快</span><strong id="selection-world">暂未开放</strong></div>
-            </div>
-            <small id="record-context" class="muted"></small>
-            <small id="starter-support" class="muted"></small>
-          </div>
-        </div>
-        <div class="selection-actions">
-          <button id="share-puzzle" class="button quiet" aria-label="分享当前关卡">分享当前关卡</button
-          ><button id="start-button" class="button primary">
-            开始行动<svg><use href="#i-play" /></svg>
-          </button>
-        </div>
-      </section>
-      <section id="map-page" class="screen game-page map-page" data-game-page hidden tabindex="-1">
-        <header class="page-head">
-          <button class="icon-button" data-close aria-label="返回准备">
-            <svg><use href="#i-back" /></svg>
-          </button>
-          <div>
-            <h2>下一站，哪个街区？</h2>
-            <p>每条退路，都需要一位好搭档</p>
-          </div>
-        </header>
-        <div class="map-banner">
-          <img src="./src/assets/home-city.webp" alt="温暖的卡通街区" /><strong
-            >100 个街区，等你来挑战</strong
-          >
-        </div>
-        <div id="chapter-tabs" class="chapter-tabs" role="group" aria-label="选择街区"></div>
-        <div id="level-grid" class="level-grid"></div>
-        <p class="map-note">全部关卡开放 · 点选街区，返回准备</p>
-      </section>
-      <section id="game-screen" class="screen game-screen" aria-label="街区游戏" hidden>
-        <div id="board-wrap" class="board-wrap">
-          <canvas
-            id="game-canvas"
-            tabindex="0"
-            role="img"
-            aria-label="街区地图。点击保安，再点击道路设置目的地；再次点击已选角色可停下。"
-            >浏览器需要支持 Canvas。</canvas
-          >
-          <div class="board-top">
-            <button class="map-button" data-home aria-label="返回首页">
-              <svg><use href="#i-home" /></svg>
-            </button>
-            <div class="game-status">
-              <span id="phase-badge" class="live-badge"><i></i><span>准备行动</span></span
-              ><span class="clock-label">用时</span><b id="timer">00:00</b
-              ><span class="caught-stat"
-                >抓获 <b id="caught-count">0</b>/<b id="robber-count">1</b></span
-              ><span id="exit-status" role="status"></span>
-            </div>
-            <div class="board-actions">
-              <button class="map-button" id="pause-button" aria-label="暂停">
-                <svg><use href="#i-pause" /></svg>
-              </button>
-            </div>
-          </div>
-          <div id="capture-coach" class="capture-coach" hidden>
-            <span id="capture-message"></span
-            ><button id="practice-exit" class="button quiet">返回选关</button>
-          </div>
-          <div id="review-controls" class="review-controls" hidden>
-            <b>本局已结束</b><button id="review-return" class="button quiet">返回选关</button
-            ><button id="review-retry" class="button primary">重新挑战</button>
-          </div>
-          <div id="board-toast" class="board-toast" role="status" aria-live="polite"></div>
-          <div class="squad-dock">
-            <div>
-              <small id="squad-hint">点队员，再点道路</small>
-              <div id="cop-roster" class="cop-roster" role="group" aria-label="选择保安队员"></div>
-            </div>
-            <button id="hold-button" class="button hold-button" aria-label="原地守住">
-              <svg><use href="#i-shield" /></svg><span>守住</span>
-            </button>
-            <button id="sprint-button" class="button sprint-button" aria-label="给选中的队员冲刺">
-              <svg><use href="#i-bolt" /></svg><span id="sprint-label">冲刺</span>
-            </button>
-          </div>
-        </div>
-      </section>
-      <section
-        id="pause-dialog"
-        class="screen game-page small-dialog"
-        data-game-page
-        hidden
-        tabindex="-1"
-      >
-        <div class="result-art" data-character="cop"></div>
-        <svg class="dialog-emblem"><use href="#i-pause" /></svg>
-        <h2>休息一下，马上回来</h2>
-        <p id="pause-reason">准备好后，继续追捕。</p>
-        <button class="button primary wide" id="resume-button">继续行动</button>
-        <button class="button quiet wide" data-share-level>分享当前关卡</button>
-        <div class="dialog-actions">
-          <button class="button quiet" id="pause-restart">重新挑战</button
-          ><button class="button quiet" data-levels>返回选关</button
-          ><button class="button quiet" data-home>首页</button>
-        </div>
-      </section>
-      <section
-        id="win-dialog"
-        class="screen game-page small-dialog"
-        data-game-page
-        hidden
-        tabindex="-1"
-      >
-        <div class="result-art win-art" data-character="cop"></div>
-        <span class="celebration-stars" aria-hidden="true">✦ ★ ✦</span
-        ><span class="eyebrow">挑战成功</span>
-        <h2 id="win-title">一个也没跑掉。</h2>
-        <p id="win-description"></p>
-        <div class="win-stats">
-          <div><span>本次用时</span><b id="win-time"></b></div>
-          <div><span>我的最佳</span><b id="win-best"></b></div>
-          <div hidden><span>服务器最快</span><b id="win-world">暂未开放</b></div>
-        </div>
-        <p id="record-status" role="status"></p>
-        <button class="button quiet wide" data-share-level>分享当前关卡</button>
-        <button id="retry-record" class="button quiet" hidden>重试上传</button
-        ><button class="button primary wide" id="next-button">下一关</button>
-        <div class="dialog-actions">
-          <button class="button quiet" id="win-retry">再来一次</button
-          ><button class="button quiet" id="win-levels">选关</button
-          ><button class="button quiet" data-home>首页</button>
-        </div>
-      </section>
-      <section
-        id="lose-dialog"
-        class="screen game-page small-dialog"
-        data-game-page
-        hidden
-        tabindex="-1"
-      >
-        <div class="result-art" data-character="robber"></div>
-        <span class="eyebrow">再试一次，你一定可以</span>
-        <h2 id="lose-title">小偷逃走了。</h2>
-        <p id="lose-description"></p>
-        <div class="win-stats">
-          <div><span>已抓获</span><b id="lose-caught"></b></div>
-          <div><span>用时</span><b id="lose-time"></b></div>
-        </div>
-        <button id="lose-retry" class="button primary wide">重新挑战</button>
-        <button id="rewind-button" class="button quiet wide">回溯 5 秒</button>
-        <button class="button quiet wide" data-share-level>分享当前关卡</button>
-        <div class="dialog-actions">
-          <button id="lose-review" class="button quiet">查看局面</button
-          ><button class="button quiet" data-levels>选关</button
-          ><button class="button quiet" data-home>首页</button>
-        </div>
-      </section>
-      <section
-        id="help-dialog"
-        class="screen game-page help-dialog"
-        data-game-page
-        hidden
-        tabindex="-1"
-      >
-        <div class="dialog-top">
-          <div>
-            <span class="eyebrow">行动手册</span>
-            <h2>点选角色，指挥街区。</h2>
-          </div>
-          <button class="button quiet page-back" data-close>
-            <svg><use href="#i-back" /></svg>返回
-          </button>
-        </div>
-        <ol>
-          <li><b>选人：</b>在街区内点击保安或你控制的小偷。</li>
-          <li><b>下令：</b>再点道路设置目的地，也可以从角色拖到道路。再次点已选角色可停下。</li>
-          <li>
-            <b>合作：</b>保安封住所有退路，至少两人持续合围 0.8
-            秒才能抓获；小偷利用空档逃走或撑到时间结束。
-          </li>
-        </ol>
-        <details>
-          <summary>当前关卡提示</summary>
-          <h3 id="guide-title"></h3>
-          <p id="guide-hint"></p>
-          <p id="ready-hint"></p>
-        </details>
-        <details>
-          <summary>玩法与开局规则</summary>
-          <p id="mode-description"></p>
-          <p>
-            街区挑战固定同时开始；其他模式先手提前 2
-            秒。轮换指挥要求每次有效调动换人。头像设置对所有关卡生效，只存在当前设备。
-          </p>
-          <p>
-            普通最佳和使用支援的辅助最佳分别保存在本机。练习不计纪录；联网功能暂未开放。
-          </p>
-        </details>
-        <details>
-          <summary>冲刺与失败回溯</summary>
-          <p id="support-help">冲刺让选中的队员提速 20%，持续 4 秒；失败后可回到约 5 秒前。前 5 局各赠 1 次，重试计新局、练习不计；赠送用完后每种每局可看广告补 1 次，第 6 局起不再赠送。广告期间行动暂停，关闭或失败不发奖励；回溯不退还已用次数。</p>
-        </details>
-        <details>
-          <summary>键盘快捷键</summary>
-          <p>数字键选人，方向键选路口，回车下令，H 停下，Esc 暂停。</p>
-        </details>
-        <button id="practice-button" class="button primary wide">练一次合作夹击</button>
-      </section>
-      <section
-        id="records-dialog"
-        class="screen game-page records-dialog"
-        data-game-page
-        hidden
-        tabindex="-1"
-      >
-        <div class="dialog-top">
-          <div>
-            <span class="eyebrow">全站榜</span>
-            <h2>街区通关纪录</h2>
-          </div>
-          <button class="button quiet page-back" data-close>
-            <svg><use href="#i-back" /></svg>返回
-          </button>
-        </div>
-        <div class="trophy-art" aria-hidden="true">
-          <svg><use href="#i-trophy" /></svg><span>✦</span>
-        </div>
-        <p id="records-context"></p>
-        <p class="muted">同一玩法、角色与开局规则，比比谁收网更快。</p>
-        <div class="record-selector">
-          <button id="records-prev" class="icon-button" aria-label="上一关纪录">
-            <svg><use href="#i-back" /></svg>
-          </button>
-          <div><small>选择街区</small><strong id="records-level-name"></strong></div>
-          <button id="records-next" class="icon-button" aria-label="下一关纪录">
-            <svg><use href="#i-arrow" /></svg></button
-          ><label hidden>关卡<select id="records-level"></select></label>
-        </div>
-        <div class="record-pair">
-          <div><span>我的最佳 · 本机</span><strong id="records-local">暂无</strong></div>
-          <div><span>服务器最快</span><strong id="records-world">正在读取</strong></div>
-        </div>
-        <p id="records-state" role="status"></p>
-        <ol id="records-list" class="records-list"></ol>
-        <div class="dialog-actions">
-          <button id="records-refresh" class="button quiet">刷新纪录</button
-          ><button class="button quiet" data-competition-entry="board">好友对战积分榜</button
-          ><button class="button primary" data-levels>去选关</button>
-        </div>
-      </section>
-      <section
-        id="service-dialog"
-        class="screen game-page small-dialog"
-        data-game-page
-        hidden
-        tabindex="-1"
-      >
-        <div class="result-art" data-character="robber"></div>
-        <h2>好友 PK</h2>
-        <p>好友服务尚未载入，请稍后重试。你仍可进入单人关卡。</p>
-        <button class="button primary wide" data-close>返回首页</button>
-      </section>
-      <section
-        id="share-dialog"
-        class="screen game-page small-dialog"
-        data-game-page
-        hidden
-        tabindex="-1"
-      >
-        <h2 id="share-title">分享游戏</h2>
-        <label for="share-url">分享链接</label><input id="share-url" readonly />
-        <p id="share-note" role="status"></p>
-        <button id="copy-share" class="button primary wide">复制链接</button
-        ><button id="native-share" class="button quiet wide" hidden>打开分享面板</button
-        ><button class="button quiet wide" data-close>返回</button>
-      </section>
-    </main>
-    <script type="module" src="./src/main.js"></script>
-  <script defer src="./competition.js"></script></body>
+<!DOCTYPE html>
+<html>
+<head><script src="./build-type.js"></script><script data-competition-service>globalThis.__COMPETITION_CONFIG__={"tapServices":{"enabled":false},"game":"cops-robbers-realtime","platform":"h5","serviceManaged":true,"competitionEnabled":true,"apiUrl":"https://api.nenggongzhiren.cn/small-games/v1","identityMode":"persistent","enabled":true};</script><script type="module" src="./game-rewards.js"></script>
+  <meta charset="utf-8">
+
+  <title>别跑！街区围捕</title>
+
+  <!--http://www.html5rocks.com/en/mobile/mobifying/-->
+  <meta name="viewport"
+        content="width=device-width,user-scalable=no,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover"/>
+
+  <!--https://developer.apple.com/library/safari/documentation/AppleApplications/Reference/SafariHTMLRef/Articles/MetaTags.html-->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+
+  <!-- force webkit on 360 -->
+  <meta name="renderer" content="webkit"/>
+  <meta name="force-rendering" content="webkit"/>
+  <!-- force edge on IE -->
+  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1"/>
+  <meta name="msapplication-tap-highlight" content="no">
+
+  <!-- force full screen on some browser -->
+  
+  
+  
+
+  <!--fix fireball/issues/3568 -->
+  <!--<meta name="browsermode" content="application">-->
+  
+
+  <!--<link rel="apple-touch-icon" href=".png" />-->
+  <!--<link rel="apple-touch-icon-precomposed" href=".png" />-->
+
+  <link rel="stylesheet" type="text/css" href="style.f76d1.css"/>
+
+<meta name="creator-club" content="cops-robbers-realtime"><link rel="icon" href="./startup.png"><style>canvas{touch-action:none}body,#GameDiv{background:#102634 url(./startup.png) center/88px no-repeat}</style><script src="./legacy-polyfills.js"></script><script src="./safe-area.js"></script><script src="./dev-mode.js"></script><script src="./competition-client.js"></script><script src="./platform-config.js"></script></head>
+<body>
+  <div id="GameDiv" cc_exact_fit_screen="true">
+      <div id="Cocos3dGameContainer">
+        <canvas id="GameCanvas" oncontextmenu="event.preventDefault()" tabindex="99"></canvas>
+      </div>
+    </div>
+  
+
+<!-- Polyfills bundle. -->
+
+<script src="src/polyfills.bundle.5adbf.js" charset="utf-8"> </script>
+
+
+<!-- SystemJS support. -->
+<script src="src/system.bundle.543e6.js" charset="utf-8"> </script>
+
+<!-- Import map -->
+<script src="src/import-map.420c2.json" type="systemjs-importmap" charset="utf-8"> </script>
+
+<script>
+    System.import('./index.2f263.js').catch(function(err) { console.error(err); })
+</script>
+
+</body>
 </html>

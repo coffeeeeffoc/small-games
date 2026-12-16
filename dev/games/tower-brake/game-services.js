@@ -3,8 +3,18 @@ import './client.js';
 const nativeNames = { wechat: 'wx', bilibili: 'bl', douyin: 'tt', kuaishou: 'ks', taptap: 'tap' };
 const failure = (code, message = '排行榜暂不可用，本地挑战仍可继续。') =>
   Object.assign(new Error(message), { code });
+const updateRequired = (code) =>
+  [
+    'RULE_VERSION_CHANGED',
+    'RULE_NEW_GAMES_DISABLED',
+    'RULE_VERSION_RETIRED',
+    'BUILD_DISABLED',
+    'BUILD_REMOVED',
+    'BACKEND_VERSION_DISABLED',
+    'NIGHT_RELEASE_UNAVAILABLE',
+  ].includes(code);
 
-export function createGameServices({ gameId, ruleVersion, storage: suppliedStorage }) {
+export function createGameServices({ gameId, ruleVersion, storage: suppliedStorage, onRequest }) {
   if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,79}$/.test(gameId)) throw failure('INVALID_GAME');
   const config = { ...globalThis.__COMPETITION_CONFIG__, game: gameId };
   if (globalThis.__COMPETITION_CONFIG__?.game && globalThis.__COMPETITION_CONFIG__.game !== gameId)
@@ -37,6 +47,14 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
   });
   async function transport(url, body, owner) {
     const headers = { 'content-type': 'application/json' };
+    if (gameId === 'night-overwatch' && config.release?.buildId) {
+      if (
+        typeof config.release.buildId !== 'string' ||
+        !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(config.release.buildId)
+      )
+        throw failure('INVALID_BUILD');
+      headers['X-Game-Build'] = config.release.buildId;
+    }
     if (owner?.token) headers.authorization = 'Bearer ' + owner.token;
     let response;
     try {
@@ -77,11 +95,26 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
     auth.assertCurrent(credential);
     const data = await transport(url, body, credential).catch((error) => {
       auth.invalidate(credential, error);
+      notifyRequest(
+        url,
+        body === undefined ? 'GET' : 'POST',
+        credential.playerId,
+        error.code || 'SERVICE_UNAVAILABLE',
+      );
       throw error;
     });
     if (storage?.refresh) await storage.refresh();
     auth.assertCurrent(credential);
+    notifyRequest(url, body === undefined ? 'GET' : 'POST', credential.playerId);
     return data;
+  }
+  function notifyRequest(url, method, playerId, error) {
+    if (gameId !== 'night-overwatch' || url === path || !onRequest) return;
+    try {
+      onRequest({ path: url, method, playerId, ...(error ? { error } : {}) });
+    } catch {
+      /* Presentation observers must not alter request outcomes. */
+    }
   }
   async function owner(id) {
     const value = owners.get(id);
@@ -122,11 +155,19 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
     return data;
   }
   async function openRoom(operation, body) {
+    const previous = body.switchFrom?.code;
     const credential =
-      operation === '/join' && roomOwners.has(body.code)
-        ? await auth.forOwner(roomOwners.get(body.code))
-        : await auth.current();
+      previous && roomOwners.has(previous)
+        ? await auth.forOwner(roomOwners.get(previous))
+        : operation === '/join' && roomOwners.has(body.code)
+          ? await auth.forOwner(roomOwners.get(body.code))
+          : await auth.current();
     const room = await request(path + '/rooms' + operation, body, credential);
+    if (previous) {
+      roomOwners.delete(previous);
+      roomLeases.delete(previous);
+      matchOwner = undefined;
+    }
     rememberRoom(room.code, credential);
     if (room.leaseId) roomLeases.set(room.code, room.leaseId);
     return room;
@@ -179,6 +220,33 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
       await auth.acceptProfile(profile, credential);
       return profile;
     },
+    // Keep club requests under the current game's scope and the original wallet owner.
+    async club(operation, input, expectedPlayerId) {
+      if (
+        !['lobby', 'friends', 'messages', 'presence', 'wallet', 'rankings', 'emotes'].includes(
+          operation,
+        )
+      )
+        throw failure('INVALID_OPERATION');
+      const credential = await auth.current();
+      if (!expectedPlayerId || credential.playerId !== expectedPlayerId)
+        throw failure('IDENTITY_CHANGED');
+      let suffix = operation === 'lobby' ? '' : '/' + operation;
+      if (operation === 'rankings') {
+        suffix +=
+          '?' +
+          Object.entries(input)
+            .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v)))
+            .join('&');
+        input = undefined;
+      }
+      if (operation === 'emotes') {
+        if (!/^[A-F0-9]{12}$/.test(input?.code)) throw failure('INVALID_ROOM');
+        suffix = '/rooms/' + input.code + '/emotes';
+        input = input.message;
+      }
+      return request(path + '/club' + suffix, input, credential);
+    },
     listRooms: () => request(path + '/rooms'),
     history: ({ cursor } = {}) =>
       request(path + '/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')),
@@ -191,12 +259,16 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
       if (room.leaseId) roomLeases.set(room.code, room.leaseId);
       return room;
     },
-    joinRoom: ({ code, password, createdAt }) =>
-      openRoom('/join', {
+    joinRoom: ({ code, password, createdAt, switchFrom }) => {
+      const leaseId = roomLeases.get(switchFrom);
+      if (switchFrom && !leaseId) return Promise.reject(failure('STALE_LEASE'));
+      return openRoom('/join', {
         code,
         ...(password ? { password } : {}),
         ...(createdAt ? { createdAt } : {}),
-      }),
+        ...(switchFrom ? { switchFrom: { code: switchFrom, leaseId } } : {}),
+      });
+    },
     spectateRoom: ({ code, password }) =>
       roomRequest(code, 'spectate', password ? { password } : {}),
     connectRoom: ({ code }) => roomRequest(code, 'connect', {}),
@@ -207,13 +279,43 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
       return roomRequest(code, operation, body);
     },
     identity: async () => (await request(path)).identity,
-    nightChat: ({ cursor, waitMs = 0 } = {}, expectedPlayerId) =>
+    async nightPresence(expectedPlayerId, input = {}) {
+      if (gameId !== 'night-overwatch') throw failure('GAME_UNAVAILABLE');
+      const credential = await auth.current();
+      if (expectedPlayerId && credential.playerId !== expectedPlayerId)
+        throw failure('IDENTITY_CHANGED');
+      const result = await request(path + '/presence', input, credential);
+      if ((await auth.current()).playerId !== credential.playerId)
+        throw failure('IDENTITY_CHANGED');
+      return result;
+    },
+    async nightSocial(input, expectedPlayerId) {
+      if (gameId !== 'night-overwatch') throw failure('GAME_UNAVAILABLE');
+      const credential = await auth.current();
+      if (expectedPlayerId && credential.playerId !== expectedPlayerId)
+        throw failure('IDENTITY_CHANGED');
+      const result = await request(path + '/social', input, credential);
+      if ((await auth.current()).playerId !== credential.playerId)
+        throw failure('IDENTITY_CHANGED');
+      return result;
+    },
+    nightChat: ({ cursor, waitMs = 0, direct = false, peer, before } = {}, expectedPlayerId) =>
       nightChatRequest(
-        '?' + new URLSearchParams({ ...(cursor ? { cursor } : {}), waitMs: String(waitMs) }),
+        '?' +
+          Object.entries({
+            ...(cursor ? { cursor } : {}),
+            waitMs: String(waitMs),
+            ...(direct ? { direct: '1' } : {}),
+            ...(peer ? { peer } : {}),
+            ...(before ? { before } : {}),
+          })
+            .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+            .join('&'),
         undefined,
         expectedPlayerId,
       ),
-    sendNightChat: (input, expectedPlayerId) => nightChatRequest('', input, expectedPlayerId),
+    sendNightChat: (input, expectedPlayerId) =>
+      nightChatRequest('?direct=1', input, expectedPlayerId),
     reportNightChat: (input, expectedPlayerId) =>
       nightChatRequest('/report', input, expectedPlayerId),
     async nightAssets(expectedPlayerId) {
@@ -254,33 +356,41 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
           encodeURIComponent(boardId) +
           (ruleVersion ? '?ruleVersion=' + encodeURIComponent(ruleVersion) : ''),
       ),
-    async startRun({ mode, levelId, requestId, playerId }) {
-      if (typeof ruleVersion !== 'string' || !ruleVersion) throw failure('RULE_VERSION_CHANGED');
+    async startRun({ mode, levelId, requestId, playerId, offline, version = ruleVersion }) {
+      if (
+        typeof version !== 'string' ||
+        !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(version) ||
+        (gameId !== 'night-overwatch' && version !== ruleVersion)
+      )
+        throw failure('RULE_VERSION_CHANGED');
       const credential = await auth.current();
       if (playerId && credential.playerId !== playerId) throw failure('IDENTITY_CHANGED');
       const run = await request(
         path + '/runs',
         {
           board: mode,
-          version: ruleVersion,
+          version,
           ...(levelId ? { levelId } : {}),
           ...(requestId ? { requestId } : {}),
+          ...(offline ? { offline } : {}),
         },
         credential,
       );
-      if (run?.version !== ruleVersion) throw failure('RULE_VERSION_CHANGED');
+      if (run?.version !== version) throw failure('RULE_VERSION_CHANGED');
       owners.set(run.id, { ...credential });
       while (owners.size > 4) owners.delete(owners.keys().next().value);
       return { ...run, playerId: credential.playerId };
     },
-    async getRun({ runId, playerId }) {
+    async getRun({ runId, playerId, version = ruleVersion }) {
+      if (gameId !== 'night-overwatch' && version !== ruleVersion)
+        throw failure('RULE_VERSION_CHANGED');
       const credential = await auth.current();
       if (credential.playerId !== playerId) throw failure('IDENTITY_CHANGED');
       const run = await request(`${path}/runs/${encodeURIComponent(runId)}`, undefined, credential);
       if (
         run.game !== gameId ||
         (!run.settlement &&
-          run.version !== ruleVersion &&
+          run.version !== version &&
           !(gameId === 'night-overwatch' && run.status === 'finished'))
       )
         throw failure('RULE_VERSION_CHANGED');
@@ -309,7 +419,7 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
 }
 
 // Each attempt has its own key; finished journals are immutable except for acknowledgements.
-function createDurableRecorder(services, { storage, source = 'provided' }, onStatus) {
+function createDurableRecorder(services, { storage, source = 'provided' }, onStatus, onSettled) {
   let storageDiagnostic = '';
   if (!storage && services.config.platform === 'h5') storage = globalThis.__nightStorage;
   if (storage?.source) source = storage.source;
@@ -419,7 +529,7 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
   const working = new Map(),
     retries = new Map();
   const persisted = new WeakSet(),
-    volatile = new WeakSet(),
+    volatile = new Set(), // Keep unsaved records reachable until a committed save or receipt.
     attempts = new WeakMap();
   let active,
     status = 'local',
@@ -435,17 +545,27 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
     (!active || active === run) && (!attempts.has(run) || attempts.get(run) === generation);
   const resultStatus = (result) =>
     result.accepted
-      ? result.fastestEligible === false
-        ? 'assisted'
-        : 'finished'
+      ? result.offline
+        ? 'offline-finished'
+        : result.fastestEligible === false
+          ? 'assisted'
+          : 'finished'
       : ['RUN_EXPIRED', 'RUN_FINISHED'].includes(result.reason)
         ? 'expired'
         : 'local';
   function confirmed(run, result) {
     run.synced = true;
     run.result = result;
+    volatile.delete(run);
     retries.delete(key(run));
     if (currentRun(run)) report(resultStatus(result));
+    // A run finished offline is usually settled after the player has left its result screen.
+    if (run.offline)
+      try {
+        onSettled({ playerId: run.playerId, runId: run.id, result, active: active === run });
+      } catch {
+        /* Notification only. */
+      }
   }
   function compact(run) {
     // Keep absolute sequence numbers and every unconfirmed batch for idempotent retries.
@@ -524,7 +644,7 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
       if (stored && JSON.parse(stored).cancelPending) run.cancelPending = true;
       if (run.abandoned && !run.cancelPending) {
         removeStored(key(run));
-        return true;
+        return false;
       }
       if (cleanAcknowledged(key(run))) {
         run.synced = true;
@@ -554,10 +674,10 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
       if (!storage.flush) {
         persisted.add(run);
         volatile.delete(run);
-        storageDiagnostic = '';
+        if (currentRun(run)) storageDiagnostic = '';
       } else {
         void storage.flush().catch((error) => {
-          diagnose('commit', error);
+          if (currentRun(run)) diagnose('commit', error);
           volatile.add(run);
           if (currentRun(run) && !run.synced) report('storage-unavailable');
         });
@@ -578,7 +698,7 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
     try {
       if (storage.refresh) await storage.refresh();
     } catch (error) {
-      diagnose('refresh', error);
+      if (currentRun(run)) diagnose('refresh', error);
       if (currentRun(run) && !run.synced) report('storage-unavailable');
       return false;
     }
@@ -586,14 +706,14 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
     try {
       if (storage.flush) await storage.flush();
     } catch (error) {
-      diagnose('commit', error);
+      if (currentRun(run)) diagnose('commit', error);
       volatile.add(run);
       if (currentRun(run) && !run.synced) report('storage-unavailable');
       return online && persisted.has(run);
     }
     persisted.add(run);
     volatile.delete(run);
-    storageDiagnostic = '';
+    if (currentRun(run)) storageDiagnostic = '';
     return true;
   }
   function read(name) {
@@ -615,7 +735,9 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
       typeof run.requestId !== 'string' ||
       !run.requestId ||
       typeof run.playerId !== 'string' ||
-      !run.playerId ||
+      (!run.playerId && run.offline !== true) ||
+      (run.offline === true &&
+        (!run.loadout || typeof run.loadout !== 'object' || !Array.isArray(run.loadout.effects))) ||
       typeof run.version !== 'string' ||
       !run.version ||
       typeof run.mode !== 'string' ||
@@ -623,7 +745,7 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
       (run.levelId !== undefined && typeof run.levelId !== 'string') ||
       (run.id !== undefined && typeof run.id !== 'string') ||
       typeof run.finishing !== 'boolean' ||
-      ['abandoned', 'cancelPending', 'startAttempted'].some(
+      ['abandoned', 'cancelPending', 'startAttempted', 'offline'].some(
         (field) => run[field] !== undefined && typeof run[field] !== 'boolean',
       ) ||
       !Array.isArray(run.batches) ||
@@ -656,13 +778,26 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
   }
   function failed(run, error) {
     if (run.synced) return;
-    const transient = [
-      'SERVICE_UNAVAILABLE',
-      'RATE_LIMITED',
-      'RUN_AHEAD_OF_TIME',
-      'RUN_EXPIRED',
-      'SESSION_EXPIRED',
-    ].includes(error?.code);
+    // Offline journals wait through any connectivity or host-login failure; only a
+    // definitive server or journal rejection needs the player's attention.
+    const transient = run.offline
+      ? ![
+          'INVALID_JOURNAL',
+          'INVALID_LOADOUT',
+          'INVALID_SETTLEMENT',
+          'INVALID_INPUT',
+          'INVALID_LEVEL',
+          'ILLEGAL_ACTION',
+          'SEQUENCE_CONFLICT',
+          'REQUEST_ID_CONFLICT',
+        ].includes(error?.code)
+      : [
+          'SERVICE_UNAVAILABLE',
+          'RATE_LIMITED',
+          'RUN_AHEAD_OF_TIME',
+          'RUN_EXPIRED',
+          'SESSION_EXPIRED',
+        ].includes(error?.code);
     const previous = retries.get(key(run));
     const delay = transient ? Math.min(60000, (previous?.delay || 1000) * 2) : 60000;
     retries.set(key(run), { delay, at: Date.now() + delay });
@@ -670,14 +805,16 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
       report(
         error?.code === 'STORAGE_UNAVAILABLE'
           ? 'storage-unavailable'
-          : error?.code === 'RULE_VERSION_CHANGED'
+          : updateRequired(error?.code)
             ? 'update-required'
             : error?.code === 'IDENTITY_CHANGED'
               ? 'identity-changed'
               : volatile.has(run)
                 ? 'storage-unavailable'
                 : transient
-                  ? 'pending-sync'
+                  ? run.offline
+                    ? 'offline'
+                    : 'pending-sync'
                   : 'needs-attention',
       );
   }
@@ -718,13 +855,7 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
         run.synced = true;
         return true;
       }
-      if (run.version !== services.ruleVersion) throw failure('RULE_VERSION_CHANGED');
-      const created = await services.startRun({
-        mode: run.mode,
-        levelId: run.levelId,
-        requestId: run.requestId,
-        playerId: run.playerId,
-      });
+      const created = await services.startRun(startInput(run));
       run.id = created.id;
       if (!(await saveCommitted(run, true)) || run.synced) return true;
     }
@@ -735,6 +866,23 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
     );
     return true;
   }
+  function uuid() {
+    const bytes = new Uint8Array(16);
+    if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  const startInput = (run) => ({
+    version: run.version,
+    mode: run.mode,
+    levelId: run.levelId,
+    requestId: run.requestId,
+    playerId: run.playerId,
+    ...(run.offline ? { offline: { loadout: run.loadout } } : {}),
+  });
   function synchronize(run) {
     if (working.has(key(run))) return working.get(key(run));
     if ((retries.get(key(run))?.at || 0) > Date.now()) return Promise.resolve(null);
@@ -744,27 +892,30 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
           if (run.result) await acknowledge(run, run.result);
           return null;
         }
+        // An offline run started without a confirmed pilot belongs to the first one signed in here.
+        if (!run.playerId) {
+          run.playerId = (await services.session()).playerId;
+          if (!(await saveCommitted(run, true)) || run.synced) return null;
+        }
         if (run.scope !== scope && (await services.session()).playerId !== run.playerId)
           throw failure('IDENTITY_CHANGED');
         if (!(await saveCommitted(run, true))) return null;
         if (run.synced) return null;
         if (await cancelPending(run)) return null;
         if (!run.id) {
-          if (run.version !== services.ruleVersion) throw failure('RULE_VERSION_CHANGED');
           run.startAttempted = true;
           if (!(await saveCommitted(run)) || run.synced) return null;
-          const created = await services.startRun({
-            mode: run.mode,
-            levelId: run.levelId,
-            requestId: run.requestId,
-            playerId: run.playerId,
-          });
+          const created = await services.startRun(startInput(run));
           run.id = created.id;
           if (created.loadout) run.loadout = created.loadout;
           if (!(await saveCommitted(run, true)) || run.synced) return null;
           if (await cancelPending(run)) return null;
         }
-        let remote = await services.getRun({ runId: run.id, playerId: run.playerId });
+        let remote = await services.getRun({
+          runId: run.id,
+          playerId: run.playerId,
+          version: run.version,
+        });
         if (await cancelPending(run)) return null;
         if (
           run.loadout &&
@@ -789,7 +940,6 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
           await acknowledge(run, remote.settlement);
           return remote.settlement;
         }
-        if (run.version !== services.ruleVersion) throw failure('RULE_VERSION_CHANGED');
         if (remote.seq < run.acked || remote.seq > run.batches.length)
           throw failure('SEQUENCE_CONFLICT');
         if (remote.status === 'active' && remote.expiresAt <= Date.now()) {
@@ -842,7 +992,11 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
           try {
             // Server errors are authoritative; the local clock alone cannot discard input.
             // Re-read first so a concurrent successful finish always takes precedence.
-            const remote = await services.getRun({ runId: run.id, playerId: run.playerId });
+            const remote = await services.getRun({
+              runId: run.id,
+              playerId: run.playerId,
+              version: run.version,
+            });
             if (await stopRecovery()) return null;
             if (
               remote.id !== run.id ||
@@ -858,7 +1012,7 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
           } catch (confirmationError) {
             cause = confirmationError;
           }
-          if (stopRecovery()) return null;
+          if (await stopRecovery()) return null;
         }
         failed(run, cause);
         return null;
@@ -914,18 +1068,12 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
           deferred = error;
         }
         if (generation !== ownGeneration) return null;
-        const bytes = new Uint8Array(16);
-        if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
-        else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-        bytes[6] = (bytes[6] & 15) | 64;
-        bytes[8] = (bytes[8] & 63) | 128;
-        const hex = Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('');
         const run = {
           schema: 1,
           scope,
           version: services.ruleVersion,
           playerId: credential.playerId,
-          requestId: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
+          requestId: uuid(),
           mode,
           levelId,
           batches: [],
@@ -935,13 +1083,14 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
           savedAt: Date.now(),
         };
         attempts.set(run, ownGeneration);
-        if (!canPersist() || !(await saveCommitted(run))) {
-          if (generation === ownGeneration) report('storage-unavailable');
-          return null;
-        }
+        const saved = canPersist() && (await saveCommitted(run));
         if (generation !== ownGeneration) {
           run.abandoned = true;
           save(run);
+          return null;
+        }
+        if (!saved) {
+          report('storage-unavailable');
           return null;
         }
         active = run;
@@ -955,7 +1104,7 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
           report(
             error?.code === 'STORAGE_UNAVAILABLE'
               ? 'storage-unavailable'
-              : error?.code === 'RULE_VERSION_CHANGED'
+              : updateRequired(error?.code)
                 ? 'update-required'
                 : error?.code === 'IDENTITY_CHANGED'
                   ? 'identity-changed'
@@ -963,6 +1112,47 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
           );
         return null;
       }
+    },
+    /** Journal a run while the service is unreachable; it is created and settled on a later sync. */
+    async startOffline({ mode, levelId, loadout }) {
+      storageDiagnostic = '';
+      invalidate('local');
+      const ownGeneration = generation;
+      const run = {
+        schema: 1,
+        scope,
+        version: services.ruleVersion,
+        playerId: services.savedOwner?.()?.playerId || '',
+        requestId: uuid(),
+        mode,
+        levelId,
+        offline: true,
+        loadout: {
+          version: loadout.version,
+          level: loadout.level,
+          effects: [...loadout.effects],
+          skipped: [],
+        },
+        batches: [],
+        tail: [],
+        acked: 0,
+        finishing: false,
+        savedAt: Date.now(),
+      };
+      attempts.set(run, ownGeneration);
+      const saved = canPersist() && (await saveCommitted(run));
+      if (generation !== ownGeneration) {
+        run.abandoned = true;
+        save(run);
+        return null;
+      }
+      if (!saved) {
+        report('storage-unavailable');
+        return null;
+      }
+      active = run;
+      report('offline');
+      return run;
     },
     record(input, ticks = 1) {
       const run = active;
@@ -1001,6 +1191,18 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
     },
     persist() {
       if (active && !active.synced) save(active);
+    },
+    async saveForReentry() {
+      if (status === 'needs-attention') return false;
+      // Commit every volatile journal, including an earlier finish still awaiting its receipt.
+      for (const run of new Set([...volatile, ...(active ? [active] : [])]))
+        if (!run.synced && !(await saveCommitted(run))) return false;
+      try {
+        await storage.flush?.();
+        return true;
+      } catch {
+        return false;
+      }
     },
     recover() {
       if (recovering) return recovering;
@@ -1060,10 +1262,10 @@ function createDurableRecorder(services, { storage, source = 'provided' }, onSta
 /** Bounded live journal: acknowledged input is discarded; each retry keeps its original sequence. */
 export function createRunRecorder(
   services,
-  { onStatus = () => {}, startTimeoutMs = 1500, durable } = {},
+  { onStatus = () => {}, onSettled = () => {}, startTimeoutMs = 1500, durable } = {},
 ) {
   if (durable && services.config?.game === 'night-overwatch')
-    return createDurableRecorder(services, durable, onStatus);
+    return createDurableRecorder(services, durable, onStatus, onSettled);
   let generation = 0,
     active = null,
     status = 'local';
@@ -1158,7 +1360,7 @@ export function createRunRecorder(
         })
         .catch((error) => {
           // Pre-handshake servers reject the version field through their strict input schema.
-          if (['RULE_VERSION_CHANGED', 'INVALID_INPUT'].includes(error?.code))
+          if (updateRequired(error?.code) || error?.code === 'INVALID_INPUT')
             failureStatus = 'update-required';
           return null;
         });

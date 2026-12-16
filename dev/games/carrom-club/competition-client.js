@@ -567,3 +567,5 @@ globalThis.__installCompetition = (options, nativeSdk) => {
     config,
   };
 };
+
+globalThis.__COMPETITION_CONFIG__=Object.freeze({game:"carrom-club",platform:"h5",enabled:true,apiUrl:globalThis.__CARROM_COMPETITION_CONFIG__.apiUrl,...globalThis.__COMPETITION_CONFIG__});

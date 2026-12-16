@@ -1,1 +1,1 @@
-globalThis.__COMPETITION_CONFIG__ = Object.freeze({"game":"night-overwatch","platform":"h5","competitionEnabled":true,"apiUrl":"https://api.nenggongzhiren.cn/small-games/v1"});
+globalThis.__COMPETITION_CONFIG__ = Object.freeze({"game":"night-overwatch","platform":"h5","competitionEnabled":true,"apiUrl":"https://api.nenggongzhiren.cn/small-games/v1","release":{"channel":"web-h5","ranked":"night-input-replay-v18","multiplayer":"night-duel-v12","version":"1.1.18","backendVersion":"1.1.0","buildId":"night-c54a9bddcf27fd1dbe9fa799de5ad093cee23b54ac2293ff18982be279b021cb"}});

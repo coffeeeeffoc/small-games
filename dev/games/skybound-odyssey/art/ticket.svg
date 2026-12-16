@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="308" viewBox="0 0 180 308" preserveAspectRatio="none">
+<defs>
+<linearGradient id="a" x2=".04" y2="1"><stop stop-color="#fff1c7"/><stop offset=".15" stop-color="#ffc678"/><stop offset=".36" stop-color="#fff7e1"/><stop offset=".7" stop-color="#e7ae6c"/><stop offset=".93" stop-color="#fde9bb"/><stop offset="1" stop-color="#edb05f"/></linearGradient>
+<path id="edge" d="M90 5C77 26 34 8 23 24C11 26 15 36 5 42V262Q5 284 26 285Q75 287 90 303Q105 287 154 285Q175 284 175 262V42C165 36 169 26 157 24C146 8 103 26 90 5Z"/>
+<path id="corner" fill="none" stroke="#ffdb95" stroke-width="1.5" d="M5 89V49Q5 31 25 32Q20 23 31 21Q45 19 36 31Q36 24 31 26Q26 28 31 33Q23 37 15 33Q10 26 18 23Q26 21 21 29M10 61Q21 52 10 43Q21 40 21 50"/>
+<g id="star" fill="#fff3ce" stroke="#e5aa4c" stroke-width=".8">
+<path d="M90 1 93 13 104 16 93 19 90 31 87 19 76 16 87 13Z"/>
+<path fill="#a85a1f" d="M90 1V16L87 13ZM90 31V16L93 19ZM104 16H90L93 13ZM76 16H90L87 19Z"/></g>
+</defs>
+<use href="#edge" fill="none" stroke="#472b26" stroke-width="4"/>
+<use href="#edge" fill="none" stroke="url(#a)" stroke-width="2.5"/>
+<use href="#edge" fill="none" stroke="#ffe0a1" stroke-width="1.35" transform="translate(4.5 5.2) scale(.95 .966)"/>
+<use href="#corner"/><use href="#corner" transform="translate(180) scale(-1 1)"/><use href="#corner" transform="translate(0 309) scale(1 -1)"/><use href="#corner" transform="translate(180 309) scale(-1)"/>
+<use href="#star"/><use href="#star" transform="translate(0 308) scale(1 -1)"/>
+</svg>
