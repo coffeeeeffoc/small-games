@@ -112,6 +112,13 @@ test('workflow skips are tied to explicit shared risk; metadata retains static a
   assert.equal(tap.jobs.producer.if, "vars.MINIGAME_RELEASE_GATES == '1'");
   assert.equal(tap.jobs.consumer.needs, 'producer');
   assert.equal(ci.jobs.kart.if, "needs.plan.outputs.cocos == 'true'");
+  assert.equal(ci.jobs.validate['runs-on'], 'ubuntu-24.04');
+  const api = validation.jobs.kart.with.competition_public_api_url;
+  assert.ok(api);
+  assert.equal(ci.jobs.kart.with.competition_public_api_url, api);
+  assert.equal(ci.jobs.validate.env.COMPETITION_PUBLIC_API_URL, api);
+  assert.equal(validation.jobs.build.env.COMPETITION_PUBLIC_API_URL, api);
+  assert.equal(validation.jobs.logic.env.COMPETITION_PUBLIC_API_URL, api);
   assert(
     ci.jobs.validate.if.includes(
       "needs.plan.outputs.cocos == 'false' && needs.kart.result == 'skipped'",

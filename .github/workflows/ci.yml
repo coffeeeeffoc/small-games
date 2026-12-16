@@ -51,6 +51,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.cocos == 'true'
     uses: ./.github/workflows/carding-car.yml
+    with:
+      competition_public_api_url: 'https://api.nenggongzhiren.cn/small-games/v1'
   validation-tools:
     strategy:
       fail-fast: false
@@ -89,6 +91,7 @@ jobs:
     timeout-minutes: 90
     env:
       MINIGAME_RELEASE_GATES: ${{ vars.MINIGAME_RELEASE_GATES || '0' }}
+      COMPETITION_PUBLIC_API_URL: 'https://api.nenggongzhiren.cn/small-games/v1'
       KART_PREBUILT_DIR: ${{ github.workspace }}/games/local/carding-car/.prebuilt
       NIGHT_OVERWATCH_PREBUILT_DIR: ${{ github.workspace }}/games/local/night-overwatch/.prebuilt
       BULLET_GARDEN_PREBUILT_DIR: ${{ github.workspace }}/games/local/bullet-garden/.prebuilt

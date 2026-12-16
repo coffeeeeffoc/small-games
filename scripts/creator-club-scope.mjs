@@ -133,9 +133,19 @@ const projectFiles = new Set(
     'typecheck.mjs',
   ].map((path) => 'platforms/creator-club/' + path),
 );
-export const isClubInput = (file) => projectFiles.has(file) || Object.hasOwn(reviews, file);
+const pagesEntry = 'scripts/pages-creator-club.mjs';
+export const isClubInput = (file) =>
+  file === pagesEntry || projectFiles.has(file) || Object.hasOwn(reviews, file);
 const digest = (text) => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
 export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
+  if (file === pagesEntry) {
+    const source = readHead(file);
+    return source?.includes("from '../platforms/creator-club/stage.mjs'") &&
+      source.includes("import('../platforms/creator-club/build.mjs')") &&
+      source.includes('for (const id of clubGames)')
+      ? 'shell'
+      : null;
+  }
   if (projectFiles.has(file)) return readHead(file)?.trim() ? 'creator' : null;
   if (!Object.hasOwn(reviews, file)) return null;
   const row = reviews[file];

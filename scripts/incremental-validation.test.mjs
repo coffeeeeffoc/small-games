@@ -1612,6 +1612,27 @@ test('Creator club scopes verify all three clients, channel tools and isolated s
       'games/submodules/xiangqi-five',
     ])
       assert(fileScopes.get(file)?.includes(source), file + ' -> ' + source);
+  const entry = 'scripts/pages-creator-club.mjs';
+  const pages = { ...context, changedPaths: [entry] };
+  const pageScopes = reviewedSharedFileScopes(pages);
+  assert.deepEqual(pageScopes.get(entry), [
+    'games/local/cops-robbers',
+    'games/local/cops-robbers-realtime',
+    'games/submodules/xiangqi-five',
+    'apps/shell-web',
+  ]);
+  const pagePlan = incrementalPlan({ ...pages, readSource: readHead, fileScopes: pageScopes });
+  assert(pagePlan.creator_club_checks);
+  assert.deepEqual(pagePlan.browser_ids, ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five']);
+  assert(
+    !reviewedSharedFileScopes({
+      ...pages,
+      readHead: (f) =>
+        f === entry
+          ? readHead(f).replace('creator-club/build.mjs', 'other/build.mjs')
+          : readHead(f),
+    }).has(entry),
+  );
   assert(fileScopes.get(converter).includes('platforms/taptap'));
   assert(fileScopes.get(migration).includes('services/management-api'));
   assert(fileScopes.get(migration).includes('services/runtime-api'));
