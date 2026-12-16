@@ -26,13 +26,15 @@ const report = {
   errors: [],
 };
 const state = (p) => p.evaluate(() => globalThis.__chase?.snapshot());
+const waitForReady = (p) =>
+  expect.poll(async () => (await state(p))?.ready, { timeout: 60000 }).toBe(true);
 async function ready(p, url = '?dev=0') {
   p.on('pageerror', (e) => report.errors.push(e.message));
   p.on('console', (m) => {
     if (m.type() === 'error') report.errors.push(m.text());
   });
   await p.goto(base + url);
-  await expect.poll(async () => (await state(p))?.ready, { timeout: 60000 }).toBe(true);
+  await waitForReady(p);
 }
 async function tap(p, id) {
   await expect
@@ -125,11 +127,6 @@ try {
   await expect.poll(async () => (await state(page)).lane).toBe(0);
   await swipe(page, 'right');
   await expect.poll(async () => (await state(page)).lane).toBe(1);
-  await swipe(page, 'jump');
-  await expect.poll(async () => (await state(page)).action).toBe('jump');
-  await expect.poll(async () => (await state(page)).action).toBe('run');
-  await swipe(page, 'slide');
-  await expect.poll(async () => (await state(page)).action).toBe('slide');
   await tap(page, 'pause');
   await screen(page, 'paused');
   const frozen = (await state(page)).distance;
@@ -147,6 +144,16 @@ try {
   await screen(page, 'paused');
   await tap(page, 'retry');
   await screen(page, 'running');
+  // Use the fresh run for vertical gestures so a collision during the sequence
+  // cannot end the first run before its pause and background checks.
+  for (const action of ['jump', 'slide']) {
+    // Observe short actions in the page, including frames before CDP detaches.
+    await Promise.all([
+      page.waitForFunction((name) => globalThis.__chase.snapshot().action === name, action),
+      swipe(page, action),
+    ]);
+    if (action === 'jump') await expect.poll(async () => (await state(page)).action).toBe('run');
+  }
   await expect.poll(async () => (await state(page)).screen, { timeout: 90000 }).toBe('result');
   const result = await state(page);
   assert.ok(result.best.market.distance >= 80);
@@ -154,6 +161,7 @@ try {
   await shot(page, 'result-390x844');
   await tap(page, 'home');
   await page.reload();
+  await waitForReady(page);
   await screen(page, 'home');
   assert.equal((await state(page)).best.market.distance, result.best.market.distance);
   report.checks.push(
