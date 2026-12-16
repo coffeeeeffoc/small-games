@@ -248,9 +248,9 @@ export function GameCatalog({
               </span>
             )}
             <h2>
-              {'catalogIcon' in game && game.catalogIcon && (
+              {game.id === 'tower-brake' && (
                 <img
-                  src={`${import.meta.env.BASE_URL}games/${game.id}/${game.catalogIcon}`}
+                  src={`${import.meta.env.BASE_URL}games/${game.id}/icon.png`}
                   loading="lazy"
                   alt=""
                   onError={(event) => (event.currentTarget.hidden = true)}
