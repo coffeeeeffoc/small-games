@@ -47,6 +47,8 @@
 | TapTap H5 `taptap-h5`         | 使用本应用 H5 广告位 `tapAd` 与 H5 适配层。检查 ZIP 内入口、登录、分享回流和真实宿主回调。                                                             |
 | TapTap 原生 `taptap-minigame` | 独立核对目标支持、官方插件、原生应用和原生广告位。三款 Creator 示例用 `CLUB_GAMES_TAPTAP_NATIVE=1` 启用。H5 验收不能替代原生。                         |
 
+需求明确增加 B 站等渠道时，先核对目标形态与实际打包支持，再复用玩法规则、内容及素材，通过渠道适配层处理身份、存储、分享和广告。按目标分别产出制品，实际检查冷启动、触屏与安全区、核心玩法和已接入的宿主能力。引擎选型沿用[通用开发规范](../game-development.md#产品方案cocos-与真实玩法)。
+
 新模板用 `targets[].ads = 'configured'` 逐游戏、逐渠道判断广告位。微信正式 AppID 填入 `wechatApp`、本应用广告位填入 `wechatAd` 后重新构建即可启用已接通的链路，无需更改玩法。旧配置如克朗棋和夜航微信使用显式广告开关，须同时核对 `ads`。按[统一构建指南](../operations/game-builds.md)检查 `effectiveAdsEnabled` 和实际包内容。
 
 A1 的参考调用在 [Club.reward](../../platforms/creator-club/src/Club.ts)。主动确认 → 锁定本局和奖励资格 → `SmallGamesRewardAds.offer` 请求播放 → 等待 SDK 完成和回前台 → 核对局面、页面、生命周期 → 兑现一次并恢复输入。仅 `completed` 可兑现，`dismissed`、`unavailable`、`failed`、缺完成标志、迟到及重复回调不发奖。具体播放和时序按[激励广告指南](../operations/taptap-rewarded-ads.md)验证。模拟 SDK 和配置预检都不能证明真实投放。
