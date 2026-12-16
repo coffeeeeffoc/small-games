@@ -135,3 +135,67 @@ test('native safe areas, haptics and share use only their own host', async () =>
     }
   }
 });
+
+test('the Web entry exposes only home or playing to its own Shell, once per transition', async () => {
+  const startup = (await readFile(new URL('../startup/host.js', import.meta.url), 'utf8')).replace(
+    /^import .*;$/gm,
+    '',
+  );
+  const canvas = {
+    getBoundingClientRect: () => ({ x: 0, y: 0, width: 320, height: 568 }),
+    setAttribute() {},
+  };
+  const messages = [];
+  const origin = 'https://game.example';
+  const env = {
+    location: { origin },
+    parent: {
+      postMessage(payload, target) {
+        messages.push([JSON.stringify(payload), target]);
+      },
+    },
+    document: {
+      createElement: () => ({ children: [], setAttribute() {} }),
+      head: { append() {} },
+      body: { dataset: {} },
+      addEventListener() {},
+      getElementById: (id) => (id === 'GameCanvas' ? canvas : null),
+    },
+  };
+  runInNewContext(startup, env);
+  const display = (screen) =>
+    env.__towerHost.sync({
+      screen,
+      controls: [],
+      assetReady: true,
+      width: 360,
+      height: 640,
+      environment: { name: '夜空' },
+    });
+  for (const id of [
+    'home',
+    'home',
+    'settings',
+    'home',
+    'friends',
+    'playing',
+    'paused',
+    'result',
+    'home',
+  ])
+    display(id);
+  assert.deepEqual(
+    messages.map(([data, target]) => [JSON.parse(data), target]),
+    ['home', 'playing', 'home', 'playing', 'home'].map((screen) => [
+      {
+        type: 'small-games:display-state',
+        gameId: 'tower-brake',
+        screen,
+      },
+      origin,
+    ]),
+  );
+  env.location.origin = 'null';
+  display('playing');
+  assert.equal(messages.length, 5);
+});

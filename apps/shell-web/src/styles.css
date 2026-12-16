@@ -82,6 +82,13 @@ select {
 .catalog-grid h2 {
   font-size: 2rem;
 }
+.catalog-grid h2 img {
+  width: 1.42em;
+  height: 1.42em;
+  margin-right: 0.38em;
+  vertical-align: -0.34em;
+  border-radius: 32%;
+}
 .catalog-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -369,6 +376,35 @@ select {
     transform-origin: 0 0;
     transform: translateX(44px) rotate(90deg);
   }
+}
+/* Keep the exit beside the title. Resizing the iframe on each tap would move the canvas. */
+.standalone-page[data-game-id='tower-brake'][data-immersive='true'] > nav {
+  top: max(24dvh, calc(64px + env(safe-area-inset-top, 0px)));
+  left: max(4px, env(safe-area-inset-left, 0px));
+  transform: none;
+}
+.standalone-page[data-game-id='tower-brake'][data-immersive='true'] > nav button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  border: 2px solid #ffe4ac;
+  border-radius: 50%;
+  background: #54256cde;
+  box-shadow:
+    inset 0 -3px #3b1e61,
+    0 2px 5px #33155450;
+  color: #fff5d6;
+  font-size: 0;
+}
+.standalone-page[data-game-id='tower-brake'][data-immersive='true'] > nav button:before {
+  font:
+    700 24px/1 system-ui,
+    sans-serif;
+}
+.standalone-page[data-game-id='tower-brake'] > nav button:active {
+  transform: translateY(2px);
 }
 .standalone-page[data-game-id='xiangqi-five'][data-immersive='true'] > nav {
   top: calc(12px + env(safe-area-inset-top, 0px));

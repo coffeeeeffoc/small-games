@@ -24,7 +24,8 @@
     "id": "tower-brake",
     "source": "games/local/tower-brake",
     "title": "穿云落星",
-    "description": "转动青玉轨道，让小球从星际落入云海。30 关与无尽下落，护盾、侧风和缓降逐步登场，连穿三层补回刹车。",
+    "description": "陪小猴栗栗转动风铃塔，穿过云朵接金铃。和糯糯、团团、柚柚免费试跑，还能挑战 30 关、无尽下落和双人竞速。",
+    "catalogIcon": "icon.png",
     "output": "dist"
   },
   {

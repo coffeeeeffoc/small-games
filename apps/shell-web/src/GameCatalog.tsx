@@ -247,7 +247,17 @@ export function GameCatalog({
                   : '独立游戏'}
               </span>
             )}
-            <h2>{game.title}</h2>
+            <h2>
+              {'catalogIcon' in game && game.catalogIcon && (
+                <img
+                  src={`${import.meta.env.BASE_URL}games/${game.id}/${game.catalogIcon}`}
+                  loading="lazy"
+                  alt=""
+                  onError={(event) => (event.currentTarget.hidden = true)}
+                />
+              )}
+              {game.title}
+            </h2>
             {!featuredPlay[game.id] && <code>{sourceOf(game)}</code>}
             <p>{featuredPlay[game.id]?.hook ?? game.description}</p>
             {assessments[game.id] && <GameAssessmentSummary assessment={assessments[game.id]} />}

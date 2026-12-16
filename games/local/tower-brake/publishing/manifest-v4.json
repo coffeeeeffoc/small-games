@@ -3,7 +3,7 @@
   "name": "穿云落星",
   "version": "4.0.0",
   "creator": "3.8.8",
-  "sourceHash": "56e1b8aa75d2940f3ed7dc065e56173850892e7eea670eceedf7a3563ce65901",
+  "sourceHash": "e4a5ec2935e13ffde124cb7080822366abdf7734dfae3d2880bbb1502aa4826f",
   "checked": "2026-12-17",
   "capture": "Creator web-mobile / Chromium 390x844 touch simulation at DPR 2, controlled clock. Local input only. Text digests use LF.",
   "files": [
@@ -55,8 +55,8 @@
     {
       "category": "游戏截图",
       "path": "gameplay/screenshots/dream-endless.jpg",
-      "bytes": 414651,
-      "sha256": "0a0ad3b0ab3be6d877a9352b179e07fceac6382d2321f71640f0340fcdbb0908",
+      "bytes": 416616,
+      "sha256": "07edd475ef641119ee9a3e54d6aabd85135e47d575930e1fe29bc862ec8e2fe4",
       "width": 780,
       "height": 1688,
       "codec": "mjpeg"
@@ -73,8 +73,8 @@
     {
       "category": "游戏截图",
       "path": "gameplay/screenshots/dream-bunny.jpg",
-      "bytes": 446006,
-      "sha256": "23abe4d07caf759038a4682c8fcbf0a1f8137f2df1e9f49e1528b2916856f21e",
+      "bytes": 445995,
+      "sha256": "0ae22469f616f18959252d080500827c506680593f5b3b61cfb8cdcb1ae185ed",
       "width": 780,
       "height": 1688,
       "codec": "mjpeg"
@@ -82,8 +82,8 @@
     {
       "category": "游戏截图",
       "path": "gameplay/screenshots/dream-snow.jpg",
-      "bytes": 422113,
-      "sha256": "f0cde3d7de5ba6f417acfe06a0e84373dff090eaa40dbb84268b5642cc57e338",
+      "bytes": 422111,
+      "sha256": "a7a5c8568ac85cc7a2e3ddab75301c14b358bad1cc14648559fc040e971938cb",
       "width": 780,
       "height": 1688,
       "codec": "mjpeg"
@@ -91,8 +91,8 @@
     {
       "category": "游戏截图",
       "path": "gameplay/screenshots/dream-fox.jpg",
-      "bytes": 432647,
-      "sha256": "ebcf942989ae39d9d0979cc5716f26bc163523e1f9e756c2ed11cb0d28fadead",
+      "bytes": 432797,
+      "sha256": "d2985685cb4aa8cee0d4457e6ae1638bd978c16ca6d20687d138f6a707a21f6e",
       "width": 780,
       "height": 1688,
       "codec": "mjpeg"
@@ -100,8 +100,8 @@
     {
       "category": "游戏截图",
       "path": "gameplay/screenshots/dream-rain.jpg",
-      "bytes": 460922,
-      "sha256": "2b14511fc2b6592852ff547ef12eff55e27b9a523fd7860b0bc425c94d75b6c7",
+      "bytes": 460748,
+      "sha256": "599d6f4ee8cbf7ab3124ebaf47ae38492fda332a3d10f4e9afb9e94ba8d63c59",
       "width": 780,
       "height": 1688,
       "codec": "mjpeg"
@@ -109,8 +109,8 @@
     {
       "category": "游戏截图",
       "path": "gameplay/screenshots/dream-comfort.jpg",
-      "bytes": 345732,
-      "sha256": "75ca1cbbd6d7cab496ba5cfb9dc5ae44447030b1a2d7a6e342d45d77848dec92",
+      "bytes": 345692,
+      "sha256": "8fcb0e228a1307cadfd403444ad0e1281ab044fc3f829ccd970988fc0473d94d",
       "width": 780,
       "height": 1688,
       "codec": "mjpeg"
@@ -118,8 +118,8 @@
     {
       "category": "游戏截图",
       "path": "gameplay/screenshots/dream-win.jpg",
-      "bytes": 362395,
-      "sha256": "f03d82b03e71077046c9f310716a55889c4251cd412eba1468fa9c1c39d7c84a",
+      "bytes": 362429,
+      "sha256": "4764ad248dc71174d7ef715adccf027e9e25837a2fa7225a97587cf2cf1bc96d",
       "width": 780,
       "height": 1688,
       "codec": "mjpeg"
@@ -127,8 +127,8 @@
     {
       "category": "游戏实录",
       "path": "gameplay/videos/dream.mp4",
-      "bytes": 30556720,
-      "sha256": "4a88dd8d8e57b0e5260f41344e756f6967c92fe6ea34ccb7faa7eeca8ffe1532",
+      "bytes": 31331941,
+      "sha256": "25ea42c652967584c7742f1b70b50c5a18e78ee16a94af2054816d1e97afa7af",
       "width": 780,
       "height": 1688,
       "codec": "h264",
@@ -140,8 +140,8 @@
     {
       "category": "宣传视频",
       "path": "promo/videos/dream.mp4",
-      "bytes": 11212125,
-      "sha256": "a33f7a7ab2b94cc4f8daba15cdf637b48c288bb1f98d8d177fe74fde3483c3de",
+      "bytes": 11278806,
+      "sha256": "816846c0f675d6595a7a36b483f4c810fb58d1564d9886b6001576f48e831423",
       "width": 1280,
       "height": 720,
       "codec": "h264",

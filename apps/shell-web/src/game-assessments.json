@@ -68,13 +68,14 @@
       "improvements": ["验证低端手机帧率、触摸和音频恢复，收集首局完成率与复玩反馈。"],
       "evidence": [
         "games/local/tower-brake/README.md",
-        "games/local/tower-brake/docs/design/cocos-2026-10-22/browser-report.json",
+        "games/local/tower-brake/docs/design/dream/validation.md",
+        "games/local/tower-brake/docs/design/dream/characters.md",
         "games/local/tower-brake/publishing/STATUS.md"
       ],
       "delivered": [
-        "真实 Cocos 3D 轨道、菜单、HUD、分层云与沿途景物；短关固定环境，无尽长距离过渡。",
-        "护盾、侧风、刹车补给、缓降逐步解锁；环境影响真实球体碰撞半径和速度。",
-        "保留旧存档、免费续关及同关分享，公共排名使用 tower-ranked-v2 规则回放；离线正常可玩。"
+        "栗栗和三位伙伴各有 29 种动作。可预览、试跑、轻拍互动，碰疼后能摸摸头安慰。",
+        "30 关和无尽模式保留原存档。签到、心愿、转盘和信箱发放本机奖励，可解锁伙伴和六种补给。",
+        "支持单机陪练、同机双人和联网竞速。公共排行按 tower-ranked-v3 回放，试跑和补给局不参加排名。"
       ]
     },
     {

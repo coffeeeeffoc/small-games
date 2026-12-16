@@ -1,6 +1,8 @@
 # 穿云落星 · 云朵游乐园
 
-**4.0.0**　[交互总图](docs/design/dream/atlas.html) · [逐页实拍与动作对照](docs/design/dream/review.html) · [伙伴清单](docs/design/dream/characters.md) · [验收和限制](docs/design/dream/validation.md) · [角色短片](publishing/promo/videos/dream.mp4)
+**4.0.0**　[从开发版大厅进入](https://coffeeeeffoc.github.io/small-games/dev/#/games/tower-brake) · [直接试玩 Web 版](https://coffeeeeffoc.github.io/small-games/dev/games/tower-brake/index.html)
+
+[交互总图](docs/design/dream/atlas.html) · [逐页实拍与动作对照](docs/design/dream/review.html) · [伙伴清单](docs/design/dream/characters.md) · [验收和限制](docs/design/dream/validation.md) · [角色短片](publishing/promo/videos/dream.mp4)
 
 ![遇见栗栗、糯糯、团团和柚柚](docs/design/dream/screens/overview.webp)
 

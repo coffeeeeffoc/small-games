@@ -213,12 +213,38 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
       if (mobile) await page.touchscreen.tap(p.x, p.y);
       else await page.mouse.click(p.x, p.y);
     };
+    const navigation = page.locator('[data-game-display-host][data-game-id="tower-brake"] > nav');
+    const embedded = (await navigation.count()) > 0;
+    if (embedded) {
+      await expect(navigation).toBeVisible();
+      const exit = await navigation.getByRole('button', { name: '返回目录' }).boundingBox();
+      const home = await snapshot();
+      const bounds = await canvas.boundingBox();
+      const scale = Math.min(bounds.width / home.width, bounds.height / home.height);
+      const left = bounds.x + (bounds.width - home.width * scale) / 2;
+      const top = bounds.y + (bounds.height - home.height * scale) / 2;
+      for (const c of home.controls) {
+        expect(
+          left + (c.x + c.w) * scale <= exit.x ||
+            left + c.x * scale >= exit.x + exit.width ||
+            top + (c.y + c.h) * scale <= exit.y ||
+            top + c.y * scale >= exit.y + exit.height,
+          'Shell return button must not overlap ' + c.id,
+        ).toBe(true);
+      }
+      await tap('settings');
+      await expect.poll(async () => (await snapshot())?.screen).toBe('settings');
+      await expect(navigation).toBeHidden();
+      await tap('home');
+      await expect(navigation).toBeVisible();
+    }
     await tap('levels');
     expect((await snapshot()).controls.filter((c) => c.id.startsWith('level-')).length).toBe(8);
     expect((await snapshot()).controls.find((c) => c.id === 'level-7').disabled).toBe(true);
     await tap('home');
     await tap('start');
     await expect.poll(async () => (await snapshot())?.screen).toBe('playing');
+    if (embedded) await expect(navigation).toBeHidden();
     const before = await snapshot();
     await tap('brake');
     await expect.poll(async () => (await snapshot()).state.charge).toBe(0);
@@ -251,6 +277,7 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
     await tap('pause');
     await tap('home');
     await expect.poll(async () => (await snapshot()).screen).toBe('home');
+    if (embedded) await expect(navigation).toBeVisible();
   } else if (id === 'chase-thief') {
     await assertChaseGameplay(frame, mobile);
   } else if (id === 'moss-garden') {

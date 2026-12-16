@@ -66,6 +66,19 @@ it('filters both catalog views and keeps the search when returning from a game',
     }
     await search('海岸小岛');
     expect(titles()).toEqual(['词屿 · 字母叠叠乐']);
+    await search('栗栗 试跑');
+    expect(titles()).toEqual(['穿云落星']);
+    const icon = container.querySelector<HTMLImageElement>('article h2 img')!;
+    expect(icon.getAttribute('src')).toMatch(/\/games\/tower-brake\/icon\.png$/);
+    expect(icon.getAttribute('loading')).toBe('lazy');
+    expect(icon.alt).toBe('');
+    await act(async () => icon.dispatchEvent(new Event('error')));
+    expect(icon.hidden).toBe(true);
+    expect(titles()).toEqual(['穿云落星']);
+    await click('进入游戏');
+    expect(container.querySelector('iframe')?.title).toBe('穿云落星');
+    await click('返回目录');
+    expect(titles()).toEqual(['穿云落星']);
     await search('并不存在的游戏123');
     expect(titles()).toEqual([]);
     expect(container.textContent).toContain('没有找到匹配的游戏');
