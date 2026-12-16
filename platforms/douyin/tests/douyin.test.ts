@@ -120,6 +120,7 @@ it.each(['reject', 'error', 'timeout'] as const)(
       show: vi.fn(async () => {
         if (mode === 'reject') throw new Error('no inventory');
         if (mode === 'error') fail();
+        if (mode === 'timeout') return new Promise<void>(() => {});
       }),
       onClose: vi.fn(),
       offClose: vi.fn(),
@@ -171,6 +172,8 @@ it('blocks B until timed-out A is destroyed, then isolates B from A late complet
     };
   };
   const a = makeAd();
+  // Only opening is timed. Once show resolves, playback waits for an SDK close.
+  a.show.mockImplementationOnce(() => new Promise(() => {}));
   let singleton = a;
   f.sdk.createRewardedVideoAd = vi.fn(() => singleton);
   const adapter = createDouyinSdk(f.sdk);
@@ -196,7 +199,8 @@ it('blocks B until timed-out A is destroyed, then isolates B from A late complet
   const settled = vi.fn();
   const next = recreated.show({ opportunityId: 'B' });
   void next.then(settled);
-  await Promise.resolve();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(b.destroy).not.toHaveBeenCalled();
   a.emit();
   await Promise.resolve();
   expect(settled).not.toHaveBeenCalled();
