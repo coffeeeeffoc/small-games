@@ -193,23 +193,27 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
   } else if (id === 'tower-brake') {
     const canvas = frame.locator('#GameCanvas'),
       page = canvas.page();
-    const snapshot = () => canvas.evaluate(() => globalThis.__tower?.snapshot());
+    // Resolve the frame once. Reacquiring the canvas on every poll can use up the
+    // entire assertion deadline before the first read under software WebGL.
+    const gameDocument = frame.owner
+      ? await (await frame.owner().elementHandle()).contentFrame()
+      : frame;
+    expect(gameDocument).not.toBeNull();
+    const snapshot = () => gameDocument.evaluate(() => globalThis.__tower?.snapshot());
     await expect.poll(async () => (await snapshot())?.assetReady, { timeout: 60000 }).toBe(true);
     await expect.poll(async () => (await snapshot())?.screen).toBe('home');
-    expect((await snapshot()).engine).toBe('Cocos Creator 3.8.8');
-    const point = async (x, y) => {
-      const state = await snapshot(),
-        bounds = await canvas.boundingBox();
-      const scale = Math.min(bounds.width / state.width, bounds.height / state.height);
-      return {
-        x: bounds.x + (bounds.width - state.width * scale) / 2 + x * scale,
-        y: bounds.y + (bounds.height - state.height * scale) / 2 + y * scale,
-      };
-    };
+    const home = await snapshot();
+    expect(home.engine).toBe('Cocos Creator 3.8.8');
+    // The viewport stays fixed throughout each run, including when the host nav hides.
+    const bounds = await canvas.boundingBox();
+    const scale = Math.min(bounds.width / home.width, bounds.height / home.height);
+    const left = bounds.x + (bounds.width - home.width * scale) / 2;
+    const top = bounds.y + (bounds.height - home.height * scale) / 2;
+    const point = (x, y) => ({ x: left + x * scale, y: top + y * scale });
     const tap = async (id) => {
       const c = (await snapshot()).controls.find((item) => item.id === id && !item.disabled);
       expect(c, id).toBeTruthy();
-      const p = await point(c.x + c.w / 2, c.y + c.h / 2);
+      const p = point(c.x + c.w / 2, c.y + c.h / 2);
       if (mobile) await page.touchscreen.tap(p.x, p.y);
       else await page.mouse.click(p.x, p.y);
     };
@@ -218,11 +222,6 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
     if (embedded) {
       await expect(navigation).toBeVisible();
       const exit = await navigation.getByRole('button', { name: '返回目录' }).boundingBox();
-      const home = await snapshot();
-      const bounds = await canvas.boundingBox();
-      const scale = Math.min(bounds.width / home.width, bounds.height / home.height);
-      const left = bounds.x + (bounds.width - home.width * scale) / 2;
-      const top = bounds.y + (bounds.height - home.height * scale) / 2;
       for (const c of home.controls) {
         expect(
           left + (c.x + c.w) * scale <= exit.x ||
@@ -239,8 +238,9 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
       await expect(navigation).toBeVisible();
     }
     await tap('levels');
-    expect((await snapshot()).controls.filter((c) => c.id.startsWith('level-')).length).toBe(8);
-    expect((await snapshot()).controls.find((c) => c.id === 'level-7').disabled).toBe(true);
+    const levels = (await snapshot()).controls.filter((c) => c.id.startsWith('level-'));
+    expect(levels).toHaveLength(8);
+    expect(levels.find((c) => c.id === 'level-7').disabled).toBe(true);
     await tap('home');
     await tap('start');
     await expect.poll(async () => (await snapshot())?.screen).toBe('playing');
@@ -248,8 +248,8 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
     const before = await snapshot();
     await tap('brake');
     await expect.poll(async () => (await snapshot()).state.charge).toBe(0);
-    const start = await point(110, 350),
-      end = await point(190, 350);
+    const start = point(110, 350),
+      end = point(190, 350);
     if (mobile) {
       const touch = await page.context().newCDPSession(page);
       try {
@@ -265,8 +265,9 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
       await page.mouse.move(end.x, end.y, { steps: 3 });
       await page.mouse.up();
     }
-    expect((await snapshot()).state.rotation).not.toBe(before.state.rotation);
-    expect((await snapshot()).pointerActive).toBe(false);
+    const after = await snapshot();
+    expect(after.state.rotation).not.toBe(before.state.rotation);
+    expect(after.pointerActive).toBe(false);
     await tap('pause');
     await expect.poll(async () => (await snapshot()).screen).toBe('paused');
     const frozen = (await snapshot()).state.elapsed;
