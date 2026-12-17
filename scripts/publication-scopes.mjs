@@ -1152,6 +1152,7 @@ function assertSixH5(games, packages, readHead) {
     'surprise-kept',
     'two-sided-box',
     'skybound-odyssey',
+    'my-orchard',
   ];
   assert.deepEqual(
     registered.filter((id) => !extraIds.includes(id)),
@@ -3473,6 +3474,7 @@ function assertCageRescueImmersive(file, before, after) {
 // H5 publishing is copied/bundled into these standalone games. This explicit
 // boundary keeps a change to the shared adapter from silently skipping consumers.
 export const publishingConsumers = {
+  'my-orchard': 'games/local/my-orchard',
   'cops-robbers': 'games/local/cops-robbers',
   'cops-robbers-realtime': 'games/local/cops-robbers-realtime',
   'tower-brake': 'games/local/tower-brake',

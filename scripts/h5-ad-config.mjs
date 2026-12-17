@@ -37,6 +37,7 @@ export const additionalH5Games = [
   'surprise-kept',
   'two-sided-box',
   'skybound-odyssey',
+  'my-orchard',
 ];
 export const h5PackageGames = [...h5AdGames, ...additionalH5Games];
 export function h5AdConfig(game, { env = process.env, args = [] } = {}) {

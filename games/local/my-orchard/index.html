@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <title>我的果园</title>
+    <link rel="icon" href="./startup.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #233e34;
+        font: 700 16px system-ui;
+        color: white;
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+      }
+      body:before {
+        content: '';
+        position: absolute;
+        inset: -60px;
+        background: #345b36 url('./art/valley.jpg') center/cover;
+        filter: blur(35px) brightness(0.68);
+      }
+      body.night:before {
+        background-image: url('./art/moon.jpg');
+      }
+      main {
+        position: absolute;
+        inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
+        display: grid;
+        place-items: center;
+      }
+      section {
+        position: relative;
+        box-shadow: 0 10px 90px #0b160e70;
+      }
+      canvas,
+      nav {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      button {
+        cursor: pointer;
+        border: 0;
+        border-radius: 22px;
+      }
+      nav button {
+        background: transparent;
+        position: absolute;
+        padding: 0;
+      }
+      nav button:focus-visible {
+        outline: 3px solid white;
+        box-shadow: 0 0 0 5px #25442d;
+      }
+      aside {
+        position: absolute;
+        text-align: center;
+        text-shadow: 0 1px 4px #0c2904;
+      }
+      aside img {
+        display: block;
+        border-radius: 27%;
+        margin: 0 auto 18px;
+        width: 90px;
+      }
+      dialog {
+        max-width: min(92vw, 360px);
+        border: none;
+        border-radius: 22px;
+        background: #fff2d3;
+        color: #553215;
+        padding: 25px;
+      }
+      dialog button,
+      aside button {
+        padding: 12px 22px;
+        color: white;
+        background: #548727;
+        font: inherit;
+      }
+      input {
+        user-select: text;
+        padding: 10px;
+        width: 100%;
+        margin: 14px 0;
+      }
+    </style>
+    <script src="./dev-mode.js"></script>
+  </head>
+  <body>
+    <main>
+      <section>
+        <canvas aria-hidden="true"></canvas>
+        <nav aria-label="果园操作"></nav>
+      </section>
+    </main>
+    <aside><img src="./startup.png" alt="" />正在走进果园…</aside>
+    <dialog>
+      <form method="dialog">
+        复制这条邀请链接给朋友<input readonly aria-label="邀请链接" /><button>回果园</button>
+      </form>
+    </dialog>
+    <dialog id="read-code">
+      <form method="dialog">
+        粘贴朋友的果园码或邀请链接<input
+          maxlength="2048"
+          aria-label="果园码"
+          autocomplete="off"
+        /><button value="ok">去串门</button> <button value="cancel">取消</button>
+      </form>
+    </dialog>
+    <script type="module" src="./orchard.js"></script>
+  </body>
+</html>

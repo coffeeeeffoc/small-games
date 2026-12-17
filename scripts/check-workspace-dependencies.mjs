@@ -33,6 +33,8 @@ const REPOSITORY_IMPORTS = new Set([
   'games/local/cops-robbers/scripts/creator-motion.browser.mjs -> platforms/creator-club/tests/phone.mjs',
   'games/local/cops-robbers/scripts/creator-motion.browser.mjs -> platforms/creator-club/tests/serve.mjs',
   'games/local/skybound-odyssey/build.mjs -> scripts/competition-service-config.mjs',
+  'games/local/my-orchard/build.mjs -> scripts/h5-ad-config.mjs',
+  'games/local/my-orchard/web.ts -> platforms/h5/publishing.js',
   'games/local/skybound-odyssey/build.mjs -> scripts/h5-ad-config.mjs',
   'games/local/skybound-odyssey/build.mjs -> scripts/h5-game-services.mjs',
   'games/local/skybound-odyssey/native/build.mjs -> apps/shell-minigame/scripts/taptap-package.mjs',

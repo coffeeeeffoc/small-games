@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 
 export const markers = {
+  'my-orchard': '#start',
   'skybound-odyssey': '#start-game',
   'porcelain-puzzle': 'body[data-screen="home"]',
   'ashfall-front': '#GameCanvas',
@@ -51,6 +52,7 @@ export const markers = {
 
 // Semantic IDs are intentionally independent of layout, position and display wording.
 export const homeControls = {
+  'my-orchard': '#start',
   'skybound-odyssey': '#start-game',
   'porcelain-puzzle': '[data-action="start"]',
   'cage-rescue': '#start',

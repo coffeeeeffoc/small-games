@@ -4,6 +4,29 @@
   "basis": "静态人工初评：逐款阅读目录登记与可用 README；本次未进行全量真机、用户留存或付费验证。潜力判断与改造排期独立；平台为推荐目标，分享/对战为适合方向，不代表渠道或功能已经上线。已落实记录只列有实现依据的改造。2026-10-13 按用户决定将追贼别撞墙归为毫无潜力并暂缓投入。",
   "games": [
     {
+      "id": "my-orchard",
+      "title": "我的果园",
+      "source": "games/local/my-orchard",
+      "disposition": "potential",
+      "potential": ["potential"],
+      "platforms": ["mobile", "web"],
+      "primaryPlatform": "mobile",
+      "orientation": "portrait",
+      "genres": ["relaxing", "simulation"],
+      "opportunities": ["share"],
+      "schedule": "current",
+      "implementationStatus": "implemented",
+      "scheduleReason": "本轮新增的休闲采摘游戏，优先验证触感、声音与昼夜氛围。",
+      "strengths": ["单指采摘和小动物互动，按本地时间切换晴天与星夜"],
+      "weaknesses": ["每日采空后要等新果成熟，真机音频延迟待验证"],
+      "improvements": ["根据实机反馈调节连点音量与采摘热区"],
+      "evidence": [
+        "games/local/my-orchard/README.md",
+        "games/local/my-orchard/docs/design/README.md"
+      ],
+      "delivered": ["种树采摘、出售、猫狗、装扮与只读果园邀请"]
+    },
+    {
       "id": "skybound-odyssey",
       "title": "无界滑行",
       "source": "games/local/skybound-odyssey",

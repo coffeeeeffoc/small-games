@@ -62,6 +62,7 @@ it.each([
   'bullet-garden',
   'homebound-station',
   'tianxia-chalu',
+  'my-orchard',
   'skybound-odyssey',
   'ashfall-front',
   'vibeJam-myself-nullrange',

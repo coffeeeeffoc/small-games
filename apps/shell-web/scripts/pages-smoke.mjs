@@ -25,6 +25,7 @@ const immersiveGame = (id) =>
     'bullet-garden',
     'homebound-station',
     'tianxia-chalu',
+    'my-orchard',
     'skybound-odyssey',
     'ashfall-front',
     'vibeJam-myself-nullrange',
@@ -276,6 +277,7 @@ try {
         game.id === 'waterline-station' ||
         game.id === 'bullet-garden' ||
         game.id === 'tianxia-chalu' ||
+        game.id === 'my-orchard' ||
         game.id === 'skybound-odyssey' ||
         game.id === 'ashfall-front' ||
         game.id === 'cage-rescue' ||

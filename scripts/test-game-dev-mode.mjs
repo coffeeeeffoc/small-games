@@ -135,6 +135,7 @@ try {
           game.id === 'bullet-garden' ||
           game.id === 'homebound-station' ||
           game.id === 'tianxia-chalu' ||
+          game.id === 'my-orchard' ||
           game.id === 'skybound-odyssey' ||
           game.id === 'ashfall-front' ||
           game.id === 'vibeJam-myself-nullrange' ||

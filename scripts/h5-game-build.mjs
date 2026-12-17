@@ -44,6 +44,7 @@ if (
     'surprise-kept',
     'two-sided-box',
     'skybound-odyssey',
+    'my-orchard',
   ].includes(game)
 ) {
   execFileSync(process.execPath, ['build.mjs'], { cwd: root, stdio: 'inherit' });

@@ -73,6 +73,7 @@
     "@coffeeeeffoc/place-and-clear": "workspace:*",
     "@coffeeeeffoc/ashfall-front": "workspace:*",
     "@coffeeeeffoc/porcelain-puzzle": "workspace:*",
+    "@coffeeeeffoc/my-orchard": "workspace:*",
     "@coffeeeeffoc/skybound-odyssey": "workspace:*"
   },
   "devDependencies": {

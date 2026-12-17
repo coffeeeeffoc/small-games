@@ -1,5 +1,12 @@
 [
   {
+    "id": "my-orchard",
+    "source": "games/local/my-orchard",
+    "title": "我的果园",
+    "description": "轻点树梢，听着咔哒声摘一篮果子。种下新树，领养猫狗，换上新衣，邀请朋友来看星星。",
+    "output": "dist"
+  },
+  {
     "id": "skybound-odyssey",
     "source": "games/local/skybound-odyssey",
     "title": "无界滑行",

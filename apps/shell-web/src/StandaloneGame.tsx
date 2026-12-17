@@ -30,6 +30,7 @@ export function StandaloneGame({
     id === 'bullet-garden' ||
     id === 'homebound-station' ||
     id === 'tianxia-chalu' ||
+    id === 'my-orchard' ||
     id === 'skybound-odyssey' ||
     id === 'ashfall-front' ||
     id === 'vibeJam-myself-nullrange' ||

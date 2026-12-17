@@ -1,6 +1,6 @@
 import { bilibiliPlatform } from '../platforms/bilibili/build.mjs';
 import { taptapPlatform } from '../platforms/taptap/build.mjs';
-import { clubGames } from '../platforms/creator-club/stage.mjs';
+import { creatorGames } from '../platforms/creator-club/stage.mjs';
 import { buildClub } from '../platforms/creator-club/build.mjs';
 import { planTapClub, buildTapClubs } from './build-tap-club.mjs';
 import { endlessRules } from '../games/local/carrom-club/src/content.mjs';
@@ -48,12 +48,22 @@ const record = (value) => value && typeof value === 'object' && !Array.isArray(v
 const skybound = 'skybound-odyssey';
 const supportedTargets = new Map([
   ['taptap-h5', { games: h5PackageGames }],
-  ['taptap-minigame', { games: [...clubGames, skybound], plan: planTapClub, build: buildTapClubs }],
+  [
+    'taptap-minigame',
+    { games: [...creatorGames, skybound], plan: planTapClub, build: buildTapClubs },
+  ],
   ['bilibili-minigame', { games: [skybound] }],
   [
     'wechat-minigame',
     {
-      games: ['night-overwatch', 'carrom-club', 'tower-brake', 'tetracube', skybound, ...clubGames],
+      games: [
+        'night-overwatch',
+        'carrom-club',
+        'tower-brake',
+        'tetracube',
+        skybound,
+        ...creatorGames,
+      ],
       plan: planWechatJob,
       build: buildWechatJobs,
     },
@@ -383,11 +393,11 @@ function planWechatJob(job, target, settings, config) {
     game === 'tetracube' ||
     game === 'tower-brake' ||
     game === 'carrom-club' ||
-    clubGames.includes(game);
+    creatorGames.includes(game);
   const resourceUrl = target.resourceUrls[game];
   if (bundled) assert(!resourceUrl, 'BUILD_BUNDLED_RESOURCES: ' + game);
   if (
-    clubGames.includes(game) &&
+    creatorGames.includes(game) &&
     settings.buildType &&
     release !== (settings.buildType === 'production')
   )
@@ -615,7 +625,7 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
       job.game === 'tetracube' ||
       job.game === 'tower-brake' ||
       job.game === 'carrom-club' ||
-      clubGames.includes(job.game)
+      creatorGames.includes(job.game)
     ) {
       const options = {
         production: job.release,
@@ -639,7 +649,7 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
             ? await (
                 await import('../games/local/tower-brake/scripts/build.mjs')
               ).buildTower('wechatgame', options)
-            : clubGames.includes(job.game)
+            : creatorGames.includes(job.game)
               ? await buildClub(job.game, 'wechatgame', {
                   ...options,
                   buildType: job.buildType || (job.release ? 'production' : 'test'),

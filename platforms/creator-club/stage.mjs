@@ -8,9 +8,10 @@ import { createSounds } from './sounds.mjs';
 export const repo = fileURLToPath(new URL('../../', import.meta.url));
 export const shared = path.join(repo, 'platforms/creator-club');
 export const clubGames = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'];
+export const creatorGames = [...clubGames, 'my-orchard'];
 export const localApi = 'https://nas.hc2a5c9f0.nyat.app:29549/games-test/api/competition/v1';
 export function gameRoot(id) {
-  assert(clubGames.includes(id), 'Unknown Creator game');
+  assert(creatorGames.includes(id), 'Unknown Creator game');
   return path.join(repo, 'games', id === 'xiangqi-five' ? 'submodules' : 'local', id);
 }
 export const json = async (file) => JSON.parse(await readFile(file, 'utf8'));
@@ -49,6 +50,13 @@ export async function stageProject(id, target) {
   }
   const resources = path.join(assets, 'resources');
   await cp(path.join(root, 'creator/art'), resources, { recursive: true });
+  if (id === 'my-orchard') {
+    // The orchard shares the Creator scene, renderer and channel adapters only.
+    await cp(path.join(shared, 'src/Paint.ts'), path.join(scripts, 'Paint.ts'));
+    for (const name of ['Club.ts', 'Game.ts', 'Orchard.ts', 'SaveStore.ts'])
+      await cp(path.join(root, 'creator', name), path.join(scripts, name));
+    return { stage, game, root };
+  }
   await createSounds(resources, id);
   const roots = new Map([
     [path.join(shared, 'src'), ''],

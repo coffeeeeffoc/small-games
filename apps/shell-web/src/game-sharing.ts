@@ -39,6 +39,10 @@ const boxFaces = (value: string) => {
 // Public challenge contracts, kept separate from development/session parameters.
 // A malformed or incomplete contract must not turn into a different valid challenge.
 const challengeProtocols: Readonly<Record<string, ChallengeProtocol>> = {
+  'my-orchard': {
+    fields: { visit: (value) => /^v1[0-7][0-3][0-3][01][a-z0-9]{24}$/.test(value) },
+    required: ['visit'],
+  },
   'night-overwatch': {
     fields: {
       mission: (value) =>

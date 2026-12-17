@@ -17,6 +17,23 @@ export async function exerciseStandalone(frame, id, mobile = false) {
 }
 
 export async function assertStandaloneGameplay(frame, id, mobile = false) {
+  if (id === 'my-orchard') {
+    const click = (selector) =>
+      mobile ? frame.locator(selector).tap() : frame.locator(selector).click();
+    const body = frame.locator('body');
+    await expect(body).toHaveAttribute('data-screen', 'play');
+    const before = Number(await body.getAttribute('data-picked'));
+    await click('[id^="pick-"] >> nth=0');
+    await expect(body).toHaveAttribute('data-picked', String(before + 1));
+    await click('#basket');
+    await click('#sell');
+    await expect(body).toHaveAttribute('data-screen', 'receipt');
+    await click('#continue');
+    await click('#settings');
+    await click('#home');
+    await expect(frame.locator('#start')).toBeVisible();
+    return;
+  }
   if (id === 'skybound-odyssey') {
     const click = (locator) => (mobile ? locator.tap() : locator.click());
     const game = frame.locator('#game');

@@ -236,6 +236,40 @@ const profiles = {
     ],
   },
   'club-games': clubBuild,
+  'my-orchard': {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: ['my-orchard'],
+    buildType: 'test',
+    ads: [false],
+    backend: [false],
+    targets: [
+      {
+        platform: 'taptap',
+        type: 'h5',
+        ads: 'configured',
+        adUnits: { 'my-orchard': process.env.MY_ORCHARD_TAPTAP_H5_AD_UNIT_ID || '' },
+      },
+      {
+        platform: 'wechat',
+        type: 'minigame',
+        ads: 'configured',
+        appIds: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_APP_ID || '' },
+        adUnits: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_AD_UNIT_ID || '' },
+      },
+      {
+        platform: 'taptap',
+        type: 'minigame',
+        ads: 'configured',
+        pluginArchive:
+          process.env.TAPTAP_PLUGIN_ARCHIVE ||
+          process.env.TAPTAP_OFFICIAL_PLUGIN_ARCHIVE ||
+          '.scratch/taptap-local/tools/tap-minigame-ts-1.2.2.zip',
+        appIds: { 'my-orchard': process.env.MY_ORCHARD_TAPTAP_APP_ID || '' },
+        adUnits: { 'my-orchard': process.env.MY_ORCHARD_TAPTAP_AD_UNIT_ID || '' },
+      },
+    ],
+  },
   tetracube: {
     version: 2,
     outputRoot: nightBuild.outputRoot,

@@ -10,7 +10,9 @@ const identityClient = new URL('../../../platforms/competition/client.js', impor
 // Creator-club packages have a dedicated producer. They never enter the old
 // shell --all batch or inherit a legacy native game or channel configuration.
 const loginTarget = (game) =>
-  tapTapTarget(game) ?? (serviceGames.includes(game) ? { nativeRewards: true } : undefined);
+  game === 'my-orchard'
+    ? { nativeRewards: true, login: 'offline' }
+    : (tapTapTarget(game) ?? (serviceGames.includes(game) ? { nativeRewards: true } : undefined));
 const bundleSource = async (entry, name) => {
   const { build } = await import('vite');
   const result = await build({
@@ -163,7 +165,7 @@ export function tapTapLoginPrefix(config) {
   const encoded = JSON.stringify(publicTapTapLoginConfig(config));
   const ads = publicTapTapAdConfig(config);
   let host = '';
-  if (serviceGames.includes(config.game)) {
+  if (config.game === 'my-orchard' || serviceGames.includes(config.game)) {
     const type = config.buildType ?? (config.preview ? 'test' : 'production');
     if (
       !['development', 'test', 'production'].includes(type) ||

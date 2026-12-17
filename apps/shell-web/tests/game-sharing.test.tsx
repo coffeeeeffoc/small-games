@@ -276,3 +276,12 @@ it('preserves validated Night invitations and mission IDs without development or
   expect(publicGameQuery('night-overwatch', '?room=bad')).toBe('');
   expect(publicGameQuery('night-overwatch', '?room=A12BCD456789&room=A12BCD456789')).toBe('');
 });
+
+it('only passes one well-formed orchard postcard to the visitor', () => {
+  const card = 'v10000' + '35s' + '000'.repeat(7);
+  const params = 'visit=' + card;
+  expect(publicGameQuery('my-orchard', params + '&dev=1&coins=3000')).toBe(params);
+  expect(publicGameQuery('my-orchard', params + '&' + params)).toBe('');
+  expect(publicGameQuery('my-orchard', 'visit=not-a-card')).toBe('');
+  expect(standaloneGameEntry('my-orchard', params)).toContain('index.html?' + params);
+});

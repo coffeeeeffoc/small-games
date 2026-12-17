@@ -1,0 +1,81 @@
+// Small original sound palette. Run with Node to reproduce the shipped clips.
+import { writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+const rate = 32000;
+function synth(name, duration, fn) {
+  const length = Math.round(duration * rate),
+    data = Buffer.alloc(44 + 2 * length);
+  data.write('RIFF');
+  data.writeUInt32LE(data.length - 8, 4);
+  data.write('WAVEfmt ', 8);
+  data.writeUInt32LE(16, 16);
+  data.writeUInt16LE(1, 20);
+  data.writeUInt16LE(1, 22);
+  data.writeUInt32LE(rate, 24);
+  data.writeUInt32LE(rate * 2, 28);
+  data.writeUInt16LE(2, 32);
+  data.writeUInt16LE(16, 34);
+  data.write('data', 36);
+  data.writeUInt32LE(length * 2, 40);
+  for (let i = 0; i < length; i++)
+    data.writeInt16LE(
+      Math.round(30000 * Math.tanh(fn(i / rate)) * Math.min(1, (length - i) / 180)),
+      44 + i * 2,
+    );
+  const file = 'creator/art/' + name;
+  if (name === 'garden')
+    execFileSync(
+      'ffmpeg',
+      ['-y', '-loglevel', 'error', '-i', 'pipe:0', '-b:a', '96k', file + '.mp3'],
+      { input: data },
+    );
+  else writeFileSync(file + '.wav', data);
+}
+const wave = (t, f) => Math.sin(t * f * Math.PI * 2);
+const bell = (t, f, d) =>
+  t < 0
+    ? 0
+    : Math.min(1, t * 400) *
+      Math.exp(-t * d) *
+      (wave(t, f) + 0.27 * wave(t, 2.005 * f) + 0.09 * wave(t, f * 3.02));
+const tick = (t, f) =>
+  t < 0
+    ? 0
+    : Math.min(1, t * 1250) *
+      Math.exp(-95 * t) *
+      (0.7 * wave(t, f * (1.05 - 2 * t)) + 0.31 * wave(t, f * 1.69) + 0.23 * wave(t, f * 2.57));
+for (const [i, f] of [523, 587, 659, 784].entries()) {
+  synth(
+    'pluck' + i,
+    0.245,
+    (t) => tick(t, f * 1.94) + 0.84 * tick(t - 0.032, f * 1.18) + 0.2 * bell(t - 0.033, f, 18),
+  );
+}
+synth('tap', 0.104, (t) => tick(t, 654) * 0.55);
+synth('drop', 0.13, (t) => 0.33 * bell(t, 255 - 460 * t, 34));
+for (const [k, notes] of Object.entries({
+  heart: [659, 880],
+  coin: [988, 1318],
+  magic: [523, 659, 784, 988, 1175],
+}))
+  synth(k, 0.86, (t) => notes.reduce((a, n, i) => a + 0.3 * bell(t - i * 0.087, n, 7), 0));
+const tune = [
+  [196, 294, 370, 587, 494],
+  [165, 247, 392, 494, 659],
+  [131, 196, 330, 392, 587],
+  [147, 220, 330, 440, 370],
+  [196, 247, 370, 494, 587],
+  [165, 247, 392, 659, 784],
+  [131, 196, 330, 494, 392],
+  [147, 220, 294, 440, 587],
+];
+const events = tune.flatMap((chord, i) =>
+  [0, 1, 2, 4, 3, 2].map((n, j) => [i * 4 + [0, 0.65, 1.32, 2, 2.66, 3.3][j], chord[n]]),
+);
+synth('garden', 32, (t) =>
+  events.reduce((v, [at, f]) => {
+    const dt = (t + 32 - at) % 32;
+    if (dt > 4) return v;
+    return v + 0.105 * Math.min(dt * 22, 1) * bell(dt, f, 1.85) + 0.029 * bell(dt - 0.34, f, 2.4);
+  }, 0),
+);

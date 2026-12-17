@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>我的果园 · 交互总图</title>
+  <style>
+    body {
+      background: #214534;
+      color: ivory;
+      text-align: center;
+      font: 16px system-ui;
+      margin: 1em auto;
+      max-width: 960px;
+    }
+    button {
+      border: 0;
+      background: #fff1c9;
+      color: #513122;
+      padding: 12px 15px;
+      border-radius: 18px;
+      margin: 5px;
+      font: bold 16px system-ui;
+      cursor: pointer;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    }
+    i {
+      display: block;
+      width: min(220px, 52vw);
+      aspect-ratio: 1/3;
+      margin: auto;
+      background: url(concept.jpg);
+      background-size: 400% 200%;
+    }
+    main i {
+      width: 100%;
+    }
+    main button {
+      padding: 6px;
+    }
+  </style>
+  <h1>我的果园 · 交互总图</h1>
+  <p>首版概念 · 数量和文案以运行规则为准</p>
+  <section></section>
+  <script>
+    const pages = [
+      ['首页', '进入果园，或先调音量', 1, 7],
+      ['晴日果园', '点果子听咔哒声，落篮后点篮出售。点头像换装。', 3, 4, 5, 6, 7, 2],
+      ['星夜果园', '自动随当地时间变化，也可以手动选择。', 3, 1, 7],
+      ['果篮', '有果子才可出售，空篮可返回继续摘。', 8, 1],
+      ['商店与选树', '预览，确认购买或选择已种树。未发现显示线索。', 9, 1],
+      ['每日手账', '签到、摘果、卖果和集齐树种。已领不可再领。', 1, 4],
+      ['串门', '分享只读明信片，或预览好友视角。无效邀请可返回。', 10, 1],
+      ['设置与暂停', '声音、动态、昼夜、重看引导。返回恢复。', 1, 0],
+      ['出售成功', '阶段入账，继续扩建或回园', 4, 1, 5, 3],
+      ['预览与衣橱', '查看永久价，余额不足回到采摘。可取消或穿戴。', 4, 1],
+      ['访客视角', '试摘和摸宠不会改变主人收成。离开回自己的果园。', 1, 6],
+    ];
+    function draw() {
+      const i = Number(location.hash.slice(1)),
+        p = pages[i],
+        s = document.querySelector('section');
+      const pic = (n) =>
+        '<i style="background-position:' +
+        [0, 33.333, 66.667, 100][n % 4] +
+        '% ' +
+        (n < 4 ? 0 : 100) +
+        '%"></i>';
+      const link = (n, show) =>
+        '<button onclick="location.hash=' +
+        n +
+        '">' +
+        (show ? pic(n) : '') +
+        pages[n][0] +
+        '</button>';
+      s.innerHTML =
+        location.hash && p
+          ? '<h2>' +
+            p[0] +
+            '</h2>' +
+            (i < 8 ? pic(i) : '') +
+            '<p>' +
+            p[1] +
+            '</p>' +
+            p
+              .slice(2)
+              .map((n) => link(n, false))
+              .join('') +
+            '<button onclick="location.hash=\'\'">总图</button>'
+          : '<main>' + pages.map((p, n) => link(n, n < 8)).join('') + '</main>';
+    }
+    onhashchange = draw;
+    draw();
+  </script>
+</html>
