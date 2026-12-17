@@ -31,8 +31,9 @@ async function open(address) {
 }
 try {
   const host = await open(url);
-  await tapDesign(host, 796, 46);
-  await host.touchscreen.tap(480, 348);
+  await tapDesign(host, 320, 450);
+  await host.waitForFunction(() => __kart.snapshot().multiplayer.panelOpen);
+  await tapDesign(host, 480, 348);
   await host.waitForFunction(() => __kart.snapshot().multiplayer.room?.ranked, {}, { timeout: 20000 });
   const room = (await snapshot(host)).multiplayer.room;
   const invitation = new URL(url);

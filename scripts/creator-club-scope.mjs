@@ -172,12 +172,27 @@ const skyboundReviews = Object.freeze({
     group: 'skyServices',
   },
 });
+const localPreviewReviews = Object.freeze({
+  'infra/docker/carrom-preview.conf': [
+    '123d4336fc8d3508af3c1ad54b917653fcbd31bc221e968836c69671e244a531',
+    '5c9a28e6c5566ec4d2f52595d618251202e47e1f00beff1d906d59a93caba1de',
+  ],
+  'scripts/carrom-local-backend.mjs': [
+    'b650f41ba7d6cc606ce184d0920564d5183c8adca6d45bc6e74edb4b5cffb0ce',
+    '0996ab4f0934aea8f68008ad95b190174075ccf4b1697d2908c5a224564812a8',
+  ],
+  'scripts/club-preview.mjs': [
+    'f763b14ae235b709c088428f1d3aef9af9917043b01345400a659e7e213fb4af',
+    '47c601c2520f1722c331605160b2066cef598bc5839513fd82b20ac1ed5755bc',
+  ],
+});
 const pagesEntry = 'scripts/pages-creator-club.mjs';
 export const isClubInput = (file) =>
   file === pagesEntry ||
   projectFiles.has(file) ||
   Object.hasOwn(reviews, file) ||
-  Object.hasOwn(skyboundReviews, file);
+  Object.hasOwn(skyboundReviews, file) ||
+  Object.hasOwn(localPreviewReviews, file);
 const digest = (text) => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
 export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
   if (file === pagesEntry) {
@@ -189,6 +204,11 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
       : null;
   }
   if (projectFiles.has(file)) return readHead(file)?.trim() ? 'creator' : null;
+  if (Object.hasOwn(localPreviewReviews, file)) {
+    const [before, after] = localPreviewReviews[file];
+    if (digest(readHead(file)) === after && digest(readBase(file)) === before)
+      return 'localPreview';
+  }
   const match =
     Object.hasOwn(skyboundReviews, file) && digest(readHead(file)) === skyboundReviews[file].after;
   if (!match && !Object.hasOwn(reviews, file)) return null;

@@ -7,7 +7,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { carromLocalApi } from '../games/local/carrom-club/network-config.mjs';
 
-import { attachPreviews, clubAdmin, migrateClubAdmin, previewGames } from './club-preview.mjs';
+import {
+  attachPreviews,
+  clubAdmin,
+  migrateClubAdmin,
+  previewGames,
+  testApiRoutes,
+} from './club-preview.mjs';
 
 const admin = process.argv.includes('--admin');
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -84,7 +90,7 @@ if (!bundle || process.argv.includes('--rebuild')) {
     stdio: 'inherit',
     env: {
       ...process.env,
-      DEPLOY_SERVICES: admin ? 'runtime,management' : 'runtime',
+      DEPLOY_SERVICES: admin ? 'runtime,management,kart' : 'runtime,kart',
       DEPLOY_FRONTEND: '0',
       DEPLOY_RELEASE: release,
       DEPLOY_OUTPUT_DIR: bundle,
@@ -134,6 +140,8 @@ for (const port of localPorts)
   for (const hostname of ['localhost', '127.0.0.1'])
     origins.push('http://' + hostname + ':' + port);
 cfg.services.runtime.environment.COMPETITION_ORIGINS = origins.join(',');
+const kart = cfg.services.kart;
+if (kart) kart.environment.KART_ALLOWED_ORIGINS = origins.join(',');
 const composeFile = path.join(bundle, 'carrom.compose.json');
 await writeFile(composeFile, JSON.stringify(cfg, null, 2));
 const compose = (args, input) =>
@@ -193,7 +201,7 @@ compose(
   Buffer.from('CREATE TABLE IF NOT EXISTS ' + migrationTable + ' (file text PRIMARY KEY);'),
 );
 const postgres = project + '-postgres-1';
-const applied = new Set(
+const query = (statement) =>
   docker(
     'exec',
     postgres,
@@ -204,9 +212,9 @@ const applied = new Set(
     '-d',
     'small_games',
     '-c',
-    'SELECT file FROM ' + migrationTable,
-  ).split(/\r?\n/),
-);
+    statement,
+  );
+const applied = new Set(query('SELECT file FROM ' + migrationTable).split(/\r?\n/));
 const migrations = [
   'bootstrap.sql',
   ...(await readdir(path.join(bundle, 'migrations')))
@@ -234,24 +242,19 @@ for (const file of migrations) {
     ),
   );
 }
-if (admin)
-  await migrateClubAdmin(
-    root,
-    (statement) =>
-      docker(
-        'exec',
-        postgres,
-        'psql',
-        '-qXtA',
-        '-U',
-        'platform_owner',
-        '-d',
-        'small_games',
-        '-c',
-        statement,
-      ),
-    (sql) => compose(psql, sql),
-  );
+if (admin) await migrateClubAdmin(root, query, (sql) => compose(psql, sql));
+// Preserve policy enforcement across subsequent runs, including runs that only
+// start Runtime. Before the first publication the existing test service stays open.
+if (
+  query("SELECT to_regclass('game_control.published_config') IS NOT NULL") === 't' &&
+  query('SELECT EXISTS (SELECT 1 FROM game_control.published_config)') === 't'
+) {
+  cfg.services.runtime.environment.COMPETITION_CONTROL_ENABLED = 'true';
+  if (kart) kart.environment.COMPETITION_CONTROL_ENABLED = 'true';
+  await writeFile(composeFile, JSON.stringify(cfg, null, 2));
+} else if (admin) {
+  console.log('本地后管尚无已发布策略。首次发布配置后运行此命令以启用 Runtime 控制。');
+}
 compose([
   'up',
   '-d',
@@ -261,6 +264,7 @@ compose([
   '180',
   'runtime',
   ...(admin ? ['management'] : []),
+  ...(kart ? ['kart'] : []),
   'carrom-preview',
 ]);
 compose(['exec', '-T', 'carrom-preview', 'nginx', '-t']);
@@ -280,7 +284,7 @@ if (sharedEdge) {
     '未找到本地 SakuraFrp 网关配置',
   );
   const before = await readFile(config, 'utf8');
-  const after = attachPreviews(before);
+  const after = attachPreviews(before, !!kart);
   if (before !== after) {
     await writeFile(config, after);
     try {
@@ -307,10 +311,8 @@ for (let attempt = 1; ; attempt++) {
   if (response?.status === 401) {
     const base = carromLocalApi.replace('/carrom-test/', '/games-test/');
     const checks = await Promise.all(
-      previewGames.flatMap((id) =>
-        ['/games/' + id + '/club', '/boards/' + id].map((endpoint) =>
-          fetch(base + endpoint, { signal: AbortSignal.timeout(8000) }).catch(() => null),
-        ),
+      testApiRoutes.map((endpoint) =>
+        fetch(base + endpoint, { signal: AbortSignal.timeout(8000) }).catch(() => null),
       ),
     );
     if (checks.every((result) => result?.status === 401)) break;

@@ -1,0 +1,44 @@
+# 近月小游戏本地联机演练
+
+范围按北京时间 2026-11-18 至 2026-12-18 的 `dev` 提交和子模块版本确定。八款游戏有玩法、联机或渠道接入改动。另外核查同月只有专项测试或共用构建代码改动的动物营救、小贼哪里跑和浪湾卡丁车。
+
+## 部署和构建
+
+启动 Docker Desktop 和 Sakura Frp。现有 HTTPS 隧道指向 `127.0.0.1:43003`。共享测试 PostgreSQL 保留原数据卷。已有库升级前用 `pg_dump -Fc` 备份，并用 `pg_restore -l` 检查归档可读。以下命令从仓库根目录运行。
+
+```powershell
+pnpm --dir games/local/carrom-club backend:rebuild --admin
+pnpm --dir apps/admin-web dev:club
+```
+
+启动器带起 Runtime、Management、Kart 和静态预览。Management 只监听回环地址，管理前端为 `http://127.0.0.1:5182/`。沿用 [GitHub OAuth 本地配置](night-overwatch-local-selftest.md)。常规重启可用 `node scripts/carrom-local-backend.mjs --admin`，后端源码更新时再重建。
+
+| 游戏           | 测试包或 Web 构建                    | Sakura 页面路径                           | 上架资料                                                                 |
+| -------------- | ------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------ |
+| 无界滑行       | `skybound-odyssey` H5                | `/games-test/play/skybound-odyssey/`      | [八类目录](../../games/local/skybound-odyssey/publishing/STATUS.md)      |
+| 围捕小队       | `club-games` H5                      | `/games-test/play/cops-robbers/`          | [八类目录](../../games/local/cops-robbers/publishing/STATUS.md)          |
+| 别跑！街区围捕 | `club-games` H5                      | `/games-test/play/cops-robbers-realtime/` | [八类目录](../../games/local/cops-robbers-realtime/publishing/STATUS.md) |
+| 象五子棋       | `club-games` H5                      | `/games-test/play/xiangqi-five/`          | [八类目录](../../games/submodules/xiangqi-five/publishing/STATUS.md)     |
+| 空间俄罗斯方块 | `tetracube` H5                       | `/games-test/play/tetracube/`             | [八类目录](../../games/local/tetracube/publishing/STATUS.md)             |
+| 克朗棋         | `carrom-club` H5                     | `/carrom-test/play/`                      | [八类目录](../../games/local/carrom-club/publishing/STATUS.md)           |
+| 穿云落星       | 独立 Creator Web                     | `/games-test/play/tower-brake/`           | [八类目录](../../games/local/tower-brake/publishing/STATUS.md)           |
+| 夜航守望       | 独立 Creator Web                     | `/games-test/play/night-overwatch/`       | [八类目录](../../games/local/night-overwatch/publishing/STATUS.md)       |
+| 动物营救       | 独立 Web，匿名身份、回放验分、排行榜 | `/games-test/play/cage-rescue/`           | [基础资料及状态](../../games/local/cage-rescue/publishing/STATUS.md)     |
+| 浪湾卡丁车     | 独立 Creator Web，使用 `/kart` WSS   | `/games-test/play/carding-car/`           | 需要归档当前版本的八类资料                                               |
+| 小贼哪里跑     | 现有离线 Web，联机及后管能力待实现   | 无联网入口                                | 素材留在本机交付目录                                                     |
+
+H5 预设通过 `SMALL_GAMES_BUILD_PROFILE` 选择，运行 `pnpm build:games --target taptap-h5 --build-type test`。无界滑行使用 `pnpm --dir games/local/skybound-odyssey preview:club <批次目录>`。围捕两款与象五子棋在联网 Web 构建时同步预览。替换其他测试目录时核对 ZIP 和文件 SHA-256，只复制 Web 运行文件，最后替换入口。克朗棋的挂载点为游戏目录内的 `dist`，其余游戏各有 `.scratch/carrom-selftest/play/<game-id>` 挂载点。
+
+独立 Web 使用相应游戏的 `build` 命令。`COMPETITION_PUBLIC_API_URL` 设为当前隧道下的 `/games-test/api/competition/v1`，夜航使用独立测试库的 `/api/competition/v1`。卡丁车在实际 Creator 构建时设置 `KART_SERVER_URL` 为同一隧道的 `wss://…/kart`。需要应用新地址时使用真实构建，避免沿用包含旧地址的预构建文件。部署时核对页面、构建配置、访客会话及各游戏业务请求。[统一构建指南](game-builds.md)
+
+## 本地管理控制
+
+共享库的首次控制发布需要通过 GitHub OAuth 绑定该库管理员。在「公共配置」保存并发布实际测试来源，包括当前 Sakura HTTPS origin 和仍在使用的本机或渠道 origin。在「游戏状态」发布所需启用策略，无界滑行和空间俄罗斯方块在空库默认关闭。完成两个发布后再运行 `node scripts/carrom-local-backend.mjs --admin`。启动器检测到已发布配置时给 Runtime 和 Kart 启用策略执行。Kart 的 WSS 接入来源仍由本地 Compose 配置维护。
+
+在本地验证一个临时测试游戏的准入变更和恢复，通过后管审计和新开局请求核对相同发布版次。存量对局、排行榜和公告补偿分开检查。正式发布需要对应环境的域名、角色和策略确认。[配置中心说明](../admin-console/control-center.md)
+
+夜航有自己的数据库、Management 和发布记录。使用 `pnpm --dir apps/admin-web dev` 切换到夜航管理端，原先占用同一端口的本地管理前端应先停止。让普通浏览器通过 Sakura 打开夜航联网包时，需在夜航的「公共配置」中加入隧道 HTTPS origin 并保留 TapTap 已用来源。夜航本地工具和共享后管均沿用现有的 OAuth 会话和权限核验。[夜航本地联调说明](night-overwatch-local-selftest.md)
+
+## 渠道准备
+
+八款主体游戏使用表中的八类资料。克朗棋的 12 张归档截图需按渠道数量要求选择，优先使用回拉瞄准、传统棋桌、两极引力、冰封棋阵、无尽模式和练习球路。核对选中的宣传片和实录开头是否出现核心操作。素材准备之后由发行主体核对权属、隐私政策、合法域名、平台登录、广告位和实体设备。Git 中只提交源码、可公开的素材和复现说明。测试数据库、会话、备份、批次制品、私有配置和包含测试身份的原始记录保存在本机。[上架资料规范](../game-publishing.md)

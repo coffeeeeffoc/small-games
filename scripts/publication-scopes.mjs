@@ -5080,6 +5080,14 @@ function creatorClubFileScopes({
     const web = 'apps/shell-web',
       native = 'apps/shell-minigame';
     const services = [carromSource, 'services/runtime-api', ...adminConsumers];
+    const skyProxy = [
+      web,
+      'games/local/night-overwatch',
+      'games/local/tower-brake',
+      ...services,
+      ...extraClubGames,
+    ];
+    const extraPreviewGames = ['games/local/cage-rescue', 'games/local/carding-car'];
     const targets = {
       shell: [web],
       creator: [
@@ -5094,13 +5102,8 @@ function creatorClubFileScopes({
       services,
       proxy: [web, 'games/local/night-overwatch', ...services],
       skyServices: [...services, ...extraClubGames],
-      skyProxy: [
-        web,
-        'games/local/night-overwatch',
-        'games/local/tower-brake',
-        ...services,
-        ...extraClubGames,
-      ],
+      skyProxy,
+      localPreview: [...skyProxy, ...extraPreviewGames, 'services/kart-server'],
       presets: [
         web,
         native,
@@ -5116,8 +5119,10 @@ function creatorClubFileScopes({
     for (const [file, group] of files) {
       try {
         const consumers = [...trio, ...targets[group]];
-        if (group === 'skyServices' || group === 'skyProxy') {
-          for (const source of extraClubGames) {
+        if (['skyServices', 'skyProxy', 'localPreview'].includes(group)) {
+          const registeredGames =
+            group === 'localPreview' ? [...extraClubGames, ...extraPreviewGames] : extraClubGames;
+          for (const source of registeredGames) {
             const id = source.split('/').at(-1);
             const registered = games.filter((g) => g.source === source || g.id === id);
             assert.equal(registered.length, 1);

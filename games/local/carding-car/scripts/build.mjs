@@ -39,6 +39,19 @@ if (
 const localPath = path.join(root, 'release-config.local.json');
 const release = existsSync(localPath) ? JSON.parse(await readFile(localPath, 'utf8')) : {};
 const native = target === 'web-mobile' ? null : nativeTarget(target, release);
+function kartServerUrl(value) {
+  if (!value) return '';
+  const url = URL.parse(value);
+  if (
+    !/^wss:\/\/[^\s/#?]+\/kart$/.test(value) ||
+    !url ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/kart'
+  )
+    throw new Error('KART_SERVER_URL must be wss://host/kart without credentials');
+  return value;
+}
 if (process.argv.includes('--check-output') && ['wechatgame', 'douyin'].includes(target)) {
   const checked = await verifyNativeOutput(path.join(root, 'build', native.outputName), native, await sourceHash());
   console.log(`${target} output checked: main=${checked.mainBytes}, total=${checked.totalBytes}; platform authorization and devices unverified.`);
@@ -216,9 +229,7 @@ if (target === 'wechatgame') {
 }
 if (platform === 'wechatgame' || platform === 'bytedance-mini-game') {
   const directory = path.dirname(path.join(root, 'build', entry));
-  const serverUrl = process.env.KART_SERVER_URL || release.multiplayerServerUrl || '';
-  if (serverUrl && !/^wss:\/\/[^\s/#?]+\/kart$/.test(serverUrl))
-    throw new Error('KART_SERVER_URL must be a wss://host/kart URL');
+  const serverUrl = kartServerUrl(process.env.KART_SERVER_URL || release.multiplayerServerUrl);
   const bridge = await readFile(
     new URL('../../../../platforms/kart-sharing.js', import.meta.url),
     'utf8',
@@ -268,6 +279,7 @@ if (platform === 'wechatgame' || platform === 'bytedance-mini-game') {
   }
 }
 if (target === 'web-mobile') {
+  const serverUrl = kartServerUrl(process.env.KART_SERVER_URL);
   const index = path.join(outputDir, 'index.html');
   const html = (await readFile(index, 'utf8'))
     .replace('<title>Cocos Creator | carding-car</title>', '<title>浪湾卡丁车</title>')
@@ -282,7 +294,11 @@ if (target === 'web-mobile') {
   await brandCocos(outputDir);
   await installLoading(outputDir);
   await installDisplay(outputDir);
-  await writeFile(path.join(outputDir, 'competition-session.js'), competitionBridge);
+  await writeFile(
+    path.join(outputDir, 'competition-session.js'),
+    (serverUrl ? `globalThis.__kartServerUrl = ${JSON.stringify(serverUrl)};\n` : '') +
+      competitionBridge,
+  );
   await cp(new URL('./dev-mode.js', import.meta.url), path.join(outputDir, 'dev-mode.js'));
   await writeFile(
     path.join(outputDir, 'build-info.json'),

@@ -2,27 +2,49 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-export const previewGames = [
+export const clubGames = [
   'cops-robbers',
   'cops-robbers-realtime',
   'xiangqi-five',
   'tetracube',
   'skybound-odyssey',
 ];
+export const previewGames = [
+  ...clubGames,
+  'tower-brake',
+  'cage-rescue',
+  'night-overwatch',
+  'carding-car',
+];
+
+export const testApiRoutes = [
+  ...clubGames.flatMap((id) => [`/games/${id}/club`, `/boards/${id}`]),
+  '/games/tower-brake/rooms',
+  '/games/cage-rescue',
+  '/games/cage-rescue/leaderboards/campaign',
+  '/games/carding-car',
+  '/boards/carding-car',
+];
 
 // Resolve the local preview at request time. Rebuilding either stack must not
 // change which Runtime handles a request or break a standalone Night gateway.
-export function attachPreviews(input) {
+export function attachPreviews(input, kart = false) {
   const anchor = '    location / { return 404; }';
   let result = input;
-  for (const prefix of ['carrom-test', 'games-test']) {
+  const paths = ['^~ /carrom-test/', '^~ /games-test/'];
+  if (kart) paths.push('= /kart');
+  for (const location of paths) {
     const route =
-      '    location ^~ /' +
-      prefix +
-      '/ {\n        resolver 127.0.0.11 valid=10s;\n        set $carrom_preview carrom-preview:80;\n        proxy_pass http://$carrom_preview;\n    }\n';
+      '    location ' +
+      location +
+      ' {\n        resolver 127.0.0.11 valid=10s;\n        set $carrom_preview carrom-preview:80;\n' +
+      (location === '= /kart'
+        ? '        proxy_http_version 1.1;\n        proxy_set_header Upgrade $http_upgrade;\n        proxy_set_header Connection "upgrade";\n        proxy_read_timeout 75s;\n'
+        : '') +
+      '        proxy_pass http://$carrom_preview;\n    }\n';
     if (result.includes(route)) continue;
     assert(
-      result.split(anchor).length === 2 && !result.includes('location ^~ /' + prefix + '/'),
+      result.split(anchor).length === 2 && !result.includes('location ' + location + ' {'),
       '请核对本地网关已有路由',
     );
     result = result.replace(anchor, route + anchor);

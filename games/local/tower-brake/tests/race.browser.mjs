@@ -4,17 +4,23 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 const localApi = process.env.TOWER_BRAKE_API_URL;
 assert.ok(localApi?.startsWith('https://') && localApi.endsWith('/games-test/api/competition/v1'));
+const preview = process.argv.includes('--preview');
+const publicEntry = new URL('/games-test/play/tower-brake/', localApi).href;
 const port = 4173,
   cwd = fileURLToPath(new URL('..', import.meta.url));
-const server = spawn(process.execPath, ['scripts/serve.mjs', '--port', String(port)], {
-  cwd,
-  windowsHide: true,
-  stdio: ['ignore', 'pipe', 'inherit'],
-});
-await new Promise((resolve, reject) => {
-  server.stdout.once('data', resolve);
-  server.once('exit', reject);
-});
+const entry = new URL(preview ? publicEntry : 'http://127.0.0.1:' + port);
+const server = preview
+  ? null
+  : spawn(process.execPath, ['scripts/serve.mjs', '--port', String(port)], {
+      cwd,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+if (server)
+  await new Promise((resolve, reject) => {
+    server.stdout.once('data', resolve);
+    server.once('exit', reject);
+  });
 const browser = await chromium.launch();
 const snap = (p) => p.evaluate(() => globalThis.__tower.snapshot());
 async function click(p, id) {
@@ -72,15 +78,17 @@ try {
           (await r.json().catch(() => ({}))).error,
         );
     });
-    await p.addInitScript((apiUrl) => {
-      globalThis.__COMPETITION_CONFIG__ = { apiUrl };
+    await p.addInitScript(({ apiUrl, preview }) => {
+      if (!preview) globalThis.__COMPETITION_CONFIG__ = { apiUrl };
       Object.defineProperty(navigator, 'share', {
         value: async (data) => {
           globalThis.requestedInvite = data.url;
         },
       });
-    }, localApi);
-    await p.goto('http://127.0.0.1:' + port);
+    }, { apiUrl: localApi, preview });
+    await p.goto(entry.href);
+    if (preview)
+      assert.equal(await p.evaluate(() => globalThis.__COMPETITION_CONFIG__?.apiUrl), localApi);
     await ready(p, 'race');
     pages.push(p);
   }
@@ -95,7 +103,8 @@ try {
   );
   await ready(a, 'invite');
   const link = new URL(await a.evaluate(() => globalThis.requestedInvite));
-  assert.equal(link.origin, 'http://127.0.0.1:' + port);
+  assert.equal(link.origin, entry.origin);
+  assert.equal(link.pathname, entry.pathname);
   assert.deepEqual([...link.searchParams], [['towerRoom', code]]);
   await b.goto(link.href);
   await wait(b, 'home');
@@ -166,5 +175,5 @@ try {
     if (s.race) await click(p, 'home').catch(() => {});
   }
   await browser.close();
-  server.kill();
+  server?.kill();
 }
