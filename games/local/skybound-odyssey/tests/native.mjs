@@ -1,13 +1,15 @@
 // Exercise each built SDK entry against real WebGL2 and Canvas2D. This is
 // contract testing; developer tools and devices are recorded separately.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { gpuArgs } from '../scripts/browser-tools.mjs';
 
-import { checkNativeRewards, installRewardSDK, trackNativeText } from './channel-rewards.mjs';
+import { checkNativeEntry, installRewardSDK, trackNativeText } from './channel-rewards.mjs';
 const rewards = process.argv.includes('--rewards');
+const phone = process.argv.includes('--wechat-preview');
 const batch = path.resolve(process.argv[2] || 'outputs/channels');
 const manifest = JSON.parse(await readFile(path.join(batch, 'builds.json'), 'utf8'));
 const browser = await chromium.launch({ channel: 'chromium', args: gpuArgs, headless: true });
@@ -130,10 +132,59 @@ function install({ name, dpr, area }) {
     },
   };
 }
+// Test the shipped bytes and directory layout, not a browser's willingness
+// to display formats that a mini-game host might omit from preview.
+async function checkWeChatArt(directory) {
+  const { default: sharp } = await import('sharp');
+  const files = (await readdir(directory, { recursive: true })).map((f) => f.replaceAll('\\', '/'));
+  const pictures = files.filter((f) => /\.(png|jpg|webp)$/i.test(f));
+  const game = await readFile(path.join(directory, 'game.js'), 'utf8');
+  const manifest = JSON.parse(await readFile(path.join(directory, 'game.json'), 'utf8'));
+  const packs = manifest.subpackages.map((s) => s.root);
+  assert.deepEqual([...packs].sort(), ['atelier/', 'horizon/', 'music/', 'resources/']);
+  const sizes = new Map([...packs, 'main'].map((s) => [s, 0]));
+  for (const f of files) {
+    const meta = await stat(path.join(directory, f));
+    if (!meta.isFile()) continue;
+    const folder = packs.find((prefix) => f.startsWith(prefix)) ?? 'main';
+    sizes.set(folder, sizes.get(folder) + meta.size);
+  }
+  assert(sizes.get('main') < 2 * 1024 * 1024, 'No room for preview compilation');
+  assert([...sizes.values()].every((n) => n > 0 && n < 4 * 1024 * 1024));
+  assert(pictures.includes('art/cover.jpg') && pictures.includes('art/title.png'));
+  assert(pictures.includes('atelier/art/relics.png') && files.includes('music/theme.wav'));
+  assert.equal(pictures.length, 21);
+  for (const name of pictures) {
+    const file = path.join(directory, name);
+    const key = './' + name.slice(name.indexOf('art/')).replace(/\.\w+$/, '.webp');
+    const original = await sharp(fileURLToPath(new URL('../' + key, import.meta.url))).metadata();
+    const image = sharp(file);
+    const actual = await image.metadata();
+    const ext = original.hasAlpha ? '.png' : '.jpg';
+    assert.ok(
+      name.endsWith(ext) && game.includes(JSON.stringify(key) + ':' + JSON.stringify(name)),
+      name,
+    );
+    assert.equal(actual.format, original.hasAlpha ? 'png' : 'jpeg', name);
+    assert.deepEqual(
+      [actual.width, actual.height, actual.hasAlpha],
+      [original.width, original.height, original.hasAlpha],
+      name,
+    );
+    await image.raw().toBuffer();
+  }
+  console.log(
+    'WeChat main',
+    sizes.get('main'),
+    'bytes, 4 split packages and 21 JPG/PNG images decoded.',
+  );
+}
+
 async function play(job, folder) {
   const name = platforms[job.platform],
     portrait = name === 'bl';
   const directory = path.join(batch, folder, job.directory);
+  if (name === 'wx') await checkWeChatArt(directory);
   const width = portrait ? 375 : 844,
     height = portrait ? 812 : 390;
   const p = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true });
@@ -158,10 +209,11 @@ async function play(job, folder) {
       });
     if (key === 'favicon.ico') return route.fulfill({ status: 204 });
     assert.ok(/^[a-z0-9_/.-]+$/i.test(key) && !key.includes('..'));
+    if (name === 'wx' && key.endsWith('.webp')) return route.fulfill({ status: 415 });
     return route.fulfill({ path: path.join(directory, key) });
   });
-  if (rewards) {
-    await p.addInitScript(installRewardSDK, name);
+  if (rewards || phone) {
+    if (job.effectiveAdsEnabled) await p.addInitScript(installRewardSDK, name);
     await p.addInitScript(trackNativeText);
   }
   await p.addInitScript(install, {
@@ -191,8 +243,19 @@ async function play(job, folder) {
   };
   try {
     await p.goto('http://localhost/');
-    if (rewards) {
-      await checkNativeRewards(p, job.platform);
+    if (rewards || phone) {
+      if (phone) {
+        await p.waitForFunction(() => channelText.has('开始滑行'));
+        await shot('phone-home');
+      }
+      await checkNativeEntry(p, job.platform, job.effectiveAdsEnabled);
+      if (name === 'wx')
+        assert.deepEqual(await p.evaluate(() => nativeCheck.loads.sort()), [
+          'atelier',
+          'horizon',
+          'music',
+          'resources',
+        ]);
       assert.deepEqual(errors, []);
       return;
     }
@@ -207,7 +270,11 @@ async function play(job, folder) {
     assert.ok(initial.dev && initial.saved);
     assert.deepEqual(
       await p.evaluate(() => nativeCheck.loads.sort()),
-      name === 'tap' ? [] : ['atelier', 'horizon', 'resources'],
+      name === 'tap'
+        ? []
+        : name === 'wx'
+          ? ['atelier', 'horizon', 'music', 'resources']
+          : ['atelier', 'horizon', 'resources'],
     );
     await tap('hub', 'hub');
     await shot('hub');
@@ -315,7 +382,7 @@ async function play(job, folder) {
       await (await __skyboundDebug).dispose();
     });
   } catch (e) {
-    if (rewards) console.log(await p.evaluate(() => [...channelText.keys()].slice(-16)));
+    if (rewards || phone) console.log(await p.evaluate(() => [...channelText.keys()].slice(-16)));
     else console.log(await state());
     await shot('failure', true);
     throw e;
@@ -328,7 +395,10 @@ try {
   for (const group of manifest.targets) {
     if (group.type !== 'minigame') continue;
     for (const job of group.variants) {
-      if (rewards)
+      if (phone) {
+        if (job.platform !== 'wechat') continue;
+        assert(job.buildType === 'test' && !job.backend && !job.devMode);
+      } else if (rewards)
         assert.ok(
           job.buildType === 'test' && !job.backend && job.effectiveAdsEnabled && !job.devMode,
         );

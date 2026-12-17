@@ -82,6 +82,7 @@ pnpm preview --port 4478
 
 在本目录执行 `pnpm build:channels`，或在仓库根目录执行 `pnpm --dir games/local/skybound-odyssey build:channels`。同一次构建输出微信、TapTap、哔哩哔哩的小游戏目录和 TapTap H5 ZIP。批次清单列出各自的项目路径。使用项目里的 Three.js 与原生 Canvas 适配层，无需安装 Creator。
 
+- 微信手机预览可在开发者工具中导入本游戏的 `outputs/platform-packages/wechat-minigame/game/`，下次构建后直接重新编译。要复测某个历史版本，导入对应批次 `wechat-minigame/` 下含 `project.config.json` 的子目录。微信构建自动生成 JPEG 或透明 PNG，音乐和道具图集随分包加载。见[荣耀安卓预览和主包检查](docs/qa/verification.md#微信安卓预览)。
 - 默认 `--build-type test`，未设置广告位时不展示补给入口。离线构建可设 `SKYBOUND_ODYSSEY_OFFLINE=1`。开发包加 `--build-type development`，使用独立开发档。
 - 测试和正式服务分别读取 `SKYBOUND_ODYSSEY_API_URL` 与 `SKYBOUND_ODYSSEY_PRODUCTION_API_URL`。联网正式包须显式提供正式 HTTPS 地址和对应渠道身份。小游戏使用 `SKYBOUND_ODYSSEY_<渠道>_APP_ID`，渠道为 `WECHAT`、`TAPTAP` 或 `BILIBILI`。
 - 本机 Docker 联调可用 `pnpm preview:club <批次目录>` 把核对过摘要的无广告联网测试包放到隔离预览目录。依赖现有[本地测试后端](../carrom-club/README.md#运行与打包)和 SakuraFrp，入口路径为 `/games-test/play/skybound-odyssey/`。预览保留本机和渠道存档隔离，不切换生产。

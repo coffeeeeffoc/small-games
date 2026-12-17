@@ -628,6 +628,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      sharp:
+        specifier: 0.34.5
+        version: 0.34.5
 
   games/local/ashfall-front:
     devDependencies:

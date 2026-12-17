@@ -1,5 +1,13 @@
 import { GAME } from '../src/invites.mjs';
 
+function imageFailure(e) {
+  // Never print an image's base64 data or the SDK event object.
+  const message = e?.errMsg || e?.detail?.errMsg || e?.message || (typeof e === 'string' ? e : '');
+  return String(message || '未返回错误详情')
+    .replace(/data:image\/[^\s]+/gi, '[图片]')
+    .slice(0, 120);
+}
+
 export function resources(sdk, config) {
   const loading = new Map();
   function load(name) {
@@ -11,7 +19,7 @@ export function resources(sdk, config) {
       (sdk.loadSubpackage ?? sdk.loadSubPackage).call(sdk, {
         name,
         success: resolve,
-        fail: () => reject(Error('画卷分包加载失败 · ' + name)),
+        fail: (e) => reject(Error('画卷分包加载失败 · ' + name + ' · ' + imageFailure(e))),
       });
     }).catch((e) => {
       loading.delete(name);
@@ -20,16 +28,51 @@ export function resources(sdk, config) {
     loading.set(name, p);
     return p;
   }
-  async function image(path) {
-    const asset = config.assets[path];
-    if (!asset) throw Error('未找到画卷 · ' + path);
-    await load(asset.split('/')[0]);
+  function decode(src) {
     return new Promise((resolve, reject) => {
       const img = sdk.createImage();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(Error('画卷未能打开 · ' + path));
-      img.src = asset;
+      img.onerror = reject;
+      img.src = src;
     });
+  }
+  async function image(path) {
+    const asset = config.assets[path];
+    if (!asset) throw Error('未找到画卷 · ' + path);
+    const group = asset.split('/')[0];
+    await load(group);
+    try {
+      return await decode(asset);
+    } catch (e) {
+      const reason = imageFailure(e);
+      const pack = config.packages.includes(group) ? group : '主包';
+      console.warn('[无界滑行] 图片载入失败', pack, asset, reason);
+      if (config.platform !== 'wechat' || !sdk.getFileSystemManager)
+        throw Error('画卷未能打开 · ' + asset + ' · ' + reason);
+      // Some clients can read the packaged file but fail to resolve an
+      // Image.src path. Retry once with the bytes in memory, without a
+      // download, a cache file or another subpackage request.
+      let data;
+      try {
+        data = await new Promise((resolve, reject) =>
+          sdk.getFileSystemManager().readFile({
+            filePath: asset,
+            encoding: 'base64',
+            success: ({ data }) => resolve(data),
+            fail: reject,
+          }),
+        );
+        if (!data) throw Error('空文件');
+      } catch (readError) {
+        throw Error('读取画卷失败 · ' + pack + ' · ' + asset + ' · ' + imageFailure(readError));
+      }
+      const type = asset.endsWith('.png') ? 'png' : 'jpeg';
+      try {
+        return await decode('data:image/' + type + ';base64,' + data);
+      } catch (decodeError) {
+        throw Error('解码画卷失败 · ' + pack + ' · ' + asset + ' · ' + imageFailure(decodeError));
+      }
+    }
   }
   return { load, image };
 }

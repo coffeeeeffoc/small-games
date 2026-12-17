@@ -31,7 +31,39 @@ const group = (file) =>
       : file.startsWith('vistas/')
         ? 'horizon'
         : '';
-const packages = ['resources', 'atelier', 'horizon'];
+const paintingPacks = ['resources', 'atelier', 'horizon'];
+
+// Android WeChat and the desktop simulator do not always use the same
+// image decoder. Convert the actual bytes at package time. Keep the original
+// logical keys so the H5 renderer and flight simulation stay identical.
+async function packageArt(dir, key, folder, wechat) {
+  const source = path.join(root, 'art', key);
+  let asset = folder + 'art/' + key;
+  await mkdir(path.dirname(path.join(dir, asset)), { recursive: true });
+  if (!wechat) {
+    await copyFile(source, path.join(dir, asset));
+    return asset;
+  }
+  const { default: sharp } = await import('sharp');
+  const input = sharp(source);
+  const { width, height, hasAlpha } = await input.metadata();
+  asset = asset.replace(/\.webp$/, hasAlpha ? '.png' : '.jpg');
+  // Indexed PNG preserves partial transparency on foliage, the title and
+  // sprite sheets without making the 4 MiB graphics subpackage overflow.
+  const encoder = hasAlpha
+    ? input.png({ palette: true, quality: 100, colours: 256, dither: 0.45, effort: 8 })
+    : input.jpeg({
+        quality: 90,
+        progressive: false,
+        optimiseCoding: true,
+        chromaSubsampling: '4:2:0',
+      });
+  const result = await encoder.toFile(path.join(dir, asset));
+  assert.equal(result.width, width);
+  assert.equal(result.height, height);
+  assert.equal(result.format, hasAlpha ? 'png' : 'jpeg');
+  return asset;
+}
 
 async function compile(dir, config, library) {
   const { sdk } = library;
@@ -80,6 +112,8 @@ export async function buildNative(job, output) {
   const library = platforms[platform];
   assert(library);
   const tap = platform === 'taptap';
+  const wechat = platform === 'wechat';
+  const packages = wechat ? [...paintingPacks, 'music'] : paintingPacks;
   const directory = game + (job.ads ? '-ads' : '-no-ads') + (backend ? '-online' : '-offline');
   const dir = path.join(output, directory);
   await mkdir(dir);
@@ -87,6 +121,16 @@ export async function buildNative(job, output) {
   const manifest = library.files({ game, appId, version });
   const settings = manifest['game.json'];
   settings.deviceOrientation = 'landscape';
+  if (wechat) {
+    // game.js has already been transpiled and minified by esbuild. Don't
+    // expand it again in the phone preview compiler or drop dynamic files.
+    Object.assign(manifest['project.config.json'].setting, {
+      es6: false,
+      uploadWithSourceMap: false,
+      ignoreUploadUnusedFiles: false,
+      ignoreDevUnusedFiles: false,
+    });
+  }
   if (platform === 'bilibili')
     Object.assign(settings, {
       androidHighPerformance: true,
@@ -98,7 +142,7 @@ export async function buildNative(job, output) {
     settings.subpackages = packages.map((name) => ({ name, root: name + '/' }));
     for (const name of packages) {
       await mkdir(path.join(dir, name));
-      await writeFile(path.join(dir, name, 'game.js'), '// Local Skybound paintings.\n');
+      await writeFile(path.join(dir, name, 'game.js'), '// Local Skybound resources.\n');
     }
   }
   if (platform === 'wechat' && !job.configured && !release && apiUrl === localApi) {
@@ -115,14 +159,11 @@ export async function buildNative(job, output) {
       )
     )
       continue;
-    const name = tap ? '' : group(key);
-    const asset = (name ? name + '/' : '') + 'art/' + key;
-    await mkdir(path.dirname(path.join(dir, asset)), { recursive: true });
-    await copyFile(path.join(root, 'art', file), path.join(dir, asset));
-    assets['./art/' + key] = asset;
+    const name = tap ? '' : wechat && key === 'relics.webp' ? 'atelier' : group(key);
+    assets['./art/' + key] = await packageArt(dir, key, name ? name + '/' : '', wechat);
   }
   assert.equal(Object.keys(assets).length, 21);
-  await mkdir(path.join(dir, 'music'));
+  if (!wechat) await mkdir(path.join(dir, 'music'));
   await sounds(path.join(dir, 'music'));
   await copyFile(
     path.join(root, 'node_modules/three/LICENSE'),
@@ -165,6 +206,9 @@ export async function buildNative(job, output) {
         orientation: 'landscape',
       }),
     );
+    // Leave space for WeChat's compile-time output, not only the raw files.
+    if (wechat)
+      assert(proof.mainBytes < 2 * 1024 * 1024, 'Keep WeChat entry under 2 MiB before compilation');
     const sizes = {};
     for (const name of packages) {
       let bytes = 0;

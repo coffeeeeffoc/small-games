@@ -593,6 +593,7 @@ export async function start(sdk, config, globals) {
         }).then((images) => Object.assign(art, images)),
         world.prepare('snow'),
         load.load('horizon'),
+        load.load('music'),
       ]);
       loading = '正在唤醒云上驿站…';
       change();

@@ -1,4 +1,4 @@
-// Offline, ad-enabled test batches only. Keep both the game and the bundled
+// Offline test batches only. Keep both the game and the bundled
 // channel adapters intact. Only the SDK's video surface is simulated.
 import assert from 'node:assert/strict';
 
@@ -60,7 +60,7 @@ export function trackNativeText() {
   };
 }
 
-export async function checkNativeRewards(page, platform) {
+export async function checkNativeEntry(page, platform, ads) {
   assert.equal(await page.evaluate(() => typeof globalThis.__skyboundDebug), 'undefined');
   const wait = async (label) =>
     page.waitForFunction(
@@ -87,8 +87,22 @@ export async function checkNativeRewards(page, platform) {
       () => JSON.parse(sessionStorage.getItem('skybound-odyssey:progress')).value.wallet,
     );
   await tap('开始滑行');
+  if (!ads) {
+    await wait('里程 94 m');
+    await tap('再飞一次');
+  }
   await wait('现在起跳');
   await tap('起跳');
+  if (!ads) {
+    await wait('里程 200 m');
+    assert.equal(await page.evaluate(() => channelText.has('看广告领补给')), false);
+    assert.ok((await wallet()).balance > 60);
+    console.log(
+      platform,
+      'offline phone preview, idle fall at 94 m, retry, jump and reward passed.',
+    );
+    return;
+  }
   await wait('看广告领补给');
   const before = await wallet();
   assert.ok(before.balance > 60);

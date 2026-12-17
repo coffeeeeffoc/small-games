@@ -1,0 +1,182 @@
+{
+  "game": "skybound-odyssey",
+  "date": "2026-12-18",
+  "onDevice": {
+    "batch": "20261217T153230186Z-b34cac",
+    "variant": "skybound-odyssey-no-ads-offline",
+    "buildType": "test",
+    "ads": false,
+    "main": 1624250,
+    "sizes": {
+      "resources": 3491636,
+      "atelier": 3540635,
+      "horizon": 2905662,
+      "music": 1168233
+    },
+    "total": 12730416,
+    "hash": "39d1ab75c88049f1b163851ae8a7d713915a4041699e52c773b8fbc30ffc5be9",
+    "device": "HONOR / Android WeChat",
+    "source": "用户在微信手机预览确认能进首页并滑行。",
+    "limits": "未测正式身份、真广告、长时间运行或其他机型。大小及指纹取自开发者工具导入前的批次清单。"
+  },
+  "mockedHost": {
+    "adsEnabled": {
+      "batch": "20261217T153251508Z-8d075a",
+      "variant": "skybound-odyssey-ads-offline",
+      "buildType": "test",
+      "ads": true,
+      "main": 1624263,
+      "sizes": {
+        "resources": 3491636,
+        "atelier": 3540635,
+        "horizon": 2905662,
+        "music": 1168233
+      },
+      "total": 12730429,
+      "hash": "df4ad96a388e6ef148b0b25dc2f4241cf34731785a4f864d9cbbfadeba9bc865"
+    },
+    "steps": [
+      "关闭广告版首崖 94 米坠落、重试起跳到 200 米、获得正常奖励。",
+      "激励广告版模拟拒绝、未完播、播放出错、重复完播和无法确认关闭。"
+    ]
+  },
+  "offlineAndroid": {
+    "host": "Android 14 x86_64 emulator in airplane mode, BitmapFactory and WebView with a simulated WeChat SDK. Game files copied from the phone test batch.",
+    "gameJsSha256": "85ef3de39e4f14cc890b8a02aacdf4c75b174c4dde25fb2982de79fe8370ad2e",
+    "systemDecode": [
+      "art/cover.jpg=1817x866",
+      "art/title.png=1230x410",
+      "atelier/art/brushes/foliage.png=1254x1254",
+      "atelier/art/brushes/islands.png=1254x1254",
+      "atelier/art/brushes/port.png=1254x1254",
+      "atelier/art/brushes/silk.png=1254x1254",
+      "atelier/art/brushes/textures.jpg=1254x1254",
+      "atelier/art/relics.png=1263x1246",
+      "atelier/art/vistas/snow.jpg=1774x887",
+      "horizon/art/vistas/bough.jpg=1774x887",
+      "horizon/art/vistas/city.jpg=1774x887",
+      "horizon/art/vistas/cloud.jpg=1774x887",
+      "horizon/art/vistas/meadow.jpg=1774x887",
+      "horizon/art/vistas/rift.jpg=1774x887",
+      "horizon/art/vistas/tide.jpg=1774x887",
+      "resources/art/couriers.jpg=1254x1254",
+      "resources/art/poses.png=1448x1086",
+      "resources/art/skyport.jpg=1859x846",
+      "resources/art/vistas/falls.jpg=1774x887",
+      "resources/art/vistas/orbit.jpg=1774x887",
+      "resources/art/vistas/rail.jpg=1774x887"
+    ],
+    "inputs": "adb shell input tap",
+    "runs": [
+      {
+        "width": 808,
+        "height": 393,
+        "packages": [
+          "atelier",
+          "resources",
+          "horizon",
+          "music"
+        ],
+        "log": [],
+        "text": [
+          "坠入云隙 · 在崖前起跳",
+          "用时 3.2 s　　星光 2　　里程 94 m"
+        ],
+        "images": 16
+      },
+      {
+        "width": 808,
+        "height": 393,
+        "packages": [
+          "atelier",
+          "resources",
+          "horizon",
+          "music"
+        ],
+        "log": [],
+        "text": [
+          "坠入云隙 · 在崖前起跳",
+          "用时 7.1 s　　星光 6　　里程 200 m"
+        ],
+        "images": 16
+      }
+    ],
+    "watch": {
+      "seconds": 91.2,
+      "images": [
+        "bough.jpg",
+        "city.jpg",
+        "cloud.jpg",
+        "couriers.jpg",
+        "cover.jpg",
+        "falls.jpg",
+        "foliage.png",
+        "islands.png",
+        "meadow.jpg",
+        "orbit.jpg",
+        "port.png",
+        "poses.png",
+        "rail.jpg",
+        "relics.png",
+        "rift.jpg",
+        "silk.png",
+        "skyport.jpg",
+        "snow.jpg",
+        "textures.jpg",
+        "tide.jpg",
+        "title.png"
+      ],
+      "notes": [
+        "用时 91.2 s　　星光 230　　里程 3360 m"
+      ],
+      "errors": []
+    }
+  },
+  "fourChannelChecks": [
+    {
+      "batch": "20261217T154425851Z-caf744",
+      "variant": "skybound-odyssey-no-ads-online",
+      "buildType": "test",
+      "ads": false,
+      "main": 1624361,
+      "sizes": {
+        "resources": 3491636,
+        "atelier": 3540635,
+        "horizon": 2905662,
+        "music": 1168233
+      },
+      "total": 12730527,
+      "hash": "5d3d959829e6990ec4720ddc22c752ca61993c55635fe581bca1a058aa1bd19e"
+    },
+    {
+      "batch": "20261217T154446908Z-a54387",
+      "variant": "skybound-odyssey-no-ads-offline",
+      "buildType": "development",
+      "ads": false,
+      "main": 1624294,
+      "sizes": {
+        "resources": 3491636,
+        "atelier": 3540635,
+        "horizon": 2905662,
+        "music": 1168233
+      },
+      "total": 12730460,
+      "hash": "5b8277a684a9cf9f963e5f34235d422b846ed63ae877d90b70fb1669f69094db"
+    },
+    {
+      "batch": "20261217T154508031Z-4a9739",
+      "variant": "skybound-odyssey-ads-offline",
+      "buildType": "test",
+      "ads": true,
+      "main": 1624263,
+      "sizes": {
+        "resources": 3491636,
+        "atelier": 3540635,
+        "horizon": 2905662,
+        "music": 1168233
+      },
+      "total": 12730429,
+      "hash": "9f41432e0905a27fab940100397ad47958e73057e081a1318fb993b2b17091f5"
+    }
+  ]
+}
