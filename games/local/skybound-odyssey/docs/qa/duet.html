@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>雪岭同行 · 无界滑行双端实录</title>
+    <title>雪岭同行与驿站来信 · 无界滑行双端实录</title>
     <style>
       * {
         box-sizing: border-box;
@@ -75,6 +75,20 @@
         color: #ffe4b6;
         text-underline-offset: 5px;
       }
+      [hidden] {
+        display: none !important;
+      }
+      header a,
+      footer a {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+      }
+      header div {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 22px;
+      }
       small,
       footer {
         color: #d4e1f1;
@@ -116,7 +130,7 @@
         line-height: 1.4;
         padding: 9px 18px;
         border-radius: 25px;
-        min-height: 42px;
+        min-height: 44px;
       }
       button:is(:hover, :focus-visible),
       a:focus-visible {
@@ -169,7 +183,7 @@
         max-width: 840px;
       }
       dialog {
-        width: min(96vw, 182vh);
+        width: min(96vw, 182vh, calc((96svh - 63px) * 844 / 390));
         max-width: 96vw;
         max-height: 96svh;
         background: transparent;
@@ -226,6 +240,9 @@
           display: grid;
           grid-template-columns: repeat(3, 1fr);
         }
+        nav:has(:nth-child(4):last-child) {
+          grid-template-columns: repeat(2, 1fr);
+        }
         h1 {
           font-size: 17px;
           gap: 5px;
@@ -259,8 +276,11 @@
   <body>
     <main>
       <header>
-        <h1><img src="../../art/star.svg" alt="" />无界滑行 · 雪岭同行</h1>
-        <a href="comparison.html">十境画册</a>
+        <h1><img src="../../art/star.svg" alt="" /><span>无界滑行 · 雪岭同行</span></h1>
+        <div>
+          <a href="#mail" data-switch>驿站来信</a>
+          <a href="comparison.html">十境画册</a>
+        </div>
       </header>
       <div class="lead" aria-live="polite">
         <h2></h2>
@@ -280,10 +300,18 @@
       <footer>
         <p>
           点画面放大，用左右方向键切换。两端截图分别采集，时间略有差异。<br />
-          微信开发者工具访客工程与 Chromium 中的 TapTap H5
-          测试包通过同一测试服联机。输入由测试脚本驱动，微信软键盘用回调输入房号和口令。尚未在两台真机上测试。
+          <span data-duel
+            >微信开发者工具访客工程与 Chromium 中的 TapTap H5
+            测试包通过同一测试服联机。输入由测试脚本驱动，微信软键盘用回调输入房号和口令。</span
+          >
+          <span data-mail hidden
+            >两个独立访客连接本机隔离测试库。微信开发者工具在同一临时工程中重新加载游戏脚本，TapTap
+            H5 在 Chromium 中重载页面。</span
+          >
+          尚未在两台真机上测试。
         </p>
-        <a href="duet/duet.json">两局结算与截图校验值</a>
+        <a href="duet/duet.json" data-duel>两局结算与截图校验值</a>
+        <a href="duet/mail.json" data-mail hidden>领取记录与截图校验值</a>
       </footer>
     </main>
     <dialog aria-label="游戏画面放大">
@@ -291,7 +319,7 @@
       <button>关闭</button>
     </dialog>
     <script>
-      const shots = [
+      const races = [
         [
           'countdown',
           'countdown',
@@ -347,6 +375,49 @@
           '200 米 · 坠入云隙',
         ],
       ];
+      const letters = [
+        [
+          'list',
+          'list',
+          '来信',
+          '云上驿站的来信',
+          '信箱的红点把两位旅人带到补偿页。各自的旅历里都还有 60 金币。',
+          '花瀑驿站 · 未领',
+          '花瀑驿站 · 未领',
+        ],
+        [
+          'grant',
+          'grant',
+          '拆信',
+          '雪岭的风铃修好了',
+          '打开信件，读到随信寄来的 47 金币。点领取才会放进自己的行囊。',
+          '收下 47 金币',
+          '收下 47 金币',
+        ],
+        [
+          'claimed',
+          'claimed',
+          '到账',
+          '一封信，一份谢礼',
+          '金币从 60 变成 107，领取按钮已变暗。两端都是第一次收到这份补偿。',
+          '已领取 · 107 金币',
+          '已领取 · 107 金币',
+        ],
+        [
+          'restored',
+          'restored',
+          '重进',
+          '再回到信箱',
+          '重新加载游戏，信件仍标作已领取。服务端再次收到不同请求号的领取申请，仍然只保留一份回执。',
+          '余额不变 · 107',
+          '余额不变 · 107',
+        ],
+      ];
+      const panel = document.querySelector('section');
+      const other = document.querySelector('[data-switch]');
+      const title = document.querySelector('h1 span');
+      let post = false;
+      let shots;
       const popup = document.querySelector('dialog');
       const nav = document.querySelector('nav');
       const buttons = [...document.querySelectorAll('.image')];
@@ -365,7 +436,7 @@
         document.querySelector('.lead p').textContent = frame[4];
         buttons.forEach((button, i) => {
           const photo = button.querySelector('img');
-          photo.src = 'duet/' + (i ? 'h5-' : 'wx-') + frame[i] + (i ? '.png' : '.jpg');
+          photo.src = 'duet/' + (i ? 'h5-' : 'wx-') + frame[i] + (i && !post ? '.png' : '.jpg');
           photo.alt = (i ? 'TapTap H5' : '微信小游戏') + ' · ' + frame[5 + i];
           button.parentElement.querySelector('small').textContent = frame[5 + i];
         });
@@ -374,12 +445,25 @@
         );
         if (popup.open) zoom();
       }
-      shots.forEach((s, i) => {
-        const b = document.createElement('button');
-        b.textContent = s[2];
-        b.onclick = () => display(i);
-        nav.append(b);
-      });
+      function showCollection() {
+        post = location.hash === '#mail';
+        shots = post ? letters : races;
+        panel.setAttribute('aria-label', post ? '两位访客的补偿到账画面' : '同一场对战的两端画面');
+        nav.setAttribute('aria-label', post ? '领取过程' : '对战时刻');
+        title.textContent = '无界滑行 · ' + (post ? '驿站来信' : '雪岭同行');
+        other.href = post ? '#race' : '#mail';
+        other.textContent = post ? '雪岭同行' : '驿站来信';
+        document.querySelectorAll('[data-mail]').forEach((el) => (el.hidden = !post));
+        document.querySelectorAll('[data-duel]').forEach((el) => (el.hidden = post));
+        nav.replaceChildren();
+        shots.forEach((s, i) => {
+          const b = document.createElement('button');
+          b.textContent = s[2];
+          b.onclick = () => display(i);
+          nav.append(b);
+        });
+        display(post ? 0 : 1);
+      }
       buttons.forEach(
         (button, i) =>
           (button.onclick = () => {
@@ -397,7 +481,8 @@
           if (!popup.open) nav.children[current].focus({ preventScroll: true });
         }
       };
-      display(current);
+      addEventListener('hashchange', showCollection);
+      showCollection();
     </script>
   </body>
 </html>

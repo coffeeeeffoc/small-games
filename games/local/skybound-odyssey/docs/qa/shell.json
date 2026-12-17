@@ -1,7 +1,7 @@
 {
   "warnings": [],
   "game": "skybound-odyssey",
-  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
+  "runtime": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
   "build": "Pages with target game mounted in isolated public directory",
   "shellManifest": "ee90553cc90109f27474362bf945bb1b2dcfc6e31954408bae8f5e50cbe130dc",
   "checks": [

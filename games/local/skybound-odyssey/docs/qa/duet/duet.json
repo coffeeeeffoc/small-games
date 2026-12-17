@@ -5,14 +5,14 @@
     "WeChat DevTools, guest test copy",
     "TapTap H5 test ZIP, Chromium"
   ],
-  "batch": "20261216T233812363Z-fbf1c5",
-  "h5": "cb7651e62bda06334cef6f2797b986ed6de89afe8b3bef7a6c322241b4828869",
+  "batch": "20261217T093046729Z-62978f",
+  "h5": "0cfa545557188bf2902c8f2e7eea0a4931359689a5878fb7fbc6b9ed0e1884bf",
   "rules": "skybound-2",
   "room": "private",
   "verifiedSameByBothClients": true,
   "playingUpdates": {
-    "wx": 112,
-    "h5": 101
+    "wx": 109,
+    "h5": 105
   },
   "first": [
     {
@@ -39,7 +39,7 @@
   "rematch": [
     {
       "view": "h5",
-      "tick": 772,
+      "tick": 806,
       "clearedGaps": 1,
       "jumps": 0,
       "skills": 1,
@@ -59,17 +59,17 @@
     }
   ],
   "screenshots": {
-    "wx-countdown.jpg": "c648ecd7fe4e2d6a15a490665a422b29f9c5cc448ea4db5e99b97d0d866fdb8a",
-    "h5-countdown.png": "0c02505fa7f0a8fd578a664ec4f6b080c029146824fd497b41a26936813c24b4",
-    "wx-side.jpg": "e3a7ce03485fc75bbd6707b8ab132e1b8e33949366f212111f1003dd0e2766a4",
-    "h5-side.png": "900046bab124c62a4e9533fb95f4aedaaa247fb5716854509be53d71762554d1",
-    "wx-flight.jpg": "76992274a0a15afd473dd883b0a2f24b99fb08ae6fe5401824d1c0c9952ed414",
-    "h5-flight.png": "7ea4ac29e60c1f3c34c3735acfb73eb964439e556263fb6da5e47eecb3380a92",
-    "wx-result.jpg": "88f5a93c356303fd873815df783793c85183393b7888807d2b8cb2f8bc42e42d",
-    "h5-result.png": "257f09b60cad1233c868c3ce84330c3e484be3fc8ed46a756b72564c5eaa2b7d",
-    "wx-jump.jpg": "3424bf773b2de6d6713bdd32ba7aa36ea6c521793bba36c6438500d4933215b0",
-    "h5-skill.png": "be50827ec6fb49d341fa065f9f08cf933a2dd3a483bf03dab1128194ee99ccc3",
-    "wx-finish.jpg": "80caad4bde7351e69f5193dc047d46f5d98e74600e1a1977762459e5b06bc216",
-    "h5-finish.png": "21f731ad5106800996d6a19b29c22254bdfc75f1fb043fe170d1ca9da701febb"
+    "wx-countdown.jpg": "9f6725cb4dc329268861c75b1f41249c70162d48d7ef22808a9c3118750b9581",
+    "h5-countdown.png": "cc777240933983937778efbc1946b18623ef295246d60e7c299f1287f76c8428",
+    "wx-side.jpg": "8e191f86b70175a8252cd37e969a812feef22af413346db38cb3233d5b704b8c",
+    "h5-side.png": "0ee7897d5066993d2337573cb342248f2f85e2da333ced3bf125b4f63e37c2ca",
+    "wx-flight.jpg": "1a6b6640541bf35c5473dd2795d55c9eda1b54393bf37bb686723feff5aeeabe",
+    "h5-flight.png": "4dfb8855db12860441a1f73faa667933007f08778b2fbbf0d11d02ffea1551aa",
+    "wx-result.jpg": "cb400f97ba62168eb0db819d20cc4479feb166d7e0fdbd9a3ae56f3f2082a370",
+    "h5-result.png": "12e74ae77be830a5de4117997cf99216d29630b134fd4ce810af4c5128efdeea",
+    "wx-jump.jpg": "8251740becb5db545949f76a81166c6f50dfce8284c878a00d9d6385cfac7b20",
+    "h5-skill.png": "4e95c2156afb023572356e94872181a828598354d6fdb7f34e1bfb180f6308f5",
+    "wx-finish.jpg": "63144e647f1ae85d25f998ad7f183af9f44a339ca3c08d0ec30fdacdfe1c818d",
+    "h5-finish.png": "2b0ce5f98c02a689053b69f0e134a9dff725f08d016b5a3465825b6b6a8702a9"
   }
 }

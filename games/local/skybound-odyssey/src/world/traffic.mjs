@@ -46,14 +46,40 @@ function coach(paint, engine) {
   iron.box([0, 4.033, mid], [4.17, 1.72, length + 0.028], brass);
   iron.box([0, 5.31, mid], [4.57, 0.23, length + 0.33], coal);
   iron.rod([0, 5.26, mid - length * 0.5], [0, 5.26, mid + length * 0.5], 1.38, 1.38, pine, 16);
+  if (!engine)
+    for (let z = -5.28; z < end; z += 2.06)
+      iron.rod([0, 5.26, z - 0.71], [0, 5.26, z - 0.632], 1.405, 1.405, 0xae7543, 16);
   for (const side of sides) {
+    for (const y of [2.17, 2.96, 5.05, 5.39]) {
+      iron.box([side * (y > 5 ? 2.28 : 2.08), y, mid], [0.075, 0.067, length + 0.05], brass);
+    }
     for (let z = -5.28; z < end; z += 2.06) {
       iron.box([side * 2.103, 4.07, z], [0.064, 1.53, 1.83], coal);
-      light.box([side * 2.141, 4.07, z], [0.041, 1.27, 1.55], lamps);
+      // Lit compartments with a darker valance and sunset on their lower panes.
+      const pane = (h, d) => [side * 2.143, 4.07 + h, z + d];
+      const amber = shade(0xffae51, 0.84 + 0.16 * Math.sin(z * 4.4));
+      light.face(
+        [pane(-0.64, -0.78), pane(-0.64, 0.78), pane(0.64, 0.78), pane(0.64, -0.78)],
+        [amber, 0xffedaa, 0xffd571, 0xffb04e],
+      );
+      iron.box([side * 2.165, 4.36, z], [0.061, 0.083, 1.61], coal);
+      iron.box([side * 2.175, 3.36, z], [0.166, 0.093, 1.88], brass);
+      iron.box([side * 2.122, 2.56, z], [0.04, 0.42, 0.42], brass, [0.785, 0, 0]);
+      iron.box([side * 2.161, 2.56, z], [0.048, 0.265, 0.265], pine, [0.785, 0, 0]);
+      iron.box([side * 2.12, 4.07, z - 0.98], [0.14, 2.18, 0.131], coal);
+      iron.box(
+        [side * 1.79, 5.49, z],
+        [0.69, 0.14, 1.94],
+        shade(0x478880, 0.81 + 0.2 * Math.sin(z)),
+      );
       iron.box([side * 2.18, 4.07, z], [0.08, 1.35, 0.092], pine);
     }
     for (const z of [end + 0.045, -6.34]) {
       light.box([side * 1.071, 4.12, z], [1.41, 1.27, 0.065], lamps);
+      iron.box([side * 1.071, 4.1, z], [0.075, 1.43, 0.11], pine);
+      iron.box([side * 1.071, 4.39, z], [1.53, 0.08, 0.11], pine);
+      iron.box([side * 1.79, 2.76, z], [0.23, 0.95, 0.13], coal);
+      light.box([side * 1.79, 2.85, z], [0.19, 0.33, 0.16], 0xff5720);
     }
   }
   if (engine) {

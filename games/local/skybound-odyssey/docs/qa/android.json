@@ -1,13 +1,13 @@
 {
-  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
+  "runtime": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
   "package": "com.coffeeeeffoc.skybound.preview",
   "file": "skybound-android-preview.apk",
   "debug": true,
   "signature": "local test only, v2 verified",
   "internet": false,
   "orientation": "sensorLandscape",
-  "bytes": 11856766,
-  "sha256": "809ca8cd41721bc99d6e707517b75416d06f81a26e031ba04fdb46854ef9aa96",
+  "bytes": 11860862,
+  "sha256": "47b545c380f6ea7ccdeee34ccf4f2c786e8752f4d11780944edc52ba6bd64d60",
   "airplaneMode": true,
   "device": "Pixel 3a profile, isolated local Android Emulator x86_64",
   "api": "34",
@@ -55,10 +55,10 @@
   "sensorTrace": [
     {
       "state": "play",
-      "d": 12,
+      "d": 9,
       "x": 0,
       "tilt": "true",
-      "speed": 101,
+      "speed": 99,
       "orientation": [
         0,
         -30.6
@@ -68,8 +68,8 @@
     },
     {
       "state": "play",
-      "d": 41,
-      "x": 1.48,
+      "d": 37,
+      "x": 1.37,
       "tilt": "true",
       "speed": 118,
       "orientation": [
@@ -81,13 +81,13 @@
     },
     {
       "state": "play",
-      "d": 85,
-      "x": -0.41,
+      "d": 75,
+      "x": -0.47,
       "tilt": "true",
-      "speed": 60,
+      "speed": 65,
       "orientation": [
-        -19.8,
-        -50
+        -18.8,
+        -48.900000000000006
       ],
       "stage": "雪岭晨曦",
       "warning": ""
@@ -97,13 +97,13 @@
   "measuredSpeed": true,
   "jump": {
     "fall": 94,
-    "approach": 73,
-    "landing": 109
+    "approach": 72,
+    "landing": 107
   },
   "touchTrace": [
     {
       "state": "play",
-      "d": 111,
+      "d": 108,
       "x": 0,
       "tilt": "true",
       "speed": 108,
@@ -116,8 +116,8 @@
     },
     {
       "state": "play",
-      "d": 132,
-      "x": 4.04,
+      "d": 128,
+      "x": 3.98,
       "tilt": "true",
       "speed": 108,
       "orientation": [
@@ -136,39 +136,39 @@
       ],
       [
         "万年之枝",
-        343
+        339
       ],
       [
         "悬瀑千重",
-        675
+        694
       ],
       [
         "风暴之眼",
-        1022
+        1020
       ],
       [
         "原野来信",
-        1359
+        1357
       ],
       [
         "日落列车",
-        1690
+        1688
       ],
       [
         "霓虹天际",
-        2023
+        2021
       ],
       [
         "潮汐之巅",
-        2369
+        2367
       ],
       [
         "熔心裂谷",
-        2703
+        2699
       ],
       [
         "星海彼岸",
-        3043
+        3024
       ]
     ],
     "finish": {
@@ -180,10 +180,10 @@
       "stage": "星海彼岸",
       "warning": ""
     },
-    "elapsed": 91.34,
+    "elapsed": 91.12,
     "cadence": {
-      "samples": 5396,
-      "meanRAF": 59.33,
+      "samples": 5441,
+      "meanRAF": 59.8,
       "p95ms": 17,
       "over100ms": 0
     }

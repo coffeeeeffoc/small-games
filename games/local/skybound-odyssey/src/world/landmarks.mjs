@@ -81,6 +81,72 @@ function lantern(stone, glow, x, y, z, drop) {
       4,
     );
 }
+// Uneven clusters follow the arch and hang in front of the supporting stone.
+// One indexed batch keeps the leaf highlights off the transparent water pass.
+function trailingBlossoms(stone, x, y, z, length, seed) {
+  const count = Math.ceil(length * 3.6);
+  let last = [x, y, z];
+  for (let i = 1; i <= count; i++) {
+    const t = i / count,
+      wave = Math.sin(t * 6 + seed);
+    const p = [x + 0.29 * wave, y - t * length, z + 0.18 * Math.cos(seed - t * 4)];
+    const scale = 1 - t * 0.69;
+    const side = i % 2 ? 1 : -1;
+    const width = scale * (0.46 + 0.18 * wave) * side;
+    const flower = Math.sin(i * 21 + seed) > 0.46;
+    const hue = flower ? [0xba5685, 0xffadd0, 0xffdaeb] : [0x244d40, 0x629440, 0xbdda5a];
+    const mid = [p[0] - width * 0.45, p[1] - 0.33 * scale, p[2] + 0.31];
+    stone.face([last, p, mid], [hue[0], hue[1], hue[0]]);
+    stone.face(
+      [p, last, [last[0] + width, last[1] - 0.33 * scale, last[2] + 0.24]],
+      [hue[0], hue[1], hue[2]],
+    );
+    last = p;
+  }
+}
+function gardenPier(stone, glow, x, y, z, radius) {
+  const gold = 0xf7cd81;
+  for (const side of sides) {
+    const u = x + side * 1.31;
+    stone.box([u, y - 10, z + 1.62], [0.22, 20, 0.19], 0x3c6065);
+    stone.box([u, y + radius * 0.5, z + 1.63], [0.19, radius, 0.18], 0x447073);
+    stone.box([u, y - 6, z + 1.74], [0.06, 12, 0.08], gold);
+    trailingBlossoms(stone, u, y, z + 1.96, 5 + side * Math.sin(x) * 2, u);
+    trailingBlossoms(stone, u, y + radius + 1.36, z + 1.87, 4 + side * Math.cos(x) * 2, x + side);
+  }
+  for (const offset of [-12.8, -11.9, -1.04, 0.13, radius + 0.33]) {
+    stone.box([x, y + offset, z], [3.57, 0.23, 3.61], 0x446069);
+    stone.box([x, y + offset + 0.114, z], [3.71, 0.067, 3.7], gold);
+  }
+  for (const offset of [-7.8, 4.91]) {
+    const center = y + offset;
+    for (const [r, c, depth] of [
+      [1.72, 0x29455d, 1.77],
+      [1.49, gold, 1.84],
+      [1.36, 0x207780, 1.92],
+    ])
+      stone.box([x, center, z + depth], [r, r, 0.097], c, [0, 0, Math.PI / 4]);
+    for (const side of sides) {
+      glow.rod(
+        [x, center, z + 2.03],
+        [x, center + side * 1.83, z + 2.03],
+        0.257,
+        0.006,
+        0x92f7f2,
+        5,
+      );
+      glow.rod(
+        [x, center, z + 2.03],
+        [x + side * 0.73, center, z + 2.03],
+        0.205,
+        0.008,
+        0xe0ffff,
+        5,
+      );
+    }
+  }
+}
+
 function stoneBridge({ run, stone, glow }, d, height, span, green = false) {
   const { x, y } = landscape(run, d),
     z = -d;
@@ -95,7 +161,27 @@ function stoneBridge({ run, stone, glow }, d, height, span, green = false) {
       const angle = (j * Math.PI) / 32;
       return [center + (r + 0.71) * Math.cos(angle), base + (r + 0.71) * Math.sin(angle), z + 1.77];
     });
-    stone.tube(curve, 0.083, 0x96533a, 32, 6);
+    if (green) {
+      for (let j = 1; j < 32; j++) {
+        const [u, v, t] = curve[j];
+        trailingBlossoms(
+          stone,
+          u,
+          v + 0.38,
+          t + 0.26,
+          1.3 + 1.02 * Math.sin(j * 2.43 + row),
+          j + row,
+        );
+      }
+      stone.tube(
+        curve.map(([a, b, c]) => [a, b + 0.53, c]),
+        0.21,
+        0x4a7547,
+        32,
+        6,
+      );
+    }
+    stone.tube(curve, 0.083, green ? 0xfcdda2 : 0x96533a, 32, 6);
     for (let j = 1; j < 32; j += 2) {
       const [px, py, pz] = curve[j];
       glow.ball([px, py, pz], [0.097, 0.097, 0.097], 0xffcd5e);
@@ -139,7 +225,8 @@ function stoneBridge({ run, stone, glow }, d, height, span, green = false) {
       for (let j = 0; j < 5; j++)
         stone.box([a, base - j * 2.62, z + 1.57], [3.04, 0.098, 0.16], shade(trim, 0.78));
       stone.box([a, base - 0.38, z], [3.82, 0.76, 3.76], shade(trim, 0.76));
-      if (!green) {
+      if (green) gardenPier(stone, glow, a, base, z, r);
+      else {
         const high = base + r + 1.52;
         const gold = 0xffd270;
         for (const dx of [-1.29, 1.29]) {
@@ -271,33 +358,20 @@ function crag(ink, rng, x, y, d, width, height, kind) {
         [0.76, 0.42],
         [0.82, 0.012],
       ]
-    : lava
-      ? [
-          [-1, 1.63],
-          [-0.51, 1.13],
-          [-0.29, 0.77],
-          [-0.18, 0.85],
-          [-0.043, 0.71],
-          [0.016, 0.636],
-          [0.089, 0.48],
-          [0.178, 0.09],
-        ]
-      : [
-          [-1, 1.23],
-          [-0.72, 0.86],
-          [-0.58, 0.95],
-          [-0.22, 0.82],
-          [-0.142, 0.98],
-          [0.018, 0.93],
-          [0.078, 0.73],
-          [0.111, 0.07],
-        ];
+    : [
+        [-1, 1.63],
+        [-0.51, 1.13],
+        [-0.29, 0.77],
+        [-0.18, 0.85],
+        [-0.043, 0.71],
+        [0.016, 0.636],
+        [0.089, 0.48],
+        [0.178, 0.09],
+      ];
   const rough = Array.from({ length: columns }, () => rng() * 0.42 + 0.78);
   const palette = alpine
     ? [0x304773, 0x475784, 0x6a7b99, 0xcedefc, 0xe1e4ff, 0xfff3f5, 0xfff4e5]
-    : lava
-      ? [0xffae04, 0xe44b05, 0x631130, 0x391034, 0x271735, 0x482645, 0x652239, 0x9f3636]
-      : [0x253c5a, 0x113f52, 0x416762, 0x29385a, 0x54706a, 0x627443, 0x729425, 0xb2b645];
+    : [0xffae04, 0xe44b05, 0x631130, 0x391034, 0x271735, 0x482645, 0x652239, 0x9f3636];
   for (let i = 0; i < profile.length; i++) {
     const [v, r] = profile[i];
     for (let j = 0; j < columns; j++) {
@@ -446,7 +520,7 @@ function* branch(scene) {
   }
 }
 
-function cascade({ run, group, paint, stone, art, base, rng }, waterfall) {
+function cascade({ run, group, stone, glow, art, base, rng }, waterfall) {
   const sheets = new Ink();
   for (const side of sides)
     for (let i = 0; i < 7; i++) {
@@ -455,9 +529,21 @@ function cascade({ run, group, paint, stone, art, base, rng }, waterfall) {
       const w = 10 + rng() * 16;
       const cx = x + side * (16 + w * 0.41 + rng() * 8);
       const level = y + (rng() - 0.64) * 23;
-      art.put('islands', 2, cx, level + 1, d, w + 9, w * 1.35, 0.16 * side, i % 2 === 0);
-      const front = d - w * 0.153;
-      crag(stone, rng, cx + side * w * 0.16, level - 1, d, w * 0.33, 59, 'falls');
+      // Offset two layers of painted cliffs, with the spray spilling over
+      // the near lip. Both remain visible as the camera passes the island.
+      const front = d - w * 0.32;
+      const ruins = (i + side) % 3 === 0;
+      art.put(
+        'islands',
+        ruins ? 3 : 2,
+        cx,
+        level + 1,
+        d,
+        w + 9,
+        w * 1.35,
+        0.12 * side,
+        i % 2 === 0,
+      );
       art.put(
         'foliage',
         3,
@@ -472,12 +558,12 @@ function cascade({ run, group, paint, stone, art, base, rng }, waterfall) {
       art.put(
         'islands',
         2,
-        cx + side * w * 0.17,
-        level - 5,
-        d - w * 0.186,
-        w * 0.863,
-        w * 1.458,
-        side * 0.31,
+        cx + side * w * 0.085,
+        level - w * 0.32,
+        front,
+        w * 1.19,
+        w * 1.81,
+        side * 0.61,
         i % 2 === 0,
       );
       art.put('silk', 2, cx - side * 0.14 * w, level - 28, d - 12, w * 2.46, w * 1.61, side * 0.36);
@@ -492,7 +578,7 @@ function cascade({ run, group, paint, stone, art, base, rng }, waterfall) {
         sheets.point(
           cx + (u - 0.5) * (w * 0.42 + out) - side * (0.176 * w + out),
           level + 3 - (1 - v) * 42,
-          -front + w * 0.18 + out,
+          -front + w * 0.092 + out,
           0xffffff,
           u,
           v,
@@ -502,7 +588,7 @@ function cascade({ run, group, paint, stone, art, base, rng }, waterfall) {
       art.put('silk', 2, cx - side * 0.28 * w, level - 19, d - 9, w * 1.71, w * 0.83, side * 0.5);
     }
   sheets.attach(group, waterfall);
-  stoneBridge({ run, stone, glow: stone }, base + 197, 6.7, 22, true);
+  stoneBridge({ run, stone, glow }, base + 197, 6.7, 22, true);
 }
 
 export function wetPaint(paint) {
@@ -530,10 +616,29 @@ function meadow({ run, base, rng, art, stone, group, paint, mat }) {
       const k = terrace.count;
       terrace.point(a, b - 0.051, c - 0.25, Math.abs(x + 1) < 3 ? 0x5ed3de : 0x639936);
       terrace.point(a, b - 0.41 - rng() * 0.64, c + 0.47, 0x47783f);
-      terrace.point(a, b - 4 - rng() * 4, c + 0.3 + rng(), 0x345348);
-      terrace.point(a, b - 21 - rng() * 8, c - 9, 0x1d344e);
+      terrace.point(a, b - 4 - rng() * 4, c + 0.3 + rng(), 0x657682);
+      terrace.point(a, b - 16 - rng() * 2, c - 8, 0xbab3cf);
       if (k) for (let j = k; j < k + 3; j++) terrace.quad(j - 4, j, j + 1, j - 3);
-      if (Math.abs(x) % 8 === 1) art.put('silk', 1, a, b - 5, base - 4, 31, 15, 0.12);
+      if (Math.abs(x) > 4) {
+        trailingBlossoms(stone, a, b + 0.13, c + 1.49, 3.8 + Math.sin(x) * 1.8, x);
+        if (Math.abs(x) % 8 === 1) {
+          const w = 15 + 3 * Math.sin(x * 0.7);
+          const high = Math.abs(x) > 12 && Math.cos(x * 0.4) > 0;
+          art.put(
+            'islands',
+            high ? 3 : 2,
+            a,
+            b - w * (high ? 0.29 : 0.491),
+            base - 1.62,
+            w,
+            w * 1.14,
+            x * 0.004,
+            x > 0,
+          );
+        }
+      }
+      if (Math.abs(x) % 8 === 1)
+        art.put('silk', 1, a, b - 11 - 2 * Math.sin(x), base - 6, 31, 16, 0.12);
     }
     terrace.attach(group, paint.stone);
     const river = new Ink();
@@ -555,6 +660,7 @@ function meadow({ run, base, rng, art, stone, group, paint, mat }) {
       }
     }
     river.attach(group, mat('falls'));
+    art.put('silk', 2, -1.32, -12, base - 5.63, 28, 19);
   }
   for (let i = 0; i < 44; i++) {
     const d = base + rng() * LENGTH,

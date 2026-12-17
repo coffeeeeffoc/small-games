@@ -1,5 +1,5 @@
 {
-  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
+  "runtime": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
   "clock": "Desktop Chromium requestAnimationFrame, unmodified, tour mode",
   "viewport": [
     1920,
@@ -7,18 +7,18 @@
   ],
   "errors": [],
   "browser": "140.0.7339.186",
-  "file": "d4bd7d5505089d9478f4727378f0f844a940294265052942ba51d8ed73cc7f09",
+  "file": "4dae6486354aab5ebb39b5db9a37ea91b78691d965dce47b75da0736db0986d9",
   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 Ti (0x00002482) Direct3D11 vs_5_0 ps_5_0, D3D11)",
   "trip": {
     "result": "result",
     "distance": 3360,
     "elapsedSeconds": 91.15,
     "total": {
-      "frames": 5157,
-      "meanFPS": 56.61,
+      "frames": 5162,
+      "meanFPS": 56.66,
       "p95ms": 18.1,
-      "longestMs": 52.2,
-      "over50ms": 1
+      "longestMs": 35.6,
+      "over50ms": 0
     },
     "stages": [
       {
@@ -27,10 +27,10 @@
           1920,
           1080
         ],
-        "frames": 528,
-        "meanFPS": 56.56,
-        "p95ms": 18.2,
-        "longestMs": 35.5,
+        "frames": 530,
+        "meanFPS": 56.74,
+        "p95ms": 18.1,
+        "longestMs": 18.7,
         "over50ms": 0
       },
       {
@@ -40,9 +40,9 @@
           1080
         ],
         "frames": 502,
-        "meanFPS": 56.65,
-        "p95ms": 18.2,
-        "longestMs": 18.7,
+        "meanFPS": 56.69,
+        "p95ms": 18.1,
+        "longestMs": 18.8,
         "over50ms": 0
       },
       {
@@ -52,9 +52,9 @@
           1080
         ],
         "frames": 508,
-        "meanFPS": 56.68,
+        "meanFPS": 56.67,
         "p95ms": 18.1,
-        "longestMs": 19,
+        "longestMs": 18.6,
         "over50ms": 0
       },
       {
@@ -63,10 +63,10 @@
           1920,
           1080
         ],
-        "frames": 516,
-        "meanFPS": 56.63,
+        "frames": 517,
+        "meanFPS": 56.69,
         "p95ms": 18.1,
-        "longestMs": 18.7,
+        "longestMs": 18.8,
         "over50ms": 0
       },
       {
@@ -76,9 +76,9 @@
           1080
         ],
         "frames": 533,
-        "meanFPS": 56.59,
+        "meanFPS": 56.58,
         "p95ms": 18.1,
-        "longestMs": 35.2,
+        "longestMs": 34.3,
         "over50ms": 0
       },
       {
@@ -87,11 +87,11 @@
           1920,
           1080
         ],
-        "frames": 532,
-        "meanFPS": 56.48,
-        "p95ms": 18.2,
-        "longestMs": 52.2,
-        "over50ms": 1
+        "frames": 533,
+        "meanFPS": 56.58,
+        "p95ms": 18.1,
+        "longestMs": 35.6,
+        "over50ms": 0
       },
       {
         "name": "霓虹天际",
@@ -99,9 +99,9 @@
           1920,
           1080
         ],
-        "frames": 512,
-        "meanFPS": 56.64,
-        "p95ms": 18.2,
+        "frames": 511,
+        "meanFPS": 56.61,
+        "p95ms": 18.1,
         "longestMs": 18.7,
         "over50ms": 0
       },
@@ -112,9 +112,9 @@
           1080
         ],
         "frames": 497,
-        "meanFPS": 56.56,
+        "meanFPS": 56.57,
         "p95ms": 18.2,
-        "longestMs": 18.7,
+        "longestMs": 19,
         "over50ms": 0
       },
       {
@@ -124,9 +124,9 @@
           1080
         ],
         "frames": 509,
-        "meanFPS": 56.75,
+        "meanFPS": 56.73,
         "p95ms": 18.1,
-        "longestMs": 18.7,
+        "longestMs": 18.8,
         "over50ms": 0
       },
       {
@@ -135,8 +135,8 @@
           1920,
           1080
         ],
-        "frames": 520,
-        "meanFPS": 56.6,
+        "frames": 522,
+        "meanFPS": 56.76,
         "p95ms": 18.1,
         "longestMs": 18.6,
         "over50ms": 0

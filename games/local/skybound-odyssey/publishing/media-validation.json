@@ -1,5 +1,5 @@
 {
-  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
+  "runtime": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
   "files": {
     "copy/introduction.md": {
       "sha256": "3d10405e1b50a5cfc226f8ba6c94547b15571695656b42960c82f64ac32dcb6c",
@@ -30,8 +30,8 @@
       "pixelFormat": "yuvj444p"
     },
     "gameplay/screenshots/01-snow-1920x1080.jpg": {
-      "bytes": 884256,
-      "sha256": "6eeb5cd98016aaab478a67b57d6c984f489c234b4e0d569705c735a32750e5f1",
+      "bytes": 884190,
+      "sha256": "99508b9467c12ea19a8826e75094be67180d56947556e1561784160b8673f818",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -50,8 +50,8 @@
       "distance": 418
     },
     "gameplay/screenshots/03-falls-1920x1080.jpg": {
-      "bytes": 877970,
-      "sha256": "c97932082ddd6cb05e8c703ce8ea99d38eb58f8e36a6d6de471f943493795765",
+      "bytes": 936538,
+      "sha256": "27eda83a4a4f751112063f891a27715ce36388442541bb2ab332600c44ea7bcc",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -60,8 +60,8 @@
       "distance": 749
     },
     "gameplay/screenshots/04-cloud-1920x1080.jpg": {
-      "bytes": 775681,
-      "sha256": "394334c1db0bbcb6cfd57bf6bc36541881b42203784f810207b8d257680b15fb",
+      "bytes": 822756,
+      "sha256": "a832e6f132f39be4d5e72a5fea23f121825c0a1f259337e603f486031f3a29a9",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -70,8 +70,8 @@
       "distance": 1123
     },
     "gameplay/screenshots/05-meadow-1920x1080.jpg": {
-      "bytes": 993970,
-      "sha256": "2b7ebe3ebf11c5bd486ef218745288a2717672f637f9ffb685c1c957c1df8018",
+      "bytes": 993999,
+      "sha256": "a6f65ed9341cd80b61533d8c6e35b7428a4e44c9110f9f00a66b5cf60bc264f6",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -80,8 +80,8 @@
       "distance": 1475
     },
     "gameplay/screenshots/06-rail-1920x1080.jpg": {
-      "bytes": 1028784,
-      "sha256": "d2f16d773fbebbe3679d170455407d35a487ea86bcb586e7d4e53f1b7745706c",
+      "bytes": 1030499,
+      "sha256": "8a5ba379808d0657f02d40d90e86a4f9aac3d324cb68f599997ef67e50ce99c3",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -90,8 +90,8 @@
       "distance": 1748
     },
     "gameplay/screenshots/07-city-1920x1080.jpg": {
-      "bytes": 635989,
-      "sha256": "1f8691944b81cc41adbdb5e270393e5646f0d025564561e1d6daec3f9188c4e8",
+      "bytes": 635948,
+      "sha256": "d33c29a49dac635493380b7d12a3b08d541f35bdbec548add245cdab81480566",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -110,8 +110,8 @@
       "distance": 2527
     },
     "gameplay/screenshots/09-rift-1920x1080.jpg": {
-      "bytes": 595702,
-      "sha256": "5752ab28212bffc9d8467656a7f44e79425d956cb5deff23ffe7ff0a7ec0190d",
+      "bytes": 595693,
+      "sha256": "b11d0880fae027546d0a703d0b5f2586989fae43bf644ca2f529cb88e1b9a00c",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -120,8 +120,8 @@
       "distance": 2861
     },
     "gameplay/screenshots/10-orbit-1920x1080.jpg": {
-      "bytes": 875787,
-      "sha256": "15a4df5067012fc98401ea046e201c7abd7e01b44e2e33a1eafb060e07ca420b",
+      "bytes": 875813,
+      "sha256": "c14cfa1e23b5d1e9a5ee4588416cd0880c43f197c79197107e6d9724ba0de9ed",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -130,8 +130,8 @@
       "distance": 3194
     },
     "gameplay/videos/tilt-journey-1920x1080.mp4": {
-      "bytes": 88733766,
-      "sha256": "05792d63e985b69ee99abaa598b36d0a67c7e6ee82aa6db1806fb981d77b4485",
+      "bytes": 88709218,
+      "sha256": "0d24d8642e353e0b9ac8dfe2ebbafcde147bf4613357619cac8ed429d88387ce",
       "width": 1920,
       "height": 1080,
       "codec": "h264",
@@ -151,8 +151,8 @@
       ]
     },
     "promo/videos/skybound-1920x1080.mp4": {
-      "bytes": 69759234,
-      "sha256": "5c5e800fc73012dd911204519edf4fae2c79d5a4561beb7f30ff2dcf55596aff",
+      "bytes": 69749071,
+      "sha256": "0d92e2f40a790a8c9a43d3c8d64e9c13c84e25ced8d546c74f0dac810587ca8c",
       "width": 1920,
       "height": 1080,
       "codec": "h264",
@@ -164,7 +164,7 @@
       "channels": 2,
       "sampleRate": 44100,
       "integratedLUFS": -17.5,
-      "truePeakDb": -2.5,
+      "truePeakDb": -2.4,
       "fullDecode": true,
       "blackouts": 0,
       "steadyFramesAtEndFrom": [
@@ -185,7 +185,7 @@
     }
   },
   "trailer": {
-    "source": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
+    "source": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
     "shots": [
       [
         "浪从脚边涌起",

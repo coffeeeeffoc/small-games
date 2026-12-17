@@ -123,7 +123,38 @@ function* eagle({ group, paint, base, run }) {
       body.ball([x, y, z], [0.39, 0.22, 1.13], c, [0.05 + u * 0.199, 0.15 * v, -0.43 * v]);
     }
   }
-  body.attach(bird, paint.porcelain);
+  // The camera comes down just behind the nape. Turn the collar from
+  // ivory to chestnut in overlapping, swept-back rows of coverts.
+  for (let row = 0; row < 3; row++) {
+    for (let j = -7; j <= 7; j++) {
+      const a = (j + row * 0.38) * 0.188;
+      const k = Math.cos(a),
+        side = Math.sin(a);
+      const x = side * (1.84 + row * 0.28),
+        y = 0.79 - row * 0.195 + k * (1.72 + row * 0.23);
+      const hue = shade(
+        [0xfff4d7, 0xffdc8d, 0xc1783b][row],
+        0.85 + 0.108 * k + 0.065 * Math.cos(j * 13.1),
+      );
+      const z = -5.91 + row * 0.51;
+      const tip = [x * 1.23, y - 0.25 + 0.141 * k, z + 1.47 + 0.15 * Math.cos(j * 3)];
+      const root = [x * 0.83, y - 0.138, z - 0.39];
+      const mid = [x, y + 0.062, z + 0.32];
+      for (const sign of sides) {
+        const p = [x + sign * 0.42 * k, y - sign * 0.432 * side, z + 0.37];
+        body.face([root, p, mid], [hue, shade(hue, 0.83), shade(hue, 1.1)], sign > 0);
+        body.face([mid, p, tip], [shade(hue, 1.1), shade(hue, 0.83), hue], sign > 0);
+      }
+    }
+  }
+  const plumage = (paint.plumage ??= paint.shader(`
+    void main(){
+      float strands=grit(vec2(tex.x*1.7+tex.y*.38,tex.y*.44));
+      float barbs=grit(vec2(tex.x*11.6+tex.y*4.1,tex.y*1.74));
+      vec3 c=lit(ink,normalize(N),.43)*(.76+.28*strands+.23*barbs);
+      gl_FragColor=vec4(haze(c),1.);
+    }`));
+  body.attach(bird, plumage);
   const wings = [];
   for (const side of sides) {
     yield;
@@ -139,7 +170,7 @@ function* eagle({ group, paint, base, run }) {
         const y = 1.14 + 0.46 * j + 0.21 * Math.sin(t * 4);
         const endY = y + 0.7 * t * t - 0.56;
         const gold = j === 2 ? 0xdc8439 : j === 1 ? 0x8c4928 : 0x643243;
-        const col = shade(gold, 0.86 + 0.19 * Math.cos(i * 3));
+        const col = shade(gold, 0.79 + 0.13 * Math.cos(i * 3) + 0.14 * Math.sin(i * 0.83));
         const start = [x, y + 0.149, z - 0.22];
         const end = [edgeX, endY, endZ];
         const mid = [(x + edgeX) * 0.5 + side * 0.22, (y + endY) * 0.5 + 0.081, (z + endZ) * 0.5];
@@ -155,6 +186,7 @@ function* eagle({ group, paint, base, run }) {
             sign * side > 0,
           );
         }
+        a.rod(start, mid, 0.026, 0.031, j === 2 ? 0xc88749 : 0xa0714b, 4);
         a.rod(mid, end, 0.041, 0.003, j === 0 ? 0x976151 : 0xffcc7b, 4);
       }
     a.ball([side * 6, 0.77, -1.18], [6.78, 0.912, 2.37], 0x8f4a25, [
@@ -162,7 +194,7 @@ function* eagle({ group, paint, base, run }) {
       -side * 0.024,
       0.046 * side,
     ]);
-    wings.push(a.attach(bird, paint.porcelain));
+    wings.push(a.attach(bird, plumage));
   }
   return (r, dt, reduced) => {
     const s = r.d - base;

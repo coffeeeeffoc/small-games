@@ -1,6 +1,6 @@
 {
   "algorithm": "sha256(JSON of sorted relative dist file hashes)",
-  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
+  "runtime": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
   "files": {
     "dist/THREE-LICENSE.txt": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
     "dist/art/brushes/foliage.webp": "f6bf57f0c21c36a358e7d169243419210e4873f233fb51cc7fe6f0179b3833c2",
@@ -34,7 +34,7 @@
     "dist/art/vistas/snow.webp": "d1e89d0ca18b552b8ba340facd4113e85d7df7258d84eea7486ed140d48c0b45",
     "dist/art/vistas/tide.webp": "630b81061dd3a564fd687ffa520f543dcc9e13fbd7c2e1c1db3664d1450647ce",
     "dist/dev-mode.js": "6bdd06dfdb63c3fb9eabcc3e264d4ea85cf44a7e5e5bcd54383915bb675b957f",
-    "dist/flight.js": "87c43229841cbc67a331de5ed694c8d817d70e1b31aa1cc3b54eb2c6d5284ef0",
+    "dist/flight.js": "e392d37945eb34e8e32a730516530e8127c29d5a4ea369fb0f798c77243a77cd",
     "dist/index.html": "43ae9e9cd7bfd30883cc054e7d604add496d67bbbd01dfdd872dfbe6e5bb7cd8",
     "dist/style.css": "45b06ae8fad2f4717e28fa43c9abda144a3c17c9a2a5c55c11f15fb5a026f8d9"
   }
