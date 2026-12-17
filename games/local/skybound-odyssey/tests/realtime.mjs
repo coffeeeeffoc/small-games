@@ -3,9 +3,13 @@
 import assert from 'node:assert/strict';
 import { saveEvidence } from '../scripts/evidence.mjs';
 import { runBrowser, checkBrowser, screen } from '../scripts/browser-tools.mjs';
-import { buildId } from '../scripts/identity.mjs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { buildId, sha256 } from '../scripts/identity.mjs';
 import { JOURNEY, SCENES, LENGTH } from '../src/content.mjs';
 
+const portable = process.argv.includes('--portable');
+const file = 'outputs/无界滑行.html';
 const report = {
   runtime: await buildId(),
   clock: 'Desktop Chromium requestAnimationFrame, unmodified, tour mode',
@@ -17,9 +21,16 @@ await runBrowser(async (browser, url) => {
   const page = await browser.newPage({
     viewport: { width: 1920, height: 1080 },
     deviceScaleFactor: 1,
+    offline: portable,
   });
   checkBrowser(page, report.errors);
-  await page.goto(url + '?dev=0');
+  if (portable) {
+    report.file = await sha256(file);
+    page.on('request', (request) => {
+      if (/^https?:/.test(request.url())) report.errors.push('Unexpected network request');
+    });
+    await page.goto(pathToFileURL(resolve(file)).href);
+  } else await page.goto(url + '?dev=0');
   await screen(page, 'home');
   report.gpu = await page.evaluate(() => {
     const gl = document.getElementById('world').getContext('webgl2');
@@ -79,4 +90,6 @@ await runBrowser(async (browser, url) => {
 });
 assert.equal(report.runtime, await buildId());
 const dir = process.argv.includes('--evidence') ? 'docs/qa' : 'outputs';
-await saveEvidence(dir + '/realtime.json', JSON.stringify(report, null, 2) + '\n');
+if (portable) assert.equal(report.file, await sha256(file));
+const output = portable ? '/realtime-portable.json' : '/realtime.json';
+await saveEvidence(dir + output, JSON.stringify(report, null, 2) + '\n');

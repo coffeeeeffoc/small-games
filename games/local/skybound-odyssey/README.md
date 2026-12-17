@@ -68,6 +68,14 @@ pnpm preview --port 4478
 - `pnpm preview:android` 把已有 `dist/` 放进本地离线 WebView 测试容器，输出 `outputs/skybound-android-preview.apk`。需要 JDK 17、Android SDK Platform 34 和 Build Tools 34.0.0。每次使用独立的临时测试签名，不作渠道发布。不同签名的安装包无法相互覆盖。
 - 进度保存在当前来源的 IndexedDB。初次读取会兼容原版格式，旧存档保留。多窗口冲突、禁用存储或格式不明时显示提示，避免覆盖旧记录。文件版、测试容器和不同站点各自保存。
 
+## 星海手册与离线试玩
+
+执行 `pnpm build:handbook`，打开命令最后打印的 `星海手册.html`。每次生成独立目录，可以把整个目录压缩后分享。手册能半速演示第一跳、播放短片和完整实录、翻看十境原图，也能一键进入离线游戏。默认版不需要安卓开发环境。此命令使用已归档的上架影片与截图，并按清单核对完整性。
+
+- 要附带安卓试玩包，先在同一份离线构建上运行 `pnpm preview:android`，再执行 `pnpm build:handbook --android`。
+- 已经按[录像步骤](publishing/STATUS.md#复现素材)生成并验证轻量观赏版时，可加 `--tour`。两个参数可以一起使用。手册只会带上明确选择且与本次运行文件一致的附加内容。
+- `pnpm test:handbook` 使用本机 Chrome 离线检查最新一份手册，测试慢放、触摸、跳转、坠落和重试。也可设置环境变量 `PLAYBACK_CHANNEL=msedge` 使用 Edge。也可以把同一份手册的解压目录传给这条命令。文件清单在 `outputs/handbook.json`，不必放入体验包。
+
 ## 四渠道打包
 
 在本目录执行 `pnpm build:channels`，或在仓库根目录执行 `pnpm --dir games/local/skybound-odyssey build:channels`。同一次构建输出微信、TapTap、哔哩哔哩的小游戏目录和 TapTap H5 ZIP。批次清单列出各自的项目路径。使用项目里的 Three.js 与原生 Canvas 适配层，无需安装 Creator。

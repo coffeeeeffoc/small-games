@@ -56,6 +56,18 @@ try {
         if (!el.alt || !el.naturalWidth || el.width < 1 || el.closest('a')?.href !== el.src)
           throw Error('Unusable image ' + el.src);
       }
+      const portraits = document.querySelectorAll('#wechat img, #duel img');
+      for (const image of portraits) {
+        if (image.naturalWidth >= image.naturalHeight) continue;
+        const rect = image.getBoundingClientRect(),
+          parent = image.parentElement.getBoundingClientRect();
+        if (
+          rect.width < rect.height ||
+          Math.abs(rect.width - parent.width) > 1 ||
+          Math.abs(rect.height - parent.height) > 1
+        )
+          throw Error('Clipped landscape preview ' + image.src);
+      }
       for (const link of document.querySelectorAll('a[href^="#"]')) {
         if (!document.getElementById(link.hash.slice(1)))
           throw Error('Missing section ' + link.hash);
@@ -64,7 +76,7 @@ try {
       return document.images.length;
     });
   }
-  assert.ok(images >= 51);
+  assert.ok(images >= 53);
   assert.deepEqual(errors, []);
   console.log({ pages: count, destinations, images, widths: [1440, 390] });
 } finally {

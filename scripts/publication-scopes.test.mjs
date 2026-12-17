@@ -1304,6 +1304,7 @@ const rewardH5Extras = [
   'out-of-frame',
   'surprise-kept',
   'two-sided-box',
+  'skybound-odyssey',
 ];
 const rewardH5Fixture = rewardH5Extras.map((id) => ({
   id,
@@ -1318,6 +1319,13 @@ test('unified package tools keep their H5 consumers and reject unknown siblings'
     ...rewardH5Fixture,
   ];
   const packages = games.map((game) => ({ name: game.id, dir: game.source }));
+  const native = [
+    'apps/shell-minigame',
+    'platforms/wechat',
+    'platforms/taptap',
+    'platforms/bilibili',
+  ];
+  packages.push(...native.map((dir) => ({ name: dir, dir })));
   const readSource = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
   for (const file of [
     'scripts/build-games.mjs',
@@ -1347,6 +1355,8 @@ test('unified package tools keep their H5 consumers and reject unknown siblings'
       assert(!selected.browser_ids.includes('travel-bund'));
     }
     for (const id of ids) assert(selected.browser_ids.includes(id), id);
+    if (['scripts/build-games.mjs', 'game-build.local.mjs'].includes(file))
+      for (const dir of native) assert(fileScopes.get(file).includes(dir));
     assert.equal(selected.cocos_minigame_ids, undefined);
   }
   assert.equal(
@@ -1378,6 +1388,12 @@ test('six H5 tools declare exact consumers and preserve fail-closed configuratio
               (g) =>
                 (file !== 'infra/builds/six-taptap-h5.mjs' || g.id !== 'homebound-station') &&
                 (!rewardH5Extras.includes(g.id) ||
+                  ([
+                    'scripts/h5-game-services.mjs',
+                    'platforms/competition/legacy-polyfills.js',
+                  ].includes(file) &&
+                    ['carrom-club', 'tetracube', 'skybound-odyssey'].includes(g.id)) ||
+                  (file === 'platforms/competition/game-bootstrap.js' && g.id === 'tetracube') ||
                   [
                     'platforms/h5/game-rewards.js',
                     'platforms/h5/interstitial.js',
@@ -3864,6 +3880,7 @@ test('cage rescue lazy gameplay delegation selects only its catalog source and k
   );
   assert.ok(shellContractFiles.includes('tests/standalone-immersive.integration.test.tsx'));
   assert.ok(shellContractFiles.includes('tests/play-entry.integration.test.tsx'));
+  assert.ok(shellContractFiles.includes('tests/game-sharing.test.tsx'));
 });
 
 test('dedicated gameplay module is bounded when its delegation already exists in the baseline', () => {
@@ -4266,6 +4283,8 @@ test('shared game services select only their proven game consumers and fail clos
     'cops-robbers-realtime',
     'letters-words2',
     'night-overwatch',
+    'skybound-odyssey',
+    'tetracube',
     'tower-brake',
     'vibeJam-myself-history-guess',
     'wulong-city',
@@ -4338,7 +4357,7 @@ test('shared game services select only their proven game consumers and fail clos
   }
 });
 
-test('shared identity client proves all thirteen consumers and native composition never loses any', async () => {
+test('shared identity client proves all fifteen consumers and native composition never loses any', async () => {
   const { competitionIdentityConsumers, competitionIdentityFileScope } = await import(
     './publication-scopes.mjs'
   );
@@ -4357,7 +4376,7 @@ test('shared identity client proves all thirteen consumers and native compositio
     readHead: read,
   };
   const expected = Object.values(competitionIdentityConsumers);
-  assert.equal(expected.length, 13);
+  assert.equal(expected.length, 15);
   assert.deepEqual(competitionIdentityFileScope(context), expected);
   const general = reviewedSharedFileScopes(context),
     native = nineNativeFileScopes(context);
@@ -4677,8 +4696,18 @@ test('identity gateway routing has exact consumers and rejects any other proxy c
   };
   const consumers = reviewedSharedFileScopes(context).get(file);
   assert(consumers);
-  assert.equal(new Set(consumers).size, 15);
+  const { competitionIdentityConsumers } = await import('./publication-scopes.mjs');
+  assert.deepEqual(
+    new Set(consumers),
+    new Set([
+      ...Object.values(competitionIdentityConsumers),
+      'services/runtime-api',
+      'apps/shell-web',
+    ]),
+  );
   for (const source of [
+    'games/local/skybound-odyssey',
+    'games/local/tetracube',
     'games/local/cops-robbers',
     'games/local/flick-arena',
     'games/local/place-and-clear',
@@ -6708,7 +6737,7 @@ test('Nullrange lock migration replaces only its actual Three/Vite importer with
   );
 });
 
-test('build-type producer reaches all 29 H5 consumers and rejects missing identities or wiring', () => {
+test('build-type producer reaches all 30 H5 consumers and rejects missing identities or wiring', () => {
   const file = 'scripts/h5-build-type.mjs';
   const games = [
     ...['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].map((id) => ({
@@ -6723,7 +6752,7 @@ test('build-type producer reaches all 29 H5 consumers and rejects missing identi
   const context = { changedPaths: [file], games, packages, readHead, readSource: readHead };
   const fileScopes = reviewedSharedFileScopes(context),
     sources = games.map((game) => game.source);
-  assert.equal(sources.length, 29);
+  assert.equal(sources.length, 30);
   assert.deepEqual(fileScopes.get(file), sources);
   const plan = incrementalPlan({ ...context, fileScopes });
   assert.equal(plan.h5_build_type_checks, true);
@@ -7011,7 +7040,12 @@ test('Runtime frozen-format and release configuration changes are bound to revie
   const games = JSON.parse(
     readFileSync(new URL('../apps/shell-web/src/standalone-games.json', import.meta.url), 'utf8'),
   );
-  const readHead = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  // Later Creator builds also changed .prettierignore. Exercise the actual
+  // reviewed diff without broadening the runtime-only publishing exception.
+  const readHead = (file) =>
+    execFileSync('git', ['show', '9c9c3797a7a85d3b5cd2f18dbc8d39cd6fd1f001:' + file], {
+      encoding: 'utf8',
+    });
   const readBase = (file) =>
     execFileSync('git', ['show', '76e3adc47981a116d819d80bbc2f9e0d7c44a0c0:' + file], {
       encoding: 'utf8',
@@ -7026,4 +7060,80 @@ test('Runtime frozen-format and release configuration changes are bound to revie
       }).has(file),
     );
   }
+});
+
+test('Skybound club migrations, shared preview and replay preserve service and game consumers', async () => {
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const files = [
+    'infra/docker/carrom-preview.conf',
+    'scripts/club-preview.mjs',
+    'scripts/competition-gateway.mjs',
+    'scripts/competition.mjs',
+    'scripts/platform.mjs',
+    'scripts/deploy-tencent.mjs',
+    'infra/migrations/025-skybound-club.sql',
+  ];
+  const rules = ['flight', 'content', 'race', 'progression', 'protocol'].map(
+    (name) => 'games/local/skybound-odyssey/src/' + name + '.mjs',
+  );
+  const sql = files.at(-1);
+  // Exercise this reviewed change after later gateway or deployment updates.
+  const cache = new Map();
+  function snapshot(sha, file) {
+    const key = sha + ':' + file;
+    if (!cache.has(key)) cache.set(key, execFileSync('git', ['show', key], { encoding: 'utf8' }));
+    return cache.get(key);
+  }
+  const readHead = (file) =>
+    files.includes(file)
+      ? snapshot('3725daa60f5654e9c538bf7681c2f1e4d7ab5f53', file)
+      : readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const readBase = (file) => snapshot('195492ecc49d99d0c70eb4833145c8a4cce9cddc', file);
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const context = {
+    packages,
+    games,
+    changedPaths: [...files, ...rules],
+    readHead,
+    readBase,
+    readBaseEntry: (file) => (file === sql ? '' : 'known'),
+  };
+  const scopes = reviewedSharedFileScopes(context);
+  for (const file of files) {
+    const selected = scopes.get(file);
+    assert(selected, file);
+    for (const target of [
+      'games/local/skybound-odyssey',
+      'games/local/tetracube',
+      'games/local/carrom-club',
+      'games/submodules/xiangqi-five',
+      'services/runtime-api',
+      'services/management-api',
+      'apps/admin-web',
+    ])
+      assert(selected.includes(target), file + ' -> ' + target);
+    if (file.includes('preview') || file.includes('gateway'))
+      for (const target of [
+        'apps/shell-web',
+        'games/local/night-overwatch',
+        'games/local/tower-brake',
+      ])
+        assert(selected.includes(target));
+    const altered = {
+      ...context,
+      changedPaths: [file],
+      readHead: (f) => readHead(f) + (f === file ? 'unreviewed' : ''),
+    };
+    assert(!reviewedSharedFileScopes(altered).has(file), file);
+  }
+  assert(
+    !reviewedSharedFileScopes({
+      ...context,
+      changedPaths: [sql],
+      readBaseEntry: () => 'exists',
+    }).has(sql),
+  );
+  for (const file of rules)
+    assert.deepEqual(scopes.get(file), ['games/local/skybound-odyssey', 'services/runtime-api']);
 });

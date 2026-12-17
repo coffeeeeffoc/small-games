@@ -185,6 +185,32 @@ test('each hero actually casts, cannot bypass cooldown, sprint consumes and idle
   advanceTicks(r, { jump: true, skill: true }, 1);
   assert.equal(r.jumps + r.skills, 0);
 });
+
+// Drive with the visible star line. Only the icon or the sound can trigger a
+// jump. Quantize the player's delay to the following input frame.
+function followSignal({ route, seed, stats, signal, fps, delay, coast = false }) {
+  const r = newRun(route, seed, { stats });
+  let due = null;
+  while (r.status === 'playing' && r.d < Math.min(3360, r.length)) {
+    assert.ok(r.time < 300);
+    const { steer, throttle } = pilot(r);
+    const tip = cue(r);
+    const ready =
+      signal === 'screen' ? tip?.jump && tip.urgent : r.events.some((e) => e.type === 'lift');
+    if (ready && due === null) due = r.tick + delay(r);
+    const jump = due !== null && r.tick >= due;
+    if (jump) due = null;
+    advance(r, { steer, throttle: coast ? Math.min(0, throttle) : throttle, jump }, 1 / fps);
+  }
+  const label = [stats.hero, route, seed, fps, signal, coast, stats.airTime, r.d, r.reason].join(
+    ' ',
+  );
+  assert.equal(r.revived, false, label);
+  assert.equal(r.status, route === 'endless' ? 'playing' : 'complete', label);
+  assert.equal(r.clearedGaps, r.jumps, label);
+  if (route === 'dream') assert.equal(r.jumps, 20, label);
+}
+
 test('each hero can use just the bell or just the screen at 30 Hz, immediately or after 300 ms', () => {
   for (const { id } of HEROES) {
     const geared = gear(id, ...GEAR.map((piece) => piece.id));
@@ -207,34 +233,49 @@ test('each hero can use just the bell or just the screen at 30 Hz, immediately o
       assert.equal(rewardRun(geared, idle, sunday), null);
       for (const stats of [attributes(gear(id)), trained]) {
         for (const signal of ['screen', 'bell'])
-          for (const delay of [0, 36]) {
-            const r = newRun(route.id, 1049, { stats });
-            let due = null;
-            while (r.status === 'playing' && r.d < Math.min(3360, r.length)) {
-              assert.ok(r.time < 300);
-              // Pilot follows the star line. The jump decision only reads what
-              // the player sees or hears, not the underlying obstacle list.
-              const { steer, throttle } = pilot(r);
-              const tip = cue(r);
-              const ready =
-                signal === 'screen'
-                  ? tip?.jump && tip.urgent
-                  : r.events.some((e) => e.type === 'lift');
-              if (ready && due === null) due = r.tick + delay;
-              const jump = due !== null && r.tick >= due;
-              if (jump) due = null;
-              advance(r, { steer, throttle, jump }, 1 / 30);
-            }
-            const label = [id, route.id, signal, delay, stats.airTime, r.d, r.reason].join(' ');
-            assert.equal(r.revived, false, label);
-            assert.equal(r.status, route.id === 'endless' ? 'playing' : 'complete', label);
-            assert.equal(r.clearedGaps, r.jumps, label);
-            if (route.id === 'dream') assert.equal(r.jumps, 20);
-          }
+          for (const ticks of [0, 36])
+            followSignal({
+              route: route.id,
+              seed: 1049,
+              stats,
+              signal,
+              fps: 30,
+              delay: () => ticks,
+            });
       }
     }
   }
 });
+
+test('varied reaction times work across 20–120 Hz with or without acceleration', () => {
+  for (const { id } of HEROES) {
+    const stats = attributes(gear(id));
+    for (const route of ROUTES) {
+      let sample = 0;
+      for (const fps of [20, 24, 30, 40, 60, 120]) {
+        // A separate, deterministic route seed per input combination.
+        for (const [signal, coast] of [
+          ['bell', false],
+          ['screen', false],
+          ['bell', true],
+          ['screen', true],
+        ]) {
+          const seed = (++sample * 1103515245 + 12345) >>> 0;
+          followSignal({
+            route: route.id,
+            seed,
+            stats,
+            signal,
+            coast,
+            fps,
+            delay: (run) => Math.ceil(((150 + (Math.floor(run.d + seed) % 140)) * 120) / 1000),
+          });
+        }
+      }
+    }
+  }
+});
+
 test('first clear pays once, subsequent runs advance tasks, zero input and practice cannot farm coins', () => {
   const p = readProgress({});
   for (const options of [{ watch: true }, {}, { practice: true }, {}, {}]) {

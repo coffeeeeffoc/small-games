@@ -1,6 +1,6 @@
 {
   "algorithm": "sha256(JSON of sorted relative dist file hashes)",
-  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
   "files": {
     "dist/THREE-LICENSE.txt": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
     "dist/art/brushes/foliage.webp": "f6bf57f0c21c36a358e7d169243419210e4873f233fb51cc7fe6f0179b3833c2",
@@ -12,9 +12,13 @@
     "dist/art/brushes/textures.webp": "68925ba51b7a3904a79db1ba45f3be821189703f509788a4daac04887637e3f7",
     "dist/art/button.svg": "0cb183ce666250b4156f46ede634208e606df630fca9a066c807b2c190e3ff3e",
     "dist/art/compass.svg": "d18ca8f14cd60ed0321a9cb6001476ff4e1d7581954c33378aa8c14cf2722101",
+    "dist/art/couriers.webp": "8d429c544926d5edf917790b4731617c796a91f9e645bfc22bf3da5bb0f39d8f",
     "dist/art/cover.webp": "9da2d972198eeaae6828063e624c7404e501ac87719fa3f096723d0203ab294c",
     "dist/art/icon.png": "224ee87c1dcbda18f34c01560996ecd9ca4c50b18bb7d44f49e96a3c289cd9c2",
     "dist/art/menu.webp": "267dfff327b038afae368d7d5416303294ffebdb80b450544c80341788669fb4",
+    "dist/art/poses.webp": "997bfd4513ee7b59d75ea0448bbb48251f5089607cef2cb28ff0c43362ca9615",
+    "dist/art/relics.webp": "6016b27511261d0d8bea4ab0a1aaabc6e761aad0b5f05d079f830cc92768bf59",
+    "dist/art/skyport.webp": "322c2ce61a6a1759968cf1c0fdac6ef3be5f5dad0d4b5534068079dac77a034f",
     "dist/art/star.svg": "01ad1f5a4bb2a8dc541149a080d63792a17ccf9efefc868fd4e5279abc5f712c",
     "dist/art/tablet.webp": "7697596682f3d7bbfbdd89801d3fb120ab9f9e3775baa725d72c76ab5585318c",
     "dist/art/ticket.svg": "16f5232d67c1cfb8b078e8e7f1d8b928f3d8fa0c162be9e2450dac97244176ac",
@@ -30,8 +34,8 @@
     "dist/art/vistas/snow.webp": "d1e89d0ca18b552b8ba340facd4113e85d7df7258d84eea7486ed140d48c0b45",
     "dist/art/vistas/tide.webp": "630b81061dd3a564fd687ffa520f543dcc9e13fbd7c2e1c1db3664d1450647ce",
     "dist/dev-mode.js": "6bdd06dfdb63c3fb9eabcc3e264d4ea85cf44a7e5e5bcd54383915bb675b957f",
-    "dist/flight.js": "3c091083b2ea9667772863fe57ff4b0c3ceaa03843558da10db9cb764fb4f31c",
-    "dist/index.html": "5bb87e1bfbbc6ff84e95f4b8eaeb70c57cd6492cf4511d8067a04463875921b4",
-    "dist/style.css": "13fbd4af4c96743ba13bb84287e07a093a85f445a49814191c0753bc64c7c620"
+    "dist/flight.js": "87c43229841cbc67a331de5ed694c8d817d70e1b31aa1cc3b54eb2c6d5284ef0",
+    "dist/index.html": "43ae9e9cd7bfd30883cc054e7d604add496d67bbbd01dfdd872dfbe6e5bb7cd8",
+    "dist/style.css": "45b06ae8fad2f4717e28fa43c9abda144a3c17c9a2a5c55c11f15fb5a026f8d9"
   }
 }

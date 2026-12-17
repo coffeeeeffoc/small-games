@@ -10,6 +10,8 @@
     "build": "node build.mjs",
     "preview": "node server.mjs --dist",
     "build:portable": "node build.mjs && node scripts/portable.mjs",
+    "build:handbook": "node build.mjs && node scripts/portable.mjs && node scripts/handbook.mjs",
+    "test:handbook": "node tests/handbook.mjs",
     "preview:club": "node scripts/test-package.mjs",
     "test:taptap": "node tests/taptap.mjs",
     "preview:android": "node scripts/android-preview.mjs",

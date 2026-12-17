@@ -1,13 +1,13 @@
 {
-  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
   "package": "com.coffeeeeffoc.skybound.preview",
   "file": "skybound-android-preview.apk",
   "debug": true,
   "signature": "local test only, v2 verified",
   "internet": false,
   "orientation": "sensorLandscape",
-  "bytes": 8780396,
-  "sha256": "fe0e5ef85c237b786d1ab43f3f9b0fcf1f65728733ba70d8812b401bf70f6adc",
+  "bytes": 11856766,
+  "sha256": "809ca8cd41721bc99d6e707517b75416d06f81a26e031ba04fdb46854ef9aa96",
   "airplaneMode": true,
   "device": "Pixel 3a profile, isolated local Android Emulator x86_64",
   "api": "34",
@@ -15,6 +15,9 @@
   "steps": [
     "Home, guide, native back",
     "Emulated XYZ accelerometer to WebView orientation, steer both ways, speed up, brake",
+    "Gravity steering alone cannot complete a run",
+    "A hands-off run ends at the first cliff",
+    "Retry, native touch jump and clear the first gap",
     "Tap, steering, pause, native back resumes",
     "Android Home, resume paused, return to title",
     "Settings persist through WebView reload",
@@ -52,10 +55,10 @@
   "sensorTrace": [
     {
       "state": "play",
-      "d": 11,
+      "d": 12,
       "x": 0,
       "tilt": "true",
-      "speed": 100,
+      "speed": 101,
       "orientation": [
         0,
         -30.6
@@ -65,26 +68,26 @@
     },
     {
       "state": "play",
-      "d": 42,
-      "x": 1.21,
+      "d": 41,
+      "x": 1.48,
       "tilt": "true",
-      "speed": 123,
+      "speed": 118,
       "orientation": [
-        8.9,
-        -18.2
+        11.4,
+        -20
       ],
       "stage": "雪岭晨曦",
       "warning": ""
     },
     {
       "state": "play",
-      "d": 87,
-      "x": -0.37,
+      "d": 85,
+      "x": -0.41,
       "tilt": "true",
-      "speed": 67,
+      "speed": 60,
       "orientation": [
-        -12.8,
-        -47.1
+        -19.8,
+        -50
       ],
       "stage": "雪岭晨曦",
       "warning": ""
@@ -92,29 +95,34 @@
   ],
   "measuredSteering": true,
   "measuredSpeed": true,
+  "jump": {
+    "fall": 94,
+    "approach": 73,
+    "landing": 109
+  },
   "touchTrace": [
     {
       "state": "play",
-      "d": 95,
-      "x": -3.08,
+      "d": 111,
+      "x": 0,
       "tilt": "true",
-      "speed": 69,
+      "speed": 108,
       "orientation": [
-        -7.7,
-        -40.400000000000006
+        0,
+        -30.6
       ],
       "stage": "雪岭晨曦",
       "warning": ""
     },
     {
       "state": "play",
-      "d": 111,
-      "x": 0.21,
+      "d": 132,
+      "x": 4.04,
       "tilt": "true",
-      "speed": 93,
+      "speed": 108,
       "orientation": [
-        -2.5,
-        -33.800000000000004
+        0,
+        -30.6
       ],
       "stage": "雪岭晨曦",
       "warning": ""
@@ -124,43 +132,43 @@
     "stages": [
       [
         "雪岭晨曦",
-        8
+        7
       ],
       [
         "万年之枝",
-        349
+        343
       ],
       [
         "悬瀑千重",
-        695
+        675
       ],
       [
         "风暴之眼",
-        1027
+        1022
       ],
       [
         "原野来信",
-        1354
+        1359
       ],
       [
         "日落列车",
-        1691
+        1690
       ],
       [
         "霓虹天际",
-        2034
+        2023
       ],
       [
         "潮汐之巅",
-        2368
+        2369
       ],
       [
         "熔心裂谷",
-        2688
+        2703
       ],
       [
         "星海彼岸",
-        3024
+        3043
       ]
     ],
     "finish": {
@@ -174,10 +182,10 @@
     },
     "elapsed": 91.34,
     "cadence": {
-      "samples": 5353,
-      "meanRAF": 58.88,
+      "samples": 5396,
+      "meanRAF": 59.33,
       "p95ms": 17,
-      "over100ms": 1
+      "over100ms": 0
     }
   }
 }

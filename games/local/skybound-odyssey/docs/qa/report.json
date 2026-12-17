@@ -1,6 +1,6 @@
 {
   "platform": "Chromium desktop, emulated touch and synthetic deviceorientation",
-  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
   "sizes": [
     [
       844,
@@ -39,8 +39,8 @@
     {
       "id": "snowline",
       "peakTextures": 9,
-      "peakGeometry": 74,
-      "peakCalls": 100,
+      "peakGeometry": 82,
+      "peakCalls": 102,
       "status": "complete",
       "stages": [
         "snow",
@@ -48,13 +48,13 @@
         "falls"
       ],
       "d": 1008,
-      "stars": 53
+      "stars": 57
     },
     {
       "id": "cloudpass",
       "peakTextures": 9,
-      "peakGeometry": 80,
-      "peakCalls": 162,
+      "peakGeometry": 92,
+      "peakCalls": 164,
       "status": "complete",
       "stages": [
         "falls",
@@ -63,13 +63,13 @@
         "rail"
       ],
       "d": 1344,
-      "stars": 72
+      "stars": 75
     },
     {
       "id": "wavecrest",
       "peakTextures": 9,
-      "peakGeometry": 77,
-      "peakCalls": 105,
+      "peakGeometry": 91,
+      "peakCalls": 107,
       "status": "complete",
       "stages": [
         "rail",
@@ -79,12 +79,12 @@
         "orbit"
       ],
       "d": 1680,
-      "stars": 90
+      "stars": 95
     },
     {
       "id": "endless",
       "peakTextures": 9,
-      "peakGeometry": 79,
+      "peakGeometry": 96,
       "peakCalls": 164,
       "status": "playing",
       "stages": [
@@ -99,14 +99,14 @@
         "rift",
         "orbit"
       ],
-      "d": 3653,
-      "stars": 203
+      "d": 3656,
+      "stars": 208
     },
     {
       "id": "dream",
       "peakTextures": 9,
-      "peakGeometry": 79,
-      "peakCalls": 160,
+      "peakGeometry": 93,
+      "peakCalls": 164,
       "status": "complete",
       "stages": [
         "snow",
@@ -134,7 +134,7 @@
     "Blocked save fallback and v1 storage migration into IndexedDB",
     "Developer scene picker and practice retry; keyboard input, Escape",
     "Discard a partially built landscape on immediate retry",
-    "Hands-off tour, continuous handoff, practice reward isolation, finish without steering",
+    "Hands-off tour, continuous handoff, practice reward isolation, failure without steering",
     "Challenge failure, explanation, same-seed retry without unlock",
     "Four completions, sequential unlocks and clean gates; endless orbit, bounded residency and reload",
     "Locked-off developer controls and usable end states at 844×390 and 568×320"

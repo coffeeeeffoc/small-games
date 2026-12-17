@@ -1,7 +1,7 @@
 {
-  "runtime": "d2e2b6cf9d07c72657768c2dfcb0c6fb5ff0c85da95f6f1c8fbdc7b92016db48",
+  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
   "channel": "chrome",
-  "browser": "159.0.8154.58",
+  "browser": "159.0.8154.60",
   "rate": 1,
   "files": {
     "gameplay/videos/tilt-journey-1920x1080.mp4": {
@@ -9,7 +9,7 @@
       "height": 1080,
       "duration": 93.616667,
       "playedSeconds": 93.616667,
-      "elapsedSeconds": 94.01780000000075,
+      "elapsedSeconds": 94.03119999998808,
       "ended": true,
       "seeks": 0,
       "rate": 1,
@@ -27,21 +27,21 @@
           "at": 0
         }
       ],
-      "samples": 4948,
+      "samples": 4980,
       "first": 0,
       "last": 93.6,
-      "nativeFrames": 5617,
+      "nativeFrames": 5301,
       "frames": 5617,
-      "dropped": 0,
+      "dropped": 316,
       "errors": 0,
-      "sha256": "a92514779885efe2c25c907d4b73970d265abfabd6d480008e517d7d23cce689"
+      "sha256": "05792d63e985b69ee99abaa598b36d0a67c7e6ee82aa6db1806fb981d77b4485"
     },
     "promo/videos/skybound-1920x1080.mp4": {
       "width": 1920,
       "height": 1080,
       "duration": 40.4,
       "playedSeconds": 40.4,
-      "elapsedSeconds": 40.5205,
+      "elapsedSeconds": 40.57279999998212,
       "ended": true,
       "seeks": 0,
       "rate": 1,
@@ -52,21 +52,21 @@
         },
         {
           "name": "loadeddata",
-          "at": 0.002
+          "at": 0
         },
         {
           "name": "playing",
-          "at": 0.003
+          "at": 0
         }
       ],
-      "samples": 2391,
+      "samples": 1741,
       "first": 0,
       "last": 40.383333,
-      "nativeFrames": 2424,
+      "nativeFrames": 2286,
       "frames": 2424,
-      "dropped": 0,
+      "dropped": 138,
       "errors": 0,
-      "sha256": "618353e8ada0bdd60689822d74404dfa54d09dc3e0681adc81d6fe765031d098"
+      "sha256": "5c5e800fc73012dd911204519edf4fae2c79d5a4561beb7f30ff2dcf55596aff"
     }
   }
 }

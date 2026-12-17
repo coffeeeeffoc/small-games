@@ -1,0 +1,80 @@
+{
+  "runtime": "f4616494dd7b9ff5036d5ff6d9d6a8a59741e74389790bd994fa0eb4fd5f8118",
+  "channel": "chrome",
+  "browser": "159.0.8154.60",
+  "rate": 1,
+  "files": {
+    "gameplay/videos/tilt-journey-1920x1080.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "duration": 93.616667,
+      "playedSeconds": 93.616667,
+      "elapsedSeconds": 93.99890000000596,
+      "ended": true,
+      "seeks": 0,
+      "rate": 1,
+      "events": [
+        {
+          "name": "waiting",
+          "at": 0
+        },
+        {
+          "name": "loadeddata",
+          "at": 0
+        },
+        {
+          "name": "playing",
+          "at": 0
+        }
+      ],
+      "samples": 4993,
+      "first": 0,
+      "last": 93.6,
+      "nativeFrames": 5298,
+      "frames": 5617,
+      "dropped": 319,
+      "errors": 0,
+      "decoder": {
+        "kVideoDecoderName": "D3D11VideoDecoder",
+        "kIsPlatformVideoDecoder": "true"
+      },
+      "sha256": "05792d63e985b69ee99abaa598b36d0a67c7e6ee82aa6db1806fb981d77b4485"
+    },
+    "promo/videos/skybound-1920x1080.mp4": {
+      "width": 1920,
+      "height": 1080,
+      "duration": 40.4,
+      "playedSeconds": 40.4,
+      "elapsedSeconds": 40.553699999988076,
+      "ended": true,
+      "seeks": 0,
+      "rate": 1,
+      "events": [
+        {
+          "name": "waiting",
+          "at": 0
+        },
+        {
+          "name": "loadeddata",
+          "at": 0
+        },
+        {
+          "name": "playing",
+          "at": 0
+        }
+      ],
+      "samples": 2144,
+      "first": 0,
+      "last": 40.383333,
+      "nativeFrames": 2281,
+      "frames": 2424,
+      "dropped": 143,
+      "errors": 0,
+      "decoder": {
+        "kVideoDecoderName": "D3D11VideoDecoder",
+        "kIsPlatformVideoDecoder": "true"
+      },
+      "sha256": "5c5e800fc73012dd911204519edf4fae2c79d5a4561beb7f30ff2dcf55596aff"
+    }
+  }
+}

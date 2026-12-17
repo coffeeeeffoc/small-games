@@ -12,7 +12,7 @@ import {
   checkBrowser,
 } from '../scripts/browser-tools.mjs';
 import { buildId, sha256 } from '../scripts/identity.mjs';
-import { JOURNEY } from '../src/content.mjs';
+import { JOURNEY, ROUTES } from '../src/content.mjs';
 
 const file = 'outputs/无界滑行.html';
 const url = pathToFileURL(resolve(file)).href;
@@ -33,25 +33,49 @@ try {
     viewport: { width: 844, height: 390 },
   });
   checkBrowser(page, report.errors);
+  const blobs = new Set();
   page.on('request', (r) => {
-    if (r.url() !== url && !r.url().startsWith('data:'))
+    if (r.url().startsWith('blob:')) blobs.add(r.url());
+    else if (r.url() !== url && !r.url().startsWith('data:'))
       report.requests.push(r.url().slice(0, 140));
   });
   await installClock(page);
   await page.goto(url);
   await screen(page, 'home');
-  assert.ok(
-    await page
-      .locator('#home-screen')
-      .evaluate((el) => getComputedStyle(el).backgroundImage.includes('data:image/')),
-  );
+  const art = await page.evaluate(async () => {
+    const images = Object.values(window.skyboundImages);
+    const cover = window.skyboundImages['./art/cover.webp'];
+    const declared = document.documentElement.style;
+    const hero = getComputedStyle(document.querySelector('#home-screen')).backgroundImage;
+    const style = images.map((url, i) => declared.getPropertyValue('--image-' + i));
+    const decoded = await Promise.all(
+      images.map(async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return image.naturalWidth > 0 && image.naturalHeight > 0;
+      }),
+    );
+    return {
+      images,
+      cover: hero.includes(cover),
+      decoded: decoded.every(Boolean),
+      compact: style.every((s, i) => s.includes(images[i]) && s.length < 150),
+    };
+  });
+  assert.ok(art.images.length > 0 && art.images.every((s) => s.startsWith('blob:')));
+  assert.ok(art.compact && art.cover && art.decoded);
+  report.localImages = art.images.length;
   await click(page, '#routes-button');
   await screen(page, 'routes');
-  const tickets = await page
-    .locator('.ticket')
-    .evaluateAll((els) =>
-      els.map((el) => getComputedStyle(el).getPropertyValue('--view').includes('data:image/')),
-    );
+  const tickets = await page.locator('.ticket').evaluateAll(
+    (els, covers) =>
+      els.map((el) => {
+        const expected = window.skyboundImages[covers[el.dataset.route]];
+        return !!expected && getComputedStyle(el).getPropertyValue('--view').includes(expected);
+      }),
+    Object.fromEntries(ROUTES.slice(1).map((r) => [r.id, './art/vistas/' + r.cover + '.webp'])),
+  );
   assert.deepEqual(tickets, [true, true, true, true]);
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'outputs/offline-menu.jpg', quality: 95 });
@@ -82,6 +106,7 @@ try {
   }
   assert.deepEqual(report.finish, { d: 3360, text: '飞越星海' });
   assert.deepEqual(report.scenes, JOURNEY);
+  for (const local of blobs) assert.ok(art.images.includes(local), 'Unregistered blob URL');
   assert.deepEqual(report.requests, []);
   assert.deepEqual(report.errors, []);
   console.log('Offline tour passed', report.finish, report.file);

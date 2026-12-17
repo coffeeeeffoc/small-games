@@ -50,10 +50,27 @@ for (const r of ROUTES.slice(1)) {
     cssVars['./art/vistas/' + r.cover + '.webp'] +
     ')!important}';
 }
+// Keep the embedded bytes out of inherited style declarations. Updating the HUD
+// otherwise causes megabytes of CSS to be reprocessed on every frame. These
+// object URLs belong to the document and live until the file is closed.
+function mountImages(variables) {
+  for (const [key, name] of variables) {
+    const source = window.skyboundImages[key];
+    const type = source.slice(5, source.indexOf(';'));
+    const raw = atob(source.slice(source.indexOf(',') + 1));
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    window.skyboundImages[key] = url;
+    document.documentElement.style.setProperty(name, 'url(' + url + ')');
+  }
+}
 const preload =
-  '<script>for(const [key,name] of ' +
+  '<script>(' +
+  mountImages.toString().replaceAll('\r\n', '\n') +
+  ')(' +
   escape(variables) +
-  ')document.documentElement.style.setProperty(name,"url("+window.skyboundImages[key]+")");</script>';
+  ');</script>';
 const dev = await read('dev-mode.js');
 const doc = (await read('index.html'))
   .replace(

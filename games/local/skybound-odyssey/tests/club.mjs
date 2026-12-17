@@ -205,7 +205,9 @@ await runBrowser(async (browser, url) => {
         await u.p.locator(u === a ? '#jump' : '#skill').tap({ force: true });
       }),
     );
-    await a.shot('play');
+    // At the apex the ground can leave the jumping player's field of view.
+    // Keep both real viewpoints to check the two silhouettes during a pass.
+    await Promise.all([a.shot('play'), b.shot('play')]);
     await Promise.all([screen(a.p, 'result'), screen(b.p, 'result')]);
     await a.shot('result');
     assert.equal(a.room.status, 'finished');

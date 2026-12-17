@@ -61,6 +61,19 @@
       figcaption {
         padding-top: 5px;
       }
+      .rotated {
+        display: block;
+        position: relative;
+        aspect-ratio: 1 / var(--portrait-ratio);
+        overflow: hidden;
+      }
+      .rotated img {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: calc(100% * var(--portrait-ratio));
+        transform: translate(-50%, -50%) rotate(-90deg);
+      }
       @media (max-width: 880px) {
         .pair {
           grid-template-columns: 1fr;
@@ -74,8 +87,10 @@
   <body>
     <h1>无界滑行 · 设计参考与游玩画面</h1>
     <p>
-      每组采用相同的 844 × 390 画幅。先看本轮<a href="../design/atlas.html">设计稿</a>，再看
-      Chromium 实际运行截图。窄屏按上下排列。点图可打开原图。
+      对照<a href="../design/atlas.html">36 页交互总图</a>和 Chromium 运行截图。画幅为 844 ×
+      390，窄屏按上下排列。 点击画面可查看原图。<a href="#jump">起跳</a> · <a href="#hub">驿站</a> ·
+      <a href="#details">养成与竞逐</a> · <a href="#duel">在线竞逐</a> ·
+      <a href="#wechat">微信开发者工具</a> · <a href="#android">Android 模拟器</a>
     </p>
     <main></main>
     <script>
@@ -93,7 +108,7 @@
         [
           '滑行',
           'play',
-          '实景有独立景深和跟随镜头。左上是星光与里程，速度在右下，航程与当前景名在顶部。',
+          '全程保留跟随镜头。生命、能量与里程在左上，速度和暂停在右上，右下圆印分别触发技能和起跳。',
         ],
         ['暂停', 'pause', '停住当前画面，纸鹤下方是继续按钮。底部还有设置、指南、原路重试和返回。'],
         ['设置', 'settings', '六个开关和体感校准替代示意项。前后调速可单独关闭。'],
@@ -103,17 +118,37 @@
           '显示当前局的实际成绩。主线可重试、换路线、回首页，挑战通关时有下一程。',
         ],
         ['飞行指南', 'help', '操作演示分为三页，保留三列图示。第二页讲追风，第三页讲挑战和观赏。'],
-        ['机会耗尽', 'failure', '保留暗红背景和金羽，给出这次失败的具体原因，并提供同路线重试。'],
+        ['坠落', 'failure', '失败时旅伴低头，标出落空原因与下一次动作。允许同路线重试。'],
+        ['跃过雪岭', 'jump', '真实触控起跳。画面中能看到桥后断口、两侧的导向弧和升起的鲸。'],
+        [
+          '云上驿站',
+          'hub',
+          '从首页进驿站。常用入口和旅伴头像沿画面右侧排列，保留左半侧的灯塔和山岚。',
+        ],
+        [
+          '英雄',
+          'heroes',
+          '从画像查看技能、消耗与入手方式。人物可点击看不同动作，右上可免费试玩。',
+        ],
+        ['天赋', 'talents', '三条星路可混搭。右侧用两行数值表示当前与下级变化。'],
+        ['星愿转盘', 'wheel', '确认前可查看概率。演出不改已结算的奖品，今日次数在右侧。'],
+        ['竞逐', 'race', '三种风影、同机轮流及联网服务。联网房间需要渠道服务配置。'],
       ];
       for (const [i, [title, key, description]] of screens.entries()) {
         const extra = i > 5;
-        const [file, w, h, x, y, frameW, frameH] = extra
-          ? ['states', 1288, 1222, 0, i === 6 ? 0 : 584, 1288, i === 6 ? 584 : 638]
-          : ['atlas', 1484, 1060, (i % 2) * 742, Math.floor(i / 2) * 353, 742, 353];
+        const expanded = i >= 8,
+          cell = i - 8,
+          row = Math.floor(cell / 2),
+          ys = [0, 342, 682, 1048];
+        const [file, w, h, x, y, frameW, frameH] = expanded
+          ? ['expansion', 1501, 1048, (cell % 2) * 750, ys[row], 750, ys[row + 1] - ys[row]]
+          : extra
+            ? ['states', 1288, 1222, 0, i === 6 ? 0 : 584, 1288, i === 6 ? 584 : 638]
+            : ['atlas', 1484, 1060, (i % 2) * 742, Math.floor(i / 2) * 353, 742, 353];
         const section = document.createElement('section');
         section.id = key;
-        const source = '../design/' + file + '.png',
-          actual = key + '-844x390.png';
+        const source = '../design/' + file + (expanded ? '.webp' : '.png'),
+          actual = expanded ? 'gallery/' + key + '.jpg' : key + '-844x390.png';
         section.innerHTML =
           '<h2>' +
           title +
@@ -140,6 +175,92 @@
           top: (-y / frameH) * 100 + '%',
         });
         document.querySelector('main').append(section);
+      }
+      const collections = [
+        [
+          'details',
+          '养成与竞逐细节',
+          [
+            ['cue', '双铃提示'],
+            ['skill', '逐日冲刺'],
+            ['compare', '属性对照'],
+            ['gear', '装备'],
+            ['runes', '符文与合成'],
+            ['tasks', '签到与委托'],
+            ['inventory', '物品与装扮'],
+            ['shop', '集市'],
+            ['tune', '操作与外观'],
+            ['records', '航程手记'],
+            ['rival', '风影与难度'],
+          ],
+        ],
+        [
+          'duel',
+          '两名测试玩家同场竞逐',
+          [
+            ['queue', '随机匹配中，可随时取消'],
+            ['countdown', '两位旅伴并肩等候出发'],
+            ['play', '起跳视角 · 越过金弧，跃向对岸'],
+            ['skill', '另一位玩家的视角 · 用逐日穿过云隙'],
+            ['result', '服务端结算后可返回原房再战'],
+            ['fair', '公平挑战 · 使用统一属性比拼航程'],
+          ],
+        ],
+        [
+          'wechat',
+          '微信开发者工具 · 联网测试包',
+          [
+            ['home', '启程'],
+            ['trial', '夜猫试滑与星隐'],
+            ['jump', '雪岭起跳'],
+            ['fall', '坠落原因与重试'],
+          ],
+        ],
+        [
+          'android',
+          'Android 14 离线 WebView 模拟器',
+          [
+            ['home', '标题画面'],
+            ['play', '起跳预告'],
+            ['fall', '未起跳的结果'],
+            ['complete', '十境观赏结算'],
+          ],
+        ],
+      ];
+      for (const [id, title, items] of collections) {
+        const s = document.createElement('section');
+        s.id = id;
+        s.innerHTML = '<h2>' + title + '</h2><div class="pair"></div>';
+        for (const [key, label] of items) {
+          const path =
+            id === 'duel'
+              ? 'gallery/duel-' + key + '.png'
+              : (id === 'wechat' ? 'gallery/wx-' : id === 'android' ? 'android-' : 'gallery/') +
+                key +
+                '.jpg';
+          const tile = document.createElement('figure');
+          tile.innerHTML =
+            '<a href="' +
+            path +
+            '"><img style="aspect-ratio:auto" src="' +
+            path +
+            '" alt="' +
+            label +
+            '"></a><figcaption>' +
+            label +
+            '</figcaption>';
+          if (id === 'wechat' || id === 'duel')
+            tile.querySelector('img').onload = function () {
+              if (this.naturalHeight <= this.naturalWidth) return;
+              this.parentElement.style.setProperty(
+                '--portrait-ratio',
+                this.naturalWidth / this.naturalHeight,
+              );
+              this.parentElement.classList.add('rotated');
+            };
+          s.querySelector('.pair').append(tile);
+        }
+        document.querySelector('main').append(s);
       }
     </script>
   </body>
