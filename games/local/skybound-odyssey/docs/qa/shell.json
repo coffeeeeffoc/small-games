@@ -19,6 +19,8 @@
         "help",
         "outer navigation",
         "exerciseStandalone",
+        "edge fall",
+        "pause on retry",
         "idle fall",
         "jump on retry",
         "exit"
@@ -36,6 +38,8 @@
         "help",
         "outer navigation",
         "exerciseStandalone",
+        "edge fall",
+        "pause on retry",
         "idle fall",
         "jump on retry",
         "exit"
@@ -53,6 +57,8 @@
         "help",
         "outer navigation",
         "exerciseStandalone",
+        "edge fall",
+        "pause on retry",
         "idle fall",
         "jump on retry",
         "exit"

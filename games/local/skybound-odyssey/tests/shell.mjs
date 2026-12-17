@@ -134,7 +134,18 @@ try {
     report.checks.push({
       viewport: [width, height],
       mobile,
-      passed: ['routes', 'settings', 'help', 'outer navigation', 'exerciseStandalone', 'idle fall', 'jump on retry', 'exit'],
+      passed: [
+        'routes',
+        'settings',
+        'help',
+        'outer navigation',
+        'exerciseStandalone',
+        'edge fall',
+        'pause on retry',
+        'idle fall',
+        'jump on retry',
+        'exit',
+      ],
     });
     console.log('Shell controls passed', width, height);
     await page.close();

@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-17",
+  "game": "skybound-odyssey",
+  "platforms": [
+    "WeChat DevTools, guest test copy",
+    "TapTap H5 test ZIP, Chromium"
+  ],
+  "batch": "20261216T233812363Z-fbf1c5",
+  "h5": "cb7651e62bda06334cef6f2797b986ed6de89afe8b3bef7a6c322241b4828869",
+  "rules": "skybound-2",
+  "room": "private",
+  "verifiedSameByBothClients": true,
+  "playingUpdates": {
+    "wx": 112,
+    "h5": 101
+  },
+  "first": [
+    {
+      "view": "h5",
+      "tick": 847,
+      "clearedGaps": 1,
+      "jumps": 1,
+      "skills": 0,
+      "outcome": 1,
+      "rated": true,
+      "reason": null
+    },
+    {
+      "view": "wx",
+      "tick": 806,
+      "clearedGaps": 1,
+      "jumps": 0,
+      "skills": 1,
+      "outcome": 1,
+      "rated": true,
+      "reason": null
+    }
+  ],
+  "rematch": [
+    {
+      "view": "h5",
+      "tick": 772,
+      "clearedGaps": 1,
+      "jumps": 0,
+      "skills": 1,
+      "outcome": 0,
+      "rated": false,
+      "reason": "同一对玩家今天已计分，本局仅好友对战"
+    },
+    {
+      "view": "wx",
+      "tick": 1172,
+      "clearedGaps": 2,
+      "jumps": 2,
+      "skills": 0,
+      "outcome": 3,
+      "rated": false,
+      "reason": "同一对玩家今天已计分，本局仅好友对战"
+    }
+  ],
+  "screenshots": {
+    "wx-countdown.jpg": "c648ecd7fe4e2d6a15a490665a422b29f9c5cc448ea4db5e99b97d0d866fdb8a",
+    "h5-countdown.png": "0c02505fa7f0a8fd578a664ec4f6b080c029146824fd497b41a26936813c24b4",
+    "wx-side.jpg": "e3a7ce03485fc75bbd6707b8ab132e1b8e33949366f212111f1003dd0e2766a4",
+    "h5-side.png": "900046bab124c62a4e9533fb95f4aedaaa247fb5716854509be53d71762554d1",
+    "wx-flight.jpg": "76992274a0a15afd473dd883b0a2f24b99fb08ae6fe5401824d1c0c9952ed414",
+    "h5-flight.png": "7ea4ac29e60c1f3c34c3735acfb73eb964439e556263fb6da5e47eecb3380a92",
+    "wx-result.jpg": "88f5a93c356303fd873815df783793c85183393b7888807d2b8cb2f8bc42e42d",
+    "h5-result.png": "257f09b60cad1233c868c3ce84330c3e484be3fc8ed46a756b72564c5eaa2b7d",
+    "wx-jump.jpg": "3424bf773b2de6d6713bdd32ba7aa36ea6c521793bba36c6438500d4933215b0",
+    "h5-skill.png": "be50827ec6fb49d341fa065f9f08cf933a2dd3a483bf03dab1128194ee99ccc3",
+    "wx-finish.jpg": "80caad4bde7351e69f5193dc047d46f5d98e74600e1a1977762459e5b06bc216",
+    "h5-finish.png": "21f731ad5106800996d6a19b29c22254bdfc75f1fb043fe170d1ca9da701febb"
+  }
+}

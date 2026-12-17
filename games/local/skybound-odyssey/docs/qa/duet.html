@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>雪岭同行 · 无界滑行双端实录</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --gold: #ffd991;
+        --rim: #ffc98275;
+        --ink: #081932;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        color: #fff5da;
+        background: var(--ink);
+        font:
+          16px/1.65 'Microsoft Yahei',
+          sans-serif;
+      }
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background:
+          linear-gradient(180deg, #0617318f, #07162dde 65%, #06132a),
+          url(../../art/skyport.webp) center/cover;
+      }
+      main {
+        max-width: 1660px;
+        margin: 0 auto;
+        padding: clamp(12px, 3vw, 42px);
+      }
+      header,
+      footer,
+      figcaption,
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      header {
+        border-bottom: 1px solid var(--rim);
+        padding-bottom: 17px;
+      }
+      h1,
+      h2 {
+        font:
+          700 clamp(23px, 3vw, 42px) / 1.28 'STKaiti',
+          'KaiTi',
+          'Songti SC',
+          serif;
+        letter-spacing: 0.09em;
+        margin: 0;
+        text-shadow: 0 2px 14px #020722;
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: clamp(20px, 2vw, 30px);
+      }
+      h1 img {
+        width: 33px;
+      }
+      a {
+        color: #ffe4b6;
+        text-underline-offset: 5px;
+      }
+      small,
+      footer {
+        color: #d4e1f1;
+        font-size: 14px;
+      }
+      .lead {
+        text-align: center;
+        margin: clamp(17px, 4vh, 48px) auto 19px;
+        max-width: 755px;
+        text-wrap: pretty;
+      }
+      .lead p {
+        margin: 10px auto 0;
+        color: #f4eddf;
+        line-height: 1.65;
+        min-height: 3.3em;
+      }
+      section {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: clamp(14px, 2vw, 30px);
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      figcaption {
+        margin: 0 0 8px;
+        gap: 4px;
+        color: var(--gold);
+      }
+      button {
+        cursor: pointer;
+        color: inherit;
+        background: #081d37d6;
+        border: 1px solid var(--rim);
+        font: inherit;
+        letter-spacing: 0.04em;
+        line-height: 1.4;
+        padding: 9px 18px;
+        border-radius: 25px;
+        min-height: 42px;
+      }
+      button:is(:hover, :focus-visible),
+      a:focus-visible {
+        outline: 2px solid #ffdb85;
+        outline-offset: 3px;
+      }
+      [aria-pressed='true'] {
+        background: linear-gradient(#fff8d5, #edbc70);
+        color: #301b0d;
+        border-color: #fff7d5;
+        font-weight: 700;
+        box-shadow: 0 0 19px #ffb15552;
+      }
+      .image {
+        display: block;
+        padding: 0;
+        overflow: hidden;
+        width: 100%;
+        position: relative;
+        aspect-ratio: 844/390;
+        border: 1px solid var(--gold);
+        border-radius: 14px;
+        box-shadow: 0 9px 42px #01031182;
+        cursor: zoom-in;
+      }
+      .image img,
+      dialog img {
+        display: block;
+        width: 100%;
+      }
+      .wechat img {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 46.20853%;
+        transform: translate(-50%, -50%) rotate(-90deg);
+      }
+      nav {
+        gap: 10px;
+        justify-content: center;
+        margin: clamp(20px, 3.6vh, 38px) 0 24px;
+      }
+      footer {
+        border-top: 1px solid var(--rim);
+        padding-top: 18px;
+        align-items: start;
+      }
+      footer p {
+        margin: 0;
+        max-width: 840px;
+      }
+      dialog {
+        width: min(96vw, 182vh);
+        max-width: 96vw;
+        max-height: 96svh;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        overflow: visible;
+      }
+      dialog::backdrop {
+        background: #030912ee;
+      }
+      dialog .large {
+        width: 100%;
+        aspect-ratio: 844/390;
+        position: relative;
+        overflow: hidden;
+        border-radius: 12px;
+      }
+      dialog button {
+        display: block;
+        margin: 9px auto;
+      }
+      @media (max-width: 850px) {
+        section {
+          grid-template-columns: 1fr;
+        }
+        header {
+          padding-bottom: 10px;
+          font-size: 13px;
+          gap: 6px;
+        }
+        .lead p {
+          font-size: 14px;
+          min-height: 0;
+        }
+        .lead {
+          margin: 15px auto;
+        }
+        nav {
+          gap: 6px;
+        }
+        nav button {
+          padding: 7px 12px;
+          font-size: 14px;
+        }
+        figcaption {
+          font-size: 15px;
+        }
+        small {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 490px) {
+        nav {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+        }
+        h1 {
+          font-size: 17px;
+          gap: 5px;
+        }
+        h1 img {
+          width: 25px;
+        }
+      }
+      @media (max-height: 500px) and (min-width: 670px) {
+        section {
+          grid-template-columns: 1fr 1fr;
+        }
+        main {
+          padding: 10px 18px;
+        }
+        .lead,
+        nav {
+          margin: 10px auto;
+        }
+        .lead p {
+          min-height: 0;
+          margin: 5px 0;
+          font-size: 14px;
+        }
+        footer {
+          padding-bottom: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1><img src="../../art/star.svg" alt="" />无界滑行 · 雪岭同行</h1>
+        <a href="comparison.html">十境画册</a>
+      </header>
+      <div class="lead" aria-live="polite">
+        <h2></h2>
+        <p></p>
+      </div>
+      <section aria-label="同一场对战的两端画面">
+        <figure>
+          <figcaption>微信小游戏<small></small></figcaption>
+          <button class="image wechat" aria-label="放大微信画面"><img alt="微信游戏画面" /></button>
+        </figure>
+        <figure>
+          <figcaption>TapTap H5<small></small></figcaption>
+          <button class="image" aria-label="放大 H5 画面"><img alt="H5 游戏画面" /></button>
+        </figure>
+      </section>
+      <nav aria-label="对战时刻"></nav>
+      <footer>
+        <p>
+          点画面放大，用左右方向键切换。两端截图分别采集，时间略有差异。<br />
+          微信开发者工具访客工程与 Chromium 中的 TapTap H5
+          测试包通过同一测试服联机。输入由测试脚本驱动，微信软键盘用回调输入房号和口令。尚未在两台真机上测试。
+        </p>
+        <a href="duet/duet.json">两局结算与截图校验值</a>
+      </footer>
+    </main>
+    <dialog aria-label="游戏画面放大">
+      <div class="large"><img alt="" /></div>
+      <button>关闭</button>
+    </dialog>
+    <script>
+      const shots = [
+        [
+          'countdown',
+          'countdown',
+          '倒数',
+          '雪岭起跑',
+          '双方在同一间口令房准备，倒数归零后一起出发。',
+          '等待出发',
+          '等待出发',
+        ],
+        [
+          'side',
+          'side',
+          '并肩',
+          '从拱门下穿过',
+          '蓝白色的旅伴是对方。两端都能看到彼此滑过雪松和拱门，金色光点标出了前方的航线。',
+          '50 米 · 并肩',
+          '49 米 · 并肩',
+        ],
+        [
+          'flight',
+          'flight',
+          '越崖',
+          '两种方式过断崖',
+          '赤狐发动「逐日」冲过断口，另一位旅人踩着弧光起跳。冲刺花掉能量，也让技能进入冷却。',
+          '逐日 · 已越过断口',
+          '起跳 · 正在落地',
+        ],
+        [
+          'result',
+          'result',
+          '平局',
+          '并肩而行',
+          '两人都在第二处断口坠落。里程和得分相同，首场平局各得 1 积分和 10 金币。',
+          '200 米 · 积分 +1',
+          '200 米 · 积分 +1',
+        ],
+        [
+          'jump',
+          'skill',
+          '再战',
+          '换个方法再飞一次',
+          '用原口令进入新房间，双方交换了过崖方式。这一回，微信端留着技能，连续跳过了两处断口。',
+          '第一次跳跃',
+          '逐日 · 技能冷却',
+        ],
+        [
+          'finish',
+          'finish',
+          '胜负',
+          '多跃过一道云隙',
+          '微信端越过两处断口，在金门前没能及时减速，生命耗尽。H5 端止步第二处断口。同一对旅人当天再战只判胜负。',
+          '274 米 · 胜出',
+          '200 米 · 坠入云隙',
+        ],
+      ];
+      const popup = document.querySelector('dialog');
+      const nav = document.querySelector('nav');
+      const buttons = [...document.querySelectorAll('.image')];
+      let current = 1,
+        side = 0;
+      function zoom() {
+        const original = buttons[side].querySelector('img');
+        popup.querySelector('.large').classList.toggle('wechat', side === 0);
+        popup.querySelector('img').src = original.src;
+        popup.querySelector('img').alt = original.alt;
+      }
+      function display(index) {
+        current = (index + shots.length) % shots.length;
+        const frame = shots[current];
+        document.querySelector('.lead h2').textContent = frame[3];
+        document.querySelector('.lead p').textContent = frame[4];
+        buttons.forEach((button, i) => {
+          const photo = button.querySelector('img');
+          photo.src = 'duet/' + (i ? 'h5-' : 'wx-') + frame[i] + (i ? '.png' : '.jpg');
+          photo.alt = (i ? 'TapTap H5' : '微信小游戏') + ' · ' + frame[5 + i];
+          button.parentElement.querySelector('small').textContent = frame[5 + i];
+        });
+        [...nav.children].forEach((el, i) =>
+          el.setAttribute('aria-pressed', String(i === current)),
+        );
+        if (popup.open) zoom();
+      }
+      shots.forEach((s, i) => {
+        const b = document.createElement('button');
+        b.textContent = s[2];
+        b.onclick = () => display(i);
+        nav.append(b);
+      });
+      buttons.forEach(
+        (button, i) =>
+          (button.onclick = () => {
+            side = i;
+            zoom();
+            popup.showModal();
+          }),
+      );
+      popup.onclick = () => popup.close();
+      document.onkeydown = (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          display(current + (e.key === 'ArrowRight' ? 1 : -1));
+          if (!popup.open) nav.children[current].focus({ preventScroll: true });
+        }
+      };
+      display(current);
+    </script>
+  </body>
+</html>
