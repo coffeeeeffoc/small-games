@@ -67,6 +67,15 @@ async function createContext() {
     hasTouch: true,
     deviceScaleFactor: 1,
   });
+  // CI builds for the public gateway. Keep every fixture, including failed
+  // handshakes, on the loopback API without changing the deployment artifact.
+  await context.addInitScript((apiUrl) => {
+    globalThis.__COMPETITION_CONFIG__ = { apiUrl };
+  }, origin + '/api/competition/v1');
+  await context.route((url) => url.origin !== origin, (route) => {
+    errors.push('Unexpected external request in local fixture');
+    return route.abort('blockedbyclient');
+  });
   return context;
 }
 async function open(context) {
