@@ -101,7 +101,12 @@ test('Night scope test changes execute validation tooling rather than becoming u
 });
 
 test('Night service cache inputs retain the game consumer and reject unrelated Turbo changes', () => {
-  const current = JSON.parse(readFileSync(new URL('../turbo.json', import.meta.url), 'utf8'));
+  // Freeze the end of this sequence before the later build-version and cache changes.
+  const current = JSON.parse(
+    execFileSync('git', ['show', '50034c8dc316e405b8657a9dd9d6d0a1b00aa769:turbo.json'], {
+      encoding: 'utf8',
+    }),
+  );
   // Each later turbo addition (storage, then the legacy polyfill) has its own bounded proof.
   const polyfill = '$TURBO_ROOT$/platforms/competition/legacy-polyfills.js';
   const storage = structuredClone(current);
@@ -173,7 +178,7 @@ test('Night service cache inputs retain the game consumer and reject unrelated T
     }).get('turbo.json'),
     [source, 'games/local/tetracube'],
   );
-  const unknownInput = structuredClone(current);
+  const unknownInput = structuredClone(storage);
   unknownInput.tasks['@coffeeeeffoc/night-overwatch#build'].inputs.push('$TURBO_ROOT$/unknown/**');
   assert(
     !reviewedSharedFileScopes({

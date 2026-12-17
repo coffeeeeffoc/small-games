@@ -111,12 +111,30 @@ try {
     }
     await exerciseStandalone(frame, id, mobile);
     await expect(back).toBeVisible();
+    // The embedded route must enter manual play. A return from pause must not
+    // leave steering held, and a fresh run must still require a timed jump.
+    const game = frame.locator('#game');
+    await press(frame.locator('#start-game'));
+    await expect(game).toHaveAttribute('data-screen', 'play');
+    await expect(game).toHaveAttribute('data-watch', 'false');
+    await expect(game).toHaveAttribute('data-screen', 'result', { timeout: 30000 });
+    await expect(frame.locator('#reason')).toContainText('坠入云隙');
+    await expect(frame.locator('#travelled')).toContainText('里程 94 m');
+    await press(frame.locator('#retry'));
+    await expect(game).toHaveAttribute('data-screen', 'play');
+    await frame.waitForSelector('#game[data-urgent="true"]', { timeout: 30000 });
+    if (mobile) await press(frame.locator('#jump'));
+    else await page.keyboard.press('Space');
+    await expect(game).toHaveAttribute('data-screen', 'result', { timeout: 30000 });
+    await expect(frame.locator('#travelled')).toContainText(/里程 2\d{2} m/);
+    await press(frame.locator('#result-screen [data-go=home]'));
+    await expect(back).toBeVisible();
     await press(back);
     await expect(surface).toHaveCount(0);
     report.checks.push({
       viewport: [width, height],
       mobile,
-      passed: ['routes', 'settings', 'help', 'outer navigation', 'exerciseStandalone', 'exit'],
+      passed: ['routes', 'settings', 'help', 'outer navigation', 'exerciseStandalone', 'idle fall', 'jump on retry', 'exit'],
     });
     console.log('Shell controls passed', width, height);
     await page.close();

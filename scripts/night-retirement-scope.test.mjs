@@ -7,12 +7,14 @@ import {
   nightRetirementHeadQueryPaths,
 } from './night-retirement-scope.mjs';
 import { incrementalPlan } from './incremental-validation.mjs';
-import { main } from './pages-test-scope.mjs';
+import { loadGameCatalog, main } from './pages-test-scope.mjs';
+import { reviewedSharedFileScopes } from './publication-scopes.mjs';
+import { workspacePackages } from './validation-plan.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const base = 'baaae8d717559610df529aff43a0cb2a31961393';
 const source = 'games/local/night-overwatch';
-const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' });
 const tree = (ref) =>
   new Map(
     git('ls-tree', '-r', '-t', ref, '--', source)
@@ -21,11 +23,18 @@ const tree = (ref) =>
       .map((entry) => [entry.split('\t')[1], entry + '\n']),
   );
 const before = tree(base);
-for (const head of new Set([
-  '0f95d5ab192213c146600b8af77e3ea5d2a1db7a',
+const published = '0f95d5ab192213c146600b8af77e3ea5d2a1db7a';
+const beforeMigration = [
   '312e39a39b9871cfa4ec0723c258ca13612c20f0',
   '9e5413fb176668ddd25268cfbd38b35fa924f09f',
-  process.env.NIGHT_RETIREMENT_HEAD || git('rev-parse', 'HEAD').trim(),
+  'dcc5d0ed24e1c2558e584d92f82ae8812e6afd85',
+];
+const candidate = git('rev-parse', 'HEAD').trim();
+for (const head of new Set([
+  published,
+  ...beforeMigration,
+  candidate,
+  process.env.NIGHT_RETIREMENT_HEAD || candidate,
 ])) {
   const test = (name, fn) => nodeTest(head.slice(0, 8) + ': ' + name, fn);
   const after = tree(head);
@@ -182,28 +191,94 @@ for (const head of new Set([
     ])
       assert.throws(() => plan([file]), /scope undefined/);
   });
+}
 
-  test('the actual cumulative published interval retains Night, Runtime and shared consumers', async () => {
-    const result = await main(
-      {
-        GITHUB_EVENT_NAME: 'push',
-        GITHUB_REF_NAME: 'dev',
-        PAGES_VALIDATED_BASE: base,
-        PAGES_DIFF_HEAD: head,
-        VALIDATION_RISK_PLAN: 'true',
-      },
-      root,
+// Replay historical diffs explicitly. In a dev push this saved CI baseline now
+// requires the Creator migration anchor, which none of these old trees contains.
+const compare = (head, env) =>
+  main(
+    {
+      GITHUB_EVENT_NAME: 'push',
+      VALIDATION_RISK_PLAN: 'true',
+      PAGES_DIFF_HEAD: head,
+      ...env,
+    },
+    root,
+  );
+
+function assertConsumers(result) {
+  assert.equal(result.full, false);
+  assert(result.game_sources.includes(source));
+  assert(result.browser_ids.includes('night-overwatch'));
+  assert(result.service_rule_sources.includes('services/runtime-api'));
+  assert(result.game_services_checks);
+  assert(result.identity_checks);
+  assert(result.deployment_bundle_checks);
+  assert(result.night_local_checks);
+}
+
+nodeTest('the published Night interval retains Runtime and all shared consumers', async () => {
+  const result = await compare(published, { PAGES_DIFF_BASE: base });
+  assert.equal(result.diff_base, base);
+  assert.equal(result.diff_head, published);
+  assert(result.game_ids.includes('night-overwatch'));
+  assertConsumers(result);
+});
+
+// Check Night and the services it changed independently of the obsolete H5
+// producers. Read the real diff and source bytes for each rename pairing.
+for (const head of [...beforeMigration, candidate]) {
+  nodeTest(head.slice(0, 8) + ': Night and service inputs retain all shared checks', async () => {
+    const changedPaths = git(
+      'diff',
+      '--no-ext-diff',
+      '--name-only',
+      '-z',
+      base,
+      head,
+      '--',
+      source,
+      'services/runtime-api/rules/night.mjs',
+      'scripts/night-overwatch-selftest.mjs',
+      'scripts/deployment-bundle.mjs',
+      'platforms/competition/game-services.js',
+    )
+      .split('\0')
+      .filter(Boolean);
+    const packages = await workspacePackages(root);
+    const { standaloneGames: games } = await loadGameCatalog(root);
+    const readHead = (file) => git('show', head + ':' + file);
+    const fileScopes = reviewedSharedFileScopes({
+      changedPaths,
+      packages,
+      games,
+      readHead,
+      readBase: (file) => git('show', base + ':' + file),
+    });
+    assertConsumers(
+      incrementalPlan({ changedPaths, packages, games, fileScopes, readSource: readHead }),
     );
-    assert.equal(result.full, false);
-    assert.equal(result.diff_base, base);
-    assert.equal(result.diff_head, head);
-    assert(result.game_sources.includes(source));
-    assert(result.game_ids.includes('night-overwatch'));
-    assert(result.browser_ids.includes('night-overwatch'));
-    assert(result.service_rule_sources.includes('services/runtime-api'));
-    assert(result.game_services_checks);
-    assert(result.identity_checks);
-    assert(result.deployment_bundle_checks);
-    assert(result.night_local_checks);
   });
 }
+
+for (const head of beforeMigration) {
+  nodeTest(
+    head.slice(0, 8) + ': only the obsolete H5 producers block the accumulated diff',
+    async () => {
+      await assert.rejects(
+        compare(head, { PAGES_DIFF_BASE: base }),
+        /Incremental scope undefined for: platforms\/h5\/dev-mode\.d\.ts, platforms\/h5\/dev-mode\.js, scripts\/h5-build-type\.mjs\. Define affected consumers/,
+      );
+    },
+  );
+}
+
+nodeTest('dev recovery retains both SHAs, Night and every browser consumer', async () => {
+  const result = await compare(candidate, { GITHUB_REF_NAME: 'dev', PAGES_VALIDATED_BASE: base });
+  assert.equal(result.diff_base, base);
+  assert.equal(result.diff_head, candidate);
+  assert(result.required && result.recovery && result.full && result.cocos && result.browser);
+  assert(result.game_sources.includes(source));
+  assert(result.game_ids.includes('night-overwatch'));
+  assert.deepEqual(result.browser_ids, result.game_ids);
+});

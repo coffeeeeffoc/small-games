@@ -19,11 +19,19 @@ export async function exerciseStandalone(frame, id, mobile = false) {
 export async function assertStandaloneGameplay(frame, id, mobile = false) {
   if (id === 'skybound-odyssey') {
     const click = (locator) => (mobile ? locator.tap() : locator.click());
-    await expect(frame.locator('#game')).toHaveAttribute('data-screen', 'play');
-    await expect
-      .poll(async () => Number(await frame.locator('#game').getAttribute('data-distance')))
-      .toBeGreaterThan(0);
-    const page = frame.locator('canvas').page();
+    const game = frame.locator('#game');
+    const page = game.page();
+    await expect(game).toHaveAttribute('data-screen', 'play', { timeout: 20000 });
+    // The first chasm is fatal after ~3 s. Reuse the visible HUD position and
+    // release steering on the first moving frame, including on software WebGL.
+    const pause = await frame.getByRole('button', { name: '暂停', exact: true }).boundingBox();
+    const pauseAtHud = async () => {
+      const x = pause.x + pause.width / 2;
+      const y = pause.y + pause.height / 2;
+      if (mobile) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      await expect(game).toHaveAttribute('data-screen', 'pause');
+    };
     const session = mobile ? await page.context().newCDPSession(page) : null;
     try {
       if (session) {
@@ -33,20 +41,24 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
           touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
         });
       } else await page.keyboard.down('ArrowRight');
-      await expect
-        .poll(async () => Number(await frame.locator('#game').getAttribute('data-x')))
-        .toBeGreaterThan(0.1);
+      await game.evaluate(async (node) => {
+        const start = performance.now();
+        while (!(Number(node.dataset.distance) > 0 && Number(node.dataset.x) > 0.1)) {
+          if (node.dataset.screen !== 'play' || performance.now() - start > 10000)
+            throw new Error('Skybound did not advance and respond to right steering');
+          await new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
+        }
+      });
     } finally {
       if (session) {
         await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await session.detach();
       } else await page.keyboard.up('ArrowRight');
     }
-    await click(frame.getByRole('button', { name: '暂停', exact: true }));
-    await expect(frame.locator('#game')).toHaveAttribute('data-screen', 'pause');
+    await pauseAtHud();
     await click(frame.getByRole('button', { name: '继续滑行', exact: true }));
-    await expect(frame.locator('#game')).toHaveAttribute('data-screen', 'play');
-    await click(frame.getByRole('button', { name: '暂停', exact: true }));
+    await expect(game).toHaveAttribute('data-screen', 'play');
+    await pauseAtHud();
     await click(
       frame.locator('#pause-screen').getByRole('button', { name: '返回主页', exact: true }),
     );

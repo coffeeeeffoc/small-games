@@ -19,6 +19,8 @@
         "help",
         "outer navigation",
         "exerciseStandalone",
+        "idle fall",
+        "jump on retry",
         "exit"
       ]
     },
@@ -34,6 +36,8 @@
         "help",
         "outer navigation",
         "exerciseStandalone",
+        "idle fall",
+        "jump on retry",
         "exit"
       ]
     },
@@ -49,6 +53,8 @@
         "help",
         "outer navigation",
         "exerciseStandalone",
+        "idle fall",
+        "jump on retry",
         "exit"
       ]
     }

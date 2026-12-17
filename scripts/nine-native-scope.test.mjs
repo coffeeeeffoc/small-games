@@ -1263,7 +1263,7 @@ test('Homebound source and Creator-only ad bridge select TapTap without entering
   );
 });
 
-test('canonical dev-mode mirrors accept only the two reviewed Xiangqi gitlinks and retain all consumers', async () => {
+test('canonical dev-mode mirrors bind the reviewed producer and three Xiangqi gitlinks to all consumers', async () => {
   const { workspacePackages } = await import('./validation-plan.mjs');
   const root = fileURLToPath(new URL('../', import.meta.url));
   const packages = await workspacePackages(root);
@@ -1274,20 +1274,21 @@ test('canonical dev-mode mirrors accept only the two reviewed Xiangqi gitlinks a
     readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   const changedPaths = ['platforms/h5/dev-mode.js', 'platforms/h5/dev-mode.d.ts'];
   const source = 'games/submodules/xiangqi-five';
+  const at = (ref) => (file) =>
+    execFileSync('git', ['show', ref + ':' + file], { encoding: 'utf8' });
   const context = {
     games,
     packages,
     changedPaths,
     readHead,
-    readBase: (file) =>
-      execFileSync('git', ['show', '76e3adc47981a116d819d80bbc2f9e0d7c44a0c0:' + file], {
-        encoding: 'utf8',
-      }),
+    readBase: at('8556af882760ff8cdd3a1b2b21a4bc2781ff4982'),
   };
-  for (const sha of [
+  const links = [
     '0b7d2b346a670e7300ce9126728c76b6018c0c98',
     'd68f82b674ddb66a1e0f87e8d4639cd4e397b927',
-  ]) {
+    '3365d54fbf4b0f887b23fe3f40c85405383ebb7e',
+  ];
+  for (const sha of links) {
     const scopes = nineNativeFileScopes({
       ...context,
       readHeadEntry: () => `160000 commit ${sha}\t${source}\n`,
@@ -1298,6 +1299,12 @@ test('canonical dev-mode mirrors accept only the two reviewed Xiangqi gitlinks a
       assert(scopes.get(file).length >= 40);
     }
   }
+  const oldProducer = {
+    ...context,
+    readBase: at('76e3adc47981a116d819d80bbc2f9e0d7c44a0c0'),
+    readHeadEntry: () => `160000 commit ${links[2]}\t${source}\n`,
+  };
+  assert.equal(nineNativeFileScopes(oldProducer).size, 0);
   const bad = { ...context, readHeadEntry: () => `160000 commit ${'a'.repeat(40)}\t${source}\n` };
   assert.equal(nineNativeFileScopes(bad).size, 0);
 });
