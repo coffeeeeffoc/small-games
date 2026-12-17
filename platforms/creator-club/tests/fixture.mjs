@@ -44,6 +44,7 @@ const scripts = [
   '021-carrom-rankings',
   '022-carrom-wallet',
   '023-game-clubs',
+  '024-tetracube-club',
 ];
 const adminMigrations = [
   '002-control-center',
