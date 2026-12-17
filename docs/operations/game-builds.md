@@ -164,7 +164,20 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 
 批次根的 `builds.json` 汇总各目标的交付文件。TapTap H5 在 `taptap-h5/` 下输出 ZIP 和 JSON，ZIP 入口为 `dist/index.html`。微信在 `wechat-minigame/` 下输出每个变体的小游戏工程。夜航另附同级 `-remote` 目录；克朗棋的棋面与音频随工程内的 `resources` 分包分发。历史批次单独保留。
 
-微信目标可用 `latestDirs[gameId]` 配置开发者工具固定导入的主包目录，支持绝对路径和相对于工作树根的路径。批次成功输出后，脚本用该游戏最后一个变体的主包替换固定目录，保留已有 `project.private.config.json`，并输出 `GAME_BUILD_WECHAT_LATEST`。远程资源与发布清单仍从批次目录获取。
+### 游戏内固定包目录
+
+`pnpm build:games` 成功生成批次后，将每款游戏每个已构建目标的最后一个变体同步到 `<游戏目录>/outputs/platform-packages/<目标>/`，并打印 `GAME_BUILD_LATEST`。即使配置了仓库外 `outputRoot`，该副本也会更新。象五子棋使用 `games/submodules/xiangqi-five/` 下的同一相对路径。固定目录不进入 Git，批次仍保留完整的变体和校验清单。
+
+| 目标              | 游戏目录下的固定路径                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| 微信小游戏        | `outputs/platform-packages/wechat-minigame/game/`                                        |
+| 哔哩哔哩小游戏    | `outputs/platform-packages/bilibili-minigame/game/`                                      |
+| TapTap 原生小游戏 | `outputs/platform-packages/taptap-minigame/game/`，如构建器生成 ZIP，另有同级 `game.zip` |
+| TapTap H5         | `outputs/platform-packages/taptap-h5/game.zip`                                           |
+
+在微信开发者工具中导入含 `project.config.json` 的 `game/` 一次。再次打包后在同一项目中重新编译即可，构建器保留 `project.private.config.json`。旧包文件会随目录替换清除。夜航远程资源位于主包旁的 `game-remote/`。固定目录下的 `build.json` 记录当前变体。夜航原有 `latestDirs[gameId]` 也会继续同步主包，并打印 `GAME_BUILD_WECHAT_LATEST`。
+
+固定路径适用于现有渠道支持范围。无界滑行的 `build:channels` 使用这套目录。独立 `build:bilibili` 的游戏内固定路径为风铃云塔 `build/bilibili/`、浪湾卡丁车和夜航守望 `build/biligame/`。动物营救、浪湾卡丁车和街区追捕可以用 `SMALL_GAMES_BUILD_PROFILE=cage-rescue`、`carding-car` 或 `chase-thief` 单独生成离线 TapTap H5 测试包。通过统一入口可构建的微信、B站及 TapTap 目标以所选配置的 `--dry-run` 为准。
 
 夜航守望使用远程目录。每个新版本还须部署该批次的`-remote`目录、逐项核对HTTPS下载和清单摘要，并在微信后台配置实际`request`／`downloadFile`合法域名；联网包另须登记准确的`service.release`。后台配置后仍报`url not in domain list`时，在开发者工具「详情→域名信息」刷新后重新编译，保持域名校验开启。开发者工具自动补写项目配置后，固定编辑目录可能不再与原始清单逐字一致，制品校验使用未修改的批次目录。夜航的实际排障证据见[微信接入说明](../../games/local/night-overwatch/docs/wechat.md#2026-11-16-当前包启动排障)。
 

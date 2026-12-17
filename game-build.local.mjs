@@ -6,7 +6,7 @@ import { carromLocalApi } from './games/local/carrom-club/network-config.mjs';
  */
 const nightBuild = {
   version: 2,
-  // 构建批次放在仓库外，工作树只保留编译所需的临时文件。
+  // 历史批次放在仓库外。各游戏的固定渠道目录由构建器更新。
   outputRoot: '../small-games-artifacts/outputs',
   games: [
     // 'cops-robbers',
@@ -296,6 +296,20 @@ const profiles = {
     ],
   },
   ...Object.fromEntries(clubGames.map((game) => [game, clubProfile([game])])),
+  ...Object.fromEntries(
+    ['cage-rescue', 'carding-car', 'chase-thief'].map((game) => [
+      game,
+      {
+        version: 2,
+        outputRoot: nightBuild.outputRoot,
+        games: [game],
+        buildType: 'test',
+        ads: [false],
+        backend: [false],
+        targets: [{ platform: 'taptap', type: 'h5' }],
+      },
+    ]),
+  ),
   'night-overwatch': nightBuild,
   'carrom-club': {
     version: 2,

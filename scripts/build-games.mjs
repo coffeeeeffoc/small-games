@@ -24,6 +24,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import {
   buildH5Packages,
+  gameSourceDirectory,
   root,
   compilerEnvironment,
   ordinaryDirectory,
@@ -479,21 +480,19 @@ export function gameBuildPlan(config, cliBuildType) {
   );
 }
 
-async function syncWechatMain(source, destination) {
+async function replaceLatest(destination, prepare) {
   const parent = path.dirname(destination);
   await mkdir(parent, { recursive: true });
   assert.equal(
     path.relative(await realpath(parent), parent),
     '',
-    'WeChat latest parent cannot be a link',
+    'Latest package parent cannot be a link',
   );
-  const stage = await mkdtemp(path.join(parent, '.wechat-sync-'));
+  const stage = await mkdtemp(path.join(parent, '.package-sync-'));
   const next = path.join(stage, 'next');
   const previous = path.join(stage, 'previous');
-  const privateConfig = 'project.private.config.json';
   let displaced = false;
   try {
-    await cp(source, next, { recursive: true, force: false, errorOnExist: true });
     const existing = await lstat(destination).catch((error) => {
       if (error.code !== 'ENOENT') throw error;
       return null;
@@ -501,21 +500,11 @@ async function syncWechatMain(source, destination) {
     if (existing) {
       assert(
         existing.isDirectory() && !existing.isSymbolicLink(),
-        'WeChat latest must be a regular directory',
+        'Latest package must be a regular directory',
       );
-      const files = await readdir(destination);
-      assert(
-        files.every((file) => file === privateConfig) || files.includes('wechat-manifest.json'),
-        'WeChat latest must be empty or contain a WeChat build',
-      );
-      if (files.includes(privateConfig)) {
-        const localSettings = path.join(destination, privateConfig);
-        assert(
-          (await lstat(localSettings)).isFile(),
-          'WeChat private config must be a regular file',
-        );
-        await cp(localSettings, path.join(next, privateConfig));
-      }
+    }
+    await prepare(next, existing ? destination : null);
+    if (existing) {
       await rename(destination, previous);
       displaced = true;
     }
@@ -531,9 +520,91 @@ async function syncWechatMain(source, destination) {
     }
   } catch (error) {
     const backup = displaced ? ` Previous copy: ${previous}.` : '';
-    assert.fail(`WeChat latest sync failed for ${destination}: ${error.message}.${backup}`);
+    assert.fail(`Latest package sync failed for ${destination}: ${error.message}.${backup}`);
   } finally {
     if (!displaced) await rm(stage, { recursive: true, force: true });
+  }
+}
+
+const privateConfig = 'project.private.config.json';
+const copyPackage = (source, destination) =>
+  cp(source, destination, { recursive: true, force: false, errorOnExist: true });
+
+async function preserveWechatSettings(previous, next) {
+  if (!previous) return;
+  assert((await lstat(previous)).isDirectory(), 'WeChat project must be a regular directory');
+  const source = path.join(previous, privateConfig);
+  const info = await lstat(source).catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  });
+  if (info) {
+    assert(info.isFile(), 'WeChat private config must be a regular file');
+    await cp(source, path.join(next, privateConfig));
+  }
+}
+
+async function syncWechatMain(source, destination) {
+  await replaceLatest(destination, async (next, previous) => {
+    if (previous) {
+      const files = await readdir(previous);
+      assert(
+        files.every((file) => file === privateConfig) || files.includes('wechat-manifest.json'),
+        'WeChat latest must be empty or contain a WeChat build',
+      );
+    }
+    await copyPackage(source, next);
+    await preserveWechatSettings(previous, next);
+  });
+}
+
+async function syncGamePackages(workspace, source, key, variants) {
+  const latest = new Map(variants.map((variant) => [variant.game, variant]));
+  for (const [game, variant] of latest) {
+    const parent = path.join(workspace, gameSourceDirectory(game), 'outputs/platform-packages');
+    await ordinaryDirectory(workspace, parent);
+    const destination = path.join(parent, key);
+    await replaceLatest(destination, async (next, previous) => {
+      if (previous && (await readdir(previous)).length) {
+        const manifest = path.join(previous, 'build.json');
+        assert((await lstat(manifest)).isFile(), 'Latest package requires a regular build.json');
+        const recorded = JSON.parse(await readFile(manifest, 'utf8'));
+        assert(
+          recorded.game === game && recorded.target === key,
+          'Latest package identity mismatch',
+        );
+      }
+      await mkdir(next);
+      const info = { ...variant, target: key };
+      if (variant.zip) {
+        await copyPackage(path.join(source, variant.zip), path.join(next, 'game.zip'));
+        info.zip = 'game.zip';
+      } else {
+        const project = path.join(next, 'game');
+        await copyPackage(path.join(source, variant.directory), project);
+        info.directory = 'game';
+        if (variant.remoteDirectory) {
+          await copyPackage(
+            path.join(source, variant.remoteDirectory),
+            path.join(next, 'game-remote'),
+          );
+          info.remoteDirectory = 'game-remote';
+        }
+        if (variant.package) {
+          const archive = path.join(source, variant.package);
+          await copyPackage(archive, path.join(next, 'game.zip'));
+          await copyPackage(
+            path.join(path.dirname(archive), 'conversion.json'),
+            path.join(next, 'conversion.json'),
+          );
+          info.package = 'game.zip';
+        }
+        if (key === 'wechat-minigame' && previous)
+          await preserveWechatSettings(path.join(previous, 'game'), project);
+      }
+      await writeFile(path.join(next, 'build.json'), JSON.stringify(info, null, 2) + '\n');
+    });
+    console.log(`GAME_BUILD_LATEST ${game} ${key} ${destination}`);
   }
 }
 
@@ -797,6 +868,8 @@ export async function main(
       flag: 'wx',
     });
     console.log(`GAME_BUILD_OUTPUT ${output}`);
+    for (const { directory, variants } of targets)
+      await syncGamePackages(workspace, path.join(output, directory), directory, variants);
     for (const target of config.targets) {
       const key = targetKey(target);
       for (const [game, directory] of Object.entries(target.latestDirs ?? {})) {
@@ -821,7 +894,7 @@ export async function main(
   console.log(
     `GAME_BUILD_SCOPE ${config.games.join(',')} platform=taptap-h5 variants=${config.modes.length} quality_checks=not-run deployment=none`,
   );
-  return await build(
+  const result = await build(
     {
       games: config.games,
       modes: config.modes,
@@ -830,6 +903,8 @@ export async function main(
     },
     { workspace, env: buildEnv, allowDirty: true, perGame: true, buildOnly: true },
   );
+  await syncGamePackages(await realpath(workspace), result.output, 'taptap-h5', result.variants);
+  return result;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href)
   main().catch((error) => {

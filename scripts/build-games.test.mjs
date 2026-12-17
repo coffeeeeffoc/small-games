@@ -522,6 +522,7 @@ test('missing local config never builds all; build-only entry passes only its de
       assert.equal(options.env.TAPTAP_TWO_SIDED_BOX_INTERSTITIAL_AD_UNIT_ID, '');
       assert(!Object.hasOwn(options.env, 'ADMIN_GITHUB_CLIENT_SECRET'));
       assert(values.output.startsWith('outputs/game-builds/'));
+      return { variants: [] };
     },
   });
   assert.equal(calls, 1);
@@ -611,7 +612,7 @@ test('a mixed batch uses per-target games and writes H5 and WeChat packages outs
     await writeFile(path.join(wechatLatest, 'old-file.js'), 'old package');
     await writeFile(path.join(wechatLatest, 'project.private.config.json'), '{"setting":{}}');
 
-    const result = await main(args, {
+    const options = {
       workspace: folder,
       read,
       env: {
@@ -643,7 +644,7 @@ test('a mixed batch uses per-target games and writes H5 and WeChat packages outs
         );
         assert.equal(
           env.NIGHT_WECHAT_API_URL,
-          env.NIGHT_BUILD_VERSION === '1.2.3' ? '' : 'https://test.example/v1',
+          ['1.2.3', '1.2.5'].includes(env.NIGHT_BUILD_VERSION) ? '' : 'https://test.example/v1',
         );
         const directory = await mkdtemp(path.join(folder, 'wechat-fixture-'));
         const remoteDirectory = directory + '-remote';
@@ -656,7 +657,8 @@ test('a mixed batch uses per-target games and writes H5 and WeChat packages outs
         );
         return { directory, remoteDirectory };
       },
-    });
+    };
+    const result = await main(args, options);
     const [h5, wechat] = result.targets;
     assert.equal(h5.variants[0].game, 'cops-robbers');
     assert((await readFile(path.join(result.output, h5.directory, h5.variants[0].zip))).length > 0);
@@ -694,6 +696,42 @@ test('a mixed batch uses per-target games and writes H5 and WeChat packages outs
     assert.deepEqual(
       JSON.parse(await readFile(path.join(result.output, 'builds.json'))).targets,
       result.targets,
+    );
+    const fixedH5 = path.join(game, 'outputs/platform-packages/taptap-h5');
+    assert.deepEqual(
+      await readFile(path.join(fixedH5, 'game.zip')),
+      await readFile(path.join(result.output, h5.directory, h5.variants[0].zip)),
+    );
+    assert.equal(JSON.parse(await readFile(path.join(fixedH5, 'build.json'))).zip, 'game.zip');
+
+    const fixed = path.join(
+      folder,
+      'games/local/night-overwatch/outputs/platform-packages/wechat-minigame',
+    );
+    const project = path.join(fixed, 'game');
+    assert.equal(await readFile(path.join(project, 'game.js'), 'utf8'), '1.2.4');
+    assert.equal(
+      await readFile(path.join(fixed, 'game-remote/remote/resources/test'), 'utf8'),
+      '1.2.4',
+    );
+    const privateFile = path.join(project, 'project.private.config.json');
+    await writeFile(privateFile, '{"setting":{"urlCheck":true}}');
+    const old = path.join(project, 'stale.js');
+    await writeFile(old, 'old package');
+    await main([...args, '--target', 'wechat-minigame'], options);
+    assert.equal(await readFile(path.join(project, 'game.js'), 'utf8'), '1.2.6');
+    assert.equal(
+      await readFile(path.join(fixed, 'game-remote/remote/resources/test'), 'utf8'),
+      '1.2.6',
+    );
+    assert.equal(await readFile(privateFile, 'utf8'), '{"setting":{"urlCheck":true}}');
+    await assert.rejects(readFile(old), { code: 'ENOENT' });
+    assert.equal(
+      await readFile(
+        path.join(result.output, wechat.directory, wechat.variants[1].directory, 'game.js'),
+        'utf8',
+      ),
+      '1.2.4',
     );
   } finally {
     await rm(folder, { recursive: true, force: true });

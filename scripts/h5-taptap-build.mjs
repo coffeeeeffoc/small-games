@@ -36,6 +36,11 @@ import { inventory, zipInventory, digest } from '../apps/shell-minigame/scripts/
 import { buildClub } from '../platforms/creator-club/build.mjs';
 import { clubGames } from '../platforms/creator-club/stage.mjs';
 export const root = fileURLToPath(new URL('../', import.meta.url));
+export function gameSourceDirectory(game) {
+  return game === 'xiangqi-five'
+    ? 'games/submodules/xiangqi-five'
+    : `games/local/${game === 'moss-garden' ? 'game-moss-garden' : game}`;
+}
 // Local ZIP-bomb protection for H5 verification. This is not a platform upload
 // allowance; the native mini-game verifier keeps its separate 20 MiB budget.
 export const h5ExpandedBudgetBytes = 256 * 1024 * 1024;
@@ -407,14 +412,7 @@ export async function buildH5Packages(
   for (const game of games) {
     const settings = values.gameSettings?.[game];
     const local = settings?.buildType !== 'production' && Boolean(values.local);
-    const gameRoot = await realpath(
-      path.join(
-        workspace,
-        game === 'xiangqi-five'
-          ? 'games/submodules/xiangqi-five'
-          : `games/local/${game === 'moss-garden' ? 'game-moss-garden' : game}`,
-      ),
-    );
+    const gameRoot = await realpath(path.join(workspace, gameSourceDirectory(game)));
     assert(inside(workspace, gameRoot), 'Game directory escaped workspace');
     const prebuiltKey = {
       'carrom-club': 'CARROM_CLUB_PREBUILT_DIR',
