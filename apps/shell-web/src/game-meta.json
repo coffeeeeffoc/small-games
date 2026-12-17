@@ -232,6 +232,17 @@
         "time": "2026-10-24T23:00:29+08:00"
       }
     },
+    "my-orchard": {
+      "source": "games/local/my-orchard",
+      "created": {
+        "commit": "acd97f13d4c9a9b46889d93bde9f38f4a835f3e8",
+        "time": "2026-12-18T03:09:43+08:00"
+      },
+      "updated": {
+        "commit": "acd97f13d4c9a9b46889d93bde9f38f4a835f3e8",
+        "time": "2026-12-18T03:09:43+08:00"
+      }
+    },
     "night-overwatch": {
       "source": "games/local/night-overwatch",
       "created": {
