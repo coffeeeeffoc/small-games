@@ -1980,6 +1980,11 @@ test('admin gate executes the actual browser entry and finite service suites, pr
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, 'apps/admin-web/tests'), { recursive: true });
   const script = path.join(root, 'apps/admin-web/tests/browser.mjs');
+  const compatibility = path.join(root, 'apps/admin-web/tests/night-compatibility.test.ts');
+  await writeFile(
+    compatibility,
+    "import { writeFileSync } from 'node:fs'; writeFileSync('compat-ran','ok');\n",
+  );
   await writeFile(
     script,
     "import { writeFileSync } from 'node:fs'; writeFileSync('browser-ran','yes');\n",
@@ -1987,7 +1992,9 @@ test('admin gate executes the actual browser entry and finite service suites, pr
   const admin = {
     name: '@coffeeeeffoc/admin-web',
     dir: 'apps/admin-web',
-    scripts: { test: 'pnpm build && node tests/browser.mjs' },
+    scripts: {
+      test: 'node --test tests/night-compatibility.test.ts && pnpm build && node tests/browser.mjs',
+    },
   };
   const options = {
     plan: {
@@ -1998,13 +2005,23 @@ test('admin gate executes the actual browser entry and finite service suites, pr
     },
     packages: [admin],
     root,
-    env: process.env,
+    env: { ...process.env },
   };
-  runIncrementalToolChecks(options);
-  assert.equal(
-    await (await import('node:fs/promises')).readFile(path.join(root, 'browser-ran'), 'utf8'),
-    'yes',
+  // This fixture starts an independent node --test child. Inheriting the
+  // parent test runner marker would skip the compatibility file entirely.
+  delete options.env.NODE_TEST_CONTEXT;
+  const { readFile } = await import('node:fs/promises');
+  const manifest = JSON.parse(
+    await readFile(new URL('../apps/admin-web/package.json', import.meta.url), 'utf8'),
   );
+  assert.equal(manifest.name, admin.name);
+  assert.equal(manifest.scripts.test, admin.scripts.test);
+  runIncrementalToolChecks(options);
+  assert.equal(await readFile(path.join(root, 'compat-ran'), 'utf8'), 'ok');
+  assert.equal(await readFile(path.join(root, 'browser-ran'), 'utf8'), 'yes');
+  await writeFile(compatibility, "throw Error('admin compatibility regression');\n");
+  assert.throws(() => runIncrementalToolChecks(options), /admin compatibility regression/);
+  await writeFile(compatibility, 'export {};\n');
   await writeFile(script, "throw Error('admin browser regression');\n");
   assert.throws(() => runIncrementalToolChecks(options), /admin browser regression/);
   assert.throws(
@@ -2016,6 +2033,14 @@ test('admin gate executes the actual browser entry and finite service suites, pr
       runIncrementalToolChecks({
         ...options,
         packages: [{ ...admin, scripts: { test: 'node bypass.mjs' } }],
+      }),
+    /Unreviewed admin browser consumer/,
+  );
+  assert.throws(
+    () =>
+      runIncrementalToolChecks({
+        ...options,
+        packages: [{ ...admin, scripts: { test: 'pnpm build && node tests/browser.mjs' } }],
       }),
     /Unreviewed admin browser consumer/,
   );
@@ -2054,6 +2079,7 @@ test('admin gate executes the actual browser entry and finite service suites, pr
     ['pnpm', '--filter', 'management', 'test'],
     ['pnpm', '--filter', 'kart', 'test'],
     ['pnpm', '--filter', 'tianxia', 'test'],
+    ['node', '--test', 'apps/admin-web/tests/night-compatibility.test.ts'],
     ['node', 'apps/admin-web/tests/browser.mjs'],
   ]);
   assert.throws(() =>
@@ -2104,7 +2130,10 @@ test('management-only metadata candidates prepare a browser and build fresh UI b
   });
   await put('apps/admin-web/package.json', {
     name: '@coffeeeeffoc/admin-web',
-    scripts: { build: 'node build.mjs', test: 'pnpm build && node tests/browser.mjs' },
+    scripts: {
+      build: 'node build.mjs',
+      test: 'node --test tests/night-compatibility.test.ts && pnpm build && node tests/browser.mjs',
+    },
   });
   await put(
     'apps/admin-web/build.mjs',
@@ -2125,6 +2154,8 @@ test('management-only metadata candidates prepare a browser and build fresh UI b
         order.push('build');
         return run(process.execPath, ['build.mjs'], path.join(root, 'apps/admin-web'), env, true);
       }
+      if (args[0] === '--test' && args[1] === 'apps/admin-web/tests/night-compatibility.test.ts')
+        order.push('compatibility');
       if (args[0] === 'apps/admin-web/tests/browser.mjs') {
         assert.equal(
           readFileSync(path.join(root, 'apps/admin-web/dist/index.html'), 'utf8'),
@@ -2137,7 +2168,7 @@ test('management-only metadata candidates prepare a browser and build fresh UI b
   const plan = await validateTree(options);
   assert.equal(plan.browser, false);
   assert.equal(plan.admin_console_checks, true);
-  assert.deepEqual(order, ['prepare', 'build', 'browser']);
+  assert.deepEqual(order, ['prepare', 'build', 'compatibility', 'browser']);
   await assert.rejects(
     validateTree({
       ...options,
@@ -2564,7 +2595,9 @@ test('core retains no-game-browser Admin, service and root contracts with native
       {
         name: '@coffeeeeffoc/admin-web',
         dir: 'apps/admin-web',
-        scripts: { test: 'pnpm build && node tests/browser.mjs' },
+        scripts: {
+          test: 'node --test tests/night-compatibility.test.ts && pnpm build && node tests/browser.mjs',
+        },
       },
       { name: 'runtime', dir: 'services/runtime-api', scripts: { test: 'vitest run' } },
     ],
@@ -2574,6 +2607,7 @@ test('core retains no-game-browser Admin, service and root contracts with native
   assert.deepEqual(calls, [
     ['--test', 'scripts/check-game-config.test.mjs'],
     ['--filter', 'runtime', 'test'],
+    ['--test', 'apps/admin-web/tests/night-compatibility.test.ts'],
     ['apps/admin-web/tests/browser.mjs'],
   ]);
   assert.throws(

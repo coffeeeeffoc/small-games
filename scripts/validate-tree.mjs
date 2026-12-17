@@ -925,8 +925,18 @@ export function runIncrementalToolChecks({
     const admin = packages.find((pkg) => pkg.dir === 'apps/admin-web');
     assert(
       admin?.name === '@coffeeeeffoc/admin-web' &&
-        admin.scripts?.test === 'pnpm build && node tests/browser.mjs',
+        admin.scripts?.test ===
+          'node --test tests/night-compatibility.test.ts && pnpm build && node tests/browser.mjs',
       'Unreviewed admin browser consumer',
+    );
+    // The candidate build has already prepared admin-web/dist. Run both
+    // reviewed tests against this checkout, without rebuilding between them.
+    execute(
+      process.execPath,
+      ['--test', 'apps/admin-web/tests/night-compatibility.test.ts'],
+      root,
+      env,
+      'logged',
     );
     execute(process.execPath, ['apps/admin-web/tests/browser.mjs'], root, env, 'logged');
   }
