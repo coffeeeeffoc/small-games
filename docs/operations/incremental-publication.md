@@ -78,6 +78,8 @@ Pages 全量回归保持每个游戏的全部阶段在同一片内，以 300000 
 
 本次前九款新增工具使用 `scripts/nine-native-scope.mjs` 的七个精确路径：共享 competition guard 仅接受原四渠道后增加支付宝且其他字节完全不变；六个新入口或测试文件必须符合人工审阅源码摘要、固定 import 和游戏名单，未知兄弟文件与其他执行代码继续阻塞。范围含真实游戏包与原生宿主，按 workspace 依赖图计算类型和 lint 消费者。原生工具变更运行对应五渠道 preview 构建与实际 CJS 流程，不因原生专属接线自动选择无变化的 H5 浏览器页面；B站入口触屏流程显式启用 `BILIBILI_BROWSER=1`。
 
+微信版无界滑行的绘图转换工具 `sharp@0.34.5` 限定在 `games/local/skybound-odyssey` 的开发依赖中。`nine-lock-scope.mjs` 要求基线已有唯一的包、完整性摘要和快照，移除该项后游戏清单和锁文件须与基线相符。新增解析、其他包改动或清单不符均不能使用这项证明。
+
 `nine-lock-scope.mjs` 单独证明支付宝新 importer、宿主 workspace link 与外滩两项固定直接工具依赖。支付宝工具完全复用基线 importer tuple；外滩 draco3d 1.5.7、esbuild 0.28.2 已在基线唯一 package/snapshot 中锁定，新增直接 tuple 必须匹配 manifest，不得产生新 resolution。移除这些已证明增量后，整个锁文件必须与基线逐字一致；错误 link、重复 importer、额外依赖、外部版本/integrity 更新、manifest 不符或缺基线均不分类。该证明不能覆盖注册结构破坏或同次推送混入的其他未知路径。
 
 三款 TapTap 服务的默认门禁不依赖 `MINIGAME_RELEASE_GATES=1`。`tap-services.test.mjs`、`tap-services.browser.mjs` 和统一 `check-tap-multiplayer.mjs` 串行执行；后者固定运行联机规则、三款启用配置的原生源码 bundle 注入和六个 H5/Canvas 双端浏览器入口。平台包 `platforms/taptap` 的完整规则测试也在默认门禁执行。服务入口、构建注入输入及其实际静态 import 依赖变化会触发这些检查，包括引擎、关卡和渲染器单独变更。原生专属入口即使没有 H5 浏览器范围，也先准备并检查浏览器；准备或任一步失败均阻断。Tap 浏览器 fixture 结束后始终使用候选真实环境串行重建三款 H5，避免后续检查或发布使用 fixture AppID；失败时保留原始测试错误，重建失败同样阻断。追捕实时版的开始/重开、广告及前后台回归 `start-lifecycle.browser.mjs` 已纳入发布浏览器专项。

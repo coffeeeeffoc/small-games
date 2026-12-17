@@ -344,11 +344,40 @@ function taptapLockFileScopes({ changedPaths, readBase, readHead }) {
   return scopes;
 }
 
+// WeChat image conversion promotes an already resolved tool in one game only.
+const SKYBOUND = 'games/local/skybound-odyssey';
+function skyboundImageToolOnly({ changedPaths, readBase, readHead }) {
+  const version = '0.34.5';
+  if (!changedPaths.includes(`${SKYBOUND}/package.json`)) return false;
+  try {
+    const before = manifest(readBase, SKYBOUND);
+    const after = manifest(readHead, SKYBOUND);
+    requireValue(before.name === '@coffeeeeffoc/skybound-odyssey');
+    stripManifestAddition(before, after, 'devDependencies', { sharp: version });
+    requireValue(isDeepStrictEqual(before, after));
+
+    const base = readBase(LOCK);
+    const head = readHead(LOCK);
+    existingResolvedTool(base, 'sharp', version);
+    const original = one(importers(base), SKYBOUND);
+    const updated = one(importers(head), SKYBOUND);
+    const restored = removeTuple(updated.text, 'devDependencies', tuple('sharp', version, version));
+    requireValue(restored === original.text);
+    return (
+      head.slice(0, updated.start) + restored + head.slice(updated.start + updated.text.length) ===
+      base
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function nineLockFileScopes(context) {
   const legacy = legacyNineLockFileScopes(context);
   if (legacy.size) return legacy;
   const taptap = taptapLockFileScopes(context);
   if (taptap.size || !context.changedPaths?.includes(LOCK)) return taptap;
+  if (skyboundImageToolOnly(context)) return new Map([[LOCK, [SKYBOUND]]]);
   // Reviewed cumulative main-to-dev importers only; see docs/operations/main-sync-20261009.md.
   try {
     const digest = (text) => createHash('sha256').update(text).digest('hex');

@@ -89,6 +89,52 @@ const TRAVEL = 'games/local/travel-bund';
 const serialize = (value) => JSON.stringify(value, null, 2) + '\n';
 const entry = (name, specifier, version) =>
   `      ${name.startsWith('@') ? `'${name}'` : name}:\n        specifier: ${specifier}\n        version: ${version}\n`;
+test('Skybound WeChat encoder only promotes the locked sharp tool in its own importer', () => {
+  const dir = 'games/local/skybound-odyssey';
+  const file = `${dir}/package.json`;
+  const read = (ref) =>
+    Object.fromEntries(
+      [LOCK, file].map((name) => [
+        name,
+        execFileSync('git', ['show', `${ref}:${name}`], { encoding: 'utf8' }),
+      ]),
+    );
+  const base = read('051666063ece45cf603406786a109d14c6e57673');
+  const head = read('895788b7cd6db383cd539afbf09280e59c71b2f7');
+  const scope = (before, after, changedPaths = [LOCK, file]) =>
+    nineLockFileScopes({
+      changedPaths,
+      readBase: (key) => before[key],
+      readHead: (key) => after[key],
+    });
+  assert.deepEqual([...scope(base, head)], [[LOCK, [dir]]]);
+  assert.equal(scope(base, head, [LOCK]).size, 0);
+  assert.equal(scope({}, head).size, 0);
+  const sharp = entry('sharp', '0.34.5', '0.34.5');
+  for (const bad of [
+    head[LOCK] + '\n',
+    head[LOCK].replace('sha512-', 'sha512-X'),
+    head[LOCK].replace(sharp, sharp + sharp),
+    head[LOCK].replace(sharp, entry('sharp', '0.34.5', '0.35.0')),
+    head[LOCK].replace(sharp, '').replace(
+      '  games/local/ashfall-front:\n    devDependencies:\n',
+      `  games/local/ashfall-front:\n    devDependencies:\n${sharp}`,
+    ),
+  ])
+    assert.equal(scope(base, { ...head, [LOCK]: bad }).size, 0);
+  for (const bad of [
+    base[file],
+    head[file].replace('0.34.5', '^0.34.5'),
+    head[file].replace('node build.mjs', 'node other.mjs'),
+  ])
+    assert.equal(scope(base, { ...head, [file]: bad }).size, 0);
+  const withoutResolution = (snapshot) => ({
+    ...snapshot,
+    [LOCK]: snapshot[LOCK].replace('  sharp@0.34.5:\n', '  absent@0.34.5:\n'),
+  });
+  assert.equal(scope(withoutResolution(base), withoutResolution(head)).size, 0);
+});
+
 const shellLink = entry(
   '@coffeeeeffoc/platform-alipay',
   'workspace:*',
