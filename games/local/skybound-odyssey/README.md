@@ -8,6 +8,8 @@
 
 ## 第一次起跳
 
+本机版在封面出现后继续准备雪岭。等候时可以先翻指南、调设置。点开始后，画卷中的六颗星会随场景载入依次点亮。如果等得久，会等你点「出发」才起滑。已经准备好的场景可以直接出发。
+
 点「开始滑行」，看雪坡上方的拱桥。快到断崖时，金色双弧和旗子会标出起点与落点。听见双铃，或看见「现在起跳」，立刻点右下的箭头。过早起跳也可能落在云隙里。只有「观赏」会替你飞完全程，接管观赏后可以练习，不记成绩。
 
 | 操作 | 触屏与体感 | 键盘 |
@@ -90,5 +92,5 @@ pnpm preview --port 4478
 
 - [方案](docs/design/product.md)、[交互总图](docs/design/atlas.html)、[美术来源与提示词](docs/design/prompts.md)、[功能核对](docs/qa/checklist.md)、[实测记录](docs/qa/verification.md)。
 - `src/content.mjs` 定义航线与连续曲线，`src/flight.mjs` 用 120 Hz 固定步进处理输入、连击与碰撞。`src/world/` 负责地形、载具、动物、风场和跟拍。界面、声音、控制、存档与生命周期分别位于 `menu`、`audio`、`controls`、`archive` 和 `main`。
-- `pnpm test` 检查规则、存档、镜头和奖励。`pnpm test:journal`、`pnpm test:tryouts`、`pnpm test:rewards` 复测驿站、英雄试玩与模拟广告。`pnpm test:browser`、`pnpm test:portable`、`pnpm test:shell` 各自检查已构建的独立页、离线文件和大厅。`pnpm test:realtime` 用浏览器原生时钟跑完观赏模式。浏览器测试需要本机 Playwright Chromium，大厅测试还需工作区的 Shell 依赖。安卓模拟器的限定条件和触控实测见[验证记录](docs/qa/verification.md#安卓离线试玩)。
+- `pnpm test` 检查规则、存档、镜头和奖励。`pnpm test:journal`、`pnpm test:tryouts`、`pnpm test:rewards` 复测驿站、英雄试玩与模拟广告。`pnpm test:browser`、`pnpm test:portable`、`pnpm test:shell` 各自检查已构建的独立页、离线文件和大厅。`node tests/departure.mjs` 检查慢速载入、中途返回和下载重试。`pnpm test:realtime` 用浏览器原生时钟跑完观赏模式。浏览器测试需要本机 Playwright Chromium，大厅测试还需工作区的 Shell 依赖。安卓模拟器的限定条件和触控实测见[验证记录](docs/qa/verification.md#安卓离线试玩)。
 - [素材验证](publishing/STATUS.md)区分连续操作录像和另行剪辑的宣传片。运行时图像来自本轮生成的绘画和本地三维绘制。Web Audio 负责音乐与反馈音，Three.js 许可随构建携带。

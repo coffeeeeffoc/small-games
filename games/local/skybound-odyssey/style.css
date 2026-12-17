@@ -287,22 +287,130 @@ button:disabled {
   gap: calc(8 * var(--u));
 }
 #loading-screen {
-  gap: 0.91em;
-  font-size: 0.8em;
+  background:
+    linear-gradient(90deg, #06192feb, #082443b0 35%, #17325726 66%, transparent),
+    #112843 url('./art/cover.webp') center/cover no-repeat;
 }
-.load-mark {
-  width: calc(106 * var(--u));
-  height: calc(106 * var(--u));
-  background: url('./art/icon.png') center/100%;
-  border-radius: 22%;
-  box-shadow: 0 0 50px #ffc5664f;
-  animation: pulse 1.4s ease-in-out alternate infinite;
+#departure {
+  position: absolute;
+  top: calc(50% + (var(--top) - var(--bottom)) * 0.5);
+  left: calc(28% + var(--left) * 0.5);
+  transform: translate(-50%, -49%);
+  width: min(47%, 414 * var(--u));
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: max(9px, 14 * var(--u));
+}
+.wind-rose {
+  font-size: calc(74 * var(--u));
+  width: 1.25em;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(closest-side, #ffdc99bb, #ffcb683d 47%, transparent);
+}
+.wind-rose::before,
+.wind-rose::after {
+  content: '';
+  position: absolute;
+  inset: 3%;
+  border: 1px solid #ffcf7dad;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0.3em #ffaf414d,
+    inset 0 0 0.19em #ffaf414d;
+}
+.wind-rose::after {
+  inset: 10%;
+  border-style: dashed;
+  border-color: #ffe8ab80;
+  animation: cloud-ring 32s linear infinite;
+}
+.wind-rose .spark {
+  animation: pulse 1.8s ease-in-out alternate infinite;
+}
+@keyframes cloud-ring {
+  to {
+    transform: rotate(360deg);
+  }
 }
 #loading-label {
-  font-size: 1.23em;
-  max-width: 72%;
-  text-align: center;
-  line-height: 1.55;
+  font-size: max(18px, 26 * var(--u));
+  line-height: 1.35;
+  text-wrap: balance;
+  text-shadow:
+    0 1px 7px #071b33,
+    0 0 28px #ffbd5766;
+}
+#departure-back {
+  top: calc(var(--top) + var(--pad-y));
+  font-size: max(16px, 21 * var(--u));
+  color: #ffebb9;
+  min-height: 44px;
+  padding: 0 0.5em;
+  z-index: 1;
+}
+#first-bell {
+  font-size: max(14px, 19 * var(--u));
+  color: #fff2cb;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+#snow-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 83%;
+  position: relative;
+  isolation: isolate;
+  height: max(14px, 19 * var(--u));
+}
+#snow-progress::before {
+  content: '';
+  background: linear-gradient(90deg, transparent, #ffdb9899 10% 90%, transparent);
+  height: 1px;
+  position: absolute;
+  width: 110%;
+  left: -5%;
+  z-index: -1;
+}
+#snow-progress i {
+  width: max(8px, 10 * var(--u));
+  aspect-ratio: 1;
+  border: 1px solid #ffe3a9be;
+  background: #0d2d47;
+  transform: rotate(45deg);
+  transition:
+    background-color 0.22s,
+    box-shadow 0.22s;
+}
+#snow-progress .lit {
+  background: #fff7bd;
+  box-shadow:
+    0 0 4px 1px #ffcc77,
+    0 0 0.85em #ffa239;
+}
+#departure:has(#take-off:not([hidden])) .wind-rose,
+#departure:has(#reload:not([hidden])) .wind-rose {
+  font-size: calc(48 * var(--u));
+}
+#game[data-tablet='true'] #loading-screen {
+  background:
+    linear-gradient(90deg, #05152ce6, #092445a6 40%, transparent 77%),
+    #102a48 url('./art/tablet.webp') center/cover no-repeat;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wind-rose .spark,
+  .wind-rose::after {
+    animation: none;
+  }
+  #snow-progress i {
+    transition: none;
+  }
 }
 #home-screen {
   background:
@@ -374,6 +482,7 @@ button:disabled {
 .home-menu h1 img {
   display: block;
   width: 100%;
+  height: auto;
   filter: drop-shadow(0 2px 1px #3d1a1a88) drop-shadow(0 3px 14px #16132474);
 }
 .dial {

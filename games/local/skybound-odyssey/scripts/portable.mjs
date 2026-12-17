@@ -77,7 +77,7 @@ const doc = (await read('index.html'))
     /<script[^>]+src="\.\/(?:game-service-config|game-rewards|platform-config)\.js"><\/script>/g,
     '',
   )
-  .replace(/<link rel="preload".*?\/>/g, '')
+  .replace(/<link rel="(?:module)?preload"[^>]*\/>/g, '')
   .replace(
     '<link rel="stylesheet" href="./style.css" />',
     () => bootstrap + preload + '<style>' + css + '</style>',

@@ -1,5 +1,5 @@
 {
-  "runtime": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
+  "runtime": "d284f9f771e64d76205cfec487f7fce96d13c9210fc33b090e007db5d4fe37fb",
   "channel": "chrome",
   "browser": "159.0.8154.60",
   "rate": 1,
@@ -9,7 +9,7 @@
       "height": 1080,
       "duration": 93.616667,
       "playedSeconds": 93.616667,
-      "elapsedSeconds": 94.02130000001192,
+      "elapsedSeconds": 94.00210000002384,
       "ended": true,
       "seeks": 0,
       "rate": 1,
@@ -27,25 +27,25 @@
           "at": 0
         }
       ],
-      "samples": 4984,
+      "samples": 4968,
       "first": 0,
       "last": 93.6,
-      "nativeFrames": 5301,
+      "nativeFrames": 5292,
       "frames": 5617,
-      "dropped": 316,
+      "dropped": 325,
       "errors": 0,
       "decoder": {
         "kVideoDecoderName": "D3D11VideoDecoder",
         "kIsPlatformVideoDecoder": "true"
       },
-      "sha256": "0d24d8642e353e0b9ac8dfe2ebbafcde147bf4613357619cac8ed429d88387ce"
+      "sha256": "f70e98475892145798c807a6773553f43eef68cafe4979f70012ce8326020435"
     },
     "promo/videos/skybound-1920x1080.mp4": {
       "width": 1920,
       "height": 1080,
       "duration": 40.4,
       "playedSeconds": 40.4,
-      "elapsedSeconds": 40.55769999998808,
+      "elapsedSeconds": 40.55440000000596,
       "ended": true,
       "seeks": 0,
       "rate": 1,
@@ -63,7 +63,7 @@
           "at": 0
         }
       ],
-      "samples": 2127,
+      "samples": 1756,
       "first": 0,
       "last": 40.383333,
       "nativeFrames": 2285,
@@ -74,7 +74,7 @@
         "kVideoDecoderName": "D3D11VideoDecoder",
         "kIsPlatformVideoDecoder": "true"
       },
-      "sha256": "0d92e2f40a790a8c9a43d3c8d64e9c13c84e25ced8d546c74f0dac810587ca8c"
+      "sha256": "d8ba3586d6bbb2c0deb0c1759935df541719f90967d5ba5a63ed37d2021a71ee"
     }
   }
 }

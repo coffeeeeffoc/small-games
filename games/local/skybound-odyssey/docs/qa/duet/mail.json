@@ -1,10 +1,10 @@
 {
   "date": "2026-12-17",
   "game": "skybound-odyssey",
-  "batch": "20261217T093046729Z-62978f",
+  "batch": "20261217T135506571Z-422d19",
   "variants": {
-    "wx": "715df39fab510c5f2b0f1dbe5816e1003af8b6dd50b57f108666ec454eff2c0f",
-    "tap": "0cfa545557188bf2902c8f2e7eea0a4931359689a5878fb7fbc6b9ed0e1884bf"
+    "wx": "239bff85b9c293cdcc49cbce224b77ef170ce0a04352e84c9f1e0f9676c49731",
+    "tap": "667be02c1615064a8203d60d9e3441aa69226dd8debfa5063cd6cfe9efbac25c"
   },
   "engine": "skybound-2",
   "sandbox": "isolated PostgreSQL 17, local runtime, service requests redirected to loopback",
@@ -35,13 +35,13 @@
     "tap": "Full document reload in Chromium"
   },
   "screenshots": {
-    "wx-list.jpg": "ff97c89b61f721d6186d70dd82b4b141121e2cc36c68766d85f82a50a45930ce",
-    "h5-list.jpg": "032ed198cd515b9137523f6e1509ac1ec5b74f283a06ff79c5c0ec72e82a119e",
-    "wx-grant.jpg": "c535af71d1ec83e2a6baf2b1254343b51ffacd6c4bcd0b38b8858d2eb7e8d8b3",
-    "h5-grant.jpg": "a96cd9ecb972a8a77679547cf09aea037fa6722a3141ee57bb4427075b829ade",
-    "wx-claimed.jpg": "afd9d3c50262091568caed6cc0edd15c5544ab02127445dde8f51cab413ed013",
-    "h5-claimed.jpg": "8513050e87000d2e71ef8deeec3c233937e905eda90704b0a39eb05d4398cbde",
-    "wx-restored.jpg": "37986dabe0d0b5957d8ee16591e251be3a0794bdb72ad41195925bdc1c5bf455",
-    "h5-restored.jpg": "53e885d820eb8ec35880005439afb69ea402b87d6ff26e9b66fb395544a0043e"
+    "wx-list.jpg": "4663bb3d6e1def40d22e558c0721b839077ffda22dd225b78f5d573ed374f04c",
+    "h5-list.jpg": "e37539f0bbc2643d47d7c1a549f1383041bbf569095c979177ae6de25b36d83f",
+    "wx-grant.jpg": "f064c740ef8b22ff663cf035e3946256d2c998758072668d67601b58f7a9a4bd",
+    "h5-grant.jpg": "42e1f6f0c95a17233bc37fdd5f323b90facb1ea8363772ab66ec262ef13c64ff",
+    "wx-claimed.jpg": "d6ec8b3f0db2a8d47015da61f8c749a3216252b530b969c3abe25d0d94b24020",
+    "h5-claimed.jpg": "11d03cf4c779ae729b473f421e898a061ec77eb2d9ca4ec8b4395dce412f3255",
+    "wx-restored.jpg": "d71f10f83e682b40e9b25f546370963f8f545d5d431c4c73552804fa534a1054",
+    "h5-restored.jpg": "f169cbc913ec7a7fb5af3cefd165715ba35d49d8cecf0af52165c6cd0c7cd697"
   }
 }

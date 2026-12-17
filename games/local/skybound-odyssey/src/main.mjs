@@ -39,7 +39,44 @@ export async function mountSkybound(host = localHost()) {
     request = 0;
   const cleanups = [];
   const screenIds = $$('#game > section');
+  const progress = $('snow-progress');
+  let departure;
+  function paintProgress(loaded, total) {
+    if (signal.aborted || state !== 'loading') return;
+    if (progress.childElementCount !== total) {
+      progress.replaceChildren(...Array.from({ length: total }, () => document.createElement('i')));
+      progress.setAttribute('aria-valuemax', total);
+    }
+    progress.setAttribute('aria-valuenow', loaded);
+    [...progress.children].forEach((star, i) => star.classList.toggle('lit', i < loaded));
+    progress.hidden = false;
+  }
+  function resetDeparture() {
+    progress.hidden =
+      $('take-off').hidden =
+      $('departure-back').hidden =
+      $('first-bell').hidden =
+        true;
+    $('loading-label').textContent = '正在唤醒云海';
+  }
+  function cancelDeparture() {
+    if (state !== 'loading' || $('departure-back').hidden) return;
+    departure?.(false);
+    departure = null;
+    resetDeparture();
+    home();
+  }
+  on($('departure-back'), 'click', cancelDeparture);
+  on($('take-off'), 'click', () => {
+    if (departure && !background()) {
+      sound.awake();
+      pausedDuringLoad = false;
+      departure(true);
+      departure = null;
+    }
+  });
   const error = (detail) => {
+    resetDeparture();
     console.error(detail);
     state = 'loading';
     game.dataset.screen = 'loading';
@@ -199,7 +236,7 @@ export async function mountSkybound(host = localHost()) {
     // Subpages own their back button. Leave the Shell's exit visible only on the cover.
     const target = state === 'home' ? 'home' : 'playing';
     if (
-      state !== 'loading' &&
+      (state !== 'loading' || shellScreen === 'home') &&
       shellScreen !== target &&
       window.parent !== window &&
       location.origin !== 'null'
@@ -280,6 +317,7 @@ export async function mountSkybound(host = localHost()) {
       return;
     }
     const prior = state;
+    resetDeparture();
     display('loading');
     let live,
       attempt,
@@ -332,12 +370,34 @@ export async function mountSkybound(host = localHost()) {
       flight.offline = offline;
       flight.trial = options.trial;
       flight.style = wearing(wallet, club?.now() ?? Date.now());
-      await world.prepare(flight.key);
+      // Only local, untimed departures may wait for a second gesture. Never
+      // suspend an active room, a server ticket or the spectator clock.
+      const local = !trip.enabled && !options.duel;
+      const leftAt = performance.now();
+      if (local) {
+        $('departure-back').hidden = false;
+        $('first-bell').hidden = !!options.watch;
+        $('loading-label').textContent = '正在铺开' + SCENES[flight.key].name;
+      }
+      await world.prepare(
+        flight.key,
+        local ? (n, total) => ticket === request && paintProgress(n, total) : undefined,
+      );
       if (ticket !== request || signal.aborted) {
         live?.stop();
         if (attempt) void club.cancel(attempt);
         return;
       }
+      if (local && !options.watch && performance.now() - leftAt >= 2200) {
+        $('loading-label').textContent = SCENES[flight.key].name + ' · 准备就绪';
+        $('take-off').hidden = false;
+        $('take-off').focus({ preventScroll: true });
+        const confirmed = await new Promise((resolve) => {
+          departure = resolve;
+        });
+        if (!confirmed || ticket !== request || signal.aborted) return;
+      }
+      resetDeparture();
       // Keep the paused ticket usable until its replacement is playable.
       if (run?.attempt && !run.settled) void club.cancel(run.attempt);
       run = flight;
@@ -353,6 +413,14 @@ export async function mountSkybound(host = localHost()) {
     } catch (e) {
       live?.stop();
       if (attempt) void club.cancel(attempt);
+      if (ticket !== request || signal.aborted) return;
+      // The cover is already usable. A missing painting should not force a
+      // full page reload and discard the textures that did arrive.
+      if (!$('departure-back').hidden) {
+        cancelDeparture();
+        ui.notify('未能载入画卷，请检查网络后再试');
+        return;
+      }
       error(e);
     }
   }
@@ -460,6 +528,7 @@ export async function mountSkybound(host = localHost()) {
     display(to);
   }
   function back() {
+    if (state === 'loading') return cancelDeparture();
     if (state === 'result' && run?.reviewBonus) return bonusReview(false);
     if (state === 'lodge') return lodge.back();
     if (state === 'settings' || state === 'help') display(sheetFrom);
@@ -624,6 +693,8 @@ export async function mountSkybound(host = localHost()) {
     if (signal.aborted) return;
     request++;
     lifetime.abort();
+    departure?.(false);
+    departure = null;
     clearTimeout(fallTimer);
     cancelAnimationFrame(frame);
     for (const fn of cleanups) fn();
@@ -698,8 +769,14 @@ export async function mountSkybound(host = localHost()) {
   try {
     world = createWorld($('world'));
     world.resize(width, height);
-    await Promise.all([world.prepare('snow'), trip.init()]);
+    // The offline title, settings and guide only need the UI artwork. Warm
+    // snow in parallel and let launch() retry a failed background download.
+    // Network rooms still have to be playable before accepting invitations.
+    const snow = world.prepare('snow', trip.enabled ? paintProgress : undefined);
+    if (trip.enabled) await Promise.all([snow, trip.init()]);
+    else void snow.catch(() => {});
     if (!signal.aborted) {
+      resetDeparture();
       display('home');
       const entry = invitationFromSearch(location.search);
       if (activeRoom(trip.club?.seat)) {

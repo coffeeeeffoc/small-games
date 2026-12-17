@@ -110,8 +110,8 @@ export function createWorld(canvas, host = {}) {
       }
     } while (--budget > 0);
   }
-  async function prepare(key) {
-    await assets.ready(key);
+  async function prepare(key, progress) {
+    await assets.ready(key, progress);
     sky.bind();
   }
   function start(flight) {

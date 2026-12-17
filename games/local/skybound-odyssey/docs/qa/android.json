@@ -1,5 +1,5 @@
 {
-  "runtime": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
+  "runtime": "d284f9f771e64d76205cfec487f7fce96d13c9210fc33b090e007db5d4fe37fb",
   "package": "com.coffeeeeffoc.skybound.preview",
   "file": "skybound-android-preview.apk",
   "debug": true,
@@ -7,7 +7,7 @@
   "internet": false,
   "orientation": "sensorLandscape",
   "bytes": 11860862,
-  "sha256": "47b545c380f6ea7ccdeee34ccf4f2c786e8752f4d11780944edc52ba6bd64d60",
+  "sha256": "0af09af7f16fb61e069dd97c428356fbc549bd76d4b3521551763e361b73fffd",
   "airplaneMode": true,
   "device": "Pixel 3a profile, isolated local Android Emulator x86_64",
   "api": "34",
@@ -55,10 +55,10 @@
   "sensorTrace": [
     {
       "state": "play",
-      "d": 9,
+      "d": 10,
       "x": 0,
       "tilt": "true",
-      "speed": 99,
+      "speed": 100,
       "orientation": [
         0,
         -30.6
@@ -69,25 +69,25 @@
     {
       "state": "play",
       "d": 37,
-      "x": 1.37,
+      "x": 1.24,
       "tilt": "true",
-      "speed": 118,
+      "speed": 117,
       "orientation": [
-        11.4,
-        -20
+        11.100000000000001,
+        -20.200000000000003
       ],
       "stage": "雪岭晨曦",
       "warning": ""
     },
     {
       "state": "play",
-      "d": 75,
-      "x": -0.47,
+      "d": 77,
+      "x": -0.45,
       "tilt": "true",
       "speed": 65,
       "orientation": [
-        -18.8,
-        -48.900000000000006
+        -18.900000000000002,
+        -49.1
       ],
       "stage": "雪岭晨曦",
       "warning": ""
@@ -117,7 +117,7 @@
     {
       "state": "play",
       "d": 128,
-      "x": 3.98,
+      "x": 4.05,
       "tilt": "true",
       "speed": 108,
       "orientation": [
@@ -132,43 +132,43 @@
     "stages": [
       [
         "雪岭晨曦",
-        7
+        5
       ],
       [
         "万年之枝",
-        339
+        338
       ],
       [
         "悬瀑千重",
-        694
+        691
       ],
       [
         "风暴之眼",
-        1020
+        1013
       ],
       [
         "原野来信",
-        1357
+        1352
       ],
       [
         "日落列车",
-        1688
+        1683
       ],
       [
         "霓虹天际",
-        2021
+        2035
       ],
       [
         "潮汐之巅",
-        2367
+        2360
       ],
       [
         "熔心裂谷",
-        2699
+        2691
       ],
       [
         "星海彼岸",
-        3024
+        3038
       ]
     ],
     "finish": {
@@ -180,10 +180,10 @@
       "stage": "星海彼岸",
       "warning": ""
     },
-    "elapsed": 91.12,
+    "elapsed": 91.57,
     "cadence": {
-      "samples": 5441,
-      "meanRAF": 59.8,
+      "samples": 5453,
+      "meanRAF": 59.87,
       "p95ms": 17,
       "over100ms": 0
     }

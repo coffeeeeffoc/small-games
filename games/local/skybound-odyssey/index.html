@@ -9,7 +9,8 @@
     <meta name="theme-color" content="#092234" />
     <title>无界滑行 · Skybound Odyssey</title>
     <link rel="icon" href="./art/icon.png" />
-    <link rel="preload" href="./art/cover.webp" as="image" />
+    <link rel="modulepreload" href="./flight.js" />
+    <link rel="preload" href="./art/cover.webp" as="image" fetchpriority="high" />
     <link rel="preload" href="./art/title.webp" as="image" />
     <link rel="stylesheet" href="./style.css" />
     <script src="./dev-mode.js"></script>
@@ -105,9 +106,15 @@
     <main id="game" data-screen="loading" aria-label="无界滑行">
       <canvas id="world" aria-label="滑行场景"></canvas>
       <section id="loading-screen" class="sky center">
-        <div class="load-mark"></div>
-        <h1 id="loading-label">正在唤醒云海</h1>
-        <button id="reload" class="primary" hidden>重新加载</button>
+        <div id="departure">
+          <div class="wind-rose" aria-hidden="true"><i class="spark"></i></div>
+          <h1 id="loading-label" role="status">正在唤醒云海</h1>
+          <div id="snow-progress" role="progressbar" aria-label="雪岭画卷" hidden></div>
+          <p id="first-bell" hidden>双铃响、金弧亮，点起跳越过云隙</p>
+          <button id="take-off" class="primary" hidden>出发</button>
+          <button id="reload" class="primary" hidden>重新加载</button>
+        </div>
+        <button id="departure-back" class="back" data-icon="back" hidden>返回主页</button>
         <noscript>请开启 JavaScript 后重新打开游戏</noscript>
       </section>
       <section id="home-screen" hidden>
@@ -136,7 +143,14 @@
         </div>
         <div class="home-menu">
           <h1 aria-label="无界滑行">
-            <i class="dial"></i><img draggable="false" src="./art/title.webp" alt="无界滑行" />
+            <i class="dial"></i
+            ><img
+              width="1230"
+              height="410"
+              draggable="false"
+              src="./art/title.webp"
+              alt="无界滑行"
+            />
           </h1>
           <div class="latin" lang="en">SKYBOUND ODYSSEY</div>
           <i class="divider"></i>

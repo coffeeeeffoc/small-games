@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-17",
+  "game": "skybound-odyssey",
+  "batch": "20261217T135506571Z-422d19",
+  "variants": {
+    "wx": "239bff85b9c293cdcc49cbce224b77ef170ce0a04352e84c9f1e0f9676c49731",
+    "tap": "667be02c1615064a8203d60d9e3441aa69226dd8debfa5063cd6cfe9efbac25c"
+  },
+  "service": "Temporary local server with migrations 001-025 and two guests. No external profiles or public messages.",
+  "controls": "Chromium and WeChat developer tools. Touch with keyboard callbacks. No platform login.",
+  "checks": [
+    "both clients can adjust the tint and control hand",
+    "separate guest identities, names, online users",
+    "withdrawal, decline, approval and friends",
+    "sent and received direct replies and isolated lobby",
+    "restored room and saved identities in WeChat and TapTap H5",
+    "public room invitation and preview",
+    "matching, both jump and skill inputs, rated result",
+    "leaderboards and friend removal",
+    "exactly two guests in local test DB and no previous users"
+  ],
+  "screenshots": {
+    "wx-friends-profile.jpg": "199292dbb55670599be3f9e56fd4f6951fb53181f2a03f07bd3eade07b9f6798",
+    "h5-friends-profile.jpg": "f0d03ac6c9f31ee5e7d49842f294e6b19b35ff2b077bbf9451e8c6528b5f1591",
+    "wx-friends-roster.jpg": "db0b92d8365a7f751e8696321a05b67b29c1507badd5092b7d76c16c86da201c",
+    "h5-friends-roster.jpg": "091a6806e01f74cd3aef75733bbd76b9781319f03104f5c3d3430841656f0c05",
+    "wx-friends-friends.jpg": "4b25612210dec0934d4273b28eaf904a287b4591807b6877bb32661646f698a4",
+    "h5-friends-friends.jpg": "c7ea05d4e27267aa181dbd58d70fa1e288637e37d6a4030255250e70f907af22",
+    "wx-friends-letter.jpg": "48a226c8203d31df18c907a410def1e6e08103959757e011c415ec28c89490e3",
+    "h5-friends-letter.jpg": "46f2f540b56864d003f3f9a91275d78337a9ddca1ed9ecc94e08348cdcfe66b4",
+    "wx-friends-lobby.jpg": "dffddc4e4ded8b48b3997507b4970a7a74a90837c791690443d5e9bef57b3baf",
+    "h5-friends-lobby.jpg": "81fd63c0000f03fd2b9190cc7da09bf084ea3c5744b0a4bfe10bd0cfebfbc0cf",
+    "wx-friends-joined.jpg": "34d633ddf91911a43970a8b3b4d4535548acf6bb1160a5551460c4fbbf36d4ab",
+    "h5-friends-joined.jpg": "5fb76559ab84cc142229a5d753ee2999269932d6f8bccd2bcc6104abe62ded61",
+    "wx-friends-restore.jpg": "09d4ba6a8cde10f80d488b5ec9fb41ae73fd247d1c476e7e565058154ad01538",
+    "h5-friends-restore.jpg": "922607421bcd3df37ccdf0f5f5824edb60d65dd54bea130104d524ebfed49044",
+    "wx-friends-queue.jpg": "3598f4fed4c2d307eae157e4a8f5af7a6e3091c6eb3907365feb7ebeea2f97f1",
+    "h5-friends-queue.jpg": "ce98f5e8c01ee68d7dce218d1da60d96c311cfd0496702f57ddaa12f147fc95d",
+    "wx-friends-countdown.jpg": "dceb4e10058e6c889c3f033497e6883d78eae8fcc95565345b3bf78883e1801f",
+    "h5-friends-countdown.jpg": "7cc2846e715d82e3d01f93bf1552ab97b599762480f85d75b4a703af6780f701",
+    "wx-friends-result.jpg": "47a5a9ced4a5291785accb0c0dea6224b527501a887a115127812d9e38b7419c",
+    "h5-friends-result.jpg": "b6dd51fb67edcab27924846f1ced6e1372eb54981f99fc94f804715f5c5e68cf",
+    "wx-friends-leader-points.jpg": "997a3074d2ae319af9110598c249b8e189982c1863b26df9e7524ba81a918c7c",
+    "h5-friends-leader-points.jpg": "526cb39bb9698a6a57be4fa3cff081872f3ab63df00247ec3358479c8a46940d",
+    "wx-friends-leader-wins.jpg": "034da005835509dc8ce21c742c9e5d88eab45c4964d6f6129ff4dcd229e24d32",
+    "h5-friends-leader-wins.jpg": "6be124f38e083cc80227eb26b3a1658a9b2014987fc8155a20f16856d836cd07"
+  }
+}

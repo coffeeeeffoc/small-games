@@ -1,5 +1,5 @@
 {
-  "runtime": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
+  "runtime": "d284f9f771e64d76205cfec487f7fce96d13c9210fc33b090e007db5d4fe37fb",
   "files": {
     "copy/introduction.md": {
       "sha256": "3d10405e1b50a5cfc226f8ba6c94547b15571695656b42960c82f64ac32dcb6c",
@@ -30,8 +30,8 @@
       "pixelFormat": "yuvj444p"
     },
     "gameplay/screenshots/01-snow-1920x1080.jpg": {
-      "bytes": 884190,
-      "sha256": "99508b9467c12ea19a8826e75094be67180d56947556e1561784160b8673f818",
+      "bytes": 884266,
+      "sha256": "69be0cb69dd300d78053f9b796aed8010144f5b1e617a0debe2ced3542965b32",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -50,8 +50,8 @@
       "distance": 418
     },
     "gameplay/screenshots/03-falls-1920x1080.jpg": {
-      "bytes": 936538,
-      "sha256": "27eda83a4a4f751112063f891a27715ce36388442541bb2ab332600c44ea7bcc",
+      "bytes": 936521,
+      "sha256": "bf814c81ffafbfe68dac640e9961e0aea7d201e483d157a35d8d993777799df4",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -60,8 +60,8 @@
       "distance": 749
     },
     "gameplay/screenshots/04-cloud-1920x1080.jpg": {
-      "bytes": 822756,
-      "sha256": "a832e6f132f39be4d5e72a5fea23f121825c0a1f259337e603f486031f3a29a9",
+      "bytes": 822763,
+      "sha256": "9b2a6bc0ef677199514bdc4c197eaaee203ee7dc2ab54c3ba2d8eda4a718101a",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -70,8 +70,8 @@
       "distance": 1123
     },
     "gameplay/screenshots/05-meadow-1920x1080.jpg": {
-      "bytes": 993999,
-      "sha256": "a6f65ed9341cd80b61533d8c6e35b7428a4e44c9110f9f00a66b5cf60bc264f6",
+      "bytes": 993862,
+      "sha256": "4967edf3bc9ec22d36657f6045244a99432872b4dc8dcccca1fb95a50389580b",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -80,8 +80,8 @@
       "distance": 1475
     },
     "gameplay/screenshots/06-rail-1920x1080.jpg": {
-      "bytes": 1030499,
-      "sha256": "8a5ba379808d0657f02d40d90e86a4f9aac3d324cb68f599997ef67e50ce99c3",
+      "bytes": 1030525,
+      "sha256": "442af8485403b5095b635eb241bcca715b47be173945ee14fb9839ab14a40289",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -100,8 +100,8 @@
       "distance": 2102
     },
     "gameplay/screenshots/08-tide-1920x1080.jpg": {
-      "bytes": 783264,
-      "sha256": "4764436f15fd58dd2c8cc3b97ca03d4259388ef17b01668af84023c263071766",
+      "bytes": 783285,
+      "sha256": "1769cc2666253a67445f003b2b3b212b2836414601d108f0b80493d23dfa3bda",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -110,8 +110,8 @@
       "distance": 2527
     },
     "gameplay/screenshots/09-rift-1920x1080.jpg": {
-      "bytes": 595693,
-      "sha256": "b11d0880fae027546d0a703d0b5f2586989fae43bf644ca2f529cb88e1b9a00c",
+      "bytes": 595702,
+      "sha256": "5752ab28212bffc9d8467656a7f44e79425d956cb5deff23ffe7ff0a7ec0190d",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -120,8 +120,8 @@
       "distance": 2861
     },
     "gameplay/screenshots/10-orbit-1920x1080.jpg": {
-      "bytes": 875813,
-      "sha256": "c14cfa1e23b5d1e9a5ee4588416cd0880c43f197c79197107e6d9724ba0de9ed",
+      "bytes": 875821,
+      "sha256": "1d41dc2614273b2b503ed4627c62becdbdf3413ec0999db8904268be9acb3683",
       "width": 1920,
       "height": 1080,
       "codec": "mjpeg",
@@ -130,8 +130,8 @@
       "distance": 3194
     },
     "gameplay/videos/tilt-journey-1920x1080.mp4": {
-      "bytes": 88709218,
-      "sha256": "0d24d8642e353e0b9ac8dfe2ebbafcde147bf4613357619cac8ed429d88387ce",
+      "bytes": 88724359,
+      "sha256": "f70e98475892145798c807a6773553f43eef68cafe4979f70012ce8326020435",
       "width": 1920,
       "height": 1080,
       "codec": "h264",
@@ -151,8 +151,8 @@
       ]
     },
     "promo/videos/skybound-1920x1080.mp4": {
-      "bytes": 69749071,
-      "sha256": "0d92e2f40a790a8c9a43d3c8d64e9c13c84e25ced8d546c74f0dac810587ca8c",
+      "bytes": 69720307,
+      "sha256": "d8ba3586d6bbb2c0deb0c1759935df541719f90967d5ba5a63ed37d2021a71ee",
       "width": 1920,
       "height": 1080,
       "codec": "h264",
@@ -185,7 +185,7 @@
     }
   },
   "trailer": {
-    "source": "f7362e8e583c9586944860b2411031122976fab60a8011ffd55057c9c755e91c",
+    "source": "d284f9f771e64d76205cfec487f7fce96d13c9210fc33b090e007db5d4fe37fb",
     "shots": [
       [
         "浪从脚边涌起",

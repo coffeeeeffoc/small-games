@@ -50,8 +50,20 @@ export function library(renderer, { image, time = () => performance.now(), onLoa
     return entry;
   }
   const atlases = ['foliage', 'islands', 'port', 'silk', 'textures'];
-  const ready = (key) =>
-    Promise.all([...atlases.map((n) => fetch(n, true).promise), fetch(key).promise]);
+  function ready(key, progress) {
+    const parts = [...atlases.map((n) => fetch(n, true)), fetch(key)];
+    if (!progress) return Promise.all(parts.map((part) => part.promise));
+    let completed = 0;
+    progress(0, parts.length);
+    return Promise.all(
+      parts.map((part) =>
+        part.promise.then((texture) => {
+          if (!dead && texture) progress(++completed, parts.length);
+          return texture;
+        }),
+      ),
+    );
+  }
   return {
     ready,
     get: (name) => entries.get(name)?.map,

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>雪岭同行与驿站来信 · 无界滑行双端实录</title>
+    <title>无界滑行双端实录 · 雪岭同行、旅伴相逢与驿站来信</title>
     <style>
       * {
         box-sizing: border-box;
@@ -278,7 +278,9 @@
       <header>
         <h1><img src="../../art/star.svg" alt="" /><span>无界滑行 · 雪岭同行</span></h1>
         <div>
-          <a href="#mail" data-switch>驿站来信</a>
+          <a href="#race" hidden>雪岭同行</a>
+          <a href="#friends">旅伴相逢</a>
+          <a href="#mail">驿站来信</a>
           <a href="comparison.html">十境画册</a>
         </div>
       </header>
@@ -300,18 +302,23 @@
       <footer>
         <p>
           点画面放大，用左右方向键切换。两端截图分别采集，时间略有差异。<br />
-          <span data-duel
+          <span data-group="race"
             >微信开发者工具访客工程与 Chromium 中的 TapTap H5
             测试包通过同一测试服联机。输入由测试脚本驱动，微信软键盘用回调输入房号和口令。</span
           >
-          <span data-mail hidden
+          <span data-group="mail" hidden
             >两个独立访客连接本机隔离测试库。微信开发者工具在同一临时工程中重新加载游戏脚本，TapTap
             H5 在 Chromium 中重载页面。</span
           >
+          <span data-group="friends" hidden
+            >微信开发者工具和 Chromium
+            中的两个访客使用本机临时测试库。脚本驱动触摸，微信文字由键盘回调送入，测试结束后关闭临时服务。</span
+          >
           尚未在两台真机上测试。
         </p>
-        <a href="duet/duet.json" data-duel>两局结算与截图校验值</a>
-        <a href="duet/mail.json" data-mail hidden>领取记录与截图校验值</a>
+        <a href="duet/duet.json" data-group="race">两局结算与截图校验值</a>
+        <a href="duet/friends.json" data-group="friends" hidden>旅伴记录与截图校验值</a>
+        <a href="duet/mail.json" data-group="mail" hidden>领取记录与截图校验值</a>
       </footer>
     </main>
     <dialog aria-label="游戏画面放大">
@@ -413,10 +420,121 @@
           '余额不变 · 107',
         ],
       ];
-      const panel = document.querySelector('section');
-      const other = document.querySelector('[data-switch]');
-      const title = document.querySelector('h1 span');
-      let post = false;
+      const friends = [
+        [
+          'friends-profile',
+          'friends-profile',
+          '名片',
+          '雪岭上的两个名字',
+          '两位旅人在各自的名片上改名。回到在线名册后，就能凭昵称和编号认出对方。',
+          '星海旅人',
+          '晨风信使',
+        ],
+        [
+          'friends-roster',
+          'friends-roster',
+          '在线',
+          '云海两端，彼此可见',
+          '从竞逐页进入旅伴名册。两名访客各自只看到另一位在线旅人。',
+          '找到晨风信使',
+          '找到星海旅人',
+        ],
+        [
+          'friends-friends',
+          'friends-friends',
+          '好友',
+          '同行的约定',
+          '发出的申请能撤回，收到的申请可以婉拒。两位旅人重新发出申请并接受后，彼此出现在好友名册里。',
+          '好友 · 晨风信使',
+          '好友 · 星海旅人',
+        ],
+        [
+          'friends-letter',
+          'friends-letter',
+          '私信',
+          '花桥下的邀约',
+          '晨风信使约朋友一起去看星海，星海旅人回信说会在第一座拱桥等候。',
+          '收到邀约',
+          '收到回信',
+        ],
+        [
+          'friends-lobby',
+          'friends-lobby',
+          '留言',
+          '双铃响的时候记得起跳',
+          '两个好友转到消息大厅，互相留下起跳提醒和祝福。这里用的是独立测试库，彼此是唯一的听众。',
+          '消息大厅',
+          '消息大厅',
+        ],
+        [
+          'friends-joined',
+          'friends-joined',
+          '赴约',
+          '走进同一间房',
+          '晨风信使在大厅发布约战，星海旅人点开预览，确认后入房。双方都能看见另一位旅人的名字。',
+          '加入房间',
+          '等来旅伴',
+        ],
+        [
+          'friends-restore',
+          'friends-restore',
+          '重进',
+          '回到出发的地方',
+          '两位旅人在房内重新打开游戏。微信重启游戏脚本，H5 刷新页面，回到同一个房号，同行者还在。',
+          '房间已恢复',
+          '房间已恢复',
+        ],
+        [
+          'friends-queue',
+          'friends-queue',
+          '匹配',
+          '在雪岭等旅伴',
+          '两人先离开约战房。星海旅人取消一次匹配，晨风信使随后开始寻找对手。两张画面取自不同时间。',
+          '首次排队',
+          '随后排队',
+        ],
+        [
+          'friends-countdown',
+          'friends-countdown',
+          '倒数',
+          '匹配成功',
+          '星海旅人再次加入匹配，这次两位旅人会从同一处雪坡出发。',
+          '准备起滑',
+          '准备起滑',
+        ],
+        [
+          'friends-result',
+          'friends-result',
+          '结算',
+          '飞过第一道云隙',
+          '两位旅人一人起跳，一人施放逐日。服务端核对操作后，双方分别收到本局的积分和金币。',
+          '越过一处断口',
+          '越过一处断口',
+        ],
+        [
+          'friends-leader-points',
+          'friends-leader-points',
+          '积分',
+          '榜上的两个名字',
+          '切到竞逐积分，两位旅人的名字都出现在榜上。榜单下方也会显示自己的名次和积分。',
+          '本人的积分',
+          '本人的积分',
+        ],
+        [
+          'friends-leader-wins',
+          'friends-leader-wins',
+          '胜率',
+          '再看一次成绩',
+          '同一局还可以在胜率榜复查。回到名册解除好友后，双方的好友页都恢复为空。',
+          '竞逐胜率',
+          '竞逐胜率',
+        ],
+      ];
+      const collections = [
+        ['race', races, '雪岭同行', '同一场对战的两端画面', '对战时刻'],
+        ['friends', friends, '旅伴相逢', '两位旅人从相识到同场竞逐', '相识与竞逐'],
+        ['mail', letters, '驿站来信', '两位访客的补偿到账画面', '领取过程'],
+      ];
       let shots;
       const popup = document.querySelector('dialog');
       const nav = document.querySelector('nav');
@@ -436,7 +554,8 @@
         document.querySelector('.lead p').textContent = frame[4];
         buttons.forEach((button, i) => {
           const photo = button.querySelector('img');
-          photo.src = 'duet/' + (i ? 'h5-' : 'wx-') + frame[i] + (i && !post ? '.png' : '.jpg');
+          photo.src =
+            'duet/' + (i ? 'h5-' : 'wx-') + frame[i] + (i && shots === races ? '.png' : '.jpg');
           photo.alt = (i ? 'TapTap H5' : '微信小游戏') + ' · ' + frame[5 + i];
           button.parentElement.querySelector('small').textContent = frame[5 + i];
         });
@@ -446,15 +565,18 @@
         if (popup.open) zoom();
       }
       function showCollection() {
-        post = location.hash === '#mail';
-        shots = post ? letters : races;
-        panel.setAttribute('aria-label', post ? '两位访客的补偿到账画面' : '同一场对战的两端画面');
-        nav.setAttribute('aria-label', post ? '领取过程' : '对战时刻');
-        title.textContent = '无界滑行 · ' + (post ? '驿站来信' : '雪岭同行');
-        other.href = post ? '#race' : '#mail';
-        other.textContent = post ? '雪岭同行' : '驿站来信';
-        document.querySelectorAll('[data-mail]').forEach((el) => (el.hidden = !post));
-        document.querySelectorAll('[data-duel]').forEach((el) => (el.hidden = post));
+        const [key, pages, title, panel, controls] =
+          collections.find(([id]) => location.hash === '#' + id) ?? collections[0];
+        shots = pages;
+        document.querySelector('section').setAttribute('aria-label', panel);
+        nav.setAttribute('aria-label', controls);
+        document.querySelector('h1 span').textContent = '无界滑行 · ' + title;
+        document
+          .querySelectorAll('header a[href^="#"]')
+          .forEach((el) => (el.hidden = el.hash === '#' + key));
+        document
+          .querySelectorAll('[data-group]')
+          .forEach((el) => (el.hidden = el.dataset.group !== key));
         nav.replaceChildren();
         shots.forEach((s, i) => {
           const b = document.createElement('button');
@@ -462,7 +584,7 @@
           b.onclick = () => display(i);
           nav.append(b);
         });
-        display(post ? 0 : 1);
+        display(shots === races ? 1 : 0);
       }
       buttons.forEach(
         (button, i) =>
