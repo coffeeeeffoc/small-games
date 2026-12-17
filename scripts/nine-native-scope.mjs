@@ -721,6 +721,8 @@ export function nineNativeFileScopes({
               '160000 commit 0b7d2b346a670e7300ce9126728c76b6018c0c98\t' + source + '\n',
               '160000 commit d68f82b674ddb66a1e0f87e8d4639cd4e397b927\t' + source + '\n',
               '160000 commit 3365d54fbf4b0f887b23fe3f40c85405383ebb7e\t' + source + '\n',
+              // Only /outputs/ was added to .gitignore. The entry, build and both mirrors are unchanged.
+              '160000 commit f2559e605f64be67117bb2fe5146275ac79e2a7c\t' + source + '\n',
             ].includes(readHeadEntry(source)),
           );
           consumers.push(source);
