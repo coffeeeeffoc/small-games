@@ -90,13 +90,33 @@ try {
       else report.errors.push(m.text().slice(0, 150));
     });
     const press = (el) => (mobile ? el.tap() : el.click());
-    await page.goto(origin + '#/games/' + id);
+    // Hold the title while entering the game. A delayed iframe load must
+    // never cover the health and energy bars with the shell exit.
+    const title = Promise.withResolvers();
+    await page.route('**/skybound-odyssey/art/title.webp', async (route) => {
+      await title.promise;
+      await route.continue();
+    });
+    await page.goto(origin + '#/games/' + id, { waitUntil: 'domcontentloaded' });
     const shellPage = page.locator('.standalone-page');
     await expect(shellPage).toHaveAttribute('data-immersive', 'true');
     const surface = page.locator('iframe');
     const frame = await (await surface.elementHandle()).contentFrame();
     const back = shellPage.getByRole('button', { name: '返回目录' });
     await expect(frame.locator('#game')).toHaveAttribute('data-screen', 'home', { timeout: 25000 });
+    await expect(back).toBeVisible();
+    await press(frame.locator('#start-game'));
+    await expect(frame.locator('#game')).toHaveAttribute('data-screen', 'play');
+    await expect(shellPage).toHaveAttribute('data-screen', 'playing');
+    assert.equal(await frame.evaluate(() => document.readyState), 'interactive');
+    title.resolve();
+    await frame.waitForLoadState('load');
+    await frame.waitForFunction(() => Number(document.querySelector('#game').dataset.distance) > 35);
+    await expect(shellPage).toHaveAttribute('data-screen', 'playing');
+    await expect(back).toBeHidden();
+    await press(frame.locator('#pause-button'));
+    await expect(back).toBeHidden();
+    await press(frame.locator('#pause-screen [data-go=home]'));
     await expect(back).toBeVisible();
     await page.waitForTimeout(465);
     await page.screenshot({ path: 'outputs/shell-' + width + '.png' });
@@ -139,6 +159,7 @@ try {
         'settings',
         'help',
         'outer navigation',
+        'late title load during play',
         'exerciseStandalone',
         'edge fall',
         'pause on retry',

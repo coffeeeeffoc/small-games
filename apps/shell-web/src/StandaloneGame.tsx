@@ -16,6 +16,7 @@ export function StandaloneGame({
   onExit: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const activeFlight = useRef<Document | null>(null);
   const entry = standaloneGameEntry(id, search);
   const [display, setDisplay] = useState({ entry, playing: false });
   const playing = display.entry === entry && display.playing;
@@ -67,6 +68,12 @@ export function StandaloneGame({
         (message.screen !== 'home' && message.screen !== 'playing')
       )
         return;
+      // Skybound can start while its cover artwork is still loading. An iframe
+      // window survives reloads, but only the reporting document owns this HUD.
+      activeFlight.current =
+        id === 'skybound-odyssey' && message.screen === 'playing'
+          ? (frame.current?.contentDocument ?? null)
+          : null;
       setDisplay({ entry, playing: message.screen === 'playing' });
     }
     window.addEventListener('message', displayState);
@@ -117,7 +124,10 @@ export function StandaloneGame({
             );
             setCreatorEntry(meta?.content === id ? entry : '');
           }
-          if (immersive) setDisplay({ entry, playing: false });
+          const flight = activeFlight.current;
+          activeFlight.current = null;
+          if (immersive && (!flight || frame.current?.contentDocument !== flight))
+            setDisplay({ entry, playing: false });
         }}
         title={title}
         src={entry}

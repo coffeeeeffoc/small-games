@@ -142,6 +142,33 @@ it('rejects forged source, origin, game ID and malformed display messages', asyn
   }
 });
 
+it('keeps Skybound HUD clear when art finishes loading after play starts, but resets on a new document', async () => {
+  const id = 'skybound-odyssey';
+  const { container, frame, send, dispose } = await mounted(id);
+  const replaceDocument = () => {
+    const value = document.implementation.createHTMLDocument(id);
+    Object.defineProperty(frame, 'contentDocument', { configurable: true, value });
+  };
+  const load = async () => act(async () => frame.dispatchEvent(new Event('load')));
+  try {
+    const nav = container.querySelector('nav')!;
+    replaceDocument();
+    await send({ ...displayState(), gameId: id });
+    await load();
+    expect(nav.hidden).toBe(true);
+    expect(container.querySelector('main')?.dataset.screen).toBe('playing');
+    await send({ ...displayState('home'), gameId: id });
+    expect(nav.hidden).toBe(false);
+    await send({ ...displayState(), gameId: id });
+    replaceDocument();
+    await load();
+    expect(nav.hidden).toBe(false);
+    expect(container.querySelector('main')?.dataset.screen).toBe('home');
+  } finally {
+    await dispose();
+  }
+});
+
 it('restores the ink home exit when the iframe reloads', async () => {
   const { container, frame, send, dispose } = await mounted();
   try {
