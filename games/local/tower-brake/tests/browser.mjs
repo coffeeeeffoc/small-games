@@ -234,8 +234,12 @@ async function turn(angle, cancel = false) {
     type: cancel ? 'touchCancel' : 'touchEnd',
     touchPoints: [],
   });
-  await page.clock.runFor(20);
+  if (cancel) await page.clock.runFor(20);
 }
+// SwiftShader can take several hundred ms to draw one frame. Present one
+// frame per steering sample, below TowerBrake's 100 ms frame cap. The game
+// still runs every fixed physics step and receives the actual touch events.
+const advanceDescent = () => page.clock.fastForward(80);
 async function shot(name) {
   const path = fileURLToPath(new URL(name + '.png', screenshots));
   await page.clock.runFor(32);
@@ -271,7 +275,7 @@ async function win() {
       }
       x += dx;
       await touch('touchMove');
-      await page.clock.runFor(32);
+      await advanceDescent();
     }
   } finally {
     await touch('touchEnd');
@@ -309,7 +313,7 @@ async function lose() {
           Math.PI,
       ) - Math.PI;
     await turn(angle);
-    await page.clock.runFor(40);
+    await advanceDescent();
   }
   assert.equal((await snap()).screen, 'result');
   assert.equal((await snap()).state.status, 'lost');
@@ -477,9 +481,11 @@ try {
   await tap('endless');
   await waitScreen('playing');
   const endlessStart = await snap();
-  for (let i = 0; i < 1400 && (await snap()).state.totalFloors < 80; i++) {
-    await turn((await snap()).landing.rotationToGap);
-    await page.clock.runFor(40);
+  for (let i = 0; i < 1400; i++) {
+    const current = await snap();
+    if (current.state.totalFloors >= 80) break;
+    await turn(current.landing.rotationToGap);
+    await advanceDescent();
   }
   assert.ok((await snap()).state.totalFloors >= 80);
   assert.equal((await snap()).environment.from, 1);
