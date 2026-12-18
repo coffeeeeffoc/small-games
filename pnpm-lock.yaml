@@ -627,6 +627,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      tsx:
+        specifier: 4.23.13
+        version: 4.23.13
 
   games/local/skybound-odyssey:
     dependencies:

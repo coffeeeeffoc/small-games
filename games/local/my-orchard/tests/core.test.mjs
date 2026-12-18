@@ -1,19 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { build } from 'esbuild';
-async function load(entry) {
-  const result = await build({
-    entryPoints: ['creator/' + entry + '.ts'],
-    bundle: true,
-    format: 'esm',
-    platform: 'node',
-    write: false,
-  });
-  return import(
-    'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
-  );
-}
-const {
+import {
   fresh,
   valid,
   renew,
@@ -29,9 +16,9 @@ const {
   names,
   values,
   spots,
-} = await load('Orchard');
-const { Game } = await load('Game');
-const { SaveStore } = await load('SaveStore');
+} from '../creator/Orchard.ts';
+import { Game } from '../creator/Game.ts';
+import { SaveStore } from '../creator/SaveStore.ts';
 test('catalog, once per position, no double sale, hidden seeds and permanent ownership', () => {
   assert.equal(prices.length, names.length);
   assert.equal(values.length, 8);
