@@ -1,5 +1,24 @@
 # 打破笼子接住人 · 上架基础资料
 
+## 2026-12-19 H5 试玩版
+
+游戏 ID 为 `cage-rescue`，0.1.0。已在 Sakura 试玩核对访客和无尽排行榜，救援闭环沿用下方第八关实测。为竖屏 Web 版补录以下渠道候选资料，正式平台要求及真机验收待核对，未上传或提审。
+
+| 类别 | 状态 | 本版文件和验证 |
+| --- | --- | --- |
+| 游戏简介 | 已提供 | [简介](copy/introduction.md)，复核 30 关、分球和无尽模式 |
+| 一句话推荐语 | 已提供 | [推荐语](copy/tagline.md)，核对挡板双重用途 |
+| 开发者的话 | 已提供 | [开发者说明](copy/developer-note.md)，核对接球救人的设计 |
+| 游戏图标 | 已提供 | [救援队员](icon/night-rescue-1254.png)，1254×1254 RGB PNG，满幅无预裁圆角 |
+| 宣传图 | 已提供 | [横版 1920×1080](promo/images/night-1920x1080.jpg) 与 [方版 1440×1440](promo/images/night-1440x1440.jpg)，JPG。两张均使用夜色、黄帽队员、降落伞和挡板，只含游戏标题 |
+| 宣传视频 | 已提供 | [三线救援](promo/videos/night-1280x720.mp4)，1280×720，18 秒，H.264 与 AAC。第 11、17、24 关并排剪辑，首尾用封面，原创合成配乐 |
+| 游戏截图 | 已提供 | [分球救援](gameplay/screenshots/rescue-8-3-780x1688.jpg)、[多人获救](gameplay/screenshots/rescue-8-7-780x1688.jpg)、[开闸](gameplay/screenshots/rescue-11-split-780x1688.jpg)、[第 17 关](gameplay/screenshots/rescue-17-3-780x1688.jpg)、[第 24 关](gameplay/screenshots/rescue-24-2-780x1688.jpg)，5 张 780×1688 JPG |
+| 游戏录屏 | 已提供 | [密室接应](gameplay/videos/chamber-650x1408.mp4)，650×1408，32 秒，H.264，无声。连续展示移板、分球、接住下落队员，无额外字幕与配音 |
+
+2026-12-19 使用 Windows Chromium 手机触控模拟。沿用机制测试的已解锁进度选择关卡，通过下方控制区发送指针输入，未改动局内模拟或计时。图标与成组封面按游戏实景由 ImageGen 绘制，导出目标尺寸。已核对图片像素和体积、视频时长和编码，完整解码并逐秒抽帧复看。本版优先使用以上文件，下方旧图和旧录像留作回溯。
+
+## 2026-10-26 基础版记录
+
 - Game ID：`cage-rescue`；更新时间：2026-10-26（北京时间）。
 - 当前版本：`rescue-ranked-v2` 独立移动操作区版；生产源文件 SHA-256 与媒体校验见 [清单](media-manifest.json)。
 - 目标：竖屏 Web/H5 基础素材；未提交任何渠道审核或上传。
