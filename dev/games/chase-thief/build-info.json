@@ -8,7 +8,7 @@
   "sources": [
     [
       "ChaseGame.ts",
-      "69293810812cf8fd515dbd612950939080a789b5d9631ff5eb6d87b733f4abda"
+      "ac948e0c9397720f7e6d9b7d03b844484894c51c7302fdb3a506267746928353"
     ],
     [
       "Geometry.ts",
@@ -43,7 +43,7 @@
       "0522891eccfc3bc7f1f6eb725f53b9ad8fbea8dfa683d4c120f3f6473e87c4f3"
     ]
   ],
-  "artifactSha256": "5f90d427d08cb9e73707d2cc295f708500f9b3db99d88bca7bdd81bf87395995",
+  "artifactSha256": "69a75fcd27221c6aac3e910e27be38ce32a215fab674d12d536696b020df1a4e",
   "runtimeFiles": [
     {
       "path": "art/city-models.json",
@@ -61,9 +61,9 @@
       "sha256": "83b3eff426f8c9bf3960c1b0332963f27e7134860e9516e553916747b0b759ec"
     },
     {
-      "path": "art/facades.png",
-      "bytes": 3370797,
-      "sha256": "aa4541196f122c5a1d6a47f3f2431eed83a6b480a3b1d168953ea18ea20ebcdf"
+      "path": "art/facades.webp",
+      "bytes": 2299668,
+      "sha256": "50df13cd6ea7faade9e0a03c485168bc0e3e5025ea1cbdfbaf7c82fde9176135"
     },
     {
       "path": "art/hit.wav",
@@ -71,9 +71,9 @@
       "sha256": "19d55dfb2401b2330727a8a115f2698b8f01de5364beebb5dfaedb331c058f9c"
     },
     {
-      "path": "art/icon.png",
-      "bytes": 2639845,
-      "sha256": "3af42be6f2a794bc9f62d36ebeb374b852a659b1cff6c7512fddf2fce3b9bbb2"
+      "path": "art/icon.webp",
+      "bytes": 1901764,
+      "sha256": "8dc113db4f017b56482ef29d8ab7e17c0d8c3fe2a62d811ba1f5578642dfc24c"
     },
     {
       "path": "art/jump.wav",
@@ -102,8 +102,8 @@
     },
     {
       "path": "game/ChaseGame.js",
-      "bytes": 17553,
-      "sha256": "a19aa1af62d3b605b0b0f5bacc5d0045323e6c16a4000eaefe6999b181d889c3"
+      "bytes": 17569,
+      "sha256": "473ba6cd443715250db27c1f625b6b34e6bd3f05059f30029a41ba6ee3a1fbd3"
     },
     {
       "path": "game/core/progress.js",
@@ -147,8 +147,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 1219,
-      "sha256": "89e63a481b83d8b548496e9412d5734474612584b64cc5ec517c050fa0ff3219"
+      "bytes": 1221,
+      "sha256": "0fe3155171de98376f94f14ece1a30cb275d42484128043883160673aecc6499"
     },
     {
       "path": "style.css",
