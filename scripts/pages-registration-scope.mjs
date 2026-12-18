@@ -418,6 +418,41 @@ function lockWiringSources(before, after, additions, games, context) {
     current = current.replace(echoAfter, echoBefore);
     sources.add(echoSource);
   }
+  // An already registered Orchard can switch its Node tests to the workspace's
+  // existing tsx resolution. Allow no changes to its build or other importers.
+  const orchard = 'games/local/my-orchard';
+  const manifest = orchard + '/package.json';
+  const runner = '      tsx:\n        specifier: 4.23.13\n        version: 4.23.13\n';
+  const prior = importerBlock(base, orchard);
+  const next = importerBlock(current, orchard);
+  if (
+    prior &&
+    next === prior.slice(0, -1) + runner + '\n' &&
+    changedPaths.includes(manifest) &&
+    games.some((game) => game.id === 'my-orchard' && game.source === orchard) &&
+    proof.existingTuples.has(runner)
+  ) {
+    const pkg = JSON.parse(readBase(manifest));
+    const updated = JSON.parse(readHead(manifest));
+    if (
+      pkg.name !== '@coffeeeeffoc/my-orchard' ||
+      pkg.coffeeeeffoc?.role !== 'game' ||
+      pkg.scripts?.test !== 'node --test tests/*.test.mjs' ||
+      !isDeepStrictEqual(pkg.devDependencies, {
+        '@playwright/test': '1.55.1',
+        esbuild: '0.28.2',
+      }) ||
+      !isDeepStrictEqual(updated, {
+        ...pkg,
+        scripts: { ...pkg.scripts, test: 'tsx --test tests/*.test.mjs' },
+        devDependencies: { ...pkg.devDependencies, tsx: '4.23.13' },
+      }) ||
+      !newImporterIsWiring(next, updated, orchard, proof)
+    )
+      throw new Error('Unproven Orchard test runner');
+    current = current.replace(next, prior);
+    sources.add(orchard);
+  }
   const withoutStudio = withoutPorcelainStudioAddition({
     base,
     current,

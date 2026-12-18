@@ -2350,6 +2350,59 @@ test('cumulative Chase rewrite and Homebound change keep both real game consumer
   );
 });
 
+test('Orchard tests can reuse only the locked tsx tuple with no other manifest changes', () => {
+  const game = registration('my-orchard');
+  const manifest = game.source + '/package.json';
+  const tuple = '      tsx:\n        specifier: 4.23.13\n        version: 4.23.13\n';
+  const prior = {
+    name: '@coffeeeeffoc/my-orchard',
+    coffeeeeffoc: { role: 'game' },
+    scripts: { build: 'node build.mjs', test: 'node --test tests/*.test.mjs' },
+    devDependencies: { '@playwright/test': '1.55.1', esbuild: '0.28.2' },
+  };
+  const next = {
+    ...prior,
+    scripts: { ...prior.scripts, test: 'tsx --test tests/*.test.mjs' },
+    devDependencies: { ...prior.devDependencies, tsx: '4.23.13' },
+  };
+  const before = {
+    [REGISTRY]: JSON.stringify([game]),
+    [SHELL]: JSON.stringify({ name: '@games/shell', dependencies: {} }),
+    [manifest]: JSON.stringify(prior),
+    [LOCK]:
+      "lockfileVersion: '9.0'\n\nimporters:\n\n  tools/existing:\n    devDependencies:\n" +
+      tuple +
+      '\n  games/local/my-orchard:\n    devDependencies:\n' +
+      "      '@playwright/test':\n        specifier: 1.55.1\n        version: 1.55.1\n" +
+      '      esbuild:\n        specifier: 0.28.2\n        version: 0.28.2\n\npackages:\n',
+  };
+  const after = {
+    ...before,
+    [manifest]: JSON.stringify(next),
+    [LOCK]: before[LOCK].replace('\npackages:', tuple + '\npackages:'),
+  };
+  const classify = (newFiles, oldFiles = before) =>
+    registrationFileScopes({
+      changedPaths: [LOCK, manifest],
+      gameSources: [game.source],
+      readBase: (file) => oldFiles[file],
+      readHead: (file) => newFiles[file],
+    }).get(LOCK);
+  assert.deepEqual(classify(after), [game.source]);
+  assert.equal(classify({ ...after, [LOCK]: after[LOCK] + '  other: {}\n' }), undefined);
+  const unpinned = (files) => ({ ...files, [LOCK]: files[LOCK].replace(tuple, '') });
+  assert.equal(classify(unpinned(after), unpinned(before)), undefined);
+  for (const scripts of [
+    { ...next.scripts, build: 'node other.mjs' },
+    { ...next.scripts, test: 'tsx tests/other.mjs' },
+    { ...next.scripts, postinstall: 'node other.mjs' },
+  ])
+    assert.equal(
+      classify({ ...after, [manifest]: JSON.stringify({ ...next, scripts }) }),
+      undefined,
+    );
+});
+
 test('Porcelain studio lock proof accepts only the pinned offline addition', () => {
   const source = 'games/local/porcelain-puzzle',
     manifest = source + '/package.json';
