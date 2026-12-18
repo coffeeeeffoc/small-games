@@ -142,6 +142,11 @@ export async function nightOperationsBrowserChecks(browser, url, evidence) {
       await activate(compensations.getByRole('button', { name: '查看 维护补偿' }));
       await dialog.waitFor();
       await settle();
+      // Mobile browsers can expand innerWidth to the overflowing grid.
+      assert(
+        (await page.evaluate(() => document.documentElement.scrollWidth)) <= width + 1,
+        'compensation dialog must fit the device viewport',
+      );
       assert(await page.getByRole('textbox', { name: '消息标题' }).isDisabled());
       assert(await page.getByRole('spinbutton', { name: '补偿金币' }).isDisabled());
       await page.waitForFunction(() => !document.querySelector('.ant-message-notice'));

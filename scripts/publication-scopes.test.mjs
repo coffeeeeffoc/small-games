@@ -1305,6 +1305,7 @@ const rewardH5Extras = [
   'surprise-kept',
   'two-sided-box',
   'skybound-odyssey',
+  'my-orchard',
 ];
 const rewardH5Fixture = rewardH5Extras.map((id) => ({
   id,
@@ -6737,7 +6738,7 @@ test('Nullrange lock migration replaces only its actual Three/Vite importer with
   );
 });
 
-test('build-type producer reaches all 30 H5 consumers and rejects missing identities or wiring', () => {
+test('build-type producer reaches all 31 H5 consumers and rejects missing identities or wiring', () => {
   const file = 'scripts/h5-build-type.mjs';
   const games = [
     ...['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].map((id) => ({
@@ -6752,7 +6753,7 @@ test('build-type producer reaches all 30 H5 consumers and rejects missing identi
   const context = { changedPaths: [file], games, packages, readHead, readSource: readHead };
   const fileScopes = reviewedSharedFileScopes(context),
     sources = games.map((game) => game.source);
-  assert.equal(sources.length, 30);
+  assert.equal(sources.length, 31);
   assert.deepEqual(fileScopes.get(file), sources);
   const plan = incrementalPlan({ ...context, fileScopes });
   assert.equal(plan.h5_build_type_checks, true);

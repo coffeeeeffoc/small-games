@@ -1,0 +1,38 @@
+name: small-games-admin-local
+services:
+  admin-web:
+    build:
+      context: ../../apps/admin-web/dist
+      additional_contexts:
+        helpers: ../../scripts
+      dockerfile_inline: |
+        FROM node:24.21.0-bookworm-slim
+        WORKDIR /site
+        COPY --from=helpers admin-local-web.mjs admin-csp.mjs competition-ingress.mjs ./
+        COPY . ./dist/
+        USER node
+        CMD ["node", "admin-local-web.mjs", "--container"]
+    ports:
+      - '127.0.0.1:5182:5182'
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const get = path => fetch('http://127.0.0.1:5182' + path);
+          Promise.all([get('/login'), get('/api/session')])
+          .then(([page, api]) => process.exit(page.status === 200 && api.status === 401 ? 0 : 1))
+      interval: 30s
+      start_period: 15s
+      start_interval: 2s
+      timeout: 5s
+      retries: 3
+networks:
+  default:
+    external: true
+    name: ${ADMIN_STACK:-carrom-local-test}_default

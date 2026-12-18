@@ -8,10 +8,13 @@
 
 ```powershell
 pnpm --dir games/local/carrom-club backend:rebuild --admin
-pnpm --dir apps/admin-web dev:club
+pnpm --dir apps/admin-web build
+docker compose -f infra/admin-console/compose.local.yaml up -d --build --wait
 ```
 
-启动器带起 Runtime、Management、Kart 和静态预览。Management 只监听回环地址，管理前端为 `http://127.0.0.1:5182/`。沿用 [GitHub OAuth 本地配置](night-overwatch-local-selftest.md)。常规重启可用 `node scripts/carrom-local-backend.mjs --admin`，后端源码更新时再重建。
+启动器带起 Runtime、Management、Kart 和静态预览。Management 和[管理前端](http://127.0.0.1:5182/login)只向本机开放。沿用 [GitHub OAuth 本地配置](night-overwatch-local-selftest.md)。常规重启可用 `node scripts/carrom-local-backend.mjs --admin`，后端源码更新时再重建。
+
+后管使用独立的 `small-games-admin-local` 容器，关闭终端后仍然运行，Docker 重启时自动恢复，手动停止的容器除外。镜像只复制前端构建产物和三个服务脚本。更新后管时重新运行上面最后两条命令。健康检查要求登录页返回 200，未登录的 `/api/session` 返回 401。端口 5182 与 Vite 开发服务互斥，切回开发时先运行 `docker compose -f infra/admin-console/compose.local.yaml stop`。
 
 | 游戏           | 测试包或 Web 构建                    | Sakura 页面路径                           | 上架资料                                                                 |
 | -------------- | ------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------ |
@@ -37,7 +40,17 @@ H5 预设通过 `SMALL_GAMES_BUILD_PROFILE` 选择，运行 `pnpm build:games --
 
 在本地验证一个临时测试游戏的准入变更和恢复，通过后管审计和新开局请求核对相同发布版次。存量对局、排行榜和公告补偿分开检查。正式发布需要对应环境的域名、角色和策略确认。[配置中心说明](../admin-console/control-center.md)
 
-夜航有自己的数据库、Management 和发布记录。使用 `pnpm --dir apps/admin-web dev` 切换到夜航管理端，原先占用同一端口的本地管理前端应先停止。让普通浏览器通过 Sakura 打开夜航联网包时，需在夜航的「公共配置」中加入隧道 HTTPS origin 并保留 TapTap 已用来源。夜航本地工具和共享后管均沿用现有的 OAuth 会话和权限核验。[夜航本地联调说明](night-overwatch-local-selftest.md)
+夜航有自己的数据库、Management 和发布记录。两套后管使用同一个 OAuth 回调地址。先保存草稿并退出登录，再切换目标网络，刷新页面后登录对应的后管。让普通浏览器通过 Sakura 打开夜航联网包时，需在夜航的「公共配置」中加入隧道 HTTPS origin 并保留 TapTap 已用来源。[夜航本地联调说明](night-overwatch-local-selftest.md)
+
+```powershell
+# 切换到夜航
+$env:ADMIN_STACK = 'night-overwatch-taptap-test'
+docker compose -f infra/admin-console/compose.local.yaml up -d --force-recreate --wait
+
+# 切回共享后管
+Remove-Item Env:ADMIN_STACK
+docker compose -f infra/admin-console/compose.local.yaml up -d --force-recreate --wait
+```
 
 ## 渠道准备
 

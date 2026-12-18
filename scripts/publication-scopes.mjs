@@ -3585,7 +3585,11 @@ export const adminDeploymentScopePaths = [
   'infra/admin-console/deploy.test.py',
   'infra/admin-console/fingerprint.sql',
 ];
-export const adminConsoleScopePaths = [...adminDeploymentScopePaths];
+export const adminConsoleScopePaths = [
+  ...adminDeploymentScopePaths,
+  'infra/admin-console/compose.local.yaml',
+  'scripts/admin-local-web.mjs',
+];
 const adminConsumers = ['services/management-api', 'apps/admin-web'];
 export const adminControlIntegrationScopePaths = [
   'scripts/admin-control-postgres.mjs',
@@ -6297,7 +6301,7 @@ export function reviewedSharedFileScopes({
           ...competitionServiceIds.map((id) => competitionConsumers[id]),
           ...assertSixH5(games, packages, readHead),
         ];
-        assert.equal(sources.length, 30);
+        assert.equal(sources.length, 31);
         assert.equal(new Set(sources).size, sources.length);
         for (const source of sources) {
           const entries = games.filter((game) => game.source === source);

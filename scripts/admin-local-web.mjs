@@ -1,0 +1,68 @@
+import { createServer, request } from 'node:http';
+import { adminCspPlugin } from './admin-csp.mjs';
+import { managementIngressPattern } from './competition-ingress.mjs';
+
+// Docker publishes this listener on loopback only. Keep the browser's original
+// Host, Origin, session and CSRF checks when forwarding to the selected stack.
+const host = '127.0.0.1:5182';
+const routes = new RegExp(managementIngressPattern);
+const forwarded = [
+  'cookie',
+  'origin',
+  'content-type',
+  'content-length',
+  'x-csrf-token',
+  'access-control-request-method',
+  'access-control-request-headers',
+];
+
+function proxy(req, res) {
+  if (!routes.test(req.url.split('?')[0]) || !['GET', 'POST', 'OPTIONS'].includes(req.method)) {
+    res.writeHead(404).end();
+    return;
+  }
+  const headers = { host };
+  for (const name of forwarded) {
+    if (req.headers[name] !== undefined) headers[name] = req.headers[name];
+  }
+  const upstream = request(
+    {
+      hostname: 'management',
+      port: 43001,
+      method: req.method,
+      path: req.url,
+      headers,
+      timeout: 75000,
+    },
+    (response) => {
+      res.writeHead(response.statusCode, response.headers);
+      response.on('error', () => res.destroy());
+      response.pipe(res);
+    },
+  );
+  upstream.on('timeout', () => upstream.destroy());
+  upstream.on('error', () => {
+    if (res.headersSent) res.destroy();
+    else res.writeHead(502).end();
+  });
+  req.on('error', () => upstream.destroy());
+  req.pipe(upstream);
+}
+
+// Use the same finite document/asset routes and per-response nonce as preview.
+let serve;
+adminCspPlugin().configurePreviewServer({
+  config: { root: process.cwd(), build: { outDir: 'dist' } },
+  middlewares: {
+    use: (handler) => {
+      serve = handler;
+    },
+  },
+});
+createServer((req, res) => {
+  if (req.headers.host !== host || !req.url.startsWith('/') || req.url.startsWith('//')) {
+    res.writeHead(403).end();
+    return;
+  }
+  serve(req, res, () => proxy(req, res)).catch(() => res.destroy());
+}).listen(5182, process.argv.includes('--container') ? '0.0.0.0' : '127.0.0.1');
