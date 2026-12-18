@@ -8,6 +8,27 @@ import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
 
 const data = JSON.parse(await readFile(new URL('../src/game-assessments.json', import.meta.url)));
+const registry = JSON.parse(
+  await readFile(new URL('../src/standalone-games.json', import.meta.url)),
+);
+const gameIds = (games) => games.map((game) => game.id).sort();
+const groups = {
+  previous: '上轮已改造',
+  current: '本轮改造',
+  later: '有潜力 · 后续改造',
+  hold: '暂缓投入',
+};
+const all = gameIds(registry);
+assert.equal(new Set(all).size, all.length, 'duplicate game in registry');
+assert.deepEqual(gameIds(data.games), all, 'assessments must cover the registered games exactly');
+const scheduled = Object.fromEntries(
+  Object.keys(groups).map((key) => [key, data.games.filter((game) => game.schedule === key)]),
+);
+assert.deepEqual(gameIds(Object.values(scheduled).flat()), all, 'unknown schedule');
+const potential = data.games.filter((game) => game.potential.includes('potential'));
+const none = data.games.filter((game) => game.potential.includes('none'));
+const mobileCurrent = scheduled.current.filter((game) => game.platforms.includes('mobile'));
+const countLabel = (count, total) => (count === total ? String(total) : `${count} / ${total}`);
 const output = new URL(
   process.env.CAPTURE_GAME_EVIDENCE === '1'
     ? '../../../docs/plans/2026-10-11-catalog-complete-verification/'
@@ -52,23 +73,12 @@ try {
     const ids = async () =>
       (await articles.evaluateAll((items) => items.map((item) => item.dataset.gameId))).sort();
     await page.goto(`${base}?dev=0`);
-    await expect(articles).toHaveCount(40);
-    assert.deepEqual(await ids(), data.games.map((game) => game.id).sort());
-    for (const [schedule, label, count] of [
-      ['previous', '上轮已改造', 7],
-      ['current', '本轮改造', 16],
-      ['later', '有潜力 · 后续改造', 17],
-      ['hold', '暂缓投入', 0],
-    ]) {
+    await expect(articles).toHaveCount(all.length);
+    assert.deepEqual(await ids(), all);
+    for (const [schedule, label] of Object.entries(groups)) {
       await activate(tab(label));
-      await expect(articles).toHaveCount(count);
-      assert.deepEqual(
-        await ids(),
-        data.games
-          .filter((game) => game.schedule === schedule)
-          .map((game) => game.id)
-          .sort(),
-      );
+      await expect(articles).toHaveCount(scheduled[schedule].length);
+      assert.deepEqual(await ids(), gameIds(scheduled[schedule]));
       assert(
         await articles.evaluateAll((items) =>
           items.every((item) => {
@@ -85,23 +95,32 @@ try {
     }
     await activate(tab('全部游戏'));
     await activate(page.locator('.catalog-facet').getByRole('button', { name: /^有潜力/ }));
-    await expect(articles).toHaveCount(40);
-    await expect(tab('暂缓投入')).toContainText('0');
+    await expect(articles).toHaveCount(potential.length);
+    assert.deepEqual(await ids(), gameIds(potential));
+    await expect(tab('暂缓投入').locator('.facet-count')).toHaveText(
+      countLabel(
+        potential.filter((game) => game.schedule === 'hold').length,
+        scheduled.hold.length,
+      ),
+    );
     await activate(tab('清空筛选'));
     await activate(tab('全部游戏'));
     await activate(page.locator('.catalog-facet').getByRole('button', { name: /^毫无潜力/ }));
-    await expect(articles).toHaveCount(0);
-    assert.deepEqual(await ids(), []);
+    await expect(articles).toHaveCount(none.length);
+    assert.deepEqual(await ids(), gameIds(none));
     await activate(tab('清空筛选'));
     await activate(tab('本轮改造'));
     await activate(page.locator('.catalog-facet').getByRole('button', { name: /^移动端小游戏/ }));
-    await expect(articles).toHaveCount(14);
-    await expect(tab('本轮改造')).toContainText('14 / 16');
+    const selectedIds = gameIds(mobileCurrent);
+    await expect(articles).toHaveCount(selectedIds.length);
+    await expect(tab('本轮改造').locator('.facet-count')).toHaveText(
+      countLabel(selectedIds.length, scheduled.current.length),
+    );
     await activate(page.getByRole('button', { name: '详情卡片', exact: true }));
-    const selectedIds = await ids();
+    assert.deepEqual(await ids(), selectedIds);
     const savedUrl = page.url();
     await page.reload();
-    await expect(articles).toHaveCount(14);
+    await expect(articles).toHaveCount(selectedIds.length);
     assert.deepEqual(await ids(), selectedIds);
     assert.equal(new URL(page.url()).searchParams.get('catalogTab'), 'current');
     assert.equal(new URL(page.url()).searchParams.get('catalog_platforms'), 'mobile');
@@ -119,12 +138,12 @@ try {
     await activate(chase.getByRole('link', { name: '进入游戏', exact: true }));
     await expect(page.frameLocator('iframe').getByText('目录往返导航验证')).toBeVisible();
     await activate(page.getByRole('button', { name: '返回目录', exact: true }));
-    await expect(articles).toHaveCount(14);
+    await expect(articles).toHaveCount(selectedIds.length);
     assert.deepEqual(await ids(), selectedIds);
     await page.goBack(); // Return to the game entry in browser history.
     await expect(page.locator('iframe')).toHaveCount(1);
     await page.goBack(); // Return to the filtered catalog before launch.
-    await expect(articles).toHaveCount(14);
+    await expect(articles).toHaveCount(selectedIds.length);
     assert.deepEqual(await ids(), selectedIds);
     assert.equal(page.url(), savedUrl);
     assert(
@@ -148,26 +167,20 @@ try {
     if (width === 390)
       await chase.screenshot({ path: fileURLToPath(new URL('card-390.png', output)) });
     await page.goto(`${base}?catalogTab=focus`);
-    await expect(articles).toHaveCount(7);
+    await expect(articles).toHaveCount(scheduled.previous.length);
     await expect(tab('上轮已改造')).toHaveAttribute('aria-pressed', 'true');
-    assert.deepEqual(
-      await ids(),
-      data.games
-        .filter((game) => game.schedule === 'previous')
-        .map((game) => game.id)
-        .sort(),
-    );
+    assert.deepEqual(await ids(), gameIds(scheduled.previous));
     assert.deepEqual(errors, []);
     report.push({
       width,
       input: touch ? 'Chromium touch emulation' : 'mouse',
-      all: 40,
-      potential: 40,
-      previous: 7,
-      current: 16,
-      later: 17,
-      hold: 0,
-      mobileCurrent: 14,
+      all: all.length,
+      potential: potential.length,
+      previous: scheduled.previous.length,
+      current: scheduled.current.length,
+      later: scheduled.later.length,
+      hold: scheduled.hold.length,
+      mobileCurrent: selectedIds.length,
       checks: [
         'all exact IDs',
         'exclusive schedule groups',
@@ -189,7 +202,7 @@ try {
     new URL('browser-report.json', output),
     JSON.stringify(
       {
-        environment: 'Linux Chromium; mobile input is emulated, not a native-device validation',
+        environment: `${process.platform} Chromium with emulated mobile input`,
         source:
           'Shell source served by Vite; iframe uses a navigation fixture, not gameplay validation',
         results: report,
