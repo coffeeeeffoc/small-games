@@ -875,6 +875,7 @@ export function runIncrementalToolChecks({
     'place-and-clear': ['publishing.browser.mjs'],
     'flick-arena': ['publishing.browser.mjs'],
     'moss-garden': ['publishing.browser.mjs'],
+    'my-orchard': ['browser.mjs'],
     'chase-thief': ['publishing.browser.mjs'],
     'tiny-signals': ['publishing.browser.mjs'],
     'wulong-city': ['publishing.browser.mjs'],

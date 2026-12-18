@@ -2,13 +2,19 @@ import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 import { context } from 'esbuild';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 const record = process.argv.includes('--record');
-const out = 'outputs/check/';
+const out = fileURLToPath(new URL('../outputs/check/', import.meta.url));
 await mkdir(out, { recursive: true });
 const server = await context({});
-const { port } = await server.serve({ servedir: 'dist', host: '127.0.0.1', port: 0 });
+const { port } = await server.serve({
+  servedir: fileURLToPath(new URL('../dist/', import.meta.url)),
+  host: '127.0.0.1',
+  port: 0,
+});
 const url = 'http://127.0.0.1:' + port + '/';
 const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || process.env.CHROMIUM_PATH,
   ...(process.env.ORCHARD_CHROME ? { channel: 'chrome' } : {}),
 });
 const errors = [];
