@@ -461,6 +461,16 @@ main.control-main {
   font-size: 15px;
   padding: 10px 4px;
 }
+@media (max-width: 390px) {
+  .page-tabs .ant-tabs-tab {
+    font-size: 14px;
+    padding-inline: 2px;
+    min-height: 44px;
+  }
+  .page-tabs .ant-tabs-tab + .ant-tabs-tab {
+    margin-inline-start: 8px;
+  }
+}
 .status-bar {
   display: flex;
   flex-wrap: wrap;

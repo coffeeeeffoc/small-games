@@ -40,7 +40,7 @@ H5 预设通过 `SMALL_GAMES_BUILD_PROFILE` 选择，运行 `pnpm build:games --
 
 在本地验证一个临时测试游戏的准入变更和恢复，通过后管审计和新开局请求核对相同发布版次。存量对局、排行榜和公告补偿分开检查。正式发布需要对应环境的域名、角色和策略确认。[配置中心说明](../admin-console/control-center.md)
 
-夜航有自己的数据库、Management 和发布记录。两套后管使用同一个 OAuth 回调地址。先保存草稿并退出登录，再切换目标网络，刷新页面后登录对应的后管。让普通浏览器通过 Sakura 打开夜航联网包时，需在夜航的「公共配置」中加入隧道 HTTPS origin 并保留 TapTap 已用来源。[夜航本地联调说明](night-overwatch-local-selftest.md)
+夜航有自己的数据库、Management 和发布记录。两套后管使用同一个 OAuth 回调地址，容器按目标网络隔离登录会话和授权流程的 Cookie。切换会影响本机所有后管标签页，先保存草稿，切换后刷新页面并核对发布记录。每套后管首次访问都需单独登录。让普通浏览器通过 Sakura 打开夜航联网包时，需在夜航的「公共配置」中加入隧道 HTTPS origin 并保留 TapTap 已用来源。[夜航本地联调说明](night-overwatch-local-selftest.md)
 
 ```powershell
 # 切换到夜航

@@ -6,8 +6,14 @@ import { managementIngressPattern } from './competition-ingress.mjs';
 // Host, Origin, session and CSRF checks when forwarding to the selected stack.
 const host = '127.0.0.1:5182';
 const routes = new RegExp(managementIngressPattern);
+const stack = process.env.ADMIN_STACK ?? 'carrom-local-test';
+if (!['carrom-local-test', 'night-overwatch-taptap-test'].includes(stack))
+  throw new Error('Unknown local management stack');
+// Both OAuth apps use the same loopback callback. Only forward the active
+// stack's two cookies. Keep the original shared console cookie names intact.
+const prefix = stack === 'carrom-local-test' ? '' : 'night_';
+const cookieNames = ['sg_admin_flow', 'sg_admin_session'];
 const forwarded = [
-  'cookie',
   'origin',
   'content-type',
   'content-length',
@@ -22,6 +28,12 @@ function proxy(req, res) {
     return;
   }
   const headers = { host };
+  const cookies = (req.headers.cookie ?? '')
+    .split(';')
+    .map((item) => item.trim())
+    .filter((item) => cookieNames.some((name) => item.startsWith(prefix + name + '=')))
+    .map((item) => item.slice(prefix.length));
+  if (cookies.length) headers.cookie = cookies.join('; ');
   for (const name of forwarded) {
     if (req.headers[name] !== undefined) headers[name] = req.headers[name];
   }
@@ -35,6 +47,12 @@ function proxy(req, res) {
       timeout: 75000,
     },
     (response) => {
+      const setCookies = response.headers['set-cookie'];
+      if (setCookies) {
+        response.headers['set-cookie'] = setCookies
+          .filter((item) => cookieNames.some((name) => item.startsWith(name + '=')))
+          .map((item) => prefix + item);
+      }
       res.writeHead(response.statusCode, response.headers);
       response.on('error', () => res.destroy());
       response.pipe(res);

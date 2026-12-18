@@ -51,6 +51,7 @@ export async function installControlFixture(page, granted = permissions) {
     publishedVersion,
   });
   const fixture = {
+    games: [...games],
     permissions: [...granted],
     roles: ['administrator'],
     sessionStatus: 200,
@@ -151,7 +152,7 @@ export async function installControlFixture(page, granted = permissions) {
     if (request.method() === 'GET') {
       const result = {
         catalog: {
-          games,
+          games: fixture.games,
           permissions,
           consumers: ['runtime', 'kart'],
           independentGames: [{ id: 'tianxia-chalu', managed: false }],

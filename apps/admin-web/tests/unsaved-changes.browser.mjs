@@ -13,6 +13,11 @@ export async function unsavedChangesBrowserChecks(browser, url, evidence) {
       const page = await context.newPage();
       const clean = await collectBrowserErrors(page);
       const fixture = await installControlFixture(page);
+      // The dedicated Night stack predates the shared Skybound rollout.
+      if (width === 320) {
+        fixture.games = fixture.games.filter((id) => id !== 'skybound-odyssey');
+        delete fixture.state.snapshot.games['skybound-odyssey'];
+      }
       const button = (name) => page.getByRole('button', { name, exact: true });
       const textbox = (name) => page.getByRole('textbox', { name, exact: true });
       const nav = (name) =>
@@ -90,6 +95,7 @@ export async function unsavedChangesBrowserChecks(browser, url, evidence) {
       await textbox('变更理由').fill('离开保护验证');
       await activate(button('保存草稿'));
       await page.getByText('草稿已保存，尚未发布', { exact: true }).waitFor();
+      assert.deepEqual(fixture.writes.at(-1).body.snapshot.games, fixture.state.snapshot.games);
       await activate(page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }));
       await activate(nav('发布记录'));
       await stay();

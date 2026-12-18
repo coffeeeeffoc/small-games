@@ -105,7 +105,7 @@ export function ConfigWorkspace({
         ]),
       ) as Snapshot['games'],
     };
-    setSnapshot(editableSnapshot(initial));
+    setSnapshot(editableSnapshot(initial, nextCatalog.games));
     setOrigins(initial.apiOrigins.join('\n'));
     setReleaseOpen(false);
     setReason('');
@@ -155,7 +155,9 @@ export function ConfigWorkspace({
   const draftSnapshot = { ...snapshot, apiOrigins: originList };
   const dirty = !same(
     draftSnapshot,
-    state?.snapshot ? editableSnapshot(state.snapshot) : { apiOrigins: [], games: snapshot.games },
+    state?.snapshot
+      ? editableSnapshot(state.snapshot, catalog?.games)
+      : { apiOrigins: [], games: snapshot.games },
   );
   useUnsavedChanges(!!state && (dirty || !!saved || (releaseOpen && !!reason)));
   const publishedIds = new Set([

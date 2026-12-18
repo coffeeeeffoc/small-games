@@ -14,6 +14,8 @@ services:
         CMD ["node", "admin-local-web.mjs", "--container"]
     ports:
       - '127.0.0.1:5182:5182'
+    environment:
+      ADMIN_STACK: ${ADMIN_STACK:-carrom-local-test}
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

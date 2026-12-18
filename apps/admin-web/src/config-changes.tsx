@@ -4,15 +4,15 @@ import { gameNames } from './control-common';
 import { nightChanges } from './night-operations-model';
 
 export const stateNames = { enabled: '开放', draining: '停止新局', disabled: '停用并终止旧局结算' };
-export const editableSnapshot = (snapshot: Snapshot): Snapshot => ({
-  ...snapshot,
-  games: {
-    'night-overwatch': 'disabled',
-    tetracube: 'disabled',
-    'skybound-odyssey': 'disabled',
-    ...snapshot.games,
-  },
-});
+export const editableSnapshot = (snapshot: Snapshot, catalog?: string[]): Snapshot => {
+  // Older management servers reject unknown keys even for a public-only draft.
+  // Fill missing switches only when that server actually supports the game.
+  const games = { ...snapshot.games };
+  for (const id of ['night-overwatch', 'tetracube', 'skybound-odyssey']) {
+    if (!catalog || catalog.includes(id)) games[id] ??= 'disabled';
+  }
+  return { ...snapshot, games };
+};
 /** Diff grouped by what it affects, so game-specific edits read as belonging to that game. */
 export function changeGroups(before: Snapshot | null, after: Snapshot) {
   before = before && editableSnapshot(before);
