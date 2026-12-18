@@ -31,7 +31,7 @@ export async function loadAssets(web = false): Promise<GameAssets> {
   }
   const [models, image, ...sounds] = await Promise.all([
     load('city-models', cc.JsonAsset, '.json'),
-    load('facades', web ? cc.ImageAsset : cc.Texture2D, '.png'),
+    load('facades', web ? cc.ImageAsset : cc.Texture2D, web ? '.webp' : '.png'),
     ...['step', 'jump', 'slide', 'coin', 'hit', 'click'].map((n) => load(n, cc.AudioClip, '.wav')),
   ]);
   const texture = web ? new cc.Texture2D() : image;

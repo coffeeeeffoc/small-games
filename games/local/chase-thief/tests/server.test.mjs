@@ -8,6 +8,7 @@ test('static asset lookup rejects private files and all traversal forms', () => 
   assert.equal(assetFor('/'), 'index.html');
   assert.equal(assetFor('/game/core/simulation.js?v=1'), 'game/core/simulation.js');
   assert.equal(assetFor('/art/facades.png'), 'art/facades.png');
+  assert.equal(assetFor('/art/other.webp'), null);
   assert.equal(assetFor('/vendor/cocos/cc.js'), 'vendor/cocos/cc.js');
   for (const path of [
     '/package.json',
@@ -52,6 +53,13 @@ test('HTTP server serves runtime JavaScript with MIME, HEAD and safe error respo
   assert.equal(script.headers['content-type'], 'text/javascript; charset=utf-8');
   assert.equal(script.headers['x-content-type-options'], 'nosniff');
   assert(script.body.length > 0);
+  for (const name of ['icon', 'facades']) {
+    const webp = await call('/art/' + name + '.webp');
+    assert.equal(webp.status, 200);
+    assert.equal(webp.headers['content-type'], 'image/webp');
+    assert.equal(webp.body.toString('ascii', 8, 16), 'WEBPVP8L');
+    assert.equal((await call('/art/' + name + '.png')).status, 404);
+  }
   const head = await call('/dev-mode.js', 'HEAD');
   assert.equal(head.status, 200);
   assert.equal(head.headers['content-length'], String(script.body.length));

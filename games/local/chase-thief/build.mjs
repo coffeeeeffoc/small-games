@@ -13,7 +13,24 @@ await mkdir(output, { recursive: true });
 for (const name of ['index.html', 'style.css', 'bootstrap.mjs', 'dev-mode.js'])
   await cp(new URL(name, root), new URL(name, output));
 await cp(new URL('vendor/', root), new URL('vendor/', output), { recursive: true });
-await cp(new URL('assets/resources/art/', root), new URL('art/', output), { recursive: true });
+// Keep Creator's PNGs in resources. Publish only the matching lossless WebP
+// versions to the browser, including the file inventory below.
+const art = new URL('assets/resources/art/', root);
+const webArt = new Map([
+  ['icon.png', '3af42be6f2a794bc9f62d36ebeb374b852a659b1cff6c7512fddf2fce3b9bbb2'],
+  ['facades.png', 'aa4541196f122c5a1d6a47f3f2431eed83a6b480a3b1d168953ea18ea20ebcdf'],
+]);
+for (const name of await readdir(art)) {
+  if (webArt.has(name)) {
+    const png = await readFile(new URL(name, art));
+    if (createHash('sha256').update(png).digest('hex') !== webArt.get(name))
+      throw new Error('Regenerate the lossless WebP for ' + name + ' (see assets/ASSETS.md)');
+    const file = name.replace('.png', '.webp');
+    await cp(new URL('web-art/' + file, root), new URL('art/' + file, output));
+  } else {
+    await cp(new URL(name, art), new URL('art/' + name, output), { recursive: true });
+  }
+}
 const hashes = [];
 async function compile(path = '') {
   const input = new URL('assets/scripts/' + path, root),

@@ -10,6 +10,7 @@ const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.wav': 'audio/wav',
 };
 const fixed = new Set([
@@ -18,6 +19,8 @@ const fixed = new Set([
   'bootstrap.mjs',
   'dev-mode.js',
   'build-info.json',
+  'art/icon.webp',
+  'art/facades.webp',
 ]);
 export function assetFor(requestUrl) {
   const pathname = decodeURIComponent(requestUrl.split('?')[0]);
