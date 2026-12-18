@@ -1,6 +1,6 @@
 # 近月小游戏本地联机演练
 
-范围按北京时间 2026-11-18 至 2026-12-19 的 `dev` 提交和子模块版本确定。包含期间新增的我的果园，以及仅涉及专项测试或共用构建的动物营救、小贼哪里跑和浪湾卡丁车。12 款游戏在同一个[本机试玩维护页](http://127.0.0.1:5182/games?local)操作。玩家打开 Sakura 隧道下的 `/games-test/` 选择游戏。
+范围按北京时间 2026-11-18 至 2026-12-19 的 `dev` 提交和子模块版本确定。包含期间新增的我的果园，以及仅涉及专项测试或共用构建的打破笼子接住人、小贼哪里跑和浪湾卡丁车。12 款游戏在同一个[本机试玩维护页](http://127.0.0.1:5182/games?local)操作。玩家打开 Sakura 隧道下的 `/games-test/` 选择游戏。
 
 ## 部署和构建
 
@@ -28,7 +28,7 @@ node infra/admin-console/local-games/start.mjs
 | 克朗棋         | `carrom-club` H5                     | `/carrom-test/play/`                      | [八类目录](../../games/local/carrom-club/publishing/STATUS.md)           |
 | 穿云落星       | 独立 Creator Web                     | `/games-test/play/tower-brake/`           | [八类目录](../../games/local/tower-brake/publishing/STATUS.md)           |
 | 夜航守望       | 独立 Creator Web                     | `/games-test/play/night-overwatch/`       | [八类目录](../../games/local/night-overwatch/publishing/STATUS.md)       |
-| 动物营救       | 独立 Web，匿名身份、回放验分、排行榜 | `/games-test/play/cage-rescue/`           | [基础资料及状态](../../games/local/cage-rescue/publishing/STATUS.md)     |
+| 打破笼子接住人 | 独立 Web，匿名身份、回放验分、排行榜 | `/games-test/play/cage-rescue/`           | [基础资料及状态](../../games/local/cage-rescue/publishing/STATUS.md)     |
 | 浪湾卡丁车     | 独立 Creator Web，使用 `/kart` WSS   | `/games-test/play/carding-car/`           | 需要归档当前版本的八类资料                                               |
 | 小贼哪里跑     | 独立 Web，好友距离挑战               | `/games-test/play/chase-thief/`           | 素材留在本机交付目录                                                     |
 | 我的果园       | 独立 Web，在线邀请与果园快照         | `/games-test/play/my-orchard/`            | [八类目录](../../games/local/my-orchard/publishing/STATUS.md)            |

@@ -6,6 +6,16 @@ import { games, byId, admission, validInvite } from './catalog.mjs';
 import { createMaintenance } from './server.mjs';
 import { gateway } from './gateway.mjs';
 import { previewGames } from '../../../scripts/club-preview.mjs';
+import { readFile } from 'node:fs/promises';
+
+test('preview titles agree with the corresponding game packages', async () => {
+  for (const { id, title } of games) {
+    const folder = id === 'xiangqi-five' ? 'submodules' : 'local';
+    const file = new URL('../../../games/' + folder + '/' + id + '/README.md', import.meta.url);
+    const heading = (await readFile(file, 'utf8')).split('\n')[0];
+    assert.ok(heading.startsWith('# ' + title), id + ' title: ' + heading);
+  }
+});
 
 test('every local build has an independent entry and admissions preserve in-flight traffic', () => {
   assert.equal(byId.size, games.length);

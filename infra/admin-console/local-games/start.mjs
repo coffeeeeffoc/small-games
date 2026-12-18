@@ -54,10 +54,8 @@ async function check(base) {
   });
   assert.equal(result.status, 200);
   const rows = await result.json();
-  assert.deepEqual(
-    rows.map((g) => g.id),
-    games.map((g) => g.id),
-  );
+  const identity = ({ id, title, path, service }) => ({ id, title, path, service });
+  assert.deepEqual(rows.map(identity), games.map(identity));
   for (const row of rows) {
     await status(base + row.path, row.open ? 200 : 503, 'HEAD');
     console.log(row.id, row.open ? 'ready' : 'maintenance');
