@@ -3589,6 +3589,14 @@ export const adminConsoleScopePaths = [
   ...adminDeploymentScopePaths,
   'infra/admin-console/compose.local.yaml',
   'scripts/admin-local-web.mjs',
+  'infra/admin-console/local-games/catalog.mjs',
+  'infra/admin-console/local-games/compose.yaml',
+  'infra/admin-console/local-games/gateway.mjs',
+  'infra/admin-console/local-games/lobby.html',
+  'infra/admin-console/local-games/lobby.js',
+  'infra/admin-console/local-games/server.mjs',
+  'infra/admin-console/local-games/start.mjs',
+  'infra/admin-console/local-games/maintenance.test.mjs',
 ];
 const adminConsumers = ['services/management-api', 'apps/admin-web'];
 export const adminControlIntegrationScopePaths = [

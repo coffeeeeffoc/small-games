@@ -1,20 +1,22 @@
 # 近月小游戏本地联机演练
 
-范围按北京时间 2026-11-18 至 2026-12-18 的 `dev` 提交和子模块版本确定。八款游戏有玩法、联机或渠道接入改动。另外核查同月只有专项测试或共用构建代码改动的动物营救、小贼哪里跑和浪湾卡丁车。
+范围按北京时间 2026-11-18 至 2026-12-19 的 `dev` 提交和子模块版本确定。包含期间新增的我的果园，以及仅涉及专项测试或共用构建的动物营救、小贼哪里跑和浪湾卡丁车。12 款游戏在同一个[本机试玩维护页](http://127.0.0.1:5182/games?local)操作。玩家打开 Sakura 隧道下的 `/games-test/` 选择游戏。
 
 ## 部署和构建
 
-启动 Docker Desktop 和 Sakura Frp。现有 HTTPS 隧道指向 `127.0.0.1:43003`。共享测试 PostgreSQL 保留原数据卷。已有库升级前用 `pg_dump -Fc` 备份，并用 `pg_restore -l` 检查归档可读。以下命令从仓库根目录运行。
+启动 Docker Desktop 和 Sakura Frp。现有 HTTPS 隧道指向 `127.0.0.1:43003`。首次部署先按[夜航本地联调说明](night-overwatch-local-selftest.md)创建独立栈并配置本机 OAuth，准备下表中的 Web 制品。共享测试 PostgreSQL 保留原数据卷。已有库升级前用 `pg_dump -Fc` 备份，并用 `pg_restore -l` 检查归档可读。以下命令从仓库根目录运行。
 
 ```powershell
 pnpm --dir games/local/carrom-club backend:rebuild --admin
 pnpm --dir apps/admin-web build
-docker compose -f infra/admin-console/compose.local.yaml up -d --build --wait
+node infra/admin-console/local-games/start.mjs
 ```
 
 启动器带起 Runtime、Management、Kart 和静态预览。Management 和[管理前端](http://127.0.0.1:5182/login)只向本机开放。沿用 [GitHub OAuth 本地配置](night-overwatch-local-selftest.md)。常规重启可用 `node scripts/carrom-local-backend.mjs --admin`，后端源码更新时再重建。
 
-后管使用独立的 `small-games-admin-local` 容器，关闭终端后仍然运行，Docker 重启时自动恢复，手动停止的容器除外。镜像只复制前端构建产物和三个服务脚本。更新后管时重新运行上面最后两条命令。健康检查要求登录页返回 200，未登录的 `/api/session` 返回 401。端口 5182 与 Vite 开发服务互斥，切回开发时先运行 `docker compose -f infra/admin-console/compose.local.yaml stop`。
+后管和试玩服务使用独立的 Docker Compose 项目 `small-games-admin-local`、`small-games-rehearsal`。关闭终端后仍然运行，Docker 重启时自动恢复，手动停止的容器除外。后管镜像只复制前端构建产物和三个服务脚本。更新后管时重新运行上面最后两条命令。健康检查要求登录页返回 200，未登录的 `/api/session` 返回 401。端口 5182 与 Vite 开发服务互斥，切回开发时先运行 `docker compose -f infra/admin-console/compose.local.yaml stop`。
+
+已有栈可用 `node infra/admin-console/local-games/start.mjs --all` 唤起夜航、共享后端、试玩服务及共享后管。启动器复用现有制品，先跑 `maintenance.test.mjs`，再按标记更新本机夜航网关，检查 nginx 配置、各款入口和管理接口隔离。网关配置或本地检查失败会还原改动。仅验收用 `--check`，只移除本工具追加的网关规则用 `--rollback`，该操作会撤掉大厅、好友邀请和试玩限制，保留原游戏入口及数据库。切换隧道需同时检查环境变量 `PUBLIC_ORIGIN`、游戏构建地址、后端允许来源和测试策略。
 
 | 游戏           | 测试包或 Web 构建                    | Sakura 页面路径                           | 上架资料                                                                 |
 | -------------- | ------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------ |
@@ -28,13 +30,28 @@ docker compose -f infra/admin-console/compose.local.yaml up -d --build --wait
 | 夜航守望       | 独立 Creator Web                     | `/games-test/play/night-overwatch/`       | [八类目录](../../games/local/night-overwatch/publishing/STATUS.md)       |
 | 动物营救       | 独立 Web，匿名身份、回放验分、排行榜 | `/games-test/play/cage-rescue/`           | [基础资料及状态](../../games/local/cage-rescue/publishing/STATUS.md)     |
 | 浪湾卡丁车     | 独立 Creator Web，使用 `/kart` WSS   | `/games-test/play/carding-car/`           | 需要归档当前版本的八类资料                                               |
-| 小贼哪里跑     | 现有离线 Web，联机及后管能力待实现   | 无联网入口                                | 素材留在本机交付目录                                                     |
+| 小贼哪里跑     | 独立 Web，好友距离挑战               | `/games-test/play/chase-thief/`           | 素材留在本机交付目录                                                     |
+| 我的果园       | 独立 Web，在线邀请与果园快照         | `/games-test/play/my-orchard/`            | [八类目录](../../games/local/my-orchard/publishing/STATUS.md)            |
 
 H5 预设通过 `SMALL_GAMES_BUILD_PROFILE` 选择，运行 `pnpm build:games --target taptap-h5 --build-type test`。无界滑行使用 `pnpm --dir games/local/skybound-odyssey preview:club <批次目录>`。围捕两款与象五子棋在联网 Web 构建时同步预览。替换其他测试目录时核对 ZIP 和文件 SHA-256，只复制 Web 运行文件，最后替换入口。克朗棋的挂载点为游戏目录内的 `dist`，其余游戏各有 `.scratch/carrom-selftest/play/<game-id>` 挂载点。
 
 独立 Web 使用相应游戏的 `build` 命令。`COMPETITION_PUBLIC_API_URL` 设为当前隧道下的 `/games-test/api/competition/v1`，夜航使用独立测试库的 `/api/competition/v1`。卡丁车在实际 Creator 构建时设置 `KART_SERVER_URL` 为同一隧道的 `wss://…/kart`。需要应用新地址时使用真实构建，避免沿用包含旧地址的预构建文件。部署时核对页面、构建配置、访客会话及各游戏业务请求。[统一构建指南](game-builds.md)
 
 ## 本地管理控制
+
+在同一浏览器打开[试玩维护](http://127.0.0.1:5182/games?local)，用共享后管账号登录。外部浏览器和内联浏览器各自持有会话。若登录后回到欢迎页，点「试玩维护」。列表来自[统一登记表](../../infra/admin-console/local-games/catalog.mjs)。`control.read` 可查每款的入口、制品指纹、服务探活、打开次数和最近 20 次变更。次数按允许的入口 GET 累计，包含重复打开。入口指纹只涵盖入口页和存在的配置、清单等文件。服务探活不代表各渠道均已放行。
+
+有 `control.publish` 权限可点「维护设置」单独暂停或恢复试玩、发布或清空大厅公告。应用时校验当前登录、来源、CSRF 和该游戏的修订号。操作人和历史记录只对后管可见。状态、计数及邀请存放在独立 SQLite 数据卷中，重建容器时保留。管理端口 43005 不映射到宿主机或隧道。维护拦截该游戏入口、创建和加入房间、匹配、新开单局或卡丁车新连接，保留已有连接和结算，卡丁车断线重连需等重新开放。已打开的单机客户端仍可本地游玩。此层不改变正式 Runtime 策略、玩家资产或版本登记。
+
+我的果园与小贼哪里跑使用异步好友邀请。先在同一设备同一浏览器通过大厅进入游戏，采摘保存一次或结束一场普通追逐。返回大厅，点「邀请串门」或「发起挑战」并复制链接。仅在主动点击后上传果园外观快照或街区与距离，邀请 24 小时有效。访客试摘不改好友存档，距离由好友在同街区完成后返回链接对比，不计公开排名。维护时暂停签发和读取邀请。
+
+### 接入另一款游戏
+
+1. 在登记表填写稳定 ID、中文名、玩法和服务类型。共享 Runtime 使用默认类型，现有独立服务按其真实健康地址接入。普通 Web 入口约定为 `/games-test/play/<id>/`。构建时只把可公开的 Web 文件放入该游戏的挂载目录。
+2. 共享服务在 [previewGames](../../scripts/club-preview.mjs) 登记制品挂载，在 [预览网关](../../infra/docker/carrom-preview.conf) 逐项开放实际用到的玩家 API。新协议同时补充 `admission` 和 `gateway.mjs` 的入口匹配，保留已有对局的退出和结算。带邀请的独立游戏需显式定义可分享字段、校验和消费方式。
+3. 运行 `node --test infra/admin-console/local-games/maintenance.test.mjs` 和上面的部署命令。用两个独立访客实测业务链路，在后管短时关闭一款，检查对应入口和新局返回 503、其他入口仍可访问，恢复并查审计。最后运行 `node infra/admin-console/local-games/start.mjs --check`。
+
+### 原有后端策略和版本管理
 
 共享库的首次控制发布需要通过 GitHub OAuth 绑定该库管理员。在「公共配置」保存并发布实际测试来源，包括当前 Sakura HTTPS origin 和仍在使用的本机或渠道 origin。在「游戏状态」发布所需启用策略，无界滑行和空间俄罗斯方块在空库默认关闭。完成两个发布后再运行 `node scripts/carrom-local-backend.mjs --admin`。启动器检测到已发布配置时给 Runtime 和 Kart 启用策略执行。Kart 的 WSS 接入来源仍由本地 Compose 配置维护。
 
@@ -54,4 +71,4 @@ docker compose -f infra/admin-console/compose.local.yaml up -d --force-recreate 
 
 ## 渠道准备
 
-八款主体游戏使用表中的八类资料。克朗棋的 12 张归档截图需按渠道数量要求选择，优先使用回拉瞄准、传统棋桌、两极引力、冰封棋阵、无尽模式和练习球路。核对选中的宣传片和实录开头是否出现核心操作。素材准备之后由发行主体核对权属、隐私政策、合法域名、平台登录、广告位和实体设备。Git 中只提交源码、可公开的素材和复现说明。测试数据库、会话、备份、批次制品、私有配置和包含测试身份的原始记录保存在本机。[上架资料规范](../game-publishing.md)
+按表中每款的上架状态核查八类资料。克朗棋的 12 张归档截图需按渠道数量要求选择，优先使用回拉瞄准、传统棋桌、两极引力、冰封棋阵、无尽模式和练习球路。核对选中的宣传片和实录开头是否出现核心操作。素材准备之后由发行主体核对权属、隐私政策、合法域名、平台登录、广告位和实体设备。Git 中只提交源码、可公开的素材和复现说明。测试数据库、会话、备份、批次制品、私有配置和包含测试身份的原始记录保存在本机。[上架资料规范](../game-publishing.md)

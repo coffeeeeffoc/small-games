@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>小游戏联机试玩</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f5f7f3;
+        color: #132b28;
+        font:
+          16px/1.6 system-ui,
+          'Microsoft YaHei',
+          sans-serif;
+      }
+      main {
+        max-width: 1040px;
+        margin: auto;
+        padding: max(32px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+          max(44px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(30px, 6vw, 44px);
+        letter-spacing: -0.04em;
+      }
+      h2 {
+        font-size: 20px;
+      }
+      small {
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        color: #22775e;
+      }
+      p {
+        color: #526762;
+        font-size: 14px;
+      }
+      #games {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 284px), 1fr));
+        gap: 15px;
+        margin-top: 22px;
+      }
+      article,
+      aside {
+        border: 1px solid #d9e2d9;
+        border-radius: 20px;
+        background: #fff;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      aside {
+        margin-top: 22px;
+        background: #e4f4de;
+      }
+      aside:empty {
+        display: none;
+      }
+      button,
+      a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 46px;
+        border-radius: 13px;
+        background: #105b49;
+        color: white;
+        padding: 8px 16px;
+        font: 600 15px system-ui;
+        text-decoration: none;
+        border: 0;
+        cursor: pointer;
+      }
+      button {
+        background: #e5f1ea;
+        color: #124e40;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      input {
+        font: inherit;
+        min-width: 0;
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #b4c9c0;
+        border-radius: 9px;
+      }
+      a:focus-visible,
+      button:focus-visible {
+        outline: 3px solid #e8ab41;
+        outline-offset: 2px;
+      }
+      article div {
+        margin-top: auto;
+        display: flex;
+        flex-wrap: wrap;
+        padding-top: 10px;
+        gap: 8px;
+      }
+      strong {
+        color: #a63b1c;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+      article span {
+        font-size: 14px;
+        overflow-wrap: anywhere;
+        color: #41524e;
+      }
+    </style>
+    <script src="/games-test/local/lobby.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <small>SMALL GAMES　/　在线预演</small>
+      <h1>选个游戏，一起玩</h1>
+      <p>联机数据保存在测试服。试玩期间请勿输入个人信息。</p>
+      <aside id="invitation" aria-live="polite"></aside>
+      <section id="games" aria-label="游戏列表">正在连接试玩服务…</section>
+    </main>
+  </body>
+</html>

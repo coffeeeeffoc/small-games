@@ -40,6 +40,26 @@ main.control-main {
   line-height: 1.8;
   font-size: 14px;
 }
+.local-games {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  overflow-wrap: anywhere;
+}
+.local-games h2 {
+  font-size: 20px;
+  margin: 0 0 12px;
+}
+.local-games .control-actions {
+  align-items: center;
+  justify-content: space-between;
+}
+.local-games a,
+.control-center .local-games .ant-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .control-center .ant-btn {
   min-height: 36px;
   height: auto;

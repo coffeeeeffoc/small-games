@@ -1,0 +1,45 @@
+name: small-games-rehearsal
+services:
+  game-maintenance:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM node:24.21.0-bookworm-slim
+        WORKDIR /app
+        RUN mkdir /state && chown node:node /state
+        COPY catalog.mjs server.mjs lobby.html lobby.js ./
+        USER node
+        CMD ["node","server.mjs"]
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the Sakura HTTPS origin}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    volumes:
+      - state:/state
+      - ../../../.scratch/carrom-selftest/play:/play:ro
+      - ../../../games/local/carrom-club/dist:/carrom:ro
+    networks: [shared, edge]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:43004/health').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 20s
+      start_interval: 2s
+      start_period: 10s
+      timeout: 5s
+      retries: 3
+networks:
+  shared:
+    external: true
+    name: carrom-local-test_default
+  edge:
+    external: true
+    name: night-overwatch-taptap-test_default
+volumes:
+  state:

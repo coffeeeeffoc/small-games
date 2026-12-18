@@ -23,7 +23,15 @@ const forwarded = [
 ];
 
 function proxy(req, res) {
-  if (!routes.test(req.url.split('?')[0]) || !['GET', 'POST', 'OPTIONS'].includes(req.method)) {
+  const maintenance = stack === 'carrom-local-test' && req.url === '/api/local-games';
+  if (maintenance && req.method === 'HEAD') {
+    res.writeHead(204, { 'x-local-games': '1', 'cache-control': 'no-store' }).end();
+    return;
+  }
+  if (
+    !(maintenance || routes.test(req.url.split('?')[0])) ||
+    !['GET', 'POST', 'OPTIONS'].includes(req.method)
+  ) {
     res.writeHead(404).end();
     return;
   }
@@ -39,8 +47,8 @@ function proxy(req, res) {
   }
   const upstream = request(
     {
-      hostname: 'management',
-      port: 43001,
+      hostname: maintenance ? 'game-maintenance' : 'management',
+      port: maintenance ? 43005 : 43001,
       method: req.method,
       path: req.url,
       headers,

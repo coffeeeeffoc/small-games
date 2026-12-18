@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { Alert } from 'antd';
 import { createControlApi, type Permission, type Session } from './control-api';
@@ -8,6 +8,9 @@ import { RolesPage } from './roles-page';
 import { AuditPage } from './audit-page';
 import { ReleasesPage } from './release-page';
 import { PlayersPage } from './players-page';
+import { LocalGames } from './local-games';
+
+const localConsole = location.host === '127.0.0.1:5182';
 
 const pages = [
   ['/config', '公共配置', 'control.read'],
@@ -19,16 +22,38 @@ const pages = [
   ['/audit', '审计', 'audit.read'],
 ] as const;
 export function ControlNavigation({ session }: { session: Session }) {
+  const [local, setLocal] = useState(false);
+  const { search, pathname } = useLocation();
+  useEffect(() => {
+    if (!localConsole || !session.permissions.includes('control.read')) return;
+    const abort = new AbortController();
+    fetch('/api/local-games', { method: 'HEAD', signal: abort.signal })
+      .then((r) => setLocal(r.headers.get('x-local-games') === '1'))
+      .catch(() => {});
+    return () => abort.abort();
+  }, [session]);
   if (!session.permissions.length) return null;
   return (
     <nav className="control-nav" aria-label="管理导航">
       <NavLink to="/" end>
         欢迎
       </NavLink>
+      {local && (
+        <Link
+          to="/games?local"
+          className={pathname === '/games' && search === '?local' ? 'active' : undefined}
+        >
+          试玩维护
+        </Link>
+      )}
       {pages
         .filter(([, , permission]) => session.permissions.includes(permission))
         .map(([path, title]) => (
-          <NavLink key={path} to={path}>
+          <NavLink
+            key={path}
+            to={path}
+            className={({ isActive }) => (isActive && search !== '?local' ? 'active' : '')}
+          >
             {title}
           </NavLink>
         ))}
@@ -42,7 +67,7 @@ export function ControlCenter({
   session: Session;
   refresh: () => Promise<void>;
 }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const api = useMemo(() => createControlApi(session, refresh), [session.csrfToken]);
   const permission = pages.find(([path]) => path === pathname)?.[2] as Permission | undefined;
   if (!permission || !session.permissions.includes(permission))
@@ -57,7 +82,9 @@ export function ControlCenter({
     );
   return (
     <section className="control-center">
-      {pathname === '/config' || pathname === '/games' ? (
+      {localConsole && pathname === '/games' && search === '?local' ? (
+        <LocalGames session={session} />
+      ) : pathname === '/config' || pathname === '/games' ? (
         <ConfigWorkspace
           key={pathname}
           api={api}
