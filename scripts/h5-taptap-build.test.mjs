@@ -87,6 +87,23 @@ test('compiler environment fixes child memory/thread limits and never inherits a
   });
 });
 
+test('H5 compiler only forwards registered TapTap game keys and known setting names', () => {
+  const env = compilerEnvironment({
+    TAPTAP_MY_ORCHARD_AD_UNIT_ID: 'orchard',
+    TAPTAP_THREE_CHOOSE_TWO_AD_UNIT_ID: 'legacy',
+    TAPTAP_TWO_SIDED_BOX_INTERSTITIAL_AD_UNIT_ID: 'interstitial',
+    TAPTAP_SKYBOUND_ODYSSEY_SERVICES: '1',
+    TAPTAP_UNKNOWN_AD_UNIT_ID: 'omit',
+    TAPTAP_MY_ORCHARD_APP_SECRET: 'omit',
+    TAPTAP_MY_ORCHARD_AD_UNIT_ID_BACKUP: 'omit',
+  });
+  assert.equal(env.TAPTAP_MY_ORCHARD_AD_UNIT_ID, 'orchard');
+  assert.equal(env.TAPTAP_THREE_CHOOSE_TWO_AD_UNIT_ID, 'legacy');
+  assert.equal(env.TAPTAP_TWO_SIDED_BOX_INTERSTITIAL_AD_UNIT_ID, 'interstitial');
+  assert.equal(env.TAPTAP_SKYBOUND_ODYSSEY_SERVICES, '1');
+  assert(!Object.values(env).includes('omit'));
+});
+
 test('Night Tap login packages install the real bridge only for the configured online game', async () => {
   const workspace = await mkdtemp(path.join(tmpdir(), 'night-h5-login-'));
   const tapIdentityAppIds = { 'night-overwatch': 'tapmcjgwi2thafs87k' };
