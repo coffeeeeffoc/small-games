@@ -206,6 +206,13 @@ CCProgram orchard-fs %{
     if (s==8.0) {
       vec2 delta=v_uv*2.0-1.0;
       float alpha=1.0-smoothstep(0.03,1.0,dot(delta,delta));
+      // Overlapping shadow disks must fade into the same haze as the soil.
+      float w=atmosphere.x;
+      if(w>=2.&&w!=9.&&w!=14.) {
+        float density=w==13.?.24:w==8.?.142:w==2.?.014:.062;
+        float light=w==2.?.56:w==3.?.37:.18;
+        alpha*=light*exp(-density*length(v_world-cc_cameraPos.xyz));
+      }
       return vec4(0.045,0.06,0.095,alpha*v_tint.r);
     }
     vec3 eye=cc_cameraPos.xyz-v_world;
