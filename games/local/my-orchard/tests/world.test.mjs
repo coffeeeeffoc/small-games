@@ -344,6 +344,47 @@ test('all adopted pets coexist, respond independently and share the water bowl',
   k.step(s, c, 0.04, () => {});
   assert.equal(k.byId(5).waiting, false);
 });
+test('crowded pets separate continuously through turns, fetch and the shared water queue', () => {
+  const s = trialGarden(now),
+    c = new CameraRig(),
+    k = new Kennel(data);
+  k.sync(s, c);
+  const pets = k.pets;
+  // Exercise the logical steps without re-skinning all eight meshes for each sample.
+  for (const pet of pets) pet.rig.update = () => {};
+  function advance(dt) {
+    const last = pets.map((p) => p.pos);
+    k.step(s, c, dt, () => {});
+    for (let i = 0; i < pets.length; i++) {
+      const a = pets[i];
+      assert(len(sub(last[i], a.pos)) <= dt * 5.46, 'no snapping');
+      for (const b of pets.slice(i + 1))
+        assert(
+          len(sub(a.pos, b.pos)) >= (a.rig.length + b.rig.length) * 0.5,
+          'no intersecting bodies',
+        );
+    }
+    assert(pets.filter((p) => p.state === 'drink').length <= 1);
+  }
+  for (const pet of pets) pet.order('circle', s, c);
+  for (let i = 0; i < 170; i++) advance(i % 4 === 0 ? 0.09 : 0.025);
+  for (const pet of pets) pet.order('thirsty', s, c);
+  const drinks = new Set();
+  for (let i = 0; i < 2000 && drinks.size < 8; i++) {
+    advance(0.05);
+    for (const p of pets) if (p.state === 'drink') drinks.add(p.id);
+  }
+  assert.equal(drinks.size, 8);
+  for (const pet of pets) {
+    const next = new Kennel(data);
+    next.sync(s, c);
+    for (const a of next.pets) a.rig.update = () => {};
+    const courier = next.byId(pet.id);
+    courier.order('fetch', s, c);
+    for (let i = 0; i < 450 && courier.state !== 'offer'; i++) next.step(s, c, 0.04, () => {});
+    assert.equal(courier.state, 'offer', 'returned through the crowd ' + pet.id);
+  }
+});
 test('each animal grips the grounded ball, carries it in frame and releases it into the palm', () => {
   for (const [id, bytes] of data.entries()) {
     const s = fresh(now),

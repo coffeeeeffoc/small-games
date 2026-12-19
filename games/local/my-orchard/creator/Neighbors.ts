@@ -19,6 +19,19 @@ const names = (id: string) => '园丁 ' + id.slice(0, 6).toUpperCase();
 
 export class Neighbors {
   board?: Board;
+  private lastPlayer = '';
+  private failed = '';
+  private retrying = false;
+  private cache = new Map<string, Board>();
+  private explain(g: Game, code?: string) {
+    if (code === 'RATE_LIMITED') return '查看太频繁，请稍后再试';
+    if (code === 'SESSION_CHANGED' || code === 'SESSION_EXPIRED' || code === 'REFRESH_EXPIRED')
+      return '登录状态已变化，请重新连接';
+    if (code === 'IDENTITY_SCOPE_MISMATCH' || code === 'WRONG_GAME')
+      return '当前身份不属于果园，请重新进入';
+    if (code === 'SERVICE_UNAVAILABLE' && g.host.debug) return '请检查测试服和微信请求域名设置';
+    return '未能连接果园，请检查网络后重试';
+  }
   busy = false;
   private publishing = false;
   topic = 0;
@@ -31,10 +44,13 @@ export class Neighbors {
       g.message('正在更新开放状态，请稍候');
       return;
     }
+    if (g.page === 'rank' && this.busy && this.topic === topic && this.page === page) return;
+    this.failed = '';
+    this.retrying = false;
     this.owner = '';
     this.topic = topic;
     this.page = page;
-    this.board = undefined;
+    this.board = this.cache.get(topic + '/' + page);
     g.go('rank');
     void this.request(g, { action: 'list', sort: sorts[topic], page });
   }
@@ -53,15 +69,46 @@ export class Neighbors {
     this.publishing = change;
     this.busy = true;
     try {
-      const result = await g.host.network(
-        input,
-        input.action === 'list' ? undefined : this.board?.me,
-      );
+      const request = g.host.network;
+      const load = async () => {
+        if (input.action !== 'list') return request(input, this.board?.me);
+        try {
+          return await request(input);
+        } catch (e) {
+          const code = (e as { code?: string })?.code;
+          if (
+            token !== g.token ||
+            (code &&
+              ![
+                'SERVICE_UNAVAILABLE',
+                'SESSION_EXPIRED',
+                'REFRESH_EXPIRED',
+                'SESSION_CHANGED',
+              ].includes(code))
+          )
+            throw e;
+          // Only reads can be replayed. An interrupted visit or publication may already have succeeded.
+          this.retrying = true;
+          g.dirty = true;
+          await new Promise((resolve) => setTimeout(resolve, 480));
+          if (token !== g.token) throw e;
+          return request(input);
+        }
+      };
+      const result = await load();
       if (token !== g.token) return;
-      if (input.action === 'list') this.board = result;
-      else if (input.action === 'visit') {
+      if (input.action === 'list') {
+        if (!result?.me || !Array.isArray(result.entries)) throw Error('invalid board');
+        if (this.lastPlayer !== result.me) this.cache.clear();
+        this.lastPlayer = result.me;
+        this.board = result;
+        const key = this.topic + '/' + this.page;
+        if (this.cache.size >= 6) this.cache.delete(Array.from(this.cache.keys())[0]);
+        this.cache.set(key, result);
+      } else if (input.action === 'visit') {
         const card = readCard(result.card);
         if (!card) throw Error('invalid');
+        this.cache.clear();
         this.owner = input.owner;
         this.liked = !!result.liked;
         g.card = card;
@@ -71,23 +118,36 @@ export class Neighbors {
         g.audio('heart');
         g.message('已送出一颗爱心');
       } else {
+        this.cache.clear();
         this.publishing = false;
         this.busy = false;
         this.open(g, this.topic);
         g.message(input.action === 'publish' ? '已公开当前果园明信片' : '已关闭参观，果园不再展示');
       }
-    } catch {
-      if (token === g.token)
+    } catch (e) {
+      if (token !== g.token) return;
+      const code = (e as { code?: string })?.code;
+      if (input.action === 'list') {
+        this.failed = this.explain(g, code);
+        if (code?.includes('SESSION') || code?.includes('REFRESH') || code?.includes('IDENTITY')) {
+          this.cache.clear();
+          this.board = undefined;
+        }
+      } else
         g.message(input.action === 'visit' ? '暂时无法入园，请刷新榜单' : '连接未确认，请稍后重试');
     } finally {
       if (change) this.publishing = false;
-      if (token === g.token) this.busy = false;
+      if (token === g.token) {
+        this.busy = false;
+        this.retrying = false;
+      }
       g.dirty = true;
     }
   }
   show(g: Game) {
     const y = g.panel('果园排行榜', 574, () => g.play()),
       board = this.board;
+    const offline = !!this.failed;
     labels.forEach((label, i) =>
       g.button(
         'rank-' + i,
@@ -111,9 +171,17 @@ export class Neighbors {
       317,
     );
     if (!board) {
-      g.text(this.busy ? '正在连接…' : '暂时无法读取榜单', mid, y + 258);
+      g.p.image('book', mid, y + 209, 87);
+      g.text(
+        this.busy ? (this.retrying ? '正在重新连接…' : '正在读取榜单…') : this.failed,
+        mid,
+        y + 282,
+        16,
+        brown,
+        312,
+      );
       if (!this.busy)
-        g.button('retry', '重新连接', mid, y + 347, 144, () => this.open(g, this.topic));
+        g.button('retry', '重新连接', mid, y + 347, 144, () => this.open(g, this.topic, this.page));
       return;
     }
     if (!board.entries.length) g.text('这里还没有果园', mid, y + 241, 17);
@@ -131,7 +199,7 @@ export class Neighbors {
         row,
         80,
         () => void this.request(g, { action: 'visit', owner: entry.owner }),
-        mine || this.busy ? 'off' : 'green',
+        mine || this.busy || offline ? 'off' : 'green',
         37,
         14,
       );
@@ -179,6 +247,26 @@ export class Neighbors {
       39,
       15,
     );
+    if (offline || this.busy) {
+      g.text(
+        this.busy ? '正在更新排名…' : '上次排名 · ' + this.failed,
+        mid,
+        y + 483,
+        13,
+        brown,
+        316,
+      );
+      g.button(
+        'retry',
+        this.busy ? '更新中…' : '重新连接',
+        mid,
+        y + 524,
+        146,
+        () => this.open(g, this.topic, this.page),
+        this.busy ? 'off' : 'green',
+      );
+      return;
+    }
     g.text('开放后展示此刻的景物和宠物，访客不能摘果', mid, y + 483, 13, brown, 315);
     g.button(
       'publish',

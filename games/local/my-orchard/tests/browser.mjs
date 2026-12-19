@@ -542,6 +542,11 @@ async function expansion(entry = url) {
   await shot(p, 'prizes');
   await tap(p, 'draw-prize');
   await p.locator('#draw-prize').waitFor({ state: 'detached' });
+  await shot(p, 'wheel-spin');
+  await pause(3500);
+  await shot(p, 'wheel-award');
+  await pause(1450);
+  await shot(p, 'wheel-done');
   await tap(p, 'close');
   await tap(p, 'close');
   await tap(p, 'shop');
@@ -673,12 +678,28 @@ try {
       return board;
     };
     await tap(a, 'start');
+    const endpoint = '**/games/my-orchard';
+    let interrupted = 0;
+    const dropRead = async (route) => {
+      assert.equal(route.request().postDataJSON()?.action, 'list');
+      interrupted++;
+      await route.abort('failed');
+    };
+    await a.route(endpoint, dropRead, { times: 1 });
     const first = await readBoard(a, 'ranking');
+    assert.equal(interrupted, 1, 'transient failure was retried');
     assert.equal(first.mine, null);
     const published = await readBoard(a, 'publish');
     assert(published.mine.rank > 0);
     await shot(a, 'rank');
     try {
+      await a.route(endpoint, dropRead, { times: 2 });
+      await tap(a, 'rank-refresh');
+      await a.locator('#retry').waitFor({ state: 'attached' });
+      assert.equal(interrupted, 3);
+      assert.equal(await a.locator('#unpublish,#publish,[id^=visit-]').count(), 0);
+      await shot(a, 'rank-offline');
+      assert.equal((await readBoard(a, 'retry')).me, first.me);
       const b = await open();
       await tap(b, 'start');
       const neighbors = await readBoard(b, 'ranking');

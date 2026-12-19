@@ -16,7 +16,7 @@ import {
 import { species } from './Crops';
 import { postcard, readCard } from './Invite';
 import { mapPage, seedsPage, extension } from './MapPage';
-import { weekly, claimWeek, prizes, drawPrize } from './Rewards';
+import { weekly, claimWeek } from './Rewards';
 import { market, detail, feedPage, petPage } from './Shop';
 
 export function drawMenu(g: Game) {
@@ -29,42 +29,8 @@ export function drawMenu(g: Game) {
       return g.gallery.preview(g);
     case 'rank':
       return g.neighbors.show(g);
-    case 'draw': {
-      const y = g.panel('幸运果篮', 534, () => g.go('journal'));
-      p.image('art8', mid, y + 104, 119);
-      g.text('每日免费 1 次 · 当地零点刷新，不累积', mid, y + 181, 14);
-      prizes.forEach((prize, i) => {
-        const x = mid + (i % 2 ? 79 : -79),
-          cy = y + 225 + Math.floor(i / 2) * 55;
-        g.rect(x, cy, 149, 49, '#fff9e9', 16, '#e9c380');
-        g.text(prize.label + '  ' + prize.odds + '%', x, cy, 15, brown, 137);
-      });
-      const r = s.rewards;
-      if (r.drawn && g.canOffer)
-        g.button('extra', '视频加抽 · 今日还可 1 次', mid, y + 347, 263, () => g.gift(true));
-      else
-        g.button(
-          'draw-prize',
-          r.drawn ? '今日已抽 · 余 0 次' : '免费抽取 · 余 1 次',
-          mid,
-          y + 347,
-          236,
-          () =>
-            void g.trade(
-              (next) => drawPrize(next),
-              () => {
-                g.audio('magic');
-                g.message('抽到了 ' + prizes[g.save.rewards.history[0]].label);
-              },
-            ),
-          r.drawn ? 'off' : 'green',
-        );
-      g.text('最近五次 · 最新在前', mid, y + 405, 16);
-      const history = r.history.map((n) => prizes[n].label);
-      g.text(history.slice(0, 3).join(' / ') || '还没有抽奖记录', mid, y + 444, 14, brown, 302);
-      g.text(history.slice(3).join(' / '), mid, y + 477, 14, brown, 302);
-      break;
-    }
+    case 'draw':
+      return g.lottery.show(g);
     case 'shop':
       return market(g);
     case 'detail':

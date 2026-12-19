@@ -22,7 +22,8 @@ import { Activity, PetData } from './Pets';
 import { atPlot } from './Botany';
 import { Flight, carry, flightSeconds, pickFlight } from './Harvest';
 import { drawScene, drawTitle } from './Hud';
-import { drawPrize, prizes } from './Rewards';
+import { drawPrize } from './Rewards';
+import { Wheel } from './Wheel';
 import { Gallery } from './Gallery';
 import { Neighbors, Network } from './Neighbors';
 import { drawMenu } from './Menus';
@@ -34,6 +35,8 @@ export const pictures = [
   'spark',
   'halo',
   'paper',
+  'wheel',
+  'pointer',
   'market',
   'map',
   'watercan',
@@ -113,6 +116,7 @@ export type Page =
   | 'companions';
 export class Game extends Board {
   page: Page = 'home';
+  lottery = new Wheel();
   gallery = new Gallery();
   neighbors = new Neighbors();
   weekly = false;
@@ -276,6 +280,7 @@ export class Game extends Board {
       this.resumeReward?.();
       this.host.ads?.cancel?.();
     }
+    if (this.page === 'draw') this.lottery.reset();
     this.token++;
     this.neighbors.busy = false;
     if (page !== 'play') this.quiet = false;
@@ -708,6 +713,22 @@ export class Game extends Board {
     const text = await this.host.share(postcard(this.save)).catch(() => '分享未完成，请再试一次');
     if (token === this.token) this.message(text);
   }
+  async spin(extra = false) {
+    if (
+      this.page !== 'draw' ||
+      this.lottery.active ||
+      this.visitor ||
+      this.saving ||
+      (extra && !this.canOffer)
+    )
+      return;
+    const previous = this.save.rewards.drawn ? this.save.rewards.history[0] : -1;
+    // Save the outcome before the first tick. Closing the wheel never re-rolls it.
+    await this.trade(
+      (next) => drawPrize(next, Math.random, extra),
+      () => this.lottery.start(this, previous),
+    );
+  }
   gift(draw: boolean) {
     this.giftDraw = draw;
     this.go('bonus');
@@ -748,25 +769,22 @@ export class Game extends Board {
       this.message('日期已刷新，本次视频未计入');
       return;
     }
-    if (result?.status === 'completed')
-      await this.trade(
-        (next) => {
-          if (draw) {
-            if (!drawPrize(next, Math.random, true)) return false;
-          } else next.coins += 30;
-          next.claimed |= 16;
-          return true;
-        },
-        () => {
-          this.message(
-            draw
-              ? '加抽获得 ' + prizes[this.save.rewards.history[0]].label
-              : '礼物到账，获得 30 金币',
-          );
-          this.audio('coin');
-        },
-      );
-    else this.message('视频未完成，未发放奖励');
+    if (result?.status !== 'completed') {
+      this.message('视频未完成，未发放奖励');
+      return;
+    }
+    if (draw) return this.spin(true);
+    await this.trade(
+      (next) => {
+        next.coins += 30;
+        next.claimed |= 16;
+        return true;
+      },
+      () => {
+        this.message('礼物到账，获得 30 金币');
+        this.audio('coin');
+      },
+    );
   }
 
   draw(p: PaintPort, h: number, delta: number, force = false, width = 390) {
@@ -781,7 +799,7 @@ export class Game extends Board {
     }
     const live =
       this.page === 'home' || this.page === 'play' || this.preview || this.page === 'sample';
-    if (!live && !force && !this.dirty && !this.note) return false;
+    if (!live && !this.lottery.active && !force && !this.dirty && !this.note) return false;
     this.layout(p, h, width);
     this.dirty = false;
     this.host.clear?.();
@@ -801,23 +819,25 @@ export class Game extends Board {
     this.camera.sensitivity = this.yard.preview.sensitivity = [0.4, 0.56, 0.74, 1, 1.25][
       this.save.sensitivity - 1
     ];
-    this.yard.render(
-      this.page === 'sample' ? this.gallery.sample(this) : this.garden,
-      live ? dt : 0,
-      width,
-      h,
-      this.save.reduced,
-      cover ? 'home' : this.preview ? 'shop' : 'garden',
-      this.selected - 8,
-      (n) => this.audio(n),
-      this.host.render &&
-        ((frame: Frame) => {
-          if (this.page === 'play' && this.flights.length)
-            carry(frame, this.flights, this.t, this.basketX, this.h - 55, this.pad);
-          this.host.render!(frame);
-        }),
-      this.page === 'sample' ? this.gallery.slot : -1,
-    );
+    // The wheel is a HUD animation over a frozen garden. Keep the existing 3D frame.
+    if (!this.lottery.active || force)
+      this.yard.render(
+        this.page === 'sample' ? this.gallery.sample(this) : this.garden,
+        live ? dt : 0,
+        width,
+        h,
+        this.save.reduced,
+        cover ? 'home' : this.preview ? 'shop' : 'garden',
+        this.selected - 8,
+        (n) => this.audio(n),
+        this.host.render &&
+          ((frame: Frame) => {
+            if (this.page === 'play' && this.flights.length)
+              carry(frame, this.flights, this.t, this.basketX, this.h - 55, this.pad);
+            this.host.render!(frame);
+          }),
+        this.page === 'sample' ? this.gallery.slot : -1,
+      );
     if (this.page === 'home') drawTitle(this);
     else if (this.page === 'play') drawScene(this);
     else drawMenu(this);

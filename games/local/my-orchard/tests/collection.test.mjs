@@ -18,6 +18,7 @@ import { Meadow } from '../creator/Meadow.ts';
 import { Gallery } from '../creator/Gallery.ts';
 import { postcard, readCard, shareFields } from '../creator/Invite.ts';
 import { claimWeek, drawPrize, prizes } from '../creator/Rewards.ts';
+import { centers } from '../creator/Wheel.ts';
 import { Game } from '../creator/Game.ts';
 import { mature, origin } from '../creator/Crops.ts';
 import { scaffolds, detached } from '../creator/Botany.ts';
@@ -169,6 +170,42 @@ test('video extra draw requires free draw, shares quota and ignores late or empt
   };
   await g.bonus();
   assert.equal(g.save.coins, balance);
+});
+test('every sector stops at the top and closing or tapping twice never rerolls a prize', async () => {
+  const clips = [],
+    paint = { box() {}, image() {}, text() {} };
+  const g = new Game(
+    fresh(),
+    { write: async () => true },
+    { music() {}, sound: (id) => clips.push(id) },
+  );
+  g.go('draw');
+  g.save.reduced = false;
+  for (let i = 0; i < 4; i++) {
+    g.save.rewards.drawn = true;
+    g.save.rewards.history = [i];
+    g.lottery.start(g, i === 0 ? -1 : i - 1);
+    const first = g.lottery.angle(0),
+      last = g.lottery.angle(3.42);
+    assert(last - first >= 1080);
+    assert(Math.abs((last + centers[i]) / 360 - Math.round((last + centers[i]) / 360)) < 1e-6);
+    for (let j = 0; j < 110; j++) g.draw(paint, 650, 0.05);
+    assert(!g.lottery.active);
+  }
+  assert.equal(clips.filter((v) => v === 'magic').length, 4);
+  g.save.rewards.drawn = false;
+  g.save.rewards.history = [];
+  await Promise.all([g.spin(), g.spin()]);
+  assert(g.lottery.active);
+  assert.equal(g.save.rewards.history.length, 1);
+  g.go('journal');
+  g.go('draw');
+  await g.spin();
+  assert(!g.lottery.active);
+  assert.equal(g.save.rewards.history.length, 1);
+  g.save.reduced = true;
+  g.lottery.start(g, -1);
+  assert.equal(g.lottery.angle(0), g.lottery.angle(3));
 });
 test('a visitor may greet or circle, never give the pet a travel or feeding order', () => {
   const g = new Game(fresh(), { write: async () => true }, { music() {}, sound() {} });
