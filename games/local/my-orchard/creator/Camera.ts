@@ -25,6 +25,7 @@ import {
   zero,
 } from './Geometry';
 import { bowl, inside } from './Meadow';
+import { Walker } from './Walker';
 
 export function nearestPlot(p: V, size: number) {
   const col = (origin % columns) + Math.round(p[0] / spacing);
@@ -61,6 +62,8 @@ export type Watch = {
   sleeping: number;
   face: V;
   drinking: number;
+  retrieving: number;
+  mouth: V;
 };
 const start: V = [0, 0, 7.74];
 export class CameraRig {
@@ -90,20 +93,22 @@ export class CameraRig {
   private azimuth = 0;
   private elevation = 0;
   private offset: V = zero;
-  private bob = 0;
+  readonly walker = new Walker();
+  look = [0, 0];
   get stride() {
-    return Math.floor(this.bob / pi);
+    return this.walker.stride;
   }
+  sensitivity = 1;
   private petYaw = 0;
-  private moving = 0;
   private motion?: { from: View; time: number; duration: number; orbit: boolean };
   private maxZoom = 80;
-  private raised = 0;
   get turning() {
     return !!this.motion;
   }
   private transition(reduced: boolean, duration = 0.34, orbit = false) {
-    this.motion = reduced ? undefined : { from: this.view, time: 0, duration, orbit };
+    this.motion = reduced
+      ? undefined
+      : { from: this.view, time: 0, duration: duration / this.sensitivity, orbit };
   }
   private get fov() {
     return clamp(pi * 0.36 * Math.sqrt(this.height / this.width / 1.74), 0.93, 1.33);
@@ -118,7 +123,8 @@ export class CameraRig {
     this.keys.clear();
     this.waypoint = null;
     this.walking = false;
-    this.moving = 0;
+    this.look = [0, 0];
+    this.walker.reset();
   }
   reset() {
     this.stop();
@@ -193,16 +199,15 @@ export class CameraRig {
     this.elevation = 0.27;
     this.transition(reduced, 0.44);
   }
-  rotate(dx: number, dy: number) {
+  rotate(dx: number, dy: number, twist = 0) {
     this.motion = undefined;
-    const sensitivity = clamp(this.width / 390, 1, 2.1);
+    const sensitivity = clamp(this.width / 390, 1, 2.1) / this.sensitivity;
     if (this.mode === 'walk') {
-      this.yaw -= (dx * 0.0067) / sensitivity;
-      this.pitch = clamp(this.pitch + dy * 0.0058, -1.38, 1.22);
-      this.waypoint = null;
+      this.yaw += (twist * this.sensitivity - (dx * 0.0067) / sensitivity) / this.zoom;
+      this.tilt((dy * 0.0058 * this.sensitivity) / this.zoom);
     } else {
-      this.azimuth += (dx * 0.011) / sensitivity;
-      this.elevation = clamp(this.elevation + dy * 0.007, -0.63, 1.34);
+      this.azimuth += (dx * 0.011) / sensitivity - twist * this.sensitivity;
+      this.elevation = clamp(this.elevation + dy * 0.007 * this.sensitivity, -0.63, 1.34);
     }
   }
   pan(dx: number, dy: number) {
@@ -296,7 +301,10 @@ export class CameraRig {
       this.zoom = clamp(this.zoom * ratio, 0.48, 3.6);
       return;
     }
-    if (this.mode !== 'tree') return;
+    if (this.mode === 'walk') {
+      this.zoom = clamp(this.zoom * ratio, 0.75, 5);
+      return;
+    }
     const t = currentTree(s),
       home = this.distance(t, s.now);
     if (!this.anchor && ratio > 1 && phase(t, s.now) > 1) {
@@ -344,29 +352,41 @@ export class CameraRig {
     this.elevation = 0.065;
     this.transition(reduced, 0.39, true);
   }
+  private tilt(angle: number) {
+    this.pitch = clamp(this.pitch + angle, -1.49, 1.54);
+  }
   private walk(s: Save, dt: number, reduced: boolean) {
     const key = (...keys: string[]) => Number(keys.some((v) => this.keys.has(v)));
-    this.yaw += (key('KeyE', 'ArrowRight') - key('KeyQ', 'ArrowLeft')) * dt * 1.65;
-    let x = this.stick[0] + key('KeyD') - key('KeyA'),
-      y = this.stick[1] + key('KeyS', 'ArrowDown') - key('KeyW', 'ArrowUp');
+    const axis = (n: number) => Math.sign(n) * clamp((Math.abs(n) - 0.14) / 0.86);
+    // Separate movement and look axes. Looking around never changes a
+    // destination or causes a step, even when the view points straight up.
+    const steer =
+      axis(this.look[0]) + key('KeyE', 'ArrowRight', 'KeyL') - key('KeyQ', 'ArrowLeft', 'KeyJ');
+    const tilt = -axis(this.look[1]) + key('KeyI') - key('KeyK');
+    const angular = (dt * this.sensitivity) / this.zoom;
+    this.yaw += clamp(steer, -1, 1) * angular * 2.04;
+    this.tilt(clamp(tilt, -1, 1) * angular * 1.43);
+    const x = axis(this.stick[0]) + key('KeyD') - key('KeyA'),
+      y = axis(this.stick[1]) + key('KeyS', 'ArrowDown') - key('KeyW', 'ArrowUp');
+    if (x || y) this.waypoint = null;
     let v: V = [
       x * Math.cos(this.yaw) - y * Math.sin(this.yaw),
       0,
       x * Math.sin(this.yaw) + y * Math.cos(this.yaw),
     ];
-    let speed = Math.min(len(v), 1) * 2.83 * (key('ShiftLeft', 'ShiftRight') ? 1.58 : 1);
-    if (speed > 0.01) this.waypoint = null;
+    const pace = key('ShiftLeft', 'ShiftRight') ? 2.57 : 1.52;
+    let speed =
+      Math.min(len(v), 1) * pace * (1 - (0.32 * Math.abs(x)) / (len(v) || 1) - 0.21 * clamp(y));
     if (this.waypoint) {
       v = sub(this.waypoint, this.feet);
-      speed = Math.min(3.16, len(v) * 5.5);
+      speed = Math.min(1.61, len(v) * 4.4);
       if (len(v) < 0.077) {
         this.waypoint = null;
         speed = 0;
       }
     }
-    this.walking = speed > 0.13;
-    if (speed) {
-      const before = this.feet;
+    const before = this.feet;
+    if (speed > 0.06 && dt > 0) {
       const next = along(this.feet, unit(v), speed * dt);
       const p = freePoint(next, s, 0.29);
       if (this.waypoint && len(sub(p, next)) > 0.001) {
@@ -374,12 +394,10 @@ export class CameraRig {
         const tangent = unit([v[2], 0, -v[0]]);
         this.feet = freePoint(along(p, tangent, Math.min(0.081, speed * dt)), s, 0.29);
       } else this.feet = p;
-      const travel = len(sub(this.feet, before));
-      this.walking = travel > 0.13 * dt;
-      this.bob += travel * 3.43;
     }
-    this.moving += (Number(this.walking) - this.moving) * Math.min(1, dt * 11);
-    this.raised = reduced ? 0 : Math.sin(this.bob) * 0.024 * this.moving;
+    const delta = sub(this.feet, before);
+    if (dt > 0) this.walking = len(delta) > 0.06 * dt;
+    return this.walker.step(this.feet, this.yaw, delta, dt, reduced);
   }
   update(s: Save, dt: number, reduced: boolean, pet?: Watch, preview = false): void {
     const t = currentTree(s),
@@ -398,8 +416,11 @@ export class CameraRig {
       elevation = this.elevation,
       angle = this.azimuth;
     if (this.mode === 'walk' && !preview) {
-      this.walk(s, dt, reduced);
-      v.eye = along(this.feet, up, 1.54 + this.raised);
+      v.fov = 2 * Math.atan(Math.tan(v.fov / 2) / this.zoom);
+      v.eye = this.walk(s, dt, reduced);
+      // Lean over the boots without pushing the eye through a nearby trunk.
+      const lean = 0.305 * smooth((-this.pitch - 0.54) / 0.95);
+      if (lean) v.eye = freePoint(add(v.eye, rad(-this.yaw, -lean)), s, 0.19, true);
       v.pitch = this.pitch;
       v.yaw = this.yaw;
     } else if (this.mode === 'tree' && !preview) {
@@ -426,9 +447,15 @@ export class CameraRig {
       if (distance < 2.9) this.focus = distance;
     } else if (pet) {
       const delta = angleDiff(this.petYaw, pet.yaw);
-      this.petYaw += reduced ? delta : clamp(delta * Math.min(1, dt * 2.1), -dt * 1.26, dt * 1.26);
+      this.petYaw += reduced
+        ? delta
+        : clamp(
+            delta * Math.min(1, dt * 2.1 * this.sensitivity),
+            -dt * 1.26 * this.sensitivity,
+            dt * 1.26 * this.sensitivity,
+          );
       angle = (preview ? pet.yaw : this.petYaw) + this.azimuth;
-      const size = pet.size;
+      const size = pet.size * (1 + 0.115 * pet.retrieving);
       const high = clamp((this.zoom - 1) / 1.17);
       const body = along(
         pet.pos,
@@ -437,6 +464,8 @@ export class CameraRig {
       );
       const detail = pet.drinking ? mix(pet.face, bowl, 0.42 * pet.drinking) : pet.face;
       pivot = mix(body, detail, smooth(high) + 0.14 * pet.drinking * (1 - smooth(high)));
+      // Keep the muzzle in frame through the turn back to the owner.
+      pivot = mix(pivot, pet.mouth, pet.retrieving * (0.39 + 0.61 * smooth(high)));
       distance = (size * clamp((this.height / this.width) * 0.91, 1.3, 2.2)) / this.zoom;
       elevation = clamp(this.elevation + 0.135 * pet.sleeping + 0.18 * pet.drinking, 0.024, 1.21);
       this.focus = distance * (0.9 + 0.093 * high);
@@ -473,6 +502,7 @@ export class CameraRig {
       } else v.eye = mix(from.eye, v.eye, f);
       v.yaw = from.yaw + angleDiff(from.yaw, v.yaw) * f;
       v.pitch = from.pitch + (v.pitch - from.pitch) * f;
+      v.fov = from.fov + (v.fov - from.fov) * f;
       if (f < 0.9) this.focus = 0;
       if (f >= 1) this.motion = undefined;
     }

@@ -213,8 +213,8 @@ export class Club extends Component {
     if (this.failed) void this.boot();
     else this.orchard?.up(...this.coords(e));
   }
-  private cancel() {
-    this.orchard?.cancel();
+  private cancel(e: EventTouch) {
+    this.orchard?.cancel(e.getID() ?? 0);
   }
   private hide() {
     this.orchard?.visibility(true);

@@ -25,24 +25,27 @@ export function market(g: Game) {
   const y = g.panel('果园商店', 565, () => g.play());
   p.image('art9', 66, y + 61, 22);
   g.text(s.coins, 111, y + 61, 16, brown, 66);
-  g.text(
-    [
-      seedRoom(s)
-        ? '挑一袋种子，在地图选地'
-        : canExpand(s)
-          ? '地块已分配，可以扩建'
-          : '地块已分配，可退回余种',
-      '浇过水才能施肥',
-      '挑一只猫来陪你',
-      '带一只狗来看园',
-      '先试穿，再决定',
-    ][g.tab],
-    237,
-    y + 61,
-    14,
-    brown,
-    210,
-  );
+  if (g.host.debug)
+    g.button('dev-coins', '试用金币 +1000', 249, y + 59, 156, () => g.addCoins(), 'milk', 36, 15);
+  else
+    g.text(
+      [
+        seedRoom(s)
+          ? '挑一袋种子，在地图选地'
+          : canExpand(s)
+            ? '地块已分配，可以扩建'
+            : '地块已分配，可退回余种',
+        '浇过水才能施肥',
+        '挑一只猫来陪你',
+        '带一只狗来看园',
+        '先试穿，再决定',
+      ][g.tab],
+      237,
+      y + 61,
+      14,
+      brown,
+      210,
+    );
   tabs.forEach((name, i) =>
     g.button(
       'tab-' + i,
@@ -68,7 +71,7 @@ export function market(g: Game) {
     const id = 'item-' + n,
       cy = y + (seed ? 193 : 237) + Math.floor(j / 2) * (seed ? 100 : 196);
     const has = owned(s, n);
-    const active = pet ? s.cat === n - 8 || s.dog === n - 8 : n === 16 + s.outfit;
+    const active = pet ? has : n === 16 + s.outfit;
     const label = secret ? '隐藏树' : names[n] + (seed ? '种子' : '');
     const size = seed ? 92 : 186;
     g.rect(x, cy + 2, 155, size, '#bd8a56', 16);
@@ -96,9 +99,7 @@ export function market(g: Game) {
             ? pet
               ? '在园里'
               : '穿戴中'
-            : pet
-              ? '带出门'
-              : '已拥有',
+            : '已拥有',
         cx,
         ty + 25,
         14,
@@ -295,7 +296,7 @@ export function detail(g: Game) {
       ? '回去采摘'
       : has
         ? pet
-          ? '带它逛果园'
+          ? '去看看它'
           : s.outfit === n - 16
             ? '已经穿上'
             : '换上它'
@@ -384,27 +385,34 @@ export function feedPage(g: Game) {
 }
 export function petPage(g: Game) {
   const { save: s, p } = g;
-  const y = g.panel('我的伙伴', 426, () => g.play());
-  g.text('一只猫和一只狗可以同时在园里玩', mid, y + 70, 14);
-  for (const [i, id] of [s.cat, s.dog].entries()) {
-    const cy = y + 155 + i * 112;
-    g.rect(mid, cy, 309, 101, '#fff9e9', 18, '#e9c380');
-    if (id >= 0) {
-      p.image(icon(id + 8), 99, cy, 103, 79);
-      g.text(petNames[id], 195, cy - 16, 18);
-      g.text(names[8 + id], 195, cy + 12, 13, brown, 88);
-    } else g.text(i ? '想养一只小狗吗？' : '想养一只小猫吗？', 137, cy, 16);
-    g.button(
-      'see-' + i,
-      id >= 0 ? '去看看' : '去商店',
-      291,
+  const ids = petNames.map((_, i) => i).filter((id) => s.pets & (1 << id));
+  const rows = Math.ceil(ids.length / 2);
+  const height = rows * 100 + 177;
+  const y = g.panel('我的伙伴', height, () => g.play());
+  g.text('在园 ' + ids.length + ' 只 · 选一只和它玩', mid, y + 68, 15);
+  ids.forEach((id, i) => {
+    const x = mid + (i % 2 ? 82 : -82),
+      cy = y + 137 + Math.floor(i / 2) * 100;
+    const selected = g.camera.watching === id;
+    const action = 'see-' + i;
+    g.rect(x, cy + 2, 156, 91, '#c69458', 16);
+    g.rect(
+      x,
       cy,
-      86,
-      () => (id >= 0 ? g.watchPet(id) : g.shop(2 + i)),
-      'green',
-      40,
-      15,
+      156,
+      91,
+      selected ? '#e3f0b8' : g.pressed === action ? '#ffe0a0' : '#fff9e8',
+      16,
+      selected ? '#638541' : '#d4ab75',
+      2,
     );
-  }
-  g.button('all-pets', '去商店挑选或换伙伴', mid, y + 365, 227, () => g.shop(2), 'milk');
+    p.image(icon(id + 8), x - 31, cy - 7, 84, 64);
+    g.text(petNames[id], x + 39, cy - 13, 17, brown, 66);
+    g.text(names[id + 8], x + 39, cy + 10, 12, brown, 66);
+    if (selected) g.text('正在看', x - 30, cy + 31, 11, leaf);
+    g.hit(action, '选择' + petNames[id] + ' · ' + names[id + 8], x, cy, 156, 91, () =>
+      g.watchPet(id),
+    );
+  });
+  g.button('all-pets', '去商店领养伙伴', mid, y + height - 43, 221, () => g.shop(2), 'milk');
 }

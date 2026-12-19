@@ -39,11 +39,20 @@ function check(bytes: number[]) {
   return bytes.reduce((c, b) => (c * 31 + b) & 255, 0);
 }
 export function postcard(s: Save) {
+  // The original form contains one cat and one dog. Keep that form when
+  // possible. Otherwise store the entire roster and pack the two favourites
+  // in the unused high bits of the appearance byte, without growing the code.
+  const pair = (s.cat < 0 ? 0 : 1 << s.cat) | (s.dog < 0 ? 0 : 1 << s.dog);
+  const many = pair !== s.pets;
+  // Older saves can own pets without an active favourite.
+  const favourite = (id: number, mask: number) =>
+    id >= 0 ? id & 3 : ([0, 1, 2, 3].find((i) => mask & (1 << i)) ?? 0);
   const bytes = [
     s.plots.length,
     s.tree,
-    (s.cat + 1) * 5 + (s.dog < 0 ? 0 : s.dog - 3),
-    s.outfit * 2 + Number(night(s)),
+    many ? s.pets : (s.cat + 1) * 5 + (s.dog < 0 ? 0 : s.dog - 3),
+    (s.outfit * 2 + Number(night(s))) |
+      (many ? 128 | (favourite(s.cat, s.pets) << 3) | (favourite(s.dog, s.pets >> 4) << 5) : 0),
   ];
   for (let i = 0; i < s.plots.length; i++) {
     const t = s.plots[i];
@@ -103,16 +112,21 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
     size > columns * maxRows ||
     size % columns ||
     index >= size ||
-    animals >= 25 ||
-    meta >= 8
+    (meta < 128 && (animals >= 25 || meta >= 8))
   )
     return null;
   const s = fresh(now);
   s.tree = index;
-  s.cat = Math.floor(animals / 5) - 1;
-  s.dog = animals % 5 ? (animals % 5) + 3 : -1;
-  s.pets = (s.cat < 0 ? 0 : 1 << s.cat) | (s.dog < 0 ? 0 : 1 << s.dog);
-  s.outfit = meta >> 1;
+  if (meta & 128) {
+    s.pets = animals;
+    s.cat = animals & 15 ? (meta >> 3) & 3 : -1;
+    s.dog = animals & 240 ? 4 + ((meta >> 5) & 3) : -1;
+  } else {
+    s.cat = Math.floor(animals / 5) - 1;
+    s.dog = animals % 5 ? (animals % 5) + 3 : -1;
+    s.pets = (s.cat < 0 ? 0 : 1 << s.cat) | (s.dog < 0 ? 0 : 1 << s.dog);
+  }
+  s.outfit = (meta >> 1) & 3;
   s.clothes |= 1 << s.outfit;
   s.light = 1 + (meta & 1);
   const plots: Plot[] = [];

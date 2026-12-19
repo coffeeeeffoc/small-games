@@ -20,14 +20,14 @@
 
 ## 本地测试包与证据
 
-构建选择 `my-orchard`，三端均为 test，关闭广告、后端与常驻开发者入口。未向任何平台发送构建。
+本轮仅构建 `my-orchard` 微信开发包，批次 `20261219T073823073Z-999236`。商店能给临时副本添加试用金币。广告和后端关闭，开发包仅供本地预览。下列 TapTap 数据来自此前双摇杆版 test 包，不含本轮增量。未向任何平台发送构建。
 
 | 目标 | 产物和验证 |
 | --- | --- |
-| 微信小游戏 | Creator 3.8.8，主包 2,367,352 B，合计 13,080,484 B。已在微信开发者工具临时副本跑通 120 格满园、售卖和宠物动作。game.js 的 SHA-256 为 `89ed504404af23acf8d949bc8f3b2c246575693ec70aae0dfa59b33a8f55e467` |
-| TapTap 小游戏 | 官方转换 ZIP 9,376,955 B，SHA-256 为 `d3fe24fb81e734e91fd693ec8df9cf322ba747318c371569db4478978b5e9d15`。已检查转换、入口、资源分包，未在 TapTap 小游戏终端运行 |
-| TapTap H5 | ZIP 9,022,496 B，SHA-256 为 `0f01660f973ef41889a1d9c9afe4bfd6718385b649c88c411c0c4957897cbae0`。解压后在 Chrome 从头执行触摸、出售、跨果期、伙伴与邀约测试 |
+| 微信小游戏 | Creator 3.8.8，主包 2,380,635 B，合计 13,113,888 B。已在微信开发者工具临时副本验证 120 格满园、[双摇杆行走](../docs/design/stroll.jpg)、双指旋转缩放、售卖、试用金币隔离、猫狗选择和叼球。game.js 的 SHA-256 为 `945493e10890ba09dc63740e52350013f7b3b5734c156b10842676de7f2d36ed` |
+| TapTap 小游戏 | 官方转换 ZIP 9,380,739 B，SHA-256 为 `28bbfc4d3a48c16d098a761885140d70d2042809fb591c9e73e3ae015adee4f8`。已检查转换、入口、资源分包，未在 TapTap 小游戏终端运行 |
+| TapTap H5 | ZIP 9,025,678 B，SHA-256 为 `cd713955574c8ff6d4170e168b1d1e1581259f263de3a08391e76ddbde7c0cba`。解压后在 Chrome 从头执行触摸、出售、跨果期、伙伴与邀约测试 |
 
-构建器默认微信 latest 目录正由开发者工具使用，原子替换返回 EPERM。保留了原目录和私有设置。改用同一构建入口与配置，在独立工作目录完成微信目标。当前本机导入目录为 `outputs/preview-3d/wechat-minigame/game`，共 174 文件，与 Creator 输出逐个比对一致。两个 TapTap 包在 `outputs/platform-packages/{taptap-minigame,taptap-h5}/game.zip`。三端各自 8 个骨骼文件与 17 个音频文件均和源资源的 SHA-256 匹配。以上输出位于本地忽略目录，长期归档的素材在本文件上方逐项链接。
+微信开发者工具固定导入 `outputs/platform-packages/wechat-minigame/game`。本轮开发包已更新此目录，190 个构建文件与本批次归档逐个比对一致。额外保留了原有的 `project.private.config.json`。两个 TapTap 包在 `outputs/platform-packages/{taptap-minigame,taptap-h5}/game.zip`。上方首版截图和宣传片保留原操作界面，新行走方式见双摇杆实测，宠物指令、接球和夜间果实见[新交互实测](../docs/design/companions.jpg)。以上输出位于本地忽略目录，长期归档的素材在本文件上方逐项链接。
 
-本轮源码指纹为 `60f57fc24aef0f2e0c018ff97af265702e115e55fd053e911d78edd9ff1961d9`。取仓库相对路径按字符排序，每行由原始文件 SHA-256、两个空格、使用斜线的路径与 LF 组成，再对此清单求 SHA-256。共 108 文件，包括游戏 `creator/` 全部文件、`index.html`、`web.ts`、`WebField.ts`、`Lens.ts`、`dev-mode.js`、`build.mjs`、`package.json`、大厅 `game-sharing.ts` 与 Creator 公共工程的 `stage.mjs`、`build.mjs`。
+本轮源码指纹为 `fa1a9085d67315627ff23c3089356ff9ac7891c54cb2a3d8cfc08a720b8fbecd`。取仓库相对路径按字符排序，每行由原始文件 SHA-256、两个空格、使用斜线的路径与 LF 组成，再对此清单求 SHA-256。共 118 文件，包括游戏 `creator/` 全部文件、`index.html`、`web.ts`、`WebField.ts`、`Lens.ts`、`dev-mode.js`、`build.mjs`、`package.json`、大厅 `game-sharing.ts` 与 Creator 公共工程的 `stage.mjs`、`build.mjs`。

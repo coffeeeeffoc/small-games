@@ -313,7 +313,7 @@ async function start() {
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]') || e.metaKey || e.altKey || e.ctrlKey) return;
     if (e.key === 'Escape') game.back();
-    else if (/^Key[WASDQEMH]$|^Arrow|^Equal$|^Minus$|^Shift/.test(e.code)) {
+    else if (/^Key[WASDQEMHIJKL]$|^Arrow|^Equal$|^Minus$|^Shift/.test(e.code)) {
       e.preventDefault();
       if (!e.repeat || e.code !== 'KeyH') game.key(e.code, true);
     }
@@ -334,6 +334,13 @@ async function start() {
     }
   });
   window.SmallGamesDev?.registerActions([
+    {
+      id: 'orchard-coins',
+      label: '添加试用金币',
+      input: { label: '金币', min: 1, max: 99999, step: 1, value: 1000 },
+      dismiss: true,
+      run: (value) => game.addCoins(value),
+    },
     {
       id: 'orchard-trial',
       label: '切换试种（独立存档）',

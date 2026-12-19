@@ -77,6 +77,8 @@ export class Yard {
       if (camera.stride !== before) sound('step' + (camera.stride % 2));
       view = camera.view;
       if (camera.mode === 'tree') focus = s.tree;
+      if (render && camera.mode === 'walk' && !camera.turning && view.pitch < -0.4)
+        actors.push(...camera.walker.draw(camera.feet, camera.yaw, s.outfit));
     }
     if (!render) return;
     if (!reduced) this.clock += dt;

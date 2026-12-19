@@ -102,6 +102,7 @@ export function fresh(now = Date.now()) {
     sound: true,
     music: true,
     reduced: false,
+    sensitivity: 3,
     buzz: false,
     guided: false,
   };
@@ -151,6 +152,8 @@ export function valid(s: Save) {
     counts(s.seeds) &&
     counts(s.feed, 2) &&
     uint(s.discovered, 3) &&
+    uint(s.sensitivity, 5) &&
+    s.sensitivity >= 1 &&
     uint(s.pets, 255) &&
     active(s.cat, 0) &&
     active(s.dog, 4)
@@ -170,6 +173,8 @@ export const legacyPlots = [
 // midnight under the old rule before the orchard acquired a local timeline.
 export function restore(raw: unknown, now = Date.now()): Save {
   const s = raw as Save & { fruit: number[] };
+  if (s?.version === 2 && s.sensitivity === undefined)
+    return restore({ ...s, sensitivity: 3 }, now);
   if (valid(s)) return s;
   if (
     !common(s) ||

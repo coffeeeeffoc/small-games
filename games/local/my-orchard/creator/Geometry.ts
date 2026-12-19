@@ -79,6 +79,7 @@ export enum Surface {
   Glaze,
   Star,
   Beetle,
+  Denim,
 }
 export type Texture = 'terrain' | 'plants' | 'sunrise' | 'starlight' | 'solid' | 'shadow' | 'fur';
 export type Geometry = {

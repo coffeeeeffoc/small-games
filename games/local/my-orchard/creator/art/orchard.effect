@@ -43,10 +43,16 @@ CCProgram orchard-vs %{
     v_n = normalize(mat3(cc_matWorld) * a_normal);
     v_tint = a_color;
     v_uv = a_texCoord;
-    float eyelid=floor(a_color.w/32.);
-    float surface = a_color.w-32.*eyelid;
+    bool rooted = a_color.w >= 256.;
+    float packedSurface = rooted ? a_color.w-256. : a_color.w;
+    float eyelid=floor(packedSurface/32.);
+    float surface = packedSurface-32.*eyelid;
     v_tint.w=surface;
     v_coat=vec4(0.,0.,0.,eyelid/6.);
+    if (surface == 5.0) {
+      v_coat.x=v_uv.x;
+      v_uv.x=1.-abs(1.-mod(v_uv.x,2.));
+    }
     if (surface >= 3.0 && surface < 3.5) {
       float rgb24 = a_color.b;
       float r = floor(rgb24/65536.0);
@@ -57,14 +63,43 @@ CCProgram orchard-vs %{
       float tile=breed<4.0?0.0:breed==5.0?3.0:breed==4.0?1.0:2.0;
       v_coat.xyz=vec3(a_color.rg,tile);
     }
-    if (surface == 1.0 || surface == 10.0 || surface == 6.0 || surface == 20.0) {
-      float sway = sin(climate.y*1.7+pos.x*2.4+pos.z*1.8)+0.44*sin(climate.y*3.3+pos.x*7.0+pos.y*9.0);
-      if (surface == 6.0 && climate.z>1.5) {
-        // Keep the ground cover at the paws, out of the portrait lens.
-        float d=length(cc_cameraPos.xyz-pos);
-        pos.y*=mix(.11,1.0,smoothstep(climate.w*1.52+.13,climate.w*1.89+.32,d));
+    if (rooted || surface == 1.0 || surface == 6.0) {
+      // A gust crosses a row in about two seconds. Branches lag the ground cover.
+      float t = climate.y;
+      float alongWind = dot(pos.xz, vec2(.94,-.34));
+      float phase = 1.92*t-.73*alongWind-.21*pos.y;
+      float gust = .58+.46*sin(phase)+.24*sin(.53*phase+.84*pos.z)+.15*sin(2.23*phase+.7*pos.x);
+      vec2 breeze = vec2(.94,-.34+.21*sin(phase*.79));
+      float d=length(cc_cameraPos.xyz-pos);
+      if (surface == 6.0) {
+        if(climate.z>1.5) {
+          pos.y*=mix(.11,1.0,smoothstep(climate.w*1.52+.13,climate.w*1.89+.32,d));
+        }
+        // Both ground and window box grasses have their roots at the
+        // bottom of a 4x4 atlas tile, independent of elevation.
+        float tip = 1.-step(.5,fract(v_uv.y*4.));
+        if (climate.z<.5 && pos.y<.62) {
+          float underFoot = smoothstep(.35,1.2,length(cc_cameraPos.xz-pos.xz));
+          pos.y *= mix(.12,1.,underFoot);
+        }
+        float flutter = sin(5.1*t-3.68*alongWind+pos.z*1.5);
+        float slope = (.245*gust+.087*flutter)*tip;
+        float height = clamp(pos.y,0.,.45);
+        pos.xz += breeze * (height*slope);
+        pos.y -= height*.5*slope*slope;
+        v_tint.rgb *= 1.+.105*slope+.046*flutter*tip;
+      } else {
+        // Identical deflection at every graft, on the stalk and on the fruit.
+        // Reduce travel near the macro lens to keep tiny targets pickable.
+        float flex = smoothstep(.28,2.65,d);
+        float bend = min(pos.y*pos.y*.0068,.23)*gust;
+        if (surface == 1.0 || surface == 10.0) {
+          float rustle = sin(4.8*t-3.31*alongWind+pos.y*3.6)+.44*sin(7.2*t+pos.z*9.+pos.y*11.);
+          bend += .009*rustle;
+          v_n = normalize(v_n + vec3(.085,.06,-.045)*rustle*flex);
+        }
+        pos.xz += breeze*(flex*bend);
       }
-      pos.x += (surface == 6.0 ? max(0.0,pos.y)*0.078 : 0.0022)*sway;
     }
     v_world=pos;
     vec4 clipPos=cc_matViewProj * vec4(pos,1.0);
@@ -112,8 +147,21 @@ CCProgram orchard-fs %{
       texel.rgb=mix(texel.rgb,texture(albedo,uv).rgb,eyelid);
     }
     if(s==5.0) {
-      float heaven=smoothstep(0.62,0.98,-viewDir.y);
+      float heaven=smoothstep(0.54,0.78,-viewDir.y);
       vec3 zenith=mix(vec3(0.105,0.44,0.82),vec3(.006,.009,.024),night);
+      // Project the cloud band along the wind. Two overlapping passes
+      // crossfade at the end of each drift, leaving the ridge and sun fixed.
+      if(night<.5 && v_uv.y<.455 && heaven<1.) {
+        vec2 drift = fract(climate.y/64.+vec2(.5,0.))-.5;
+        float flow = .22*viewDir.z-.079*viewDir.x;
+        float layer = smoothstep(.07,.30,v_uv.y);
+        vec2 offset = drift*flow*mix(.39,1.,layer);
+        vec2 skyU = 1.-abs(1.-mod(v_coat.x-offset,2.));
+        vec3 a = texture(albedo,vec2(skyU.x,v_uv.y)).rgb;
+        vec3 b = texture(albedo,vec2(skyU.y,v_uv.y)).rgb;
+        float mask = (1.-smoothstep(.397,.455,v_uv.y))*smoothstep(.035,.16,v_uv.x);
+        texel.rgb=mix(texel.rgb,mix(a,b,smoothstep(0.,.5,abs(drift.x))),mask);
+      }
       return vec4(mix(texel.rgb,zenith,heaven),1.0);
     }
     vec3 base=v_tint.rgb;
@@ -131,7 +179,8 @@ CCProgram orchard-fs %{
       trail+=0.42*(texel.g-.48)+0.17*(dirt.g-.54);
       float edge=smoothstep(0.22,0.66,trail);
       vec3 turf=texel.rgb*vec3(0.90,0.915,1.03)+vec3(.022,.016,.01);
-      base*=mix(dirt*vec3(1.1,1.13,1.14),turf,edge);
+      float ripple = sin(1.92*climate.y-dot(p,vec2(.69,-.25)));
+      base*=mix(dirt*vec3(1.1,1.13,1.14),turf*(1.+.036*ripple),edge);
     } else if(s==9.0) {
       return vec4(mix(vec3(.19,.24,.24),vec3(1.,.72,.34),night)*base,1.0);
     } else if(s==11.0){
@@ -154,6 +203,13 @@ CCProgram orchard-fs %{
       base=mix(coat,texel.rgb,mask);
     } else if(s==4.0||s==16.0){
       base=texel.rgb;
+    } else if(s==21.0){
+      // Twill, fading at the knees and a double row of topstitching.
+      vec2 cloth = v_uv * vec2(.58,1.);
+      float weave = sin(919.*(cloth.y+cloth.x)) * sin(567.*(cloth.y-cloth.x));
+      float seam = abs(abs(v_uv.x-.5)-.209);
+      float thread = (1.-smoothstep(.001,.004,abs(seam-.004)))*smoothstep(-.2,.3,sin(cloth.y*630.));
+      base = mix(base*(1.+.081*weave+.17*exp(-abs(v_uv.y-.034)*11.)),vec3(.86,.77,.49),thread*.71);
     } else if(s==17.0){
       base=mix(base,vec3(.87,.42,.48),.75);
     } else if(s!=0.0 && s!=15.0 && s!=18.0 && s!=20.0){
@@ -198,8 +254,12 @@ CCProgram orchard-fs %{
     float nearLight=min(1.6,climate.z)*(1.0-smoothstep(.45,4.4,dist));
     vec3 moon=vec3(.155,.217,.315)+vec3(.046,.065,.11)*max(n.y,0.0);
     moon+=vec3(.39,.34,.285)*nearLight;
-    if(s==15.0)moon+=vec3(.54);
-    if(s==2.0||s==13.0)moon+=vec3(.13,.11,.075);
+    // Fruit keeps its pigment under moonlight, with no emissive layer or
+    // moving highlights. Macro inspection provides the same light as on bark.
+    if(night>.5 && (s==2.0 || s==13.0 || s==15.0)){
+      lit=base*(.84+.18*diffuse+.1*n.y);
+      moon=vec3(.39,.40,.47)+nearLight*vec3(.44,.39,.34);
+    }
     if(s==4.0)moon+=vec3(.25);
     if(s==3.0||s==16.0||s==17.0)moon+=vec3(.235,.184,.125)*min(1.,climate.z);
     if(s==7.0)moon*=.72;

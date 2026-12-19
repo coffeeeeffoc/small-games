@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fresh, valid, currentTree } from '../creator/Orchard.ts';
+import { fresh, valid, currentTree, purchase, restore } from '../creator/Orchard.ts';
 import { available, full } from '../creator/Crops.ts';
 import { postcard } from '../creator/Invite.ts';
 import { Game } from '../creator/Game.ts';
@@ -33,6 +33,165 @@ function create(ads) {
   }
   return { g, tap, draw };
 }
+test('pinch, drag and twist can share a gesture without walking or picking', () => {
+  const { g, tap, draw } = create();
+  tap('start');
+  draw();
+  const c = g.camera,
+    start = [...c.feet],
+    pitch = c.pitch;
+  g.down(1, 140, 175);
+  g.down(2, 240, 175);
+  g.move(1, 155, 190);
+  g.move(2, 255, 190);
+  draw();
+  assert.equal(c.zoom, 1);
+  assert(c.yaw < 0 && c.pitch > pitch);
+  const yaw = c.yaw;
+  g.move(1, 125, 130);
+  g.move(2, 285, 250);
+  draw();
+  assert.equal(c.mode, 'walk');
+  assert.equal(c.zoom, 2);
+  assert(c.yaw > yaw + 0.3);
+  g.move(1, 165, 160);
+  g.move(2, 245, 220);
+  g.up(2, 245, 220);
+  g.up(1, 165, 160);
+  assert.equal(c.zoom, 1);
+  assert.equal(c.waypoint, null);
+  assert.equal(g.save.picked, 0);
+  assert.deepEqual(c.feet, start);
+});
+test('sensitivity migrates, persists and scales rotation', () => {
+  const { g, tap, draw } = create();
+  const old = { ...g.save };
+  delete old.sensitivity;
+  assert.equal(restore(old).sensitivity, 3);
+  assert(!valid({ ...old, sensitivity: '1' }));
+  tap('start');
+  tap('settings');
+  tap('slower');
+  tap('slower');
+  draw();
+  const c = g.camera;
+  c.rotate(40, 0);
+  const slow = c.yaw;
+  c.yaw = 0;
+  for (let i = 0; i < 3; i++) tap('faster');
+  draw();
+  const { x, y } = g.hits.find((hit) => hit.id === 'faster');
+  for (const id of [1, 2]) g.down(id, x, y);
+  for (const id of [1, 2]) g.up(id, x, y);
+  draw();
+  c.rotate(40, 0);
+  assert(Math.abs(c.yaw) > 2 * Math.abs(slow));
+  assert.equal(restore(JSON.parse(JSON.stringify(g.save))).sensitivity, 5);
+});
+test('developer coins and purchases never reach the regular save', async () => {
+  const { g, tap } = create();
+  tap('start');
+  const original = g.save,
+    coins = original.coins;
+  g.addCoins();
+  assert.equal(g.save.coins, coins);
+  g.host.debug = true;
+  tap('shop');
+  let writes = 0;
+  g.store.write = async () => {
+    writes++;
+    return true;
+  };
+  tap('dev-coins');
+  tap('dev-coins');
+  assert.equal(g.save.coins, coins + 2000);
+  await g.trade(
+    (s) => purchase(s, 8),
+    () => {},
+  );
+  assert.equal(g.save.pets, 1);
+  await g.persist();
+  assert.equal(writes, 0);
+  g.trialMode();
+  assert.equal(g.save, original);
+  assert.equal(g.save.coins, coins);
+  assert.equal(g.save.pets, 0);
+});
+test('two independent thumbs steer the feet and the view, including cancel and pause', () => {
+  const { g, tap, draw } = create();
+  tap('start');
+  draw();
+  const c = g.camera;
+  const hit = (id) => g.hits.find((a) => a.id === id);
+  const move = hit('move'),
+    look = hit('look'),
+    start = c.feet;
+  const tick = () => g.draw(g.p, 740, 0.05, true);
+  assert(move.x < 80 && look.x > 310);
+  for (const pad of [move, look])
+    for (const btn of g.hits.filter((h) => h.role === 'ui'))
+      assert(
+        Math.abs(pad.x - btn.x) >= (pad.w + btn.w) / 2 ||
+          Math.abs(pad.y - btn.y) >= (pad.h + btn.h) / 2,
+        btn.id,
+      );
+  g.down(21, look.x, look.y);
+  g.move(21, look.x + 44, look.y);
+  for (let k = 0; k < 92; k++) tick();
+  assert(c.yaw > Math.PI * 2);
+  assert.deepEqual(c.feet, start);
+  assert.equal(c.stride, 0);
+  g.move(21, look.x, look.y + 39);
+  for (let k = 0; k < 32; k++) tick();
+  assert(c.pitch < -1.45);
+  assert.deepEqual(c.feet, start);
+  g.down(25, move.x, move.y - 40);
+  g.move(21, look.x - 35, look.y - 25);
+  const yaw = c.yaw;
+  tick();
+  assert(c.walking && c.yaw < yaw && c.pitch > -1.49);
+  assert.equal(c.mode, 'walk');
+  g.cancel(21);
+  const stoppedYaw = c.yaw;
+  tick();
+  assert(c.walking && c.yaw === stoppedYaw);
+  g.up(25, move.x, move.y);
+  tick();
+  assert(!c.walking);
+  g.down(26, move.x + 37, move.y);
+  g.down(27, look.x + 42, look.y);
+  g.cancel(26);
+  const end = c.feet;
+  tick();
+  assert.deepEqual(c.feet, end);
+  assert(c.yaw > stoppedYaw);
+  g.down(28, move.x - 35, move.y);
+  g.visibility(true);
+  g.visibility(false);
+  assert.deepEqual(c.stick, [0, 0]);
+  assert.deepEqual(c.look, [0, 0]);
+  assert.equal(g.save.picked, 0);
+});
+test('strafing, turning from the tree label and shift-drag never activate a tree', () => {
+  const { g, tap, draw } = create();
+  tap('start');
+  draw();
+  const c = g.camera,
+    pad = g.hits.find((a) => a.id === 'move');
+  const label = g.hits.find((a) => a.id === 'inspect');
+  g.down(1, pad.x + 35, pad.y);
+  c.update(g.save, 0.08, false);
+  assert(c.feet[0] > 0.05 && c.yaw === 0);
+  g.cancel(1);
+  for (const pan of [false, true]) {
+    const before = c.yaw;
+    g.down(2, label.x, label.y, pan);
+    g.move(2, label.x - 84, label.y);
+    g.up(2, label.x - 84, label.y);
+    assert(c.yaw > before && c.mode === 'walk');
+  }
+  assert.equal(g.save.picked, 0);
+});
 test('invalid hot invitations preserve arrival, drag-out cancels, visitor can try harvest', () => {
   const { g, tap, draw } = create();
   g.receive(postcard(fresh()));

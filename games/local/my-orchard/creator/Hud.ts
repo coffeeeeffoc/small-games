@@ -13,7 +13,7 @@ import {
   rowName,
   species,
 } from './Crops';
-import { clamp, pi, project } from './Geometry';
+import { clamp, project } from './Geometry';
 import { petMood } from './Pets';
 
 function gear(g: Game) {
@@ -36,7 +36,17 @@ export function drawTitle(g: Game) {
   );
   g.button('trees', '果园地图', mid, h * 0.938, 131, () => g.map(), 'milk', 37, 15);
   if (g.host.debug)
-    g.button('trial', '切换试种', g.left + 69, 37, 108, () => g.trialMode(), 'milk', 37, 14);
+    g.button(
+      'trial',
+      g.trial ? '退出试用' : '切换试种',
+      g.left + 69,
+      37,
+      108,
+      () => g.trialMode(),
+      'milk',
+      37,
+      14,
+    );
   gear(g);
 }
 function badge(g: Game, x: number, y: number, label: string) {
@@ -107,7 +117,7 @@ function world(g: Game) {
       y = f.y;
     const id = 'pick-' + (f.plot === s.tree ? '' : f.plot + '-') + f.site;
     const hover = g.controls.hover === id || g.pressed === id;
-    if (!g.quiet && (hover || (c.mode === 'tree' && c.zoom < 1.5) || g.isNight)) {
+    if (!g.quiet && !g.isNight && (hover || (c.mode === 'tree' && c.zoom < 1.5))) {
       const d = clamp(f.radius * 2.5, 10, 65);
       if (f.radius < 22) p.image('halo', x, y, d * (hover ? 2.27 : 1.12));
       p.image('spark', x + f.radius * 0.51, y - f.radius * 0.76, hover ? 21 : 9);
@@ -171,7 +181,8 @@ function world(g: Game) {
         () => g.watchPet(pet.id),
         'pet',
       );
-      if (pt.z < 3.7 && y < h - 119) g.tag(petNames[pet.id], x, y - r * 0.55 - 18, 57, 12);
+      if (pt.z < 3.7 && y - r * 0.55 < h - 222)
+        g.tag(petNames[pet.id], x, y - r * 0.55 - 18, 57, 12);
     }
   }
 }
@@ -194,26 +205,51 @@ function fly(g: Game) {
       );
   }
 }
-function stick(g: Game) {
-  const x = g.left + 66,
-    y = g.h - 137,
-    d = g.controls.stick;
+function stick(g: Game, look: boolean) {
+  const x = look ? g.right - 66 : g.left + 66,
+    y = g.h - 166,
+    d = look ? g.camera.look : g.camera.stick;
   g.rect(x, y, 103, 103, '#182e2763', 55, '#fff9dfac', 1.8);
-  for (let i = 0; i < 4; i++)
-    g.rect(x + Math.sin((i * pi) / 2) * 41, y + Math.cos((i * pi) / 2) * 41, 5, 5, '#fff6d9ce', 3);
+  for (const sign of [-1, 1]) {
+    g.text(sign < 0 ? '‹' : '›', x + sign * 40, y - 2, 27, cream, 20);
+    g.text(sign < 0 ? '▲' : '▼', x, y + sign * 39, 12, cream, 20);
+  }
   g.rect(x + d[0] * 28, y + d[1] * 28, 44, 44, '#f9eac5c7', 22, '#fffbdfef', 2);
-  g.hit('move', '拖动摇杆行走', x, y, 113, 113, () => {}, 'stick');
-  if (g.camera.waypoint) {
+  g.text(look ? '视角' : '移动', x + d[0] * 28, y + d[1] * 28, 13, brown, 39);
+  g.hit(
+    look ? 'look' : 'move',
+    look ? '环顾四周，抬头低头' : '前后左右走动',
+    x,
+    y,
+    113,
+    113,
+    () => {},
+    'stick',
+  );
+  if (!look && g.camera.waypoint) {
     const a = project(g.camera.view, g.camera.waypoint);
     if (a.z > 0) g.p.image('halo', a.x - g.pad, a.y, 55, 22);
   }
 }
 function walk(g: Game) {
   const { h, visitor, save: s } = g;
-  const compact = g.w < 520,
-    base = compact ? g.right - 130 : mid,
-    y = h - 54;
-  stick(g);
+  const y = h - 54;
+  stick(g, false);
+  stick(g, true);
+  if (Math.abs(g.camera.zoom - 1) > 0.01)
+    g.button(
+      'normal-view',
+      g.camera.zoom.toFixed(1) + '× · 复位',
+      mid,
+      h - 190,
+      115,
+      () => {
+        g.camera.zoom = 1;
+      },
+      'milk',
+      38,
+      14,
+    );
   if (visitor) {
     g.tool('map', '地图', 'map', g.right - 51, y, () => g.map());
     g.button('leave', '离开果园', mid, y, 133, () => g.leave(), 'milk');
@@ -221,18 +257,18 @@ function walk(g: Game) {
   }
   const x = g.basketX;
   basket(g, x, y);
-  g.tool('shop', '商店', 'market', base - 35, y, () => g.shop());
-  g.tool('map', '地图', 'map', base + 33, y, () => g.map());
-  g.tool('pets', '伙伴', 'paw', base + 101, y, () => {
-    if (s.cat < 0 && s.dog < 0) g.shop(3);
-    else if (s.cat >= 0 && s.dog >= 0) g.go('companions');
-    else g.watchPet(Math.max(s.dog, s.cat));
+  g.tool('shop', '商店', 'market', mid - 35, y, () => g.shop());
+  g.tool('map', '地图', 'map', mid + 35, y, () => g.map());
+  g.tool('pets', '伙伴', 'paw', mid + 105, y, () => {
+    if (!s.pets) g.shop(3);
+    else if (s.pets & (s.pets - 1)) g.go('companions');
+    else g.watchPet(Math.log2(s.pets));
   });
   const nearby = g.yard
     .trees(s)
     .filter((t) => t.x > 0 && t.x < g.w && t.y < h * 0.72 && t.y > h * 0.09)
     .sort((a, b) => Math.abs(a.x - g.w / 2) + a.z * 6 - Math.abs(b.x - g.w / 2) - b.z * 6)[0];
-  if (nearby) {
+  if (nearby && !g.note) {
     const t = s.plots[nearby.plot]!;
     const label =
       species[t.kind] +
@@ -243,15 +279,14 @@ function walk(g: Game) {
           ? '本批已摘完'
           : ' ' + phases[phase(t, s.now)]);
     const cx = clamp(nearby.x - g.pad, g.left + 100, g.right - 100),
-      cy = clamp(nearby.y + nearby.h * 0.53 + 22, 167, h - 234);
+      cy = clamp(nearby.y + nearby.h * 0.53 + 22, 167, h - 251);
     g.tag(label, cx, cy, 161, 14);
     g.hit('inspect', '近看' + species[t.kind] + '树', cx, cy, 162, 42, () =>
       g.inspect(nearby.plot),
     );
   }
-  if (!g.note && (!s.guided || g.guidance)) {
-    g.tag('点树靠近，点果子摘下', base + 9, h - 120, 206, 15);
-  }
+  if (!g.note && nearby && !g.camera.walking && (!s.guided || g.guidance))
+    g.tag('点树靠近，点果摘下', mid, h - 141, 139, 13);
   fly(g);
 }
 function zoom(g: Game) {
@@ -431,41 +466,38 @@ function companion(g: Game) {
   zoom(g);
   const y = h - 52;
   g.button('back-walk', '回园', g.left + 48, y, 75, () => c.back(save.reduced), 'milk', 44);
-  for (const [i, [label, state]] of (
-    [
-      ['过来', 'greet'],
-      ['绕圈', 'circle'],
-      ['喝水', 'thirsty'],
-      ['睡觉', 'sleep'],
-    ] as const
-  ).entries())
-    g.button(
-      'order-' + state,
+  const receiving = pet.state === 'offer';
+  const commands = [
+    ['过来', 'greet'],
+    ['绕圈', 'circle'],
+    ['喝水', 'thirsty'],
+    ['睡觉', 'sleep'],
+    [receiving ? '接球' : '抛球', 'fetch'],
+    ['跟我走', 'follow'],
+    ['坐下', 'sit'],
+  ] as const;
+  commands.forEach(([label, state], i) => {
+    const top = i >= 4,
+      action = state === 'fetch' && receiving ? 'receive' : state;
+    const active =
+      pet.state === state ||
+      (state === 'thirsty' && pet.state === 'drink') ||
+      (state === 'fetch' && ['pickup', 'bring', 'offer', 'drop'].includes(pet.state));
+    g.tool(
+      'order-' + action,
       label,
-      mid - 67 + i * 71,
-      y,
-      64,
-      () => g.command(state),
-      pet.state === state ? 'green' : 'milk',
-      44,
-      15,
+      'cmd' + action,
+      top ? mid + (i - 5) * 87 : mid - 67 + i * 71,
+      top ? y - 77 : y,
+      () => {
+        if (action === 'receive') pet.receive();
+        else g.command(state);
+        if (state === 'follow') c.back(save.reduced);
+      },
+      60,
+      active,
     );
-  g.button('order-fetch', '抛球', mid - 102, y - 62, 85, () => g.command('fetch'), 'milk', 42, 15);
-  g.button(
-    'order-follow',
-    '跟我走',
-    mid,
-    y - 62,
-    98,
-    () => {
-      g.command('follow');
-      c.back(save.reduced);
-    },
-    'green',
-    42,
-    15,
-  );
-  g.button('order-sit', '坐下', mid + 102, y - 62, 85, () => g.command('sit'), 'milk', 42, 15);
+  });
   if (!g.visitor) g.chip('pets', '我的伙伴', 'paw', g.left + 36, 157, () => g.go('companions'));
 }
 export function drawScene(g: Game) {

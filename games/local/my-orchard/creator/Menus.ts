@@ -204,7 +204,7 @@ export function drawMenu(g: Game) {
       break;
     }
     case 'settings': {
-      const y = g.panel('果园设置', 552, () => g.go(g.returnPage));
+      const y = g.panel('果园设置', 602, () => g.go(g.returnPage));
       const settings: [string, 'music' | 'sound' | 'reduced' | 'buzz'][] = [
         ['背景音乐', 'music'],
         ['游戏音效', 'sound'],
@@ -231,12 +231,42 @@ export function drawMenu(g: Game) {
           15,
         );
       });
-      g.text('昼夜', 90, y + 324, 17);
+      g.text('视角灵敏度', 98, y + 319, 16);
+      g.button(
+        'slower',
+        '−',
+        198,
+        y + 319,
+        44,
+        () => {
+          s.sensitivity = Math.max(1, s.sensitivity - 1);
+          g.persist();
+        },
+        s.sensitivity === 1 ? 'off' : 'milk',
+        40,
+        24,
+      );
+      g.text(['很慢', '慢', '适中', '快', '很快'][s.sensitivity - 1], 257, y + 319, 15);
+      g.button(
+        'faster',
+        '＋',
+        316,
+        y + 319,
+        44,
+        () => {
+          s.sensitivity = Math.min(5, s.sensitivity + 1);
+          g.persist();
+        },
+        s.sensitivity === 5 ? 'off' : 'milk',
+        40,
+        20,
+      );
+      g.text('昼夜', 90, y + 375, 17);
       g.button(
         'theme',
         ['跟随时间', '晴天', '星夜'][s.light],
         265,
-        y + 324,
+        y + 375,
         132,
         () => {
           s.light = (s.light + 1) % 3;
@@ -245,23 +275,23 @@ export function drawMenu(g: Game) {
         'milk',
         39,
       );
-      g.button('help', '重看引导', mid - 75, y + 389, 138, () => g.go('help'), 'milk', 43, 16);
+      g.button('help', '重看引导', mid - 75, y + 437, 138, () => g.go('help'), 'milk', 43, 16);
       g.button(
         'credits',
         '素材署名',
         mid + 75,
-        y + 389,
+        y + 437,
         138,
         () => g.go('credits'),
         'milk',
         43,
         16,
       );
-      g.button('resume', g.returnPage === 'home' ? '回到首页' : '继续采摘', mid, y + 453, 218, () =>
+      g.button('resume', g.returnPage === 'home' ? '回到首页' : '继续采摘', mid, y + 500, 218, () =>
         g.go(g.returnPage),
       );
       if (g.returnPage !== 'home')
-        g.button('home', '返回首页', mid, y + 510, 157, () => g.home(), 'milk', 36, 15);
+        g.button('home', '返回首页', mid, y + 559, 157, () => g.home(), 'milk', 36, 15);
       break;
     }
 
@@ -284,14 +314,14 @@ export function drawMenu(g: Game) {
     case 'help': {
       const y = g.panel('果园小贴士', 558, () => g.go('settings'));
       [
-        '左下摇杆走动，拖动画面看四周',
-        '也可点地面走过去，或用 WASD 行走',
+        '左杆前后左右走，右杆转头、抬头低头',
+        '双指捏合缩放，转动或平移双指看四周',
         '点树靠近，拖动绕树，点熟果采摘',
         '双指或滚轮放大，连摘会对准下一颗',
         '果篮卖钱，商店买种子、肥料和装扮',
         '地图可选一排播种，浇水后离开也能长',
         '果子分批成熟，摘完浇水可早些再开花',
-        '商店选猫狗，点伙伴带它喝水、散步',
+        '点伙伴选一只，抛球后等它叼回来',
         '手账领金币，邀请朋友来园里试摘',
         '昼夜可跟随时间，赏景可收起界面',
       ].forEach((item, i) => g.text(item, mid, y + 71 + i * 41, 15, brown, 312));

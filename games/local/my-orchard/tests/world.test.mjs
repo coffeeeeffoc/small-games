@@ -8,6 +8,7 @@ import { CameraRig } from '../creator/Camera.ts';
 import { Yard } from '../creator/Yard.ts';
 import { bowl, bounds, waterLevel } from '../creator/Meadow.ts';
 import { Kennel, Companion } from '../creator/Pets.ts';
+import { ball, glove } from '../creator/Fetch.ts';
 import { Rig, still } from '../creator/Rig.ts';
 import { Surface, add, along, len, mix, project, rad, sub, up } from '../creator/Geometry.ts';
 
@@ -139,6 +140,115 @@ test('walk, rotate, stop, stay inside the orchard and avoid trunks and bowl', ()
   assert(!c.walking);
 });
 
+test('stationary look near a trunk stays outside the wood and ignores stick drift', () => {
+  const s = fresh(now),
+    c = new CameraRig();
+  const position = [-0.39297, 0, 0.161863];
+  c.feet = [...position];
+  c.yaw = 1.18;
+  c.pitch = -1.49;
+  c.stick = [6 / 36, 0];
+  c.look = [1, 0];
+  for (let j = 0; j < 96; j++) {
+    c.update(s, 1 / 30, false);
+    assert.deepEqual(c.feet, position);
+    assert(Math.hypot(c.view.eye[0], c.view.eye[2]) > 0.32);
+    assert.equal(c.walking, false);
+  }
+});
+test('boots take alternating steps, make contact to the beat and settle on stopping', () => {
+  const yard = new Yard([]),
+    c = yard.camera,
+    s = fresh(now);
+  const sounds = [];
+  c.rotate(0, -350);
+  c.keys.add('KeyW');
+  const stride = (reduced) =>
+    yard.render(s, 1 / 60, 390, 844, reduced, 'garden', -1, (n) => sounds.push(n));
+  const lifted = [0, 0];
+  let anchor;
+  for (let i = 0; i < 126; i++) {
+    stride(false);
+    const [body, shadow] = c.walker.draw(c.feet, c.yaw, s.outfit);
+    if (!i) {
+      meshOk(body.mesh);
+      meshOk(shadow.mesh);
+    }
+    const feet = c.walker.feet;
+    const support = (c.stride + 1) % 2;
+    assert.equal(feet[support][1], 0);
+    if (anchor?.side === support) assert.deepEqual(feet[support], anchor.at);
+    anchor = { side: support, at: feet[support] };
+    for (let j = 0; j < 2; j++) lifted[j] = Math.max(lifted[j], feet[j][1]);
+    assert(c.view.eye[1] >= 1.5 && c.view.eye[1] <= 1.58);
+  }
+  assert(lifted.every((h) => h > 0.1));
+  assert.deepEqual(sounds, ['step1', 'step0', 'step1', 'step0', 'step1']);
+  c.keys.clear();
+  for (let i = 0; i < 28; i++) stride(false);
+  assert.equal(c.view.eye[1], 1.54);
+  c.keys.add('KeyW');
+  for (let i = 0; i < 20; i++) {
+    stride(true);
+    assert.equal(c.view.eye[1], 1.54);
+    assert.equal(c.view.eye[0], c.feet[0]);
+  }
+});
+test('wind advances in the garden and freezes for reduced motion and paused frames', () => {
+  const s = fresh(now),
+    yard = new Yard([]);
+  function time(dt, reduced) {
+    let frame;
+    yard.render(
+      s,
+      dt,
+      390,
+      844,
+      reduced,
+      'garden',
+      -1,
+      () => {},
+      (f) => (frame = f),
+    );
+    assert(frame.models.some((m) => m.mesh.texture === 'plants' && m.mesh.colors[3] >= 256));
+    return frame.wind;
+  }
+  const start = time(0.02, false);
+  const next = time(0.1, false);
+  assert(next > start);
+  assert.equal(time(0.1, true), next);
+  assert.equal(time(0, false), next);
+});
+test('all eight animals lift their feet and keep the loaded paw planted while walking', () => {
+  const s = fresh(now),
+    c = new CameraRig();
+  for (const [id, raw] of data.entries()) {
+    const rig = new Rig(id, raw),
+      pet = new Companion(rig, [2, 0, 1]);
+    assert(rig.speed.Run > rig.speed.Trot && rig.speed.Trot > rig.speed.Walk && rig.speed.Walk > 0);
+    pet.order('walk', s, c);
+    pet.goal = [2, 0, 6];
+    const j = rig.meta.names.indexOf('Front_Paw_L'),
+      floor = rig.meta.bind[j][1];
+    const slip = [];
+    let lift = 0,
+      last;
+    for (let k = 0; k < 94; k++) {
+      const old = pet.pos[2];
+      pet.step(s, c, 1 / 60, undefined, () => {});
+      const p = rig.previous[j].p;
+      lift = Math.max(lift, p[1] - floor);
+      if (k > 20 && Math.max(last[1], p[1]) < floor + 0.001)
+        slip.push(Math.abs(1 + (p[2] - last[2]) / (pet.pos[2] - old)));
+      last = p;
+    }
+    slip.sort((a, b) => a - b);
+    assert(
+      lift > 0.01 && slip.length > 5 && slip[slip.length >> 1] < 0.25,
+      models[id] + ' lift=' + lift + ' slip=' + slip[slip.length >> 1],
+    );
+  }
+});
 test('eight weighted rigs: closed eyes, planted front paws and lapping the actual water level', () => {
   for (const [i, raw] of data.entries()) {
     const rig = new Rig(i, raw);
@@ -214,6 +324,74 @@ test('paw contacts follow the moving legs and a preview cannot wake a sleeping c
   assert.deepEqual(rig.face, face);
 });
 
+test('all adopted pets coexist, respond independently and share the water bowl', () => {
+  const s = trialGarden(now),
+    c = new CameraRig(),
+    k = new Kennel(data);
+  k.sync(s, c);
+  assert.equal(k.pets.length, 8);
+  const a = k.byId(0),
+    b = k.byId(2);
+  a.order('sit', s, c);
+  b.order('thirsty', s, c);
+  k.byId(5).order('thirsty', s, c);
+  k.step(s, c, 0.04, () => {});
+  assert.equal(a.state, 'sit');
+  assert.equal(b.waiting, false);
+  assert.equal(k.byId(5).waiting, true);
+  assert.equal(k.byId(3).state, 'greet');
+  b.order('follow', s, c);
+  k.step(s, c, 0.04, () => {});
+  assert.equal(k.byId(5).waiting, false);
+});
+test('each animal grips the grounded ball, carries it in frame and releases it into the palm', () => {
+  for (const [id, bytes] of data.entries()) {
+    const s = fresh(now),
+      c = new CameraRig(),
+      pet = new Companion(new Rig(id, bytes), [1, 0, 4]);
+    c.watch(id, pet.yaw, true);
+    pet.order('fetch', s, c);
+    const phases = new Set();
+    let offer = 0,
+      grip,
+      released = false;
+    for (let i = 0; i < 380; i++) {
+      pet.step(s, c, 0.04, undefined, () => {});
+      c.update(s, 0.04, false, pet.watch);
+      const state = pet.state;
+      phases.add(state);
+      const parts = pet.draw(c);
+      const toy = parts.find((m) => m.mesh === ball);
+      if (state === 'pickup') {
+        assert(Math.abs(toy.pos[1] - pet.rig.radius) < 1e-6);
+        if (pet.remaining < 0.15) assert(len(sub(toy.pos, pet.mouth)) < 0.002, 'pickup ' + id);
+      }
+      if (state === 'bring' || state === 'offer') {
+        assert.deepEqual(toy.pos, pet.mouth);
+        const screen = project(c.view, toy.pos);
+        assert(
+          screen.x > 0 && screen.x < c.width && screen.y > 0 && screen.y < c.height,
+          'visible ' + id,
+        );
+      }
+      if (state === 'offer' && ++offer === 18) pet.receive();
+      if (state === 'drop') {
+        const hand = parts.find((m) => m.mesh === glove);
+        if (!hand) {
+          assert(!toy);
+          break;
+        }
+        const above = add(hand.pos, [0, pet.rig.radius, 0]);
+        if (len(sub(toy.pos, above)) < 0.0001) {
+          grip ??= toy.pos;
+          if (len(sub(toy.pos, grip)) > 0.45) released = true;
+        }
+      }
+    }
+    assert.deepEqual([...phases], ['fetch', 'pickup', 'bring', 'offer', 'drop']);
+    assert(released, 'hand receives ball ' + id);
+  }
+});
 test('an unattended dog runs, fetches and returns, drinks, barks and sleeps; waking or recalling cannot teleport it', () => {
   const s = fresh(now),
     c = new CameraRig(),

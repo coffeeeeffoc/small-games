@@ -293,6 +293,15 @@ test('seed inventory reserves land and can be returned at cost, with no refund a
   assert.equal(s.coins, before);
   assert.equal(seedRoom(s), 4);
 });
+test('an old garden without an active pet shares all owned breeds', () => {
+  const s = fresh(now);
+  s.pets = 0b01100011;
+  const g = readCard(postcard(s), now);
+  assert(valid(g));
+  assert.equal(g.pets, s.pets);
+  assert.equal(g.cat, 0);
+  assert.equal(g.dog, 5);
+});
 test('public snapshot of 168 trees fits two fields, preserves all masks, old codes and isolated guests', () => {
   const s = trialGarden(now);
   while (expand(s)) {}
@@ -310,6 +319,7 @@ test('public snapshot of 168 trees fits two fields, preserves all masks, old cod
   const g = readCard(code, now);
   assert(valid(g));
   assert.equal(g.coins, 0);
+  assert.equal(g.pets, s.pets);
   assert.equal(g.cat, s.cat);
   assert.equal(g.dog, s.dog);
   assert.equal(postcard(g), code);

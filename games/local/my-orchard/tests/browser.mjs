@@ -89,6 +89,37 @@ async function drag(p, from, to, steps = 9) {
   await p.mouse.move(...to, { steps });
   await p.mouse.up();
 }
+async function walkAndLook(p) {
+  const c = await p.context().newCDPSession(p);
+  const [x, y] = await coords(p, 'move');
+  const [u, v] = await coords(p, 'look');
+  const left = { x, y: y - 39, id: 1 };
+  const right = { x: u, y: v + 38, id: 2 };
+  const touch = (type, ...touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', { x: 145, y: 180, id: 3 }, { x: 245, y: 180, id: 4 });
+  await touch('touchMove', { x: 115, y: 120, id: 3 }, { x: 275, y: 240, id: 4 });
+  await wait(p, 'zoom', '2.00');
+  await touch('touchMove', { x: 145, y: 180, id: 3 }, { x: 245, y: 180, id: 4 });
+  await touch('touchEnd');
+  await wait(p, 'zoom', '1.00');
+  assert.equal(await value(p, 'mode'), 'walk');
+  await touch('touchStart', right);
+  await p.locator('#tree-53').waitFor({ state: 'detached' });
+  await pause(800);
+  await shot(p, 'boots');
+  await touch('touchStart', right, left);
+  await pause(345);
+  await shot(p, 'walk-step');
+  await touch('touchMove', { ...right, x: u - 18, y: v - 35 }, left);
+  await pause(670);
+  assert.equal(await value(p, 'mode'), 'walk');
+  assert.equal(await value(p, 'picked'), '0');
+  await shot(p, 'walk-turn');
+  await touch('touchEnd');
+  await c.detach();
+  await p.reload();
+  await tap(p, 'start');
+}
 async function pinch(p) {
   const c = await p.context().newCDPSession(p);
   const touch = (type, d) =>
@@ -171,6 +202,7 @@ async function check() {
   await shot(p, 'home');
   await tap(p, 'start');
   await shot(p, 'day');
+  await walkAndLook(p);
   const [fx, fy] = await coords(p, 'pick-0');
   await drag(p, [fx, fy], [fx + 36, fy - 12]);
   assert.equal(await value(p, 'picked'), '0');
@@ -333,6 +365,19 @@ async function check() {
   await buy(p, 8);
   await still(p);
   await shot(p, 'cat');
+  await tap(p, 'order-fetch');
+  await wait(p, 'pet', 'pickup');
+  await pause(380);
+  await shot(p, 'cat-pickup');
+  await wait(p, 'pet', 'bring');
+  await wait(p, 'pet', 'offer');
+  await pause(530);
+  await shot(p, 'cat-offer');
+  await tap(p, 'order-receive');
+  await wait(p, 'pet', 'drop');
+  await pause(344);
+  await shot(p, 'cat-handover');
+  await pause(1100);
   await tap(p, 'back-walk');
   await tap(p, 'pets');
   await shot(p, 'companions');
@@ -412,10 +457,55 @@ async function check() {
   await tap(p, 'home');
   await state(p, 'home');
   await p.context().close();
+  const moon = await open();
+  await tap(moon, 'start');
+  await tap(moon, 'light');
+  await moon.locator('body.night').waitFor();
+  await tap(moon, 'inspect');
+  await wait(moon, 'mode', 'tree');
+  await still(moon);
+  await tap(moon, 'seek');
+  await still(moon);
+  await moon.mouse.move(...(await coords(moon, 'pick-0')));
+  await shot(moon, 'moon-apple');
+  assert.equal(await value(moon, 'picked'), '0');
+  await moon.context().close();
 }
 async function expansion(entry = url) {
   const p = await open(options, entry + '?dev=1');
   await state(p, 'home');
+  await tap(p, 'start');
+  await tap(p, 'settings');
+  await tap(p, 'slower');
+  await shot(p, 'slower');
+  await tap(p, 'faster');
+  await tap(p, 'resume');
+  await tap(p, 'shop');
+  await tap(p, 'dev-coins');
+  await wait(p, 'coins', 1000);
+  await shot(p, 'dev-coins');
+  for (const id of [8, 10, 12, 13]) {
+    await tap(p, id < 12 ? 'tab-2' : 'tab-3');
+    await buy(p, id);
+    await tap(p, 'back-walk');
+    if (id !== 13) await tap(p, 'shop');
+  }
+  await tap(p, 'pets');
+  assert.equal(await p.locator('[id^=see-]').count(), 4);
+  await shot(p, 'multi-pets');
+  await tap(p, 'see-0');
+  await tap(p, 'order-sit');
+  await wait(p, 'pet', 'sit');
+  await tap(p, 'pets');
+  await tap(p, 'see-1');
+  await tap(p, 'order-sleep');
+  await wait(p, 'pet', 'sleep');
+  await tap(p, 'pets');
+  await tap(p, 'see-0');
+  await wait(p, 'pet', 'sit');
+  await p.reload();
+  await state(p, 'home');
+  await wait(p, 'coins', 0);
   await tap(p, 'trial');
   await state(p, 'play');
   await wait(p, 'coins', 16000);

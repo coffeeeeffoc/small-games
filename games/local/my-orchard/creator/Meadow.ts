@@ -50,8 +50,7 @@ function sky() {
       r = 109 * Math.cos(angle);
     for (let i = 0; i <= segments; i++) {
       const a = (i / segments) * turn;
-      let u = (0.25 + a / pi) % 2;
-      if (u > 1) u = 2 - u;
+      const u = 0.25 + a / pi;
       const p: V = [r * Math.sin(a), y * 109, -r * Math.cos(a)];
       const k = g.vertex(p, up, white, Surface.Sky, u, clamp(0.761 - angle * 0.96, 0.001, 0.999));
       if (i && j) g.panel(k - segments - 2, k - segments - 1, k - 1, k);
@@ -104,7 +103,7 @@ function earth() {
           x = i + u,
           z = j + v;
         g.vertex(
-          [x * tileMeters, -0.002, z * tileMeters],
+          [(x - 0.43) * tileMeters, -0.002, (z + 0.17) * tileMeters],
           up,
           color(x, z),
           Surface.Ground,

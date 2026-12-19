@@ -40,6 +40,9 @@ export const pictures = [
   'book',
   'paw',
   'spade',
+  ...['fetch', 'follow', 'sit', 'greet', 'circle', 'thirsty', 'sleep', 'receive'].map(
+    (n) => 'cmd' + n,
+  ),
   ...Array.from({ length: 16 }, (_, i) => 'art' + i),
   ...Array.from({ length: 4 }, (_, i) => 'artfarmer' + i),
   ...models.map((_, i) => 'breed' + i),
@@ -125,11 +128,7 @@ export class Game extends Board {
   flights: Flight[] = [];
   quiet = false;
   get basketX() {
-    return this.camera.mode === 'walk'
-      ? this.w < 520
-        ? this.right - 233
-        : mid - 103
-      : this.right - 43;
+    return this.camera.mode === 'walk' ? mid - 105 : this.right - 43;
   }
   scenery() {
     this.cancel();
@@ -322,6 +321,28 @@ export class Game extends Board {
     this.card = card;
     this.go('arrival');
   }
+  addCoins(amount = 1000) {
+    if (
+      !this.host.debug ||
+      this.busy ||
+      this.saving ||
+      this.visitor ||
+      this.page === 'arrival' ||
+      !Number.isSafeInteger(amount) ||
+      amount < 1 ||
+      amount > 99999 ||
+      this.save.coins + amount > 1e9
+    )
+      return;
+    if (!this.trial) {
+      this.regular = this.save;
+      this.save = copySave(this.save);
+      this.trial = true;
+    }
+    this.save.coins += amount;
+    this.audio('coin');
+    this.message('开发模式 · 试用金币 +' + amount);
+  }
   trialMode() {
     if (!this.host.debug || this.busy || this.saving) return;
     if (this.trial) {
@@ -377,23 +398,32 @@ export class Game extends Board {
     this.dirty = true;
   }
   move(id: number, x: number, y: number) {
-    const pinch = this.controls.move(this.garden, id, x, y, this.pad);
-    if (pinch && this.page === 'play' && this.camera.mode === 'walk') {
-      const { cx, cy, ratio } = pinch;
-      const plot = this.nearTree(cx, cy);
-      if (plot) {
-        // Keep both fingers captured as we move from walking to orbit.
-        this.garden.tree = plot.plot;
-        this.camera.tree(this.garden, true);
-        this.camera.zoomBy(this.garden, ratio, cx + this.pad, cy);
-        if (!this.visitor) this.persist();
-      }
-    }
+    this.controls.move(id, x, y);
     if (this.followFruit && this.controls.adjustingView) this.followFruit = undefined;
     if (this.controls.active) this.dirty = true;
   }
+  private gesture() {
+    const pinch = this.controls.flushGesture(),
+      camera = this.input;
+    if (!pinch || !camera) return;
+    const { cx, cy, first, ratio } = pinch;
+    const x = cx + this.pad;
+    if (first && camera.mode === 'walk' && camera.zoom === 1 && ratio > 1) {
+      const plot = this.yard
+        .trees(this.garden)
+        .find((t) => Math.abs(x - t.x) < t.w / 2 && Math.abs(cy - t.y) < t.h / 2);
+      if (plot) {
+        this.garden.tree = plot.plot;
+        this.controls.releaseSticks();
+        camera.tree(this.garden, true);
+        if (!this.visitor) this.persist();
+      }
+    }
+    camera.zoomBy(this.garden, ratio, x, cy);
+  }
   up(id: number, x: number, y: number) {
     if (this.hidden || this.saving) return this.cancel(id);
+    this.gesture();
     const hit = this.controls.up(id, x, y);
     if (hit) this.perform(hit);
     else if (hit === null && this.page === 'play') {
@@ -708,8 +738,12 @@ export class Game extends Board {
         }
         return false;
       });
+    this.gesture();
     this.followNext();
     const cover = this.page === 'home' || (!this.playing && this.paused);
+    this.camera.sensitivity = this.yard.preview.sensitivity = [0.4, 0.56, 0.74, 1, 1.25][
+      this.save.sensitivity - 1
+    ];
     this.yard.render(
       this.garden,
       live ? dt : 0,
@@ -733,7 +767,7 @@ export class Game extends Board {
       this.rect(mid, h - 10, 300, 20, '#44281dd1');
       this.text(
         this.trial
-          ? '试种模式 · 不保存'
+          ? '开发试用 · 不保存'
           : this.store.conflict
             ? '其他窗口已更新，请刷新后再继续'
             : '暂时无法保存 · 本次仅在内存中游玩',
@@ -747,7 +781,7 @@ export class Game extends Board {
       const y =
         this.page === 'play'
           ? this.camera.mode === 'walk'
-            ? h - 177
+            ? h - 243
             : 139
           : Math.min(h - 26, h / 2 + 307);
       this.tag(this.note, mid, y, Math.min(362, this.note.length * 16 + 44), 15);

@@ -1,6 +1,5 @@
 import { CameraRig } from './Camera';
-import { Save } from './Orchard';
-import { clamp } from './Geometry';
+import { angleDiff } from './Geometry';
 export type Action = {
   id: string;
   label: string;
@@ -20,14 +19,24 @@ type Finger = {
   moved: boolean;
   pan: boolean;
 };
+function pair(a: Finger, b: Finger) {
+  return {
+    cx: (a.x + b.x) / 2,
+    cy: (a.y + b.y) / 2,
+    span: Math.hypot(b.x - a.x, b.y - a.y),
+    angle: Math.atan2(b.y - a.y, b.x - a.x),
+  };
+}
 export class Controls {
+  private gesture?: ReturnType<typeof pair>;
+  private zooming = false;
   private fingers = new Map<number, Finger>();
   hits: Action[] = [];
   hover = '';
-  stick = [0, 0];
   private camera?: CameraRig;
   get pressed() {
-    for (const t of this.fingers.values()) if (!t.moved && t.start) return t.start.id;
+    for (const t of this.fingers.values())
+      if (!t.moved && t.start && t.start.role !== 'stick') return t.start.id;
     return '';
   }
   get adjustingView() {
@@ -69,26 +78,37 @@ export class Controls {
     return best;
   }
   private scene() {
-    return [...this.fingers.values()].filter(
-      (t) => !['ui', 'stick', 'plot'].includes(t.start?.role || ''),
+    return Array.from(this.fingers.values()).filter(
+      (t) => t.start?.id === 'inspect' || !['ui', 'stick', 'plot'].includes(t.start?.role || ''),
     );
   }
   down(camera: CameraRig | undefined, id: number, x: number, y: number, pan = false) {
     if (this.fingers.has(id)) return;
     const hit = this.at(x, y);
     if (!camera && !hit) return;
+    if (
+      hit?.role === 'stick' &&
+      Array.from(this.fingers.values()).some((f) => f.start?.id === hit.id)
+    )
+      return;
     this.camera = camera;
     this.fingers.set(id, { x, y, u: x, v: y, start: hit, moved: false, pan });
-    if (hit?.role === 'stick') this.joystick(x - hit.x, y - hit.y);
+    if (hit?.role === 'stick') this.joystick(hit, x - hit.x, y - hit.y);
     const scene = this.scene();
-    if (scene.length >= 2) for (const t of scene) t.moved = true;
+    if (scene.length >= 2) {
+      for (const t of scene) t.moved = true;
+      if (scene.length === 2 && scene.includes(this.fingers.get(id)!)) {
+        this.gesture = pair(scene[0], scene[1]);
+        this.zooming = false;
+      }
+    }
   }
-  private joystick(x: number, y: number) {
+  private joystick(hit: Action, x: number, y: number) {
+    if (!this.camera) return;
     const d = Math.max(36, Math.hypot(x, y));
-    this.stick = [x / d, y / d];
-    if (this.camera) this.camera.stick = this.stick;
+    this.camera[hit.id === 'look' ? 'look' : 'stick'] = [x / d, y / d];
   }
-  move(s: Save, id: number, x: number, y: number, pad: number) {
+  move(id: number, x: number, y: number) {
     const t = this.fingers.get(id);
     if (!t) {
       this.hover = this.at(x, y)?.id || '';
@@ -97,31 +117,47 @@ export class Controls {
     const dx = x - t.x,
       dy = y - t.y,
       hit = t.start;
-    const old = [t.x, t.y];
     t.x = x;
     t.y = y;
-    if (hit?.role === 'stick') return this.joystick(x - hit.x, y - hit.y);
-    if (hit?.role === 'ui' || hit?.role === 'plot') {
+    if (hit?.role === 'stick') return this.joystick(hit, x - hit.x, y - hit.y);
+    if ((hit?.role === 'ui' && hit.id !== 'inspect') || hit?.role === 'plot') {
       if (this.at(x, y)?.id !== hit.id) t.moved = true;
       return;
     }
     if (Math.hypot(t.u - x, t.v - y) > 5) t.moved = true;
     const camera = this.camera;
     if (!camera || !t.moved) return;
-    const other = this.scene().find((a) => a !== t);
-    if (other) {
-      const prev = Math.hypot(old[0] - other.x, old[1] - other.y),
-        next = Math.hypot(t.x - other.x, t.y - other.y);
-      if (prev > 12 && next > 12) {
-        const ratio = clamp(next / prev, 0.65, 1.6);
-        const cx = (t.x + other.x) / 2,
-          cy = (t.y + other.y) / 2;
-        if (camera.mode === 'walk' && next > prev) return { cx, cy, ratio };
-        camera.zoomBy(s, ratio, pad + cx, cy);
-        if (camera.zoom > 2) camera.pan(dx * 0.5, dy * 0.5);
-      }
-    } else if (t.pan) camera.pan(dx, dy);
+    if (this.scene().length > 1) return;
+    if (t.pan && camera.mode === 'tree') camera.pan(dx, dy);
     else camera.rotate(dx, dy);
+  }
+  // Both hosts send one event per finger. Sample the complete pair once
+  // per frame, so a parallel drag never looks like a pinch on the first event.
+  flushGesture() {
+    const prev = this.gesture;
+    if (!prev || !this.camera) return;
+    const [a, b] = this.scene();
+    if (!a || !b) return;
+    const next = pair(a, b);
+    const dx = next.cx - prev.cx,
+      dy = next.cy - prev.cy;
+    if (Math.min(prev.span, next.span) < 18) {
+      this.gesture = next;
+      this.zooming = false;
+      return;
+    }
+    const twist = angleDiff(prev.angle, next.angle);
+    const zoom = this.zooming || Math.abs(next.span - prev.span) > Math.max(6, prev.span * 0.035);
+    const span = zoom ? next.span : prev.span;
+    const angle = Math.abs(twist) > 0.012 ? next.angle : prev.angle;
+    this.gesture = { ...next, span, angle };
+    if (dx || dy || angle !== prev.angle)
+      this.camera.rotate(dx, dy, angle === prev.angle ? 0 : twist);
+    if (zoom && span !== prev.span) {
+      const first = !this.zooming;
+      this.zooming = true;
+      return { cx: next.cx, cy: next.cy, ratio: span / prev.span, first };
+    }
   }
   up(id: number, x: number, y: number) {
     const t = this.fingers.get(id);
@@ -132,15 +168,25 @@ export class Controls {
     if (t.start && hit?.id === t.start.id) return t.start;
     if (!t.start && !hit) return null;
   }
+  releaseSticks() {
+    for (const [id, finger] of this.fingers) if (finger.start?.role === 'stick') this.cancel(id);
+  }
   cancel(id?: number) {
     if (id == null) {
+      this.gesture = undefined;
       this.fingers.clear();
       this.hover = '';
       this.camera?.stop();
-      this.joystick(0, 0);
     } else {
-      if (this.fingers.get(id)?.start?.role === 'stick') this.joystick(0, 0);
-      this.fingers.delete(id);
+      const hit = this.fingers.get(id)?.start;
+      if (hit?.role === 'stick') this.joystick(hit, 0, 0);
+      const t = this.fingers.get(id);
+      if (t && this.gesture && this.scene().includes(t)) {
+        this.fingers.delete(id);
+        const [a, b] = this.scene();
+        this.gesture = a && b ? pair(a, b) : undefined;
+        this.zooming = false;
+      } else this.fingers.delete(id);
     }
   }
 }

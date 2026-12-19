@@ -677,7 +677,7 @@ export function touchCrown(meshes: Geometry[], origin: V, dir: V) {
       if (v < 0 || u + v > 1) continue;
       const t = (vx * qx + vy * qy + vz * qz) / det;
       if (t <= 0 || t >= distance) continue;
-      if (colors[4 * indices[i] + 3] === Surface.Leaf) {
+      if (colors[4 * indices[i] + 3] % 32 === Surface.Leaf) {
         // Target a blade near its midrib. Ignore transparent edges and the
         // crossed sprays that fill the interior of the crown at a distance.
         const m = indices[i] * 2,
@@ -705,6 +705,12 @@ type Cached = {
   crop: Geometry | null;
   mask: string;
 };
+// Match the shader's high bit. Only living trees bend, never the cottage,
+// a fence made from the same timber, or fruit already on its way to the basket.
+function wind(mesh: Geometry) {
+  if (mesh.texture !== 'shadow')
+    for (let i = 3; i < mesh.colors.length; i += 4) mesh.colors[i] += 256;
+}
 export class Grove {
   private cache = new Map<number, Cached>();
   tree(t: Tree, i: number, lod: number, now: number) {
@@ -722,6 +728,8 @@ export class Grove {
         crop: null,
         mask: '',
       };
+      data.crown.mesh.forEach(wind);
+      if (data.crown.insect) wind(data.crown.insect.mesh);
       this.cache.set(i, data);
     }
     const key = [
@@ -732,6 +740,7 @@ export class Grove {
     if (data.mask !== key) {
       data.mask = key;
       data.crop = fruit(t, data.branches, stage, lod, now);
+      if (data.crop) wind(data.crop);
     }
     return data;
   }

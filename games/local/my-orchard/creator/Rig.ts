@@ -72,6 +72,9 @@ export type Pose = {
   wag: number;
   look: number;
   affection?: number;
+  dip?: number;
+  jaw?: number;
+  offer?: number;
 };
 export const still = (): Pose => ({
   clip: 'Idle',
@@ -88,6 +91,7 @@ export class Rig {
   readonly shadow: Geometry;
   private paws: number[];
   readonly reach: number;
+  readonly speed: { Walk: number; Trot: number; Run: number };
   readonly height: number;
   readonly length: number;
   readonly shoulder: number;
@@ -107,6 +111,13 @@ export class Rig {
   private transition = 0;
   private blendTime = 0.145;
   private old: Bone[] = [];
+  // Local sphere centre between the upper lip and the lower incisors
+  // for each of the eight baked head meshes (bind pose in millimetres).
+  private readonly bite: V;
+  readonly radius: number;
+  readonly opening: number;
+  readonly pickupReach: number;
+  grip: V = zero;
   muzzle: V = zero;
   face: V = zero;
   constructor(
@@ -191,12 +202,39 @@ export class Rig {
       this.clips.set(name, { duration, frames, values });
     }
     if (off !== v.byteLength) throw Error('Incomplete pet asset');
+    // Linear speed of the left forepaw during stance, in metres per second.
+    // Contact windows are shared across breeds, leg lengths and clips vary.
+    const pace = (clip: string, a: number, b: number) => {
+      const seconds = this.duration(clip);
+      const paw = (t: number) =>
+        this.sample({ ...still(), clip, time: seconds * t })[this.byName.Front_Paw_L].p[2];
+      return (paw(a) - paw(b)) / ((b - a) * seconds);
+    };
+    this.speed = {
+      Walk: pace('Walk', 0.33, 0.67),
+      Trot: pace('Trot', 0.55, 0.8),
+      Run: pace('Run', 0.55, 0.7),
+    };
+    const [y, z] = [
+      [201, 265],
+      [192, 258],
+      [215, 289],
+      [208, 276],
+      [279, 298],
+      [548, 456],
+      [474, 446],
+      [544, 427],
+    ][id];
+    this.bite = [0, y / 1000, z / 1000];
+    this.radius = id < 4 ? 0.026 : id === 4 ? 0.038 : 0.049;
+    this.opening = id < 4 ? 0.4 : id === 4 ? 0.54 : 0.45;
+    this.pickupReach = this.nose(this.lap(0, true), this.bite)[2];
     this.sleeping = this.relax();
     this.reach = this.nose(this.lap(0))[2];
   }
-  private nose(bones: Bone[]) {
+  private nose(bones: Bone[], point = this.meta.nose) {
     const head = bones[6];
-    return add(head.p, rotate(head.q, sub(this.meta.nose, this.meta.bind[6])));
+    return add(head.p, rotate(head.q, sub(point, this.meta.bind[6])));
   }
   duration(name: string) {
     return this.clips.get(name)?.duration || 1;
@@ -361,16 +399,16 @@ export class Rig {
   }
   // Fit the neck chain to a shared 8 cm water level. Larger dogs must bend
   // their elbows as well. Solve shoulder–elbow–wrist with the paws planted.
-  private lap(clock: number) {
+  private lap(clock: number, pickup = false) {
     const { bind } = this.meta;
     const tilt = this.id < 4 ? 0.72 : 0.85;
-    const head = rotate(bend(tilt), sub(this.meta.nose, bind[6]));
+    const head = rotate(bend(tilt), sub(pickup ? this.bite : this.meta.nose, bind[6]));
     // Spine is the first rotating joint (the hips stay above the hind legs).
     // Measuring from the hips leaves a gap between a tall dog's tongue and water.
     const pivot = bind[2];
     const neck = sub(bind[6], bind[4]),
       shoulder = sub(bind[4], pivot);
-    const surface = waterLevel + 0.016 + Math.sin(clock * 17) * 0.005;
+    const surface = pickup ? this.radius : waterLevel + 0.016 + Math.sin(clock * 17) * 0.005;
     const reach = len(neck);
     const needed = surface - head[1] + reach * 0.826;
     const slope = clamp(
@@ -424,7 +462,7 @@ export class Rig {
     }
     this.was = state.clip;
     this.transition = Math.max(0, this.transition - dt);
-    const lap = state.drink ? this.lap(state.clock) : null;
+    const lap = state.dip ? this.lap(0, true) : state.drink ? this.lap(state.clock) : null;
     const breathe = Math.sin(state.clock * 2.75) * 0.0023;
     for (let i = 0; i < bones.length; i++) {
       const b = bones[i];
@@ -433,14 +471,22 @@ export class Rig {
         b.p = mix(b.p, to.p, k);
       };
       if (this.transition) adjust(this.old[i], this.transition / this.blendTime);
-      if (lap) adjust(lap[i], state.drink);
+      if (lap) adjust(lap[i], state.dip || state.drink);
       if (state.rest) {
         adjust(this.sleeping[i], state.rest);
         if (i === 2 || i === 3 || i === 4) b.p[1] += breathe * state.rest;
       }
+      // A lifted head carries the jaw and teeth, including through a clip blend.
+      if (i === 6 && state.offer) b.q = spin(b.q, bend(-0.35 * state.offer));
+      if (i === 7 && state.jaw != null) {
+        const head = bones[6];
+        b.p = add(head.p, rotate(head.q, this.locals[7]));
+        b.q = spin(head.q, bend(state.jaw));
+      }
       skinMatrix(this.palette, i * 12, b, this.meta.bind[i]);
     }
     this.muzzle = this.nose(bones);
+    this.grip = this.nose(bones, this.bite);
     this.face = mix(bones[6].p, this.muzzle, 0.39);
     this.previous = bones;
     this.ground(bones);
