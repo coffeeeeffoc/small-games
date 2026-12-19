@@ -160,7 +160,7 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 
 ## 输出与验证
 
-版本 2 可用 `outputRoot` 指定仓库外的产物目录，支持绝对路径或相对于工作树根的路径。当前根配置使用 `../small-games-artifacts/outputs`，批次位于 `<outputRoot>/game-builds/<batch>/`。显式配置时，新的 H5 渠道包也只保留一份在批次目录。省略时默认使用 `outputs/`，H5 另在游戏内 `dist/h5-packages/<batch>/` 保留副本。批次子目录须是普通目录。
+版本 2 可用 `outputRoot` 指定公共产物目录，支持绝对路径或相对于工作树根的路径。当前根配置使用 `../small-games-artifacts/outputs`，批次位于 `<outputRoot>/game-builds/<batch>/`。每次构建都会创建新的公共批次，同时更新游戏内的固定目录。省略 `outputRoot` 时默认使用 `outputs/`，H5 还会在游戏内 `dist/h5-packages/<batch>/` 保留历史副本。批次子目录须是普通目录。
 
 批次根的 `builds.json` 汇总各目标的交付文件。TapTap H5 在 `taptap-h5/` 下输出 ZIP 和 JSON，ZIP 入口为 `dist/index.html`。微信在 `wechat-minigame/` 下输出每个变体的小游戏工程。夜航另附同级 `-remote` 目录；克朗棋的棋面与音频随工程内的 `resources` 分包分发。历史批次单独保留。
 
@@ -176,6 +176,19 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 | TapTap H5         | `outputs/platform-packages/taptap-h5/game.zip`                                           |
 
 在微信开发者工具中导入含 `project.config.json` 的 `game/` 一次。再次打包后在同一项目中重新编译即可，构建器保留 `project.private.config.json`。旧包文件会随目录替换清除。夜航远程资源位于主包旁的 `game-remote/`。固定目录下的 `build.json` 记录当前变体。夜航原有 `latestDirs[gameId]` 也会继续同步主包，并打印 `GAME_BUILD_WECHAT_LATEST`。
+
+公共批次的 `builds.json` 用 `latest` 列出固定目录相对仓库根的路径，游戏内的 `build.json` 用 `batch` 记录来源批次。开发者工具占用目录导致重命名失败时，构建器保留目录，只替换变化的文件。文件写入失败时回滚该目录，继续同步其他游戏，最后汇总失败并返回非零状态。若回滚未完成，错误信息会列出备份位置。
+
+### 本地联网测试合集
+
+已有 H5 和原生测试包可以直接通过统一入口归档。使用版本 2 配置的公共输出根目录，游戏和渠道由合集清单选择。命令会校验所有输入，生成新批次，同步上述固定目录，并在原生工程旁保留 `game.zip`。它不会重编译源码、更换服务地址或上传。原生工程归档 ZIP 不代表平台已转换或验收。
+
+```sh
+pnpm build:games --package-local path/to/manifest.json --dry-run
+pnpm build:games --package-local path/to/manifest.json
+```
+
+清单的 `entries` 数组每个游戏和渠道只写一项，包含 `game`、`channel`（`H5`、`WeChat` 或 `TapTap-native`）、相对清单的 ZIP 路径 `archive` 和 `sha256`。H5 入口为 `dist/index.html`。原生包还要给出与 ZIP 文件完全一致的 `project` 工程目录，排除私人设置。夜航微信另需 `version` 和对应的 `remoteDirectory`，默认在工程旁按版本号取资源。新批次的 `manifest.json` 可直接用作下次输入。重新归档历史批次会将相应游戏的固定目录切回该版本。
 
 固定路径适用于现有渠道支持范围。无界滑行的 `build:channels` 使用这套目录。独立 `build:bilibili` 的游戏内固定路径为风铃云塔 `build/bilibili/`、浪湾卡丁车和夜航守望 `build/biligame/`。动物营救、浪湾卡丁车和街区追捕可以用 `SMALL_GAMES_BUILD_PROFILE=cage-rescue`、`carding-car` 或 `chase-thief` 单独生成离线 TapTap H5 测试包。通过统一入口可构建的微信、B站及 TapTap 目标以所选配置的 `--dry-run` 为准。
 

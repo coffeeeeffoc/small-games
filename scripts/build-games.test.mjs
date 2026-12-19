@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { main, parseGameBuildConfig, gameBuildPlan } from './build-games.mjs';
+import { main, parseGameBuildConfig, gameBuildPlan, replaceLatest } from './build-games.mjs';
 import {
   buildH5Packages,
   compilerEnvironment,
@@ -561,6 +561,111 @@ async function workspaceFixture() {
   await writeFile(path.join(game, 'dist/h5-packages/old-batch/keep.txt'), 'OLD_BATCH');
   return { folder, game };
 }
+
+test('local collections preflight all ZIPs, retain distinct batches and refresh fixed game and submodule paths', async () => {
+  const { folder, game } = await workspaceFixture();
+  const external = await mkdtemp(path.join(tmpdir(), 'local-collection-'));
+  try {
+    const build = (...args) =>
+      main(['--config', 'config.json', '--package-local', 'manifest.json', ...args], {
+        workspace: folder,
+        read: async () => JSON.stringify({ ...h5Configuration, outputRoot: external }),
+      });
+    const zip = path.join(folder, 'test.zip');
+    const source = path.join(folder, 'input');
+    await mkdir(source);
+    const manifest = path.join(folder, 'manifest.json');
+    const prepare = async (content) => {
+      await writeFile(path.join(source, 'index.html'), content);
+      await writeH5Zip(source, await inventory(source), zip);
+      const bytes = await readFile(zip);
+      const entries = ['cops-robbers', 'xiangqi-five'].map((game) => ({
+        game,
+        channel: 'H5',
+        archive: 'test.zip',
+        sha256: digest(bytes),
+      }));
+      await writeFile(manifest, JSON.stringify({ entries }));
+      return { entries, bytes };
+    };
+    const first = await prepare('original');
+    const fixed = path.join(game, 'outputs/platform-packages/taptap-h5');
+    assert.equal((await build('--dry-run')).jobs.length, 2);
+    assert.deepEqual(await readdir(external), []);
+    await assert.rejects(readdir(fixed), { code: 'ENOENT' });
+    const original = await build();
+    const archived = JSON.parse(await readFile(path.join(original.output, 'manifest.json')));
+    assert.equal(archived.entries[1].archive, 'taptap-h5/xiangqi-five.zip');
+    assert.deepEqual(original.latest, [
+      'games/local/cops-robbers/outputs/platform-packages/taptap-h5',
+      'games/submodules/xiangqi-five/outputs/platform-packages/taptap-h5',
+    ]);
+    await unlink(zip);
+    const { entries, bytes } = await prepare('new');
+    await writeFile(
+      manifest,
+      JSON.stringify({ entries: [entries[0], { ...entries[1], sha256: first.entries[1].sha256 }] }),
+    );
+    await assert.rejects(build(), /Local ZIP mismatch/);
+    assert.deepEqual(await readFile(path.join(fixed, 'game.zip')), first.bytes);
+    assert.equal((await readdir(path.join(external, 'game-builds'))).length, 1);
+    await writeFile(manifest, JSON.stringify({ entries }));
+    const current = await build();
+    assert.notEqual(current.output, original.output);
+    for (const [i, entry] of entries.entries()) {
+      const file = path.join('taptap-h5', entry.game + '.zip');
+      assert.deepEqual(await readFile(path.join(original.output, file)), first.bytes);
+      assert.deepEqual(await readFile(path.join(current.output, file)), bytes);
+      const dir = path.join(folder, current.latest[i]);
+      assert.deepEqual(await readFile(path.join(dir, 'game.zip')), bytes);
+      assert.equal(
+        JSON.parse(await readFile(path.join(dir, 'build.json'))).batch,
+        path.basename(current.output),
+      );
+    }
+    await writeFile(path.join(fixed, 'build.json'), '{}');
+    await assert.rejects(build(), /identity mismatch/);
+    const second = path.join(folder, current.latest[1], 'build.json');
+    assert.notEqual(JSON.parse(await readFile(second)).batch, path.basename(current.output));
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+    await rm(external, { recursive: true, force: true });
+  }
+});
+
+test('a locked project directory supports file updates and rolls back a blocked file', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'locked-project-'));
+  const destination = path.join(root, 'latest');
+  try {
+    const prepare = async (dir, version) => {
+      await mkdir(path.join(dir, 'game'), { recursive: true });
+      await writeFile(path.join(dir, 'game', 'game.js'), version);
+      await writeFile(path.join(dir, 'game', 'unchanged'), 'same');
+      await writeFile(path.join(dir, 'build.json'), version);
+    };
+    await prepare(destination, 'old');
+    await writeFile(path.join(destination, 'old.js'), 'old');
+    const original = await inventory(destination);
+    let block = true;
+    const move = async (from, to) => {
+      assert.notEqual(path.basename(from), 'unchanged');
+      if (from === destination || (block && from.endsWith(path.join('next', 'build.json'))))
+        throw Object.assign(new Error('locked'), { code: 'EPERM' });
+      await rename(from, to);
+    };
+    const run = () => replaceLatest(destination, (dir) => prepare(dir, 'new'), move);
+    await assert.rejects(run(), /locked/);
+    assert.deepEqual(await inventory(destination), original);
+    block = false;
+    await run();
+    assert.equal(await readFile(path.join(destination, 'game/game.js'), 'utf8'), 'new');
+    assert.equal(await readFile(path.join(destination, 'build.json'), 'utf8'), 'new');
+    await assert.rejects(readFile(path.join(destination, 'old.js')), { code: 'ENOENT' });
+    assert.deepEqual(await readdir(root), ['latest']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test('a mixed batch uses per-target games and writes H5 and WeChat packages outside the worktree', async () => {
   const { folder, game } = await workspaceFixture();
