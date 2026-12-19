@@ -256,6 +256,8 @@ function walk(g: Game) {
       14,
     );
   if (visitor) {
+    if (g.garden.pets)
+      g.tool('guest-pets', '伙伴', 'paw', g.left + 51, y, () => g.go('companions'));
     g.tool('map', '地图', 'map', g.right - 51, y, () => g.map());
     if (g.neighbors.owner)
       g.button(
@@ -540,7 +542,14 @@ function companion(g: Game) {
       active,
     );
   });
-  if (!g.visitor) g.chip('pets', '我的伙伴', 'paw', g.left + 36, 157, () => g.go('companions'));
+  g.chip(
+    g.visitor ? 'guest-pets' : 'pets',
+    g.visitor ? '园中伙伴' : '我的伙伴',
+    'paw',
+    g.left + 36,
+    157,
+    () => g.go('companions'),
+  );
 }
 export function drawScene(g: Game) {
   world(g);

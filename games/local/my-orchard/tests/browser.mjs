@@ -540,13 +540,24 @@ async function expansion(entry = url) {
   await shot(p, 'week');
   await tap(p, 'draw');
   await shot(p, 'prizes');
+  await tap(p, 'prize-info');
+  await shot(p, 'wheel-info');
+  await tap(p, 'dismiss-prizes');
   await tap(p, 'draw-prize');
   await p.locator('#draw-prize').waitFor({ state: 'detached' });
   await shot(p, 'wheel-spin');
   await pause(3500);
   await shot(p, 'wheel-award');
   await pause(1450);
+  await p.locator('#demo-spin').waitFor({ state: 'attached' });
   await shot(p, 'wheel-done');
+  const won = await value(p, 'coins');
+  await tap(p, 'demo-disc');
+  await p.locator('#demo-spin').waitFor({ state: 'detached' });
+  await shot(p, 'wheel-demo');
+  await p.locator('#demo-spin').waitFor({ state: 'attached' });
+  await shot(p, 'wheel-repeat');
+  assert.equal(await value(p, 'coins'), won);
   await tap(p, 'close');
   await tap(p, 'close');
   await tap(p, 'shop');
@@ -677,6 +688,21 @@ try {
       await p.locator('#publish').waitFor({ state: 'attached' });
       return board;
     };
+    // A like can move the owner to a different row or page.
+    const visitOwner = async (p, board, owner) => {
+      for (;;) {
+        const i = board.entries.findIndex((entry) =>
+          entry.owner.toUpperCase().startsWith(owner.toUpperCase()),
+        );
+        if (i >= 0) {
+          await tap(p, 'visit-' + i);
+          await state(p, 'play');
+          return;
+        }
+        assert(board.more, 'missing public garden');
+        board = await readBoard(p, 'rank-next');
+      }
+    };
     await tap(a, 'start');
     const endpoint = '**/games/my-orchard';
     let interrupted = 0;
@@ -704,10 +730,7 @@ try {
       await tap(b, 'start');
       const neighbors = await readBoard(b, 'ranking');
       assert.notEqual(neighbors.me, first.me);
-      const i = neighbors.entries.findIndex((e) => e.owner === first.me);
-      assert(i >= 0);
-      await tap(b, 'visit-' + i);
-      await state(b, 'play');
+      await visitOwner(b, neighbors, first.me);
       await shot(b, 'visiting');
       assert.equal(await b.locator('[id^=pick-],#outfit,#basket,#shop,#water').count(), 0);
       const liked = b.waitForResponse(
@@ -718,8 +741,7 @@ try {
       await tap(b, 'like');
       assert.equal((await (await liked).json()).liked, true);
       await readBoard(b, 'return');
-      await tap(b, 'visit-' + i);
-      await state(b, 'play');
+      await visitOwner(b, await readBoard(b, 'rank-0'), first.me);
       assert.equal(await b.locator('#like').count(), 0);
       await readBoard(b, 'return');
       assert.equal((await readBoard(b, 'publish')).me, neighbors.me);
@@ -740,6 +762,37 @@ try {
       const closed = await readBoard(a, 'unpublish');
       assert.equal(closed.mine, null);
       await a.context().close();
+    }
+    if (process.env.ORCHARD_TEST_PLAYERS) {
+      const players = process.env.ORCHARD_TEST_PLAYERS.split(',');
+      assert.equal(players.length, 4);
+      const p = await open();
+      await tap(p, 'start');
+      for (const [n, owner] of players.entries()) {
+        assert.match(owner, /^[0-9a-f]{6}$/i);
+        await visitOwner(p, await readBoard(p, n ? 'rank-0' : 'ranking'), owner);
+        await pause(1200);
+        await shot(p, 'guest-' + n);
+        assert.equal(await p.locator('[id^=pick-],#outfit,#basket,#shop,#water').count(), 0);
+        await tap(p, 'guest-pets');
+        await state(p, 'companions');
+        assert.equal(await p.locator('[id^=see-]').count(), [3, 3, 4, 8][n]);
+        assert.equal(await p.locator('#all-pets').count(), 0);
+        await shot(p, 'guest-pets-' + n);
+        await tap(p, 'see-0');
+        await still(p);
+        assert.equal(await p.locator('[id^=order-]').count(), 2);
+        await tap(p, 'order-greet');
+        await tap(p, 'order-circle');
+        await wait(p, 'pet', 'circle');
+        await shot(p, 'guest-circle-' + n);
+        await tap(p, 'back-walk');
+        await still(p);
+        await p.locator('#like').waitFor({ state: 'attached' });
+        await readBoard(p, 'return');
+      }
+      await p.context().close();
+      console.log('ORCHARD_TEST_PLAYERS_OK');
     }
     console.log('ORCHARD_SOCIAL_OK');
   } else if (record) {

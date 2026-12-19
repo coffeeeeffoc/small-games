@@ -37,6 +37,13 @@ export type Tree = {
   picked: number;
 };
 export type Plot = Tree | null;
+export const seedPrices = [22, 40, 58, 75, 88, 110, 140, 180];
+export const total = (a: number[]) => a.reduce((sum, n) => sum + n, 0);
+export const plantCount = (s: { plots: Plot[] }) => s.plots.reduce((n, p) => n + Number(!!p), 0);
+// Each unused bag reserves a plot. A batch must fit in land the player
+// already owns. This also covers surprise seeds and pre-upgrade inventory.
+export const seedRoom = (s: { plots: Plot[]; seeds: number[] }) =>
+  Math.max(0, s.plots.length - plantCount(s) - total(s.seeds));
 export function rowName(i: number) {
   return String.fromCharCode(65 + Math.floor(i / columns)) + (1 + (i % columns));
 }

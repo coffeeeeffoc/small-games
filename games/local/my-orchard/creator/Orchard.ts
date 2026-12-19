@@ -12,6 +12,10 @@ import {
   origin,
   phase,
   seedling,
+  seedPrices,
+  seedRoom,
+  total,
+  plantCount,
   species,
   uint,
   validTree,
@@ -41,9 +45,7 @@ export const models = [
 export const outfits = ['小园丁', '草莓兔', '橘猫帽', '星夜魔法师'];
 export const fertilizers = ['有机肥', '花果肥'];
 export const names = [...species, ...breeds, ...outfits, ...fertilizers];
-export const prices = [
-  22, 40, 58, 75, 88, 110, 140, 180, 55, 75, 90, 105, 75, 90, 105, 120, 0, 40, 70, 120, 8, 18,
-];
+export const prices = [...seedPrices, 55, 75, 90, 105, 75, 90, 105, 120, 0, 40, 70, 120, 8, 18];
 export const values = [10, 12, 14, 16, 18, 20, 25, 30];
 export const tabs = ['种子', '肥料', '小猫', '小狗', '装扮'];
 export const catalog = [
@@ -61,11 +63,7 @@ export const icon = (i: number) =>
       : i < 20
         ? 'artfarmer' + (i - 16)
         : 'feed' + (i - 20);
-export const total = (a: number[]) => a.reduce((sum, n) => sum + n, 0);
-export const plantCount = (s: Save) => s.plots.reduce((n, p) => n + Number(!!p), 0);
-// Each unused bag reserves a plot. A batch must fit in land the player
-// already owns. This also covers surprise seeds and pre-upgrade inventory.
-export const seedRoom = (s: Save) => Math.max(0, s.plots.length - plantCount(s) - total(s.seeds));
+export { total, plantCount, seedRoom };
 export const canExpand = (s: Save) => s.plots.length < columns * maxRows;
 export function returnSeed(s: Save, kind: number) {
   if (!uint(kind, 7) || !s.seeds[kind] || !unlocked(s, kind)) return false;

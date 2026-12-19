@@ -71,8 +71,7 @@ export enum Surface {
   Bloom,
   Water,
   Bark,
-  Velvet,
-  Rock,
+  Rock = 14, // The effect uses fixed material IDs. Former 13 was a second fruit finish.
   Magic,
   Nose,
   Tongue,
@@ -262,7 +261,9 @@ export class Shape {
           unit([n[0] / r[0], n[1] / r[1], n[2] / r[2]]),
           c,
           s,
-          u + (du * i) / cols,
+          // Peel atlas tiles are not seamless. Fold at the sides of the globe
+          // so both ends of the longitude strip sample the same texels.
+          u + du * (s === Surface.Fruit ? 0.5 + 0.5 * n[0] : i / cols),
           v + dv * t,
         );
         if (i && j) this.panel(index - cols - 2, index - cols - 1, index - 1, index);

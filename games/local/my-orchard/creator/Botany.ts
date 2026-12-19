@@ -594,13 +594,7 @@ function fruit(t: Tree, layout: Branches, stage: number, lod: number, now: numbe
         undefined,
         Surface.Matte,
       );
-      const s = !ready
-        ? Surface.Matte
-        : kind >= 6
-          ? Surface.Magic
-          : kind === 0 || kind === 1 || kind === 5
-            ? Surface.Velvet
-            : Surface.Fruit;
+      const s = !ready ? Surface.Matte : kind >= 6 ? Surface.Magic : Surface.Fruit;
       const tint = !ready
         ? rgb(0x92b642, 0.86 + size * 0.21)
         : kind === 6
@@ -608,8 +602,8 @@ function fruit(t: Tree, layout: Branches, stage: number, lod: number, now: numbe
           : kind === 7
             ? rgb(0xffbe31)
             : kind === 4
-              ? rgb(0xffedde, 1.19)
-              : gray(1.07);
+              ? rgb(0xffedde, 1.08)
+              : gray(1);
       f.globe(
         center,
         [r, r * ratio, r],

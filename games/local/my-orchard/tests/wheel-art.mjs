@@ -43,6 +43,10 @@ try {
         ['#bbdf79', '#7bbe50', '#359043'],
         ['#9be0d6', '#4acad0', '#178993'],
         ['#ff9868', '#f65547', '#c3292c'],
+        ['#c9b4ff', '#a08ae2', '#7553aa'],
+        ['#ffdbad', '#ff9a80', '#db6151'],
+        ['#d1f482', '#80ba44', '#42883b'],
+        ['#aee5ff', '#62bbee', '#387cc1'],
       ];
       for (const [j, pct] of odds.entries()) {
         const b = a + 0.02 * pi * pct;

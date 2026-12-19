@@ -132,16 +132,7 @@ export function drawMenu(g: Game) {
         g.weekly ? 'green' : 'milk',
         41,
       );
-      g.button(
-        'draw',
-        s.rewards.drawn ? '记录' : '抽奖',
-        299,
-        y + 68,
-        94,
-        () => g.go('draw'),
-        'milk',
-        41,
-      );
+      g.button('draw', '转盘', 299, y + 68, 94, () => g.go('draw'), 'milk', 41);
       g.text(
         g.weekly ? '周一零点刷新，未领奖励过期' : '前三项每日零点刷新，过期未领不保留',
         mid,
@@ -189,7 +180,7 @@ export function drawMenu(g: Game) {
       const y = g.panel('果园礼物', 330, () => g.go(g.giftDraw ? 'draw' : 'journal'));
       p.image('art11', mid, y + 104, 110);
       g.text(
-        g.giftDraw ? '完整观看后立即加抽一次，概率同上页' : '完整观看一次视频，获得 30 金币',
+        g.giftDraw ? '完整观看后加抽一次，概率见转盘 ⓘ' : '完整观看一次视频，获得 30 金币',
         mid,
         y + 185,
         15,

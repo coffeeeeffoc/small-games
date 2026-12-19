@@ -395,11 +395,11 @@ export function feedPage(g: Game) {
   g.button('shop-feed', '购买肥料', mid, y + 303, 171, () => g.shop(1), 'milk', 41);
 }
 export function petPage(g: Game) {
-  const { save: s, p } = g;
+  const { garden: s, p } = g;
   const ids = petNames.map((_, i) => i).filter((id) => s.pets & (1 << id));
   const rows = Math.ceil(ids.length / 2);
   const height = rows * 100 + 177;
-  const y = g.panel('我的伙伴', height, () => g.play());
+  const y = g.panel(g.visitor ? '园中伙伴' : '我的伙伴', height, () => g.play());
   g.text('在园 ' + ids.length + ' 只 · 选一只和它玩', mid, y + 68, 15);
   ids.forEach((id, i) => {
     const x = mid + (i % 2 ? 82 : -82),
@@ -425,5 +425,6 @@ export function petPage(g: Game) {
       g.watchPet(id),
     );
   });
-  g.button('all-pets', '去商店领养伙伴', mid, y + height - 43, 221, () => g.shop(2), 'milk');
+  if (g.visitor) g.text('可以摸摸、招呼它过来或绕圈', mid, y + height - 43, 15, leaf);
+  else g.button('all-pets', '去商店领养伙伴', mid, y + height - 43, 221, () => g.shop(2), 'milk');
 }

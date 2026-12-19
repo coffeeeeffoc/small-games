@@ -1,5 +1,6 @@
 import type { Save } from './Orchard';
-import { uint } from './Crops';
+import { styles } from './Collection';
+import { seedPrices, seedRoom, uint } from './Crops';
 
 export function monday(time: number) {
   const date = new Date(time);
@@ -25,7 +26,7 @@ export function validRewards(r: ReturnType<typeof rewards>, now: number) {
     typeof r.drawn === 'boolean' &&
     Array.isArray(r.history) &&
     r.history.length <= 5 &&
-    r.history.every((n) => uint(n, prizes.length - 1))
+    r.history.every((n) => uint(n, receipts.length - 1))
   );
 }
 export function weekly(s: Save) {
@@ -43,12 +44,98 @@ export function claimWeek(s: Save, i: number) {
   s.coins += task.reward;
   return true;
 }
+const peachRefund = 2 * seedPrices[1],
+  cherryRefund = seedPrices[4];
+const fullSetBonus = 60;
+// Keep the first four indices stable for existing saves and their last five draws.
 export const prizes = [
-  { label: '15 金币', odds: 45, coins: 15 },
-  { label: '35 金币', odds: 30, coins: 35 },
-  { label: '有机肥 × 3', odds: 15, coins: 0 },
-  { label: '100 金币', odds: 10, coins: 100 },
+  { label: '15 金币', icon: 'art9', amount: '15', odds: 18, detail: '直接存入余额，可在商店使用' },
+  { label: '35 金币', icon: 'art9', amount: '35', odds: 14, detail: '直接存入余额，可在商店使用' },
+  {
+    label: '有机肥 × 3',
+    icon: 'feed0',
+    amount: '×3',
+    odds: 13,
+    detail: '每份缩短一半剩余生长时间',
+  },
+  {
+    label: '100 金币',
+    icon: 'art9',
+    amount: '100',
+    odds: 10,
+    detail: '直接存入余额，可在商店使用',
+  },
+  {
+    label: '花果肥 × 2',
+    icon: 'feed1',
+    amount: '×2',
+    odds: 12,
+    detail: '每份缩短 80% 剩余生长时间',
+  },
+  {
+    label: '蜜桃种子 × 2',
+    icon: 'art1',
+    amount: '×2',
+    odds: 11,
+    detail: '可种两棵，空地不足改发 ' + peachRefund + ' 金币',
+  },
+  {
+    label: '樱桃种子 × 1',
+    icon: 'art4',
+    amount: '×1',
+    odds: 11,
+    detail: '可种一棵，空地不足改发 ' + cherryRefund + ' 金币',
+  },
+  {
+    label: '花卉礼盒 × 1',
+    icon: 'art11',
+    amount: '×1',
+    odds: 11,
+    detail: '等概率解锁未购花卉，集齐发 ' + fullSetBonus + ' 金币',
+  },
 ];
+const flowers = styles.filter((item) => item.group === 0);
+const conversions = [
+  { sector: 5, coins: peachRefund },
+  { sector: 6, coins: cherryRefund },
+  { sector: 7, coins: fullSetBonus },
+];
+// Persist the actual outcome, including the specific flower or coin substitution.
+export const receipts = [
+  ...prizes.map(({ label, amount, icon }, sector) => ({ label, amount, icon, sector })),
+  ...conversions.map(({ sector, coins }) => ({
+    label: coins + ' 金币（折算）',
+    amount: String(coins),
+    icon: 'art9',
+    sector,
+  })),
+  ...flowers.map((f) => ({ label: f.name + '（永久）', amount: '×1', icon: 'art11', sector: 7 })),
+];
+function grant(s: Save, i: number, rng: () => number) {
+  if (i === 0 || i === 1 || i === 3) s.coins += Number(prizes[i].amount);
+  else if (i === 2) s.feed[0] += 3;
+  else if (i === 4) s.feed[1] += 2;
+  else {
+    if (i === 7) {
+      const left = flowers.filter((f) => !s.collection.owned.includes(f.id));
+      if (left.length) {
+        const flower = left[Math.floor(rng() * left.length)];
+        s.collection.owned.push(flower.id);
+        return prizes.length + conversions.length + flowers.indexOf(flower);
+      }
+    } else {
+      const count = i === 5 ? 2 : 1;
+      if (seedRoom(s) >= count) {
+        s.seeds[i === 5 ? 1 : 4] += count;
+        return i;
+      }
+    }
+    const replacement = conversions.findIndex((c) => c.sector === i);
+    s.coins += conversions[replacement].coins;
+    return prizes.length + replacement;
+  }
+  return i;
+}
 export function drawPrize(s: Save, rng = Math.random, extra = false) {
   const r = s.rewards;
   if (extra ? !r.drawn || s.claimed & 16 : r.drawn) return false;
@@ -57,8 +144,7 @@ export function drawPrize(s: Save, rng = Math.random, extra = false) {
   if (i < 0) return false;
   r.drawn = true;
   if (extra) s.claimed |= 16;
-  if (i === 2) s.feed[0] += 3;
-  else s.coins += prizes[i].coins;
-  r.history = [i, ...r.history.slice(0, 4)];
+  const outcome = grant(s, i, rng);
+  r.history = [outcome, ...r.history.slice(0, 4)];
   return true;
 }

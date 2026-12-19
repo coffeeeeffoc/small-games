@@ -313,7 +313,12 @@ CCProgram orchard-fs %{
     float facing=max(0.0,dot(viewDir,n));
     float spec=max(0.0,dot(n,normalize(viewDir+lightDir)));
     vec3 lit=base*sunlight;
-    if(s==2.0 || s==4.0 || s==11.0 || s==15.0 || s==16.0 || s==17.0 || s==18.0 || s==20.0){
+    // Textured and solid-colour fruit share a diffuse-only peel. No
+    // view-dependent highlights, sky reflections, rim light or emission.
+    bool fruit=s==2.0 || s==15.0;
+    if(fruit){
+      lit=base*(vec3(.54,.57,.60)+vec3(.43,.40,.35)*diffuse+.105*n.y);
+    } else if(s==4.0 || s==11.0 || s==16.0 || s==17.0 || s==18.0 || s==20.0){
       float sharp=s==4.0?135.0:66.0;
       float lobes=.47*pow(spec,sharp)+.10*pow(spec,11.0);
       if(s==4.0)lobes*=.36*(1.-v_coat.w);
@@ -327,19 +332,18 @@ CCProgram orchard-fs %{
     }
     if(s==16.0||s==4.0)lit=mix(lit,base,.48);
     if(s==17.0)lit=mix(lit,base*.84,.63);
-    if(s==3.0||s==13.0) {
-      if (s==3.0) lit=mix(lit,base*vec3(.97,.94,.92),.32+.45*(v_tint.w-3.0));
+    if(s==3.0) {
+      lit=mix(lit,base*vec3(.97,.94,.92),.32+.45*(v_tint.w-3.0));
       lit+=vec3(.94,.78,.55)*rim*(.042+.066*diffuse);
       lit+=base*0.085;
     }
     if(s==1.0)lit+=vec3(.9,1.,.85)*(.105*pow(spec,26.0));
-    if(s==15.0)lit+=base*(0.28+0.4*rim);
     float nearLight=min(1.6,climate.z)*(1.0-smoothstep(.45,4.4,dist));
     vec3 moon=vec3(.155,.217,.315)+vec3(.046,.065,.11)*max(n.y,0.0);
     moon+=vec3(.39,.34,.285)*nearLight;
     // Fruit keeps its pigment under moonlight, with no emissive layer or
     // moving highlights. Macro inspection provides the same light as on bark.
-    if(night>.5 && (s==2.0 || s==13.0 || s==15.0)){
+    if(night>.5 && fruit){
       lit=base*(.84+.18*diffuse+.1*n.y);
       moon=vec3(.39,.40,.47)+nearLight*vec3(.44,.39,.34);
     }

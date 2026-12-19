@@ -17,7 +17,7 @@ import { precipitation } from '../creator/Weather.ts';
 import { Meadow } from '../creator/Meadow.ts';
 import { Gallery } from '../creator/Gallery.ts';
 import { postcard, readCard, shareFields } from '../creator/Invite.ts';
-import { claimWeek, drawPrize, prizes } from '../creator/Rewards.ts';
+import { claimWeek, drawPrize, prizes, receipts } from '../creator/Rewards.ts';
 import { centers } from '../creator/Wheel.ts';
 import { Game } from '../creator/Game.ts';
 import { mature, origin } from '../creator/Crops.ts';
@@ -111,33 +111,154 @@ test('weekly and daily resets, prize intervals and repeat claims', () => {
     prizes.reduce((n, p) => n + p.odds, 0),
     100,
   );
-  assert(drawPrize(s, () => 0.8));
+  assert(drawPrize(s, () => 0.4));
   assert.equal(s.feed[0], 3);
   assert(!drawPrize(s));
-  assert(drawPrize(s, () => 0.99, true));
+  assert(drawPrize(s, () => 0.49, true));
   assert(!drawPrize(s, () => 0.5, true));
   renew(s, now + 86400000);
   assert.equal(s.rewards.sold, 0);
   assert.equal(s.rewards.claimed, 0);
   assert(!s.rewards.drawn);
-  assert(drawPrize(s, () => 0.49));
+  assert(drawPrize(s, () => 0.23));
   assert.deepEqual(s.rewards.history, [1, 3, 2]);
   renew(s, now);
   assert(!drawPrize(s));
   assert(!claimWeek(s, 1));
 });
-test('all apples hang on short side spurs, with no reflective surface in a carried fruit', () => {
+test('all apples hang on short side spurs', () => {
   const tree = mature(0, now, origin),
     { arms, sites } = scaffolds(tree);
   sites.forEach((site, i) => {
     assert(len(sub(site.attach, arms[i].tip)) > 0.06);
     assert(len(sub(site.spur, site.attach)) < 0.065);
     assert(site.center[1] < site.attach[1]);
-    const mesh = detached(tree, i, now);
-    const materials = mesh.colors.filter((_, k) => k % 4 === 3);
-    assert(materials.includes(Surface.Velvet));
-    assert(!materials.includes(Surface.Fruit));
   });
+});
+test('all eight fruit use diffuse peel or plain pigment on the same mesh used for picking', () => {
+  for (let k = 0; k < 8; k++) {
+    const tree = mature(k, now, origin);
+    const mesh = detached(tree, 0, now);
+    const materials = new Set(mesh.colors.filter((_, i) => i % 4 === 3));
+    assert.deepEqual(materials, new Set([Surface.Matte, k < 6 ? Surface.Fruit : Surface.Magic]));
+  }
+});
+test('each prize grants the advertised item, substitutions and actual receipts survive a reload', () => {
+  let offset = 0;
+  prizes.forEach((prize, i) => {
+    const s = fresh(now);
+    const roll = (offset + prize.odds / 2) / 100;
+    offset += prize.odds;
+    assert(drawPrize(s, () => roll));
+    assert.equal(receipts[s.rewards.history[0]].sector, i);
+    assert.equal(s.coins, [15, 35, 0, 100, 0, 0, 0, 0][i]);
+    assert.deepEqual(s.feed, [i === 2 ? 3 : 0, i === 4 ? 2 : 0]);
+    assert.equal(s.seeds[1], i === 5 ? 2 : 0);
+    assert.equal(s.seeds[4], i === 6 ? 1 : 0);
+    assert.equal(s.collection.owned.length, i === 7 ? 1 : 0);
+    assert(!drawPrize(s, () => roll));
+    assert.deepEqual(restore(copySave(s), now).rewards, s.rewards);
+  });
+  const s = trialGarden(now);
+  const before = s.coins;
+  for (const [roll, coins, sector] of [
+    [0.7, 80, 5],
+    [0.8, 88, 6],
+    [0.99, 60, 7],
+  ]) {
+    s.rewards.drawn = false;
+    if (sector === 7)
+      s.collection.owned = styles.filter((item) => item.group === 0).map((item) => item.id);
+    const balance = s.coins;
+    assert(drawPrize(s, () => roll));
+    assert.equal(s.coins, balance + coins);
+    const receipt = receipts[s.rewards.history[0]];
+    assert.equal(receipt.sector, sector);
+    assert.equal(receipt.amount, String(coins));
+  }
+  assert.equal(s.coins, before + 228);
+  assert.deepEqual(restore(copySave(s), now).rewards, s.rewards);
+  const garden = fresh(now);
+  const flowers = styles.filter((item) => item.group === 0);
+  for (const f of flowers) {
+    const rolls = [0.99, 0];
+    garden.rewards.drawn = false;
+    assert(drawPrize(garden, () => rolls.shift()));
+    assert(garden.collection.owned.includes(f.id));
+    assert(receipts[garden.rewards.history[0]].label.includes(f.name));
+  }
+  assert(valid(garden));
+});
+test('only the info dialog shows probabilities and repeated demo taps never grant or spend anything', () => {
+  let writes = 0,
+    offers = 0;
+  const labels = [];
+  const paint = {
+    box() {},
+    image() {},
+    text(label) {
+      labels.push(label);
+    },
+  };
+  const g = new Game(
+    fresh(),
+    {
+      write: async () => {
+        writes++;
+        return true;
+      },
+    },
+    {
+      music() {},
+      sound() {},
+      ads: {
+        available: true,
+        offer: async () => {
+          offers++;
+        },
+      },
+    },
+  );
+  g.go('draw');
+  g.save.rewards.drawn = true;
+  g.save.rewards.history = [1];
+  g.refresh = () => {};
+  const before = copySave(g.save);
+  const frame = () => {
+    labels.length = 0;
+    g.draw(paint, 650, 0.05, true);
+  };
+  const hit = (id) => g.hits.some((h) => h.id === id);
+  frame();
+  assert(!labels.some((v) => v.endsWith('%')));
+  assert(hit('prize-info') && hit('demo-spin') && hit('demo-disc'));
+  g.activate('prize-info');
+  frame();
+  assert(!hit('demo-disc'));
+  assert.deepEqual(
+    labels.filter((v) => v.endsWith('%')),
+    prizes.map((p) => p.odds + '%'),
+  );
+  g.activate('dismiss-prizes');
+  for (const id of ['demo-spin', 'demo-disc']) {
+    frame();
+    g.activate(id);
+    g.activate(id);
+    frame();
+    assert(g.lottery.active);
+    assert(labels.includes('本次空转不发放奖励'));
+    assert(!hit('extra') && !hit('demo-spin'));
+    for (let j = 0; j < 100; j++) frame();
+    assert(!g.lottery.active);
+    assert(labels.includes('空转结束 · 未发放奖励'));
+    assert(hit('extra'));
+    assert.deepEqual(g.save, before);
+  }
+  assert.equal(writes + offers, 0);
+  g.go('journal');
+  g.go('draw');
+  frame();
+  assert(labels.includes('获得 35 金币'));
 });
 test('video extra draw requires free draw, shares quota and ignores late or empty completion', async () => {
   const g = new Game(
@@ -181,7 +302,7 @@ test('every sector stops at the top and closing or tapping twice never rerolls a
   );
   g.go('draw');
   g.save.reduced = false;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < prizes.length; i++) {
     g.save.rewards.drawn = true;
     g.save.rewards.history = [i];
     g.lottery.start(g, i === 0 ? -1 : i - 1);
@@ -192,7 +313,7 @@ test('every sector stops at the top and closing or tapping twice never rerolls a
     for (let j = 0; j < 110; j++) g.draw(paint, 650, 0.05);
     assert(!g.lottery.active);
   }
-  assert.equal(clips.filter((v) => v === 'magic').length, 4);
+  assert.equal(clips.filter((v) => v === 'magic').length, prizes.length);
   g.save.rewards.drawn = false;
   g.save.rewards.history = [];
   await Promise.all([g.spin(), g.spin()]);
