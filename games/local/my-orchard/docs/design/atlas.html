@@ -10,6 +10,7 @@
       color: ivory;
       text-align: center;
       font: 16px system-ui;
+      padding: 0 8px 24px;
       margin: 1em auto;
       max-width: 960px;
     }
@@ -30,50 +31,122 @@
     i {
       display: block;
       width: min(220px, 52vw);
-      aspect-ratio: 1/3;
+      aspect-ratio: 1/2;
       margin: auto;
-      background: url(concept.jpg);
+      background: url(design3.jpg);
       background-size: 400% 200%;
     }
-    main i {
+    i.tall {
+      aspect-ratio: 1/4;
+      max-width: min(200px, 19dvh);
+    }
+    i.menu {
+      background-image: url(menus3.jpg);
+    }
+    i.actual {
+      background-image: url(runtime.jpg);
+      aspect-ratio: 333/720;
+      background-size: 400% 400%;
+      width: min(325px, 56vw, 34dvh);
+    }
+    section > div {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    section > div i {
+      margin: 0;
+    }
+    nav button[aria-pressed='true'] {
+      color: white;
+      background: #326c45;
+      box-shadow: inset 0 0 0 2px #a5db85;
+    }
+    footer {
+      margin: 16px;
+    }
+    a {
+      color: #f6e9be;
+    }
+    main {
+      align-items: start;
+    }
+    main i,
+    main i.actual,
+    main i.tall {
       width: 100%;
+      max-width: none;
     }
     main button {
       padding: 6px;
     }
   </style>
   <h1>我的果园 · 交互总图</h1>
-  <p>首版概念 · 数量和文案以运行规则为准</p>
+  <p>选择画面查看操作路径。点开任意一页，可对照设计和实机。</p>
+  <nav>
+    <button data-kind="actual" aria-pressed="true">游戏实拍</button
+    ><button data-kind="concept" aria-pressed="false">设计构图</button>
+  </nav>
   <section></section>
+  <footer>
+    <a href="wechat.jpg">微信模拟器</a> · <a href="care.jpg">成长与伙伴</a> ·
+    <a href="orchard-tools.jpg">连摘和整排种植</a> · <a href="cultivars.jpg">树种</a> ·
+    <a href="breeds.jpg">猫狗动作</a> ·
+    <a href="../../publishing/gameplay/videos/picking.mp4">采摘实录</a>
+  </footer>
   <script>
     const pages = [
-      ['首页', '进入果园，或先调音量', 1, 7],
-      ['晴日果园', '点果子听咔哒声，落篮后点篮出售。点头像换装。', 3, 4, 5, 6, 7, 2],
-      ['星夜果园', '自动随当地时间变化，也可以手动选择。', 3, 1, 7],
-      ['果篮', '有果子才可出售，空篮可返回继续摘。', 8, 1],
-      ['商店与选树', '预览，确认购买或选择已种树。未发现显示线索。', 9, 1],
-      ['每日手账', '签到、摘果、卖果和集齐树种。已领不可再领。', 1, 4],
-      ['串门', '分享只读明信片，或预览好友视角。无效邀请可返回。', 10, 1],
-      ['设置与暂停', '声音、动态、昼夜、重看引导。返回恢复。', 1, 0],
-      ['出售成功', '阶段入账，继续扩建或回园', 4, 1, 5, 3],
-      ['预览与衣橱', '查看永久价，余额不足回到采摘。可取消或穿戴。', 4, 1],
-      ['访客视角', '试摘和摸宠不会改变主人收成。离开回自己的果园。', 1, 6],
+      ['首页', '调好声音，踏进果园。', 1, 14],
+      ['第一人称逛园', '摇杆走，拖动看，点果实采摘，点树查看。', 2, 5, 4, 7, 8, 12, 13, 14, 3],
+      ['绕树采摘', '拖动绕树，双指或滚轮放大。连摘会自动对准下一颗，每点一次摘一颗。', 1, 6, 8, 5],
+      ['夜间', '跟随设备时间或指定昼夜。星光下也可以散步。', 1, 7, 14],
+      ['商店 · 伙伴', '小狗、小猫分开挑。也能换到装扮页试穿。', 11, 10, 1],
+      ['地图与播种', '选地后可单棵播种，也能预览一排空位，播种后统一浇水。', 6, 2, 10, 1],
+      ['花期与照料', '给新苗浇水。施肥可加速，观察花苞、开花和幼果。', 2, 5, 10, 1],
+      ['和猫狗玩', '呼唤伙伴，观察喝水、跟随和入睡。', 4, 1],
+      ['果篮', '检查不同品种的数量与总价。空篮可以返回。', 9, 1],
+      ['出售成功', '查看本次入账。', 10, 1],
+      ['商店 · 种子', '用金币购种、补肥，发现隐藏款。未播种的种子可原价退回。', 5, 4, 6, 1],
+      ['品种详情', '查看品种与价格，确认购买或选回已拥有的伙伴。', 7, 4],
+      ['每日手账', '签到、收果与种树里程碑。', 10, 1],
+      ['邀请', '只分享此刻的院子。也可以用朋友的果园码串门。', 15, 1],
+      ['设置与暂停', '声音、昼夜、动态和重新引导。', 1, 3, 0],
+      ['做客', '走走看看，试摘不改变对方的果树。', 1, 13],
     ];
+    let actual = true;
+    const switches = document.querySelectorAll('nav button');
+    for (const b of switches)
+      b.onclick = () => {
+        actual = b.dataset.kind === 'actual';
+        for (const option of switches) option.setAttribute('aria-pressed', String(option === b));
+        draw();
+      };
     function draw() {
       const i = Number(location.hash.slice(1)),
         p = pages[i],
         s = document.querySelector('section');
+      const running = (n) =>
+        '<i class="actual" role="img" aria-label="实拍 ' +
+        pages[n][0] +
+        '" style="background-position:' +
+        ((n % 4) * 100) / 3 +
+        '% ' +
+        (Math.floor(n / 4) * 100) / 3 +
+        '%"></i>';
       const pic = (n) =>
-        '<i style="background-position:' +
+        '<i class="' +
+        (n < 8 ? 'tall' : 'menu') +
+        '" style="background-position:' +
         [0, 33.333, 66.667, 100][n % 4] +
         '% ' +
-        (n < 4 ? 0 : 100) +
+        (n % 8 < 4 ? 0 : 100) +
         '%"></i>';
       const link = (n, show) =>
         '<button onclick="location.hash=' +
         n +
         '">' +
-        (show ? pic(n) : '') +
+        (show ? (actual ? running(n) : pic(n)) : '') +
         pages[n][0] +
         '</button>';
       s.innerHTML =
@@ -81,7 +154,9 @@
           ? '<h2>' +
             p[0] +
             '</h2>' +
-            (i < 8 ? pic(i) : '') +
+            '<div>' +
+            (actual ? running(i) + pic(i) : pic(i) + running(i)) +
+            '</div>' +
             '<p>' +
             p[1] +
             '</p>' +
@@ -90,9 +165,12 @@
               .map((n) => link(n, false))
               .join('') +
             '<button onclick="location.hash=\'\'">总图</button>'
-          : '<main>' + pages.map((p, n) => link(n, n < 8)).join('') + '</main>';
+          : '<main>' + pages.map((p, n) => link(n, true)).join('') + '</main>';
     }
-    onhashchange = draw;
+    onhashchange = () => {
+      draw();
+      window.scrollTo(0, 0);
+    };
     draw();
   </script>
 </html>

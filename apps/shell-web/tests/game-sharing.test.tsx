@@ -284,4 +284,29 @@ it('only passes one well-formed orchard postcard to the visitor', () => {
   expect(publicGameQuery('my-orchard', params + '&' + params)).toBe('');
   expect(publicGameQuery('my-orchard', 'visit=not-a-card')).toBe('');
   expect(standaloneGameEntry('my-orchard', params)).toContain('index.html?' + params);
+  expect(publicGameQuery('my-orchard', params + '&grove=A')).toBe('');
+});
+
+it('routes a full orchard as a single public snapshot across both URL fields', () => {
+  const id = 'my-orchard';
+  // 168 mature trees, the last tree selected. Two bytes per tree plus header and checksum.
+  const bytes = [168, 167, 0, 0];
+  for (let i = 0; i < 168; i++) bytes.push(i % 8 << 5, 6);
+  bytes.push(bytes.reduce((n, b) => (n * 31 + b) & 255, 0));
+  const code = 'v2' + Buffer.from(bytes).toString('base64url');
+  const query = 'visit=' + code.slice(0, 250) + '&grove=' + code.slice(250);
+  const hash = gameRouteHash(id, query + '&dev=1&session=private&coins=100');
+  expect(hash).toBe('#/games/' + id + '?' + query);
+  const route = parseGameRoute(hash)!;
+  const url = new URL(standaloneGameEntry(id, route.search), entry);
+  expect(new URL(gameShareUrl(id, url.href)).search).toBe('?' + query);
+  for (const invalid of [
+    'grove=extra',
+    'visit=v2xxxxxxxxxx&grove=extra',
+    query + '&grove=extra',
+    query + 'too-long',
+    query + '%26secret',
+  ]) {
+    expect(publicGameQuery(id, invalid)).toBe('');
+  }
 });

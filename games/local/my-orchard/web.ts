@@ -1,16 +1,22 @@
 import { Game, pictures, clips, PaintPort } from './creator/Game';
 import { SaveStore } from './creator/SaveStore';
 import { shareChallenge } from '../../../platforms/h5/publishing.js';
+import { WebField } from './WebField';
+import { joinFields, shareFields } from './creator/Invite';
+import { currentTree, models } from './creator/Orchard';
+import { phase } from './creator/Crops';
+import { pawFile } from './creator/Pets';
 const main = document.querySelector('main')!,
   stage = document.querySelector('section')!,
-  canvas = document.querySelector('canvas')!,
+  canvas = document.querySelector<HTMLCanvasElement>('#hud')!,
+  field = document.querySelector<HTMLCanvasElement>('#garden')!,
   nav = document.querySelector('nav')!,
   loading = document.querySelector('aside')!,
-  ctx = canvas.getContext('2d', { alpha: false })!;
+  ctx = canvas.getContext('2d', { alpha: true })!;
 const images = new Map<string, HTMLImageElement | HTMLCanvasElement>();
 async function art(name: string) {
   const img = new Image();
-  img.src = './art/' + name + (['valley', 'moon'].includes(name) ? '.jpg' : '.png');
+  img.src = './art/' + name + (name.startsWith('breed') ? '.jpg' : '.png');
   await img.decode();
   images.set(name, img);
 }
@@ -113,8 +119,22 @@ async function start() {
   const audio = new Music(),
     store = new SaveStore(null);
   void audio.load().catch(() => {});
-  const [save] = await Promise.all([store.open(), Promise.all(pictures.map(art))]);
+  const [save, world, pets] = await Promise.all([
+    store.open(),
+    WebField.open(field),
+    Promise.all(
+      models.map(async (_, i) => {
+        const raw = await fetch('./art/' + pawFile(i) + '.bin');
+        if (!raw.ok) throw Error('伙伴加载失败');
+        return raw.arrayBuffer();
+      }),
+    ),
+    Promise.all(pictures.map(art)),
+  ]);
   const game = new Game(save, store, {
+    pets,
+    render: (frame) => world.render(frame),
+    clear: () => ctx.clearRect(0, 0, canvas.width, canvas.height),
     sound: (id) => audio.play(id),
     music: (on) => audio.music(on),
     buzz: navigator.vibrate ? () => navigator.vibrate(9) : undefined,
@@ -134,7 +154,7 @@ async function start() {
       const { url, status } = await shareChallenge({
         title: '来我的果园串门吧',
         text: '来看看我种的果树，试着摘一颗！',
-        params: { visit: card },
+        params: shareFields(card),
       });
       if (status === 'copied') return '邀请链接已复制，可直接粘贴来串门';
       if (status === 'shared') return '已打开分享';
@@ -149,29 +169,40 @@ async function start() {
       return '';
     },
   });
-  const codes = new URLSearchParams(location.search).getAll('visit');
-  if (codes.length) game.receive(codes.length === 1 ? codes[0] : 'invalid');
+  const params = new URLSearchParams(location.search),
+    codes = params.getAll('visit'),
+    rest = params.getAll('grove');
+  if (codes.length)
+    game.receive(codes.length === 1 && rest.length < 2 ? joinFields(codes[0], rest[0]) : 'invalid');
   let h = 780,
+    w = 390,
     previous = '',
     last = performance.now(),
     frame = 0;
+  const controls = new Map<string, HTMLButtonElement>();
   function layout() {
-    const { clientWidth: w, clientHeight: height } = main;
-    if (!w || !height) return;
-    h = Math.min(900, Math.max(648, (390 * height) / w));
-    const scale = Math.min(height / h, w / 390);
-    stage.style.width = 390 * scale + 'px';
-    stage.style.height = h * scale + 'px';
+    const { clientWidth: width, clientHeight: height } = main;
+    if (!width || !height) return;
+    h = Math.max(648, (height * 390) / width);
+    w = (width * h) / height;
+    const scale = height / h;
+    stage.style.width = width + 'px';
+    stage.style.height = height + 'px';
     const ratio = Math.max(1, Math.min(3, devicePixelRatio * scale));
-    canvas.width = Math.round(390 * ratio);
+    canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
-    ctx.setTransform(canvas.width / 390, 0, 0, canvas.height / h, 0, 0);
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    const sceneScale = Math.min(2.1, Math.max(1, devicePixelRatio), 1340 / height, 1800 / width);
+    field.width = Math.round(width * sceneScale);
+    field.height = Math.round(height * sceneScale);
     game.cancel();
     previous = '';
     render(0, true);
   }
   function render(dt: number, force = false) {
-    if (!game.draw(painter, h, dt, force)) return;
+    if (!game.draw(painter, h, dt, force, w)) return;
+    const c = game.camera;
+    const data = document.body.dataset;
     const key = [
       game.page,
       game.playing,
@@ -179,75 +210,115 @@ async function start() {
       game.garden.tree,
       game.save.coins,
       game.save.picked,
-      ...game.hits.map((a) => a.id + a.label),
+      game.quiet,
     ].join(',');
-    if (previous === key) return;
-    previous = key;
-    document.body.dataset.screen = game.page;
-    document.body.dataset.picked = String(game.save.picked);
-    document.body.dataset.coins = String(game.save.coins);
-    document.body.classList.toggle('night', game.isNight);
-    if (window.parent !== window)
-      window.parent.postMessage(
-        {
-          type: 'small-games:display-state',
-          gameId: 'my-orchard',
-          screen: game.playing ? 'playing' : 'home',
-        },
-        location.origin,
-      );
-    const focus = document.activeElement?.id;
-    nav.replaceChildren(
-      ...game.hits.map((hit) => {
-        const btn = document.createElement('button');
+    if (previous !== key) {
+      previous = key;
+      data.screen = game.page;
+      data.scenery = String(game.quiet);
+      data.picked = String(game.save.picked);
+      data.coins = String(game.save.coins);
+      document.body.classList.toggle('night', game.isNight);
+      if (window.parent !== window)
+        window.parent.postMessage(
+          {
+            type: 'small-games:display-state',
+            gameId: 'my-orchard',
+            screen: game.playing ? 'playing' : 'home',
+          },
+          location.origin,
+        );
+    }
+    const garden = game.garden;
+    const stage = String(phase(currentTree(garden), garden.now));
+    const companion = game.yard.kennel.byId(c.watching)?.state ?? '';
+    if (data.phase !== stage) data.phase = stage;
+    if (data.tree !== String(garden.tree)) data.tree = String(garden.tree);
+    if (data.pet !== companion) data.pet = companion;
+    if (data.turning !== String(c.turning)) data.turning = String(c.turning);
+    if (data.save !== String(!store.failed)) data.save = String(!store.failed);
+    if (data.mode !== c.mode) data.mode = c.mode;
+    if (data.zoom !== c.zoom.toFixed(2)) data.zoom = c.zoom.toFixed(2);
+    const live = new Set<string>();
+    for (const hit of game.hits) {
+      live.add(hit.id);
+      let btn = controls.get(hit.id);
+      if (!btn) {
+        btn = document.createElement('button');
         btn.id = hit.id;
-        btn.setAttribute('aria-label', hit.label);
-        btn.style.cssText =
-          'left:' +
-          ((hit.x - hit.w / 2) / 390) * 100 +
-          '%;top:' +
-          ((hit.y - hit.h / 2) / h) * 100 +
-          '%;width:' +
-          (hit.w / 390) * 100 +
-          '%;height:' +
-          (hit.h / h) * 100 +
-          '%';
+        btn.type = 'button';
         btn.onclick = (e) => {
           if (!e.detail && !('pointerType' in e && e.pointerType)) {
             audio.unlock();
-            game.activate(btn.id);
+            game.activate(hit.id);
             render(0, true);
           }
         };
-        return btn;
-      }),
-    );
-    if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
+        nav.append(btn);
+        controls.set(hit.id, btn);
+      }
+      if (btn.getAttribute('aria-label') !== hit.label) btn.setAttribute('aria-label', hit.label);
+      const bounds = [hit.x + game.pad - hit.w / 2, hit.y - hit.h / 2, hit.w, hit.h]
+        .map(Math.round)
+        .join('/');
+      if (btn.dataset.box !== bounds) {
+        btn.dataset.box = bounds;
+        btn.style.cssText =
+          'left:' +
+          ((hit.x + game.pad - hit.w / 2) / w) * 100 +
+          '%;top:' +
+          ((hit.y - hit.h / 2) / h) * 100 +
+          '%;width:' +
+          (hit.w / w) * 100 +
+          '%;height:' +
+          (hit.h / h) * 100 +
+          '%;z-index:' +
+          (hit.role === 'ui' ? 4 : hit.role === 'fruit' ? 3 : hit.role === 'tree' ? 1 : 2);
+      }
+    }
+    for (const [id, btn] of controls)
+      if (!live.has(id)) {
+        btn.remove();
+        controls.delete(id);
+      }
   }
-  const point = (e: PointerEvent): [number, number, number] => {
+  const point = (e: MouseEvent): [number, number] => {
     const r = stage.getBoundingClientRect();
-    return [
-      e.pointerId,
-      ((e.clientX - r.left) * 390) / r.width,
-      ((e.clientY - r.top) * h) / r.height,
-    ];
+    return [((e.clientX - r.left) * w) / r.width - game.pad, ((e.clientY - r.top) * h) / r.height];
   };
+  nav.oncontextmenu = (e) => e.preventDefault();
   nav.onpointerdown = (e) => {
-    if (e.button) return;
+    if (e.button !== 0 && e.button !== 2) return;
     e.preventDefault();
     audio.unlock();
     nav.setPointerCapture(e.pointerId);
-    game.down(...point(e));
+    game.down(e.pointerId, ...point(e), e.button === 2 || e.shiftKey);
   };
-  nav.onpointermove = (e) => game.move(...point(e));
+  nav.onpointermove = (e) => game.move(e.pointerId, ...point(e));
   nav.onpointerup = (e) => {
-    game.up(...point(e));
+    game.up(e.pointerId, ...point(e));
     render(0, true);
   };
   nav.onpointercancel = nav.onlostpointercapture = (e) => game.cancel(e.pointerId);
+  nav.addEventListener(
+    'wheel',
+    (e) => {
+      if (game.input) {
+        e.preventDefault();
+        game.wheel(...point(e), e.deltaY * (e.deltaMode === 1 ? 16 : 1));
+      }
+    },
+    { passive: false },
+  );
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) game.back();
+    if (document.querySelector('dialog[open]') || e.metaKey || e.altKey || e.ctrlKey) return;
+    if (e.key === 'Escape') game.back();
+    else if (/^Key[WASDQEMH]$|^Arrow|^Equal$|^Minus$|^Shift/.test(e.code)) {
+      e.preventDefault();
+      if (!e.repeat || e.code !== 'KeyH') game.key(e.code, true);
+    }
   });
+  document.addEventListener('keyup', (e) => game.key(e.code, false));
   function animate(now: number) {
     render((now - last) / 1000);
     last = now;
@@ -258,6 +329,7 @@ async function start() {
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) {
       game.dispose();
+      world.dispose();
       cancelAnimationFrame(frame);
     }
   });
@@ -273,6 +345,9 @@ async function start() {
     page: game.page,
     tree: game.garden.tree,
     day: game.save.day,
+    mode: game.camera.mode,
+    plots: game.save.plots.length,
+    zoom: game.camera.zoom,
     saveError: store.failed,
   }));
   new ResizeObserver(layout).observe(main);
@@ -282,7 +357,9 @@ async function start() {
 }
 start().catch((error) => {
   console.error(error);
-  loading.textContent = '果园暂时没打开。';
+  loading.textContent = String(error).includes('WebGL')
+    ? '请开启浏览器硬件加速。'
+    : '果园暂时没打开。';
   const retry = document.createElement('button');
   retry.textContent = '重试';
   retry.onclick = () => location.reload();

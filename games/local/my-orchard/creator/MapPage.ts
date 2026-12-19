@@ -1,0 +1,294 @@
+import type { Game } from './Game';
+import {
+  icon,
+  names,
+  plantCount,
+  total,
+  expansionPrice,
+  expand,
+  sowingRow,
+  dryRow,
+} from './Orchard';
+import { columns, maxRows, phase, phases, rowName, count, available } from './Crops';
+import { clamp } from './Geometry';
+import { brown, leaf, mid } from './Board';
+
+export function mapPage(g: Game) {
+  const { garden: s, p, visitor } = g;
+  const rows = s.plots.length / columns,
+    n = plantCount(s);
+  const y = g.panel('果园地图', 580, () => g.play());
+  const item = s.plots[g.plot];
+  const row = visitor ? [] : sowingRow(s, g.seed, g.plot);
+  const dry = visitor ? [] : dryRow(s, g.plot);
+  const preview = g.rowPreview && row.length > 0;
+  const big = g.region && !preview;
+  const w = big ? 6 : columns,
+    h = big ? 5 : rows;
+  const d = big ? 50 : Math.min(25.7, 319 / rows);
+  const cellX = g.mapStart % columns,
+    cellY = Math.floor(g.mapStart / columns);
+  const start = big ? g.mapStart : 0;
+  const locked = !!visitor;
+  const zone = (index: number) => {
+    const x = clamp((index % columns) - 2, 0, columns - 6),
+      z = clamp(Math.floor(index / columns) - 2, 0, rows - 5);
+    g.mapStart = z * columns + x;
+    g.region = true;
+  };
+  g.text(n + ' / ' + s.plots.length + ' 棵', 89, y + 60, 16);
+  if (!locked && rows < maxRows)
+    g.button('expand', '扩建', 190, y + 60, 76, () => g.go('expand'), 'milk', 34, 14);
+  g.button(
+    'map-zoom',
+    big ? '看全园' : '放大选地',
+    289,
+    y + 60,
+    101,
+    () => {
+      if (big) g.region = false;
+      else {
+        g.rowPreview = false;
+        zone(g.plot);
+      }
+    },
+    'green',
+    34,
+    14,
+  );
+  const gx = mid - (w * d) / 2,
+    gy = y + 247 - (h * d) / 2;
+  g.rect(mid, y + 248, d * w + 5, d * h + 5, '#6f853d', 8, '#91723c', 2);
+  for (let r = 0; r < h; r++)
+    for (let c = 0; c < w; c++) {
+      const index = start + c + r * columns,
+        x = gx + (c + 0.5) * d,
+        v = gy + (r + 0.5) * d,
+        plot = s.plots[index],
+        marked = preview && row.includes(index),
+        selected = index === g.plot || marked;
+      g.rect(
+        x,
+        v,
+        d - 1,
+        d - 1,
+        selected ? '#ffe694' : plot ? '#9db864' : (c + r) % 2 ? '#c4d784' : '#b9cf7b',
+        3,
+      );
+      if (marked) g.rect(x, v, d - 1, d - 1, '#ffe694', 3, '#a96513', 1.5);
+      if (plot) {
+        const stage = phase(plot, s.now);
+        p.image(
+          dry.includes(index) ? 'watercan' : stage <= 2 ? 'art10' : icon(plot.kind),
+          x,
+          v - (big ? 6 : 0),
+          d * (big ? 0.64 : 0.91),
+        );
+        if (big)
+          g.text(
+            stage === 6
+              ? available(plot, s.now)
+                ? '可摘 ' + count(available(plot, s.now))
+                : '本批摘完'
+              : phases[stage],
+            x,
+            v + 16,
+            11,
+            brown,
+            d - 1,
+          );
+      } else if (selected) p.image('spade', x, v, d * 0.8);
+      else if (big) g.text(rowName(index), x, v, 12, '#52602c');
+      g.hit(
+        'plot-' + index,
+        rowName(index) + ' ' + (plot ? names[plot.kind] + phases[phase(plot, s.now)] : '空地'),
+        x,
+        v,
+        d,
+        d,
+        () => {
+          g.plot = index;
+          if (plot) g.rowPreview = false;
+        },
+        'plot',
+      );
+    }
+  const cx = (g.plot % columns) - (big ? cellX : 0),
+    cz = Math.floor(g.plot / columns) - (big ? cellY : 0);
+  if (cx >= 0 && cx < w && cz >= 0 && cz < h)
+    g.rect(gx + (cx + 0.5) * d, gy + (cz + 0.5) * d, d, d, '#fcde630d', 4, '#844726', 2.5);
+  if (big) {
+    for (const [j, [label, dx, dz]] of (
+      [
+        ['向左', -4, 0],
+        ['向右', 4, 0],
+        ['向上', 0, -4],
+        ['向下', 0, 4],
+      ] as const
+    ).entries()) {
+      const c = clamp(cellX + dx, 0, columns - w),
+        r = clamp(cellY + dz, 0, rows - h);
+      g.button(
+        'map-pan-' + j,
+        label,
+        mid + (j - 1.5) * 77,
+        y + 400,
+        71,
+        () => {
+          g.mapStart = r * columns + c;
+          g.plot = g.mapStart + 2 * columns + 2;
+        },
+        c === cellX && r === cellY ? 'off' : 'milk',
+        35,
+        13,
+      );
+    }
+  }
+  const value = item
+    ? names[item.kind] +
+      '树 · ' +
+      (phase(item, s.now) === 6 && !available(item, s.now)
+        ? '本批已摘完'
+        : phases[phase(item, s.now)])
+    : g.seed >= 0
+      ? '准备种' + names[g.seed]
+      : '空地';
+  const selection = preview ? '准备种 ' + row.length + ' 棵' + names[g.seed] : value;
+  g.text(rowName(g.plot) + '  ' + selection, mid, y + 446, 17, brown, 312);
+  if (!locked) {
+    g.button(
+      'select-seed',
+      '种子 ' + total(s.seeds),
+      88,
+      y + 507,
+      101,
+      () => g.go('seeds'),
+      'milk',
+      43,
+      15,
+    );
+    if (row.length > 1 || preview)
+      g.button(
+        'row',
+        preview ? '改单棵' : '选一排',
+        301,
+        y + 507,
+        90,
+        () => {
+          g.rowPreview = !preview;
+          g.region = false;
+        },
+        preview ? 'green' : 'milk',
+        43,
+        15,
+      );
+    else if (dry.length > 1)
+      g.button(
+        'water-row',
+        '浇水 ×' + dry.length,
+        301,
+        y + 507,
+        94,
+        () => g.waterRow(),
+        'green',
+        43,
+        14,
+      );
+    else g.button('map-shop', '商店', 301, y + 507, 87, () => g.shop(), 'milk', 43, 15);
+  }
+  const sow = !item && !locked && g.seed >= 0 && s.seeds[g.seed] > 0;
+  g.button(
+    item ? 'locate' : sow ? 'sow' : 'choose',
+    item ? '去树下' : sow ? (preview ? '播种 ×' + row.length : '播种') : locked ? '空地' : '挑种子',
+    mid,
+    y + 507,
+    99,
+    () => {
+      if (item) g.inspect(g.plot, true);
+      else if (sow) g.sow();
+      else if (!locked) g.go('seeds');
+    },
+    !item && locked ? 'off' : 'green',
+    47,
+    16,
+  );
+  g.text(
+    preview
+      ? '从所选格向右，跳过果树，只种金色空地'
+      : dry.length > 1
+        ? '只浇本排的 ' + dry.length + ' 颗干种子，不消耗肥料'
+        : n === s.plots.length
+          ? '所有地块都种好了'
+          : locked
+            ? '选择果树，去朋友的树下看看'
+            : g.seed >= 0
+              ? '点空地，再确认播种。关闭可保留种子'
+              : '点地块选位置，放大后可以精确选择',
+    mid,
+    y + 553,
+    13,
+    brown,
+    303,
+  );
+}
+export function seedsPage(g: Game) {
+  const { save: s } = g,
+    y = g.panel('种子袋', 487, () => g.go('map'));
+  g.text('先挑种子，再到地图上选空地', mid, y + 69, 15);
+  for (let j = 0; j < 8; j++) {
+    const x = mid + (j % 2 ? 81 : -81),
+      cy = y + 129 + 74 * Math.floor(j / 2),
+      n = s.seeds[j];
+    const hide = j >= 6 && !(s.discovered & (1 << (j - 6)));
+    g.rect(x, cy, 151, 67, n ? '#fffbef' : '#e7d9ba', 15, n ? '#93ad5a' : '#cbaf7a');
+    if (!hide) g.p.image(icon(j), x - 42, cy, 49);
+    g.text(hide ? '隐藏树' : names[j], x + 25, cy - 12, 15, brown, 85);
+    g.text(
+      n ? '还剩 ' + n + ' 袋' : hide ? '未发现' : '去商店',
+      x + 25,
+      cy + 12,
+      14,
+      n ? leaf : '#8c6343',
+    );
+    g.hit('seed-' + j, (hide ? '隐藏树' : names[j]) + '种子 ' + n, x, cy, 151, 67, () => {
+      if (n) {
+        g.seed = j;
+        g.go('map');
+      } else if (!hide) {
+        g.tab = 0;
+        g.quantity = 1;
+        g.selected = j;
+        g.go('detail');
+      } else g.message('再摘一些果子就有机会发现');
+    });
+  }
+  g.button('buy-seed', '去商店买种子', mid, y + 433, 214, () => g.shop());
+}
+export function extension(g: Game) {
+  const s = g.save,
+    y = g.panel('扩建果园', 348, () => g.go('map'));
+  g.p.image('map', mid, y + 100, 108);
+  g.text('向南再加一排，增加 ' + columns + ' 块空地', mid, y + 183, 17);
+  g.text(
+    '可种 ' + s.plots.length + ' 棵  →  ' + (s.plots.length + columns) + ' 棵',
+    mid,
+    y + 219,
+    15,
+  );
+  g.button(
+    'confirm-expand',
+    s.coins < expansionPrice ? '金币不足' : '扩建 · ' + expansionPrice + ' 金币',
+    mid,
+    y + 289,
+    220,
+    () => {
+      void g.trade(expand, () => {
+        g.map();
+        g.plot = s.plots.length - columns;
+        g.audio('magic');
+        g.message('南边新辟了 ' + columns + ' 块空地');
+      });
+    },
+    s.coins >= expansionPrice ? 'green' : 'off',
+  );
+}

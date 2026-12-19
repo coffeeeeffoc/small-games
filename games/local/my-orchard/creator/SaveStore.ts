@@ -1,4 +1,4 @@
-import { fresh, valid, Save } from './Orchard';
+import { fresh, valid, restore, Save } from './Orchard';
 const key = 'my-orchard-v1';
 export class SaveStore {
   private db: any;
@@ -27,18 +27,21 @@ export class SaveStore {
           tx.onabort = tx.onerror = () => reject(tx.error);
         });
       }
-      const garden = raw == null || raw === '' ? fresh() : JSON.parse(raw);
-      if (!valid(garden)) throw Error('save');
+      const parsed = raw == null || raw === '' ? undefined : JSON.parse(raw);
+      const garden = parsed === undefined ? fresh() : restore(parsed);
       this.previous = raw;
       this.canWrite = true;
-      return garden as Save;
+      // Materialise an upgrade once. Reloading before the first interaction
+      // should not restart the old orchard's fruit clock.
+      if (parsed?.version === 1) await this.write(garden);
+      return garden;
     } catch {
       this.failed = true;
       return fresh();
     }
   }
   write(garden: Save) {
-    if (!this.canWrite) return Promise.resolve(false);
+    if (!this.canWrite || !valid(garden)) return Promise.resolve(false);
     const value = JSON.stringify(garden);
     this.pending = this.pending
       .then(async () => {

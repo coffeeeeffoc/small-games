@@ -1,0 +1,481 @@
+import { Tree, available, columns, origin, phase, spacing } from './Crops';
+import { Save, currentTree } from './Orchard';
+import { Grove, atPlot, scaffolds, siteAt, touchCrown, treeSize, trunkHeight } from './Botany';
+import {
+  V,
+  View,
+  add,
+  along,
+  angleDiff,
+  axes,
+  clamp,
+  dot,
+  len,
+  mix,
+  mul,
+  pi,
+  pointAt,
+  project,
+  rad,
+  ray,
+  smooth,
+  sub,
+  unit,
+  up,
+  zero,
+} from './Geometry';
+import { bowl, inside } from './Meadow';
+
+export function nearestPlot(p: V, size: number) {
+  const col = (origin % columns) + Math.round(p[0] / spacing);
+  const row = Math.floor(origin / columns) + Math.round(p[2] / spacing);
+  return col < 0 || col >= columns || row < 0 || row * columns >= size ? -1 : row * columns + col;
+}
+export function freePoint(p: V, s: Save, radius: number, ignoreBowl = false) {
+  let q = inside(p, s.plots.length, radius + 0.14);
+  const i = nearestPlot(q, s.plots.length);
+  const avoid = (o: V, r: number) => {
+    const x = q[0] - o[0],
+      z = q[2] - o[2],
+      d = Math.hypot(x, z);
+    if (d < r) q = [o[0] + (d ? x / d : 1) * r, q[1], o[2] + (d ? z / d : 0) * r];
+  };
+  if (s.plots[i]) avoid(atPlot(i), radius + 0.135);
+  if (!ignoreBowl) avoid(bowl, radius + 0.155);
+  return q;
+}
+// Anchors live in unscaled tree coordinates so growth cannot move them off screen.
+type Anchor = {
+  point: V;
+  azimuth: number;
+  pitch: number;
+  min: number;
+  site: number;
+  stage: number;
+};
+export type Watch = {
+  pos: V;
+  size: number;
+  head: number;
+  yaw: number;
+  sleeping: number;
+  face: V;
+  drinking: number;
+};
+const start: V = [0, 0, 7.74];
+export class CameraRig {
+  constructor(private grove?: Grove) {}
+  feet: V = [...start];
+  yaw = 0;
+  pitch = -0.038;
+  zoom = 1;
+  keys = new Set<string>();
+  stick = [0, 0];
+  walking = false;
+  waypoint: V | null = null;
+  mode: 'walk' | 'tree' | 'pet' = 'walk';
+  watching = -1;
+  width = 390;
+  height = 844;
+  view: View = {
+    eye: [0, 1.55, start[2]],
+    yaw: 0,
+    pitch: 0,
+    width: 390,
+    height: 844,
+    fov: pi * 0.36,
+  };
+  focus = 0;
+  anchor?: Anchor;
+  private azimuth = 0;
+  private elevation = 0;
+  private offset: V = zero;
+  private bob = 0;
+  get stride() {
+    return Math.floor(this.bob / pi);
+  }
+  private petYaw = 0;
+  private moving = 0;
+  private motion?: { from: View; time: number; duration: number; orbit: boolean };
+  private maxZoom = 80;
+  private raised = 0;
+  get turning() {
+    return !!this.motion;
+  }
+  private transition(reduced: boolean, duration = 0.34, orbit = false) {
+    this.motion = reduced ? undefined : { from: this.view, time: 0, duration, orbit };
+  }
+  private get fov() {
+    return clamp(pi * 0.36 * Math.sqrt(this.height / this.width / 1.74), 0.93, 1.33);
+  }
+  private distance(t: Tree, now: number) {
+    const h = trunkHeight(t, now);
+    const w = phase(t, now) < 2 ? 0.62 : 2.92 * treeSize(t, now);
+    return Math.max(h / 0.72, (w * this.height) / this.width / 0.94) / (2 * Math.tan(this.fov / 2));
+  }
+  stop() {
+    this.stick = [0, 0];
+    this.keys.clear();
+    this.waypoint = null;
+    this.walking = false;
+    this.moving = 0;
+  }
+  reset() {
+    this.stop();
+    this.mode = 'walk';
+    this.watching = -1;
+    this.yaw = 0;
+    this.pitch = -0.038;
+    this.feet = [...start];
+    this.zoom = 1;
+    this.anchor = undefined;
+    this.motion = undefined;
+    this.offset = zero;
+  }
+  enter(s: Save) {
+    this.reset();
+    // Once the aisle behind the starter tree is planted, enter on the path.
+    if (s.plots[origin + columns] || s.plots[origin + columns * 2]) {
+      this.feet = [spacing / 2, 0, 7.5];
+      this.yaw = -0.217;
+    }
+  }
+  back(reduced: boolean) {
+    this.stop();
+    this.mode = 'walk';
+    this.watching = -1;
+    this.anchor = undefined;
+    this.zoom = 1;
+    this.offset = zero;
+    this.transition(reduced);
+  }
+  goTo(i: number, s: Save) {
+    this.stop();
+    this.mode = 'walk';
+    this.zoom = 1;
+    this.anchor = undefined;
+    const p = atPlot(i);
+    const options = [rad(0.41, 4.15), rad(-0.41, 4.15), rad(pi - 0.43, 4.15), rad(0.67, 3.4)];
+    let best = Infinity;
+    for (const v of options) {
+      const goal = add(p, v),
+        q = freePoint(goal, s, 0.245);
+      const score = len(sub(q, goal)) * 3 + len(sub(q, this.feet)) * 0.001;
+      if (score < best) {
+        this.feet = q;
+        best = score;
+      }
+    }
+    this.yaw = pointAt(this.feet, p).yaw;
+    this.pitch = -0.055;
+    this.motion = undefined;
+  }
+  tree(s: Save, reduced: boolean) {
+    const target = atPlot(s.tree);
+    this.stop();
+    this.mode = 'tree';
+    this.watching = -1;
+    this.azimuth = Math.atan2(this.feet[0] - target[0], this.feet[2] - target[2]);
+    this.elevation = 0.048;
+    this.anchor = undefined;
+    this.zoom = 1;
+    this.offset = zero;
+    this.transition(reduced);
+  }
+  watch(id: number, yaw: number, reduced: boolean) {
+    this.stop();
+    this.mode = 'pet';
+    this.watching = id;
+    this.zoom = 1;
+    this.anchor = undefined;
+    this.petYaw = yaw;
+    this.azimuth = 0.68;
+    this.elevation = 0.27;
+    this.transition(reduced, 0.44);
+  }
+  rotate(dx: number, dy: number) {
+    this.motion = undefined;
+    const sensitivity = clamp(this.width / 390, 1, 2.1);
+    if (this.mode === 'walk') {
+      this.yaw -= (dx * 0.0067) / sensitivity;
+      this.pitch = clamp(this.pitch + dy * 0.0058, -1.38, 1.22);
+      this.waypoint = null;
+    } else {
+      this.azimuth += (dx * 0.011) / sensitivity;
+      this.elevation = clamp(this.elevation + dy * 0.007, -0.63, 1.34);
+    }
+  }
+  pan(dx: number, dy: number) {
+    if (this.mode !== 'tree') return;
+    const { right, top, focal } = axes(this.view);
+    const scale = (this.focus || 1.3) / focal;
+    this.offset = along(along(this.offset, right, -dx * scale), top, dy * scale);
+    if (len(this.offset) > 1.22) this.offset = mul(unit(this.offset), 1.22);
+  }
+  point(s: Save, x: number, y: number) {
+    if (this.mode !== 'walk') return;
+    const d = ray(this.view, x, y);
+    if (d[1] > -0.038) return;
+    const p = along(this.view.eye, d, -this.view.eye[1] / d[1]);
+    this.waypoint = freePoint(p, s, 0.39);
+  }
+  private pickAnchor(s: Save, i: number): Anchor {
+    const t = currentTree(s),
+      stage = phase(t, s.now);
+    const layout = scaffolds(t),
+      site = layout.sites[i];
+    const arm = layout.arms[t.kind === 4 ? [0, 2, 3, 5, 8, 9][i >> 1] : i];
+    const bud = add(along(mix(arm.bend, arm.tip, 0.91), up, 0.043), rad(arm.angle, 0.026));
+    return {
+      point: stage === 2 ? arm.tip : stage === 3 || stage === 4 ? bud : site.center,
+      azimuth: site.angle,
+      pitch: 0.047,
+      min: stage <= 4 ? 0.042 : Math.max(0.036, site.radius * 2.74),
+      site: i,
+      stage,
+    };
+  }
+  seek(s: Save, index: number | undefined, reduced: boolean) {
+    const t = currentTree(s),
+      stage = phase(t, s.now);
+    if (this.mode !== 'tree') this.tree(s, true);
+    if (stage < 2) {
+      this.zoom = stage === 0 ? 2.6 : 1.8;
+      this.elevation = 0.38;
+      this.transition(reduced);
+      return;
+    }
+    if (index === undefined) {
+      const mask = available(t, s.now) || ~t.picked & 4095 || 4095;
+      const last = this.anchor?.site ?? -1;
+      for (let j = 1; j <= 12; j++) {
+        const pos = (last + j) % 12;
+        if (mask & (1 << pos)) {
+          index = pos;
+          break;
+        }
+      }
+    }
+    this.anchor = this.pickAnchor(s, index ?? 0);
+    this.azimuth = this.anchor.azimuth;
+    this.elevation = this.anchor.pitch;
+    this.offset = zero;
+    const range =
+      (stage === 6 || stage === 5
+        ? this.anchor.min * (t.kind === 4 ? 4.6 : 3.74)
+        : stage === 2
+          ? 0.26
+          : 0.143) * treeSize(t, s.now);
+    this.zoom = Math.max(1.7, this.distance(t, s.now) / range);
+    this.transition(reduced, 0.48, true);
+  }
+  insect(s: Save, grove: Grove, reduced: boolean) {
+    const t = currentTree(s),
+      bug = grove.tree(t, s.tree, 0, s.now).crown.insect;
+    if (!bug) return;
+    const k = treeSize(t, s.now),
+      d = sub(bug.eye, bug.look);
+    const point = bug.look;
+    this.azimuth = Math.atan2(d[0], d[2]);
+    this.elevation = Math.asin(d[1] / len(d));
+    this.anchor = {
+      point,
+      azimuth: this.azimuth,
+      pitch: this.elevation,
+      min: 0.043,
+      site: -1,
+      stage: phase(t, s.now),
+    };
+    this.offset = zero;
+    this.zoom = this.distance(t, s.now) / Math.max(0.045, len(d) * k);
+    this.transition(reduced, 0.48, true);
+  }
+  zoomBy(s: Save, ratio: number, x = this.width / 2, y = this.height / 2) {
+    this.motion = undefined;
+    if (this.mode === 'pet') {
+      this.zoom = clamp(this.zoom * ratio, 0.48, 3.6);
+      return;
+    }
+    if (this.mode !== 'tree') return;
+    const t = currentTree(s),
+      home = this.distance(t, s.now);
+    if (!this.anchor && ratio > 1 && phase(t, s.now) > 1) {
+      let nearest = Infinity;
+      const layout = scaffolds(t);
+      for (let i = 0; i < 12; i++) {
+        const f = siteAt(t, s.tree, i, s.now, layout),
+          pt = project(this.view, f.center);
+        const penalty = dot(rad(f.angle), rad(this.azimuth)) < 0 ? 180 : 0;
+        const v =
+          Math.hypot(pt.x - x, pt.y - y) + penalty + pt.z * 3 + (t.picked & (1 << i) ? 99 : 0);
+        if (pt.z > 0 && v < nearest) {
+          nearest = v;
+          this.anchor = this.pickAnchor(s, i);
+        }
+      }
+      if (this.grove && nearest > 21) {
+        const k = treeSize(t, s.now);
+        const local = mul(sub(this.view.eye, atPlot(s.tree)), 1 / k);
+        const meshes = this.grove.tree(t, s.tree, 0, s.now).crown.mesh;
+        const hit = touchCrown(meshes, local, ray(this.view, x, y));
+        if (hit)
+          this.anchor = {
+            point: hit,
+            azimuth: this.azimuth,
+            pitch: this.elevation,
+            min: 0.035,
+            site: -2,
+            stage: phase(t, s.now),
+          };
+      }
+    }
+    const near = Math.max(0.031, (this.anchor?.min ?? 0.043) * treeSize(t, s.now));
+    this.maxZoom = Math.max(2, Math.min(170, home / near));
+    this.zoom = clamp(this.zoom * ratio, 1, this.maxZoom);
+    if (this.zoom === 1) {
+      this.anchor = undefined;
+      this.offset = zero;
+    }
+  }
+  resetZoom(reduced: boolean) {
+    this.zoom = 1;
+    this.offset = zero;
+    this.anchor = undefined;
+    this.elevation = 0.065;
+    this.transition(reduced, 0.39, true);
+  }
+  private walk(s: Save, dt: number, reduced: boolean) {
+    const key = (...keys: string[]) => Number(keys.some((v) => this.keys.has(v)));
+    this.yaw += (key('KeyE', 'ArrowRight') - key('KeyQ', 'ArrowLeft')) * dt * 1.65;
+    let x = this.stick[0] + key('KeyD') - key('KeyA'),
+      y = this.stick[1] + key('KeyS', 'ArrowDown') - key('KeyW', 'ArrowUp');
+    let v: V = [
+      x * Math.cos(this.yaw) - y * Math.sin(this.yaw),
+      0,
+      x * Math.sin(this.yaw) + y * Math.cos(this.yaw),
+    ];
+    let speed = Math.min(len(v), 1) * 2.83 * (key('ShiftLeft', 'ShiftRight') ? 1.58 : 1);
+    if (speed > 0.01) this.waypoint = null;
+    if (this.waypoint) {
+      v = sub(this.waypoint, this.feet);
+      speed = Math.min(3.16, len(v) * 5.5);
+      if (len(v) < 0.077) {
+        this.waypoint = null;
+        speed = 0;
+      }
+    }
+    this.walking = speed > 0.13;
+    if (speed) {
+      const before = this.feet;
+      const next = along(this.feet, unit(v), speed * dt);
+      const p = freePoint(next, s, 0.29);
+      if (this.waypoint && len(sub(p, next)) > 0.001) {
+        // Slide around a trunk even on a perfectly head-on approach.
+        const tangent = unit([v[2], 0, -v[0]]);
+        this.feet = freePoint(along(p, tangent, Math.min(0.081, speed * dt)), s, 0.29);
+      } else this.feet = p;
+      const travel = len(sub(this.feet, before));
+      this.walking = travel > 0.13 * dt;
+      this.bob += travel * 3.43;
+    }
+    this.moving += (Number(this.walking) - this.moving) * Math.min(1, dt * 11);
+    this.raised = reduced ? 0 : Math.sin(this.bob) * 0.024 * this.moving;
+  }
+  update(s: Save, dt: number, reduced: boolean, pet?: Watch, preview = false): void {
+    const t = currentTree(s),
+      p = phase(t, s.now);
+    const v: View = {
+      width: this.width,
+      height: this.height,
+      fov: this.fov,
+      eye: zero,
+      yaw: 0,
+      pitch: 0,
+    };
+    this.focus = 0;
+    let pivot: V | undefined,
+      distance = 0,
+      elevation = this.elevation,
+      angle = this.azimuth;
+    if (this.mode === 'walk' && !preview) {
+      this.walk(s, dt, reduced);
+      v.eye = along(this.feet, up, 1.54 + this.raised);
+      v.pitch = this.pitch;
+      v.yaw = this.yaw;
+    } else if (this.mode === 'tree' && !preview) {
+      const base = trunkHeight(t, s.now),
+        center = along(atPlot(s.tree), up, p === 0 ? 0.074 : base * 0.51);
+      const factor = smooth((this.zoom - 1) / 1.44);
+      const size = treeSize(t, s.now);
+      if (this.anchor && this.anchor.site >= 0 && p !== this.anchor.stage) {
+        const site = this.anchor.site;
+        this.anchor = this.pickAnchor(s, site);
+        this.zoom = Math.min(
+          this.zoom,
+          this.distance(t, s.now) / Math.max(0.031, this.anchor.min * size),
+        );
+        this.transition(reduced, 0.36);
+      }
+      pivot = this.anchor
+        ? mix(center, along(atPlot(s.tree), this.anchor.point, size), factor)
+        : center;
+      pivot = add(pivot, this.offset);
+      pivot[1] = Math.max(0.043, pivot[1]);
+      distance = this.distance(t, s.now) / this.zoom;
+      distance = Math.max(0.031, (this.anchor?.min ?? 0.046) * size, distance);
+      if (distance < 2.9) this.focus = distance;
+    } else if (pet) {
+      const delta = angleDiff(this.petYaw, pet.yaw);
+      this.petYaw += reduced ? delta : clamp(delta * Math.min(1, dt * 2.1), -dt * 1.26, dt * 1.26);
+      angle = (preview ? pet.yaw : this.petYaw) + this.azimuth;
+      const size = pet.size;
+      const high = clamp((this.zoom - 1) / 1.17);
+      const body = along(
+        pet.pos,
+        up,
+        pet.head * (0.455 - 0.23 * pet.sleeping - 0.14 * pet.drinking),
+      );
+      const detail = pet.drinking ? mix(pet.face, bowl, 0.42 * pet.drinking) : pet.face;
+      pivot = mix(body, detail, smooth(high) + 0.14 * pet.drinking * (1 - smooth(high)));
+      distance = (size * clamp((this.height / this.width) * 0.91, 1.3, 2.2)) / this.zoom;
+      elevation = clamp(this.elevation + 0.135 * pet.sleeping + 0.18 * pet.drinking, 0.024, 1.21);
+      this.focus = distance * (0.9 + 0.093 * high);
+    } else {
+      this.mode = 'walk';
+      return this.update(s, 0, reduced);
+    }
+    if (pivot) {
+      const min = Math.asin(clamp((0.055 - pivot[1]) / distance, -1, 1));
+      elevation = Math.max(elevation, min);
+      v.eye = add(
+        pivot,
+        rad(angle, distance * Math.cos(elevation), distance * Math.sin(elevation)),
+      );
+      v.yaw = -angle;
+      v.pitch = -elevation;
+    }
+    if (this.motion) {
+      this.motion.time += dt;
+      const { time, duration, from } = this.motion;
+      const f = smooth(time / duration);
+      if (this.motion.orbit) {
+        // Retreat around the outside of the crown when changing branches.
+        // Linear eye interpolation would fly right through the trunk.
+        const base = atPlot(s.tree),
+          a = sub(from.eye, base),
+          b = sub(v.eye, base);
+        const start = Math.atan2(a[0], a[2]);
+        const angle = start + angleDiff(start, Math.atan2(b[0], b[2])) * f;
+        const travel = Math.hypot(a[0] - b[0], a[2] - b[2]);
+        const back = 4 * f * (1 - f) * Math.min(0.54 * treeSize(t, s.now), travel * 0.37);
+        const radius = (1 - f) * Math.hypot(a[0], a[2]) + f * Math.hypot(b[0], b[2]) + back;
+        v.eye = add(base, rad(angle, radius, a[1] * (1 - f) + b[1] * f));
+      } else v.eye = mix(from.eye, v.eye, f);
+      v.yaw = from.yaw + angleDiff(from.yaw, v.yaw) * f;
+      v.pitch = from.pitch + (v.pitch - from.pitch) * f;
+      if (f < 0.9) this.focus = 0;
+      if (f >= 1) this.motion = undefined;
+    }
+    this.view = v;
+  }
+}

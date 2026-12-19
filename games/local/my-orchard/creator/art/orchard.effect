@@ -1,0 +1,212 @@
+CCEffect %{
+  techniques:
+  - name: garden
+    passes:
+    - vert: orchard-vs:vert
+      frag: orchard-fs:frag
+      rasterizerState: { cullMode: none }
+      properties: &props
+        albedo: { value: white }
+        climate: { value: [0,0,0,0] }
+        viewportShift: { value: [0,0,1,1] }
+  - name: contact
+    passes:
+    - vert: orchard-vs:vert
+      frag: orchard-fs:frag
+      rasterizerState: { cullMode: none }
+      depthStencilState: { depthTest: true, depthWrite: false }
+      blendState:
+        targets:
+        - blend: true
+          blendSrc: src_alpha
+          blendDst: one_minus_src_alpha
+          blendDstAlpha: one_minus_src_alpha
+      properties: *props
+}%
+
+CCProgram orchard-vs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+  #include <builtin/uniforms/cc-local>
+  uniform Garden { vec4 climate; vec4 viewportShift; };
+  in vec3 a_position;
+  in vec3 a_normal;
+  in vec4 a_color;
+  in vec2 a_texCoord;
+  out vec2 v_uv;
+  out vec3 v_world;
+  out vec3 v_n;
+  out vec4 v_tint;
+  out vec4 v_coat;
+  vec4 vert () {
+    vec3 pos = (cc_matWorld * vec4(a_position,1.0)).xyz;
+    v_n = normalize(mat3(cc_matWorld) * a_normal);
+    v_tint = a_color;
+    v_uv = a_texCoord;
+    float eyelid=floor(a_color.w/32.);
+    float surface = a_color.w-32.*eyelid;
+    v_tint.w=surface;
+    v_coat=vec4(0.,0.,0.,eyelid/6.);
+    if (surface >= 3.0 && surface < 3.5) {
+      float rgb24 = a_color.b;
+      float r = floor(rgb24/65536.0);
+      float g = floor((rgb24-65536.0*r)/256.0);
+      float b = rgb24-65536.0*r-256.0*g;
+      v_tint.rgb=vec3(r,g,b)/255.0;
+      float breed=floor(v_uv.y*4.0)*4.0+floor(v_uv.x*4.0);
+      float tile=breed<4.0?0.0:breed==5.0?3.0:breed==4.0?1.0:2.0;
+      v_coat.xyz=vec3(a_color.rg,tile);
+    }
+    if (surface == 1.0 || surface == 10.0 || surface == 6.0 || surface == 20.0) {
+      float sway = sin(climate.y*1.7+pos.x*2.4+pos.z*1.8)+0.44*sin(climate.y*3.3+pos.x*7.0+pos.y*9.0);
+      if (surface == 6.0 && climate.z>1.5) {
+        // Keep the ground cover at the paws, out of the portrait lens.
+        float d=length(cc_cameraPos.xyz-pos);
+        pos.y*=mix(.11,1.0,smoothstep(climate.w*1.52+.13,climate.w*1.89+.32,d));
+      }
+      pos.x += (surface == 6.0 ? max(0.0,pos.y)*0.078 : 0.0022)*sway;
+    }
+    v_world=pos;
+    vec4 clipPos=cc_matViewProj * vec4(pos,1.0);
+    clipPos.xy+=viewportShift.xy*clipPos.w;
+    return clipPos;
+  }
+}%
+
+CCProgram orchard-fs %{
+  precision highp float;
+  #include <builtin/uniforms/cc-global>
+  uniform Garden { vec4 climate; vec4 viewportShift; };
+  uniform sampler2D albedo;
+  in vec2 v_uv;
+  in vec3 v_world;
+  in vec3 v_n;
+  in vec4 v_tint;
+  in vec4 v_coat;
+  vec4 frag () {
+    float s=floor(v_tint.w+0.5);
+    float night=climate.x;
+    if(s==19.0) {
+      float d=length(v_uv-.5);
+      if(d>.49)discard;
+      float glow=.74+.23*sin(climate.y*1.5+79.*v_n.x+128.*v_n.y);
+      return vec4(v_tint.rgb*glow*(1.-smoothstep(.07,.49,d)),1.);
+    }
+    if (s==8.0) {
+      vec2 delta=v_uv*2.0-1.0;
+      float alpha=1.0-smoothstep(0.03,1.0,dot(delta,delta));
+      return vec4(0.045,0.06,0.095,alpha*v_tint.r);
+    }
+    vec3 eye=cc_cameraPos.xyz-v_world;
+    float dist=max(0.001,length(eye));
+    vec3 viewDir=eye/dist;
+    vec3 n=normalize(v_n);
+    vec4 texel=texture(albedo,v_uv);
+    if((s==3.0||s==4.0)&&v_coat.w>.01){
+      // Eyelids occupy the bottom strip of the same atlas as the coat.
+      vec2 tile=floor(v_uv*4.0);
+      vec2 st=(fract(v_uv*4.0)-vec2(.20,.30-.10*tile.y))/vec2(.60,.40);
+      vec2 pad=min(st,1.0-st);
+      float eyelid=v_coat.w*smoothstep(.022,.185,min(pad.x,pad.y));
+      vec2 uv=vec2(.25,.75)+(tile+clamp(st,.012,.988))*vec2(.1875,.125);
+      texel.rgb=mix(texel.rgb,texture(albedo,uv).rgb,eyelid);
+    }
+    if(s==5.0) {
+      float heaven=smoothstep(0.62,0.98,-viewDir.y);
+      vec3 zenith=mix(vec3(0.105,0.44,0.82),vec3(.006,.009,.024),night);
+      return vec4(mix(texel.rgb,zenith,heaven),1.0);
+    }
+    vec3 base=v_tint.rgb;
+    bool leaf=s==1.0 || s==6.0 || s==10.0;
+    if(leaf) {
+      if(texel.a < (s==6.0 ? 0.32 : 0.43)) discard;
+      if(climate.z==1.0 && climate.w>0.0 && dist<climate.w*.76)discard;
+      if(dot(viewDir,n)<0.0)n=-n;
+      base*=texel.rgb;
+    } else if(s==7.0) {
+      vec2 p=v_world.xz;
+      vec3 dirt=texture(albedo,v_uv+vec2(0.25,0.0)).rgb;
+      float trail=abs(p.x-2.4+0.5*sin(p.y*0.63)+0.15*sin(p.y*1.73));
+      trail=min(trail,abs(p.y-2.4+0.36*sin(p.x*.6)));
+      trail+=0.42*(texel.g-.48)+0.17*(dirt.g-.54);
+      float edge=smoothstep(0.22,0.66,trail);
+      vec3 turf=texel.rgb*vec3(0.90,0.915,1.03)+vec3(.022,.016,.01);
+      base*=mix(dirt*vec3(1.1,1.13,1.14),turf,edge);
+    } else if(s==9.0) {
+      return vec4(mix(vec3(.19,.24,.24),vec3(1.,.72,.34),night)*base,1.0);
+    } else if(s==11.0){
+      vec2 d=v_uv-.5;
+      float r=length(d);
+      float w=sin(61.*r-climate.y*9.3)*.064+.018*cos(38.*d.x+climate.y*2.7);
+      n=normalize(n+vec3(d.x*w,.0,d.y*w));
+      vec3 refl=reflect(-viewDir,n);
+      float canopy=smoothstep(.04,.67,refl.y+.09*sin(15.*refl.x));
+      base=mix(base,mix(vec3(.20,.37,.23),vec3(.53,.77,.97),canopy),.69);
+      base+=.097*pow(.5+.5*sin(29.*d.y+13.*d.x+climate.y),7.);
+      base*=1.-.31*smoothstep(.435,.5,r);
+    } else if (s==3.0) {
+      float mask=clamp((v_tint.w-3.0)/.45,0.0,1.0);
+      vec2 st=fract(v_coat.xy)*.244+.003;
+      float strand=texture(albedo,st+vec2(v_coat.z*.25,.5)).r;
+      vec3 bump=texture(albedo,st+vec2(.0,.75)).xyz-.5;
+      n=normalize(n+vec3(bump.xy,.0)*(.29-.21*mask));
+      vec3 coat=base*(.34+strand*1.05);
+      base=mix(coat,texel.rgb,mask);
+    } else if(s==4.0||s==16.0){
+      base=texel.rgb;
+    } else if(s==17.0){
+      base=mix(base,vec3(.87,.42,.48),.75);
+    } else if(s!=0.0 && s!=15.0 && s!=18.0 && s!=20.0){
+      base*=texel.rgb;
+    }
+    vec3 lightDir=normalize(vec3(-0.58,0.78,0.37));
+    float ndl=dot(n,lightDir);
+    float rim=pow(clamp(1.0-dot(n,viewDir),0.0,1.0),3.0);
+    float diffuse=max(0.0,ndl);
+    float hemi=0.47+n.y*0.15;
+    vec3 sunlight=vec3(1.0,0.95,0.83)*diffuse*.72+vec3(0.82,0.93,1.04)*hemi;
+    if(leaf){
+      // Thin translucent lamina, cooler reflected skylight on the underside.
+      sunlight+=vec3(0.79,0.67,0.30)*max(-ndl,0.0)+vec3(.115,.15,.067);
+      sunlight+=vec3(.23,.22,.10)*rim;
+      if(s==6.0)sunlight=mix(sunlight,vec3(1.12,1.07,.95),.67);
+    }
+    float facing=max(0.0,dot(viewDir,n));
+    float spec=max(0.0,dot(n,normalize(viewDir+lightDir)));
+    vec3 lit=base*sunlight;
+    if(s==2.0 || s==4.0 || s==11.0 || s==15.0 || s==16.0 || s==17.0 || s==18.0 || s==20.0){
+      float sharp=s==4.0?135.0:66.0;
+      float lobes=.47*pow(spec,sharp)+.10*pow(spec,11.0);
+      if(s==4.0)lobes*=.36*(1.-v_coat.w);
+      if(s==16.0||s==17.0)lobes*=.24;
+      if(s==18.)lit+=base*.22;
+      vec3 sky=vec3(.50,.72,.95)*smoothstep(.15,.8,reflect(-viewDir,n).y);
+      lit+=lobes+sky*(.078+rim*.29);
+      vec3 refl=reflect(-viewDir,n);
+      float catchLight=smoothstep(.86,.985,dot(refl,normalize(vec3(.15,.6,-.86))));
+      lit+=vec3(.42,.51,.58)*catchLight*(.135+.33*rim);
+    }
+    if(s==16.0||s==4.0)lit=mix(lit,base,.48);
+    if(s==17.0)lit=mix(lit,base*.84,.63);
+    if(s==3.0||s==13.0) {
+      if (s==3.0) lit=mix(lit,base*vec3(.97,.94,.92),.32+.45*(v_tint.w-3.0));
+      lit+=vec3(.94,.78,.55)*rim*(.042+.066*diffuse);
+      lit+=base*0.085;
+    }
+    if(s==1.0)lit+=vec3(.9,1.,.85)*(.105*pow(spec,26.0));
+    if(s==15.0)lit+=base*(0.28+0.4*rim);
+    float nearLight=min(1.6,climate.z)*(1.0-smoothstep(.45,4.4,dist));
+    vec3 moon=vec3(.155,.217,.315)+vec3(.046,.065,.11)*max(n.y,0.0);
+    moon+=vec3(.39,.34,.285)*nearLight;
+    if(s==15.0)moon+=vec3(.54);
+    if(s==2.0||s==13.0)moon+=vec3(.13,.11,.075);
+    if(s==4.0)moon+=vec3(.25);
+    if(s==3.0||s==16.0||s==17.0)moon+=vec3(.235,.184,.125)*min(1.,climate.z);
+    if(s==7.0)moon*=.72;
+    float mist=smoothstep(7.,58.,dist)*.39;
+    vec3 haze=mix(vec3(.69,.79,.84),vec3(.02,.035,.07),night);
+    lit=mix(lit*mix(vec3(1.),moon,night),haze,mist);
+    float blur=climate.w>0.0?clamp((abs(dist-climate.w)-climate.w*.16)*1.32/dist,0.0,1.0):1.0;
+    return vec4(lit,dist<.092?0.0:blur);
+  }
+}%

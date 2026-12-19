@@ -53,7 +53,9 @@ export async function stageProject(id, target) {
   if (id === 'my-orchard') {
     // The orchard shares the Creator scene, renderer and channel adapters only.
     await cp(path.join(shared, 'src/Paint.ts'), path.join(scripts, 'Paint.ts'));
-    for (const name of ['Club.ts', 'Game.ts', 'Orchard.ts', 'SaveStore.ts'])
+    for (const name of (await readdir(path.join(root, 'creator'))).filter((file) =>
+      file.endsWith('.ts'),
+    ))
       await cp(path.join(root, 'creator', name), path.join(scripts, name));
     return { stage, game, root };
   }

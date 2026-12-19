@@ -40,7 +40,11 @@ const boxFaces = (value: string) => {
 // A malformed or incomplete contract must not turn into a different valid challenge.
 const challengeProtocols: Readonly<Record<string, ChallengeProtocol>> = {
   'my-orchard': {
-    fields: { visit: (value) => /^v1[0-7][0-3][0-3][01][a-z0-9]{24}$/.test(value) },
+    fields: {
+      visit: (value) =>
+        /^(?:v1[0-7][0-3][0-3][01][a-z0-9]{24}|v2[A-Za-z0-9_-]{10,248})$/.test(value),
+      grove: (value) => /^[A-Za-z0-9_-]{1,208}$/.test(value),
+    },
     required: ['visit'],
   },
   'night-overwatch': {
@@ -257,6 +261,9 @@ export function publicGameQuery(gameId: string, search: string): string {
   const protocol = challengeProtocols[gameId];
   if (protocol) {
     if (protocol.required.some((key) => !incoming.has(key))) return '';
+    // Only the full first chunk of a v2 orchard can have a continuation.
+    if (gameId === 'my-orchard' && incoming.has('grove') && incoming.get('visit')?.length !== 250)
+      return '';
     if (
       protocol.together?.some((key) => incoming.has(key)) &&
       protocol.together.some((key) => !incoming.has(key))

@@ -79,3 +79,39 @@ synth('garden', 32, (t) =>
     return v + 0.105 * Math.min(dt * 22, 1) * bell(dt, f, 1.85) + 0.029 * bell(dt - 0.34, f, 2.4);
   }, 0),
 );
+// A soft scatter of pitched droplets for the watering can and bowl.
+function droplets(t, spacing, speed) {
+  let value = 0;
+  for (let i = 0; i < 25; i++) {
+    const age = t - i * spacing - Math.sin(i * 8.38) * 0.004;
+    if (age > 0 && age < 0.12) {
+      const f = speed * (1 + Math.sin(i * 13.89) * 0.39);
+      value += 0.14 * wave(age, f * (1 + age * 2.9)) * Math.exp(-age * 36) * Math.min(age * 330, 1);
+    }
+  }
+  return value;
+}
+synth('water', 1, (t) => droplets(t, 0.031, 898) + 0.74 * droplets(t, 0.024, 586));
+synth('lap', 1.38, (t) => droplets(t, 0.049, 473) * (0.43 + 0.36 * Math.sin(t * 18)));
+
+// Sole on packed soil and the short rustle of grass, with separate heel
+// and toe transients. Seed the noise so channel rebuilds are deterministic.
+for (const side of [0, 1]) {
+  let seed = side + 71,
+    soft = 0,
+    mid = 0;
+  synth('step' + side, 0.238, (t) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const sample = seed / 2147483648 - 1;
+    soft += (sample - soft) * 0.05;
+    mid += (sample - mid) * 0.41;
+    const toe = t - 0.089 + side * 0.012;
+    const press = Math.min(1, t * 120) * Math.exp(-31 * t);
+    const sweep = toe < 0 ? 0 : Math.min(1, toe * 86) * Math.exp(-26 * toe);
+    return (
+      (0.046 * wave(t, (99 + side * 12) * (1 - 0.9 * t)) + 0.23 * soft) * press +
+      (mid - soft) * (0.048 * press + 0.05 * sweep) +
+      sample * 0.009 * sweep
+    );
+  });
+}

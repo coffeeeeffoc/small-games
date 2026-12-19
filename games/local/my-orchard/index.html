@@ -30,11 +30,11 @@
         content: '';
         position: absolute;
         inset: -60px;
-        background: #345b36 url('./art/valley.jpg') center/cover;
+        background: #345b36 url('./art/sunrise.jpg') center/cover;
         filter: blur(35px) brightness(0.68);
       }
       body.night:before {
-        background-image: url('./art/moon.jpg');
+        background-image: url('./art/starlight.jpg');
       }
       main {
         position: absolute;
@@ -45,7 +45,7 @@
       }
       section {
         position: relative;
-        box-shadow: 0 10px 90px #0b160e70;
+        overflow: hidden;
       }
       canvas,
       nav {
@@ -59,6 +59,12 @@
         cursor: pointer;
         border: 0;
         border-radius: 22px;
+      }
+      nav {
+        cursor: grab;
+      }
+      nav:active {
+        cursor: grabbing;
       }
       nav button {
         background: transparent;
@@ -107,7 +113,8 @@
   <body>
     <main>
       <section>
-        <canvas aria-hidden="true"></canvas>
+        <canvas id="garden" aria-hidden="true"></canvas>
+        <canvas id="hud" aria-hidden="true"></canvas>
         <nav aria-label="果园操作"></nav>
       </section>
     </main>

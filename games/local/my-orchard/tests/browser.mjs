@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 import { context } from 'esbuild';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+
 const record = process.argv.includes('--record');
 const out = fileURLToPath(new URL('../outputs/check/', import.meta.url));
 await mkdir(out, { recursive: true });
 const server = await context({});
 const { port } = await server.serve({
-  servedir: fileURLToPath(new URL('../dist/', import.meta.url)),
+  servedir: process.env.ORCHARD_DIST || fileURLToPath(new URL('../dist/', import.meta.url)),
   host: '127.0.0.1',
   port: 0,
 });
@@ -16,57 +17,193 @@ const url = 'http://127.0.0.1:' + port + '/';
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || process.env.CHROMIUM_PATH,
   ...(process.env.ORCHARD_CHROME ? { channel: 'chrome' } : {}),
+  args:
+    process.platform === 'win32'
+      ? ['--use-angle=d3d11', '--ignore-gpu-blocklist']
+      : ['--enable-unsafe-swiftshader'],
 });
 const errors = [];
+const base = new Date(2026, 9, 10, 12).valueOf();
 const options = { viewport: { width: 390, height: 844 }, hasTouch: true };
-async function open(options, urlStart = url) {
-  const p = await (await browser.newContext(options)).newPage();
-  p.on('pageerror', (e) => errors.push(e.message));
-  p.setDefaultTimeout(5500);
-  await p.goto(urlStart);
+function observe(page) {
+  page.setDefaultTimeout(25000);
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('response', (r) => {
+    if (r.status() >= 400 && !r.url().endsWith('favicon.ico'))
+      errors.push(r.status() + ' ' + r.url());
+  });
+}
+const clock = (p, ms) => p.clock.setFixedTime(new Date(base + ms));
+async function open(opts = options, link = url) {
+  const p = await (await browser.newContext(opts)).newPage();
+  observe(p);
+  await clock(p, 0);
+  // Never write a test invitation to a developer's system clipboard.
+  await p.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (t) => {
+          window.invitation = t;
+        },
+      },
+    });
+  });
+  await p.goto(link);
   return p;
 }
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const tap = (p, id) => p.locator('#' + id).tap();
-const shot = async (p, name) => {
-  await pause(220);
-  await p.screenshot({ path: out + name + '.jpg', quality: 92 });
-};
-const state = (p, expected) => p.locator('body[data-screen="' + expected + '"]').waitFor();
-const value = (p, name) => p.locator('body').getAttribute('data-' + name);
-const buy = async (p, n) => {
-  await tap(p, 'item-' + n);
+const value = (p, key) => p.locator('body').getAttribute('data-' + key);
+const wait = (p, key, v) => p.locator('body[data-' + key + '="' + v + '"]').waitFor();
+const state = (p, v) => wait(p, 'screen', v);
+const still = (p) => wait(p, 'turning', 'false');
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function coords(p, id) {
+  const btn = p.locator('#' + id);
+  await btn.waitFor({ state: 'attached' });
+  const b = await btn.boundingBox();
+  assert(b, id);
+  return [b.x + b.width / 2, b.y + b.height / 2];
+}
+async function tap(p, id) {
+  // Use the real picking ray even when several small fruit hit areas overlap.
+  try {
+    await p.touchscreen.tap(...(await coords(p, id)));
+  } catch (e) {
+    console.error(
+      'Missing ' + id,
+      await p.evaluate(() => [
+        JSON.stringify(document.body.dataset),
+        Array.from(document.querySelectorAll('nav button'), (b) => b.id).slice(0, 29),
+      ]),
+    );
+    throw e;
+  }
+}
+async function shot(p, name) {
+  await pause(175);
+  await p.screenshot({ path: out + name + '.jpg', quality: 94 });
+}
+async function drag(p, from, to, steps = 9) {
+  await p.mouse.move(...from);
+  await p.mouse.down();
+  await p.mouse.move(...to, { steps });
+  await p.mouse.up();
+}
+async function pinch(p) {
+  const c = await p.context().newCDPSession(p);
+  const touch = (type, d) =>
+    c.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: d
+        ? [
+            { x: 195 - d, y: 400, id: 1 },
+            { x: 195 + d, y: 400, id: 2 },
+          ]
+        : [],
+    });
+  await touch('touchStart', 32);
+  for (const d of [41, 50, 73, 92, 109, 135]) await touch('touchMove', d);
+  await touch('touchEnd', 0);
+  await c.detach();
+  await wait(p, 'mode', 'tree');
+  assert(Number(await value(p, 'zoom')) > 2);
+}
+async function harvest(p, offset = 0) {
+  for (let i = 0; i < 12; i++) {
+    await tap(p, 'seek');
+    await still(p);
+    const [x, y] = await coords(p, 'pick-' + i);
+    const viewport = p.viewportSize();
+    assert(Math.hypot(x - viewport.width / 2, y - viewport.height / 2) < 3, 'focus ' + i);
+    await p.mouse.click(x, y);
+    await wait(p, 'picked', offset + i + 1);
+  }
+}
+async function assistedHarvest(p, offset) {
+  // Keep the pointer still for all 12 fruit. The lens may reframe but must
+  // never pick autonomously, even when the two cherries share a stalk.
+  await tap(p, 'auto-seek');
+  const { width, height } = p.viewportSize();
+  for (let i = 0; i < 12; i++) {
+    await p.waitForFunction((n) => {
+      const r = document.getElementById('pick-' + n)?.getBoundingClientRect();
+      return (
+        document.body.dataset.turning === 'false' &&
+        r &&
+        Math.hypot(r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2) <
+          3
+      );
+    }, i);
+    if (i === 1) await shot(p, 'assisted');
+    assert.equal(await value(p, 'picked'), String(offset + i));
+    await p.touchscreen.tap(width / 2, height / 2);
+    await wait(p, 'picked', offset + i + 1);
+  }
+  await p.locator('#auto-seek').waitFor({ state: 'detached' });
+}
+async function buy(p, id, next = 'play') {
+  await tap(p, 'item-' + id);
+  await state(p, 'detail');
   await tap(p, 'confirm');
-  await state(p, 'play');
-};
-async function visitPage(p) {
+  await state(p, next);
+}
+async function visit(p) {
   await state(p, 'arrival');
   await tap(p, 'visit');
-  await tap(p, 'pick-1');
-  await tap(p, 'pet-0');
-  await tap(p, 'prev');
-  assert.equal(await p.locator('#basket').count(), 0);
-  await tap(p, 'leave');
+  await state(p, 'play');
+  await tap(p, 'map');
+  assert.equal(await p.locator('#map-shop,#select-seed,#expand').count(), 0);
+  await tap(p, 'plot-53');
+  await tap(p, 'locate');
+  await still(p);
+  await tap(p, 'seek');
+  await still(p);
+  await tap(p, 'pick-0');
+  await p.locator('#pick-0').waitFor({ state: 'detached' });
+  assert.equal(await p.locator('#basket,#shop,#outfit,#water').count(), 0);
+  await shot(p, 'visitor');
+  await tap(p, 'return');
   assert.equal(await value(p, 'picked'), '0');
 }
 async function check() {
-  const p = await open({ ...options, permissions: ['clipboard-write', 'clipboard-read'] });
+  const p = await open();
   await state(p, 'home');
   await shot(p, 'home');
   await tap(p, 'start');
-  if (await p.locator('body.night').count()) await tap(p, 'light');
   await shot(p, 'day');
-  const b = await p.locator('#pick-1').boundingBox();
-  await p.mouse.move(b.x + 25, b.y + 25);
-  await p.mouse.down();
-  await p.mouse.move(1, 1);
-  await p.mouse.up();
+  const [fx, fy] = await coords(p, 'pick-0');
+  await drag(p, [fx, fy], [fx + 36, fy - 12]);
   assert.equal(await value(p, 'picked'), '0');
+  await pinch(p);
+  await shot(p, 'pinch');
+  assert.equal(await value(p, 'picked'), '0');
+  await tap(p, 'back-walk');
+  await still(p);
+  await p.reload();
+  await tap(p, 'start');
   const stale = await p.context().newPage();
+  observe(stale);
   await stale.goto(url);
   await state(stale, 'home');
-  for (let i = 0; i < 12; i++) await tap(p, 'pick-' + i);
-  assert.equal(await value(p, 'picked'), '12');
+  await p.bringToFront();
+  await p.mouse.move(193, 418);
+  await p.mouse.wheel(0, -136);
+  await wait(p, 'mode', 'tree');
+  await still(p);
+  await tap(p, 'bug');
+  await still(p);
+  await shot(p, 'ladybird');
+  assert(Number(await value(p, 'zoom')) > 20);
+  await tap(p, 'whole');
+  await still(p);
+  await drag(p, [161, 386], [303, 392]);
+  await tap(p, 'scenery');
+  await wait(p, 'scenery', true);
+  assert.equal(await p.locator('#basket').count(), 0);
+  await p.touchscreen.tap(109, 98);
+  await wait(p, 'scenery', false);
+  await harvest(p);
+  await pause(550);
   await shot(p, 'clear');
   await tap(p, 'basket');
   await shot(p, 'basket');
@@ -74,12 +211,8 @@ async function check() {
   await state(p, 'receipt');
   await shot(p, 'receipt');
   assert.equal(await value(p, 'coins'), '120');
-  await tap(p, 'plant');
-  await shot(p, 'shop');
-  await buy(p, 1);
-  await tap(p, 'pets');
-  await shot(p, 'pets');
-  await buy(p, 8);
+  await tap(p, 'continue');
+  await tap(p, 'back-walk');
   await tap(p, 'tasks');
   await shot(p, 'tasks');
   for (let i = 0; i < 3; i++) {
@@ -87,167 +220,301 @@ async function check() {
     await p.locator('#claim-' + i).waitFor({ state: 'detached' });
   }
   await tap(p, 'close');
-  await tap(p, 'pets');
-  await buy(p, 9);
-  await tap(p, 'pet-0');
-  await tap(p, 'light');
-  await shot(p, 'night');
-  await tap(p, 'settings');
-  await shot(p, 'settings');
-  await tap(p, 'help');
-  await shot(p, 'help');
-  await tap(p, 'learn');
+  await wait(p, 'coins', 195);
+  console.log('HARVEST_AND_SALE_OK');
+  await tap(p, 'shop');
+  await shot(p, 'shop');
+  await tap(p, 'item-4');
+  await shot(p, 'seeds');
+  await tap(p, 'confirm');
+  await state(p, 'map');
+  assert.equal(await p.locator('[id^=plot-]').count(), 120);
+  await shot(p, 'map');
+  await tap(p, 'plot-54');
+  await tap(p, 'map-zoom');
+  await shot(p, 'map-near');
+  await tap(p, 'sow');
+  await state(p, 'play');
+  await still(p);
+  await wait(p, 'phase', 0);
+  await shot(p, 'planted');
+  await tap(p, 'water');
+  await wait(p, 'phase', 1);
+  await tap(p, 'feed');
+  await shot(p, 'feed');
+  await tap(p, 'apply-0');
+  await shot(p, 'fertilizer');
+  await buy(p, 20, 'feed');
+  await tap(p, 'apply-0');
+  await state(p, 'play');
+  await wait(p, 'coins', 99);
+  await clock(p, 8000);
+  await wait(p, 'phase', 2);
+  await shot(p, 'sapling');
+  await clock(p, 22000);
+  await wait(p, 'phase', 3);
+  await tap(p, 'seek');
+  await still(p);
+  await shot(p, 'bud');
+  await clock(p, 28000);
+  await wait(p, 'phase', 4);
+  await shot(p, 'flower');
+  await clock(p, 39000);
+  await wait(p, 'phase', 5);
+  await tap(p, 'seek');
+  await still(p);
+  await shot(p, 'green');
+  // Close the page during fruit set. A new JS engine must derive the ripe
+  // wave before the first render without receiving any server timestamp.
+  await p.goto('about:blank');
+  await clock(p, 46200);
+  await p.goto(url);
+  await state(p, 'home');
+  await wait(p, 'phase', 6);
+  await wait(p, 'tree', 54);
+  await tap(p, 'start');
+  await tap(p, 'map');
+  await tap(p, 'locate');
+  await still(p);
+  await clock(p, 64000);
+  await pause(850);
   await tap(p, 'pick-0');
-  await tap(p, 'pick-2');
-  await tap(p, 'pick-3');
+  await still(p);
+  assert.equal(await value(p, 'picked'), '12');
+  assert(Number(await value(p, 'zoom')) > 13);
+  await shot(p, 'cherry');
+  await drag(p, [115, 397], [249, 403]);
+  await p.mouse.move(190, 406);
+  await p.mouse.wheel(0, -720);
+  await pause(118);
+  assert(Number(await value(p, 'zoom')) > 25);
+  await shot(p, 'rotate');
+  await tap(p, 'whole');
+  await still(p);
+  await assistedHarvest(p, 12);
   await tap(p, 'basket');
   await tap(p, 'sell');
-  await tap(p, 'continue');
+  await state(p, 'receipt');
+  await wait(p, 'coins', 315);
+  console.log('OFFLINE_CHERRY_OK');
+  await tap(p, 'plant');
+  await tap(p, 'tab-3');
+  await shot(p, 'dogs');
+  await tap(p, 'item-13');
+  await shot(p, 'dog-preview');
+  await drag(p, [154, 304], [271, 305]);
+  await tap(p, 'confirm');
+  await wait(p, 'mode', 'pet');
+  await still(p);
+  await tap(p, 'order-thirsty');
+  await wait(p, 'pet', 'drink');
+  await pause(1400);
+  await shot(p, 'drink');
+  await tap(p, 'order-fetch');
+  await wait(p, 'pet', 'bring');
+  await shot(p, 'fetch');
+  await wait(p, 'pet', 'drop');
+  await tap(p, 'order-circle');
+  await wait(p, 'pet', 'circle');
+  await shot(p, 'circle');
+  await tap(p, 'order-sleep');
+  await wait(p, 'pet', 'sleep');
+  await pause(1650);
+  await shot(p, 'nap');
+  await tap(p, 'order-follow');
+  await wait(p, 'mode', 'walk');
+  await still(p);
+  await p.keyboard.down('w');
+  await pause(550);
+  await p.keyboard.up('w');
+  await tap(p, 'shop');
+  await tap(p, 'tab-2');
+  await shot(p, 'cats');
+  await buy(p, 8);
+  await still(p);
+  await shot(p, 'cat');
+  await tap(p, 'back-walk');
+  await tap(p, 'pets');
+  await shot(p, 'companions');
+  await tap(p, 'close');
   await tap(p, 'outfit');
   await shot(p, 'outfit');
-  await tap(p, 'item-11');
-  await shot(p, 'detail');
-  await tap(p, 'confirm');
+  await buy(p, 17, 'detail');
   await p.locator('#confirm[aria-label="换上它"]').waitFor();
   await tap(p, 'confirm');
   await state(p, 'play');
+  await tap(p, 'shop');
+  await tap(p, 'tab-3');
+  await buy(p, 15);
+  await wait(p, 'mode', 'pet');
+  await still(p);
+  await shot(p, 'husky');
+  await tap(p, 'back-walk');
+  await tap(p, 'shop');
+  await tap(p, 'tab-3');
+  await buy(p, 13);
+  await wait(p, 'coins', 10);
+  await tap(p, 'back-walk');
+  await still(p);
+  console.log('ANIMALS_AND_OUTFIT_OK');
+  await clock(p, 34 * 3600000);
+  await wait(p, 'phase', 6);
+  await p.locator('body.night').waitFor();
+  await shot(p, 'night');
+  await tap(p, 'settings');
+  await shot(p, 'settings');
+  await tap(p, 'credits');
+  await state(p, 'credits');
+  await shot(p, 'credits');
+  await tap(p, 'close');
+  await tap(p, 'help');
+  await shot(p, 'help');
+  await tap(p, 'learn');
   await tap(p, 'invite');
   await shot(p, 'invite');
   await tap(p, 'share');
-  await p.waitForFunction(async () => {
-    try {
-      return (await navigator.clipboard.readText()).includes('visit=');
-    } catch {
-      return false;
-    }
-  });
-  const invite = await p.evaluate(() => navigator.clipboard.readText());
-  assert(!invite.includes('dev='));
-  await tap(p, 'preview');
-  await shot(p, 'guest');
-  await tap(p, 'return');
-  assert.equal(await value(p, 'picked'), '15');
+  await p.waitForFunction(() => window.invitation?.includes('visit='));
+  const link = await p.evaluate(() => window.invitation);
+  assert.equal(new URL(link).origin, new URL(url).origin);
+  await stale.bringToFront();
   await tap(stale, 'start');
   await tap(stale, 'light');
-  await pause(300);
+  await wait(stale, 'save', false);
   await stale.close();
   await p.reload();
   await tap(p, 'start');
-  assert.equal(await value(p, 'picked'), '15');
-  assert.equal(await value(p, 'coins'), '1');
-  await p.locator('#pet-1').waitFor();
-  const visitor = await open(options, invite);
-  await shot(visitor, 'arrival');
-  await visitPage(visitor);
-  await tap(visitor, 'invite');
-  await tap(visitor, 'read');
-  await visitor.locator('#read-code input').fill(invite);
-  await visitor.locator('#read-code button[value=ok]').click();
-  await visitPage(visitor);
+  await wait(p, 'picked', 24);
+  await wait(p, 'coins', 10);
+  const q = await open(options, link);
+  await state(q, 'arrival');
+  await shot(q, 'arrival');
+  await visit(q);
+  await tap(q, 'invite');
+  await tap(q, 'read');
+  await q.locator('#read-code input').fill(link);
+  await q.locator('#read-code button[value=ok]').click();
+  await visit(q);
+  await q.context().close();
+  await p.bringToFront();
   for (const [width, height] of [
     [320, 568],
     [430, 932],
     [1366, 768],
   ]) {
     await p.setViewportSize({ width, height });
-    await pause(170);
     await shot(p, 'size-' + width);
     await tap(p, 'settings');
     await tap(p, 'resume');
-    await tap(p, 'trees');
+    await tap(p, 'map');
     await tap(p, 'close');
   }
-  await p.close();
-  await visitor.close();
+  await tap(p, 'settings');
+  await tap(p, 'home');
+  await state(p, 'home');
+  await p.context().close();
 }
-async function capture() {
-  const viewport = { width: 720, height: 1280 };
-  const p = await open({ ...options, viewport });
+async function expansion(entry = url) {
+  const p = await open(options, entry + '?dev=1');
+  await state(p, 'home');
+  await tap(p, 'trial');
+  await state(p, 'play');
+  await wait(p, 'coins', 16000);
+  await shot(p, 'full-garden');
+  await tap(p, 'shop');
+  await tap(p, 'item-0');
+  await state(p, 'detail');
+  assert.equal(await p.locator('#more').count(), 0);
+  await shot(p, 'full-seed');
+  await tap(p, 'return-seed');
+  await wait(p, 'coins', 16022);
+  assert.equal(await p.locator('#return-seed').count(), 0);
+  await tap(p, 'confirm');
+  await state(p, 'expand');
+  await wait(p, 'coins', 16022);
+  await tap(p, 'close');
+  await state(p, 'map');
+  for (let n = 120; n < 168; n += 12) {
+    assert.equal(await p.locator('[id^=plot-]').count(), n);
+    await tap(p, 'expand');
+    await tap(p, 'confirm-expand');
+    await state(p, 'map');
+  }
+  assert.equal(await p.locator('#expand').count(), 0);
+  assert.equal(await p.locator('[id^=plot-]').count(), 168);
+  await wait(p, 'coins', 15302);
+  await tap(p, 'map-shop');
+  await tap(p, 'item-0');
+  await tap(p, 'row-quantity');
+  await shot(p, 'row-buy');
+  await tap(p, 'confirm');
+  await state(p, 'map');
+  await wait(p, 'coins', 15038);
+  await tap(p, 'row');
+  await shot(p, 'row-plan');
+  await tap(p, 'row');
+  await tap(p, 'plot-120');
+  await tap(p, 'row');
+  await tap(p, 'sow');
+  await p.locator('#water-row').waitFor();
+  await shot(p, 'row-sown');
+  await tap(p, 'water-row');
+  await wait(p, 'tree', 120);
+  await wait(p, 'phase', 1);
+  await still(p);
+  await shot(p, 'row-water');
+  await tap(p, 'map');
+  await tap(p, 'select-seed');
+  await tap(p, 'seed-4');
+  await tap(p, 'plot-167');
+  await shot(p, 'last-tile');
+  await tap(p, 'sow');
+  await wait(p, 'tree', 167);
+  await wait(p, 'phase', 0);
+  await tap(p, 'water');
+  await wait(p, 'phase', 1);
+  await tap(p, 'back-walk');
+  await still(p);
+  await tap(p, 'invite');
+  await tap(p, 'share');
+  await p.waitForFunction(() => window.invitation?.includes('grove='));
+  const link = await p.evaluate(() => window.invitation);
+  const params = new URL(link).searchParams;
+  assert.equal(params.get('visit').length, 250);
+  assert(params.get('grove').length > 0);
+  assert.deepEqual([...params.keys()].sort(), ['grove', 'visit']);
+  const q = await open(options, link);
+  await state(q, 'arrival');
+  await tap(q, 'visit');
+  await tap(q, 'map');
+  assert.equal(await q.locator('[id^=plot-]').count(), 168);
+  await tap(q, 'plot-131');
+  assert.equal(await q.locator('#water-row,#sow,#row,#select-seed').count(), 0);
+  await tap(q, 'plot-167');
+  await tap(q, 'locate');
+  await still(q);
+  await wait(q, 'tree', 167);
+  await wait(q, 'phase', 1);
+  assert.equal(await q.locator('#water,#feed,#shop').count(), 0);
+  await shot(q, 'guest-sprout');
+  await q.context().close();
+  await p.bringToFront();
+  await p.reload();
+  await state(p, 'home');
+  await wait(p, 'coins', 0);
   await tap(p, 'start');
-  if (await p.locator('body.night').count()) await tap(p, 'light');
-  await tap(p, 'tasks');
-  await tap(p, 'claim-0');
-  await pause(190);
-  await tap(p, 'close');
-  for (let i = 0; i < 12; i++) await tap(p, 'pick-' + i);
-  await tap(p, 'basket');
-  await tap(p, 'sell');
-  await tap(p, 'plant');
-  await buy(p, 1);
-  await tap(p, 'pets');
-  await buy(p, 8);
-  await tap(p, 'tasks');
-  for (const i of [1, 2]) {
-    await tap(p, 'claim-' + i);
-    await pause(230);
-  }
-  await tap(p, 'close');
-  await tap(p, 'pets');
-  await buy(p, 9);
-  await pause(3100);
-  await shot(p, 'peach');
-  const storageState = await p.context().storageState({ indexedDB: true });
-  await p.close();
-  const page = await (await browser.newContext({ ...options, viewport, storageState })).newPage();
-  await page.addInitScript(() => {
-    // Capture only the game's Web Audio mix. No microphone or system recording.
-    const connect = AudioNode.prototype.connect;
-    AudioNode.prototype.connect = function (destination, ...args) {
-      if (destination === this.context.destination) {
-        window.mix ??= this.context.createMediaStreamDestination();
-        connect.call(this, window.mix);
-      }
-      return connect.call(this, destination, ...args);
-    };
-  });
-  await page.goto(url);
-  await tap(page, 'start');
-  await page.waitForFunction(() => window.mix);
-  await page.evaluate(() => {
-    const stream = document.querySelector('canvas').captureStream(30);
-    stream.addTrack(window.mix.stream.getAudioTracks()[0]);
-    const recording = new MediaRecorder(stream, {
-      mimeType: 'video/webm;codecs=vp8,opus',
-      videoBitsPerSecond: 5500000,
-    });
-    const chunks = [];
-    recording.ondataavailable = (e) => chunks.push(e.data);
-    window.finishRecording = () =>
-      new Promise((resolve) => {
-        recording.onstop = () => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result.split(',')[1]);
-          reader.readAsDataURL(new Blob(chunks));
-        };
-        recording.stop();
-      });
-    recording.start();
-  });
-  await pause(700);
-  for (let i of [1, 2, 4, 7, 3, 0]) {
-    await tap(page, 'pick-' + i);
-    await pause(880);
-  }
-  await tap(page, 'pet-0');
-  await shot(page, 'cat');
-  await pause(1220);
-  await tap(page, 'light');
-  await pause(760);
-  await tap(page, 'pet-1');
-  await shot(page, 'stars');
-  await pause(1130);
-  for (let i of [6, 5, 8, 10, 9, 11]) {
-    await tap(page, 'pick-' + i);
-    await pause(1040);
-  }
-  await pause(2200);
-  const encoded = await page.evaluate(() => window.finishRecording());
-  await writeFile(out + 'harvest-sound.webm', Buffer.from(encoded, 'base64'));
-  await page.context().close();
+  await tap(p, 'map');
+  assert.equal(await p.locator('[id^=plot-]').count(), 120);
+  await p.context().close();
+  console.log('EXPANSION_AND_LONG_INVITE_OK');
 }
 try {
-  if (record) await capture();
-  else await check();
+  if (record) {
+    const { capture } = await import('./capture.mjs');
+    await capture({ open, options, shot, tap, wait, state, still, drag, out, pause, clock });
+  } else {
+    await check();
+    if (!process.env.ORCHARD_DIST) await expansion();
+  }
   assert.deepEqual(errors, []);
   console.log(record ? 'ORCHARD_CAPTURE_OK' : 'ORCHARD_BROWSER_OK');
 } finally {

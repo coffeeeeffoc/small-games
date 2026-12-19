@@ -1,0 +1,481 @@
+import type { Game } from './Game';
+import { brown, cream, mid } from './Board';
+import { currentTree, icon, names, night, petNames, plantCount, tasks, total } from './Orchard';
+import {
+  available,
+  count,
+  duration,
+  full,
+  nextRipe,
+  phase,
+  phases,
+  progress,
+  rowName,
+  species,
+} from './Crops';
+import { clamp, pi, project } from './Geometry';
+import { petMood } from './Pets';
+
+function gear(g: Game) {
+  g.chip('settings', '设置与暂停', 'art14', g.right - 35, 36, () => g.settings());
+}
+export function drawTitle(g: Game) {
+  const { h, p } = g;
+  const t = g.save.reduced ? 0 : g.t;
+  p.image('logo', mid, h * 0.204 + Math.sin(t * 1.21) * 2, 340, 170);
+  g.button(
+    'start',
+    g.save.picked ? '继续逛果园' : '进入果园',
+    mid,
+    h * 0.841,
+    245,
+    () => g.play(),
+    'green',
+    60,
+    24,
+  );
+  g.button('trees', '果园地图', mid, h * 0.938, 131, () => g.map(), 'milk', 37, 15);
+  if (g.host.debug)
+    g.button('trial', '切换试种', g.left + 69, 37, 108, () => g.trialMode(), 'milk', 37, 14);
+  gear(g);
+}
+function badge(g: Game, x: number, y: number, label: string) {
+  g.rect(x, y, Math.max(19, label.length * 8 + 13), 20, '#b64125', 11, '#fff7dd', 1.6);
+  g.text(label, x, y, 12, cream, 64);
+}
+function status(g: Game) {
+  const { p, left, right, save: s } = g;
+  gear(g);
+  if (!g.visitor) g.button('scenery', '赏景', mid + 5, 36, 70, () => g.scenery(), 'milk', 37, 14);
+  if (g.visitor) {
+    g.button('return', '回家', left + 52, 37, 86, () => g.leave(), 'green', 42);
+    g.tag('正在做客 · 可试摘', mid, 37, 162);
+    return;
+  }
+  const x = left + 36;
+  g.paper(x + 61, 36, 103, 34, 'milk', 18);
+  p.image('art9', x + 36, 36, 23);
+  g.text(s.coins, x + 76, 36, 16, brown, 55);
+  g.paper(x, 36, 52, 52, 'milk', 28);
+  p.image(icon(16 + s.outfit), x, 35, g.pressed === 'outfit' ? 43 : 49);
+  g.hit('outfit', '装扮 · 打开商店', x, 36, 56, 56, () => g.shop(4));
+  const light = night(s);
+  g.button(
+    'light',
+    light ? '白天' : '夜晚',
+    right - 95,
+    36,
+    63,
+    () => {
+      s.light = night(s) ? 1 : 2;
+      g.persist();
+      g.message('已切换到' + (s.light === 1 ? '晴天' : '星夜') + '，设置中可跟随时间');
+    },
+    'milk',
+    37,
+    14,
+  );
+  if (g.camera.mode === 'walk') {
+    // The shared development toggle starts just below the top-right corner.
+    const sideX = g.host.debug ? left + 35 : right - 35;
+    g.chip('invite', '邀请好友', 'art13', sideX, 96, () => g.go('invite'));
+    g.chip('tasks', '每日手账', 'book', sideX, 151, () => g.go('journal'));
+    if (tasks(s).some((t, i) => !(s.claimed & (1 << i)) && t.now >= t.goal))
+      badge(g, sideX + 16, 133, '!');
+  }
+}
+function world(g: Game) {
+  const { garden: s, camera: c, p, pad, h } = g;
+  const trees = g.yard.trees(s);
+  if (!g.quiet)
+    for (const q of trees) {
+      const t = s.plots[q.plot]!;
+      g.hit(
+        'tree-' + q.plot,
+        '靠近' + rowName(q.plot) + '的' + species[t.kind] + '树',
+        q.x - pad,
+        q.y,
+        q.w,
+        q.h,
+        () => g.inspect(q.plot),
+        'tree',
+      );
+    }
+  for (const f of g.yard.berries(s, trees)) {
+    const t = s.plots[f.plot]!;
+    const x = f.x - pad,
+      y = f.y;
+    const id = 'pick-' + (f.plot === s.tree ? '' : f.plot + '-') + f.site;
+    const hover = g.controls.hover === id || g.pressed === id;
+    if (!g.quiet && (hover || (c.mode === 'tree' && c.zoom < 1.5) || g.isNight)) {
+      const d = clamp(f.radius * 2.5, 10, 65);
+      if (f.radius < 22) p.image('halo', x, y, d * (hover ? 2.27 : 1.12));
+      p.image('spark', x + f.radius * 0.51, y - f.radius * 0.76, hover ? 21 : 9);
+    }
+    if (!g.quiet && t.kind === 4 && f.radius < 6 && !g.isNight) p.image('spark', x, y - 3, 10);
+    g.hit(
+      id,
+      (t.kind === 4 && f.radius < 6 ? '放大' : '采摘') + species[t.kind] + ' ' + (f.site + 1),
+      x,
+      y,
+      f.w,
+      f.h,
+      () => g.pluck(f),
+      'fruit',
+    );
+  }
+  if (g.quiet) return;
+  for (const pet of g.yard.kennel.pets) {
+    if (c.mode === 'tree') continue;
+    const watched = c.mode === 'pet' && pet.id === c.watching;
+    const pt = project(c.view, watched && c.zoom > 1.6 ? pet.watch.face : pet.center);
+    if (pt.z < 0.07 || pt.z > 9 || pt.x < 0 || pt.x > g.w || pt.y < 0 || pt.y > h) continue;
+    const x = pt.x - pad,
+      y = pt.y,
+      r = pt.scale * pet.rig.height;
+    if (watched) {
+      if (g.t - g.touched < 1.45)
+        g.text(
+          '♥',
+          x + Math.min(72, r * 0.32),
+          Math.max(153, y - r * 0.47 - 15 * (g.t - g.touched)),
+          25,
+          '#df5439',
+          44,
+          '#ffeed1',
+        );
+      if (pet.state === 'sleep')
+        g.text('Z z', x + Math.min(68, r * 0.24), y - r * 0.3, 19, cream, 76, '#71553d');
+      g.hit(
+        'pet-' + pet.id,
+        '摸摸' + petNames[pet.id],
+        x,
+        y,
+        Math.min(g.w * 0.9, r * 1.14),
+        r,
+        () => {
+          pet.pet();
+          g.touched = g.t;
+          g.audio('heart');
+        },
+        'pet',
+      );
+    } else if (c.mode === 'walk') {
+      g.hit(
+        'pet-' + pet.id,
+        '看看' + petNames[pet.id],
+        x,
+        y,
+        r,
+        r,
+        () => g.watchPet(pet.id),
+        'pet',
+      );
+      if (pt.z < 3.7 && y < h - 119) g.tag(petNames[pet.id], x, y - r * 0.55 - 18, 57, 12);
+    }
+  }
+}
+function basket(g: Game, x: number, y: number) {
+  const n = total(g.save.basket);
+  g.tool('basket', '果篮', 'art8', x, y, () => g.go('basket'), g.t - g.bounce < 0.18 ? 61 : 55);
+  const displayed = n - g.flights.length;
+  if (displayed > 0) badge(g, x + 21, y - 25, displayed > 999 ? '999+' : String(displayed));
+}
+function fly(g: Game) {
+  for (const f of g.flights) {
+    const t = clamp((g.t - f.start) / 0.38);
+    if (t === 1) continue;
+    for (let i = 0; i < 4; i++)
+      g.p.image(
+        'spark',
+        f.x + Math.cos(i * 1.6) * t * 58,
+        f.y + Math.sin(i * 1.6) * t * 54,
+        (1 - t) * 21,
+      );
+  }
+}
+function stick(g: Game) {
+  const x = g.left + 66,
+    y = g.h - 137,
+    d = g.controls.stick;
+  g.rect(x, y, 103, 103, '#182e2763', 55, '#fff9dfac', 1.8);
+  for (let i = 0; i < 4; i++)
+    g.rect(x + Math.sin((i * pi) / 2) * 41, y + Math.cos((i * pi) / 2) * 41, 5, 5, '#fff6d9ce', 3);
+  g.rect(x + d[0] * 28, y + d[1] * 28, 44, 44, '#f9eac5c7', 22, '#fffbdfef', 2);
+  g.hit('move', '拖动摇杆行走', x, y, 113, 113, () => {}, 'stick');
+  if (g.camera.waypoint) {
+    const a = project(g.camera.view, g.camera.waypoint);
+    if (a.z > 0) g.p.image('halo', a.x - g.pad, a.y, 55, 22);
+  }
+}
+function walk(g: Game) {
+  const { h, visitor, save: s } = g;
+  const compact = g.w < 520,
+    base = compact ? g.right - 130 : mid,
+    y = h - 54;
+  stick(g);
+  if (visitor) {
+    g.tool('map', '地图', 'map', g.right - 51, y, () => g.map());
+    g.button('leave', '离开果园', mid, y, 133, () => g.leave(), 'milk');
+    return;
+  }
+  const x = g.basketX;
+  basket(g, x, y);
+  g.tool('shop', '商店', 'market', base - 35, y, () => g.shop());
+  g.tool('map', '地图', 'map', base + 33, y, () => g.map());
+  g.tool('pets', '伙伴', 'paw', base + 101, y, () => {
+    if (s.cat < 0 && s.dog < 0) g.shop(3);
+    else if (s.cat >= 0 && s.dog >= 0) g.go('companions');
+    else g.watchPet(Math.max(s.dog, s.cat));
+  });
+  const nearby = g.yard
+    .trees(s)
+    .filter((t) => t.x > 0 && t.x < g.w && t.y < h * 0.72 && t.y > h * 0.09)
+    .sort((a, b) => Math.abs(a.x - g.w / 2) + a.z * 6 - Math.abs(b.x - g.w / 2) - b.z * 6)[0];
+  if (nearby) {
+    const t = s.plots[nearby.plot]!;
+    const label =
+      species[t.kind] +
+      '树  ·  ' +
+      (available(t, s.now)
+        ? '可摘 ' + count(available(t, s.now))
+        : phase(t, s.now) === 6
+          ? '本批已摘完'
+          : ' ' + phases[phase(t, s.now)]);
+    const cx = clamp(nearby.x - g.pad, g.left + 100, g.right - 100),
+      cy = clamp(nearby.y + nearby.h * 0.53 + 22, 167, h - 234);
+    g.tag(label, cx, cy, 161, 14);
+    g.hit('inspect', '近看' + species[t.kind] + '树', cx, cy, 162, 42, () =>
+      g.inspect(nearby.plot),
+    );
+  }
+  if (!g.note && (!s.guided || g.guidance)) {
+    g.tag('点树靠近，点果子摘下', base + 9, h - 120, 206, 15);
+  }
+  fly(g);
+}
+function zoom(g: Game) {
+  const { camera: c, right, h } = g;
+  const x = right - 35,
+    y = clamp(h * 0.216, 145, 184);
+  g.button('zoom-in', '＋', x, y, 43, () => c.zoomBy(g.garden, 1.65), 'milk', 43, 22);
+  g.tag(c.zoom.toFixed(c.zoom < 10 ? 1 : 0) + '×', x, y + 43, 57, 12);
+  g.button('zoom-out', '−', x, y + 87, 43, () => c.zoomBy(g.garden, 1 / 1.65), 'milk', 43, 24);
+  if (c.mode === 'tree')
+    g.button('whole', '全树', x, y + 146, 52, () => c.resetZoom(g.save.reduced), 'milk', 38, 14);
+}
+function branch(g: Game) {
+  const { camera: c, garden: s, h } = g,
+    t = currentTree(s);
+  const stage = phase(t, s.now),
+    left = count(available(t, s.now)),
+    done = t.picked === full;
+  const next = nextRipe(t, s.now),
+    later = next > s.now ? duration(next - s.now) : '';
+  const name = rowName(s.tree) + '  ' + species[t.kind] + '树';
+  const info =
+    stage !== 6
+      ? phases[stage]
+      : left
+        ? '可摘 ' + left + ' 颗'
+        : g.visitor
+          ? '本批已试摘完'
+          : later + '后成熟';
+  const compact = g.host.debug && g.w < 480;
+  g.tag(name + '   ·   ' + info, mid, 91, compact ? 182 : 254, compact ? 13 : 15);
+  zoom(g);
+  const y = h - 55;
+  const back = () => c.back(g.save.reduced);
+  g.button('back-walk', '回园', g.left + 45, y, 72, back, 'milk', 44, 16);
+  if (plantCount(s) > 1) {
+    for (const dir of [-1, 1]) {
+      const nextPlot = () => {
+        for (let i = 1; i < s.plots.length; i++) {
+          const j = (s.tree + i * dir + s.plots.length) % s.plots.length;
+          if (s.plots[j]) {
+            g.inspect(j, true);
+            return;
+          }
+        }
+      };
+      g.button(
+        dir < 0 ? 'prev' : 'next',
+        dir < 0 ? '‹' : '›',
+        mid + dir * (compact ? 119 : 157),
+        91,
+        42,
+        nextPlot,
+        'milk',
+        38,
+        26,
+      );
+    }
+  }
+  if (!g.visitor) {
+    basket(g, g.right - 43, y);
+    g.chip('shop', '商店', 'market', g.left + 35, 161, () => g.shop());
+    g.chip('map', '果园地图', 'map', g.left + 35, 216, () => g.map());
+  } else g.tool('map', '地图', 'map', g.right - 43, y, () => g.map());
+  const needsFeed = stage > 0 && stage < 6 && !g.visitor && t.feed < 0;
+  const ripe = stage === 6 && left > 0;
+  if (stage >= 2 && (needsFeed || done || ripe)) {
+    g.button(
+      'bug',
+      '瓢虫',
+      g.left + 35,
+      g.visitor ? 166 : 272,
+      52,
+      () => c.insect(s, g.yard.grove, g.save.reduced),
+      'milk',
+      38,
+      14,
+    );
+  }
+  if (!g.visitor && (stage === 0 || done)) {
+    g.tool(
+      'water',
+      done ? '再浇水' : '浇水',
+      'watercan',
+      mid - 39,
+      y,
+      () => g.careTree(-1),
+      66,
+      true,
+    );
+    g.tool('shop-feed', '买肥料', 'feed0', mid + 44, y, () => g.shop(1), 65);
+    g.tag(done ? '浇水再开花，也可等 ' + later : '浇水后发芽，离开游戏也会生长', mid, h - 121, 289);
+  } else {
+    if (stage === 6 && left) {
+      g.tool(
+        'seek',
+        '找果子',
+        'lens',
+        mid - 41,
+        y,
+        () => c.seek(s, undefined, g.save.reduced),
+        69,
+        true,
+      );
+    } else
+      g.tool(
+        'seek',
+        stage === 4 ? '看花' : '近看',
+        'lens',
+        mid - 41,
+        y,
+        () => c.seek(s, undefined, g.save.reduced),
+        66,
+      );
+    if (needsFeed) g.tool('feed', '施肥', 'feed1', mid + 42, y, () => g.go('feed'), 66, true);
+    else if (ripe)
+      g.button(
+        'auto-seek',
+        g.followFruit ? '停止连摘' : '连摘',
+        mid + 50,
+        y,
+        90,
+        () => g.togglePicking(),
+        g.followFruit ? 'green' : 'milk',
+        44,
+        15,
+      );
+    else if (stage >= 2 && !done)
+      g.button(
+        'bug',
+        '看瓢虫',
+        mid + 50,
+        y,
+        90,
+        () => c.insect(s, g.yard.grove, g.save.reduced),
+        'milk',
+        44,
+        15,
+      );
+    if (stage > 0 && stage < 6 && !g.visitor) {
+      g.rect(mid, h - 137, 273, 60, '#fff3d7f3', 18, '#815c39', 1.3);
+      g.text(
+        (t.feed >= 0 ? '已施肥 · ' : '') + later + ' 后首批果熟',
+        mid,
+        h - 147,
+        15,
+        brown,
+        243,
+      );
+      g.progress(mid, h - 126, 229, progress(t, s.now));
+    } else if (!g.visitor && stage === 6 && c.zoom < 1.63 && !g.note && !g.save.guided)
+      g.tag('拖动绕树  ·  双指或滚轮放大', mid, h - 118, 245);
+    else if (c.anchor?.site === -1) g.tag('叶片上的小客人', mid, h - 118, 176);
+  }
+  const age = g.t - g.careAt;
+  if (age < 1.1 && !g.save.reduced) {
+    g.p.image(g.care, mid - 52, h * 0.45, 78, 78, '#ffffff', -23);
+    for (let j = 0; j < 12; j++) {
+      const a = (age + j / 13) % 1;
+      g.rect(
+        mid - 35 + Math.sin(j * 2.4) * 23,
+        h * 0.47 + a * h * 0.18,
+        5,
+        8,
+        g.care === 'watercan' ? '#a0e8ff' : '#eec77a',
+        4,
+      );
+    }
+  }
+  fly(g);
+}
+function companion(g: Game) {
+  const { camera: c, yard, save, h } = g;
+  const pet = yard.kennel.byId(c.watching);
+  if (!pet) return;
+  g.tag(petNames[pet.id] + ' · ' + names[8 + pet.id] + '  ' + petMood[pet.state], mid, 98, 281, 15);
+  zoom(g);
+  const y = h - 52;
+  g.button('back-walk', '回园', g.left + 48, y, 75, () => c.back(save.reduced), 'milk', 44);
+  for (const [i, [label, state]] of (
+    [
+      ['过来', 'greet'],
+      ['绕圈', 'circle'],
+      ['喝水', 'thirsty'],
+      ['睡觉', 'sleep'],
+    ] as const
+  ).entries())
+    g.button(
+      'order-' + state,
+      label,
+      mid - 67 + i * 71,
+      y,
+      64,
+      () => g.command(state),
+      pet.state === state ? 'green' : 'milk',
+      44,
+      15,
+    );
+  g.button('order-fetch', '抛球', mid - 102, y - 62, 85, () => g.command('fetch'), 'milk', 42, 15);
+  g.button(
+    'order-follow',
+    '跟我走',
+    mid,
+    y - 62,
+    98,
+    () => {
+      g.command('follow');
+      c.back(save.reduced);
+    },
+    'green',
+    42,
+    15,
+  );
+  g.button('order-sit', '坐下', mid + 102, y - 62, 85, () => g.command('sit'), 'milk', 42, 15);
+  if (!g.visitor) g.chip('pets', '我的伙伴', 'paw', g.left + 36, 157, () => g.go('companions'));
+}
+export function drawScene(g: Game) {
+  world(g);
+  if (g.quiet) {
+    g.hit('show', '恢复界面', g.right - 38, 38, 64, 64, () => g.scenery());
+    return;
+  }
+  status(g);
+  if (g.camera.mode === 'walk') walk(g);
+  else if (g.camera.mode === 'tree') branch(g);
+  else companion(g);
+}

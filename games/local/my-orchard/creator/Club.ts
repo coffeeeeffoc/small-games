@@ -16,13 +16,15 @@ import {
 import { Paint } from './Paint';
 import { Game, clips, pictures } from './Game';
 import { SaveStore } from './SaveStore';
-import { postcard } from './Orchard';
+import { postcard, joinFields, shareFields } from './Invite';
+import { NativeField } from './NativeField';
 const env = globalThis as any;
 const sdk = env.__COMPETITION_CONFIG__?.platform === 'taptap' ? env.tap : env.wx;
 const { ccclass } = _decorator;
 @ccclass('Club')
 export class Club extends Component {
   private orchard?: Game;
+  private field?: NativeField;
   private v!: Paint;
   private bg!: AudioSource;
   private sounds: Record<string, AudioClip> = {};
@@ -38,11 +40,18 @@ export class Club extends Component {
   private opening: any;
   private onLaunch = (options: any) => {
     if (options?.query?.visit) {
-      if (this.orchard) this.orchard.receive(options.query.visit);
-      else this.opening = options.query.visit;
+      const card = joinFields(options.query.visit, options.query.grove);
+      if (this.orchard) this.orchard.receive(card);
+      else this.opening = card;
     }
   };
-  private invitation = (code: string) => ({ title: '来我的果园串门吧', query: 'visit=' + code });
+  private invitation = (code: string) => {
+    const { visit, grove } = shareFields(code);
+    return {
+      title: '来我的果园串门吧',
+      query: 'visit=' + visit + (grove ? '&grove=' + grove : ''),
+    };
+  };
   private shareMenu = () =>
     this.orchard ? this.invitation(postcard(this.orchard.save)) : { title: '我的果园' };
   start() {
@@ -72,8 +81,9 @@ export class Club extends Component {
     v.text('正在走进果园…', 195, this.height / 2, 20, '#fff3d1', 320, true);
     v.end();
     try {
-      const [save] = await Promise.all([
+      const [save, scene] = await Promise.all([
         this.store.open(),
+        NativeField.load(this.node),
         Promise.all(
           pictures.map(
             (name) =>
@@ -103,8 +113,13 @@ export class Club extends Component {
         ),
       ]);
       if (!this.isValid) return;
+      this.field = scene.field;
+      this.last = '';
+      this.layout();
       if (this.sounds.garden) this.bg.clip = this.sounds.garden;
       this.orchard = new Game(save, this.store, {
+        pets: scene.petData,
+        render: (frame) => scene.field.draw(frame),
         sound: (name) => {
           if (this.sounds[name]) this.bg.playOneShot(this.sounds[name]);
         },
@@ -140,6 +155,7 @@ export class Club extends Component {
       this.orchard.receive(this.opening);
     } catch (e) {
       if (!this.isValid) return;
+      console.error('Orchard startup', String(e));
       this.failed = true;
       v.begin();
       v.box(0, 0, 390, this.height, '#365639');
@@ -166,6 +182,14 @@ export class Club extends Component {
     this.scale = Math.min(w / 390, h / this.height);
     this.left = left + (w - 390 * this.scale) / 2;
     this.top = top + (h - this.height * this.scale) / 2;
+    this.field?.layout(
+      s.width,
+      s.height,
+      this.left,
+      this.top,
+      390 * this.scale,
+      this.height * this.scale,
+    );
     this.v.root.setScale(this.scale, this.scale, 1);
     this.v.root.setPosition(this.left - s.width / 2, s.height / 2 - this.top, 0);
     this.orchard?.cancel();
@@ -205,29 +229,11 @@ export class Club extends Component {
     const force = (!this.last || this.checkSize <= 0) && this.layout();
     if (this.checkSize <= 0) this.checkSize = 0.5;
     this.v.begin();
-    const s = view.getVisibleSize();
-    // Continue the sky and meadow behind native system insets.
-    const paint = {
-      box: this.v.box.bind(this.v),
-      text: this.v.text.bind(this.v),
-      image: (key: string, x: number, y: number, w: number, h = w, tint = '#ffffff', angle = 0) => {
-        if (key === 'moon' || key === 'valley') {
-          const width = s.width / this.scale,
-            height = s.height / this.scale;
-          this.v.image(
-            key,
-            width / 2 - this.left / this.scale,
-            height / 2 - this.top / this.scale,
-            Math.max(width, height * 0.5625),
-            height,
-          );
-        } else this.v.image(key, x, y, w, h, tint, angle);
-      },
-    };
-    if (this.orchard.draw(paint, this.height, dt, force)) this.v.end();
+    if (this.orchard.draw(this.v, this.height, dt, force)) this.v.end();
   }
   onDestroy() {
     this.orchard?.dispose();
+    this.field?.dispose();
     sdk?.offShow?.(this.onLaunch);
     sdk?.offShareAppMessage?.(this.shareMenu);
     input.off(Input.EventType.TOUCH_START, this.down, this);

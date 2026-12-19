@@ -34,6 +34,7 @@ export async function compileCreator(id, target, appId) {
       'base',
       'gfx-webgl',
       'gfx-webgl2',
+      ...(id === 'my-orchard' ? ['3d', 'primitive'] : []),
       '2d',
       'ui',
       'tween',
