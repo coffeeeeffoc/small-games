@@ -109,7 +109,7 @@ export class Wheel {
   show(g: Game) {
     if (this.info) return this.details(g);
     if (!g.save.rewards.drawn && !this.active) this.demo = false;
-    const y = g.panel('幸运转盘', 600, () => g.go('journal')),
+    const y = g.panel('幸运转盘', 538, () => g.go('journal')),
       cy = y + 200;
     const p = g.p,
       r = g.save.rewards;
@@ -121,11 +121,12 @@ export class Wheel {
     const spinning = this.active && !this.landed;
     const since = elapsed - this.duration;
     const winner = spinning || this.demo ? -1 : (last?.sector ?? -1);
-    const infoY = y + 13;
-    g.paper(46, infoY, 41, 39, 'milk', 20);
-    g.text('i', 46, infoY - 1, 23, leaf, 30);
+    const infoY = y + 502;
+    g.rect(mid - 44, infoY, 24, 24, '#fff7dc', 12, '#957344', 1.5);
+    g.text('i', mid - 44, infoY, 17, leaf, 20);
+    g.text('奖品与概率', mid + 14, infoY, 15, leaf);
     if (!this.active)
-      g.hit('prize-info', '奖品详情和概率', 46, infoY, 48, 48, () => {
+      g.hit('prize-info', '查看奖品与概率', mid, infoY, 152, 43, () => {
         this.info = true;
       });
     const pop =
@@ -228,21 +229,10 @@ export class Wheel {
       g.text(
         this.demo ? '点击轮盘可以再次体验' : '今日免费次数已用完 · 空转不发奖',
         mid,
-        y + 472,
+        y + 467,
         14,
         brown,
         308,
       );
-    g.rect(mid, y + 530, 315, 77, '#fff8e6', 17, '#e7c88e');
-    g.text('最近五次 · 最新在前', mid, y + 512, 14, leaf);
-    const past = spinning && !this.demo ? r.history.slice(1) : r.history;
-    if (!past.length) g.text('还没有抽奖记录', mid, y + 544, 14);
-    else
-      past.forEach((n, i) => {
-        const x = mid + (i - (past.length - 1) / 2) * 59;
-        const reward = receipts[n];
-        p.image(reward.icon, x - 12, y + 544, 23);
-        g.text(reward.amount, x + 11, y + 544, 14, brown, 30);
-      });
   }
 }

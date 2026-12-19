@@ -1,3 +1,4 @@
+import { weatherLabel } from './Planner';
 import { byId } from './Collection';
 import type { Game } from './Game';
 import { brown, mid } from './Board';
@@ -23,6 +24,21 @@ export function drawMenu(g: Game) {
   const s = g.save,
     p = g.p;
   switch (g.page) {
+    case 'welcome':
+      return g.planner.welcome(g);
+    case 'choose':
+    case 'atlas':
+      return g.planner.book(g);
+    case 'calendar':
+      return g.planner.timing(g);
+    case 'world':
+      return g.planner.worldPage(g);
+    case 'city':
+      return g.planner.cityPage(g);
+    case 'rhythm':
+      return g.planner.rhythmPage(g);
+    case 'accelerate':
+      return g.planner.accelerate(g);
     case 'gallery':
       return g.gallery.show(g);
     case 'sample':
@@ -217,7 +233,7 @@ export function drawMenu(g: Game) {
           ' 棵树  ·  ' +
           names[16 + garden.outfit] +
           '  ·  ' +
-          (byId(garden.collection.layout[18])?.name ?? '晴天') +
+          weatherLabel(garden) +
           ' · ' +
           (byId(garden.collection.layout[19])?.name ?? (night(garden) ? '星夜' : '白天')),
         mid,
@@ -373,15 +389,15 @@ export function drawMenu(g: Game) {
         '双指捏合缩放，转动或平移双指看四周',
         '点树靠近，拖动绕树，点熟果采摘',
         '双指或滚轮放大，连摘会对准下一颗',
-        '果篮卖钱，商店买种子、肥料和装扮',
+        '图鉴查天数，商店买种子、树苗或成树',
         '地图可选一排播种，浇水后离开也能长',
-        '果子分批成熟，摘完浇水可早些再开花',
+        '中苗先结三颗，商店可加速全园时间',
         '点伙伴选一只，抛球后等它叼回来',
         '邀请朋友进园赏景，宠物可过来、绕圈',
         '手账查日周任务、抽奖和可选视频奖励',
-        '商店进花园图鉴，试摆满意再购买',
+        '点天气看各地、搬迁或用一天的天气券',
         '联网点排行查名次，开放后可互访点赞',
-        '昼夜可跟随时间，赏景可收起界面',
+        '点首页返回，点赏景收起操作界面',
       ].forEach((item, i) => g.text(item, mid, y + 71 + i * 36, 15, brown, 312));
       g.button('learn', '去试试看', mid, y + 547, 211, () => {
         g.guidance = true;

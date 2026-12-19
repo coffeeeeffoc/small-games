@@ -1,3 +1,5 @@
+import { validPolicy, changeRhythm, day } from './Climate';
+import { Planner } from './Planner';
 import {
   Save,
   copySave,
@@ -92,6 +94,14 @@ export type Host = {
 };
 
 export type Page =
+  | 'welcome'
+  | 'choose'
+  | 'calendar'
+  | 'atlas'
+  | 'world'
+  | 'city'
+  | 'rhythm'
+  | 'accelerate'
   | 'home'
   | 'play'
   | 'map'
@@ -116,6 +126,17 @@ export type Page =
   | 'companions';
 export class Game extends Board {
   page: Page = 'home';
+  planner = new Planner();
+  grade = 0;
+  formerGrade = 0;
+  shopBack: Page = 'play';
+  mapBack: Page = 'play';
+  galleryBack: Page = 'play';
+  shopTrail = false;
+  travelStart = -10;
+  travelSteps = 0;
+  private lastSync = -Infinity;
+  private disposed = false;
   lottery = new Wheel();
   gallery = new Gallery();
   neighbors = new Neighbors();
@@ -211,6 +232,70 @@ export class Game extends Board {
     super();
     if (renew(save)) this.persist();
     this.yard = new Yard(host.pets ?? []);
+    if (host.network) void this.syncClimate();
+  }
+  async syncClimate() {
+    if (!this.host.network || this.trial || this.disposed || Date.now() - this.lastSync < 30000)
+      return;
+    this.lastSync = Date.now();
+    try {
+      const reply = await this.host.network({
+        action: 'weather',
+        version: this.planner.synced ? this.save.climate.policy.version : 0,
+      });
+      if (this.disposed || this.saving || this.trial || !reply?.time || !reply.version) return;
+      const state = this.save.climate,
+        previous = state.policy.version,
+        skewBefore = state.skew;
+      if (reply.policy) {
+        if (!validPolicy(reply.policy) || reply.policy.version !== reply.version) return;
+        state.policy = reply.policy;
+        if (!state.policy.regions.some((r) => r.id === state.city)) state.city = -1;
+      } else if (state.policy.version !== reply.version) return;
+      const skew = reply.time - Date.now();
+      if (Math.abs(skew) < day) state.skew = Math.abs(skew) < 60000 ? 0 : skew;
+      this.planner.synced = true;
+      if (this.visitor) {
+        this.visitor.climate.policy = state.policy;
+        this.visitor.climate.skew = state.skew;
+      }
+      this.dirty = true;
+      if (!this.save.welcome && (state.policy.version !== previous || skewBefore !== state.skew))
+        this.persist();
+    } catch {
+      this.planner.synced = false;
+    }
+  }
+  async adjustWeather() {
+    if (this.visitor || this.busy || this.saving || this.page !== 'rhythm') return;
+    const f = this.planner.frequency,
+      d = this.planner.span;
+    const ad = !!this.host.ads?.available;
+    if (ad) {
+      if (this.trial) return this.message('试种时不播放广告');
+      const token = ++this.reward;
+      this.busy = true;
+      const result = await (async () =>
+        this.host.ads!.offer({ id: 'my-orchard:gift', reward: 'weather' }))().catch(
+        () => undefined,
+      );
+      if (this.hidden && token === this.reward)
+        await new Promise<void>((resolve) => {
+          this.resumeReward = resolve;
+        });
+      this.resumeReward = undefined;
+      if (this.disposed || token !== this.reward) return;
+      this.busy = false;
+      if (this.trial || this.page !== 'rhythm' || result?.status !== 'completed')
+        return this.message('视频未完成，天气未修改');
+    }
+    await this.trade(
+      (n) => changeRhythm(n, f, d, ad),
+      () => {
+        this.go('world');
+        this.message('天气节奏已更新');
+      },
+    );
   }
   get garden() {
     return this.visitor || this.save;
@@ -293,6 +378,10 @@ export class Game extends Board {
   }
 
   home() {
+    this.shopTrail = false;
+    this.mapBack = this.shopBack = 'play';
+    this.grade = 0;
+    this.travelStart = -10;
     this.neighbors.owner = '';
     this.visitor = null;
     this.card = null;
@@ -301,11 +390,23 @@ export class Game extends Board {
     this.go('home');
   }
   play() {
-    if (this.page === 'home') this.camera.enter(this.garden);
+    if (!this.visitor && this.save.welcome) return this.go('welcome');
+    if (this.page === 'home' || this.page === 'welcome') this.camera.enter(this.garden);
     this.go('play');
+  }
+  closeShop() {
+    if (['map', 'seeds'].includes(this.shopBack)) this.grade = this.formerGrade;
+    this.go(this.shopBack);
   }
   shop(tab = 0) {
     if (this.visitor) return;
+    if (this.page !== 'detail' && this.page !== 'shop') {
+      this.shopBack = ['seeds', 'map', 'feed', 'companions', 'atlas'].includes(this.page)
+        ? this.page
+        : 'play';
+      this.formerGrade = this.grade;
+      if (this.page !== 'seeds' && this.page !== 'map') this.grade = 0;
+    }
     this.tab = tab;
     this.quantity = 1;
     this.go('shop');
@@ -323,7 +424,13 @@ export class Game extends Board {
     if (this.neighbors.owner) this.neighbors.open(this, this.neighbors.topic, this.neighbors.page);
   }
   arrive() {
+    this.mapBack = 'play';
+    this.shopTrail = false;
     this.visitor = this.card;
+    if (this.visitor) {
+      this.visitor.climate.policy = this.save.climate.policy;
+      this.visitor.climate.skew = this.save.climate.skew;
+    }
     this.card = null;
     this.flights = [];
     this.play();
@@ -403,12 +510,14 @@ export class Game extends Board {
     this.cancel();
     if (!hidden) {
       this.refresh();
+      void this.syncClimate();
       this.resumeReward?.();
       this.dirty = true;
     }
     this.bg();
   }
   dispose() {
+    this.disposed = true;
     this.visibility(true);
     this.reward++;
     this.resumeReward?.();
@@ -518,10 +627,12 @@ export class Game extends Board {
   back() {
     if (this.saving) return;
     if (this.quiet) return this.scenery();
+    if (this.page === 'play' && this.shopTrail && !this.visitor && this.camera.mode === 'tree')
+      return this.openPreviousShop();
     if (this.page === 'play') {
       if (this.camera.mode !== 'walk') this.camera.back(this.save.reduced);
       else if (this.visitor) this.leave();
-      else this.settings();
+      else this.home();
     } else this.hits.find((h) => h.id === 'close')?.run();
   }
   inspect(plot: number, travel = false) {
@@ -574,7 +685,23 @@ export class Game extends Board {
       } else if (tree.picked === full) this.message('这一树摘完了，去果篮卖果子吧');
     }
   }
+  openPreviousShop() {
+    if (this.visitor) return;
+    this.shopTrail = false;
+    this.shopBack = 'play';
+    this.tab = 0;
+    this.quantity = 1;
+    this.go('shop');
+  }
   map(seed = -1) {
+    if (!this.visitor && this.save.welcome) return this.go('welcome');
+    if (this.page !== 'expand') {
+      this.mapBack = this.page === 'detail' ? 'shop' : this.page === 'home' ? 'home' : 'play';
+      if (this.mapBack === 'shop') {
+        this.shopBack = 'play';
+        this.shopTrail = true;
+      } else if (seed < 0) this.grade = 0;
+    }
     const s = this.garden;
     this.region = false;
     this.rowPreview = false;
@@ -586,7 +713,7 @@ export class Game extends Board {
       s.plots.forEach((t, i) => {
         if (t) return;
         const d = len(sub(atPlot(i), atPlot(s.tree)));
-        const room = sowingRow(s, seed, i).length;
+        const room = sowingRow(s, seed, i, this.grade).length;
         if (room > capacity || (room === capacity && d < best)) {
           best = d;
           capacity = room;
@@ -600,12 +727,12 @@ export class Game extends Board {
     if (this.visitor || this.seed < 0) return;
     const { plot, seed } = this;
     if (this.rowPreview) {
-      const plots = sowingRow(this.save, seed, plot);
+      const plots = sowingRow(this.save, seed, plot, this.grade);
       if (!plots.length) return;
       void this.trade(
         (next) => {
           const before = next.tree;
-          if (!plots.every((i) => plant(next, seed, i))) return false;
+          if (!plots.every((i) => plant(next, seed, i, this.grade))) return false;
           // Stay on the map. The view behind it still belongs to the old tree.
           next.tree = before;
           return true;
@@ -614,18 +741,26 @@ export class Game extends Board {
           this.audio('magic');
           this.seed = -1;
           this.rowPreview = false;
-          this.message('种下了 ' + plots.length + ' 棵' + species[seed] + '，可以给这排浇水了');
+          this.message(
+            '种下了 ' +
+              plots.length +
+              ' 棵' +
+              species[seed] +
+              (this.grade === 2 ? '，可以采摘了' : '，可以给这排浇水了'),
+          );
         },
       );
       return;
     }
     void this.trade(
-      (next) => plant(next, seed, plot),
+      (next) => plant(next, seed, plot, this.grade),
       () => {
         this.audio('magic');
         this.seed = -1;
         this.inspect(plot, true);
-        this.message('种下了' + species[seed] + '，先浇一次水');
+        this.message(
+          species[seed] + (this.grade === 2 ? '已栽好，可以摘果了' : '已种下，先浇一次水'),
+        );
       },
     );
   }
@@ -671,8 +806,8 @@ export class Game extends Board {
           index < 0
             ? '浇好啦，离开果园也会继续生长'
             : index === 0
-              ? '施好了有机肥，剩余时间减半'
-              : '施好了花果肥，剩余时间缩短八成',
+              ? '已施有机肥，最多省 6 小时'
+              : '已施花果肥，最多省 24 小时',
         );
       },
     );
@@ -791,14 +926,22 @@ export class Game extends Board {
     if (this.hidden) return false;
     const dt = clamp(delta, 0, 0.094);
     this.clock += dt;
+    if (this.host.network && !this.trial && Date.now() - this.lastSync > 1800000)
+      void this.syncClimate();
     if (!this.paused) this.t += dt;
     if (this.clock - this.lastTick >= 0.48) {
       this.refresh();
       this.lastTick = this.clock;
+      if (this.visitor) this.visitor.climate.viewTime = Date.now();
+      if (['world', 'city', 'rhythm', 'welcome', 'gallery'].includes(this.page)) this.dirty = true;
       if (this.page === 'play' || this.page === 'map') this.dirty = true;
     }
     const live =
-      this.page === 'home' || this.page === 'play' || this.preview || this.page === 'sample';
+      this.page === 'home' ||
+      this.page === 'play' ||
+      this.preview ||
+      this.page === 'sample' ||
+      this.page === 'city';
     if (!live && !this.lottery.active && !force && !this.dirty && !this.note) return false;
     this.layout(p, h, width);
     this.dirty = false;
@@ -822,7 +965,7 @@ export class Game extends Board {
     // The wheel is a HUD animation over a frozen garden. Keep the existing 3D frame.
     if (!this.lottery.active || force)
       this.yard.render(
-        this.page === 'sample' ? this.gallery.sample(this) : this.garden,
+        this.planner.renderGarden(this),
         live ? dt : 0,
         width,
         h,
@@ -836,11 +979,12 @@ export class Game extends Board {
               carry(frame, this.flights, this.t, this.basketX, this.h - 55, this.pad);
             this.host.render!(frame);
           }),
-        this.page === 'sample' ? this.gallery.slot : -1,
+        this.page === 'sample' ? this.gallery.slot : this.page === 'city' ? 18 : -1,
       );
     if (this.page === 'home') drawTitle(this);
     else if (this.page === 'play') drawScene(this);
     else drawMenu(this);
+    if (this.page === 'play' && this.clock - this.travelStart < 3.4) this.planner.travel(this);
     if (this.trial || this.store.failed) {
       this.rect(mid, h - 10, 300, 20, '#44281dd1');
       this.text(

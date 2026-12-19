@@ -5,6 +5,7 @@ import { mid, brown, leaf } from './Board';
 type Row = { owner: string; score: number; rank: number };
 type Board = { entries: Row[]; me: string; mine: Row | null; more: boolean };
 type Intent =
+  | { action: 'weather'; version: number }
   | { action: 'visit' | 'like'; owner: string }
   | { action: 'list'; sort: string; page: number }
   | { action: 'publish'; card: string }
@@ -12,7 +13,15 @@ type Intent =
 export type Network = (
   input: Intent,
   expectedMe?: string,
-) => Promise<Board & { card?: string; liked?: boolean }>;
+) => Promise<
+  Board & {
+    card?: string;
+    liked?: boolean;
+    policy?: import('./Climate').Policy;
+    version?: number;
+    time?: number;
+  }
+>;
 const sorts = ['likes', 'guests', 'trips'],
   labels = ['获赞榜', '访客榜', '串门榜'];
 const names = (id: string) => '园丁 ' + id.slice(0, 6).toUpperCase();

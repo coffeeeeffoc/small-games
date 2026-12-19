@@ -25,7 +25,7 @@ function series(group: number, shape: number, rows: string) {
       color: parseInt(hex, 16),
       height: Number(height || 100) / 100,
       petals: Number(petals || 0),
-      price: [22, 28, 48, 88, 55, 38, 30][group] + ((id * 7) % 5) * 4,
+      price: [18, 24, 60, 160, 88, 25, 45][group] + ((id * 7) % 5) * 4,
     });
   }
 }
@@ -125,11 +125,26 @@ export function validCollection(c: ReturnType<typeof blankCollection>) {
     c.layout.every((n) => !n || c.owned.includes(n))
   );
 }
+export function buyWeather(s: Save, id: number) {
+  const item = byId(id);
+  if (!item || item.group !== 5 || s.coins < item.price) return false;
+  s.coins -= item.price;
+  s.climate.tickets[id - 125]++;
+  return true;
+}
 export function arrange(s: Save, id: number, spot: number, remove = false) {
   const item = byId(id);
   if (!item || !uint(spot, 15)) return false;
   const { layout, owned } = s.collection,
     slot = slotFor(item, spot);
+  if (item.group === 5) {
+    if (remove || layout[slot] || !s.climate.tickets[id - 125]) return false;
+    s.climate.tickets[id - 125]--;
+    s.climate.until = s.now + 86400000;
+    owned.push(id);
+    layout[slot] = id;
+    return true;
+  }
   if (remove) {
     if (!layout[slot]) return false;
     layout[slot] = 0;

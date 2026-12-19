@@ -28,16 +28,16 @@ export class SaveStore {
         });
       }
       const parsed = raw == null || raw === '' ? undefined : JSON.parse(raw);
-      const garden = parsed === undefined ? fresh() : restore(parsed);
+      const garden = parsed === undefined ? { ...fresh(), welcome: true } : restore(parsed);
       this.previous = raw;
       this.canWrite = true;
       // Materialise an upgrade once. Reloading before the first interaction
       // should not restart the old orchard's fruit clock.
-      if (parsed?.version === 1) await this.write(garden);
+      if (parsed && (parsed.version === 1 || !parsed.climate)) await this.write(garden);
       return garden;
     } catch {
       this.failed = true;
-      return fresh();
+      return { ...fresh(), welcome: true };
     }
   }
   write(garden: Save) {

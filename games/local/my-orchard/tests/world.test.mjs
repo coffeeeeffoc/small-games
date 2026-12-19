@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mature, origin, phase, seedling, species, water } from '../creator/Crops.ts';
+import { mature, origin, phase, seedling, species, water, varieties } from '../creator/Crops.ts';
 import { fresh, models, trialGarden } from '../creator/Orchard.ts';
 import { Grove, atPlot, scaffolds, treeSize } from '../creator/Botany.ts';
 import { CameraRig } from '../creator/Camera.ts';
@@ -36,14 +36,17 @@ test('each cultivar remains in frame from bud to blossom, even as the branch ris
       camera = new CameraRig();
     water(t, now);
     camera.tree(s, true);
-    for (const ratio of [0.01, 0.29, 0.44, 0.67, 0.93, 1]) {
+    const v = varieties[kind],
+      growth = (k) => (v.sapling + (v.bearing - v.sapling) * k) / v.days;
+    const bud = growth(0.48);
+    for (const ratio of [0.01, growth(0.15), bud, growth(0.68), growth(0.89), 0.88, 1]) {
       s.now = t.start + Math.round((t.ripeAt - t.start) * ratio);
       const plot = g.tree(t, origin, 0, s.now);
       for (const mesh of plot.crown.mesh) meshOk(mesh);
       if (plot.crop) meshOk(plot.crop);
-      if (ratio === 0.44) camera.seek(s, 0, true);
+      if (ratio === bud) camera.seek(s, 0, true);
       camera.update(s, 0.04, true);
-      if (ratio < 0.44) continue;
+      if (ratio < bud) continue;
       const { arms, sites } = plot.branches;
       const shoot = add(
         along(kind === 0 ? sites[0].attach : mix(arms[0].bend, arms[0].tip, 0.91), up, 0.043),

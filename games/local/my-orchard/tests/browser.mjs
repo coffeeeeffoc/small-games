@@ -26,7 +26,8 @@ const browser = await chromium.launch({
       : ['--enable-unsafe-swiftshader'],
 });
 const errors = [];
-const base = new Date(2026, 9, 10, 12).valueOf();
+const base = Date.UTC(2026, 9, 10, 4); // Noon in Hangzhou regardless of the runner's time zone.
+const forecasts = new WeakMap();
 const options = { viewport: { width: 390, height: 844 }, hasTouch: true };
 function observe(page) {
   page.setDefaultTimeout(25000);
@@ -35,6 +36,13 @@ function observe(page) {
     errors.push(e.message);
   });
   page.on('response', (r) => {
+    if (
+      social &&
+      r.url().endsWith('/games/my-orchard') &&
+      r.request().method() === 'POST' &&
+      r.request().postDataJSON()?.action === 'weather'
+    )
+      forecasts.set(page, r);
     if (r.status() >= 400 && !r.url().endsWith('favicon.ico'))
       errors.push(r.status() + ' ' + r.url());
   });
@@ -74,6 +82,13 @@ async function tap(p, id) {
   // Use the real picking ray even when several small fruit hit areas overlap.
   try {
     await p.touchscreen.tap(...(await coords(p, id)));
+    if (id === 'start') {
+      await p.waitForFunction(() => ['welcome', 'play'].includes(document.body.dataset.screen));
+      if ((await value(p, 'screen')) === 'welcome') {
+        await tap(p, 'settle');
+        await state(p, 'play');
+      }
+    }
   } catch (e) {
     console.error(
       'Missing ' + id,
@@ -250,7 +265,7 @@ async function check() {
   await tap(p, 'sell');
   await state(p, 'receipt');
   await shot(p, 'receipt');
-  assert.equal(await value(p, 'coins'), '120');
+  assert.equal(await value(p, 'coins'), '72');
   await tap(p, 'continue');
   await tap(p, 'back-walk');
   await tap(p, 'tasks');
@@ -260,7 +275,7 @@ async function check() {
     await p.locator('#claim-' + i).waitFor({ state: 'detached' });
   }
   await tap(p, 'close');
-  await wait(p, 'coins', 195);
+  await wait(p, 'coins', 147);
   console.log('HARVEST_AND_SALE_OK');
   await tap(p, 'shop');
   await shot(p, 'shop');
@@ -289,19 +304,20 @@ async function check() {
   await buy(p, 20, 'feed');
   await tap(p, 'apply-0');
   await state(p, 'play');
-  await wait(p, 'coins', 99);
-  await clock(p, 8000);
+  await wait(p, 'coins', 87);
+  const ripeAt = 5.75 * 86400000;
+  await clock(p, ripeAt * 0.29);
   await wait(p, 'phase', 2);
   await shot(p, 'sapling');
-  await clock(p, 22000);
+  await clock(p, ripeAt * 0.375);
   await wait(p, 'phase', 3);
   await tap(p, 'seek');
   await still(p);
   await shot(p, 'bud');
-  await clock(p, 28000);
+  await clock(p, ripeAt * 0.42);
   await wait(p, 'phase', 4);
   await shot(p, 'flower');
-  await clock(p, 39000);
+  await clock(p, ripeAt * 0.47);
   await wait(p, 'phase', 5);
   await tap(p, 'seek');
   await still(p);
@@ -309,7 +325,7 @@ async function check() {
   // Close the page during fruit set. A new JS engine must derive the ripe
   // wave before the first render without receiving any server timestamp.
   await p.goto('about:blank');
-  await clock(p, 46200);
+  await clock(p, ripeAt + 1200);
   await p.goto(url);
   await state(p, 'home');
   await wait(p, 'phase', 6);
@@ -318,7 +334,7 @@ async function check() {
   await tap(p, 'map');
   await tap(p, 'locate');
   await still(p);
-  await clock(p, 64000);
+  await clock(p, ripeAt + 20000);
   await pause(850);
   await tap(p, 'pick-0');
   await still(p);
@@ -337,7 +353,20 @@ async function check() {
   await tap(p, 'basket');
   await tap(p, 'sell');
   await state(p, 'receipt');
-  await wait(p, 'coins', 315);
+  await wait(p, 'coins', 207);
+  // Earn the remaining pet budget from three independent later harvests.
+  for (let round = 1; round <= 3; round++) {
+    await tap(p, 'continue');
+    await clock(p, ripeAt + round * 26 * 3600000 + 30000);
+    await p.locator('#auto-seek').waitFor({ state: 'attached' });
+    await tap(p, 'whole');
+    await still(p);
+    await assistedHarvest(p, 12 + 12 * round);
+    await tap(p, 'basket');
+    await tap(p, 'sell');
+    await state(p, 'receipt');
+    await wait(p, 'coins', 207 + 120 * round);
+  }
   console.log('OFFLINE_CHERRY_OK');
   await tap(p, 'plant');
   await tap(p, 'tab-3');
@@ -408,11 +437,11 @@ async function check() {
   await tap(p, 'shop');
   await tap(p, 'tab-3');
   await buy(p, 13);
-  await wait(p, 'coins', 10);
+  await wait(p, 'coins', 57);
   await tap(p, 'back-walk');
   await still(p);
   console.log('ANIMALS_AND_OUTFIT_OK');
-  await clock(p, 34 * 3600000);
+  await clock(p, 10 * 86400000 + 10 * 3600000);
   await wait(p, 'phase', 6);
   await p.locator('body.night').waitFor();
   await shot(p, 'night');
@@ -438,15 +467,17 @@ async function check() {
   await stale.close();
   await p.reload();
   await tap(p, 'start');
-  await wait(p, 'picked', 24);
-  await wait(p, 'coins', 10);
+  await wait(p, 'picked', 60);
+  await wait(p, 'coins', 57);
   const q = await open(options, link);
   await state(q, 'arrival');
   await shot(q, 'arrival');
   await visit(q);
+  await tap(q, 'settle');
+  await state(q, 'play');
   await tap(q, 'invite');
   await tap(q, 'read');
-  await q.locator('#read-code input').fill(link);
+  await q.getByRole('textbox', { name: '果园码' }).fill(link);
   await q.locator('#read-code button[value=ok]').click();
   await visit(q);
   await q.context().close();
@@ -528,11 +559,11 @@ async function expansion(entry = url) {
   await tap(p, 'section-0');
   await tap(p, 'style-1');
   await tap(p, 'apply-style');
-  await wait(p, 'coins', 970);
+  await wait(p, 'coins', 974);
   await tap(p, 'section-7');
   await tap(p, 'style-1');
   await tap(p, 'clear-style');
-  await wait(p, 'coins', 970);
+  await wait(p, 'coins', 974);
   await tap(p, 'close');
   await tap(p, 'close');
   await tap(p, 'tasks');
@@ -593,11 +624,11 @@ async function expansion(entry = url) {
   assert.equal(await p.locator('#more').count(), 0);
   await shot(p, 'full-seed');
   await tap(p, 'return-seed');
-  await wait(p, 'coins', 16022);
+  await wait(p, 'coins', 16018);
   assert.equal(await p.locator('#return-seed').count(), 0);
   await tap(p, 'confirm');
   await state(p, 'expand');
-  await wait(p, 'coins', 16022);
+  await wait(p, 'coins', 16018);
   await tap(p, 'close');
   await state(p, 'map');
   for (let n = 120; n < 168; n += 12) {
@@ -608,14 +639,14 @@ async function expansion(entry = url) {
   }
   assert.equal(await p.locator('#expand').count(), 0);
   assert.equal(await p.locator('[id^=plot-]').count(), 168);
-  await wait(p, 'coins', 15302);
+  await wait(p, 'coins', 15298);
   await tap(p, 'map-shop');
   await tap(p, 'item-0');
   await tap(p, 'row-quantity');
   await shot(p, 'row-buy');
   await tap(p, 'confirm');
   await state(p, 'map');
-  await wait(p, 'coins', 15038);
+  await wait(p, 'coins', 15082);
   await tap(p, 'row');
   await shot(p, 'row-plan');
   await tap(p, 'row');
@@ -674,8 +705,127 @@ async function expansion(entry = url) {
   await p.context().close();
   console.log('EXPANSION_AND_LONG_INVITE_OK');
 }
+async function regionalFlow() {
+  const p = await open(options, url + '?dev=1');
+  await p.touchscreen.tap(...(await coords(p, 'start')));
+  await state(p, 'welcome');
+  await shot(p, 'opening');
+  await tap(p, 'select-city');
+  await shot(p, 'world');
+  await tap(p, 'city-1');
+  await shot(p, 'sapporo');
+  await tap(p, 'choose-city');
+  await tap(p, 'choose-0');
+  await shot(p, 'choose-tree');
+  await tap(p, 'days-2');
+  await shot(p, 'orange-calendar');
+  await tap(p, 'close');
+  await tap(p, 'kind-2');
+  await tap(p, 'settle');
+  await state(p, 'play');
+  await pause(550);
+  await shot(p, 'settled');
+  await tap(p, 'inspect');
+  await still(p);
+  await p.mouse.move(...(await coords(p, 'pick-0')));
+  await shot(p, 'orange-hud');
+  await tap(p, 'seek');
+  await still(p);
+  await p.mouse.move(...(await coords(p, 'pick-0')));
+  await shot(p, 'orange-hover');
+  await tap(p, 'back-walk');
+  await still(p);
+  await tap(p, 'atlas');
+  await shot(p, 'book');
+  await tap(p, 'kind-3');
+  await tap(p, 'calendar-shop');
+  await state(p, 'detail');
+  await tap(p, 'close');
+  await state(p, 'shop');
+  await tap(p, 'close');
+  await state(p, 'atlas');
+  await tap(p, 'close');
+  await state(p, 'play');
+  await tap(p, 'go-home');
+  await state(p, 'home');
+  await tap(p, 'start');
+  await tap(p, 'shop');
+  await tap(p, 'dev-coins');
+  await wait(p, 'coins', 1000);
+  await tap(p, 'grade-1');
+  await shot(p, 'nursery');
+  await tap(p, 'item-0');
+  await shot(p, 'oak-price');
+  await tap(p, 'growth-info');
+  await tap(p, 'close');
+  await tap(p, 'confirm');
+  await state(p, 'map');
+  await tap(p, 'sow');
+  await still(p);
+  await wait(p, 'phase', 2);
+  await tap(p, 'water');
+  await pause(620);
+  await shot(p, 'sapling-return');
+  await tap(p, 'back-shop');
+  await state(p, 'shop');
+  await tap(p, 'grade-2');
+  await tap(p, 'item-0');
+  await tap(p, 'confirm');
+  await state(p, 'map');
+  await tap(p, 'sow');
+  await still(p);
+  await wait(p, 'phase', 6);
+  await tap(p, 'back-shop');
+  await tap(p, 'tab-1');
+  await shot(p, 'shop-speed');
+  await tap(p, 'boost');
+  await shot(p, 'accelerator');
+  await tap(p, 'boost-2');
+  await tap(p, 'apply-boost');
+  await state(p, 'play');
+  await pause(1450);
+  await shot(p, 'travel');
+  await pause(2250);
+  await tap(p, 'back-walk');
+  await still(p);
+  await tap(p, 'world');
+  await tap(p, 'rhythm');
+  await tap(p, 'freq-1');
+  await tap(p, 'span-1');
+  await shot(p, 'rhythm');
+  await tap(p, 'apply-rhythm');
+  await state(p, 'world');
+  await tap(p, 'city-3');
+  await shot(p, 'cairo');
+  await tap(p, 'choose-city');
+  await state(p, 'play');
+  await tap(p, 'world');
+  await tap(p, 'weather-tickets');
+  await tap(p, 'style-128');
+  await tap(p, 'save-ticket');
+  await pause(240);
+  await shot(p, 'ticket');
+  await tap(p, 'apply-style');
+  await state(p, 'gallery');
+  await tap(p, 'close');
+  await state(p, 'world');
+  await shot(p, 'active-weather');
+  await tap(p, 'close');
+  await state(p, 'play');
+  await shot(p, 'city-play');
+  await clock(p, 86400001);
+  await pause(1100);
+  await tap(p, 'world');
+  await shot(p, 'expired');
+  await tap(p, 'close');
+  await tap(p, 'go-home');
+  await state(p, 'home');
+  await p.context().close();
+  console.log('ORCHARD_REGIONS_OK');
+}
 try {
-  if (social) {
+  if (process.argv.includes('--regions')) await regionalFlow();
+  else if (social) {
     const a = await open();
     const readBoard = async (p, id) => {
       const response = p.waitForResponse(
@@ -704,6 +854,10 @@ try {
       }
     };
     await tap(a, 'start');
+    const forecast = forecasts.get(a) ?? (await a.waitForResponse((r) => forecasts.get(a) === r));
+    const climate = await forecast.json();
+    assert.equal(climate.policy.version, climate.version);
+    assert(climate.policy.regions.some((r) => r.name === '杭州'));
     const endpoint = '**/games/my-orchard';
     let interrupted = 0;
     const dropRead = async (route) => {

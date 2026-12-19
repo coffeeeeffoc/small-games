@@ -1,5 +1,6 @@
 import type { Game } from './Game';
 import {
+  stock,
   icon,
   names,
   plantCount,
@@ -9,7 +10,7 @@ import {
   sowingRow,
   dryRow,
 } from './Orchard';
-import { columns, maxRows, phase, phases, rowName, count, available } from './Crops';
+import { grades, columns, maxRows, phase, phases, rowName, count, available } from './Crops';
 import { clamp } from './Geometry';
 import { brown, leaf, mid } from './Board';
 
@@ -17,9 +18,12 @@ export function mapPage(g: Game) {
   const { garden: s, p, visitor } = g;
   const rows = s.plots.length / columns,
     n = plantCount(s);
-  const y = g.panel('果园地图', 580, () => g.play());
+  const y = g.panel('果园地图', 580, () => {
+    if (g.mapBack === 'shop') g.openPreviousShop();
+    else g.go(g.mapBack);
+  });
   const item = s.plots[g.plot];
-  const row = visitor ? [] : sowingRow(s, g.seed, g.plot);
+  const row = visitor ? [] : sowingRow(s, g.seed, g.plot, g.grade);
   const dry = visitor ? [] : dryRow(s, g.plot);
   const preview = g.rowPreview && row.length > 0;
   const big = g.region && !preview;
@@ -151,14 +155,14 @@ export function mapPage(g: Game) {
         ? '本批已摘完'
         : phases[phase(item, s.now)])
     : g.seed >= 0
-      ? '准备种' + names[g.seed]
+      ? '准备种' + names[g.seed] + grades[g.grade]
       : '空地';
   const selection = preview ? '准备种 ' + row.length + ' 棵' + names[g.seed] : value;
   g.text(rowName(g.plot) + '  ' + selection, mid, y + 446, 17, brown, 312);
   if (!locked) {
     g.button(
       'select-seed',
-      '种子 ' + total(s.seeds),
+      '背包 ' + (total(s.seeds) + total(s.saplings) + total(s.adults)),
       88,
       y + 507,
       101,
@@ -196,10 +200,20 @@ export function mapPage(g: Game) {
       );
     else g.button('map-shop', '商店', 301, y + 507, 87, () => g.shop(), 'milk', 43, 15);
   }
-  const sow = !item && !locked && g.seed >= 0 && s.seeds[g.seed] > 0;
+  const sow = !item && !locked && g.seed >= 0 && stock(s, g.grade)[g.seed] > 0;
   g.button(
     item ? 'locate' : sow ? 'sow' : 'choose',
-    item ? '去树下' : sow ? (preview ? '播种 ×' + row.length : '播种') : locked ? '空地' : '挑种子',
+    item
+      ? '去树下'
+      : sow
+        ? preview
+          ? '种植 ×' + row.length
+          : g.grade
+            ? '栽种'
+            : '播种'
+        : locked
+          ? '空地'
+          : '选树种',
     mid,
     y + 507,
     99,
@@ -216,13 +230,13 @@ export function mapPage(g: Game) {
     preview
       ? '从所选格向右，跳过果树，只种金色空地'
       : dry.length > 1
-        ? '只浇本排的 ' + dry.length + ' 颗干种子，不消耗肥料'
+        ? '只浇本排的 ' + dry.length + ' 株，不消耗肥料'
         : n === s.plots.length
           ? '所有地块都种好了'
           : locked
             ? '选择果树，去朋友的树下看看'
             : g.seed >= 0
-              ? '点空地，再确认播种。关闭可保留种子'
+              ? '点空地确认种植，关闭后保留在背包'
               : '点地块选位置，放大后可以精确选择',
     mid,
     y + 553,
@@ -233,28 +247,45 @@ export function mapPage(g: Game) {
 }
 export function seedsPage(g: Game) {
   const { save: s } = g,
-    y = g.panel('种子袋', 487, () => g.go('map'));
-  g.text('先挑种子，再到地图上选空地', mid, y + 69, 15);
+    y = g.panel('种植背包', 487, () => g.go('map'));
+  grades.forEach((label, i) =>
+    g.button(
+      'bag-' + i,
+      label + ' ' + total(stock(s, i)),
+      mid + (i - 1) * 105,
+      y + 62,
+      96,
+      () => {
+        g.grade = i;
+        g.seed = -1;
+      },
+      g.grade === i ? 'green' : 'milk',
+      42,
+      15,
+    ),
+  );
   for (let j = 0; j < 8; j++) {
     const x = mid + (j % 2 ? 81 : -81),
       cy = y + 129 + 74 * Math.floor(j / 2),
-      n = s.seeds[j];
+      n = stock(s, g.grade)[j];
     const hide = j >= 6 && !(s.discovered & (1 << (j - 6)));
     g.rect(x, cy, 151, 67, n ? '#fffbef' : '#e7d9ba', 15, n ? '#93ad5a' : '#cbaf7a');
     if (!hide) g.p.image(icon(j), x - 42, cy, 49);
     g.text(hide ? '隐藏树' : names[j], x + 25, cy - 12, 15, brown, 85);
     g.text(
-      n ? '还剩 ' + n + ' 袋' : hide ? '未发现' : '去商店',
+      n ? '还剩 ' + n + (g.grade ? ' 棵' : ' 袋') : hide ? '未发现' : '去商店',
       x + 25,
       cy + 12,
       14,
       n ? leaf : '#8c6343',
     );
-    g.hit('seed-' + j, (hide ? '隐藏树' : names[j]) + '种子 ' + n, x, cy, 151, 67, () => {
+    g.hit('seed-' + j, (hide ? '隐藏树' : names[j]) + grades[g.grade] + n, x, cy, 151, 67, () => {
       if (n) {
         g.seed = j;
         g.go('map');
       } else if (!hide) {
+        g.shopBack = 'seeds';
+        g.formerGrade = g.grade;
         g.tab = 0;
         g.quantity = 1;
         g.selected = j;
@@ -262,7 +293,7 @@ export function seedsPage(g: Game) {
       } else g.message('再摘一些果子就有机会发现');
     });
   }
-  g.button('buy-seed', '去商店买种子', mid, y + 433, 214, () => g.shop());
+  g.button('buy-seed', '去商店买' + grades[g.grade], mid, y + 433, 214, () => g.shop());
 }
 export function extension(g: Game) {
   const s = g.save,

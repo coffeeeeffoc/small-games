@@ -1,3 +1,4 @@
+import { earlyFruit, smallCrop } from './Crops';
 import { Ladybird } from './Ladybird';
 import { Tree, phase, progress, ripeMask, position } from './Crops';
 import {
@@ -66,6 +67,7 @@ export const atPlot = (i: number): V => {
 };
 export function treeSize(t: Tree, now: number) {
   const p = progress(t, now);
+  if (t.nursery && !t.cycle && phase(t, now) >= 2) return 0.19 + 0.81 * p;
   if (!t.start) return 1;
   if (t.cycle) return 1;
   if (p < 0.13) return 0.54 + 3.4 * p;
@@ -574,7 +576,7 @@ function fruit(t: Tree, layout: Branches, stage: number, lod: number, now: numbe
     growth = progress(t, now);
   if ((stage === 5 || stage === 6) && lod < 2)
     layout.sites.forEach((site, i) => {
-      if (t.picked & (1 << i)) return;
+      if (t.picked & (1 << i) || (earlyFruit(t, now) && !(smallCrop & (1 << i)))) return;
       const { center, attach } = site,
         kind = t.kind;
       const ready = !!(ripe & (1 << i));
@@ -594,7 +596,7 @@ function fruit(t: Tree, layout: Branches, stage: number, lod: number, now: numbe
         undefined,
         Surface.Matte,
       );
-      const s = !ready ? Surface.Matte : kind >= 6 ? Surface.Magic : Surface.Fruit;
+      const s = !ready || kind >= 6 ? Surface.Magic : Surface.Fruit;
       const tint = !ready
         ? rgb(0x92b642, 0.86 + size * 0.21)
         : kind === 6

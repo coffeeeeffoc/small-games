@@ -1,3 +1,4 @@
+import { conditions, timeOfDay, localRegion } from './Climate';
 import { Save, fresh, night } from './Orchard';
 import { available, mature, origin } from './Crops';
 import { precipitation } from './Weather';
@@ -130,9 +131,9 @@ export class Yard {
     if (!reduced) this.clock += dt;
     if (!this.meadow) this.meadow = new Meadow();
     const layout = s.collection.layout;
-    const garden = this.meadow.draw(view, dark, s.plots, layout);
-    const weather = Math.max(0, layout[18] - 124),
-      period = Math.max(0, layout[19] - 138);
+    const garden = this.meadow.draw(view, dark, s.plots, layout, localRegion(s).land);
+    const weather = mode === 'home' ? 1 : conditions(s).weather,
+      period = layout[19] ? layout[19] - 138 : s.light || mode === 'home' ? 0 : timeOfDay(s);
     if (weather !== this.weather) {
       this.drops = precipitation(weather);
       this.weather = weather;

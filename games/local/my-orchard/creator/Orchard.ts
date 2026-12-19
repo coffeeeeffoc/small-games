@@ -1,3 +1,4 @@
+import { blankClimate, validClimate, timeOfDay, hour, relocate } from './Climate';
 import { rewards, validRewards, monday } from './Rewards';
 import { blankCollection, validCollection } from './Collection';
 import {
@@ -13,6 +14,8 @@ import {
   phase,
   seedling,
   seedPrices,
+  plantPrice,
+  fruitValues,
   seedRoom,
   total,
   plantCount,
@@ -45,9 +48,25 @@ export const models = [
 export const outfits = ['小园丁', '草莓兔', '橘猫帽', '星夜魔法师'];
 export const fertilizers = ['有机肥', '花果肥'];
 export const names = [...species, ...breeds, ...outfits, ...fertilizers];
-export const prices = [...seedPrices, 55, 75, 90, 105, 75, 90, 105, 120, 0, 40, 70, 120, 8, 18];
-export const values = [10, 12, 14, 16, 18, 20, 25, 30];
-export const tabs = ['种子', '肥料', '小猫', '小狗', '装扮'];
+export const prices = [
+  ...seedPrices,
+  95,
+  125,
+  150,
+  175,
+  115,
+  155,
+  175,
+  200,
+  0,
+  60,
+  100,
+  160,
+  12,
+  32,
+];
+export const values = fruitValues;
+export const tabs = ['果树', '加速', '小猫', '小狗', '装扮'];
 export const catalog = [
   [0, 1, 2, 3, 4, 5, 6, 7],
   [20, 21],
@@ -80,6 +99,10 @@ export function fresh(now = Date.now()) {
   plots[origin] = mature(0, now, origin);
   return {
     version: 2,
+    welcome: false,
+    climate: blankClimate(),
+    saplings: species.map(() => 0),
+    adults: species.map(() => 0),
     collection: blankCollection(),
     rewards: rewards(now),
     day: dayOf(new Date(now)),
@@ -117,6 +140,9 @@ export const copySave = (s: Save): Save => ({
   collection: { owned: [...s.collection.owned], layout: [...s.collection.layout] },
   rewards: { ...s.rewards, history: [...s.rewards.history] },
   seeds: [...s.seeds],
+  saplings: [...s.saplings],
+  adults: [...s.adults],
+  climate: { ...s.climate, tickets: [...s.climate.tickets] },
   feed: [...s.feed],
   basket: [...s.basket],
 });
@@ -156,6 +182,10 @@ export function valid(s: Save) {
     uint(s.tree, s.plots.length - 1) &&
     !!s.plots[s.tree] &&
     counts(s.seeds) &&
+    counts(s.saplings) &&
+    counts(s.adults) &&
+    typeof s.welcome === 'boolean' &&
+    validClimate(s.climate) &&
     counts(s.feed, 2) &&
     uint(s.discovered, 3) &&
     uint(s.sensitivity, 5) &&
@@ -182,10 +212,26 @@ export function restore(raw: unknown, now = Date.now()): Save {
   if (s?.version === 2) {
     const upgraded = {
       sensitivity: 3,
+      welcome: false,
+      climate: blankClimate(),
+      saplings: species.map(() => 0),
+      adults: species.map(() => 0),
       collection: blankCollection(),
       rewards: rewards(s.now),
       ...(raw as object),
     } as Save;
+    if (!s.climate && valid(upgraded)) {
+      // A former weather purchase becomes one ticket. An active preset
+      // keeps its first 24 hours from migration, not from the last play.
+      const c = upgraded.collection;
+      upgraded.collection = {
+        layout: [...c.layout],
+        owned: c.owned.filter((id) => id < 125 || id > 138 || id === c.layout[18]),
+      };
+      for (const id of c.owned)
+        if (id >= 125 && id <= 138 && id !== c.layout[18]) upgraded.climate.tickets[id - 125] = 1;
+      if (c.layout[18]) upgraded.climate.until = now + 24 * hour;
+    }
     if (valid(upgraded)) return upgraded;
     throw Error('Unrecognized orchard');
   }
@@ -242,10 +288,18 @@ export function renew(s: Save, now = Date.now()) {
     changed = true;
   }
   if (day > s.day) {
+    s.climate.spent = 0;
     s.rewards.drawn = false;
     s.day = day;
     s.today = s.sales = 0;
     s.claimed &= 8;
+    changed = true;
+  }
+  if (s.climate.until && now >= s.climate.until) {
+    const current = s.collection.layout[18];
+    s.collection.owned = s.collection.owned.filter((id) => id !== current);
+    s.collection.layout[18] = 0;
+    s.climate.until = 0;
     changed = true;
   }
   for (const t of s.plots) {
@@ -304,7 +358,38 @@ export function equip(s: Save, n: number) {
   else s.outfit = n - 16;
   return true;
 }
-export function purchase(s: Save, n: number) {
+export function stock(s: Save, grade: number) {
+  return grade === 1 ? s.saplings : grade === 2 ? s.adults : s.seeds;
+}
+export function openOrchard(s: Save, region: number, selection: number[]) {
+  if (
+    !s.welcome ||
+    selection.length !== 4 ||
+    !selection.every((n) => uint(n, 5)) ||
+    !relocate(s, region)
+  )
+    return false;
+  s.plots[origin] = mature(selection[0], s.now, origin);
+  s.saplings[selection[1]]++;
+  s.seeds[selection[2]]++;
+  s.seeds[selection[3]]++;
+  s.welcome = false;
+  return true;
+}
+export function purchase(s: Save, n: number, grade = 0) {
+  if (n < 8 && grade !== 0) {
+    if (
+      !uint(grade, 2) ||
+      !uint(n, 7) ||
+      !unlocked(s, n) ||
+      !seedRoom(s) ||
+      s.coins < plantPrice(n, grade)
+    )
+      return false;
+    stock(s, grade)[n]++;
+    s.coins -= plantPrice(n, grade);
+    return true;
+  }
   if (!uint(n, names.length - 1) || owned(s, n) || s.coins < prices[n]) return false;
   if (n < 8) {
     if (!unlocked(s, n) || !seedRoom(s)) return false;
@@ -317,21 +402,29 @@ export function purchase(s: Save, n: number) {
   s.coins -= prices[n];
   return true;
 }
-export function plant(s: Save, kind: number, plot: number) {
-  if (!uint(kind, 7) || !s.seeds[kind] || !uint(plot, s.plots.length - 1) || s.plots[plot])
+export function plant(s: Save, kind: number, plot: number, grade = 0) {
+  if (
+    !uint(grade, 2) ||
+    !uint(kind, 7) ||
+    !stock(s, grade)[kind] ||
+    !uint(plot, s.plots.length - 1) ||
+    s.plots[plot]
+  )
     return false;
-  s.seeds[kind]--;
-  s.plots[plot] = seedling(kind, s.now, plot);
+  stock(s, grade)[kind]--;
+  s.plots[plot] =
+    grade === 2 ? mature(kind, s.now, plot) : seedling(kind, s.now, plot, grade === 1);
   s.tree = plot;
   return true;
 }
 // The preview and the receipt use the same array of plot indices. Crossing
 // an aisle or starting the next row always needs another player choice.
-export function sowingRow(s: Save, kind: number, start: number) {
+export function sowingRow(s: Save, kind: number, start: number, grade = 0) {
   const plots: number[] = [];
   if (!uint(start, s.plots.length - 1) || s.plots[start] || !uint(kind, 7)) return plots;
   const end = start + columns - (start % columns);
-  for (let i = start; i < end && plots.length < s.seeds[kind]; i++) if (!s.plots[i]) plots.push(i);
+  for (let i = start; i < end && plots.length < stock(s, grade)[kind]; i++)
+    if (!s.plots[i]) plots.push(i);
   return plots;
 }
 export function dryRow(s: Save, plot: number) {
@@ -362,10 +455,40 @@ export function claim(s: Save, i: number) {
   s.coins += t.reward;
   return true;
 }
-export function night(s: Save, hour = new Date().getHours()) {
+export function boostCost(s: Save, steps: number) {
+  return steps * (35 + 4 * plantCount(s));
+}
+export function boost(s: Save, steps: number) {
+  const fee = boostCost(s, steps);
+  if (
+    !uint(steps, 2) ||
+    !steps ||
+    s.climate.spent + steps > 2 ||
+    s.coins < fee ||
+    s.climate.shift + steps > 65535
+  )
+    return false;
+  s.coins -= fee;
+  s.climate.spent += steps;
+  s.climate.shift += steps;
+  s.light = 0;
+  s.collection.layout[19] = 0;
+  // Shift only living plants. Login, reward and weather-ticket time remain real.
+  for (const t of s.plots)
+    if (t?.start) {
+      for (const key of ['start', 'ripeAt', 'plantedAt', 'wateredAt', 'fedAt'] as const)
+        if (t[key]) t[key] -= steps * 12 * hour;
+      advanceTree(t, s.now);
+    }
+  return true;
+}
+export function night(s: Save, hour?: number) {
   const preset = s.collection.layout[19];
   if (preset) return preset === 142;
-  return s.light === 2 || (!s.light && (hour < 6 || hour >= 18));
+  return (
+    s.light === 2 ||
+    (!s.light && (hour === undefined ? timeOfDay(s) === 4 : hour < 6 || hour >= 18))
+  );
 }
 export function trialGarden(now = Date.now()) {
   const s = {

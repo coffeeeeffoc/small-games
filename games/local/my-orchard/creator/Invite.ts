@@ -1,8 +1,19 @@
 import { validLayout } from './Collection';
-import { Plot, columns, initialRows, maxRows, mature, phase, seedling, varieties } from './Crops';
+import {
+  earlyFruit,
+  smallCrop,
+  Plot,
+  columns,
+  initialRows,
+  maxRows,
+  mature,
+  phase,
+  seedling,
+  varieties,
+} from './Crops';
 import { Save, fresh, night, restore, valid, asVisitor } from './Orchard';
 
-// Snapshot only public appearance. No timestamps, inventory, collection, identity
+// Snapshot only public appearance. No planting times, inventory, collection, identity
 // or currency. Keep all twelve fruit bits even in the last plot of a full yard.
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const waveOne = 6 + 4096,
@@ -67,7 +78,9 @@ export function postcard(s: Save) {
       continue;
     }
     let state = phase(t, s.now);
-    if (state < 6) {
+    if (earlyFruit(t, s.now)) {
+      state = 6620 + (t.picked & 1) + ((t.picked >> 2) & 2) + ((t.picked >> 4) & 4);
+    } else if (state < 6) {
       // A perennial flowering canopy has a different scale from a first-year sapling.
       if (state >= 3 && t.cycle) state += 6600;
     } else {
@@ -77,7 +90,35 @@ export function postcard(s: Save) {
     bytes.push((t.kind << 5) | (state >> 8), state & 255);
   }
   // Plot counts are multiples of 12. A remainder of one marks 20 visible slots.
-  if (s.collection.layout.some(Boolean)) {
+  // Remainder two packs the 20 layout values in 16 bytes. Keeping
+  // the climate trailer at six bytes fits both 250+236 share fields.
+  const c = s.climate;
+  if (c.city >= 0 || c.until || c.shift || c.frequency) {
+    bytes[0] += 2;
+    const slots = s.collection.layout;
+    let word = 0,
+      bits = 0;
+    for (const n of slots.slice(0, 16)) {
+      word = (word << 7) | n;
+      bits += 7;
+      if (bits >= 8) {
+        bits -= 8;
+        bytes.push((word >>> bits) & 255);
+      }
+    }
+    const opt = (i: number, min: number) => (slots[i] ? slots[i] - min : 0);
+    const expiry = c.until ? Math.max(1, Math.ceil((c.until - Date.UTC(2020, 0, 1)) / 120000)) : 0;
+    bytes.push(
+      (opt(16, 100) << 4) | opt(17, 112),
+      (opt(18, 124) << 4) | opt(19, 138),
+      (c.city < 0 ? 15 : c.city) | (c.frequency << 4) | (c.span << 6),
+      c.shift >> 8,
+      c.shift & 255,
+      expiry >> 16,
+      (expiry >> 8) & 255,
+      expiry & 255,
+    );
+  } else if (s.collection.layout.some(Boolean)) {
     bytes[0]++;
     bytes.push(...s.collection.layout);
   }
@@ -114,6 +155,8 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
   if (encode(bytes) !== code) return null;
   const tail = bytes.pop();
   if (tail !== check(bytes) || bytes.length % 2) return null;
+  const regional = bytes[0] % columns === 2;
+  if (regional) bytes[0] -= 2;
   const decorated = bytes[0] % columns === 1;
   if (decorated) bytes[0]--;
   const [size, index, animals, meta] = bytes;
@@ -126,7 +169,36 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
   )
     return null;
   const s = fresh(now);
-  if (decorated) {
+  if (regional) {
+    if (bytes.length < 28) return null;
+    const ext = bytes.splice(-22),
+      layout: number[] = [];
+    let bits = 0,
+      word = 0;
+    for (const b of ext.slice(0, 14)) {
+      word = (word << 8) | b;
+      bits += 8;
+      while (bits >= 7) {
+        bits -= 7;
+        layout.push((word >>> bits) & 127);
+      }
+    }
+    const extra = [ext[14] >> 4, ext[14] & 15, ext[15] >> 4, ext[15] & 15];
+    extra.forEach((n, i) => layout.push(n ? n + [100, 112, 124, 138][i] : 0));
+    if (!validLayout(layout)) return null;
+    const c = s.climate;
+    c.city = (ext[16] & 15) === 15 ? -1 : ext[16] & 15;
+    c.frequency = (ext[16] >> 4) & 3;
+    c.span = ext[16] >> 6;
+    c.shift = (ext[17] << 8) | ext[18];
+    const stamp = (ext[19] << 16) | (ext[20] << 8) | ext[21];
+    c.until = stamp ? Date.UTC(2020, 0, 1) + stamp * 120000 : 0;
+    if (c.until && now >= c.until) {
+      c.until = 0;
+      layout[18] = 0;
+    }
+    s.collection = { layout, owned: Array.from(new Set(layout.filter(Boolean))) };
+  } else if (decorated) {
     const layout = bytes.splice(-20);
     if (!validLayout(layout)) return null;
     s.collection = { layout, owned: Array.from(new Set(layout.filter(Boolean))) };
@@ -156,10 +228,21 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
       raw = ((bytes[i] & 31) << 8) | bytes[i + 1],
       state = raw >= 6600 ? raw - 6600 : raw;
     const plot = plots.length;
+    if (raw >= 6620 && raw <= 6627) {
+      const t = seedling(kind, now - 80000, plot);
+      t.start = t.wateredAt = t.plantedAt;
+      t.ripeAt = now + 20000;
+      const mask = raw - 6620;
+      t.picked = (mask & 1) | ((mask & 2) << 2) | ((mask & 4) << 4);
+      if (!earlyFruit(t, now) || t.picked & ~smallCrop) return null;
+      plots.push(t);
+      continue;
+    }
     if (raw >= 6600 && (state < 3 || state > 5)) return null;
     if (state < 6) {
       const start = now - [0, 6, 25, 43, 62, 87][state] * 1000;
       const t = seedling(kind, start, plot);
+      t.nursery = undefined;
       if (state) {
         t.wateredAt = t.start = start;
         t.ripeAt = start + 100000;

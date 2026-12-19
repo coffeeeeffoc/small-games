@@ -11,7 +11,7 @@ import {
   night,
   trialGarden,
 } from '../creator/Orchard.ts';
-import { arrange, styles, byId } from '../creator/Collection.ts';
+import { buyWeather, arrange, styles, byId } from '../creator/Collection.ts';
 import { planting } from '../creator/Plantings.ts';
 import { precipitation } from '../creator/Weather.ts';
 import { Meadow } from '../creator/Meadow.ts';
@@ -24,7 +24,7 @@ import { mature, origin } from '../creator/Crops.ts';
 import { scaffolds, detached } from '../creator/Botany.ts';
 import { Surface, len, sub } from '../creator/Geometry.ts';
 const now = new Date(2026, 11, 20, 12).valueOf();
-test('every catalogue item previews in isolation, has bounded geometry and permanent ownership', () => {
+test('every catalogue item previews in isolation, has bounded geometry and appropriate licence', () => {
   const s = fresh(now),
     gallery = new Gallery();
   assert.equal(new Set(styles.map((i) => i.name)).size, 142);
@@ -57,6 +57,15 @@ test('every catalogue item previews in isolation, has bounded geometry and perma
     }
     assert(!arrange(s, id, 0));
     s.coins = price;
+    if (group === 5) {
+      assert(buyWeather(s, id));
+      assert(arrange(s, id, 0));
+      assert(!arrange(s, id, 0, true));
+      assert(valid(s));
+      renew(s, s.now + 86400000);
+      assert(!s.collection.layout[18]);
+      continue;
+    }
     assert(arrange(s, id, 0));
     assert.equal(s.coins, 0);
     assert(!arrange(s, id, 0));
@@ -64,7 +73,7 @@ test('every catalogue item previews in isolation, has bounded geometry and perma
     assert(arrange(s, id, 0));
     assert(valid(s));
   }
-  assert.equal(s.collection.owned.length, 142);
+  assert.equal(s.collection.owned.length, 128);
   assert(night(s, 12));
   assert.equal(byId(142).name, '晚上');
   const next = copySave(s);
@@ -83,6 +92,7 @@ test('old v2 saves migrate and decorated full postcards stay public-only and rea
   assert.equal(t.pets, s.pets);
   t.plots = Array.from({ length: 168 }, (_, i) => mature(i % 8, now, i));
   for (let k = 0; k < 16; k++) assert(arrange(t, 1 + k, k));
+  assert(buyWeather(t, 133));
   for (const id of [101, 117, 133, 141]) assert(arrange(t, id, 0));
   t.collection.owned.push(81);
   const code = postcard(t),
@@ -162,8 +172,8 @@ test('each prize grants the advertised item, substitutions and actual receipts s
   const s = trialGarden(now);
   const before = s.coins;
   for (const [roll, coins, sector] of [
-    [0.7, 80, 5],
-    [0.8, 88, 6],
+    [0.7, 48, 5],
+    [0.8, 48, 6],
     [0.99, 60, 7],
   ]) {
     s.rewards.drawn = false;
@@ -176,7 +186,7 @@ test('each prize grants the advertised item, substitutions and actual receipts s
     assert.equal(receipt.sector, sector);
     assert.equal(receipt.amount, String(coins));
   }
-  assert.equal(s.coins, before + 228);
+  assert.equal(s.coins, before + 156);
   assert.deepEqual(restore(copySave(s), now).rewards, s.rewards);
   const garden = fresh(now);
   const flowers = styles.filter((item) => item.group === 0);

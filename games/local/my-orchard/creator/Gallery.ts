@@ -1,6 +1,6 @@
 import type { Game } from './Game';
 import { mid, leaf, brown, cream } from './Board';
-import { arrange, byId, sections, slotFor, Style, styles } from './Collection';
+import { buyWeather, arrange, byId, sections, slotFor, Style, styles } from './Collection';
 
 export class Gallery {
   group = 0;
@@ -17,7 +17,9 @@ export class Gallery {
   }
   private list(g: Game) {
     return styles.filter((item) =>
-      this.group === 7 ? g.save.collection.owned.includes(item.id) : item.group === this.group,
+      this.group === 7
+        ? g.save.collection.owned.includes(item.id) || !!g.save.climate.tickets[item.id - 125]
+        : item.group === this.group,
     );
   }
   private swatch(g: Game, item: Style, x: number, y: number) {
@@ -39,10 +41,11 @@ export class Gallery {
     }
   }
   show(g: Game) {
-    const y = g.panel('花园图鉴', 574, () => g.shop(g.tab)),
+    const y = g.panel('花园图鉴', 574, () => g.go(g.galleryBack)),
       s = g.save;
     const list = this.list(g),
       pages = Math.max(1, Math.ceil(list.length / 8));
+    this.page = Math.min(this.page, pages - 1);
     [...sections, '已购'].forEach((name, i) =>
       g.button(
         'section-' + i,
@@ -59,7 +62,14 @@ export class Gallery {
         15,
       ),
     );
-    g.text('点卡片看实景 · 永久使用　　余额 ' + s.coins, mid, y + 163, 14, brown, 307);
+    g.text(
+      (this.group === 5 ? '天气券 · 启用后持续 24 小时' : '点卡片看实景') + '　余额 ' + s.coins,
+      mid,
+      y + 163,
+      14,
+      brown,
+      307,
+    );
     if (!list.length) {
       g.p.image('spade', mid, y + 289, 110);
       g.text('还没买过，先去花卉里挑一朵吧', mid, y + 384, 15);
@@ -70,7 +80,14 @@ export class Gallery {
         key = 'style-' + item.id;
       const equipped = s.collection.layout.includes(item.id),
         owned = s.collection.owned.includes(item.id);
-      const label = equipped ? '使用中' : owned ? '已购买' : item.price + ' 金币';
+      const count = s.climate.tickets[item.id - 125];
+      const label = count
+        ? '可用 ' + count + ' 张'
+        : equipped
+          ? '使用中'
+          : owned
+            ? '已购买'
+            : item.price + ' 金币';
       g.rect(
         x,
         cy,
@@ -143,6 +160,7 @@ export class Gallery {
           if (slot < 16) this.spot = (this.spot + d + 16) % 16;
           else {
             const list = this.list(g).filter((other) => other.group === item.group);
+            if (!list.length) return g.go('gallery');
             this.id = list[(list.indexOf(item) + d + list.length) % list.length].id;
           }
         },
@@ -150,6 +168,59 @@ export class Gallery {
         39,
         21,
       );
+    if (item.group === 5) {
+      const count = s.climate.tickets[item.id - 125];
+      g.text(
+        '已存 ' + count + ' 张 · ' + (current ? '当前天气券到期后可用' : '启用后持续 24 小时'),
+        mid,
+        y + 12,
+        14,
+        brown,
+        310,
+      );
+      const close = () => g.go('gallery');
+      g.button('close', '返回', 68, y + 57, 70, close, 'milk', 43, 15);
+      g.button(
+        'save-ticket',
+        '存券 −' + item.price,
+        167,
+        y + 57,
+        113,
+        () =>
+          void g.trade(
+            (n) => buyWeather(n, item.id),
+            () => {
+              g.audio('coin');
+              g.message('已存好，在已购中随时启用');
+            },
+          ),
+        s.coins >= item.price ? 'milk' : 'off',
+        43,
+        15,
+      );
+      g.button(
+        'apply-style',
+        current ? '使用中' : count ? '启用 1 张' : '买并用 −' + item.price,
+        289,
+        y + 57,
+        120,
+        () =>
+          void g.trade(
+            (n) =>
+              (!!n.climate.tickets[item.id - 125] || buyWeather(n, item.id)) &&
+              arrange(n, item.id, 0),
+            () => {
+              g.audio('magic');
+              close();
+              g.message(item.name + ' · 24 小时后恢复自然天气');
+            },
+          ),
+        current || (!count && s.coins < item.price) ? 'off' : 'green',
+        43,
+        14,
+      );
+      return;
+    }
     g.text(
       (current ? '原有 ' + byId(current).name + ' · ' : '') +
         (slot < 16 ? '换位置试摆' : '左右换款') +

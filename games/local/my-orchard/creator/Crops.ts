@@ -7,25 +7,32 @@ export const spacing = 4.8;
 export const full = (1 << 12) - 1;
 export const phases = ['等浇水', '萌芽', '幼树', '花苞', '开花', '青果', '成熟', '采完'];
 export const species = ['红苹果', '蜜桃', '甜橙', '青梨', '樱桃', '紫李', '月光晶果', '星蜜果'];
-// First growth, repeat period, natural rest before next crop, wave interval.
-// Mature trees bear on their own. Watering after harvest starts another short cycle.
+// Day milestones measured from the first watering. A nursery sapling
+// starts at the first milestone, a bought tree bears immediately.
+export const dayMs = 86400000;
+export const grades = ['种子', '树苗', '成树'];
 export const varieties = [
-  [65, 24, 50, 4],
-  [80, 17, 65, 5],
-  [100, 23, 70, 5],
-  [115, 22, 80, 6],
-  [90, 14, 45, 3],
-  [125, 19, 55, 7],
-  [150, 16, 35, 6],
-  [165, 12, 30, 7],
-].map(([seconds, hours, minutes, wave]) => ({
-  grow: seconds * 1000,
+  [1, 2, 3, 24, 50, 4],
+  [1, 2.5, 4, 24, 55, 5],
+  [1.5, 3, 5, 26, 70, 5],
+  [2, 4, 7, 28, 80, 6],
+  [1.5, 3, 6, 26, 60, 3],
+  [2, 3.5, 6, 26, 65, 7],
+  [2.5, 4, 8, 30, 90, 6],
+  [3, 5, 10, 32, 95, 7],
+].map(([sapling, bearing, days, hours, minutes, wave]) => ({
+  sapling,
+  bearing,
+  days,
+  grow: days * dayMs,
   period: hours * 3600000,
   rest: minutes * 60000,
   wave: wave * 1000,
 }));
+export const smallCrop = 0x49;
 export type Tree = {
   kind: number;
+  nursery?: 1 | 2;
   seed: number;
   plantedAt: number;
   wateredAt: number;
@@ -37,13 +44,33 @@ export type Tree = {
   picked: number;
 };
 export type Plot = Tree | null;
-export const seedPrices = [22, 40, 58, 75, 88, 110, 140, 180];
+export const seedPrices = [18, 24, 32, 40, 48, 60, 80, 100];
+export const fruitValues = [6, 7, 8, 9, 10, 11, 13, 15];
+export function plantPrice(n: number, grade: number) {
+  return grade === 0
+    ? seedPrices[n]
+    : grade === 1
+      ? seedPrices[n] * 3
+      : fruitValues[n] * 12 * (4 + Math.floor(n / 3));
+}
 export const total = (a: number[]) => a.reduce((sum, n) => sum + n, 0);
 export const plantCount = (s: { plots: Plot[] }) => s.plots.reduce((n, p) => n + Number(!!p), 0);
 // Each unused bag reserves a plot. A batch must fit in land the player
 // already owns. This also covers surprise seeds and pre-upgrade inventory.
-export const seedRoom = (s: { plots: Plot[]; seeds: number[] }) =>
-  Math.max(0, s.plots.length - plantCount(s) - total(s.seeds));
+export const seedRoom = (s: {
+  plots: Plot[];
+  seeds: number[];
+  saplings?: number[];
+  adults?: number[];
+}) =>
+  Math.max(
+    0,
+    s.plots.length -
+      plantCount(s) -
+      total(s.seeds) -
+      total(s.saplings ?? []) -
+      total(s.adults ?? []),
+  );
 export function rowName(i: number) {
   return String.fromCharCode(65 + Math.floor(i / columns)) + (1 + (i % columns));
 }
@@ -53,9 +80,10 @@ export function position(i: number) {
     z: (Math.floor(i / columns) - Math.floor(origin / columns)) * spacing,
   };
 }
-export function seedling(kind: number, now: number, plot: number): Tree {
+export function seedling(kind: number, now: number, plot: number, sapling = false): Tree {
   return {
     kind,
+    nursery: sapling ? 2 : 1,
     seed: (Math.imul(plot + 13, 7919) + kind * 37) >>> 0,
     plantedAt: now,
     wateredAt: 0,
@@ -69,8 +97,10 @@ export function seedling(kind: number, now: number, plot: number): Tree {
 }
 export function mature(kind: number, now: number, plot: number, remaining = full): Tree {
   const start = now - 60000 - varieties[kind].grow;
+  const matureTree = seedling(kind, start, plot);
+  delete matureTree.nursery;
   return {
-    ...seedling(kind, start, plot),
+    ...matureTree,
     wateredAt: start,
     start,
     ripeAt: now - 60000,
@@ -82,11 +112,29 @@ export function count(mask: number) {
   for (let bits = mask & full; bits; bits &= bits - 1) n++;
   return n;
 }
+export function bearingAt(t: Tree) {
+  if (!t.nursery || !t.start || t.cycle) return t.ripeAt;
+  const v = varieties[t.kind],
+    from = t.nursery === 2 ? v.sapling : 0;
+  return t.start + Math.round(((t.ripeAt - t.start) * (v.bearing - from)) / (v.days - from));
+}
+export const earlyFruit = (t: Tree, now: number) =>
+  !!t.nursery && !!t.ripeAt && now < t.ripeAt && now >= bearingAt(t);
 export function progress(t: Tree, now: number) {
+  if (t.nursery && !t.cycle) {
+    const v = varieties[t.kind],
+      from = t.nursery === 2 ? v.sapling : 0;
+    if (!t.start) return from / v.days;
+    return Math.min(
+      1,
+      (from + ((v.days - from) * (now - t.start)) / (t.ripeAt - t.start)) / v.days,
+    );
+  }
   if (!t.ripeAt) return 0;
   return Math.min(1, Math.max(0, (now - t.start) / (t.ripeAt - t.start)));
 }
 export function ripeMask(t: Tree, now: number) {
+  if (earlyFruit(t, now)) return smallCrop;
   if (!t.ripeAt || now < t.ripeAt) return 0;
   const elapsed = now - t.ripeAt,
     wave = varieties[t.kind].wave;
@@ -95,20 +143,28 @@ export function ripeMask(t: Tree, now: number) {
 }
 export const available = (t: Tree, now: number) => ripeMask(t, now) & ~t.picked;
 export function phase(t: Tree, now: number) {
-  if (!t.ripeAt) return 0;
+  if (!t.ripeAt) return t.nursery === 2 ? 2 : 0;
   if (t.picked === full) return 7;
   const p = progress(t, now);
+  if (t.nursery && !t.cycle && p < 1) {
+    const v = varieties[t.kind];
+    if (earlyFruit(t, now)) return 6;
+    const stage = (p * v.days - v.sapling) / (v.bearing - v.sapling);
+    return stage < 0 ? 1 : stage < 0.42 ? 2 : stage < 0.59 ? 3 : stage < 0.8 ? 4 : 5;
+  }
   if (!t.cycle && p < 0.36) return p < 0.13 ? 1 : 2;
   return p < 0.51 ? 3 : p < 0.73 ? 4 : p < 1 ? 5 : 6;
 }
 export function nextRipe(t: Tree, now: number) {
   const { period, wave } = varieties[t.kind];
+  if (t.ripeAt > now && now < bearingAt(t)) return bearingAt(t);
   if (!t.ripeAt || t.ripeAt > now) return t.ripeAt;
   if (now < t.ripeAt + 2 * wave) return t.ripeAt + (now < t.ripeAt + wave ? wave : 2 * wave);
   return t.ripeAt + period;
 }
 export function duration(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s >= 86400) return Math.floor(s / 86400) + '天' + (Math.floor(s / 3600) % 24) + '时';
   if (s >= 3600) return Math.floor(s / 3600) + '时' + (Math.floor(s / 60) % 60) + '分';
   return s >= 60 ? Math.floor(s / 60) + '分' + (s % 60) + '秒' : s + '秒';
 }
@@ -120,6 +176,7 @@ export function advanceTree(t: Tree, now: number) {
   const first = t.ripeAt + period - rest;
   if (now < first) return false;
   const skipped = Math.floor((now - first) / period);
+  delete t.nursery;
   t.cycle += skipped + 1;
   t.start = first + skipped * period;
   t.ripeAt = t.start + rest;
@@ -129,21 +186,37 @@ export function advanceTree(t: Tree, now: number) {
 }
 export function water(t: Tree, now: number) {
   if (t.ripeAt && t.picked !== full) return false;
-  if (t.ripeAt) t.cycle++;
+  if (t.ripeAt) {
+    t.cycle++;
+    delete t.nursery;
+  } else t.nursery ??= 1;
   t.picked = t.fedAt = 0;
   t.feed = -1;
   t.wateredAt = t.start = now;
-  t.ripeAt = now + varieties[t.kind].grow / (t.cycle ? 2 : 1);
+  const v = varieties[t.kind];
+  t.ripeAt =
+    now +
+    (t.cycle
+      ? Math.max(1, Math.ceil((t.ripeAt + v.period - now) * 0.75))
+      : v.grow - (t.nursery === 2 ? v.sapling * dayMs : 0));
   return true;
 }
-export const canFeed = (t: Tree, now: number) => t.ripeAt > now && t.feed < 0;
+export const canFeed = (t: Tree, now: number) => !!t.ripeAt && t.ripeAt > now && t.feed < 0;
 export function fertilize(t: Tree, now: number, inventory: number[], index: number) {
   if ((index !== 0 && index !== 1) || !inventory[index] || !canFeed(t, now)) return false;
   inventory[index]--;
   // Compress time remaining without making a flowering tree regress to a bud.
-  const scale = index === 0 ? 0.5 : 0.2;
-  t.start = now - Math.floor((now - t.start) * scale);
-  t.ripeAt = now + Math.ceil((t.ripeAt - now) * scale);
+  const remaining = t.ripeAt - now;
+  const saved = Math.min(
+    Math.floor((remaining * (index === 0 ? 15 : 30)) / 100),
+    (index === 0 ? 6 : 24) * 3600000,
+  );
+  if (!saved) {
+    inventory[index]++;
+    return false;
+  }
+  t.start = now - Math.ceil(((now - t.start) * (remaining - saved)) / remaining);
+  t.ripeAt -= saved;
   t.fedAt = now;
   t.feed = index;
   return true;
@@ -153,6 +226,7 @@ export function validTree(t: Tree, now: number) {
   return (
     !!t &&
     uint(t.kind, 7) &&
+    (t.nursery === undefined || t.nursery === 1 || t.nursery === 2) &&
     uint(t.seed, 0xffffffff) &&
     uint(t.cycle) &&
     uint(t.plantedAt, now) &&
@@ -161,7 +235,7 @@ export function validTree(t: Tree, now: number) {
     uint(t.fedAt, now) &&
     [-1, 0, 1].includes(t.feed) &&
     (t.feed === -1) === (t.fedAt === 0) &&
-    uint(t.ripeAt, now + varieties[t.kind].period) &&
+    uint(t.ripeAt, now + varieties[t.kind].grow) &&
     uint(t.picked, full) &&
     (t.ripeAt === 0
       ? !(t.start || t.cycle || t.picked || t.fedAt || t.wateredAt)

@@ -115,9 +115,9 @@ test('eight growth stages, require water, nutrient timing, different fruit windo
   assert(!water(t, s.now));
   assert.equal(phase(t, s.now), 1);
   for (const [ratio, stage] of [
-    [0.2, 2],
+    [0.32, 2],
     [0.45, 3],
-    [0.6, 4],
+    [0.5, 4],
   ]) {
     renew(s, start + varieties[1].grow * ratio);
     assert.equal(phase(t, s.now), stage);
@@ -127,10 +127,10 @@ test('eight growth stages, require water, nutrient timing, different fruit windo
     p = progress(t, s.now);
   assert(fertilize(t, s.now, s.feed, 1));
   assert(!fertilize(t, s.now, s.feed, 1));
-  assert.equal(t.ripeAt - s.now, (next - s.now) / 5);
+  assert.equal(t.ripeAt - s.now, Math.ceil((next - s.now) * 0.7));
   assert.equal(progress(t, s.now), p);
   assert.equal(phase(t, s.now), 4);
-  renew(s, t.ripeAt - 800);
+  renew(s, t.start + (t.ripeAt - t.start) * 0.6);
   assert.equal(phase(t, s.now), 5);
   assert(!pick(s, 0));
   renew(s, t.ripeAt);
@@ -194,7 +194,7 @@ test('catalog, once per position, no double sale, hidden seeds, ownership and sw
       assert(purchase(s, t));
       assert(plant(s, t, t));
       assert(water(currentTree(s), s.now));
-      renew(s, s.now + 300000);
+      renew(s, currentTree(s).ripeAt + 2 * varieties[t].wave);
     }
     for (let i = 0; i < 12; i++) {
       assert(pick(s, i, () => 1));
@@ -205,7 +205,7 @@ test('catalog, once per position, no double sale, hidden seeds, ownership and sw
     if (t === 2) assert.equal(s.seeds[6], 1);
   }
   assert.equal(s.seeds[7], 1);
-  s.coins += 1000;
+  s.coins += 1700;
   for (const n of [8, 12, 17, 18, 19, 9, 10, 11, 13, 14, 15]) {
     assert(purchase(s, n));
     assert(!purchase(s, n));

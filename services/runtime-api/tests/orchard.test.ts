@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { orchardAction, validPostcard } from '../src/competition/orchard.js';
+import { orchardClimate, orchardAction, validPostcard } from '../src/competition/orchard.js';
 
 function encode(data: number[]) {
   return (
@@ -7,6 +7,24 @@ function encode(data: number[]) {
     Buffer.from([...data, data.reduce((n, b) => (n * 31 + b) & 255, 0)]).toString('base64url')
   );
 }
+
+it('serves a versioned region catalogue and bounded regional cards', () => {
+  expect(orchardAction.safeParse({ action: 'weather', version: 0 }).success).toBe(true);
+  expect(orchardAction.safeParse({ action: 'weather', version: -1 }).success).toBe(false);
+  expect(orchardAction.safeParse({ action: 'weather', version: 0, seed: 1 }).success).toBe(false);
+  expect(orchardClimate.regions.length).toBeGreaterThanOrEqual(8);
+  const trees = Array.from({ length: 168 }, () => [0, 6]).flat();
+  const regional = [170, 0, 0, 0, ...trees, ...Array(14).fill(0), 204, 228, 0, 0, 0, 0, 0, 0];
+  expect(encode(regional)).toHaveLength(486);
+  expect(validPostcard(encode(regional))).toBe(true);
+  regional[5] = 221;
+  regional[4] = 25;
+  expect(validPostcard(encode(regional))).toBe(true);
+  regional[4] = 0;
+  regional[5] = 6;
+  regional[regional.length - 6] = 255;
+  expect(validPostcard(encode(regional))).toBe(false);
+});
 
 it('accepts legacy and fully planted decorated orchard snapshots', () => {
   const basic = encode([120, 0, 0, 0, 0, 6, 255, 119]);

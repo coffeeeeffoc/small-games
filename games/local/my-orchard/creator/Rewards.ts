@@ -56,7 +56,7 @@ export const prizes = [
     icon: 'feed0',
     amount: '×3',
     odds: 13,
-    detail: '每份缩短一半剩余生长时间',
+    detail: '等待缩短 15%，最多省 6 小时',
   },
   {
     label: '100 金币',
@@ -70,7 +70,7 @@ export const prizes = [
     icon: 'feed1',
     amount: '×2',
     odds: 12,
-    detail: '每份缩短 80% 剩余生长时间',
+    detail: '等待缩短 30%，最多省 24 小时',
   },
   {
     label: '蜜桃种子 × 2',

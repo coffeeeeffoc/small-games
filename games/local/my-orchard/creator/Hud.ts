@@ -1,3 +1,5 @@
+import { weatherLabel } from './Planner';
+import { earlyFruit } from './Crops';
 import type { Game } from './Game';
 import { brown, cream, mid } from './Board';
 import { currentTree, icon, names, night, petNames, plantCount, tasks, total } from './Orchard';
@@ -62,6 +64,18 @@ function status(g: Game) {
   if (g.visitor) {
     g.button('return', '回家', left + 52, 37, 86, () => g.leave(), 'green', 42);
     g.tag('正在做客 · 只看不摘', mid, 37, 162);
+    if (g.camera.mode === 'walk')
+      g.button(
+        'world',
+        weatherLabel(g.garden),
+        mid,
+        93,
+        236,
+        () => g.planner.world(g),
+        'milk',
+        42,
+        14,
+      );
     return;
   }
   const x = left + 36;
@@ -89,6 +103,20 @@ function status(g: Game) {
     14,
   );
   if (g.camera.mode === 'walk') {
+    const aux = g.host.debug ? right - 37 : left + 37;
+    g.button('world', weatherLabel(s), mid, 96, 208, () => g.planner.world(g), 'milk', 42, 14);
+    g.button(
+      'atlas',
+      '图鉴',
+      aux,
+      g.host.debug ? 190 : 151,
+      58,
+      () => g.go('atlas'),
+      'milk',
+      44,
+      15,
+    );
+    g.button('go-home', '首页', aux, g.host.debug ? 246 : 207, 58, () => g.home(), 'milk', 44, 15);
     // The shared development toggle starts just below the top-right corner.
     const sideX = g.host.debug ? left + 35 : right - 35;
     g.chip('invite', '邀请好友', 'art13', sideX, 96, () => g.go('invite'));
@@ -126,18 +154,6 @@ function world(g: Game) {
       const x = f.x - pad,
         y = f.y;
       const id = 'pick-' + (f.plot === s.tree ? '' : f.plot + '-') + f.site;
-      const hover = g.controls.hover === id || g.pressed === id;
-      if (
-        !g.quiet &&
-        t.kind !== 0 &&
-        !g.isNight &&
-        (hover || (c.mode === 'tree' && c.zoom < 1.5))
-      ) {
-        const d = clamp(f.radius * 2.5, 10, 65);
-        if (f.radius < 22) p.image('halo', x, y, d * (hover ? 2.27 : 1.12));
-        p.image('spark', x + f.radius * 0.51, y - f.radius * 0.76, hover ? 21 : 9);
-      }
-      if (!g.quiet && t.kind === 4 && f.radius < 6 && !g.isNight) p.image('spark', x, y - 3, 10);
       g.hit(
         id,
         (t.kind === 4 && f.radius < 6 ? '放大' : '采摘') + species[t.kind] + ' ' + (f.site + 1),
@@ -206,19 +222,6 @@ function basket(g: Game, x: number, y: number) {
   g.tool('basket', '果篮', 'art8', x, y, () => g.go('basket'), g.t - g.bounce < 0.18 ? 61 : 55);
   const displayed = n - g.flights.length;
   if (displayed > 0) badge(g, x + 21, y - 25, displayed > 999 ? '999+' : String(displayed));
-}
-function fly(g: Game) {
-  for (const f of g.flights) {
-    const t = clamp((g.t - f.start) / 0.38);
-    if (t === 1) continue;
-    for (let i = 0; i < 4; i++)
-      g.p.image(
-        'spark',
-        f.x + Math.cos(i * 1.6) * t * 58,
-        f.y + Math.sin(i * 1.6) * t * 54,
-        (1 - t) * 21,
-      );
-  }
 }
 function stick(g: Game) {
   const x = g.left + 66,
@@ -304,7 +307,6 @@ function walk(g: Game) {
   }
   if (!g.note && nearby && !g.camera.walking && (!s.guided || g.guidance))
     g.tag('点树靠近，点果摘下', mid, h - 141, 139, 13);
-  fly(g);
 }
 function zoom(g: Game) {
   const { camera: c, right, h } = g;
@@ -322,22 +324,29 @@ function branch(g: Game) {
   const stage = phase(t, s.now),
     left = count(available(t, s.now)),
     done = t.picked === full;
+  const dry = !t.ripeAt;
   const next = nextRipe(t, s.now),
     later = next > s.now ? duration(next - s.now) : '';
   const name = rowName(s.tree) + '  ' + species[t.kind] + '树';
-  const info =
-    stage !== 6
-      ? phases[stage]
-      : left
-        ? (g.visitor ? '成熟 ' : '可摘 ') + left + ' 颗'
-        : g.visitor
-          ? '本批已采完'
-          : later + '后成熟';
+  const info = dry
+    ? '待浇水'
+    : earlyFruit(t, s.now)
+      ? '中苗 · 可摘 ' + left + ' 颗'
+      : stage !== 6
+        ? phases[stage]
+        : left
+          ? (g.visitor ? '成熟 ' : '可摘 ') + left + ' 颗'
+          : g.visitor
+            ? '本批已采完'
+            : later + '后成熟';
   const compact = g.host.debug && g.w < 480;
   g.tag(name + '   ·   ' + info, mid, 91, compact ? 182 : 254, compact ? 13 : 15);
   zoom(g);
   const y = h - 55;
-  const back = () => c.back(g.save.reduced);
+  const back = () => {
+    g.shopTrail = false;
+    c.back(g.save.reduced);
+  };
   g.button('back-walk', '回园', g.left + 45, y, 72, back, 'milk', 44, 16);
   if (plantCount(s) > 1) {
     for (const dir of [-1, 1]) {
@@ -365,10 +374,22 @@ function branch(g: Game) {
   }
   if (!g.visitor) {
     basket(g, g.right - 43, y);
-    g.chip('shop', '商店', 'market', g.left + 35, 161, () => g.shop());
+    if (g.shopTrail)
+      g.button(
+        'back-shop',
+        '回商店',
+        g.left + 43,
+        161,
+        76,
+        () => g.openPreviousShop(),
+        'milk',
+        43,
+        15,
+      );
+    else g.chip('shop', '商店', 'market', g.left + 35, 161, () => g.shop());
     g.chip('map', '果园地图', 'map', g.left + 35, 216, () => g.map());
   } else g.tool('map', '地图', 'map', g.right - 43, y, () => g.map());
-  const needsFeed = stage > 0 && stage < 6 && !g.visitor && t.feed < 0;
+  const needsFeed = !dry && stage > 0 && stage < 6 && !g.visitor && t.feed < 0;
   const ripe = stage === 6 && left > 0;
   if (stage >= 2 && (needsFeed || done || ripe)) {
     g.button(
@@ -383,7 +404,7 @@ function branch(g: Game) {
       14,
     );
   }
-  if (!g.visitor && (stage === 0 || done)) {
+  if (!g.visitor && (dry || done)) {
     g.tool(
       'water',
       done ? '再浇水' : '浇水',
@@ -395,7 +416,7 @@ function branch(g: Game) {
       true,
     );
     g.tool('shop-feed', '买肥料', 'feed0', mid + 44, y, () => g.shop(1), 65);
-    g.tag(done ? '浇水再开花，也可等 ' + later : '浇水后发芽，离开游戏也会生长', mid, h - 121, 289);
+    g.tag(done ? '浇水再开花，也可等 ' + later : '浇水后开始生长，离线也会继续', mid, h - 121, 289);
   } else {
     if (stage === 6 && left) {
       g.tool(
@@ -446,7 +467,7 @@ function branch(g: Game) {
     if (stage > 0 && stage < 6 && !g.visitor) {
       g.rect(mid, h - 137, 273, 60, '#fff3d7f3', 18, '#815c39', 1.3);
       g.text(
-        (t.feed >= 0 ? '已施肥 · ' : '') + later + ' 后首批果熟',
+        (t.feed >= 0 ? '已施肥 · ' : '') + later + (t.nursery ? ' 后中苗试果' : ' 后果实成熟'),
         mid,
         h - 147,
         15,
@@ -454,7 +475,8 @@ function branch(g: Game) {
         243,
       );
       g.progress(mid, h - 126, 229, progress(t, s.now));
-    } else if (!g.visitor && stage === 6 && c.zoom < 1.63 && !g.note && !g.save.guided)
+    } else if (earlyFruit(t, s.now)) g.tag(later + '后进入盛果期', mid, h - 120, 238);
+    else if (!g.visitor && stage === 6 && c.zoom < 1.63 && !g.note && !g.save.guided)
       g.tag('拖动绕树  ·  双指或滚轮放大', mid, h - 118, 245);
     else if (c.anchor?.site === -1) g.tag('叶片上的小客人', mid, h - 118, 176);
   }
@@ -499,7 +521,6 @@ function branch(g: Game) {
       g.p.image(g.care, cx, cy, size, size, '#ffffff', angle);
     }
   }
-  fly(g);
 }
 function companion(g: Game) {
   const { camera: c, yard, save, h } = g;

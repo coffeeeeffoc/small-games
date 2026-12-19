@@ -1,3 +1,4 @@
+import { district } from './District';
 import { byId } from './Collection';
 import { Plantings } from './Plantings';
 import { columns, origin, position, spacing } from './Crops';
@@ -389,19 +390,22 @@ export class Meadow {
   private stars: Geometry = { ...this.day, texture: 'starlight' };
   private bowl = basin();
   private boundary: Geometry[] = [];
+  private scenery: ReturnType<typeof district> = [];
   private design = '';
   private plantings = new Plantings();
   private patches = new Map<string, Geometry>();
-  draw(v: View, night: boolean, plots: unknown[], layout: number[] = []) {
+  draw(v: View, night: boolean, plots: unknown[], layout: number[] = [], land = 0) {
     const size = plots.length;
-    const design = [size, layout[16], layout[17]].join('/');
+    const design = [size, layout[16], layout[17], land].join('/');
     if (this.design !== design) {
       this.boundary = cottage(size, layout[16], layout[17]);
+      this.scenery = district(land, bounds(size).back);
       this.design = design;
     }
     const models = [
       instance(night ? this.stars : this.day, v.eye),
       instance(this.lawn),
+      ...this.scenery,
       ...this.plantings.draw(layout),
       ...this.boundary.map((g) => instance(g)),
       ...this.bowl.map((g) => instance(g, bowl)),

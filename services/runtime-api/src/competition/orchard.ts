@@ -5,6 +5,23 @@ import { z } from 'zod';
 import { assertResourceAuth, playerIdOf, type PlayerAuth } from './auth.js';
 import { CompetitionError } from './types.js';
 
+// Game climate, not live observations. IDs are stable across catalogue releases.
+// Increment version on seed, algorithm, region or climate changes.
+export const orchardClimate = {
+  version: 1,
+  algorithm: 1,
+  seed: 81357,
+  regions: [
+    { id: 0, name: '杭州', zone: 8, cold: 5, warm: 29, land: 0, wet: 65 },
+    { id: 1, name: '札幌', zone: 9, cold: -4, warm: 22, land: 1, wet: 54 },
+    { id: 2, name: '普罗旺斯', zone: 1, cold: 7, warm: 25, land: 2, wet: 31 },
+    { id: 3, name: '开罗', zone: 2, cold: 14, warm: 31, land: 3, wet: 7 },
+    { id: 4, name: '温哥华', zone: -8, cold: 4, warm: 19, land: 4, wet: 71 },
+    { id: 5, name: '悉尼', zone: 10, cold: 23, warm: 13, land: 5, wet: 49 },
+    { id: 6, name: '新加坡', zone: 8, cold: 27, warm: 29, land: 6, wet: 80 },
+    { id: 7, name: '京都', zone: 9, cold: 5, warm: 28, land: 7, wet: 56 },
+  ],
+};
 // Public appearance only. Match the bounded postcard wire format in my-orchard/creator/Invite.
 // No owner-provided name, score, timestamp, player id, or wallet is accepted.
 export function validPostcard(code: string) {
@@ -15,7 +32,7 @@ export function validPostcard(code: string) {
   if (data.pop() !== data.reduce((v, b) => (v * 31 + b) & 255, 0)) return false;
   const [flag = 0, focus = 255, pets = 0, meta = 0] = data;
   const size = flag - (flag % 12);
-  if (size < 120 || size > 168 || flag - size > 1 || focus >= size) return false;
+  if (size < 120 || size > 168 || flag - size > 2 || focus >= size) return false;
   if (
     meta < 128
       ? pets >= 25 || meta >= 8
@@ -23,7 +40,34 @@ export function validPostcard(code: string) {
         (pets & 240 && !(pets & (16 << ((meta >> 5) & 3))))
   )
     return false;
-  if (flag !== size) {
+  if (flag - size === 2) {
+    // 16 seven-bit planting IDs, 4 four-bit options, 6 bytes of local climate.
+    if (data.length < 28) return false;
+    const ext = data.splice(-22);
+    let bits = 0,
+      word = 0;
+    for (const n of ext.slice(0, 14)) {
+      word = (word << 8) | n;
+      bits += 8;
+      while (bits >= 7) {
+        bits -= 7;
+        if (((word >>> bits) & 127) > 100) return false;
+      }
+    }
+    const f = ext[14]!,
+      w = ext[15]!,
+      city = ext[16]!;
+    if (
+      f >> 4 > 12 ||
+      (f & 15) > 12 ||
+      w >> 4 > 14 ||
+      (w & 15) > 4 ||
+      ((city >> 4) & 3) === 3 ||
+      city >> 6 === 3 ||
+      ((city & 15) !== 15 && !orchardClimate.regions.some((r) => r.id === (city & 15)))
+    )
+      return false;
+  } else if (flag !== size) {
     if (data.length < 26) return false;
     const slots = data.splice(-20);
     const ends = [100, 112, 124, 138, 142];
@@ -45,6 +89,11 @@ export function validPostcard(code: string) {
       plot += b;
     } else {
       const state = (a & 31) * 256 + b;
+      if (state >= 6620 && state <= 6627) {
+        if (plot === focus) selected = true;
+        plot++;
+        continue;
+      }
       if (state >= 6600 && (state < 6603 || state > 6605)) return false;
       if (state >= 4102 && state < 6600) {
         const second = state >= 4694;
@@ -58,6 +107,7 @@ export function validPostcard(code: string) {
 }
 
 export const orchardAction = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('weather'), version: z.number().int().nonnegative() }).strict(),
   z
     .object({
       action: z.literal('list'),
@@ -92,6 +142,12 @@ export function createOrchard(db: Database, now: () => number) {
     db.transaction(async (tx) => {
       const me = playerIdOf(auth);
       await assertResourceAuth(tx, auth, 'my-orchard', now());
+      if (input.action === 'weather')
+        return {
+          time: now(),
+          version: orchardClimate.version,
+          policy: input.version === orchardClimate.version ? undefined : orchardClimate,
+        };
       if (input.action === 'publish' || input.action === 'close') {
         const data = input.action === 'publish' ? { owner: me, card: input.card } : { owner: me };
         await tx.execute(sql`insert into runtime.competition_matches(id,board,data,created_at)
