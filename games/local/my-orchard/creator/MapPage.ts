@@ -1,6 +1,7 @@
 import type { Game } from './Game';
 import {
   stock,
+  availableStock,
   icon,
   names,
   plantCount,
@@ -76,9 +77,35 @@ export function mapPage(g: Game) {
         v,
         d - 1,
         d - 1,
-        selected ? '#ffe694' : plot ? '#9db864' : (c + r) % 2 ? '#c4d784' : '#b9cf7b',
+        selected ? '#ffdc7e' : plot ? '#95b663' : (c + r) % 2 ? '#b0ca73' : '#a9c96c',
         3,
       );
+      const drift = Math.sin(index * 31);
+      if (!marked) {
+        // Grass footpaths between irregular tilled patches.
+        g.rect(x, v + 0.85, d * 0.81, d * 0.73, plot ? '#705337' : '#87633f', d * 0.19);
+        g.rect(
+          x,
+          v - 0.4,
+          d * 0.79,
+          d * 0.68,
+          plot ? '#976838' : drift > 0.28 ? '#c08a52' : '#b37e4b',
+          d * 0.18,
+        );
+        if (!plot && !selected)
+          for (const offset of [-0.17, 0, 0.17]) {
+            g.rect(
+              x + drift * 0.035 * d,
+              v + d * offset,
+              d * (0.51 + offset * 0.3),
+              d * 0.078,
+              '#75442968',
+              2,
+            );
+            g.rect(x + drift * 0.035 * d, v + d * offset - 1, d * 0.53, d * 0.035, '#f6c378a6', 1);
+          }
+        if (index % 3 === 1) g.rect(x - d * 0.37, v + d * 0.35, d * 0.12, d * 0.13, '#ddea91', 2);
+      }
       if (marked) g.rect(x, v, d - 1, d - 1, '#ffe694', 3, '#a96513', 1.5);
       if (plot) {
         const stage = phase(plot, s.now);
@@ -102,7 +129,7 @@ export function mapPage(g: Game) {
             d - 1,
           );
       } else if (selected) p.image('spade', x, v, d * 0.8);
-      else if (big) g.text(rowName(index), x, v, 12, '#52602c');
+      else if (big) g.text(rowName(index), x, v, 12, '#fff4d1', d - 1, '#614029');
       g.hit(
         'plot-' + index,
         rowName(index) + ' ' + (plot ? names[plot.kind] + phases[phase(plot, s.now)] : '空地'),
@@ -162,7 +189,7 @@ export function mapPage(g: Game) {
   if (!locked) {
     g.button(
       'select-seed',
-      '背包 ' + (total(s.seeds) + total(s.saplings) + total(s.adults)),
+      '背包 ' + (s.wildSeeds + total(s.seeds) + total(s.saplings) + total(s.adults)),
       88,
       y + 507,
       101,
@@ -200,7 +227,7 @@ export function mapPage(g: Game) {
       );
     else g.button('map-shop', '商店', 301, y + 507, 87, () => g.shop(), 'milk', 43, 15);
   }
-  const sow = !item && !locked && g.seed >= 0 && stock(s, g.grade)[g.seed] > 0;
+  const sow = !item && !locked && g.seed >= 0 && availableStock(s, g.grade, g.seed) > 0;
   g.button(
     item ? 'locate' : sow ? 'sow' : 'choose',
     item
@@ -247,11 +274,11 @@ export function mapPage(g: Game) {
 }
 export function seedsPage(g: Game) {
   const { save: s } = g,
-    y = g.panel('种植背包', 487, () => g.go('map'));
+    y = g.panel('种植背包', 535, () => g.go('map'));
   grades.forEach((label, i) =>
     g.button(
       'bag-' + i,
-      label + ' ' + total(stock(s, i)),
+      label + ' ' + (total(stock(s, i)) + (i ? 0 : s.wildSeeds)),
       mid + (i - 1) * 105,
       y + 62,
       96,
@@ -267,13 +294,19 @@ export function seedsPage(g: Game) {
   for (let j = 0; j < 8; j++) {
     const x = mid + (j % 2 ? 81 : -81),
       cy = y + 129 + 74 * Math.floor(j / 2),
-      n = stock(s, g.grade)[j];
+      n = availableStock(s, g.grade, j);
     const hide = j >= 6 && !(s.discovered & (1 << (j - 6)));
     g.rect(x, cy, 151, 67, n ? '#fffbef' : '#e7d9ba', 15, n ? '#93ad5a' : '#cbaf7a');
     if (!hide) g.p.image(icon(j), x - 42, cy, 49);
     g.text(hide ? '隐藏树' : names[j], x + 25, cy - 12, 15, brown, 85);
     g.text(
-      n ? '还剩 ' + n + (g.grade ? ' 棵' : ' 袋') : hide ? '未发现' : '去商店',
+      n
+        ? !g.grade && s.wildSeeds
+          ? '专属 ' + s.seeds[j] + ' 袋'
+          : '还剩 ' + n + (g.grade ? ' 棵' : ' 袋')
+        : hide
+          ? '未发现'
+          : '去商店',
       x + 25,
       cy + 12,
       14,
@@ -293,7 +326,16 @@ export function seedsPage(g: Game) {
       } else g.message('再摘一些果子就有机会发现');
     });
   }
-  g.button('buy-seed', '去商店买' + grades[g.grade], mid, y + 433, 214, () => g.shop());
+  g.text(
+    !g.grade && s.wildSeeds
+      ? '通用种子 ' + s.wildSeeds + ' 袋 · 专属用完后自动使用'
+      : '选品种后点地图上的空地',
+    mid,
+    y + 418,
+    15,
+    leaf,
+  );
+  g.button('buy-seed', '去商店买' + grades[g.grade], mid, y + 471, 214, () => g.shop());
 }
 export function extension(g: Game) {
   const s = g.save,

@@ -15,6 +15,12 @@ it('serves a versioned region catalogue and bounded regional cards', () => {
   expect(orchardClimate.regions.length).toBeGreaterThanOrEqual(8);
   const trees = Array.from({ length: 168 }, () => [0, 6]).flat();
   const regional = [170, 0, 0, 0, ...trees, ...Array(14).fill(0), 204, 228, 0, 0, 0, 0, 0, 0];
+  const newer = [...regional];
+  newer[0] = 177;
+  newer[3] = (5 * 5 + 4) << 3;
+  expect(validPostcard(encode(newer))).toBe(true);
+  newer[3] = 255;
+  expect(validPostcard(encode(newer))).toBe(false);
   expect(encode(regional)).toHaveLength(486);
   expect(validPostcard(encode(regional))).toBe(true);
   regional[5] = 221;

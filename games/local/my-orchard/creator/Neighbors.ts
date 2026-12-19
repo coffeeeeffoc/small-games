@@ -38,7 +38,7 @@ export class Neighbors {
       return '登录状态已变化，请重新连接';
     if (code === 'IDENTITY_SCOPE_MISMATCH' || code === 'WRONG_GAME')
       return '当前身份不属于果园，请重新进入';
-    if (code === 'SERVICE_UNAVAILABLE' && g.host.debug) return '请检查测试服和微信请求域名设置';
+    if (code === 'SERVICE_UNAVAILABLE' && g.host.debug) return '请检查测试服和请求域名设置';
     return '未能连接果园，请检查网络后重试';
   }
   busy = false;
@@ -74,6 +74,10 @@ export class Neighbors {
     )
       return;
     const token = g.token;
+    if (input.action === 'publish' && (g.store.failed || g.store.conflict)) {
+      g.message('请先恢复存档，再开放果园');
+      return;
+    }
     const change = input.action === 'publish' || input.action === 'close';
     this.publishing = change;
     this.busy = true;

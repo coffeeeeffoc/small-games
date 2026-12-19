@@ -33,7 +33,8 @@ export class SaveStore {
       this.canWrite = true;
       // Materialise an upgrade once. Reloading before the first interaction
       // should not restart the old orchard's fruit clock.
-      if (parsed && (parsed.version === 1 || !parsed.climate)) await this.write(garden);
+      if (parsed && (parsed.version === 1 || !parsed.climate || !parsed.estates))
+        await this.write(garden);
       return garden;
     } catch {
       this.failed = true;
@@ -76,6 +77,7 @@ export class SaveStore {
   // The shared identity client reads synchronously after refresh. Persist its
   // session under a separate IndexedDB key and reject a stale tab's rotation.
   identity() {
+    if (!this.db) return undefined;
     let name = '',
       value: string | null = null;
     const transact = (change?: { expected: string | null; next: string | null }) =>

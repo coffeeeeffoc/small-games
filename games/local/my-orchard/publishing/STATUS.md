@@ -20,14 +20,14 @@
 
 ## 本地测试包与证据
 
-本轮构建 `my-orchard` 三个开发包，批次 `20261219T144748873Z-2b5724`。微信归档子目录为 `wechat-minigame/my-orchard-no-ads-online`。游客预览使用本地 Docker 测试服务与 HTTPS 隧道，TapTap 两个包使用本机存档、内置地区策略和果园码。未配置果园正式 AppID 和激励广告位，视频礼物和加抽不显示，天气节奏每次修改扣 45 金币。免费抽奖和空转可用。未上传平台。
+本次开发包批次 `20261219T165226323Z-2f5df4`。微信和 TapTap 均接入同一 Docker 测试服的 HTTPS 入口，使用各渠道本地游客身份。开发模式可用试用金币。无正式 AppID、账号授权与广告位，实际开园每处 1200 金币，天气节奏每次修改 45 金币。已在自动化中覆盖完播、取消、重复回调和分地区视频计数。
 
-| 目标 | 产物和验证 |
+| 目标 | 产物与检查 |
 | --- | --- |
-| 微信小游戏 | Creator 3.8.8，主包 2,449,793 B，合计 13,621,645 B。[微信开发者工具临时副本](../docs/design/seasons-wx.jpg)实测开园、天气、排行榜、甜橙近景、奖品说明、抽奖和空转。测试存档抽到 100 金币，余额从 900 变为 1000。空转后余额、种子、肥料、收藏、领取标记与抽奖记录都未变。游客登录、天气和榜单均返回 HTTP 200。game.js 的 SHA-256 为 `d56709a55ee40dfe75429c596223eded30ecaac7e6d481b4b64635e6b95910af` |
-| TapTap 小游戏 | 官方转换 ZIP 9,875,334 B，SHA-256 为 `d81565ab6ef1209f188a6f4bbd089a040b93e082795d845163120c2186e525be`。已检查转换、入口、资源分包，未在 TapTap 小游戏终端运行 |
-| TapTap H5 | ZIP 9,505,178 B，SHA-256 为 `8fec7acb89198935e1412381cb80a6b73ffe4be63332df5c7c8de0db5a0dffca`。解压后在 Chrome 从头执行触摸、出售、跨果期、伙伴与邀约测试 |
+| 微信小游戏 | Creator 3.8.8。主包 2,474,715 B，总计 17,703,735 B。固定目录 `outputs/platform-packages/wechat-minigame/game` 与归档 208 个构建文件逐个相符。保留本机私有配置文件。[微信开发者工具临时副本](../docs/design/estates-wx.jpg)使用内存存档验证鱼塘、领养、骑马行走和读榜。 |
+| TapTap 小游戏 | 官方转换及复包，`outputs/platform-packages/taptap-minigame/game.zip`，13,882,024 B。SHA-256 为 `20165d80ebe045e1864d2ce08404d5c82b5a6057ec908a49a5ed4bc723c64eae`。在隔离环境加载 ZIP 内实际启动段，用模拟 Tap 请求桥连接测试服，游客登录、八地天气、榜单均返回 HTTP 200。 |
+| TapTap H5 | `outputs/platform-packages/taptap-h5/game.zip`，13,517,054 B。SHA-256 为 `f64c05b53a16916a969dfbe66e9f7877d59953a69dbc2340ce73b09f62ddad43`。解压后的网页通过 Chrome 触控模拟验证联网功能。 |
 
-微信开发者工具固定目录为 `outputs/platform-packages/wechat-minigame/game`。本轮开发包已更新此目录，194 个构建文件与本批次归档逐个比对一致。额外保留的 `project.private.config.json` 已移除覆盖项，使用开发包的域名校验配置。上线需使用正式服务与已备案白名单域名。两个 TapTap 包在 `outputs/platform-packages/{taptap-minigame,taptap-h5}/game.zip`。上方首版截图和宣传片保留原操作界面，本轮滑屏查看、浇水、社交与商店见[实测拼图](../docs/design/garden-live.jpg)与[天气及时光](../docs/design/garden-weather.jpg)，宠物指令、接球和夜间果实见[新交互实测](../docs/design/companions.jpg)。以上输出位于本地忽略目录，长期归档的素材在本文件上方逐项链接。
+两个 ZIP 均和批次归档逐字节校验。榜单默认不公开，公开的是玩家选择提交的单座果园快照。测试服样例仅供本机联调，未加入正式服务。上架前需在对应平台核对域名与登录配置，部署兼容新果园码的服务端，并测试设备性能、激励广告和分享。未上传渠道、未提审。
 
-本轮更新开园与选址简介，沿用其他 15 份上架资料。16 份文件逐项比对 SHA-256 一致。本轮另有[果皮近景对照](../docs/design/fruit-light.jpg)和[测试果园与伙伴](../docs/design/test-gardens.jpg)，示例园丁只创建在本地测试服。首版图标、宣传、录屏和八张截图保持原版，未覆盖新增页面。正式发布前仍需复核真实渠道广告、授权、分享、域名、正式后端与设备性能。
+本轮补充[简介](copy/introduction.md)及[游戏内实拍](../docs/design/README.md)，复核 16 项资料的 SHA-256。首版上架截图、录屏和宣传图未替换，未覆盖新加入的骑乘、养殖、分园及新版按钮。

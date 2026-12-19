@@ -163,8 +163,11 @@ test('each prize grants the advertised item, substitutions and actual receipts s
     assert.equal(receipts[s.rewards.history[0]].sector, i);
     assert.equal(s.coins, [15, 35, 0, 100, 0, 0, 0, 0][i]);
     assert.deepEqual(s.feed, [i === 2 ? 3 : 0, i === 4 ? 2 : 0]);
-    assert.equal(s.seeds[1], i === 5 ? 2 : 0);
-    assert.equal(s.seeds[4], i === 6 ? 1 : 0);
+    assert.equal(s.wildSeeds, i === 5 ? 2 : i === 6 ? 1 : 0);
+    assert.equal(
+      s.seeds.reduce((a, b) => a + b, 0),
+      0,
+    );
     assert.equal(s.collection.owned.length, i === 7 ? 1 : 0);
     assert(!drawPrize(s, () => roll));
     assert.deepEqual(restore(copySave(s), now).rewards, s.rewards);

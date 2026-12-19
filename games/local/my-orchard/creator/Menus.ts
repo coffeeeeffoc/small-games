@@ -1,11 +1,13 @@
+import { farmPage } from './FarmMenu';
 import { weatherLabel } from './Planner';
 import { byId } from './Collection';
 import type { Game } from './Game';
-import { brown, mid } from './Board';
+import { brown, mid, leaf } from './Board';
 import {
   currentTree,
   claim,
   tasks,
+  petItem,
   icon,
   names,
   night,
@@ -24,15 +26,75 @@ export function drawMenu(g: Game) {
   const s = g.save,
     p = g.p;
   switch (g.page) {
+    case 'devfunds': {
+      const back = () => g.go(g.fundBack);
+      const y = g.panel('试用金币', 515, back);
+      if (!g.host.debug || g.visitor) return;
+      g.text('只改试用副本 · 重新加载恢复', mid, y + 67, 15, leaf);
+      g.rect(mid, y + 116, 292, 54, '#fff9ea', 14, '#d8ad66');
+      g.text(g.amount || '输入 1 到 99999', mid, y + 116, 21);
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '清空', '0', '退格'].forEach((n, i) => {
+        g.button(
+          'digit-' + i,
+          n,
+          mid + 102 * ((i % 3) - 1),
+          y + 174 + 53 * Math.floor(i / 3),
+          92,
+          () => {
+            g.amount =
+              i === 9
+                ? ''
+                : i === 11
+                  ? g.amount.slice(0, -1)
+                  : String(Number((g.amount + n).slice(0, 5)));
+          },
+          'milk',
+          44,
+          18,
+        );
+      });
+      g.button(
+        'add-funds',
+        '加入试用金币',
+        mid,
+        y + 398,
+        237,
+        () => {
+          const n = Number(g.amount);
+          back();
+          g.addCoins(n);
+        },
+        Number(g.amount) > 0 ? 'green' : 'off',
+      );
+      g.button(
+        'trial',
+        g.trial ? '退出试用' : '体验满园与伙伴',
+        mid,
+        y + 462,
+        215,
+        () => g.trialMode(),
+        'milk',
+        42,
+        16,
+      );
+      break;
+    }
     case 'welcome':
       return g.planner.welcome(g);
     case 'choose':
     case 'atlas':
       return g.planner.book(g);
+    case 'bloom':
+      g.tag('花蕾 · 盛花 · 幼果', mid, 50, 198);
+      g.tag('拖动绕树 · 双指缩放', mid, g.h - 121, 206);
+      g.button('close', '返回成长日历', mid, g.h - 65, 180, () => g.go('calendar'));
+      break;
     case 'calendar':
       return g.planner.timing(g);
     case 'world':
       return g.planner.worldPage(g);
+    case 'farm':
+      return farmPage(g);
     case 'city':
       return g.planner.cityPage(g);
     case 'rhythm':
@@ -148,7 +210,19 @@ export function drawMenu(g: Game) {
         g.weekly ? 'green' : 'milk',
         41,
       );
-      g.button('draw', '转盘', 299, y + 68, 94, () => g.go('draw'), 'milk', 41);
+      g.button(
+        'draw',
+        '转盘',
+        299,
+        y + 68,
+        94,
+        () => {
+          g.drawBack = 'journal';
+          g.go('draw');
+        },
+        'milk',
+        41,
+      );
       g.text(
         g.weekly ? '周一零点刷新，未领奖励过期' : '前三项每日零点刷新，过期未领不保留',
         mid,
@@ -223,7 +297,11 @@ export function drawMenu(g: Game) {
       p.image(icon(currentTree(garden).kind), 91, y + 141, 81);
       p.image(icon(garden.outfit + 16), mid, y + 129, 144);
       p.image(
-        garden.dog >= 0 ? icon(garden.dog + 8) : garden.cat >= 0 ? icon(garden.cat + 8) : 'art13',
+        garden.dog >= 0
+          ? icon(petItem(garden.dog))
+          : garden.cat >= 0
+            ? icon(petItem(garden.cat))
+            : 'art13',
         305,
         y + 141,
         82,
@@ -390,12 +468,12 @@ export function drawMenu(g: Game) {
         '点树靠近，拖动绕树，点熟果采摘',
         '双指或滚轮放大，连摘会对准下一颗',
         '图鉴查天数，商店买种子、树苗或成树',
-        '地图可选一排播种，浇水后离开也能长',
+        '通用种子自选品种，树苗会开花结果',
         '中苗先结三颗，商店可加速全园时间',
         '点伙伴选一只，抛球后等它叼回来',
         '邀请朋友进园赏景，宠物可过来、绕圈',
-        '手账查日周任务、抽奖和可选视频奖励',
-        '点天气看各地、搬迁或用一天的天气券',
+        '手账领日周奖励，侧边转盘每天免费转',
+        '点天气开新园，切换后原园继续生长',
         '联网点排行查名次，开放后可互访点赞',
         '点首页返回，点赏景收起操作界面',
       ].forEach((item, i) => g.text(item, mid, y + 71 + i * 36, 15, brown, 312));

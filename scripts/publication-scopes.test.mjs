@@ -1393,7 +1393,9 @@ test('six H5 tools declare exact consumers and preserve fail-closed configuratio
                     'scripts/h5-game-services.mjs',
                     'platforms/competition/legacy-polyfills.js',
                   ].includes(file) &&
-                    ['carrom-club', 'tetracube', 'skybound-odyssey'].includes(g.id)) ||
+                    ['carrom-club', 'tetracube', 'skybound-odyssey', 'my-orchard'].includes(
+                      g.id,
+                    )) ||
                   (file === 'platforms/competition/game-bootstrap.js' && g.id === 'tetracube') ||
                   [
                     'platforms/h5/game-rewards.js',

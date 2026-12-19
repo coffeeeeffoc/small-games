@@ -25,7 +25,7 @@ import {
 } from './Geometry';
 import { CameraRig, Watch, freePoint } from './Camera';
 import { bowl, waterLevel } from './Meadow';
-import { Save } from './Orchard';
+import { Save, catIds, breeds } from './Orchard';
 import { Passing, spawnPoint, separate } from './PetSpace';
 import { ball, glove } from './Fetch';
 
@@ -120,7 +120,7 @@ export class Companion {
     position: V,
   ) {
     this.pos = position;
-    this.seed = random(491743 + rig.id * 941);
+    this.seed = random(491743 + rig.petId * 941);
     this.cooldown = 6 + this.seed() * 8;
     const splash = new Shape('solid');
     for (let j = 0; j < 32; j++)
@@ -142,10 +142,10 @@ export class Companion {
     }
   }
   get id() {
-    return this.rig.id;
+    return this.rig.petId;
   }
   get cat() {
-    return this.id < 4;
+    return this.rig.id < 4;
   }
   pet() {
     this.pattedAt = this.age;
@@ -577,15 +577,16 @@ export class Kennel {
     return this.team.get(id);
   }
   private adopt(id: number, pos: V) {
-    const data = this.data[id];
-    if (data) return new Companion(new Rig(id, data), pos);
+    const base = id < 8 ? id : [0, 2, 7][id - 8];
+    const data = this.data[base];
+    if (data) return new Companion(new Rig(base, data, id), pos);
   }
   sync(s: Save, owner: CameraRig) {
     for (const id of this.team.keys()) if (!(s.pets & (1 << id))) this.team.delete(id);
     const slots = [0, 0];
-    for (let id = 0; id < 8; id++) {
+    for (let id = 0; id < breeds.length; id++) {
       if (!(s.pets & (1 << id))) continue;
-      const cat = id < 4,
+      const cat = catIds.includes(id),
         slot = slots[cat ? 0 : 1]++;
       let pet = this.team.get(id);
       if (!pet) {

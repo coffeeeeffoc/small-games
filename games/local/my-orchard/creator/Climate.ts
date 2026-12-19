@@ -21,8 +21,7 @@ export type Policy = typeof defaults;
 export type Region = Policy['regions'][number];
 export const hour = 3600000,
   day = hour * 24;
-export const moveCost = 300,
-  rhythmCost = 45;
+export const rhythmCost = 45;
 export const landscapes = [
   '湖畔青竹',
   '雪岭冷杉',
@@ -96,6 +95,18 @@ export const localRegion = (s: Save) =>
   s.climate.policy.regions.find((r) => r.id === s.climate.city) ?? s.climate.policy.regions[0];
 export const localNow = (s: Save) => s.climate.viewTime || s.now;
 export const clockAt = (s: Save) => localNow(s) + s.climate.skew + s.climate.shift * 12 * hour;
+export function solarHour(s: Save) {
+  const fixed = s.collection.layout[19];
+  if (fixed) return [8, 12, 17.5, 22][fixed - 139];
+  if (s.light) return s.light === 1 ? 12 : 22;
+  return (((clockAt(s) / hour + localRegion(s).zone) % 24) + 24) % 24;
+}
+export function displayTime(s: Save) {
+  const minutes = Math.floor(solarHour(s) * 60 + 0.000001) % 1440;
+  return (
+    String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0')
+  );
+}
 export function timeOfDay(s: Save) {
   const h = new Date(clockAt(s) + localRegion(s).zone * hour).getUTCHours();
   return h < 6 || h >= 19 ? 4 : h < 10 ? 1 : h >= 16 ? 3 : 2;
@@ -165,10 +176,7 @@ export function conditions(s: Save) {
 }
 export function relocate(s: Save, id: number) {
   const c = s.climate;
-  if (c.city === id || !c.policy.regions.some((r) => r.id === id)) return false;
-  const fee = c.city < 0 ? 0 : moveCost;
-  if (s.coins < fee) return false;
-  s.coins -= fee;
+  if (c.city >= 0 || !c.policy.regions.some((r) => r.id === id)) return false;
   c.city = id;
   return true;
 }

@@ -65,7 +65,19 @@ export class NativeField {
         ),
       ),
       Promise.all(
-        (['terrain', 'plants', 'fur', 'sunrise', 'starlight'] as const).map(
+        (
+          [
+            'terrain',
+            'plants',
+            'fur',
+            'sunrise',
+            'starlight',
+            'horizonA',
+            'horizonB',
+            'livestock',
+            'riding',
+          ] as const
+        ).map(
           (name) =>
             new Promise<[Texture, Texture2D]>((resolve, reject) => {
               resources.load(name + '/texture', Texture2D, (e, r) =>
@@ -88,6 +100,11 @@ export class NativeField {
       m.initialize({ effectAsset: effect, technique: name === 'shadow' ? 1 : 0 });
       m.setProperty('albedo', textures[0][1]);
       field.materials.set(name, m);
+    }
+    for (const key of ['horizonA', 'horizonB'] as const) {
+      const m = field.materials.get(key)!;
+      m.setProperty('clouds', textures[3][1]);
+      m.setProperty('nightClouds', textures[4][1]);
     }
     return { field, petData };
   }
@@ -142,7 +159,7 @@ export class NativeField {
     eye.setRotationFromEuler((v.pitch * 180) / Math.PI, (-v.yaw * 180) / Math.PI, 0);
     this.camera.fov = (360 / Math.PI) * Math.atan(Math.tan(v.fov / 2) * this.shift.z);
     this.climate.set(Number(frame.night), frame.wind, frame.lamp, frame.focus ?? 0);
-    this.atmosphere.set(frame.weather ?? 0, frame.period ?? 0, 0, 0);
+    this.atmosphere.set(frame.weather ?? 0, frame.dogZ ?? 100, frame.land ?? 0, frame.hour ?? 12);
     for (const m of this.materials.values()) {
       m.setProperty('climate', this.climate);
       m.setProperty('atmosphere', this.atmosphere);

@@ -181,3 +181,51 @@ Create an exact 4x4 production sprite sheet, SQUARE canvas, 16 SEPARATE isolated
 ### plank
 
 Transparent background, a single blank wooden sign asset with generous empty warm cinnamon brown plank space across the center for future text. Very wide, low, horizontal wooden sign, 4 to 1 silhouette, landscape canvas, front facing, one thick polished oak slab with rounded uneven corners and beveled warm golden brown edges, honey highlights and fine subtle wood grain, decorated ONLY at both ends with a few bright green orchard leaves and tiny white apple blossoms and little brass rivet. Center 75% clean, flat smooth continuous moderately dark brown. Incredibly charming polished handpainted stylized high-end 3D cozy farming game menu. No text, letters, icons, rope, posts, nothing else. Isolated.
+
+## 地区远景、禽畜与骑乘
+
+八个地区的原创远景分别压在两张四行图集中。只采样地平线附近，保留动态云层、光照与天气。杭州的五层塔参考[杭州城研中心的雷峰塔介绍](https://m.thepaper.cn/baijiahao_6867916)，开罗的枣椰参考[联合国粮农组织的树形资料](https://www.fao.org/4/y4360e/y4360e05.htm)。地标和城市轮廓是游戏美术演绎。近景枣椰、茅草、鱼虾使用程序网格。新增三款伙伴沿用上文骨骼来源，按绑定坐标生成毛色，头像由实际模型渲染。
+
+下列四张图均由本轮内置图像生成工具生成。远景按 JPEG 打包，牧场使用两种姿态的透明图集。骑乘毛发和背部材质保留透明通道，缩放至 864×576 贴在弧形颈背网格。原始提示如下。
+
+### horizonA.jpg
+
+```text
+Create a single original game asset, a PHOTOREAL cinematic matte painting panoramic texture atlas, LANDSCAPE 3:2 image. Four SEPARATE equally tall full-width horizontal panoramas stacked directly on top of each other from top to bottom, edge to edge, EXACTLY FOUR rows each occupying 25 percent of the canvas height. Absolutely no spacing, borders, captions, text or lettering anywhere. Every landscape is an extremely wide establishing shot, realistic camera photography from standing above a rural orchard looking at distant landmarks across open space, intricate details, very crisp. In EACH strip: clear pale powder blue daylight sky occupies top third, a few tiny white clouds, no sun. Distinctive city landmark situated around 34% of strip width from left edge, tall but with plenty of room above it. Far rolling treeline stretching to both edges, distinctive architecture and landscape across the whole width. Bottom 16% of each strip low grass or distant shrubs. No tall foreground, people or animals. Continuous luminous summer daylight and natural colors across all four. No filters. Exact contents of the four strips, top to bottom:
+1) Hangzhou's beautiful West Lake. Distinct five-story octagonal Leifeng Pagoda on the wooded hill at left third with five wide upturned grey eaves, red pillars, golden spire, willow trees and lakeside traditional houses, tranquil lake, layers of soft misty forested hills.
+2) Sapporo Japan's red-star historic white wooden clock tower with a red roof nestled among birch and spruce trees, low town buildings and vast rugged blue mountain peaks capped with snow in the distance.
+3) Provence in Southern France, warm fields of purple lavender and olive trees, stone farmhouses with terracotta roofs, tall Italian cypresses around a rustic French stone windmill with four wooden sails at left third, gentle warm limestone foothills.
+4) Egypt, at the Giza edge of Cairo. Beautiful golden desert with majestic three pyramids, hazy ochre dunes, scattered low sandstone homes on right, green Nile oasis in the bottom with an irregular grove of finely detailed date palms. No mountains.
+```
+
+### horizonB.jpg
+
+```text
+Create a single original game asset, a PHOTOREAL cinematic matte painting panoramic texture atlas, LANDSCAPE 3:2 image. Four SEPARATE equally tall full-width horizontal panoramas stacked directly on top of each other from top to bottom, edge to edge, EXACTLY FOUR rows each occupying 25 percent of the canvas height. Absolutely no spacing, borders, captions, text or lettering anywhere. Every landscape is an extremely wide establishing shot, realistic camera photography from standing above a rural orchard looking at distant landmarks across open space, intricate details, very crisp. In EACH strip: clear pale powder blue daylight sky occupies top third, a few tiny white clouds, no sun. Distinctive city landmark situated around 34% of strip width from left edge, tall but with plenty of room above it. Far rolling treeline stretching to both edges, distinctive architecture and landscape across the whole width. Bottom 16% of each strip low grass or distant shrubs. No tall foreground, people or animals. Continuous luminous summer daylight and natural colors across all four. No filters. Exact contents of the four strips, top to bottom:
+1) Vancouver British Columbia, skyline of glass highrises around the distinctive slender Vancouver Lookout with its disk observation deck. Distant rugged green and granite North Shore Mountains, Douglas fir trees, calm ocean inlet in front.
+2) Sydney Australia seen from the harbour. Famous white sail-shell Sydney Opera House prominently at left third. Harbour Bridge, realistic skyscraper skyline across blue water, gum trees, blue jacaranda blossoms at edges.
+3) Singapore skyline. Three slender modern towers topped with a horizontal boat-shaped skypark of Marina Bay Sands at left third, other skyscrapers and distant metal supertrees, emerald rainforest, palm canopy.
+4) Kyoto Japan hillside with distant traditional five-story wooden Japanese pagoda rising above dark tiled roofs, a bright red torii gate and red orange maple trees at left third. Misty forested green ridgelines, little winding river.
+```
+
+### livestock.png
+
+```text
+Photorealistic transparent PNG livestock sprite atlas for a 3D farming simulation, one square texture. Strict uniform GRID 2 columns and 5 rows on a fully TRANSPARENT background, exactly ten separate individual whole-body animals in total. Each animal entirely contained inside its assigned cell with ample clear space all around, all hooves and feet visible standing on the same baseline of its cell, no ground, no shadows, no lettering, no grid lines, no boxes. Farm animals in natural daylight with realistic detailed fur, hair and feathers. True side view all facing LEFT, horizontal bodies. Use about 82 percent of each cell height. Each row must be exactly 20 percent of canvas height. Every left column animal standing with head up, every right column SAME animal head lowered grazing/pecking.
+Row 1: two views of the same realistic healthy golden-brown hen, tiny red comb.
+Row 2: two views of the same pure white Pekin farm duck with orange bill and orange webbed feet.
+Row 3: two views of the same fluffy ivory white wool sheep with tan face, short tail, dark hooves.
+Row 4: two views of the same large black and white Holstein Friesian dairy cow, visible pink udder, slender tail.
+Row 5: two views of the same graceful chestnut horse with a dark flowing mane and tail, no saddle.
+Clean silhouette. Perfectly uniform aligned two columns, five rows, exactly 10 full subjects. No elements except these animals.
+```
+
+### riding.png
+
+```text
+Create an original transparent game material atlas of THREE exceptionally realistic rider point-of-view animal necks, precisely in THREE EQUAL COLUMNS side by side, wide landscape canvas, 3:2. The camera is ABOVE and BEHIND, ON animal's back looking forward along neck, as seen through rider's eyes on horseback. All are facing directly AWAY from viewer. ONLY rear view of backs of heads ears and upper necks from elevated riding perspective, all centered, no ground or riders or legs or faces or eyes. Natural photographic fur, balanced diffuse outdoor light, no dramatic shadows. Each neck widens down towards lower edge and MUST extend completely to bottom image edge, becoming broad at bottom. Space above ears, thin transparent gap between subjects. Transparent PNG alpha. No labels, no other scenery, no frame, no dividers.
+LEFT third: Behind the short thick curly ivory WOOL neck of a small sheep with soft horizontal tan floppy ears and cream fleecy crown, seen from above on its back. No horns.
+MIDDLE third: Behind the black and white piebald neck and head of a hornless Holstein dairy COW, black ears pointing out to the side, small tuft of cream hair on crown.
+RIGHT third: Behind a beautiful chestnut riding HORSE, rich brown with a long silky dark brown mane flowing down the center of neck and two upright alert ears, slim leather bridle behind ears. No braid.
+All three head tops strictly BELOW the top canvas edge, the shoulders fill the depth down to the bottom of the frame. Match sizes across three columns, ALL THREE have backs of heads towards us and are looking straight away from us, like three separate riding POV shots.
+```

@@ -1,3 +1,4 @@
+import { newStock, validStock } from './Husbandry';
 import { blankClimate, validClimate, timeOfDay, hour, relocate } from './Climate';
 import { rewards, validRewards, monday } from './Rewards';
 import { blankCollection, validCollection } from './Collection';
@@ -33,8 +34,28 @@ export const breeds = [
   '金毛寻回犬',
   '边境牧羊犬',
   '哈士奇',
+  '中华田园猫',
+  '三花猫',
+  '中华田园犬',
 ];
-export const petNames = ['橘子', '摩卡', '团子', '豆沙', '布丁', '麦穗', '小满', '北风'];
+export const petNames = [
+  '橘子',
+  '摩卡',
+  '团子',
+  '豆沙',
+  '布丁',
+  '麦穗',
+  '小满',
+  '北风',
+  '阿狸',
+  '花卷',
+  '大黄',
+];
+export const catIds = [0, 1, 2, 3, 8, 9],
+  dogIds = [4, 5, 6, 7, 10];
+export const petItem = (id: number) => (id < 8 ? id + 8 : id + 14);
+export const petId = (n: number) => (n >= 22 ? n - 14 : n - 8);
+export const companionItem = (n: number) => (n >= 8 && n < 16) || (n >= 22 && n < 25);
 export const models = [
   'orange-tabby',
   'siamese',
@@ -47,7 +68,13 @@ export const models = [
 ];
 export const outfits = ['小园丁', '草莓兔', '橘猫帽', '星夜魔法师'];
 export const fertilizers = ['有机肥', '花果肥'];
-export const names = [...species, ...breeds, ...outfits, ...fertilizers];
+export const names = [
+  ...species,
+  ...breeds.slice(0, 8),
+  ...outfits,
+  ...fertilizers,
+  ...breeds.slice(8),
+];
 export const prices = [
   ...seedPrices,
   95,
@@ -64,21 +91,24 @@ export const prices = [
   160,
   12,
   32,
+  90,
+  120,
+  135,
 ];
 export const values = fruitValues;
 export const tabs = ['果树', '加速', '小猫', '小狗', '装扮'];
 export const catalog = [
   [0, 1, 2, 3, 4, 5, 6, 7],
   [20, 21],
-  [8, 9, 10, 11],
-  [12, 13, 14, 15],
+  [8, 9, 10, 11, 22, 23],
+  [12, 13, 14, 15, 24],
   [16, 17, 18, 19],
 ];
 export const icon = (i: number) =>
   i < 8
     ? 'art' + i
-    : i < 16
-      ? 'breed' + (i - 8)
+    : companionItem(i)
+      ? 'breed' + petId(i)
       : i < 20
         ? 'artfarmer' + (i - 16)
         : 'feed' + (i - 20);
@@ -94,12 +124,14 @@ export const expansionPrice = 180;
 export function dayOf(d = new Date()) {
   return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 }
-export function fresh(now = Date.now()) {
+function singleGarden(now: number) {
   const plots: Plot[] = Array(columns * initialRows).fill(null);
   plots[origin] = mature(0, now, origin);
   return {
     version: 2,
     welcome: false,
+    livestock: newStock(),
+    wildSeeds: 0,
     climate: blankClimate(),
     saplings: species.map(() => 0),
     adults: species.map(() => 0),
@@ -132,10 +164,100 @@ export function fresh(now = Date.now()) {
     guided: false,
   };
 }
+// Only the active garden is mutable. Parked records never contain the wallet,
+// other records, reward counters, discovery progress or user preferences.
+type Base = ReturnType<typeof singleGarden>;
+function plotState(s: Base) {
+  const {
+    now,
+    plots,
+    tree,
+    seeds,
+    saplings,
+    adults,
+    wildSeeds,
+    livestock,
+    basket,
+    feed,
+    pets,
+    cat,
+    dog,
+    collection,
+    light,
+    climate,
+  } = s;
+  return {
+    now,
+    plots,
+    tree,
+    seeds,
+    saplings,
+    adults,
+    wildSeeds,
+    livestock,
+    basket,
+    feed,
+    pets,
+    cat,
+    dog,
+    collection,
+    light,
+    climate,
+  };
+}
+type Estate = ReturnType<typeof plotState>;
+export function fresh(now = Date.now()) {
+  return { ...singleGarden(now), estates: [] as Estate[], videos: Array<number>(15).fill(0) };
+}
 export type Save = ReturnType<typeof fresh>;
+export const openingPrice = 1200,
+  requiredVideos = 3;
+export const hasGarden = (s: Save, id: number) =>
+  id === s.climate.city || s.estates.some((e) => e.climate.city === id);
+export function previewGarden(s: Save, id: number): Save {
+  if (s.climate.city === id) return s;
+  const target =
+    s.estates.find((e) => e.climate.city === id) ??
+    plotState(s.climate.city < 0 ? s : singleGarden(s.now));
+  const next = copySave({ ...s, ...target });
+  next.climate.city = id;
+  next.climate.policy = s.climate.policy;
+  next.climate.skew = s.climate.skew;
+  if (dayOf(new Date(next.now)) !== s.day) next.climate.spent = 0;
+  renew(next, s.now);
+  return next;
+}
+// One transaction per completed video, recorded against this region only.
+// The third completion and opening the new orchard are a single save.
+export function enterGarden(s: Save, id: number, method: 'visit' | 'coins' | 'video') {
+  const c = s.climate;
+  if (s.welcome || id === c.city || !c.policy.regions.some((r) => r.id === id)) return false;
+  const owned = hasGarden(s, id);
+  if (owned && c.city < 0) return false;
+  if (!owned && c.city < 0) {
+    if (method !== 'visit') return false;
+    c.city = id;
+    return true;
+  }
+  if (owned) {
+    if (method !== 'visit') return false;
+  } else if (method === 'video') {
+    if (++s.videos[id] < requiredVideos) return true;
+  } else if (method === 'coins' && s.coins >= openingPrice) s.coins -= openingPrice;
+  else return false;
+  const next = previewGarden(s, id);
+  const previous = plotState(s);
+  s.estates = s.estates.filter((e) => e.climate.city !== id);
+  if (c.city >= 0) s.estates.push(previous);
+  Object.assign(s, plotState(next));
+  s.videos[id] = 0;
+  return true;
+}
 export const currentTree = (s: Save) => s.plots[s.tree]!;
 export const copySave = (s: Save): Save => ({
   ...s,
+  estates: [...s.estates],
+  videos: [...s.videos],
   plots: s.plots.map((t) => t && { ...t }),
   collection: { owned: [...s.collection.owned], layout: [...s.collection.layout] },
   rewards: { ...s.rewards, history: [...s.rewards.history] },
@@ -143,6 +265,7 @@ export const copySave = (s: Save): Save => ({
   saplings: [...s.saplings],
   adults: [...s.adults],
   climate: { ...s.climate, tickets: [...s.climate.tickets] },
+  livestock: [...s.livestock],
   feed: [...s.feed],
   basket: [...s.basket],
 });
@@ -165,8 +288,25 @@ function common(s: Save) {
   );
 }
 export function valid(s: Save) {
+  if (
+    !validActive(s) ||
+    !counts(s.videos, 15) ||
+    s.videos.some((n) => n >= requiredVideos) ||
+    !Array.isArray(s.estates) ||
+    s.estates.length > 14
+  )
+    return false;
+  const ids = new Set([s.climate.city]);
+  return s.estates.every((e) => {
+    const id = e?.climate?.city;
+    if (!uint(id, 14) || ids.has(id) || e.now > s.now) return false;
+    ids.add(id);
+    return validActive({ ...s, ...e, rewards: rewards(e.now) });
+  });
+}
+function validActive(s: Save) {
   const active = (i: number, offset: number) =>
-    i === -1 || (uint(i - offset, 3) && !!(s.pets & (1 << i)));
+    i === -1 || ((offset === 0 ? catIds : dogIds).includes(i) && !!(s.pets & (1 << i)));
   return (
     common(s) &&
     s.version === 2 &&
@@ -182,6 +322,8 @@ export function valid(s: Save) {
     uint(s.tree, s.plots.length - 1) &&
     !!s.plots[s.tree] &&
     counts(s.seeds) &&
+    uint(s.wildSeeds, 168) &&
+    validStock(s.livestock, s.now) &&
     counts(s.saplings) &&
     counts(s.adults) &&
     typeof s.welcome === 'boolean' &&
@@ -190,7 +332,7 @@ export function valid(s: Save) {
     uint(s.discovered, 3) &&
     uint(s.sensitivity, 5) &&
     s.sensitivity >= 1 &&
-    uint(s.pets, 255) &&
+    uint(s.pets, 2047) &&
     active(s.cat, 0) &&
     active(s.dog, 4)
   );
@@ -211,6 +353,10 @@ export function restore(raw: unknown, now = Date.now()): Save {
   const s = raw as Save & { fruit: number[] };
   if (s?.version === 2) {
     const upgraded = {
+      livestock: newStock(),
+      wildSeeds: 0,
+      estates: [] as Estate[],
+      videos: Array<number>(15).fill(0),
       sensitivity: 3,
       welcome: false,
       climate: blankClimate(),
@@ -283,6 +429,11 @@ export function renew(s: Save, now = Date.now()) {
   if (now < s.now) return false;
   const day = dayOf(new Date(now));
   let changed = false;
+  if (now - s.now >= 3 * hour && (s.climate.shift || s.light)) {
+    s.climate.shift = 0;
+    s.light = 0;
+    changed = true;
+  }
   if (monday(now) > s.rewards.week) {
     s.rewards = { ...rewards(now), history: s.rewards.history, drawn: s.rewards.drawn };
     changed = true;
@@ -316,8 +467,8 @@ export function renew(s: Save, now = Date.now()) {
 }
 export const unlocked = (s: Save, n: number) => n < 6 || !!(s.discovered & (1 << (n - 6)));
 export const owned = (s: Save, n: number) =>
-  n >= 8 && n < 16
-    ? !!(s.pets & (1 << (n - 8)))
+  companionItem(n)
+    ? !!(s.pets & (1 << petId(n)))
     : n >= 16 && n < 20 && !!(s.clothes & (1 << (n - 16)));
 export const amount = (s: Save) => total(s.basket.map((n, i) => n * values[i]));
 const snapshots = new WeakSet<Save>();
@@ -353,9 +504,11 @@ export function sell(s: Save) {
 }
 export function equip(s: Save, n: number) {
   if (!owned(s, n)) return false;
-  if (n < 12) s.cat = n - 8;
-  else if (n < 16) s.dog = n - 8;
-  else s.outfit = n - 16;
+  if (companionItem(n)) {
+    const id = petId(n);
+    if (catIds.includes(id)) s.cat = id;
+    else s.dog = id;
+  } else s.outfit = n - 16;
   return true;
 }
 export function stock(s: Save, grade: number) {
@@ -394,24 +547,27 @@ export function purchase(s: Save, n: number, grade = 0) {
   if (n < 8) {
     if (!unlocked(s, n) || !seedRoom(s)) return false;
     s.seeds[n]++;
-  } else if (n >= 20) s.feed[n - 20]++;
-  else if (n < 16) {
-    s.pets |= 1 << (n - 8);
+  } else if (n === 20 || n === 21) s.feed[n - 20]++;
+  else if (companionItem(n)) {
+    s.pets |= 1 << petId(n);
     equip(s, n);
   } else s.clothes |= 1 << (n - 16);
   s.coins -= prices[n];
   return true;
 }
+export const availableStock = (s: Save, grade: number, kind: number) =>
+  stock(s, grade)[kind] + (!grade && unlocked(s, kind) ? s.wildSeeds : 0);
 export function plant(s: Save, kind: number, plot: number, grade = 0) {
   if (
     !uint(grade, 2) ||
     !uint(kind, 7) ||
-    !stock(s, grade)[kind] ||
+    !availableStock(s, grade, kind) ||
     !uint(plot, s.plots.length - 1) ||
     s.plots[plot]
   )
     return false;
-  stock(s, grade)[kind]--;
+  if (stock(s, grade)[kind]) stock(s, grade)[kind]--;
+  else s.wildSeeds--;
   s.plots[plot] =
     grade === 2 ? mature(kind, s.now, plot) : seedling(kind, s.now, plot, grade === 1);
   s.tree = plot;
@@ -423,7 +579,7 @@ export function sowingRow(s: Save, kind: number, start: number, grade = 0) {
   const plots: number[] = [];
   if (!uint(start, s.plots.length - 1) || s.plots[start] || !uint(kind, 7)) return plots;
   const end = start + columns - (start % columns);
-  for (let i = start; i < end && plots.length < stock(s, grade)[kind]; i++)
+  for (let i = start; i < end && plots.length < availableStock(s, grade, kind); i++)
     if (!s.plots[i]) plots.push(i);
   return plots;
 }

@@ -80,6 +80,33 @@
   <h1>我的果园 · 花园与邻里</h1>
   <p>构图草案，场景取自原版。点击标签查看去向。金币与名次是示例。</p>
   <main>
+    <section id="lobby">
+      <article>
+        <h2>首页</h2>
+        <p>继续经营 · 我的果园 · 设置</p>
+        <a href="#park">进入当前果园</a><a href="#climate">我的果园</a>
+      </article>
+      <article id="park">
+        <h2>果园内</h2>
+        <p>上方天气和时钟，侧边手账、转盘、排行、图鉴，底部照料与商店。</p>
+        <a href="#farm">养殖</a><a href="#gift">去转盘</a><a href="#climate">选地区</a
+        ><a href="#lobby">回首页</a>
+      </article>
+    </section>
+    <section id="farm">
+      <article>
+        <h2>鱼塘 · 小牧场</h2>
+        <p>投喂红白锦鲤，6 小时后收取鱼苗收益。切换地区会保留进度。</p>
+        <a href="#farm">前一种</a><a href="#farm">后一种</a>
+        <p>绵羊、奶牛、骏马领养后可以骑乘。</p>
+        <a href="#riding">骑上骏马</a><a href="#park">回园</a>
+      </article>
+      <article id="riding">
+        <h2>在果园里骑行</h2>
+        <p>从坐骑背上看果园。拖动看风景，摇杆移动，点地面也能前进。</p>
+        <a href="#riding">慢行 / 小跑</a><a href="#farm">下来</a>
+      </article>
+    </section>
     <section id="book">
       <article>
         <h2>花园图鉴</h2>
@@ -143,7 +170,7 @@
       </article>
       <article id="timing">
         <h2>成长日历</h2>
-        <p>小苗 → 中苗试果 → 盛果期</p>
+        <p>小苗 → 花蕾 → 开花 → 中苗试果 → 盛果期。花期可环绕预览。</p>
         <p>购买 → 地图选位 → 播种浇水 → 返回商店或继续种植</p>
         <a href="#nursery">返回</a>
       </article>
@@ -151,7 +178,9 @@
     <section id="climate">
       <article>
         <h2>世界天气</h2>
-        <p>地区气候每天更新。园内不同才单列。搬迁前先看环境，确认花费。</p>
+        <p>
+          地区气候每天更新。园内不同才单列。拖动环顾、缩放预览。首园免费，其他地区看完三次视频或在未启用广告时支付金币。已开园可免费切换。
+        </p>
         <a href="#rhythm">天气节奏</a><a href="#ticket">天气券</a>
       </article>
       <article id="rhythm">
@@ -182,7 +211,7 @@
         <h2>幸运转盘</h2>
         <a href="#odds">ⓘ</a><br />
         <img src="../../creator/art/wheel.png" width="240" alt="八种奖品" />
-        <p>免费次数用完后，空转仅供体验，不发奖。</p>
+        <p>每日免费一次，之后可花金币或看视频。空转仅供体验，不发奖。</p>
         <a href="#practice">空转体验</a> <a href="#gift">视频加抽</a>
         <p>奖品说明入口与抽取按钮同区</p>
         <a href="#tasks">返回手账</a>
@@ -194,7 +223,7 @@
         <p>每项显示图案、名称、获得数量、用途和概率。</p>
         <div>金币 · 商店消费</div>
         <div>肥料 · 加速生长</div>
-        <div>种子 · 地图播种</div>
+        <div>通用种子 · 自选已解锁品种</div>
         <div>花卉 · 永久解锁</div>
         <a href="#gift">知道了</a>
       </article>

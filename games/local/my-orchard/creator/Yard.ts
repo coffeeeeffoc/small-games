@@ -1,4 +1,4 @@
-import { conditions, timeOfDay, localRegion } from './Climate';
+import { conditions, timeOfDay, localRegion, solarHour } from './Climate';
 import { Save, fresh, night } from './Orchard';
 import { available, mature, origin } from './Crops';
 import { precipitation } from './Weather';
@@ -21,6 +21,7 @@ import {
   sub,
   up,
 } from './Geometry';
+import { FarmScene } from './FarmScene';
 import { Meadow, bounds } from './Meadow';
 import { CameraRig } from './Camera';
 import { Grove, atPlot, scaffolds, siteAt, trunkHeight } from './Botany';
@@ -31,7 +32,9 @@ export type Target = Screen & { plot: number; site: number; radius: number };
 export class Yard {
   readonly grove = new Grove();
   readonly camera = new CameraRig(this.grove);
+  readonly tour = new CameraRig();
   readonly kennel: Kennel;
+  private farm?: FarmScene;
   private meadow?: Meadow;
   private cover = fresh();
   private display = new CameraRig();
@@ -67,16 +70,23 @@ export class Yard {
     render?: (frame: Frame) => void,
     demoSlot = -1,
   ) {
-    const camera = mode === 'shop' ? this.display : this.camera;
+    const camera = demoSlot === 20 ? this.tour : mode === 'shop' ? this.display : this.camera;
     camera.width = w;
     camera.height = h;
-    const dark = night(s);
+    const dark = mode !== 'shop' && night(s);
+    const hour = mode === 'shop' ? 12 : solarHour(s),
+      land = localRegion(s).land;
+    const sky = conditions(s).weather;
+    let dogZ: number | undefined;
     const actors: Model[] = [];
     let view: View = camera.view;
     let focus = -1;
     if (mode === 'home') {
       const dog = this.kennel.preview(5, reduced ? 0 : dt, 0, true, reduced);
-      if (dog) actors.push(...dog.draw());
+      if (dog) {
+        actors.push(...dog.draw());
+        dogZ = dog.pos[2];
+      }
       view = { eye: [2.35, 1.08, 2.67], yaw: 0.016, pitch: -0.105, fov: 1.18, width: w, height: h };
       s = this.cover;
     } else if (mode === 'shop') {
@@ -91,6 +101,9 @@ export class Yard {
         actors.push(...pet.draw());
       }
       s = this.cover;
+    } else if (demoSlot === 20) {
+      camera.update(s, dt, reduced);
+      view = camera.view;
     } else if (demoSlot < 0) {
       this.shopId = -1;
       actors.push(...this.kennel.step(s, camera, dt, sound));
@@ -100,11 +113,15 @@ export class Yard {
       if (camera.stride !== before) sound('step' + (camera.stride % 2));
       view = camera.view;
       if (camera.mode === 'tree') focus = s.tree;
-      if (render && camera.mode === 'walk' && !camera.turning && view.pitch < -0.4)
+      if (camera.mount) actors.push(camera.mount.draw());
+      else if (render && camera.mode === 'walk' && !camera.turning && view.pitch < -0.4)
         actors.push(...camera.walker.draw(camera.feet, camera.yaw, s.outfit));
     }
     if (!render) return;
-    if (demoSlot >= 0) {
+    if (demoSlot >= 21) {
+      this.farm ??= new FarmScene();
+      view = this.farm.view(demoSlot - 21, w, h, this.clock);
+    } else if (demoSlot >= 0 && demoSlot !== 20) {
       // Position the sample above the bottom sheet without moving the player's camera.
       const b = bounds(s.plots.length);
       const size = demoSlot < 16 ? byId(s.collection.layout[demoSlot]).height : 1;
@@ -131,8 +148,12 @@ export class Yard {
     if (!reduced) this.clock += dt;
     if (!this.meadow) this.meadow = new Meadow();
     const layout = s.collection.layout;
-    const garden = this.meadow.draw(view, dark, s.plots, layout, localRegion(s).land);
-    const weather = mode === 'home' ? 1 : conditions(s).weather,
+    const garden = this.meadow.draw(view, dark, s.plots, layout, land);
+    if (mode === 'garden' && (demoSlot >= 21 || view.eye[0] < -13)) {
+      this.farm ??= new FarmScene();
+      garden.push(...this.farm.draw(s, this.clock, demoSlot - 21, camera.mount?.animal));
+    }
+    const weather = mode === 'shop' ? 1 : sky,
       period = layout[19] ? layout[19] - 138 : s.light || mode === 'home' ? 0 : timeOfDay(s);
     if (weather !== this.weather) {
       this.drops = precipitation(weather);
@@ -150,9 +171,12 @@ export class Yard {
     render({
       models: [...garden, ...trees, ...actors],
       view,
-      night: dark && mode !== 'shop',
+      night: dark,
       weather,
       period,
+      hour,
+      land,
+      dogZ,
       wind: this.clock,
       lamp,
       focus: demoSlot >= 0 ? 0 : mode === 'home' ? 2.4 : camera.focus,

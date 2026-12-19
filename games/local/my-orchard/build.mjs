@@ -20,13 +20,19 @@ const api =
 if (api && new URL(api).protocol !== 'https:') throw Error('HTTPS required');
 const config = {
   define: { ORCHARD_API: JSON.stringify(api) },
-  ...(api
+  ...(api || process.env.COMPETITION_SERVICE_ENABLED !== undefined
     ? {
         banner: {
-          js: await readFile(
-            new URL('../../../platforms/competition/client.js', import.meta.url),
-            'utf8',
-          ),
+          js:
+            (await readFile(
+              new URL('../../../platforms/competition/legacy-polyfills.js', import.meta.url),
+              'utf8',
+            )) +
+            '\n' +
+            (await readFile(
+              new URL('../../../platforms/competition/client.js', import.meta.url),
+              'utf8',
+            )),
         },
       }
     : {}),

@@ -136,3 +136,87 @@ test('native bootstrap keeps tap independent from wx and uses the shared rewarde
     /bootstrap differs/,
   );
 });
+
+test('orchard conversion loads Tap guest services before startup, no wx dependency', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'tap-orchard-bootstrap-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const source = path.join(dir, 'game.js');
+  await writeFile(source, 'globalThis.gameStarted=true;');
+  const config = {
+    ...jobs()[0],
+    game: 'my-orchard',
+    appId: '',
+    apiUrl: localApi,
+    identityProvider: undefined,
+    adsEnabled: false,
+  };
+  const storage = new Map(),
+    calls = [];
+  const tap = {
+    createCanvas() {},
+    setStorageSync: (k, v) => storage.set(k, v),
+    getStorageSync: (k) => storage.get(k),
+    request({ url, data, success }) {
+      calls.push([url, data.action || data.game]);
+      const guest = {
+        identityKind: 'guest',
+        sessionId: 'a'.repeat(36),
+        playerId: 'orchard-fixture',
+        token: 'a'.repeat(64),
+        refreshToken: 'b'.repeat(64),
+        game: config.game,
+        expiresAt: Date.now() + 3600000,
+        refreshExpiresAt: Date.now() + 7200000,
+      };
+      success({
+        statusCode: 200,
+        data: url.endsWith('/sessions/guest') ? guest : { received: data.action },
+      });
+    },
+  };
+  for (const apiUrl of [localApi, '']) {
+    const job = { ...config, apiUrl, preview: true, competitionEnabled: !!apiUrl };
+    await installTapTapLogin(dir, job);
+    await verifyTapTapLogin(dir, job);
+    const ctx = vm.createContext({
+      console,
+      setTimeout,
+      clearTimeout,
+      GameGlobal: {},
+      tap,
+      URL,
+      TextEncoder,
+      TextDecoder,
+    });
+    vm.runInContext('Object.hasOwn=undefined', ctx);
+    const scripts = {};
+    for (const id of ['tap-login', 'tap-rewarded-ads']) {
+      const code = await readFile(path.join(dir, id + '.js'), 'utf8');
+      const m = { exports: {} };
+      vm.runInContext('(function(module,exports){' + code + '\n})', ctx)(m, m.exports);
+      scripts['./' + id + '.js'] = m.exports;
+    }
+    ctx.require = (id) => scripts[id];
+    vm.runInContext(await readFile(source, 'utf8'), ctx);
+    const installed = ctx.__COMPETITION_CONFIG__;
+    assert.equal(installed.competitionEnabled, !!apiUrl);
+    assert.equal(ctx.gameStarted, true);
+    if (apiUrl) {
+      ctx.__installCompetition(installed, tap);
+      assert.equal(ctx.__competition.config, installed);
+      for (const action of ['weather', 'list', 'visit', 'like']) {
+        const res = await ctx.__competition.request('/games/my-orchard', {
+          body: JSON.stringify({ action }),
+        });
+        assert.equal(res.received, action);
+      }
+    }
+  }
+  assert.deepEqual(calls, [
+    [localApi + '/sessions/guest', config.game],
+    ...['weather', 'list', 'visit', 'like'].map((action) => [
+      localApi + '/games/my-orchard',
+      action,
+    ]),
+  ]);
+});

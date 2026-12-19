@@ -72,12 +72,25 @@ export class WebField {
   }
   static async open(canvas: HTMLCanvasElement) {
     const images = new Map<Texture, HTMLImageElement>();
-    const files = ['terrain', 'plants', 'sunrise', 'starlight', 'fur'] as const;
+    const files = [
+      'terrain',
+      'plants',
+      'sunrise',
+      'starlight',
+      'horizonA',
+      'horizonB',
+      'fur',
+      'livestock',
+      'riding',
+    ] as const;
     const [effect] = await Promise.all([
       fetch('./art/orchard.effect').then((r) => r.text()),
       ...files.map(async (key) => {
         const image = new Image();
-        image.src = './art/' + key + (key === 'plants' ? '.png' : '.jpg');
+        image.src =
+          './art/' +
+          key +
+          (key === 'plants' || key === 'livestock' || key === 'riding' ? '.png' : '.jpg');
         await image.decode();
         images.set(key, image);
       }),
@@ -120,6 +133,12 @@ export class WebField {
       this.textures.set(name, t);
     }
     gl.uniform1i(gl.getUniformLocation(this.p, 'albedo'), 0);
+    for (const [i, n] of (['sunrise', 'starlight'] as const).entries()) {
+      gl.uniform1i(gl.getUniformLocation(this.p, i ? 'nightClouds' : 'clouds'), i + 1);
+      gl.activeTexture(gl.TEXTURE1 + i);
+      gl.bindTexture(gl.TEXTURE_2D, this.textures.get(n)!);
+    }
+    gl.activeTexture(gl.TEXTURE0);
   }
   private bind(g: Geometry) {
     const gl = this.gl;
@@ -170,9 +189,9 @@ export class WebField {
     gl.uniform4f(
       gl.getUniformLocation(this.p, 'atmosphere'),
       frame.weather ?? 0,
-      frame.period ?? 0,
-      0,
-      0,
+      frame.dogZ ?? 100,
+      frame.land ?? 0,
+      frame.hour ?? 12,
     );
     gl.uniform4f(gl.getUniformLocation(this.p, 'cc_cameraPos'), ...frame.view.eye, 1);
     gl.uniform4f(

@@ -32,15 +32,27 @@ export function validPostcard(code: string) {
   if (data.pop() !== data.reduce((v, b) => (v * 31 + b) & 255, 0)) return false;
   const [flag = 0, focus = 255, pets = 0, meta = 0] = data;
   const size = flag - (flag % 12);
-  if (size < 120 || size > 168 || flag - size > 2 || focus >= size) return false;
-  if (
+  if (size < 120 || size > 168 || flag - size > 9 || focus >= size) return false;
+  const extra = flag - size - 2;
+  if (extra > 0) {
+    const mask = pets | (extra << 8),
+      cat = [0, 1, 2, 3, 8, 9][Math.floor((meta >> 3) / 5)],
+      dog = [4, 5, 6, 7, 10][(meta >> 3) % 5];
+    if (
+      cat === undefined ||
+      dog === undefined ||
+      (mask & 783 && !(mask & (1 << cat))) ||
+      (mask & 1264 && !(mask & (1 << dog)))
+    )
+      return false;
+  } else if (
     meta < 128
       ? pets >= 25 || meta >= 8
       : (pets & 15 && !(pets & (1 << ((meta >> 3) & 3)))) ||
         (pets & 240 && !(pets & (16 << ((meta >> 5) & 3))))
   )
     return false;
-  if (flag - size === 2) {
+  if (flag - size >= 2) {
     // 16 seven-bit planting IDs, 4 four-bit options, 6 bytes of local climate.
     if (data.length < 28) return false;
     const ext = data.splice(-22);

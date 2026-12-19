@@ -44,6 +44,7 @@ export function claimWeek(s: Save, i: number) {
   s.coins += task.reward;
   return true;
 }
+export const spinCost = 65;
 const peachRefund = 2 * seedPrices[1],
   cherryRefund = seedPrices[4];
 const fullSetBonus = 60;
@@ -73,18 +74,18 @@ export const prizes = [
     detail: '等待缩短 30%，最多省 24 小时',
   },
   {
-    label: '蜜桃种子 × 2',
-    icon: 'art1',
+    label: '通用种子 × 2',
+    icon: 'spade',
     amount: '×2',
     odds: 11,
-    detail: '可种两棵，空地不足改发 ' + peachRefund + ' 金币',
+    detail: '自选品种，空地不足改发 ' + peachRefund + ' 金币',
   },
   {
-    label: '樱桃种子 × 1',
-    icon: 'art4',
+    label: '通用种子 × 1',
+    icon: 'spade',
     amount: '×1',
     odds: 11,
-    detail: '可种一棵，空地不足改发 ' + cherryRefund + ' 金币',
+    detail: '自选品种，空地不足改发 ' + cherryRefund + ' 金币',
   },
   {
     label: '花卉礼盒 × 1',
@@ -126,7 +127,7 @@ function grant(s: Save, i: number, rng: () => number) {
     } else {
       const count = i === 5 ? 2 : 1;
       if (seedRoom(s) >= count) {
-        s.seeds[i === 5 ? 1 : 4] += count;
+        s.wildSeeds += count;
         return i;
       }
     }
@@ -136,14 +137,16 @@ function grant(s: Save, i: number, rng: () => number) {
   }
   return i;
 }
-export function drawPrize(s: Save, rng = Math.random, extra = false) {
+export function drawPrize(s: Save, rng = Math.random, extra: boolean | 'coins' = false) {
   const r = s.rewards;
-  if (extra ? !r.drawn || s.claimed & 16 : r.drawn) return false;
+  if (extra ? !r.drawn || (extra === 'coins' ? s.coins < spinCost : !!(s.claimed & 16)) : r.drawn)
+    return false;
   let roll = rng() * 100;
   const i = prizes.findIndex((p) => (roll -= p.odds) < 0);
   if (i < 0) return false;
   r.drawn = true;
-  if (extra) s.claimed |= 16;
+  if (extra === 'coins') s.coins -= spinCost;
+  else if (extra) s.claimed |= 16;
   const outcome = grant(s, i, rng);
   r.history = [outcome, ...r.history.slice(0, 4)];
   return true;

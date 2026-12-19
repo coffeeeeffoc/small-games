@@ -9,10 +9,9 @@ const helper = new URL(import.meta.resolve('@coffeeeeffoc/platform-taptap/login'
 const identityClient = new URL('../../../platforms/competition/client.js', import.meta.url);
 // Creator-club packages have a dedicated producer. They never enter the old
 // shell --all batch or inherit a legacy native game or channel configuration.
+const managedGame = (game) => game === 'my-orchard' || serviceGames.includes(game);
 const loginTarget = (game) =>
-  game === 'my-orchard'
-    ? { nativeRewards: true, login: 'offline' }
-    : (tapTapTarget(game) ?? (serviceGames.includes(game) ? { nativeRewards: true } : undefined));
+  tapTapTarget(game) ?? (managedGame(game) ? { nativeRewards: true } : undefined);
 const bundleSource = async (entry, name) => {
   const { build } = await import('vite');
   const result = await build({
@@ -43,7 +42,7 @@ const helperSource = async (config) => {
         '\nif (!globalThis.SmallGamesServices) globalThis.SmallGamesServices = TapServices.connectGameServices();\n'
       : '';
   return Buffer.from(
-    (serviceGames.includes(config.game)
+    (managedGame(config.game)
       ? (
           await readFile(
             new URL('../../../platforms/competition/legacy-polyfills.js', import.meta.url),
@@ -85,7 +84,9 @@ export function publicTapTapLoginConfig(config) {
         'TapTap login requires public HTTPS without credentials, query or fragments.',
       );
   }
-  const managed = serviceGames.includes(config.game);
+  const managed = managedGame(config.game);
+  if (config.game === 'my-orchard' && config.identityProvider !== undefined)
+    throw Error('Orchard currently supports guest identity only');
   const offline =
     selected.login === 'offline' ||
     (managed && !config.apiUrl && config.competitionEnabled !== true);
@@ -165,7 +166,7 @@ export function tapTapLoginPrefix(config) {
   const encoded = JSON.stringify(publicTapTapLoginConfig(config));
   const ads = publicTapTapAdConfig(config);
   let host = '';
-  if (config.game === 'my-orchard' || serviceGames.includes(config.game)) {
+  if (managedGame(config.game)) {
     const type = config.buildType ?? (config.preview ? 'test' : 'production');
     if (
       !['development', 'test', 'production'].includes(type) ||

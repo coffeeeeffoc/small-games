@@ -89,9 +89,10 @@ export function h5AdConfig(game, { env = process.env, args = [] } = {}) {
 export async function prepareH5Ads(game, directory, options = {}) {
   const config = h5AdConfig(game, options);
   // Older packages use this flag to suppress a second, built-in client.
-  // Skybound uses the injected service exclusively, even when no ad is configured.
+  // Skybound and Orchard use the injected service exclusively, even when no ad is configured.
   const offline =
-    game !== 'skybound-odyssey' || (options.env ?? process.env).COMPETITION_SERVICE_ENABLED !== '1';
+    !['skybound-odyssey', 'my-orchard'].includes(game) ||
+    (options.env ?? process.env).COMPETITION_SERVICE_ENABLED !== '1';
   await writeFile(
     path.join(directory, 'platform-config.js'),
     `globalThis.SmallGamesPublishingConfig ??= Object.freeze(${JSON.stringify(config)});\n${additionalH5Games.includes(game) ? `globalThis.SmallGamesH5Package = Object.freeze(${JSON.stringify({ game, offline })});\n` : ''}`,

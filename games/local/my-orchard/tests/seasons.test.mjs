@@ -8,7 +8,6 @@ import {
   relocate,
   defaults,
   changeRhythm,
-  moveCost,
   validPolicy,
 } from '../creator/Climate.ts';
 import {
@@ -25,6 +24,9 @@ import {
 } from '../creator/Crops.ts';
 import {
   fresh,
+  enterGarden,
+  openingPrice,
+  previewGarden,
   openOrchard,
   boost,
   boostCost,
@@ -147,8 +149,9 @@ test('weather tickets can be saved and used once, expiry ignores simulated time'
   assert(relocate(s, 0));
   assert(!relocate(s, 0));
   assert.equal(s.coins, 2000);
-  assert(relocate(s, 4));
-  assert.equal(s.coins, 2000 - moveCost);
+  assert(!relocate(s, 4));
+  assert(enterGarden(s, 4, 'coins'));
+  assert.equal(s.coins, 2000 - openingPrice);
   assert(changeRhythm(s, 1, 1, false));
   assert(!changeRhythm(s, 1, 1, false));
   assert(buyWeather(s, 134));
@@ -270,6 +273,226 @@ test('daytime with HUD and pointer hover never adds a glint on the fruit', () =>
       drawScene(g);
       assert(!effects.includes('spark') && !effects.includes('halo'));
       assert(g.hits.some((h) => h.id === 'pick-0'));
+    }
+  }
+});
+
+import { care, careStatus, pondCount, residents } from '../creator/Husbandry.ts';
+import { solarHour, displayTime } from '../creator/Climate.ts';
+import { drawPrize, prizes, spinCost } from '../creator/Rewards.ts';
+
+test('old gardens are previewed without losing plots, new gardens have separate inventory, weather and animals', () => {
+  const s = fresh(now);
+  delete s.livestock;
+  delete s.wildSeeds;
+  delete s.estates;
+  delete s.videos;
+  const a = restore(JSON.parse(JSON.stringify(s)), now);
+  a.coins = openingPrice + 792;
+  a.plots[0] = mature(3, now, 0);
+  const snapshot = previewGarden(a, 4);
+  assert.equal(snapshot.plots[0].kind, 3);
+  snapshot.plots[0].picked = 32;
+  assert.equal(a.plots[0].picked, 0);
+  assert(enterGarden(a, 4, 'visit'));
+  assert(purchase(a, 24));
+  a.wildSeeds = 2;
+  assert(care(a, 0, 'feed'));
+  assert(!care(a, 0, 'feed'));
+  a.climate.frequency = 2;
+  const balance = a.coins;
+  assert(!enterGarden(a, 2, 'visit'));
+  assert(enterGarden(a, 2, 'coins'));
+  assert.equal(a.coins, balance - openingPrice);
+  assert.equal(a.wildSeeds, 0);
+  assert.equal(a.climate.frequency, 0);
+  assert.equal(a.pets, 0);
+  assert.equal(a.plots[0], null);
+  assert.equal(careStatus(a, 0).action, 'feed');
+  a.basket[2] = 12;
+  const loaded = restore(JSON.parse(JSON.stringify(a)), now);
+  renew(loaded, now + 7 * hour);
+  assert(enterGarden(loaded, 4, 'visit'));
+  assert.equal(loaded.basket[2], 0);
+  assert.equal(loaded.pets, 1024);
+  assert.equal(loaded.plots[0].kind, 3);
+  assert.equal(loaded.wildSeeds, 2);
+  assert.equal(loaded.climate.frequency, 2);
+  assert(care(loaded, 0, 'collect'));
+  assert(!care(loaded, 0, 'collect'));
+  assert(enterGarden(loaded, 2, 'visit'));
+  assert.equal(loaded.basket[2], 12);
+  assert(valid(loaded));
+  loaded.estates.push(loaded.estates[0]);
+  assert(!valid(loaded));
+});
+test('estate requires three completed videos for the same location, survives reload and ignores late, cancelled and double taps', async () => {
+  const s = fresh();
+  s.coins = 8000;
+  assert(relocate(s, 0));
+  let close,
+    count = 0;
+  const g = new Game(
+    s,
+    { write: async (v) => valid(v) },
+    {
+      ...host,
+      ads: {
+        available: true,
+        offer: () =>
+          new Promise((r) => {
+            count++;
+            close = r;
+          }),
+      },
+    },
+  );
+  const offer = async (id, status, leave = false) => {
+    g.go('city');
+    g.planner.previewCity = id;
+    const attempt = g.enterRegion(id);
+    await g.enterRegion(id);
+    if (leave) g.go('world');
+    close({ status });
+    await attempt;
+  };
+  await offer(1, 'completed', true);
+  await offer(1, 'cancelled');
+  assert.equal(s.videos[1], 0);
+  await offer(1, 'completed');
+  await offer(2, 'completed');
+  await offer(1, 'completed');
+  assert.equal(s.climate.city, 0);
+  assert.equal(restore(JSON.parse(JSON.stringify(s))).videos[1], 2);
+  await offer(1, 'completed');
+  assert.equal(count, 6);
+  assert.equal(s.videos[1], 0);
+  assert.equal(s.videos[2], 1);
+  assert.equal(s.climate.city, 1);
+  assert.equal(s.coins, 8000);
+  g.go('city');
+  g.planner.previewCity = 0;
+  await g.enterRegion(0);
+  assert.equal(s.climate.city, 0);
+  assert.equal(count, 6);
+});
+test('real hour follows the selected region, returning from a long break resets travel and local light', () => {
+  const s = fresh(now);
+  relocate(s, 0);
+  assert.equal(displayTime(s), '11:00');
+  s.climate.shift = 1;
+  assert.equal(solarHour(s), 23);
+  renew(s, now + hour);
+  assert.equal(displayTime(s), '00:00');
+  s.light = 1;
+  renew(s, now + 4 * hour);
+  assert.equal(displayTime(s), '15:00');
+  assert.equal(s.climate.shift, 0);
+  assert.equal(readCard(postcard(s), s.now).light, 0);
+});
+test('free draw and repeated paid spins use universal seeds only when a crop is chosen', () => {
+  const s = fresh(now);
+  const roll = () => (prizes.slice(0, 5).reduce((sum, p) => sum + p.odds, 0) + 0.1) / 100;
+  assert(drawPrize(s, roll));
+  assert(!drawPrize(s, roll, 'coins'));
+  s.coins = spinCost * 2;
+  for (let i = 0; i < 2; i++) assert(drawPrize(s, roll, 'coins'));
+  assert.equal(s.coins, 0);
+  assert.equal(s.wildSeeds, 6);
+  assert.equal(
+    s.seeds.reduce((a, b) => a + b, 0),
+    0,
+  );
+  assert(!plant(s, 7, 0));
+  assert(plant(s, 2, 0));
+  assert(plant(s, 5, 1));
+  assert.equal(s.wildSeeds, 4);
+  assert(valid(s));
+});
+test('each aquatic and farm variety can be fed, collected once, and fed again', () => {
+  const s = fresh(now);
+  assert.equal(pondCount, 16);
+  assert.equal(residents.length, 21);
+  assert(!care(s, 1, 'buy'));
+  s.coins = 10000;
+  residents.forEach((animal, i) => {
+    if (s.livestock[i] === -1) assert(care(s, i, 'buy'));
+    assert(!care(s, i, 'buy'));
+    const before = s.coins;
+    assert(care(s, i, 'feed'));
+    renew(s, s.now + animal.hours * hour - 1);
+    assert(!care(s, i, 'collect'));
+    renew(s, s.now + 1);
+    assert(care(s, i, 'collect'));
+    assert.equal(s.coins, before + animal.revenue - animal.feed);
+    assert(!care(s, i, 'collect'));
+    assert(care(s, i, 'feed'));
+    assert(valid(s));
+  });
+});
+test('all eleven breeds and active companions fit into one full public garden', () => {
+  const s = fresh(now);
+  s.coins = 12000;
+  for (const i of [8, 9, 10, 11, 12, 13, 14, 15, 22, 23, 24]) assert(purchase(s, i));
+  assert.equal(s.pets, 2047);
+  s.plots = Array.from({ length: 168 }, (_, i) => mature(i % 8, s.now, i));
+  s.climate.city = 3;
+  const code = postcard(s);
+  assert(code.length <= 486);
+  const visitor = readCard(code, now);
+  assert.equal(visitor.pets, 2047);
+  assert.equal(visitor.cat, 9);
+  assert.equal(visitor.dog, 10);
+  assert.equal(visitor.plots.length, 168);
+});
+
+import { CameraRig } from '../creator/Camera.ts';
+import { bounds } from '../creator/Meadow.ts';
+
+test('each owned mount raises the rider view, moves inside the fence, turns, and returns on foot', () => {
+  const s = fresh(now);
+  const rig = new CameraRig();
+  for (let i = 18; i <= 20; i++) {
+    rig.reset();
+    rig.ride(i, s);
+    rig.update(s, 0.05, true);
+    assert.equal(rig.view.eye[1], [1.65, 2.1, 2.36][i - 18]);
+    assert.equal(rig.mount.draw().mesh.texture, 'riding');
+    const initial = rig.feet[2];
+    rig.keys.add('KeyW');
+    for (let n = 0; n < 25; n++) rig.update(s, 0.04, false);
+    const slow = initial - rig.feet[2];
+    assert(slow > 1);
+    const z = rig.feet[2];
+    rig.mount.fast = true;
+    for (let n = 0; n < 25; n++) rig.update(s, 0.04, false);
+    assert(z - rig.feet[2] > slow);
+    rig.yaw = Math.PI * 0.5;
+    for (let n = 0; n < 400; n++) rig.update(s, 0.04, false);
+    assert(rig.feet[0] < bounds(s.plots.length).right);
+    assert.equal(rig.view.yaw, Math.PI * 0.5);
+    rig.dismount(true);
+    assert.equal(rig.mount, undefined);
+    assert.equal(rig.keys.size, 0);
+  }
+});
+test('every fruit tree shows buds and flowers before the initial small crop', () => {
+  for (let i = 0; i < varieties.length; i++) {
+    const s = fresh(now),
+      v = varieties[i];
+    s.seeds[i] = 1;
+    assert(plant(s, i, 2));
+    const t = s.plots[2];
+    assert(water(t, now));
+    for (const [fraction, stage] of [
+      [0.47, 3],
+      [0.7, 4],
+      [0.92, 5],
+      [1, 6],
+    ]) {
+      const at = now + Math.round((v.sapling + fraction * (v.bearing - v.sapling)) * day);
+      assert.equal(phase(t, at), stage);
+      if (stage < 6) assert.equal(available(t, at), 0);
     }
   }
 });

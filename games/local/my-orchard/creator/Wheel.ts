@@ -1,7 +1,7 @@
 import type { Game } from './Game';
 import { mid, brown, leaf, cream } from './Board';
 import { clamp, smooth } from './Geometry';
-import { prizes, receipts } from './Rewards';
+import { prizes, receipts, spinCost } from './Rewards';
 
 // Clockwise angles from the pointer. The gold 15-coin wedge straddles twelve o'clock.
 export const centers = prizes.map(
@@ -103,13 +103,13 @@ export class Wheel {
       g.text(p.odds + '%', 309, top - 10, 16, leaf, 55);
       g.text(p.detail, 214, top + 11, 13, brown, 253);
     });
-    g.text('空转仅供体验，不发奖、不计入记录', mid, y + 529, 14, '#93481b');
+    g.text('空转仅供体验，不发放奖励', mid, y + 529, 14, '#93481b');
     g.button('dismiss-prizes', '知道了', mid, y + 565, 155, dismiss, 'green', 39, 16);
   }
   show(g: Game) {
     if (this.info) return this.details(g);
     if (!g.save.rewards.drawn && !this.active) this.demo = false;
-    const y = g.panel('幸运转盘', 538, () => g.go('journal')),
+    const y = g.panel('幸运转盘', 538, () => g.go(g.drawBack)),
       cy = y + 200;
     const p = g.p,
       r = g.save.rewards;
@@ -212,27 +212,34 @@ export class Wheel {
       );
     } else {
       const preview = () => this.preview(g);
+      const video = g.canOffer;
       g.button(
         'demo-spin',
-        '空转体验',
-        g.canOffer ? 114 : mid,
+        '空转',
+        video ? 82 : 116,
         y + 429,
-        g.canOffer ? 137 : 212,
+        video ? 78 : 113,
         preview,
-        'green',
+        'milk',
+        46,
+        16,
       );
       g.hit('demo-disc', '点击转盘空转，不发奖励', mid, cy, 277, 277, preview);
-      if (g.canOffer)
-        g.button('extra', '视频加抽 1 次', 272, y + 429, 154, () => g.gift(true), 'milk', 46, 16);
+      if (video)
+        g.button('extra', '视频加抽', 185, y + 429, 111, () => g.gift(true), 'milk', 46, 15);
+      g.button(
+        'pay-spin',
+        '转一次 −' + spinCost,
+        video ? 300 : 256,
+        y + 429,
+        video ? 109 : 147,
+        () => void g.spin('coins'),
+        g.save.coins >= spinCost ? 'green' : 'off',
+        46,
+        15,
+      );
     }
     if (r.drawn && !spinning)
-      g.text(
-        this.demo ? '点击轮盘可以再次体验' : '今日免费次数已用完 · 空转不发奖',
-        mid,
-        y + 467,
-        14,
-        brown,
-        308,
-      );
+      g.text('余额 ' + g.save.coins + ' 金币 · 点盘面空转不发奖', mid, y + 467, 14, brown, 308);
   }
 }

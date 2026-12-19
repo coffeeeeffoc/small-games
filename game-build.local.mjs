@@ -249,7 +249,7 @@ const profiles = {
     },
     buildType: 'test',
     ads: [false],
-    backend: [false],
+    backend: [process.env.MY_ORCHARD_OFFLINE !== '1'],
     targets: [
       {
         platform: 'taptap',
@@ -261,7 +261,6 @@ const profiles = {
         platform: 'wechat',
         type: 'minigame',
         ads: 'configured',
-        backend: [process.env.MY_ORCHARD_OFFLINE !== '1'],
         appIds: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_APP_ID || '' },
         adUnits: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_AD_UNIT_ID || '' },
       },

@@ -11,7 +11,7 @@ import {
   seedling,
   varieties,
 } from './Crops';
-import { Save, fresh, night, restore, valid, asVisitor } from './Orchard';
+import { Save, fresh, night, restore, valid, asVisitor, catIds, dogIds } from './Orchard';
 
 // Snapshot only public appearance. No planting times, inventory, collection, identity
 // or currency. Keep all twelve fruit bits even in the last plot of a full yard.
@@ -59,12 +59,22 @@ export function postcard(s: Save) {
   // Older saves can own pets without an active favourite.
   const favourite = (id: number, mask: number) =>
     id >= 0 ? id & 3 : ([0, 1, 2, 3].find((i) => mask & (1 << i)) ?? 0);
+  const extra = s.pets >> 8;
+  const favoriteIndex = (ids: number[], preferred: number) =>
+    Math.max(
+      0,
+      ids.indexOf(preferred >= 0 ? preferred : (ids.find((i) => s.pets & (1 << i)) ?? -1)),
+    );
   const bytes = [
     s.plots.length,
     s.tree,
-    many ? s.pets : (s.cat + 1) * 5 + (s.dog < 0 ? 0 : s.dog - 3),
+    extra ? s.pets & 255 : many ? s.pets : (s.cat + 1) * 5 + (s.dog < 0 ? 0 : s.dog - 3),
     (s.outfit * 2 + Number(night(s))) |
-      (many ? 128 | (favourite(s.cat, s.pets) << 3) | (favourite(s.dog, s.pets >> 4) << 5) : 0),
+      (extra
+        ? (favoriteIndex(catIds, s.cat) * 5 + favoriteIndex(dogIds, s.dog)) << 3
+        : many
+          ? 128 | (favourite(s.cat, s.pets) << 3) | (favourite(s.dog, s.pets >> 4) << 5)
+          : 0),
   ];
   for (let i = 0; i < s.plots.length; i++) {
     const t = s.plots[i];
@@ -93,8 +103,8 @@ export function postcard(s: Save) {
   // Remainder two packs the 20 layout values in 16 bytes. Keeping
   // the climate trailer at six bytes fits both 250+236 share fields.
   const c = s.climate;
-  if (c.city >= 0 || c.until || c.shift || c.frequency) {
-    bytes[0] += 2;
+  if (extra || c.city >= 0 || c.until || c.shift || c.frequency) {
+    bytes[0] += 2 + extra;
     const slots = s.collection.layout;
     let word = 0,
       bits = 0;
@@ -155,8 +165,11 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
   if (encode(bytes) !== code) return null;
   const tail = bytes.pop();
   if (tail !== check(bytes) || bytes.length % 2) return null;
-  const regional = bytes[0] % columns === 2;
-  if (regional) bytes[0] -= 2;
+  const flag = bytes[0] % columns;
+  if (flag > 9) return null;
+  const extra = Math.max(0, flag - 2);
+  const regional = flag >= 2;
+  if (regional) bytes[0] -= flag;
   const decorated = bytes[0] % columns === 1;
   if (decorated) bytes[0]--;
   const [size, index, animals, meta] = bytes;
@@ -165,7 +178,7 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
     size > columns * maxRows ||
     size % columns ||
     index >= size ||
-    (meta < 128 && (animals >= 25 || meta >= 8))
+    (extra ? meta >= 240 : meta < 128 && (animals >= 25 || meta >= 8))
   )
     return null;
   const s = fresh(now);
@@ -204,7 +217,11 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
     s.collection = { layout, owned: Array.from(new Set(layout.filter(Boolean))) };
   }
   s.tree = index;
-  if (meta & 128) {
+  if (extra) {
+    s.pets = animals | (extra << 8);
+    s.cat = s.pets & 783 ? catIds[Math.floor((meta >> 3) / 5)] : -1;
+    s.dog = s.pets & 1264 ? dogIds[(meta >> 3) % 5] : -1;
+  } else if (meta & 128) {
     s.pets = animals;
     s.cat = animals & 15 ? (meta >> 3) & 3 : -1;
     s.dog = animals & 240 ? 4 + ((meta >> 5) & 3) : -1;
@@ -215,7 +232,7 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
   }
   s.outfit = (meta >> 1) & 3;
   s.clothes |= 1 << s.outfit;
-  s.light = 1 + (meta & 1);
+  s.light = s.climate.city >= 0 ? 0 : 1 + (meta & 1);
   const plots: Plot[] = [];
   for (let i = 4; i < bytes.length; i += 2) {
     if (plots.length >= size) return null;

@@ -2,6 +2,9 @@ import type { Game } from './Game';
 import { brown, leaf, mid } from './Board';
 import {
   stock,
+  companionItem,
+  petItem,
+  petId,
   catalog,
   canExpand,
   plantCount,
@@ -95,16 +98,16 @@ export function market(g: Game) {
   list.forEach((n, j) => {
     const x = mid + (j % 2 ? 83 : -83);
     const seed = n < 8,
-      pet = n >= 8 && n < 16;
+      pet = companionItem(n);
     const secret = seed && !unlocked(s, n);
     const id = 'item-' + n,
-      cy = y + (seed ? 224 : 231) + Math.floor(j / 2) * (seed ? 84 : 184);
+      cy = y + (seed ? 224 : pet ? 203 : 231) + Math.floor(j / 2) * (seed ? 84 : pet ? 121 : 184);
     const has = owned(s, n);
     const active = pet ? has : n === 16 + s.outfit;
     const label = secret ? '隐藏树' : names[n] + (seed ? grades[g.grade] : '');
     const cost = seed ? plantPrice(n, g.grade) : prices[n];
     const have = seed ? stock(s, g.grade)[n] : 0;
-    const size = seed ? 78 : 174;
+    const size = seed ? 78 : pet ? 114 : 174;
     g.rect(x, cy + 2, 155, size, '#bd8a56', 16);
     g.rect(
       x,
@@ -117,10 +120,10 @@ export function market(g: Game) {
       1.4,
     );
     if (secret) g.text('?', x - 43, cy, 34, '#ad8343');
-    else if (pet) p.image(icon(n), x, cy - 24, 142, 108);
+    else if (pet) p.image(icon(n), x, cy - 21, 90, 64);
     else p.image(icon(n), seed ? x - 43 : x, cy - (seed ? 0 : 29), seed ? 57 : 111);
     const cx = seed ? x + 29 : x,
-      ty = cy + (seed ? -16 : 46);
+      ty = cy + (seed ? -16 : pet ? 14 : 46);
     g.text(label, cx, ty, seed ? 14 : 16, brown, seed ? 94 : 138);
     if (has || secret)
       g.text(
@@ -186,8 +189,8 @@ export function detail(g: Game) {
     s = g.save,
     seed = n < 8,
     secret = seed && !unlocked(s, n),
-    pet = n >= 8 && n < 16,
-    feed = n >= 20;
+    pet = companionItem(n),
+    feed = n === 20 || n === 21;
   const has = owned(s, n),
     room = seed ? seedRoom(s) : 99,
     packed = seed && !secret && !room,
@@ -199,7 +202,7 @@ export function detail(g: Game) {
   const label = secret
     ? '神秘种子'
     : pet
-      ? names[n] + ' · ' + petNames[n - 8]
+      ? names[n] + ' · ' + petNames[petId(n)]
       : names[n] + (seed ? grades[g.grade] : '');
   const close = () => g.shop(g.tab);
   let y = 0;
@@ -404,8 +407,8 @@ export function detail(g: Game) {
             else g.shop(1);
             g.message('已装进背包，生长时可在树下施肥');
           } else if (pet) {
-            g.watchPet(n - 8);
-            g.message('点一下' + petNames[n - 8] + '，摸摸头');
+            g.watchPet(petId(n));
+            g.message('点一下' + petNames[petId(n)] + '，摸摸头');
           } else if (has) {
             g.play();
             g.message('已换上' + names[n]);
@@ -454,30 +457,31 @@ export function petPage(g: Game) {
   const { garden: s, p } = g;
   const ids = petNames.map((_, i) => i).filter((id) => s.pets & (1 << id));
   const rows = Math.ceil(ids.length / 2);
-  const height = rows * 100 + 177;
+  const dy = rows > 4 ? 73 : 100;
+  const height = rows * dy + 177;
   const y = g.panel(g.visitor ? '园中伙伴' : '我的伙伴', height, () => g.play());
   g.text('在园 ' + ids.length + ' 只 · 选一只和它玩', mid, y + 68, 15);
   ids.forEach((id, i) => {
     const x = mid + (i % 2 ? 82 : -82),
-      cy = y + 137 + Math.floor(i / 2) * 100;
+      cy = y + 90 + (Math.floor(i / 2) + 0.5) * dy;
     const selected = g.camera.watching === id;
     const action = 'see-' + i;
-    g.rect(x, cy + 2, 156, 91, '#c69458', 16);
+    g.rect(x, cy + 2, 156, dy - 9, '#c69458', 16);
     g.rect(
       x,
       cy,
       156,
-      91,
+      dy - 9,
       selected ? '#e3f0b8' : g.pressed === action ? '#ffe0a0' : '#fff9e8',
       16,
       selected ? '#638541' : '#d4ab75',
       2,
     );
-    p.image(icon(id + 8), x - 31, cy - 7, 84, 64);
+    p.image(icon(petItem(id)), x - 35, cy - 3, 72, 52);
     g.text(petNames[id], x + 39, cy - 13, 17, brown, 66);
-    g.text(names[id + 8], x + 39, cy + 10, 12, brown, 66);
-    if (selected) g.text('正在看', x - 30, cy + 31, 11, leaf);
-    g.hit(action, '选择' + petNames[id] + ' · ' + names[id + 8], x, cy, 156, 91, () =>
+    g.text(names[petItem(id)], x + 39, cy + 10, 12, brown, 66);
+    if (selected) g.text('正在看', x - 30, cy + dy * 0.31, 11, leaf);
+    g.hit(action, '选择' + petNames[id] + ' · ' + names[petItem(id)], x, cy, 156, dy - 9, () =>
       g.watchPet(id),
     );
   });

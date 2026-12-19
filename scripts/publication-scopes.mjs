@@ -6365,7 +6365,7 @@ export function reviewedSharedFileScopes({
           ) {
             const extra = file.endsWith('game-bootstrap.js')
               ? extraClubGames.slice(0, 1)
-              : [carromSource, ...extraClubGames];
+              : [carromSource, ...extraClubGames, 'games/local/my-orchard'];
             serviceSources.push(...extra.filter((source) => h5Sources.includes(source)));
           }
           const sharedConsumer = [

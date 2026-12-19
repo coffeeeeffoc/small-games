@@ -25,6 +25,7 @@ import {
   zero,
 } from './Geometry';
 import { bowl, inside } from './Meadow';
+import { Riding } from './Riding';
 import { Walker } from './Walker';
 
 export function nearestPlot(p: V, size: number) {
@@ -93,9 +94,21 @@ export class CameraRig {
   private azimuth = 0;
   private elevation = 0;
   private offset: V = zero;
+  mount?: Riding;
+  ride(animal: number, s: Save) {
+    this.back(true);
+    this.mount = new Riding(animal, this.yaw);
+    this.feet = freePoint(this.feet, s, this.mount.radius);
+    this.pitch = -0.108;
+  }
+  dismount(reduced: boolean) {
+    this.mount = undefined;
+    this.pitch = -0.038;
+    this.back(reduced);
+  }
   readonly walker = new Walker();
   get stride() {
-    return this.walker.stride;
+    return this.mount?.stride ?? this.walker.stride;
   }
   sensitivity = 1;
   private petYaw = 0;
@@ -125,6 +138,7 @@ export class CameraRig {
     this.walker.reset();
   }
   reset() {
+    this.mount = undefined;
     this.stop();
     this.mode = 'walk';
     this.watching = -1;
@@ -374,12 +388,14 @@ export class CameraRig {
       0,
       x * Math.sin(this.yaw) + y * Math.cos(this.yaw),
     ];
-    const pace = key('ShiftLeft', 'ShiftRight') ? 2.57 : 1.52;
+    const fast = !!key('ShiftLeft', 'ShiftRight');
+    const pace = this.mount?.pace(fast) ?? (fast ? 2.57 : 1.52);
+    const radius = this.mount?.radius ?? 0.29;
     let speed =
       Math.min(len(v), 1) * pace * (1 - (0.32 * Math.abs(x)) / (len(v) || 1) - 0.21 * clamp(y));
     if (this.waypoint) {
       v = sub(this.waypoint, this.feet);
-      speed = Math.min(1.61, len(v) * 4.4);
+      speed = Math.min(this.mount ? pace : 1.61, len(v) * 4.4);
       if (len(v) < 0.077) {
         this.waypoint = null;
         speed = 0;
@@ -388,15 +404,16 @@ export class CameraRig {
     const before = this.feet;
     if (speed > 0.06 && dt > 0) {
       const next = along(this.feet, unit(v), speed * dt);
-      const p = freePoint(next, s, 0.29);
+      const p = freePoint(next, s, radius);
       if (this.waypoint && len(sub(p, next)) > 0.001) {
         // Slide around a trunk even on a perfectly head-on approach.
         const tangent = unit([v[2], 0, -v[0]]);
-        this.feet = freePoint(along(p, tangent, Math.min(0.081, speed * dt)), s, 0.29);
+        this.feet = freePoint(along(p, tangent, Math.min(0.081, speed * dt)), s, radius);
       } else this.feet = p;
     }
     const delta = sub(this.feet, before);
     if (dt > 0) this.walking = len(delta) > 0.06 * dt;
+    if (this.mount) return this.mount.step(this.feet, this.yaw, delta, dt, reduced);
     return this.walker.step(this.feet, this.yaw, delta, dt, reduced);
   }
   update(s: Save, dt: number, reduced: boolean, pet?: Watch, preview = false): void {
@@ -419,8 +436,9 @@ export class CameraRig {
       v.fov = 2 * Math.atan(Math.tan(v.fov / 2) / this.zoom);
       v.eye = this.walk(s, dt, reduced);
       // Lean over the boots without pushing the eye through a nearby trunk.
-      const lean = 0.305 * smooth((-this.pitch - 0.54) / 0.95);
+      const lean = this.mount ? 0 : 0.305 * smooth((-this.pitch - 0.54) / 0.95);
       if (lean) v.eye = freePoint(add(v.eye, rad(-this.yaw, -lean)), s, 0.19, true);
+      if (this.mount) this.pitch = clamp(this.pitch, -0.6, 1.17);
       v.pitch = this.pitch;
       v.yaw = this.yaw;
     } else if (this.mode === 'tree' && !preview) {

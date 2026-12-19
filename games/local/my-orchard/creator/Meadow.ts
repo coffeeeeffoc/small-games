@@ -44,7 +44,7 @@ export function inside(p: V, size: number, pad = 0.52): V {
   return [clamp(p[0], b.left + pad, b.right - pad), p[1], clamp(p[2], b.back + pad, b.front - pad)];
 }
 function sky() {
-  const g = new Shape('sunrise'),
+  const g = new Shape('horizonA'),
     segments = 128;
   // A mirrored cylinder at the horizon, fading to a single colour overhead.
   for (let j = 0; j <= 32; j++) {
@@ -119,7 +119,7 @@ function earth() {
   }
   return g.finish();
 }
-function cottage(size: number, house: number, fence: number) {
+function cottage(size: number, house: number, fence: number, land: number) {
   const wall = house ? rgb(byId(house).color, 1.25) : white;
   const tilesTint = house ? rgb([0xacd4ff, 0xfa9169, 0x889fdb, 0xb4ce9b][house % 4]) : gray(0.89);
   const board = fence ? rgb(byId(fence).color, 1.14) : rgb(0xefd7b6);
@@ -197,7 +197,15 @@ function cottage(size: number, house: number, fence: number) {
   // The house sits outside the planted rows. It can be approached from the lane.
   const x = 7.45,
     z = b.back - 6.2;
-  g.block([x, 0, z], 8.2, 3.35, 5.9, stone, wall, Surface.Rock);
+  g.block(
+    [x, 0, z],
+    8.2,
+    3.35,
+    5.9,
+    house ? stone : stucco,
+    house ? wall : rgb(0xffe5b6),
+    Surface.Rock,
+  );
   g.block([x, 0, z + 2.97], 1.45, 2.34, 0.1, door, white, Surface.Bark);
   const windowAt = (cx: number, cy: number, cz: number, w = 1.27, h = 1.52) => {
     g.block([cx, cy, cz], w + 0.22, h + 0.2, 0.14, woodUV, timber, Surface.Bark);
@@ -233,7 +241,48 @@ function cottage(size: number, house: number, fence: number) {
     g.block([x + 4 * d, 0, z + 2.94], 0.26, 3.55, 0.22, woodUV, wood, Surface.Bark);
     const w: V = [0, 0, 7.14],
       h: V = [4.73 * d, -2.82, 0];
-    g.quad([x, 5.88, z - 3.57], w, h, roof, tilesTint, Surface.Rock, [0.5 * d, 0.86, 0]);
+    if (house) g.quad([x, 5.88, z - 3.57], w, h, roof, tilesTint, Surface.Rock, [0.5 * d, 0.86, 0]);
+    else {
+      // Overlap reed courses from the eaves to the ridge, with a rough hem
+      // and a bound crest. Local roof UVs orient the straw down the slope.
+      const normal: V = [0.52 * d, 0.854, 0];
+      for (let course = 0; course < 6; course++) {
+        const f = course / 6,
+          shade = 1.14 - 0.06 * course;
+        for (let i = 0; i < 62; i++) {
+          const base: V = [x + 4.73 * d * f, 6.19 - 2.98 * f, z - 3.68 + i * 0.118];
+          const h: V = [d * (0.89 + rng() * 0.18), -0.56 - rng() * 0.13, 0];
+          g.quad(
+            base,
+            [0, 0, 0.124],
+            h,
+            [rng(), 0, 0.071, 1],
+            rgb(0xd7a55c, shade * (0.84 + 0.24 * rng())),
+            Surface.Thatch,
+            normal,
+          );
+          g.quad(
+            add(base, h),
+            [0, 0, 0.124],
+            [0, -0.11 - 0.08 * rng(), 0],
+            [0, 0, 0.06, 0.3],
+            rgb(0x765432),
+            Surface.Thatch,
+            [d, 0, 0],
+          );
+        }
+      }
+      g.rod([x, 6.14, z - 3.7], [x, 6.14, z + 3.7], 0.21, 0.21, rgb(0xb87936), 10, woodUV);
+      for (let i = 0; i < 10; i++)
+        g.rod(
+          [x, 6.34, z - 3.4 + i * 0.75],
+          [x + 0.57 * d, 5.93, z - 3.4 + i * 0.75],
+          0.042,
+          0.04,
+          timber,
+          6,
+        );
+    }
     g.block([x + 4.61 * d, 2.98, z], 0.26, 0.18, 7.15, woodUV, timber, Surface.Bark);
     g.rod([x, 5.86, z + 3.56], [x + 4.78 * d, 3, z + 3.56], 0.145, 0.145, wood, 6, woodUV);
     g.rod([x + 0.9 * d, 0, z + 3.45], [x + 0.9 * d, 2.57, z + 3.45], 0.088, 0.084, wood, 6, woodUV);
@@ -253,17 +302,63 @@ function cottage(size: number, house: number, fence: number) {
       stucco[1] + v * stucco[3],
     );
   g.tri(g.size - 3, g.size - 2, g.size - 1);
-  windowAt(x, 3.63, z + 2.956, 0.78, 0.84);
+  if (house) windowAt(x, 3.63, z + 2.956, 0.78, 0.84);
+  else {
+    // A thick front skirt over the porch. Each bundle follows the ridge line
+    // down to a staggered end, leaving weathered straw visible from the path.
+    const normal: V = [0, 0.55, 0.835];
+    for (let i = -36; i < 36; i++) {
+      const dx = i * 0.127,
+        top = 6.21 - Math.abs(dx + 0.0635) * 0.63;
+      for (let j = 0; j < 3; j++) {
+        const f = j / 3,
+          drop = top - 2.93;
+        const base: V = [x + dx, top - f * drop, z + 3.72 + f * 0.61];
+        const slope: V = [0, -drop / 3 - 0.086 - rng() * 0.124, 0.26];
+        const color = rgb(j === 2 ? 0xcb9141 : 0xdfae62, 0.83 + rng() * 0.29);
+        g.quad(base, [0.132, 0, 0], slope, [rng(), 0, 0.083, 1], color, Surface.Thatch, normal);
+        g.quad(
+          add(base, slope),
+          [0.132, 0, 0],
+          [0, -0.058, 0.009],
+          [0, 0, 0.05, 0.27],
+          rgb(0x734624),
+          Surface.Thatch,
+          normal,
+        );
+      }
+    }
+    for (const d of [-1, 1])
+      g.rod(
+        [x, 6.22, z + 3.74],
+        [x + d * 4.62, 3.32, z + 3.74],
+        0.112,
+        0.092,
+        rgb(0xa77535),
+        7,
+        woodUV,
+      );
+  }
   g.block([x, 3.19, z + 3], 8.4, 0.22, 0.22, woodUV, timber, Surface.Bark);
-  g.block([x - 2.43, 3.9, z - 0.8], 0.86, 2.35, 0.77, stone, white, Surface.Rock);
-  g.block([x - 2.43, 6.21, z - 0.8], 1.08, 0.24, 0.99, stone, gray(0.62), Surface.Rock);
-  g.quad([x - 1.37, 2.85, z + 2.94], [2.74, 0, 0], [0, -0.38, 1.24], roof, white, Surface.Rock, up);
+  if (house) {
+    g.block([x - 2.43, 3.9, z - 0.8], 0.86, 2.35, 0.77, stone, white, Surface.Rock);
+    g.block([x - 2.43, 6.21, z - 0.8], 1.08, 0.24, 0.99, stone, gray(0.62), Surface.Rock);
+  }
+  g.quad(
+    [x - 1.37, 2.85, z + 2.94],
+    [2.74, 0, 0],
+    [0, -0.38, 1.24],
+    house ? roof : [0, 0, 1.8, 1],
+    house ? white : rgb(0xcda15d),
+    house ? Surface.Rock : Surface.Thatch,
+    up,
+  );
   // Far windbreaks have open gaps towards the mountain ridge.
-  for (let i = 0; i < 125; i++) {
+  for (let i = 0; i < (land === 3 ? 18 : land === 5 || land === 6 ? 62 : 106); i++) {
     const a = rng() * turn,
       r = 39 + rng() * 14,
       p: V = rad(a, r);
-    if (p[2] < b.back && Math.abs(p[0]) < 12) continue;
+    if (p[2] < b.back && Math.abs(p[0]) < 23) continue;
     if (p[2] > 0 && p[2] < b.front + 3 && Math.abs(p[0]) < b.right + 2) continue;
     const h = 1.1 + rng() * 4.4;
     g.rod(p, add(p, [0, h, 0]), h * 0.04, 0.05, timber, 5);
@@ -342,6 +437,7 @@ function meadow(x: number, z: number, plots: unknown[]) {
   for (let i = 0; i < 460; i++) {
     const px = x * 6 + 6 * rng(),
       pz = z * 6 + 6 * rng();
+    if (px < -27.8 && px > -37 && pz < 12 && pz > -14) continue;
     const path = Math.min(
       Math.abs(px - 2.4 + 0.5 * Math.sin(0.63 * pz) + 0.15 * Math.sin(1.73 * pz)),
       Math.abs(pz - 2.4 + 0.36 * Math.sin(px * 0.6)),
@@ -387,7 +483,7 @@ export class Meadow {
   private lawn = earth();
   private day = sky();
   private constellations = starField();
-  private stars: Geometry = { ...this.day, texture: 'starlight' };
+  private secondSky: Geometry = { ...this.day, texture: 'horizonB' };
   private bowl = basin();
   private boundary: Geometry[] = [];
   private scenery: ReturnType<typeof district> = [];
@@ -398,12 +494,12 @@ export class Meadow {
     const size = plots.length;
     const design = [size, layout[16], layout[17], land].join('/');
     if (this.design !== design) {
-      this.boundary = cottage(size, layout[16], layout[17]);
+      this.boundary = cottage(size, layout[16], layout[17], land);
       this.scenery = district(land, bounds(size).back);
       this.design = design;
     }
     const models = [
-      instance(night ? this.stars : this.day, v.eye),
+      instance(land >= 4 ? this.secondSky : this.day, v.eye),
       instance(this.lawn),
       ...this.scenery,
       ...this.plantings.draw(layout),

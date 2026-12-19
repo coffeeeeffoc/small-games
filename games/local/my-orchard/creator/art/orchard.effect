@@ -7,6 +7,8 @@ CCEffect %{
       rasterizerState: { cullMode: none }
       properties: &props
         albedo: { value: white }
+        clouds: { value: white }
+        nightClouds: { value: white }
         atmosphere: { value: [0,0,0,0] }
         climate: { value: [0,0,0,0] }
         viewportShift: { value: [0,0,1,1] }
@@ -120,6 +122,17 @@ CCProgram orchard-vs %{
         pos.xz += breeze*(flex*bend);
       }
     }
+    // The title dog follows the lane at x=2.35. Match the moving shoulder
+    // position and bend whole stems from their roots, never individual tips.
+    if(atmosphere.y<2. && (surface==6. || surface==0. || surface==12. || surface==10. || surface==1.)){
+      vec3 root=cc_matWorld[3].xyz;
+      vec2 base=surface==6.?pos.xz:root.xz;
+      vec2 relative=(base-vec2(2.34,atmosphere.y))*vec2(1.55,1.);
+      float weight=(1.-smoothstep(.23,1.02,length(relative)))*smoothstep(.01,.56,pos.y);
+      float side=relative.x>0.?1.:-1.;
+      pos.x+=side*weight*.49;
+      pos.y-=min(pos.y,.72)*weight*weight*.42;
+    }
     v_world=pos;
     vec4 clipPos=cc_matViewProj * vec4(pos,1.0);
     clipPos.xy+=viewportShift.xy*clipPos.w;
@@ -132,6 +145,14 @@ CCProgram orchard-fs %{
   #include <builtin/uniforms/cc-global>
   uniform Garden { vec4 climate; vec4 viewportShift; vec4 atmosphere; };
   uniform sampler2D albedo;
+  uniform sampler2D clouds;
+  uniform sampler2D nightClouds;
+  vec3 sunDirection() {
+    float t=(atmosphere.w-6.)*.261799388;
+    // Low sun behind the rain shower keeps a visible arc above the trees.
+    if(atmosphere.x==9.)return normalize(vec3(.32*cos(t),.29*sin(t),1.));
+    return normalize(vec3(cos(t),.84*sin(t),.54*sin(t)));
+  }
   in vec2 v_uv;
   in vec3 v_world;
   in vec3 v_n;
@@ -139,13 +160,12 @@ CCProgram orchard-fs %{
   in vec4 v_coat;
   vec3 air(vec3 color,vec3 ray,float dist,float night) {
     float w=atmosphere.x;
-    float hour=atmosphere.y;
     float horizon=1.-smoothstep(.03,.69,abs(ray.y));
     float farSky=smoothstep(42.,92.,dist);
-    if(hour==1.)color=color*vec3(1.06,.96,.88)+vec3(.17,.079,.029)*horizon;
-    if(hour==2.)color=color*vec3(.98,1.04,1.08);
-    if(hour==4.)color*=vec3(.85,.94,1.16);
-    if(hour==3.)color=color*vec3(1.,.65,.58)+vec3(.38,.106,.056)*horizon*mix(.3,1.,farSky)+vec3(.07,.01,.15)*farSky;
+    float elevation=sin((atmosphere.w-6.)*.261799388);
+    float warm=1.-smoothstep(.02,.46,abs(elevation));
+    color*=mix(vec3(1.),vec3(1.075,.755,.575),warm);
+    color+=warm*vec3(.22,.076,.023)*horizon*farSky;
     if(w==0.)return color;
     float mist=0.;
     vec3 veil=vec3(.73,.79,.84);
@@ -165,12 +185,6 @@ CCProgram orchard-fs %{
     if(w==10.||w==11.){mist=.062;veil=vec3(.86,.90,.97);}
     if(w==13.)mist=.24;
     if(mist>0.) color=mix(color,veil*mix(1.,.24,night),1.-exp(-mist*max(0.,dist-.95)));
-    if(w==9.&&farSky>.01){
-      float d=length(ray.xy-vec2(.18,-.11));
-      float u=(d-.52)*14.;
-      vec3 band=.58+.39*cos(6.283*(u*.78+vec3(.23,-.08,-.39)));
-      color=mix(color,band,farSky*smoothstep(-.13,.08,u)*(1.-smoothstep(.89,1.1,u))*smoothstep(.01,.15,ray.y)*.72);
-    }
     if(w==14.){
       vec2 q=ray.xy-vec2(-.32,.78);
       float slope=q.x/max(.05,-q.y);
@@ -189,7 +203,7 @@ CCProgram orchard-fs %{
   }
   vec4 frag () {
     float s=floor(v_tint.w+0.5);
-    float night=climate.x;
+    float night=1.-smoothstep(-.24,.24,sin((atmosphere.w-6.)*.261799388));
     if(s==22.0){
       float d=length(v_world-cc_cameraPos.xyz);
       if(d<.7||v_world.y<.025)discard;
@@ -199,7 +213,7 @@ CCProgram orchard-fs %{
     }
     if(s==19.0) {
       float d=length(v_uv-.5);
-      if(d>.49 || (atmosphere.x>=2. && atmosphere.x!=9. && atmosphere.x!=14.))discard;
+      if(v_n.y<.39||d>.49 || (atmosphere.x>=2. && atmosphere.x!=9. && atmosphere.x!=14.))discard;
       float glow=.74+.23*sin(climate.y*1.5+79.*v_n.x+128.*v_n.y);
       return vec4(v_tint.rgb*glow*(1.-smoothstep(.07,.49,d)),1.);
     }
@@ -230,22 +244,58 @@ CCProgram orchard-fs %{
       texel.rgb=mix(texel.rgb,texture(albedo,uv).rgb,eyelid);
     }
     if(s==5.0) {
-      float heaven=smoothstep(0.54,0.78,-viewDir.y);
-      vec3 zenith=mix(vec3(0.105,0.44,0.82),vec3(.006,.009,.024),night);
-      // Project the cloud band along the wind. Two overlapping passes
-      // crossfade at the end of each drift, leaving the ridge and sun fixed.
-      if(night<.5 && v_uv.y<.455 && heaven<1.) {
-        vec2 drift = fract(climate.y/64.+vec2(.5,0.))-.5;
-        float flow = .22*viewDir.z-.079*viewDir.x;
-        float layer = smoothstep(.07,.30,v_uv.y);
-        vec2 offset = drift*flow*mix(.39,1.,layer);
-        vec2 skyU = 1.-abs(1.-mod(v_coat.x-offset,2.));
-        vec3 a = texture(albedo,vec2(skyU.x,v_uv.y)).rgb;
-        vec3 b = texture(albedo,vec2(skyU.y,v_uv.y)).rgb;
-        float mask = (1.-smoothstep(.397,.455,v_uv.y))*smoothstep(.035,.16,v_uv.x);
-        texel.rgb=mix(texel.rgb,mix(a,b,smoothstep(0.,.5,abs(drift.x))),mask);
+      vec3 ray=-viewDir;
+      float altitude=asin(clamp(ray.y,-1.,1.));
+      // Center each regional skyline in the forward half. The back uses the
+      // outer landscape, not a second copy of the main landmark.
+      float sweep=mod(v_coat.x-.25+.404,2.);
+      float u=1.-abs(1.-sweep);
+      float across=sweep>1.?mix(1.,.66,sweep-1.):u;
+      float row=mod(atmosphere.z,4.);
+      float upper=row*.25+.004;
+      float lower=(row+1.)*.25-.004;
+      float v=clamp(.816-altitude*1.86,0.,1.);
+      vec3 coast=texture(albedo,vec2(across,mix(upper,lower,v))).rgb;
+      if(sweep>1.65){
+        vec3 west=texture(albedo,vec2((2.-sweep)*.59,mix(upper,lower,v))).rgb;
+        coast=mix(coast,west,smoothstep(1.65,1.85,sweep));
       }
-      return vec4(air(mix(texel.rgb,zenith,heaven),-viewDir,dist,night),1.0);
+      float drift=climate.y*.0016;
+      float cu=1.-abs(1.-mod(v_coat.x+drift,2.));
+      float cv=clamp(.48-altitude*.54,.015,.43);
+      vec3 cloudDay=texture(clouds,vec2(cu,cv)).rgb;
+      float heaven=smoothstep(.65,1.25,altitude);
+      cloudDay=mix(cloudDay,vec3(.09,.37,.69),heaven);
+      vec3 cloudNight=texture(nightClouds,vec2(cu,cv)).rgb;
+      vec3 blue=mix(cloudDay,mix(cloudNight,vec3(.005,.011,.033),heaven),night);
+      float heightFade=smoothstep(.0,.078,v);
+      float skyBlue=smoothstep(.035,.145,coast.b-coast.r)*smoothstep(.53,.83,coast.b);
+      float skyline=heightFade*(1.-skyBlue*(1.-smoothstep(.19,.59,v)));
+      vec3 land=coast*mix(vec3(1.),vec3(.104,.148,.24),night);
+      vec3 sky=mix(blue,land,skyline);
+      vec3 sun=sunDirection();
+      float disk=distance(ray,sun);
+      float lunar=distance(ray,-sun);
+      float clearSky=1.-smoothstep(.35,.85,skyline);
+      float warm=1.-smoothstep(.02,.41,abs(sun.y));
+      sky+=vec3(1.,.51,.16)*warm*exp(-disk*3.)*.72;
+      sky+=clearSky*(vec3(1.,.91,.72)*(1.-smoothstep(.016,.019,disk)+.43*exp(-disk*11.)));
+      float shade=length(ray+sun+vec3(.013,.004,0.));
+      sky+=clearSky*vec3(.83,.89,1.)*((1.-smoothstep(.021,.024,lunar))*smoothstep(.021,.023,shade)+.21*exp(-lunar*10.));
+      sky=air(sky,ray,dist,night);
+      if(atmosphere.x==9.){
+        // The primary spray bow subtends 40–42 degrees from an antisolar
+        // axis. Finite overlapping colour bands and a very faint secondary.
+        float a=acos(clamp(dot(ray,-sun),-1.,1.));
+        vec3 delta=(a-vec3(.737,.718,.698))/.018;
+        vec3 spectrum=exp(-delta*delta);
+        float alpha=clearSky*smoothstep(.01,.17,ray.y)*(1.-night);
+        float shadow=smoothstep(.735,.75,a)*(1.-smoothstep(.83,.885,a));
+        sky+=alpha*(.31*spectrum*(1.-.72*sky)+.048*(1.-smoothstep(.69,.733,a))-.042*shadow);
+        vec3 outer=(a-vec3(.875,.90,.929))/.027;
+        sky+=alpha*.065*exp(-outer*outer);
+      }
+      return vec4(sky,1.);
     }
     vec3 base=v_tint.rgb;
     bool leaf=s==1.0 || s==6.0 || s==10.0;
@@ -253,6 +303,14 @@ CCProgram orchard-fs %{
       if(texel.a < (s==6.0 ? 0.32 : 0.43)) discard;
       if(climate.z==1.0 && climate.w>0.0 && dist<climate.w*.76)discard;
       if(dot(viewDir,n)<0.0)n=-n;
+      base*=texel.rgb;
+    } else if(s==23.){
+      float strand=floor(v_uv.x*83.);
+      float variation=fract(sin(strand*53.137)*3221.);
+      base*=.73+.4*variation+.12*sin(v_uv.x*316.+v_uv.y*1.2);
+      base*=mix(.74,1.04,smoothstep(0.,.45,v_uv.y));
+    } else if(s==24.){
+      if(texel.a<.51)discard;
       base*=texel.rgb;
     } else if(s==7.0) {
       vec2 p=v_world.xz;
@@ -276,13 +334,30 @@ CCProgram orchard-fs %{
       base=mix(base,mix(vec3(.20,.37,.23),vec3(.53,.77,.97),canopy),.69);
       base+=.097*pow(.5+.5*sin(29.*d.y+13.*d.x+climate.y),7.);
       base*=1.-.31*smoothstep(.435,.5,r);
+      if(v_world.x < -28.){
+        // Shallow pond. The moving lines of concentrated light are distorted
+        // by a second wave field, so the bank stays still under the ripples.
+        vec2 p=v_world.xz*5.2;
+        float t=climate.y*.72;
+        vec2 warp=p+.44*sin(p.yx*1.32+t)+.32*sin(p*2.1-t);
+        float waves=sin(warp.x*1.43+t)+cos(warp.y*1.57-1.3*t)+sin(dot(warp,vec2(.9,-.82))+t);
+        float caustic=.09*pow(max(0.,1.-abs(waves)*.62),4.);
+        float reflection=.4+.31*sin(p.y*.47+p.x*.34+w*.85)+.09*waves;
+        base=mix(vec3(.056,.247,.227),vec3(.17,.425,.428),reflection)+vec3(.64,.96,.86)*caustic;
+        base+=.034*sin(p.x*4.+warp.y*2.+t);
+        base*=1.-.41*smoothstep(.34,.5,r);
+      }
     } else if (s==3.0) {
       float mask=clamp((v_tint.w-3.0)/.45,0.0,1.0);
-      vec2 st=fract(v_coat.xy)*.244+.003;
+      vec2 st=(1.-abs(1.-mod(v_coat.xy,2.)))*.244+.003;
       float strand=texture(albedo,st+vec2(v_coat.z*.25,.5)).r;
       vec3 bump=texture(albedo,st+vec2(.0,.75)).xyz-.5;
-      n=normalize(n+vec3(bump.xy,.0)*(.29-.21*mask));
-      vec3 coat=base*(.34+strand*1.05);
+      float detail=1.-smoothstep(.75,3.9,dist);
+      float dog=step(.5,v_coat.z);
+      // Fibre variation follows the skinned coat. No fixed world-space
+      // bump on dogs turning in front of the light.
+      n=normalize(n+vec3(bump.xy,.0)*.11*(1.-dog)*detail*(1.-mask));
+      vec3 coat=base*(1.+(strand-.62)*mix(.64,.47,dog)*(.4+.6*detail));
       base=mix(coat,texel.rgb,mask);
     } else if(s==4.0||s==16.0){
       base=texel.rgb;
@@ -295,7 +370,7 @@ CCProgram orchard-fs %{
       base = mix(base*(1.+.081*weave+.17*exp(-abs(v_uv.y-.034)*11.)),vec3(.86,.77,.49),thread*.71);
     } else if(s==17.0){
       base=mix(base,vec3(.87,.42,.48),.75);
-    } else if(s!=0.0 && s!=15.0 && s!=18.0 && s!=20.0){
+    } else if(s!=0.0 && s!=15.0 && s!=18.0 && s!=20.0 && s<25.){
       base*=texel.rgb;
     }
     // Keep the whole peel out of specular, rim and screen-space sky effects.
@@ -303,7 +378,7 @@ CCProgram orchard-fs %{
     if(s==2.0 || s==15.0) {
       float w=atmosphere.x;
       float cloud=w==2.?.92:((w>=3. && w<=8.) || w==12.)?.76:1.;
-      float facingSun=max(0.,dot(n,normalize(vec3(-.58,.78,.37))));
+      float facingSun=max(0.,dot(n,sunDirection()));
       vec3 diffuseDay=vec3(.54,.56,.58)+vec3(.33,.31,.29)*facingSun+.085*n.y;
       float light=(1.-smoothstep(.45,4.4,dist))*min(1.,climate.z);
       vec3 pigment=base*mix(diffuseDay*cloud,vec3(.35,.36,.43)+.26*light+.09*facingSun+.06*n.y,night);
@@ -313,7 +388,7 @@ CCProgram orchard-fs %{
       float blur=climate.w>0.0?clamp((abs(dist-climate.w)-climate.w*.16)*1.32/dist,0.0,1.0):1.0;
       return vec4(pigment,dist<.092?0.:blur);
     }
-    vec3 lightDir=normalize(vec3(-0.58,0.78,0.37));
+    vec3 lightDir=sunDirection();
     float ndl=dot(n,lightDir);
     float rim=pow(clamp(1.0-dot(n,viewDir),0.0,1.0),3.0);
     float diffuse=max(0.0,ndl);
@@ -332,6 +407,7 @@ CCProgram orchard-fs %{
       float sharp=s==4.0?135.0:66.0;
       float lobes=.47*pow(spec,sharp)+.10*pow(spec,11.0);
       if(s==4.0)lobes*=.36*(1.-v_coat.w);
+      if(s==11. && v_world.x < -28.)lobes*=.09;
       if(s==16.0||s==17.0)lobes*=.24;
       if(s==18.)lit+=base*.22;
       vec3 sky=vec3(.50,.72,.95)*smoothstep(.15,.8,reflect(-viewDir,n).y);
@@ -340,11 +416,28 @@ CCProgram orchard-fs %{
       float catchLight=smoothstep(.86,.985,dot(refl,normalize(vec3(.15,.6,-.86))));
       lit+=vec3(.42,.51,.58)*catchLight*(.135+.33*rim);
     }
+    if(s>=25. && s<=27.){
+      vec2 p=v_world.xz;
+      // A water film softens the upper silhouette; sunlight crosses both the
+      // pigmented back and fins. Scale rows are anchored to the body UVs.
+      float wave=sin(p.x*16.+climate.y+1.8*sin(8.*p.y-climate.y*1.4));
+      float waterLight=.5+.5*sin(19.*p.y-climate.y*2.+1.1*wave);
+      if(s==25.){
+        vec2 grid=v_uv*vec2(18.,25.);
+        grid.x+=.5*mod(floor(grid.y),2.);
+        vec2 cell=fract(grid)-.5;
+        float line=cell.y+cell.x*cell.x*1.65;
+        lit*=1.-.24*smoothstep(.20,.49,line)*smoothstep(.16,.26,v_uv.y);
+        lit+=.043*exp(-120.*line*line);
+      }else if(s==26.)lit*=.91+.09*sin(v_uv.y*53.);
+      else lit=mix(lit,vec3(.19,.43,.38),v_uv.y*(.33+.15*cos(75.*v_uv.x/max(.035,v_uv.y))));
+      lit=mix(lit*.79,vec3(.15,.41,.37),.11+.23*rim)+.09*waterLight*waterLight;
+    }
     if(s==16.0||s==4.0)lit=mix(lit,base,.48);
     if(s==17.0)lit=mix(lit,base*.84,.63);
     if(s==3.0) {
       lit=mix(lit,base*vec3(.97,.94,.92),.32+.45*(v_tint.w-3.0));
-      lit+=vec3(.94,.78,.55)*rim*(.042+.066*diffuse);
+      lit+=vec3(.94,.78,.55)*rim*(.021+.033*diffuse);
       lit+=base*0.085;
     }
     if(s==1.0)lit+=vec3(.9,1.,.85)*(.105*pow(spec,26.0));

@@ -15,6 +15,7 @@ export const h5BasicServiceGames = [
   'letters-words2',
   'tetracube',
   'skybound-odyssey',
+  'my-orchard',
 ];
 
 // Shared service sources use modern syntax that older Android WebViews reject before any
@@ -60,8 +61,8 @@ export async function prepareGameServices(
     path.join(directory, 'game-service-config.js'),
     `globalThis.__COMPETITION_CONFIG__ = Object.freeze(${JSON.stringify(config)});\n`,
   );
-  if (game === 'skybound-odyssey') {
-    // Its Three.js bundle imports the shared client itself with an IndexedDB
+  if (game === 'skybound-odyssey' || game === 'my-orchard') {
+    // Each game imports the shared client itself with an IndexedDB
     // identity adapter. A second bootstrap would open a different guest.
     const entry = path.join(directory, 'index.html');
     const tag = '<script src="./game-service-config.js"></script>';

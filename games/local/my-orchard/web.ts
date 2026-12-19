@@ -9,21 +9,50 @@ import { phase } from './creator/Crops';
 import { pawFile } from './creator/Pets';
 declare const ORCHARD_API: string;
 function connect(store: SaveStore): Network | undefined {
-  if (typeof ORCHARD_API === 'undefined' || !ORCHARD_API) return;
-  const config = { game: 'my-orchard', apiUrl: ORCHARD_API, platform: 'h5' };
+  const injected = (globalThis as any).__COMPETITION_CONFIG__;
+  const apiUrl = injected
+    ? injected.game === 'my-orchard' &&
+      injected.platform === 'h5' &&
+      injected.competitionEnabled === true
+      ? injected.apiUrl
+      : ''
+    : typeof ORCHARD_API === 'string'
+      ? ORCHARD_API
+      : '';
+  if (!apiUrl || !(globalThis as any).__createCompetitionIdentity) return;
+  const config = { game: 'my-orchard', platform: 'h5', apiUrl };
   async function post(path: string, body: unknown, owner?: { token: string }) {
-    const response = await fetch(ORCHARD_API + path, {
-      method: 'POST',
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10000),
-      headers: {
-        'content-type': 'application/json',
-        ...(owner ? { authorization: 'Bearer ' + owner.token } : {}),
-      },
-    });
-    const result = await response.json();
-    if (!response.ok) throw Object.assign(Error('Orchard request failed'), { code: result.error });
-    return result;
+    const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        (async () => {
+          const response = await fetch(apiUrl + path, {
+            credentials: 'omit',
+            redirect: 'error',
+            method: 'POST',
+            body: JSON.stringify(body),
+            signal: controller?.signal,
+            headers: {
+              'content-type': 'application/json',
+              ...(owner ? { authorization: 'Bearer ' + owner.token } : {}),
+            },
+          });
+          const result = await response.json();
+          if (!response.ok)
+            throw Object.assign(Error('Orchard request failed'), { code: result.error });
+          return result;
+        })(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            controller?.abort();
+            reject(Error('Orchard timeout'));
+          }, 10000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
   const identity = (globalThis as any).__createCompetitionIdentity({
     config,

@@ -39,6 +39,7 @@ export const mid = 195,
   cream = '#fffaf0',
   leaf = '#3e7026';
 export class Board {
+  clearHud = false;
   controls = new Controls();
   p!: PaintPort;
   h = 780;
@@ -88,6 +89,11 @@ export class Board {
     this.p.box(x - w / 2, y - h / 2, w, h, c, r, edge, stroke);
   }
   paper(x: number, y: number, w: number, h: number, kind = 'milk', r = 20) {
+    if (this.clearHud) {
+      if (kind === 'green') this.rect(x, y, w, h, '#3059218f', r, '#e9f8cb99', 1);
+      else if (kind === 'milk') this.rect(x, y, w, h, '#12241527', r, '#ffffed61', 1);
+      return;
+    }
     const green = kind === 'green',
       off = kind === 'off';
     this.rect(x, y + 4, w + 3, h + 3, '#3b200f50', r + 2);
@@ -122,9 +128,9 @@ export class Board {
       x,
       yy,
       size,
-      kind === 'green' ? cream : kind === 'off' ? '#67563d' : brown,
+      this.clearHud ? cream : kind === 'green' ? cream : kind === 'off' ? '#67563d' : brown,
       w - 14,
-      kind === 'green' ? '#315919' : '',
+      this.clearHud ? '#263622' : kind === 'green' ? '#315919' : '',
     );
     if (kind !== 'off') this.hit(id, label, x, y, w, h, run);
   }
@@ -142,7 +148,15 @@ export class Board {
     const n = this.pressed === id ? 3 : 0;
     this.paper(x, y + n, size, size + 6, active ? 'green' : 'milk', 16);
     this.p.image(key, x, y - 9 + n, size * 0.63);
-    this.text(label, x, y + 16 + n, 13, active ? cream : brown, size - 4);
+    this.text(
+      label,
+      x,
+      y + 16 + n,
+      13,
+      this.clearHud || active ? cream : brown,
+      size - 4,
+      this.clearHud ? '#233524' : '',
+    );
     this.hit(id, label, x, y, size + 2, size + 8, run);
   }
   chip(id: string, label: string, key: string, x: number, y: number, run: () => void, size = 42) {

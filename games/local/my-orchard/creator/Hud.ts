@@ -1,8 +1,19 @@
+import { conditions, displayTime } from './Climate';
 import { weatherLabel } from './Planner';
 import { earlyFruit } from './Crops';
 import type { Game } from './Game';
 import { brown, cream, mid } from './Board';
-import { currentTree, icon, names, night, petNames, plantCount, tasks, total } from './Orchard';
+import {
+  currentTree,
+  icon,
+  names,
+  petItem,
+  night,
+  petNames,
+  plantCount,
+  tasks,
+  total,
+} from './Orchard';
 import {
   available,
   count,
@@ -38,24 +49,29 @@ export function drawTitle(g: Game) {
     60,
     24,
   );
-  g.button('trees', '果园地图', mid, h * 0.938, 131, () => g.map(), 'milk', 37, 15);
-  if (g.host.debug)
-    g.button(
-      'trial',
-      g.trial ? '退出试用' : '切换试种',
-      g.left + 69,
-      37,
-      108,
-      () => g.trialMode(),
-      'milk',
-      37,
-      14,
-    );
+  if (!g.save.welcome)
+    g.button('estates', '我的果园', mid, h * 0.938, 153, () => g.planner.world(g), 'milk', 42, 16);
+  if (g.host.debug) {
+    p.image('art9', g.left + 28, 35, 26);
+    g.text(g.save.coins + ' +', g.left + 79, 35, 17, cream, 76, '#382716');
+    g.hit('title-coins', '试用金币', g.left + 60, 35, 110, 46, () => g.developerCoins());
+  }
   gear(g);
 }
 function badge(g: Game, x: number, y: number, label: string) {
   g.rect(x, y, Math.max(19, label.length * 8 + 13), 20, '#b64125', 11, '#fff7dd', 1.6);
   g.text(label, x, y, 12, cream, 64);
+}
+function climateButton(g: Game) {
+  const s = g.garden,
+    w = conditions(s).weather;
+  const title = weatherLabel(s);
+  const sign = ['', '☀', '☁', '☂', '☂', '☂', '❄', '↻', '≈', '⌒', '❄', '❆', '↻', '≋', '☀'][
+    w
+  ];
+  g.text(sign + ' ' + title, mid, 82, 16, cream, 238, '#243829');
+  g.text(displayTime(s) + '   ›', mid, 103, 13, '#fff7cc', 160, '#243829');
+  g.hit('world', '世界天气 ' + title, mid, 92, 210, 47, () => g.planner.world(g));
 }
 function status(g: Game) {
   const { p, left, right, save: s } = g;
@@ -64,24 +80,14 @@ function status(g: Game) {
   if (g.visitor) {
     g.button('return', '回家', left + 52, 37, 86, () => g.leave(), 'green', 42);
     g.tag('正在做客 · 只看不摘', mid, 37, 162);
-    if (g.camera.mode === 'walk')
-      g.button(
-        'world',
-        weatherLabel(g.garden),
-        mid,
-        93,
-        236,
-        () => g.planner.world(g),
-        'milk',
-        42,
-        14,
-      );
+    if (g.camera.mode === 'walk') climateButton(g);
     return;
   }
   const x = left + 36;
   g.paper(x + 61, 36, 103, 34, 'milk', 18);
   p.image('art9', x + 36, 36, 23);
-  g.text(s.coins, x + 76, 36, 16, brown, 55);
+  g.text(s.coins + (g.host.debug ? ' +' : ''), x + 76, 36, 16, cream, 60, '#382716');
+  if (g.host.debug) g.hit('funds', '试用金币', x + 66, 36, 82, 46, () => g.developerCoins());
   g.paper(x, 36, 52, 52, 'milk', 28);
   p.image(icon(16 + s.outfit), x, 35, g.pressed === 'outfit' ? 43 : 49);
   g.hit('outfit', '装扮 · 打开商店', x, 36, 56, 56, () => g.shop(4));
@@ -104,7 +110,7 @@ function status(g: Game) {
   );
   if (g.camera.mode === 'walk') {
     const aux = g.host.debug ? right - 37 : left + 37;
-    g.button('world', weatherLabel(s), mid, 96, 208, () => g.planner.world(g), 'milk', 42, 14);
+    climateButton(g);
     g.button(
       'atlas',
       '图鉴',
@@ -116,15 +122,41 @@ function status(g: Game) {
       44,
       15,
     );
+    g.button(
+      'farm',
+      '养殖',
+      aux,
+      g.host.debug ? 302 : 263,
+      60,
+      () => {
+        g.animal = 0;
+        g.go('farm');
+      },
+      'milk',
+      44,
+      15,
+    );
     g.button('go-home', '首页', aux, g.host.debug ? 246 : 207, 58, () => g.home(), 'milk', 44, 15);
     // The shared development toggle starts just below the top-right corner.
     const sideX = g.host.debug ? left + 35 : right - 35;
     g.chip('invite', '邀请好友', 'art13', sideX, 96, () => g.go('invite'));
-    g.chip('tasks', '收获手账与抽奖', 'book', sideX, 151, () => g.go('journal'));
+    g.chip('tasks', '收获手账', 'book', sideX, 151, () => g.go('journal'));
+    g.chip(
+      'wheel-open',
+      '幸运转盘',
+      'wheel',
+      sideX,
+      263,
+      () => {
+        g.drawBack = 'play';
+        g.go('draw');
+      },
+      46,
+    );
+    if (!s.rewards.drawn) badge(g, sideX + 16, 245, '1');
     if (g.host.network && !g.trial)
       g.button('ranking', '排行', sideX, 207, 54, () => g.neighbors.open(g), 'milk', 42, 14);
     if (
-      !s.rewards.drawn ||
       weekly(s).some((t, i) => !(s.rewards.claimed & (1 << i)) && t.now >= t.goal) ||
       tasks(s).some((t, i) => !(s.claimed & (1 << i)) && t.now >= t.goal)
     )
@@ -526,7 +558,13 @@ function companion(g: Game) {
   const { camera: c, yard, save, h } = g;
   const pet = yard.kennel.byId(c.watching);
   if (!pet) return;
-  g.tag(petNames[pet.id] + ' · ' + names[8 + pet.id] + '  ' + petMood[pet.state], mid, 98, 281, 15);
+  g.tag(
+    petNames[pet.id] + ' · ' + names[petItem(pet.id)] + '  ' + petMood[pet.state],
+    mid,
+    98,
+    281,
+    15,
+  );
   zoom(g);
   const y = h - 52;
   g.button('back-walk', '回园', g.left + 48, y, 75, () => c.back(save.reduced), 'milk', 44);
@@ -573,6 +611,26 @@ function companion(g: Game) {
   );
 }
 export function drawScene(g: Game) {
+  const mount = g.camera.mount;
+  if (mount) {
+    g.tag(mount.name + ' · ' + (mount.fast ? '小跑' : '慢行'), mid, 42, 140);
+    g.button('dismount', '下来', g.left + 52, 42, 78, () => g.dismount(), 'milk', 44, 16);
+    stick(g);
+    g.button(
+      'gait',
+      mount.fast ? '慢行' : '小跑',
+      g.right - 55,
+      g.h - 153,
+      83,
+      () => {
+        mount.fast = !mount.fast;
+      },
+      'milk',
+      49,
+      17,
+    );
+    return;
+  }
   world(g);
   if (g.quiet) {
     g.hit('show', '恢复界面', g.right - 38, 38, 64, 64, () => g.scenery());

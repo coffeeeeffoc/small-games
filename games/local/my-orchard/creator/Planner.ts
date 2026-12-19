@@ -1,7 +1,27 @@
 import type { Game, Page } from './Game';
 import { brown, mid, leaf, cream } from './Board';
-import { species, varieties, fruitValues, plantPrice, duration } from './Crops';
-import { boost, boostCost, openOrchard, unlocked, type Save } from './Orchard';
+import {
+  seedling,
+  water,
+  origin,
+  species,
+  varieties,
+  fruitValues,
+  plantPrice,
+  duration,
+} from './Crops';
+import {
+  fresh,
+  boost,
+  boostCost,
+  openOrchard,
+  unlocked,
+  previewGarden,
+  hasGarden,
+  openingPrice,
+  requiredVideos,
+  type Save,
+} from './Orchard';
 import { byId } from './Collection';
 import {
   localRegion,
@@ -9,8 +29,6 @@ import {
   conditions,
   forecast,
   landscapes,
-  moveCost,
-  relocate,
   rhythmCost,
   rhythms,
   spans,
@@ -34,6 +52,7 @@ export class Planner {
   editing = 0;
   city = 0;
   previewCity = 0;
+  snapshot?: Save;
   regionPage = 0;
   frequency = 0;
   span = 0;
@@ -45,15 +64,13 @@ export class Planner {
     const towns = g.garden.climate.policy.regions;
     return towns.find((r) => r.id === (preview ? this.previewCity : this.city)) ?? towns[0];
   }
+  refreshPreview(g: Game) {
+    this.snapshot = previewGarden(g.garden, this.previewCity);
+  }
   renderGarden(g: Game) {
     if (g.page === 'sample') return g.gallery.sample(g);
     const s = g.garden;
-    if (g.page === 'city') {
-      const c = { ...s.climate, city: this.chooseCity(g, true).id, frequency: 0, shift: 0 };
-      const layout = [...s.collection.layout];
-      layout[18] = layout[19] = 0;
-      return { ...s, climate: c, light: 0, collection: { ...s.collection, layout } };
-    }
+    if ((g.page === 'city' || g.page === 'bloom') && this.snapshot) return this.snapshot;
     if (g.page === 'play' && g.clock - g.travelStart < 3.4 && !g.visitor) {
       const c = {
         ...s.climate,
@@ -219,6 +236,23 @@ export class Planner {
       );
     }
   }
+  previewBloom(g: Game) {
+    const n = this.kind,
+      v = varieties[n];
+    const image = fresh(g.save.now);
+    const start = image.now - Math.floor((v.sapling + 0.7 * (v.bearing - v.sapling)) * 24 * hour);
+    const tree = seedling(n, start, origin);
+    water(tree, start);
+    image.plots[origin] = tree;
+    image.climate.city = g.save.climate.city;
+    image.collection.layout[18] = 125;
+    image.light = 1;
+    this.snapshot = image;
+    g.yard.tour.reset();
+    g.yard.tour.tree(image, true);
+    g.yard.tour.zoom = 1.34;
+    g.go('bloom');
+  }
   timing(g: Game) {
     const n = this.kind,
       v = varieties[n];
@@ -253,8 +287,9 @@ export class Planner {
       15,
       leaf,
     );
+    g.button('bloom', '花期预览', 114, y + 467, 144, () => this.previewBloom(g), 'milk', 46, 16);
     if (this.bookBack === 'atlas' && unlocked(g.save, n))
-      g.button('calendar-shop', '到商店选购', mid, y + 467, 209, () => {
+      g.button('calendar-shop', '到商店选购', 274, y + 467, 144, () => {
         g.shopBack = 'atlas';
         g.tab = 0;
         g.grade = 0;
@@ -262,7 +297,7 @@ export class Planner {
         g.quantity = 1;
         g.go('detail');
       });
-    else g.button('close-calendar', '知道了', mid, y + 467, 185, () => g.go(this.bookBack));
+    else g.button('close-calendar', '知道了', 274, y + 467, 144, () => g.go(this.bookBack));
   }
   worldPage(g: Game) {
     const y = g.panel('世界天气', 602, () => g.go(this.worldBack));
@@ -318,10 +353,28 @@ export class Planner {
         10,
         '#a38250',
       );
-      g.text(r.name, x + 13, cy - 16, 17, brown, 104);
+      g.text(
+        r.name +
+          (!intro && !g.visitor && hasGarden(s, r.id)
+            ? c.city === r.id
+              ? ' · 当前'
+              : ' · 已开'
+            : ''),
+        x + 13,
+        cy - 16,
+        17,
+        brown,
+        104,
+      );
       g.text(weather.name + '  ' + data.temp + '℃', x, cy + 16, 15, leaf, 141);
       g.hit('city-' + r.id, r.name + ' ' + weather.name, x, cy, 155, 82, () => {
         this.previewCity = r.id;
+        this.refreshPreview(g);
+        const rig = g.yard.tour;
+        rig.reset();
+        rig.feet = [3.2, 0, 7.5];
+        rig.yaw = -0.28;
+        rig.pitch = 0.08;
         g.go('city');
       });
     });
@@ -340,8 +393,13 @@ export class Planner {
       );
     else
       g.text(
-        '点城市预览环境' +
-          (intro || g.visitor ? '' : ' · 搬迁 ' + (c.city < 0 ? '免费' : moveCost + ' 金币')),
+        intro || g.visitor
+          ? '点地区，自由环顾预览'
+          : c.city < 0
+            ? '为已有果园免费选址'
+            : g.host.ads?.available
+              ? '新园需完整观看 3 次视频 · 已开免费切换'
+              : '开新园 ' + openingPrice + ' 金币 · 已开免费切换',
         mid,
         y + 477,
         15,
@@ -372,53 +430,59 @@ export class Planner {
       y = g.h - 114;
     const data = forecast(r, localNow(s) + c.skew, c.policy.seed);
     const intro = this.worldBack === 'welcome';
-    const fee = c.city < 0 ? 0 : moveCost;
-    const here = c.city === r.id;
-    g.rect(mid, y, 343, 183, '#fff3d9f7', 23, '#c79154', 2);
-    g.text(r.name + ' · ' + landscapes[r.land], mid, y - 56, 20);
+    const here = c.city === r.id,
+      own = hasGarden(s, r.id) || c.city < 0;
+    const ad = !!g.host.ads?.available;
+    const title = intro
+      ? '选这里'
+      : g.visitor
+        ? '仅供预览'
+        : here
+          ? '进入果园'
+          : own
+            ? c.city < 0
+              ? '免费选址'
+              : '切换果园'
+            : ad
+              ? '看视频开园 ' + s.videos[r.id] + '/' + requiredVideos
+              : '开园 −' + openingPrice;
+    g.rect(mid, y, 343, 183, '#fff3d9f2', 23, '#c79154', 2);
+    g.text(r.name + ' · ' + landscapes[r.land], mid, y - 57, 20);
     g.text(
-      weatherName(data.weather) +
+      weatherLabel(this.snapshot ?? s) +
         ' ' +
         data.temp +
         '℃' +
-        (intro || g.visitor ? '' : '    余额 ' + s.coins),
+        (intro || g.visitor || own ? '' : ' · 余额 ' + s.coins),
       mid,
-      y - 18,
-      16,
+      y - 22,
+      15,
       leaf,
+      322,
     );
-    g.button('close', '返回', 99, y + 42, 104, () => g.go('world'), 'milk');
+    g.button('close', '返回', 96, y + 42, 98, () => g.go('world'), 'milk');
     g.button(
       'choose-city',
-      intro
-        ? '选这里'
-        : g.visitor
-          ? '仅供预览'
-          : here
-            ? '已在这里'
-            : !fee
-              ? '免费安家'
-              : '搬迁 −' + fee,
-      244,
+      g.busy ? '视频播放中' : title,
+      243,
       y + 42,
-      165,
+      177,
       () => {
         if (intro) {
           this.city = r.id;
           return g.go('welcome');
         }
-        if (g.visitor) return;
-        void g.trade(
-          (n) => relocate(n, r.id),
-          () => {
-            g.play();
-            g.audio('magic');
-            g.message('已搬到' + r.name + '，果树和伙伴都在');
-          },
-        );
+        if (!g.visitor) void g.enterRegion(r.id);
       },
-      !intro && (g.visitor || here || s.coins < fee) ? 'off' : 'green',
+      g.busy || (!intro && (g.visitor || (!own && !ad && s.coins < openingPrice)))
+        ? 'off'
+        : 'green',
+      46,
+      16,
     );
+    g.tag('滑动环顾 · 点地面行走 · 双指缩放', mid, 38, 268);
+    if (!intro && !g.visitor && !own)
+      g.tag(ad ? '每次看完保存进度，第三次开园' : '独立经营 · 新园含一棵苹果树', mid, y - 127, 262);
   }
   rhythmPage(g: Game) {
     const c = g.save.climate,

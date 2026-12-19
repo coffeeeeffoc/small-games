@@ -314,7 +314,7 @@ function bouquet(
         kind,
         p,
         direction,
-        info.flower * (0.5 + 0.13 * rng()),
+        info.flower * (0.79 + 0.13 * rng()),
         near && j === 0,
       );
   }
@@ -329,7 +329,7 @@ function floweringSpur(leaves: Shape, kind: number, p: V, tip: V, a: number, rng
       h = j / n;
     const center = along(mix(p, tip, h), rad(d), 0.014);
     const nrm = unit(rad(d, 1, rng() * 0.95 - 0.3));
-    const u = rad(d + pi / 2, 0.5 * info.flower * (1.03 + rng() * 0.33));
+    const u = rad(d + pi / 2, 0.85 * info.flower * (1.03 + rng() * 0.33));
     const v = cross(nrm, u);
     leaves.quad(
       along(along(center, u, -1), v, -1),
@@ -460,7 +460,7 @@ function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
     if (mid && i === 0) insect = ladybird(wood, leaves, kind, tip, angle + 1.41);
     const beforeLeaves = (stage === 4 || stage === 3) && [1, 3, 4, 5].includes(kind);
     const flowering = stage === 3 || stage === 4;
-    const leafCount = beforeLeaves ? 3 : stage === 2 ? 5 : 9;
+    const leafCount = beforeLeaves ? 3 : flowering ? 6 : stage === 2 ? 5 : 9;
     if (mid && !beforeLeaves) {
       // A spur and curled foliar pair emerge just behind the fruit stalk.
       const shoot = along(mix(node, bend, 0.033), up, 0.024);
@@ -526,13 +526,14 @@ function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
       if (stage === 4) floweringSpur(leaves, kind, start, twig, side, rng);
       if (flowering && (!mid || j % 2 === 0)) {
         if (mid) bouquet(leaves, wood, kind, twig, side, stage === 3, high && j === 2, rng);
+        else if (stage === 3) flowerBud(wood, twig, start, kind);
         else
           leaves.quad(
-            along(twig, east, -0.064),
-            mul(east, 0.128),
-            mul(up, 0.129),
+            along(twig, east, -0.078),
+            mul(east, 0.156),
+            mul(up, 0.157),
             flowerUV(info.texture),
-            gray(stage === 3 ? 0.82 : 1.1),
+            gray(1.1),
             Surface.Bloom,
             up,
           );
@@ -546,13 +547,14 @@ function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
           rad(a, 0.155 + rng() * 0.15, (kind === 6 ? -0.25 : -0.03) + rng() * 0.22),
         );
         wood.rod(p, end, 0.0029, 0.001, rgb(0x93844a), 3);
-        if (stage === 4 && (beforeLeaves || k === 1)) floweringSpur(leaves, kind, p, end, a, rng);
+        if (stage === 4 && (beforeLeaves || k !== 0)) floweringSpur(leaves, kind, p, end, a, rng);
         for (let u = 0; u < leafCount; u++) {
           const az = a + (u % 2 ? 1 : -1) * (0.36 + rng() * 1.18);
           const q = mix(p, end, 0.14 + (0.85 * (u + 1)) / leafCount);
           const axis = unit(rad(az, 1, (kind === 6 ? -0.85 : -0.53) + rng() * 0.91));
           const plane = unit(rad(az + pi / 2, 1, rng() * 0.84 - 0.42));
-          const size = info.leaf * (0.77 + rng() * 0.51) * (beforeLeaves ? 0.52 : 1);
+          const size =
+            info.leaf * (0.77 + rng() * 0.51) * (beforeLeaves ? 0.52 : flowering ? 0.81 : 1);
           blade(
             leaves,
             kind,

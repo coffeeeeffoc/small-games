@@ -1,6 +1,11 @@
-import { Geometry, Shape, V, add, clamp, len, mix, sub, zero } from './Geometry';
+import { Geometry, Shape, V, add, smooth, clamp, len, mix, sub, zero } from './Geometry';
 
 import { waterLevel } from './Meadow';
+function pigment(a: number, b: number, t: number) {
+  const k = smooth(t);
+  const channel = (s: number) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}
 // +Y up, +Z forward. A clip stores root translation followed by local joint
 // rotations. Poses are evaluated in bind space, never as screen-space sprites.
 type Meta = {
@@ -123,6 +128,7 @@ export class Rig {
   constructor(
     public id: number,
     raw: ArrayBuffer,
+    public petId = id,
   ) {
     const v = new DataView(raw);
     const header = v.getUint32(0, true);
@@ -150,6 +156,7 @@ export class Rig {
     const weights = (this.weights = new Float32Array(count * 4)),
       joints = (this.joints = new Uint16Array(count * 4));
     this.palette = new Float32Array(bind.length * 12);
+    let feather = 0;
     let off = header + 4,
       top = 0;
     for (let i = 0; i < count; i++, off += 25) {
@@ -163,6 +170,24 @@ export class Rig {
       colors[i * 4 + 3] = surface;
       uvs[i * 2] = v.getInt16(off + 12, true) / 32000;
       uvs[i * 2 + 1] = v.getInt16(off + 14, true) / 32000;
+      // The packer emits each longer guide as two root points and a tip.
+      // Narrow the ribbon and taper long flyaways before skinning.
+      if (
+        id >= 4 &&
+        surface === 32 &&
+        uvs[i * 2] === ((id % 4) + 0.5) * 0.25 &&
+        uvs[i * 2 + 1] === 0.375
+      ) {
+        if (++feather % 3 === 0) {
+          const tip = i * 3;
+          for (let k = tip; k < tip + 3; k++) {
+            const center = (positions[k - 6] + positions[k - 3]) * 0.5;
+            positions[k - 6] = center + (positions[k - 6] - center) * 0.62;
+            positions[k - 3] = center + (positions[k - 3] - center) * 0.62;
+            positions[k] = center + (positions[k] - center) * 0.86;
+          }
+        }
+      } else feather = 0;
       if (surface >= 32) {
         // One dynamic mesh for all body parts. The face UVs stay on the head
         // while the coat uses a second, continuous coordinate field in bind space.
@@ -174,7 +199,41 @@ export class Rig {
         colors[i * 4 + 1] = ((-y + z * 0.21) * 2.27) / h;
         colors[i * 4 + 2] =
           v.getUint8(off + 9) * 65536 + v.getUint8(off + 10) * 256 + v.getUint8(off + 11);
-        const w = ((surface - 32) * 0.45) / 223;
+        // Bind-space markings stay attached to the articulated mesh.
+        if (petId >= 8) {
+          const u = x / h,
+            t = z / h,
+            a = y / h,
+            light = a < 0.24 || (a < 0.68 && Math.abs(u) < 0.27 && t > 0.1);
+          const tabby = Math.cos(23 * t + 8 * a + Math.sin(u * 11) * 1.4);
+          const spots =
+            Math.sin(u * 7 + t * 6) +
+            0.66 * Math.cos(9 * a - t * 7) +
+            0.51 * Math.cos(t * 7 + a * 5);
+          const pale = 0xefe4d0;
+          const coat =
+            petId === 8
+              ? light
+                ? pale
+                : tabby > 0.53
+                  ? 0x3d3531
+                  : tabby < -0.45
+                    ? 0xa98967
+                    : 0x725e50
+              : petId === 9
+                ? light || Math.abs(spots) < 0.75
+                  ? pale
+                  : spots > 0
+                    ? 0xc67739
+                    : 0x322b26
+                : pigment(
+                    pigment(0xffebc6, 0xd9984b, (a + 0.05 * spots - 0.08) / 0.55),
+                    0xa46838,
+                    (a + 0.05 * spots - 1.03) / 0.27,
+                  );
+          colors[i * 4 + 2] = coat;
+        }
+        const w = (((surface - 32) * 0.45) / 223) * (petId >= 8 ? 0.46 : 1);
         colors[i * 4 + 3] = 3 + w;
         if (w > 0 && z > m.eye[2] - h * 0.12) this.eyelids.push([i * 4 + 3, 3 + w]);
       } else if (surface === 4) this.eyelids.push([i * 4 + 3, 4]);

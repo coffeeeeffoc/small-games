@@ -80,8 +80,24 @@ export enum Surface {
   Beetle,
   Denim,
   Drop,
+  Thatch,
+  Livestock,
+  Scales,
+  Carapace,
+  Fin,
 }
-export type Texture = 'terrain' | 'plants' | 'sunrise' | 'starlight' | 'solid' | 'shadow' | 'fur';
+export type Texture =
+  | 'terrain'
+  | 'plants'
+  | 'sunrise'
+  | 'starlight'
+  | 'horizonA'
+  | 'horizonB'
+  | 'livestock'
+  | 'riding'
+  | 'solid'
+  | 'shadow'
+  | 'fur';
 export type Geometry = {
   texture: Texture;
   positions: Float32Array;
@@ -108,6 +124,9 @@ export type Frame = {
   wind: number;
   weather?: number;
   period?: number;
+  hour?: number;
+  land?: number;
+  dogZ?: number;
   lamp: number;
   focus?: number;
 };

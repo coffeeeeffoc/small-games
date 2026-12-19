@@ -62,6 +62,7 @@ export const seedRoom = (s: {
   seeds: number[];
   saplings?: number[];
   adults?: number[];
+  wildSeeds?: number;
 }) =>
   Math.max(
     0,
@@ -69,7 +70,8 @@ export const seedRoom = (s: {
       plantCount(s) -
       total(s.seeds) -
       total(s.saplings ?? []) -
-      total(s.adults ?? []),
+      total(s.adults ?? []) -
+      (s.wildSeeds ?? 0),
   );
 export function rowName(i: number) {
   return String.fromCharCode(65 + Math.floor(i / columns)) + (1 + (i % columns));
