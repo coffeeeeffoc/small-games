@@ -5,6 +5,7 @@ import {
 } from './pages-registration-scope.mjs';
 import { gameRenameRegistrationScopes } from './game-rename-scope.mjs';
 import {
+  orchardAssetRetirementBlobs,
   deliveryRetirementBase,
   deliveryRetirementTrees,
   deliveryRetirementReviews,
@@ -139,6 +140,7 @@ export function localRetirementScopesForReview(context, trees, reviews, moves) {
 }
 export function localRetirementFileScopes(context) {
   return new Map([
+    ...orchardAssetRetirementScopes(context),
     ...deliveryRetirementFileScopes(context),
     ...(context.baseCommit === deliveryRetirementBase
       ? localRetirementScopesForReview(
@@ -174,6 +176,26 @@ export function localRetirementFileScopes(context) {
     ),
     ...mainRetirementDeletionScopes(context),
   ]);
+}
+
+// The orchard itself remains active and takes the normal game regression.
+// Only exact, absent legacy binary assets can receive a deletion proof.
+function orchardAssetRetirementScopes({ changedPaths, readBaseEntry, headHasPath }) {
+  const scopes = new Map();
+  for (const file of changedPaths) {
+    const blob = orchardAssetRetirementBlobs[file];
+    if (!blob) continue;
+    try {
+      if (readBaseEntry(file) !== `100644 blob ${blob}\t${file}\n` || headHasPath(file) !== false)
+        continue;
+      const consumers = Object.freeze(['games/local/my-orchard']);
+      scopes.set(file, consumers);
+      proofs.set(consumers, { file, deleted: true });
+    } catch {
+      // An unavailable tree comparison cannot prove a deletion.
+    }
+  }
+  return scopes;
 }
 
 // Later game updates may change a surviving host file without reviving the

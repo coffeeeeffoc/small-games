@@ -1,3 +1,18 @@
+// The three-dimensional orchard replaces these 2D images from 438ee87a.
+// Bind binary assets by their Git blob IDs instead of decoding them as text.
+export const orchardAssetRetirementBlobs = Object.freeze({
+  'games/local/my-orchard/creator/art/artpet0.png': '591c71210205b69075b96c422a7f1eba7f77c42d',
+  'games/local/my-orchard/creator/art/artpet1.png': '26eb4eb3e3314ba12350a2c449cb0cea37c96ff3',
+  'games/local/my-orchard/creator/art/artpet2.png': '231e4caa6585515297d702cd0ea04922fed50782',
+  'games/local/my-orchard/creator/art/artpet3.png': 'f6eb6b25c8753d7b9aaf02572448ee0424d399d9',
+  'games/local/my-orchard/creator/art/blossom.png': '4108e23b2ecb9dd2868919b5b629a03fc268350c',
+  'games/local/my-orchard/creator/art/magicTree.png': 'e343245e27f473da4e7037d9f1cd03e3f611a754',
+  'games/local/my-orchard/creator/art/moon.jpg': 'ec441e081311016cca6d779000bffdb9d684fb85',
+  'games/local/my-orchard/creator/art/tree.png': '882c2ee28a2239e2df8a6ce345c73dc620d3eafb',
+  'games/local/my-orchard/creator/art/valley.jpg': 'c2b2a3d9a3f10b743994ff09624a3f1bfa6c674b',
+  'games/local/my-orchard/docs/design/concept.jpg': '0e99914f150cd237ec500a0958245d4d4defea63',
+});
+
 // Exact source trees for the two retired games. The directory tree IDs bind every
 // tracked source file, document, and binary asset in the reviewed base commit.
 export const mazeVoiceRetirementBase = '61759eb643f97601323bcaf12706d0d1737b1ce5';

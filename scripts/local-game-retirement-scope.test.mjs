@@ -8,6 +8,69 @@ import {
 } from './local-game-retirement-scope.mjs';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
+test('the 3D orchard retires only the exact old images and keeps orchard regression', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { localRetirementFileScopes } = await import('./local-game-retirement-scope.mjs');
+  const base = '438ee87a21a338d37ed07a938dfb5ff5bf869b14';
+  const head = 'd0a59a555d34137567115aca735e8746a3ba5a25';
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: new URL('../', import.meta.url),
+      encoding: 'utf8',
+    });
+  const deleted = git(
+    'diff',
+    '--diff-filter=D',
+    '--name-only',
+    base,
+    head,
+    '--',
+    'games/local/my-orchard',
+  )
+    .trim()
+    .split('\n');
+  assert.equal(deleted.length, 10);
+  const entries = new Map(deleted.map((file) => [file, git('ls-tree', base, '--', file)]));
+  for (const file of deleted) assert.equal(git('ls-tree', head, '--', file), '');
+  const context = {
+    baseCommit: base,
+    changedPaths: [...deleted, 'games/local/my-orchard/creator/art/unknown.png'],
+    readBaseEntry: (file) => entries.get(file) ?? '',
+    headHasPath: () => false,
+  };
+  const scopes = localRetirementFileScopes(context);
+  assert.equal(scopes.size, deleted.length);
+  for (const file of deleted) {
+    const change = { status: 'D', paths: [file] };
+    const scope = scopes.get(file);
+    assert.deepEqual(scope, ['games/local/my-orchard']);
+    assert(isReviewedLocalRetirementDeletion(change, scopes));
+    assert(!isReviewedLocalRetirementDeletion(change, new Map([[file, [...scope]]])));
+    assert(
+      !isReviewedLocalRetirementDeletion({ status: 'R100', paths: [file, 'unknown.png'] }, scopes),
+    );
+  }
+  const first = deleted[0];
+  for (const override of [
+    { readBaseEntry: (file) => (file === first ? '' : context.readBaseEntry(file)) },
+    {
+      readBaseEntry: (file) =>
+        file === first
+          ? context.readBaseEntry(file).replace('100644', '100755')
+          : context.readBaseEntry(file),
+    },
+    { headHasPath: (file) => file === first },
+    {
+      headHasPath: () => {
+        throw new Error('tree query failed');
+      },
+    },
+  ]) {
+    const drift = localRetirementFileScopes({ ...context, ...override });
+    assert(!isReviewedLocalRetirementDeletion({ status: 'D', paths: [first] }, drift));
+  }
+});
+
 test('cumulative retirement rename and Porcelain studio lock retain exact registration and consumer proofs', async () => {
   const { execFileSync } = await import('node:child_process');
   const { deliveryRetirementFileScopes, hasLocalRetirementFileProof } = await import(

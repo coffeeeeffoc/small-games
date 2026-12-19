@@ -14,6 +14,8 @@ Optional, separately approved competition HTTPS ingress uses the exact `competit
 
 使用 Node 24.21.0 / pnpm 12.6.0。先读取远端 dev 的准确 SHA，获取最新提交，正常合并并保留并行改动。候选必须已经提交；禁止把合并前的验证记录当作合并后结果。
 
+我的果园的三维改版替换了原有的十个二维图片文件。删除证明逐项绑定 Git blob、文件模式和候选树不存在条件，保留果园自身的规则、浏览器与构建回归。其他删除、改名、文件内容或模式漂移仍沿用既有门禁。
+
 统一包体入口 `scripts/build-games.mjs`、对应 `build-games.test.mjs`、版本化配置 `game-build.local.mjs` 和 `infra/builds/games.example.mjs`（兼容旧 JSON 模板）按精确路径选择三款 H5 消费者，未知同级文件仍拒绝。契约测试覆盖完整批次预检、H5 应用配置隔离、原生目标拒绝和 H5 ZIP 保留；入口不自动上传或运行全量验收。`h5-taptap-build.mjs` 的安全输出目录及显式批次 ID 继续受原 H5 保留/恢复测试约束。
 
 三款 Creator 联机版从 `platforms/creator-club` 装配。公共场景或功能文件改动在 `scripts/creator-club-scope.mjs` 显式登记，核对 `clubGames`、服务与 H5 广告注册表和实际构建导入，再选择两款围捕及象五子棋。共享打包器仍检查完整的 H5 消费列表，数据库迁移同时选择克朗棋、Runtime、Management 和管理端。聚合站本机别名只接受已审阅的 Vite 配置与原锁文件，其他依赖变更仍需单独证明。增量工具执行 Creator 配置、广告桥、TapTap 原生转换入口以及关卡回放契约。工具测试不会启动本地微信开发者工具或连接个人隧道，真实构建和操作记录按 [Creator 验证说明](../../platforms/creator-club/README.md) 单独留存。
