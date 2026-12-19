@@ -43,7 +43,7 @@ const challengeProtocols: Readonly<Record<string, ChallengeProtocol>> = {
     fields: {
       visit: (value) =>
         /^(?:v1[0-7][0-3][0-3][01][a-z0-9]{24}|v2[A-Za-z0-9_-]{10,248})$/.test(value),
-      grove: (value) => /^[A-Za-z0-9_-]{1,208}$/.test(value),
+      grove: (value) => /^[A-Za-z0-9_-]{1,236}$/.test(value),
     },
     required: ['visit'],
   },

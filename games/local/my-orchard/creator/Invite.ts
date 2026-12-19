@@ -1,5 +1,6 @@
+import { validLayout } from './Collection';
 import { Plot, columns, initialRows, maxRows, mature, phase, seedling, varieties } from './Crops';
-import { Save, fresh, night, restore, valid } from './Orchard';
+import { Save, fresh, night, restore, valid, asVisitor } from './Orchard';
 
 // Snapshot only public appearance. No timestamps, inventory, collection, identity
 // or currency. Keep all twelve fruit bits even in the last plot of a full yard.
@@ -75,6 +76,11 @@ export function postcard(s: Save) {
     }
     bytes.push((t.kind << 5) | (state >> 8), state & 255);
   }
+  // Plot counts are multiples of 12. A remainder of one marks 20 visible slots.
+  if (s.collection.layout.some(Boolean)) {
+    bytes[0]++;
+    bytes.push(...s.collection.layout);
+  }
   bytes.push(check(bytes));
   return encode(bytes);
 }
@@ -84,28 +90,32 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
     const v = fresh(now);
     const fruit = v.basket.map((_, i) => parseInt(code.slice(6 + i * 3, 9 + i * 3), 36) - 1);
     try {
-      return restore(
-        {
-          ...v,
-          version: 1,
-          tree: +code[2],
-          outfit: +code[3],
-          clothes: 1 | (1 << +code[3]),
-          pets: +code[4],
-          light: 1 + Number(code[5]),
-          fruit,
-        },
-        now,
+      return asVisitor(
+        restore(
+          {
+            ...v,
+            version: 1,
+            tree: +code[2],
+            outfit: +code[3],
+            clothes: 1 | (1 << +code[3]),
+            pets: +code[4],
+            light: 1 + Number(code[5]),
+            fruit,
+          },
+          now,
+        ),
       );
     } catch {
       return null;
     }
   }
-  if (!/^v2[A-Za-z0-9_-]{10,456}$/.test(code)) return null;
+  if (!/^v2[A-Za-z0-9_-]{10,484}$/.test(code)) return null;
   const bytes = decode(code);
   if (encode(bytes) !== code) return null;
   const tail = bytes.pop();
   if (tail !== check(bytes) || bytes.length % 2) return null;
+  const decorated = bytes[0] % columns === 1;
+  if (decorated) bytes[0]--;
   const [size, index, animals, meta] = bytes;
   if (
     size < columns * initialRows ||
@@ -116,6 +126,11 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
   )
     return null;
   const s = fresh(now);
+  if (decorated) {
+    const layout = bytes.splice(-20);
+    if (!validLayout(layout)) return null;
+    s.collection = { layout, owned: Array.from(new Set(layout.filter(Boolean))) };
+  }
   s.tree = index;
   if (meta & 128) {
     s.pets = animals;
@@ -160,7 +175,7 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
     }
   }
   s.plots = plots;
-  return plots.length === size && valid(s) ? s : null;
+  return plots.length === size && valid(s) ? asVisitor(s) : null;
 }
 // Each H5 public share field is capped at 256 characters. Native launch queries
 // accept the same pair and pasting the concatenated code also works offline.

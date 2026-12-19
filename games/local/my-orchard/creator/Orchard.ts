@@ -1,3 +1,5 @@
+import { rewards, validRewards, monday } from './Rewards';
+import { blankCollection, validCollection } from './Collection';
 import {
   Plot,
   advanceTree,
@@ -80,6 +82,8 @@ export function fresh(now = Date.now()) {
   plots[origin] = mature(0, now, origin);
   return {
     version: 2,
+    collection: blankCollection(),
+    rewards: rewards(now),
     day: dayOf(new Date(now)),
     now,
     plots,
@@ -112,6 +116,8 @@ export const currentTree = (s: Save) => s.plots[s.tree]!;
 export const copySave = (s: Save): Save => ({
   ...s,
   plots: s.plots.map((t) => t && { ...t }),
+  collection: { owned: [...s.collection.owned], layout: [...s.collection.layout] },
+  rewards: { ...s.rewards, history: [...s.rewards.history] },
   seeds: [...s.seeds],
   feed: [...s.feed],
   basket: [...s.basket],
@@ -140,6 +146,8 @@ export function valid(s: Save) {
   return (
     common(s) &&
     s.version === 2 &&
+    validCollection(s.collection) &&
+    validRewards(s.rewards, s.now) &&
     uint(s.now, 253402300799999) &&
     s.now >= 946684800000 &&
     Array.isArray(s.plots) &&
@@ -173,9 +181,16 @@ export const legacyPlots = [
 // midnight under the old rule before the orchard acquired a local timeline.
 export function restore(raw: unknown, now = Date.now()): Save {
   const s = raw as Save & { fruit: number[] };
-  if (s?.version === 2 && s.sensitivity === undefined)
-    return restore({ ...s, sensitivity: 3 }, now);
-  if (valid(s)) return s;
+  if (s?.version === 2) {
+    const upgraded = {
+      sensitivity: 3,
+      collection: blankCollection(),
+      rewards: rewards(s.now),
+      ...(raw as object),
+    } as Save;
+    if (valid(upgraded)) return upgraded;
+    throw Error('Unrecognized orchard');
+  }
   if (
     !common(s) ||
     s.version !== 1 ||
@@ -224,7 +239,12 @@ export function renew(s: Save, now = Date.now()) {
   if (now < s.now) return false;
   const day = dayOf(new Date(now));
   let changed = false;
+  if (monday(now) > s.rewards.week) {
+    s.rewards = { ...rewards(now), history: s.rewards.history, drawn: s.rewards.drawn };
+    changed = true;
+  }
   if (day > s.day) {
+    s.rewards.drawn = false;
     s.day = day;
     s.today = s.sales = 0;
     s.claimed &= 8;
@@ -248,13 +268,20 @@ export const owned = (s: Save, n: number) =>
     ? !!(s.pets & (1 << (n - 8)))
     : n >= 16 && n < 20 && !!(s.clothes & (1 << (n - 16)));
 export const amount = (s: Save) => total(s.basket.map((n, i) => n * values[i]));
+const snapshots = new WeakSet<Save>();
+export function asVisitor(s: Save) {
+  snapshots.add(s);
+  return s;
+}
 export function pick(s: Save, i: number, random = Math.random) {
+  if (snapshots.has(s)) return false;
   const t = currentTree(s);
   if (!uint(i, 11) || !(available(t, s.now) & (1 << i))) return false;
   t.picked |= 1 << i;
   s.basket[t.kind]++;
   s.today++;
   s.picked++;
+  s.rewards.picked++;
   for (const k of [6, 7])
     if (!unlocked(s, k) && (s.picked >= (k === 6 ? 36 : 72) || (k === 6 && random() < 0.012))) {
       s.discovered |= 1 << (k - 6);
@@ -268,6 +295,7 @@ export function sell(s: Save) {
     s.basket.fill(0);
     s.coins += earned;
     s.sales++;
+    s.rewards.sold++;
   }
   return earned;
 }
@@ -337,6 +365,8 @@ export function claim(s: Save, i: number) {
   return true;
 }
 export function night(s: Save, hour = new Date().getHours()) {
+  const preset = s.collection.layout[19];
+  if (preset) return preset === 142;
   return s.light === 2 || (!s.light && (hour < 6 || hour >= 18));
 }
 export function trialGarden(now = Date.now()) {

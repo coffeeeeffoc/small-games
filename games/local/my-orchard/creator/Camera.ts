@@ -94,7 +94,6 @@ export class CameraRig {
   private elevation = 0;
   private offset: V = zero;
   readonly walker = new Walker();
-  look = [0, 0];
   get stride() {
     return this.walker.stride;
   }
@@ -123,7 +122,6 @@ export class CameraRig {
     this.keys.clear();
     this.waypoint = null;
     this.walking = false;
-    this.look = [0, 0];
     this.walker.reset();
   }
   reset() {
@@ -230,7 +228,10 @@ export class CameraRig {
     const layout = scaffolds(t),
       site = layout.sites[i];
     const arm = layout.arms[t.kind === 4 ? [0, 2, 3, 5, 8, 9][i >> 1] : i];
-    const bud = add(along(mix(arm.bend, arm.tip, 0.91), up, 0.043), rad(arm.angle, 0.026));
+    const bud = add(
+      along(site.spur ? site.attach : mix(arm.bend, arm.tip, 0.91), up, 0.043),
+      rad(arm.angle, 0.026),
+    );
     return {
       point: stage === 2 ? arm.tip : stage === 3 || stage === 4 ? bud : site.center,
       azimuth: site.angle,
@@ -360,9 +361,8 @@ export class CameraRig {
     const axis = (n: number) => Math.sign(n) * clamp((Math.abs(n) - 0.14) / 0.86);
     // Separate movement and look axes. Looking around never changes a
     // destination or causes a step, even when the view points straight up.
-    const steer =
-      axis(this.look[0]) + key('KeyE', 'ArrowRight', 'KeyL') - key('KeyQ', 'ArrowLeft', 'KeyJ');
-    const tilt = -axis(this.look[1]) + key('KeyI') - key('KeyK');
+    const steer = key('KeyE', 'ArrowRight', 'KeyL') - key('KeyQ', 'ArrowLeft', 'KeyJ');
+    const tilt = key('KeyI') - key('KeyK');
     const angular = (dt * this.sensitivity) / this.zoom;
     this.yaw += clamp(steer, -1, 1) * angular * 2.04;
     this.tilt(clamp(tilt, -1, 1) * angular * 1.43);

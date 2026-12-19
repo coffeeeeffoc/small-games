@@ -1,3 +1,5 @@
+import { byId } from './Collection';
+import { Plantings } from './Plantings';
 import { columns, origin, position, spacing } from './Crops';
 import {
   Geometry,
@@ -116,7 +118,12 @@ function earth() {
   }
   return g.finish();
 }
-function cottage(size: number) {
+function cottage(size: number, house: number, fence: number) {
+  const wall = house ? rgb(byId(house).color, 1.25) : white;
+  const tilesTint = house ? rgb([0xacd4ff, 0xfa9169, 0x889fdb, 0xb4ce9b][house % 4]) : gray(0.89);
+  const board = fence ? rgb(byId(fence).color, 1.14) : rgb(0xefd7b6);
+  const masonry = fence >= 117 && fence <= 120,
+    wire = fence > 120;
   const b = bounds(size),
     g = new Shape('terrain'),
     shade = new Shape('shadow'),
@@ -134,21 +141,50 @@ function cottage(size: number) {
     for (let j = 0; j < pieces; j++) {
       const xx = x + (dx * j) / pieces,
         zz = z + (dz * j) / pieces;
-      g.block([xx, -0.01, zz], 0.167, 1.08 + rng() * 0.15, 0.167, woodUV, wood, Surface.Bark);
+      g.block(
+        [xx, -0.01, zz],
+        0.167,
+        1.08 + rng() * 0.15,
+        0.167,
+        woodUV,
+        fence ? board : wood,
+        Surface.Bark,
+      );
       shade.disk([xx, 0.003, zz], 0.32, 0.29, 0.6);
-      for (const h of [0.32, 0.83]) {
-        const width = Math.abs(dx / pieces),
-          depth = Math.abs(dz / pieces);
-        g.block(
-          [xx + dx / (2 * pieces), h, zz + dz / (2 * pieces)],
-          width || 0.095,
-          0.127,
-          depth || 0.095,
-          woodUV,
-          rgb(0xefd7b6),
-          Surface.Bark,
-        );
-      }
+      if (masonry) {
+        for (const h of [0, 0.42, 0.84])
+          g.block(
+            [xx + dx / (2 * pieces), h, zz + dz / (2 * pieces)],
+            Math.abs(dx / pieces) || (h === 0.84 ? 0.28 : 0.22),
+            h === 0.84 ? 0.14 : 0.416,
+            Math.abs(dz / pieces) || (h === 0.84 ? 0.28 : 0.22),
+            stone,
+            board,
+            Surface.Rock,
+          );
+      } else if (wire) {
+        for (let i = 0; i < 10; i++) {
+          const a: V = [xx + (i * dx) / (10 * pieces), 0.08, zz + (i * dz) / (10 * pieces)];
+          g.rod(a, along(a, up, 1), 0.006, 0.006, board, 3);
+        }
+        for (let i = 0; i < 6; i++) {
+          const a: V = [xx, 0.08 + i * 0.2, zz];
+          g.rod(a, add(a, [dx / pieces, 0, dz / pieces]), 0.009, 0.009, board, 3);
+        }
+      } else
+        for (const h of [0.32, 0.83]) {
+          const width = Math.abs(dx / pieces),
+            depth = Math.abs(dz / pieces);
+          g.block(
+            [xx + dx / (2 * pieces), h, zz + dz / (2 * pieces)],
+            width || 0.095,
+            0.127,
+            depth || 0.095,
+            woodUV,
+            board,
+            Surface.Bark,
+          );
+        }
       const p: V = [xx + 0.37, 0.004, zz - 0.18];
       shade.disk(p, 0.65, 0.115, 0.62, 2.04);
     }
@@ -160,7 +196,7 @@ function cottage(size: number) {
   // The house sits outside the planted rows. It can be approached from the lane.
   const x = 7.45,
     z = b.back - 6.2;
-  g.block([x, 0, z], 8.2, 3.35, 5.9, stone, white, Surface.Rock);
+  g.block([x, 0, z], 8.2, 3.35, 5.9, stone, wall, Surface.Rock);
   g.block([x, 0, z + 2.97], 1.45, 2.34, 0.1, door, white, Surface.Bark);
   const windowAt = (cx: number, cy: number, cz: number, w = 1.27, h = 1.52) => {
     g.block([cx, cy, cz], w + 0.22, h + 0.2, 0.14, woodUV, timber, Surface.Bark);
@@ -196,7 +232,7 @@ function cottage(size: number) {
     g.block([x + 4 * d, 0, z + 2.94], 0.26, 3.55, 0.22, woodUV, wood, Surface.Bark);
     const w: V = [0, 0, 7.14],
       h: V = [4.73 * d, -2.82, 0];
-    g.quad([x, 5.88, z - 3.57], w, h, roof, gray(0.89), Surface.Rock, [0.5 * d, 0.86, 0]);
+    g.quad([x, 5.88, z - 3.57], w, h, roof, tilesTint, Surface.Rock, [0.5 * d, 0.86, 0]);
     g.block([x + 4.61 * d, 2.98, z], 0.26, 0.18, 7.15, woodUV, timber, Surface.Bark);
     g.rod([x, 5.86, z + 3.56], [x + 4.78 * d, 3, z + 3.56], 0.145, 0.145, wood, 6, woodUV);
     g.rod([x + 0.9 * d, 0, z + 3.45], [x + 0.9 * d, 2.57, z + 3.45], 0.088, 0.084, wood, 6, woodUV);
@@ -210,7 +246,7 @@ function cottage(size: number) {
     g.vertex(
       [x + px, py, z + 2.95],
       n,
-      white,
+      wall,
       Surface.Bark,
       stucco[0] + u * stucco[2],
       stucco[1] + v * stucco[3],
@@ -353,17 +389,20 @@ export class Meadow {
   private stars: Geometry = { ...this.day, texture: 'starlight' };
   private bowl = basin();
   private boundary: Geometry[] = [];
-  private size = 0;
+  private design = '';
+  private plantings = new Plantings();
   private patches = new Map<string, Geometry>();
-  draw(v: View, night: boolean, plots: unknown[]) {
+  draw(v: View, night: boolean, plots: unknown[], layout: number[] = []) {
     const size = plots.length;
-    if (this.size !== size) {
-      this.boundary = cottage(size);
-      this.size = size;
+    const design = [size, layout[16], layout[17]].join('/');
+    if (this.design !== design) {
+      this.boundary = cottage(size, layout[16], layout[17]);
+      this.design = design;
     }
     const models = [
       instance(night ? this.stars : this.day, v.eye),
       instance(this.lawn),
+      ...this.plantings.draw(layout),
       ...this.boundary.map((g) => instance(g)),
       ...this.bowl.map((g) => instance(g, bowl)),
     ];

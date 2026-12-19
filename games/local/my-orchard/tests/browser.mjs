@@ -4,14 +4,17 @@ import { context } from 'esbuild';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+const social = process.argv.includes('--social');
 const record = process.argv.includes('--record');
 const out = fileURLToPath(new URL('../outputs/check/', import.meta.url));
 await mkdir(out, { recursive: true });
 const server = await context({});
 const { port } = await server.serve({
-  servedir: process.env.ORCHARD_DIST || fileURLToPath(new URL('../dist/', import.meta.url)),
+  servedir:
+    process.env.ORCHARD_DIST ||
+    fileURLToPath(new URL(social ? '../outputs/connected-test/' : '../dist/', import.meta.url)),
   host: '127.0.0.1',
-  port: 0,
+  port: social ? 4178 : 0,
 });
 const url = 'http://127.0.0.1:' + port + '/';
 const browser = await chromium.launch({
@@ -27,7 +30,10 @@ const base = new Date(2026, 9, 10, 12).valueOf();
 const options = { viewport: { width: 390, height: 844 }, hasTouch: true };
 function observe(page) {
   page.setDefaultTimeout(25000);
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => {
+    console.error(e.message);
+    errors.push(e.message);
+  });
   page.on('response', (r) => {
     if (r.status() >= 400 && !r.url().endsWith('favicon.ico'))
       errors.push(r.status() + ' ' + r.url());
@@ -37,7 +43,7 @@ const clock = (p, ms) => p.clock.setFixedTime(new Date(base + ms));
 async function open(opts = options, link = url) {
   const p = await (await browser.newContext(opts)).newPage();
   observe(p);
-  await clock(p, 0);
+  if (!social) await clock(p, 0);
   // Never write a test invitation to a developer's system clipboard.
   await p.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: undefined });
@@ -92,7 +98,8 @@ async function drag(p, from, to, steps = 9) {
 async function walkAndLook(p) {
   const c = await p.context().newCDPSession(p);
   const [x, y] = await coords(p, 'move');
-  const [u, v] = await coords(p, 'look');
+  assert.equal(await p.locator('#look').count(), 0);
+  const [u, v] = [299, 569];
   const left = { x, y: y - 39, id: 1 };
   const right = { x: u, y: v + 38, id: 2 };
   const touch = (type, ...touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -104,10 +111,11 @@ async function walkAndLook(p) {
   await wait(p, 'zoom', '1.00');
   assert.equal(await value(p, 'mode'), 'walk');
   await touch('touchStart', right);
+  await touch('touchMove', { ...right, y: 188 });
   await p.locator('#tree-53').waitFor({ state: 'detached' });
   await pause(800);
   await shot(p, 'boots');
-  await touch('touchStart', right, left);
+  await touch('touchStart', { ...right, y: 188 }, left);
   await pause(345);
   await shot(p, 'walk-step');
   await touch('touchMove', { ...right, x: u - 18, y: v - 35 }, left);
@@ -189,8 +197,8 @@ async function visit(p) {
   await still(p);
   await tap(p, 'seek');
   await still(p);
-  await tap(p, 'pick-0');
-  await p.locator('#pick-0').waitFor({ state: 'detached' });
+  assert.equal(await p.locator('[id^=pick-],#auto-seek').count(), 0);
+  await p.touchscreen.tap(195, 422);
   assert.equal(await p.locator('#basket,#shop,#outfit,#water').count(), 0);
   await shot(p, 'visitor');
   await tap(p, 'return');
@@ -272,6 +280,8 @@ async function check() {
   await shot(p, 'planted');
   await tap(p, 'water');
   await wait(p, 'phase', 1);
+  await pause(498);
+  await shot(p, 'watering');
   await tap(p, 'feed');
   await shot(p, 'feed');
   await tap(p, 'apply-0');
@@ -473,7 +483,10 @@ async function check() {
 }
 async function expansion(entry = url) {
   const p = await open(options, entry + '?dev=1');
-  await state(p, 'home');
+  await state(p, 'home').catch(async (error) => {
+    console.error(await p.locator('body').innerText(), errors);
+    throw error;
+  });
   await tap(p, 'start');
   await tap(p, 'settings');
   await tap(p, 'slower');
@@ -484,6 +497,54 @@ async function expansion(entry = url) {
   await tap(p, 'dev-coins');
   await wait(p, 'coins', 1000);
   await shot(p, 'dev-coins');
+  await tap(p, 'gallery');
+  await shot(p, 'gallery');
+  for (const [group, id] of [
+    [0, 1],
+    [1, 49],
+    [2, 81],
+    [3, 101],
+    [4, 113],
+    [5, 125],
+    [6, 139],
+  ]) {
+    await tap(p, 'section-' + group);
+    await tap(p, 'style-' + id);
+    await state(p, 'sample');
+    if (group < 3) {
+      await tap(p, 'spot-next');
+      await tap(p, 'spot-prev');
+    }
+    await shot(p, 'garden-' + id);
+    if (group === 4 || group === 5 || group === 6) {
+      for (let k = 1; k < (group === 4 ? 12 : group === 5 ? 14 : 4); k++) {
+        await tap(p, 'spot-next');
+        await shot(p, 'garden-' + (id + k));
+      }
+    }
+    await tap(p, 'close');
+    await wait(p, 'coins', 1000);
+  }
+  await tap(p, 'section-0');
+  await tap(p, 'style-1');
+  await tap(p, 'apply-style');
+  await wait(p, 'coins', 970);
+  await tap(p, 'section-7');
+  await tap(p, 'style-1');
+  await tap(p, 'clear-style');
+  await wait(p, 'coins', 970);
+  await tap(p, 'close');
+  await tap(p, 'close');
+  await tap(p, 'tasks');
+  await tap(p, 'weekly');
+  await shot(p, 'week');
+  await tap(p, 'draw');
+  await shot(p, 'prizes');
+  await tap(p, 'draw-prize');
+  await p.locator('#draw-prize').waitFor({ state: 'detached' });
+  await tap(p, 'close');
+  await tap(p, 'close');
+  await tap(p, 'shop');
   for (const id of [8, 10, 12, 13]) {
     await tap(p, id < 12 ? 'tab-2' : 'tab-3');
     await buy(p, id);
@@ -598,11 +659,73 @@ async function expansion(entry = url) {
   console.log('EXPANSION_AND_LONG_INVITE_OK');
 }
 try {
-  if (record) {
+  if (social) {
+    const a = await open();
+    const readBoard = async (p, id) => {
+      const response = p.waitForResponse(
+        (res) =>
+          res.url().endsWith('/games/my-orchard') &&
+          res.request().postDataJSON()?.action === 'list',
+      );
+      await tap(p, id);
+      const board = await (await response).json();
+      await p.locator('#publish').waitFor({ state: 'attached' });
+      return board;
+    };
+    await tap(a, 'start');
+    const first = await readBoard(a, 'ranking');
+    assert.equal(first.mine, null);
+    const published = await readBoard(a, 'publish');
+    assert(published.mine.rank > 0);
+    await shot(a, 'rank');
+    try {
+      const b = await open();
+      await tap(b, 'start');
+      const neighbors = await readBoard(b, 'ranking');
+      assert.notEqual(neighbors.me, first.me);
+      const i = neighbors.entries.findIndex((e) => e.owner === first.me);
+      assert(i >= 0);
+      await tap(b, 'visit-' + i);
+      await state(b, 'play');
+      await shot(b, 'visiting');
+      assert.equal(await b.locator('[id^=pick-],#outfit,#basket,#shop,#water').count(), 0);
+      const liked = b.waitForResponse(
+        (res) =>
+          res.url().endsWith('/games/my-orchard') &&
+          res.request().postDataJSON()?.action === 'like',
+      );
+      await tap(b, 'like');
+      assert.equal((await (await liked).json()).liked, true);
+      await readBoard(b, 'return');
+      await tap(b, 'visit-' + i);
+      await state(b, 'play');
+      assert.equal(await b.locator('#like').count(), 0);
+      await readBoard(b, 'return');
+      assert.equal((await readBoard(b, 'publish')).me, neighbors.me);
+      try {
+        assert.equal((await readBoard(b, 'rank-2')).mine.score, 1);
+      } finally {
+        await readBoard(b, 'unpublish');
+      }
+      await b.context().close();
+      await a.bringToFront();
+      assert.equal((await readBoard(a, 'rank-1')).mine.score, 1);
+      assert.equal((await readBoard(a, 'rank-0')).mine.score, 1);
+      await shot(a, 'rank-like');
+      await a.reload();
+      await tap(a, 'start');
+      assert.equal((await readBoard(a, 'ranking')).me, first.me);
+    } finally {
+      const closed = await readBoard(a, 'unpublish');
+      assert.equal(closed.mine, null);
+      await a.context().close();
+    }
+    console.log('ORCHARD_SOCIAL_OK');
+  } else if (record) {
     const { capture } = await import('./capture.mjs');
     await capture({ open, options, shot, tap, wait, state, still, drag, out, pause, clock });
   } else {
-    await check();
+    if (!process.argv.includes('--expansion')) await check();
     if (!process.env.ORCHARD_DIST) await expansion();
   }
   assert.deepEqual(errors, []);

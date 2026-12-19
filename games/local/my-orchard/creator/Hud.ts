@@ -13,7 +13,9 @@ import {
   rowName,
   species,
 } from './Crops';
-import { clamp, project } from './Geometry';
+import { atPlot, treeSize } from './Botany';
+import { clamp, project, smooth, along, up } from './Geometry';
+import { weekly } from './Rewards';
 import { petMood } from './Pets';
 
 function gear(g: Game) {
@@ -59,7 +61,7 @@ function status(g: Game) {
   if (!g.visitor) g.button('scenery', '赏景', mid + 5, 36, 70, () => g.scenery(), 'milk', 37, 14);
   if (g.visitor) {
     g.button('return', '回家', left + 52, 37, 86, () => g.leave(), 'green', 42);
-    g.tag('正在做客 · 可试摘', mid, 37, 162);
+    g.tag('正在做客 · 只看不摘', mid, 37, 162);
     return;
   }
   const x = left + 36;
@@ -78,8 +80,9 @@ function status(g: Game) {
     63,
     () => {
       s.light = night(s) ? 1 : 2;
+      s.collection.layout[19] = 0;
       g.persist();
-      g.message('已切换到' + (s.light === 1 ? '晴天' : '星夜') + '，设置中可跟随时间');
+      g.message('已切换到' + (s.light === 1 ? '白天' : '星夜') + '，设置中可跟随时间');
     },
     'milk',
     37,
@@ -89,8 +92,14 @@ function status(g: Game) {
     // The shared development toggle starts just below the top-right corner.
     const sideX = g.host.debug ? left + 35 : right - 35;
     g.chip('invite', '邀请好友', 'art13', sideX, 96, () => g.go('invite'));
-    g.chip('tasks', '每日手账', 'book', sideX, 151, () => g.go('journal'));
-    if (tasks(s).some((t, i) => !(s.claimed & (1 << i)) && t.now >= t.goal))
+    g.chip('tasks', '收获手账与抽奖', 'book', sideX, 151, () => g.go('journal'));
+    if (g.host.network && !g.trial)
+      g.button('ranking', '排行', sideX, 207, 54, () => g.neighbors.open(g), 'milk', 42, 14);
+    if (
+      !s.rewards.drawn ||
+      weekly(s).some((t, i) => !(s.rewards.claimed & (1 << i)) && t.now >= t.goal) ||
+      tasks(s).some((t, i) => !(s.claimed & (1 << i)) && t.now >= t.goal)
+    )
       badge(g, sideX + 16, 133, '!');
   }
 }
@@ -111,29 +120,35 @@ function world(g: Game) {
         'tree',
       );
     }
-  for (const f of g.yard.berries(s, trees)) {
-    const t = s.plots[f.plot]!;
-    const x = f.x - pad,
-      y = f.y;
-    const id = 'pick-' + (f.plot === s.tree ? '' : f.plot + '-') + f.site;
-    const hover = g.controls.hover === id || g.pressed === id;
-    if (!g.quiet && !g.isNight && (hover || (c.mode === 'tree' && c.zoom < 1.5))) {
-      const d = clamp(f.radius * 2.5, 10, 65);
-      if (f.radius < 22) p.image('halo', x, y, d * (hover ? 2.27 : 1.12));
-      p.image('spark', x + f.radius * 0.51, y - f.radius * 0.76, hover ? 21 : 9);
+  if (!g.visitor)
+    for (const f of g.yard.berries(s, trees)) {
+      const t = s.plots[f.plot]!;
+      const x = f.x - pad,
+        y = f.y;
+      const id = 'pick-' + (f.plot === s.tree ? '' : f.plot + '-') + f.site;
+      const hover = g.controls.hover === id || g.pressed === id;
+      if (
+        !g.quiet &&
+        t.kind !== 0 &&
+        !g.isNight &&
+        (hover || (c.mode === 'tree' && c.zoom < 1.5))
+      ) {
+        const d = clamp(f.radius * 2.5, 10, 65);
+        if (f.radius < 22) p.image('halo', x, y, d * (hover ? 2.27 : 1.12));
+        p.image('spark', x + f.radius * 0.51, y - f.radius * 0.76, hover ? 21 : 9);
+      }
+      if (!g.quiet && t.kind === 4 && f.radius < 6 && !g.isNight) p.image('spark', x, y - 3, 10);
+      g.hit(
+        id,
+        (t.kind === 4 && f.radius < 6 ? '放大' : '采摘') + species[t.kind] + ' ' + (f.site + 1),
+        x,
+        y,
+        f.w,
+        f.h,
+        () => g.pluck(f),
+        'fruit',
+      );
     }
-    if (!g.quiet && t.kind === 4 && f.radius < 6 && !g.isNight) p.image('spark', x, y - 3, 10);
-    g.hit(
-      id,
-      (t.kind === 4 && f.radius < 6 ? '放大' : '采摘') + species[t.kind] + ' ' + (f.site + 1),
-      x,
-      y,
-      f.w,
-      f.h,
-      () => g.pluck(f),
-      'fruit',
-    );
-  }
   if (g.quiet) return;
   for (const pet of g.yard.kennel.pets) {
     if (c.mode === 'tree') continue;
@@ -205,28 +220,19 @@ function fly(g: Game) {
       );
   }
 }
-function stick(g: Game, look: boolean) {
-  const x = look ? g.right - 66 : g.left + 66,
+function stick(g: Game) {
+  const x = g.left + 66,
     y = g.h - 166,
-    d = look ? g.camera.look : g.camera.stick;
+    d = g.camera.stick;
   g.rect(x, y, 103, 103, '#182e2763', 55, '#fff9dfac', 1.8);
   for (const sign of [-1, 1]) {
     g.text(sign < 0 ? '‹' : '›', x + sign * 40, y - 2, 27, cream, 20);
     g.text(sign < 0 ? '▲' : '▼', x, y + sign * 39, 12, cream, 20);
   }
   g.rect(x + d[0] * 28, y + d[1] * 28, 44, 44, '#f9eac5c7', 22, '#fffbdfef', 2);
-  g.text(look ? '视角' : '移动', x + d[0] * 28, y + d[1] * 28, 13, brown, 39);
-  g.hit(
-    look ? 'look' : 'move',
-    look ? '环顾四周，抬头低头' : '前后左右走动',
-    x,
-    y,
-    113,
-    113,
-    () => {},
-    'stick',
-  );
-  if (!look && g.camera.waypoint) {
+  g.text('移动', x + d[0] * 28, y + d[1] * 28, 13, brown, 39);
+  g.hit('move', '前后左右走动', x, y, 113, 113, () => {}, 'stick');
+  if (g.camera.waypoint) {
     const a = project(g.camera.view, g.camera.waypoint);
     if (a.z > 0) g.p.image('halo', a.x - g.pad, a.y, 55, 22);
   }
@@ -234,8 +240,7 @@ function stick(g: Game, look: boolean) {
 function walk(g: Game) {
   const { h, visitor, save: s } = g;
   const y = h - 54;
-  stick(g, false);
-  stick(g, true);
+  stick(g);
   if (Math.abs(g.camera.zoom - 1) > 0.01)
     g.button(
       'normal-view',
@@ -252,7 +257,17 @@ function walk(g: Game) {
     );
   if (visitor) {
     g.tool('map', '地图', 'map', g.right - 51, y, () => g.map());
-    g.button('leave', '离开果园', mid, y, 133, () => g.leave(), 'milk');
+    if (g.neighbors.owner)
+      g.button(
+        'like',
+        g.neighbors.liked ? '已点赞' : '送个赞',
+        mid,
+        y,
+        132,
+        () => void g.neighbors.request(g, { action: 'like', owner: g.neighbors.owner }),
+        g.neighbors.liked || g.neighbors.busy ? 'off' : 'green',
+      );
+    else g.button('leave', '离开果园', mid, y, 133, () => g.leave(), 'milk');
     return;
   }
   const x = g.basketX;
@@ -312,9 +327,9 @@ function branch(g: Game) {
     stage !== 6
       ? phases[stage]
       : left
-        ? '可摘 ' + left + ' 颗'
+        ? (g.visitor ? '成熟 ' : '可摘 ') + left + ' 颗'
         : g.visitor
-          ? '本批已试摘完'
+          ? '本批已采完'
           : later + '后成熟';
   const compact = g.host.debug && g.w < 480;
   g.tag(name + '   ·   ' + info, mid, 91, compact ? 182 : 254, compact ? 13 : 15);
@@ -402,7 +417,7 @@ function branch(g: Game) {
         66,
       );
     if (needsFeed) g.tool('feed', '施肥', 'feed1', mid + 42, y, () => g.go('feed'), 66, true);
-    else if (ripe)
+    else if (ripe && !g.visitor)
       g.button(
         'auto-seek',
         g.followFruit ? '停止连摘' : '连摘',
@@ -414,7 +429,7 @@ function branch(g: Game) {
         44,
         15,
       );
-    else if (stage >= 2 && !done)
+    else if (stage >= 2 && !done && !ripe)
       g.button(
         'bug',
         '看瓢虫',
@@ -442,18 +457,44 @@ function branch(g: Game) {
     else if (c.anchor?.site === -1) g.tag('叶片上的小客人', mid, h - 118, 176);
   }
   const age = g.t - g.careAt;
-  if (age < 1.1 && !g.save.reduced) {
-    g.p.image(g.care, mid - 52, h * 0.45, 78, 78, '#ffffff', -23);
-    for (let j = 0; j < 12; j++) {
-      const a = (age + j / 13) % 1;
-      g.rect(
-        mid - 35 + Math.sin(j * 2.4) * 23,
-        h * 0.47 + a * h * 0.18,
-        5,
-        8,
-        g.care === 'watercan' ? '#a0e8ff' : '#eec77a',
-        4,
-      );
+  if (age < 1.55 && !g.save.reduced && !g.visitor && s.tree === g.carePlot) {
+    const root = project(c.view, along(atPlot(s.tree), up, 0.058 * treeSize(t, s.now)));
+    const x = root.x - g.pad,
+      y = root.y;
+    if (root.z > 0 && x > g.left && x < g.right && y > 75 && y < h - 62) {
+      const water = g.care === 'watercan',
+        k = smooth(age * 5) * smooth((1.55 - age) * 4);
+      const angle = water ? 22 + 46 * k : -20;
+      const a = (angle * Math.PI) / 180,
+        size = water ? 100 : 74;
+      // The rose is at (0.108, 0.407) in the upright sprite. Rotate it with the can.
+      const dx = water ? size * (-0.392 * Math.cos(a) - 0.093 * Math.sin(a)) : 0,
+        dy = water ? size * (0.392 * Math.sin(a) - 0.093 * Math.cos(a)) : size * 0.34;
+      const cx = clamp(x + 62, g.left + 55, g.right - 55),
+        cy = Math.max(120, y - 157 + 17 * k);
+      if (age > 0.47)
+        g.rect(
+          x,
+          y,
+          clamp(root.scale * 0.25, 20, 94) * k,
+          9 * k,
+          water ? '#57412899' : '#85662f77',
+          6,
+        );
+      for (let j = 0; j < 26; j++) {
+        const time = age - 0.2 - j * 0.035;
+        if (time < 0 || time > 0.4) continue;
+        const f = time / 0.4;
+        g.rect(
+          cx + dx + (x - cx - dx + Math.sin(j * 2.4) * clamp(root.scale * 0.08, 6, 30)) * f,
+          cy + dy + (y - cy - dy) * (0.25 * f + 0.75 * f * f),
+          3,
+          water ? 6 : 3,
+          water ? '#a0e8ff' : '#eec77a',
+          2,
+        );
+      }
+      g.p.image(g.care, cx, cy, size, size, '#ffffff', angle);
     }
   }
   fly(g);
@@ -477,6 +518,7 @@ function companion(g: Game) {
     ['坐下', 'sit'],
   ] as const;
   commands.forEach(([label, state], i) => {
+    if (g.visitor && i > 1) return;
     const top = i >= 4,
       action = state === 'fetch' && receiving ? 'receive' : state;
     const active =

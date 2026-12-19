@@ -22,7 +22,18 @@ import { canFeed, columns, duration, varieties } from './Crops';
 
 export function market(g: Game) {
   const { save: s, p } = g;
-  const y = g.panel('果园商店', 565, () => g.play());
+  const y = g.panel('果园商店', 598, () => g.play());
+  g.button(
+    'gallery',
+    '花园图鉴 · 装饰 / 天气 / 时光',
+    mid,
+    y + 551,
+    298,
+    () => g.go('gallery'),
+    'green',
+    43,
+    16,
+  );
   p.image('art9', 66, y + 61, 22);
   g.text(s.coins, 111, y + 61, 16, brown, 66);
   if (g.host.debug)
@@ -69,11 +80,11 @@ export function market(g: Game) {
       pet = n >= 8 && n < 16;
     const secret = seed && !unlocked(s, n);
     const id = 'item-' + n,
-      cy = y + (seed ? 193 : 237) + Math.floor(j / 2) * (seed ? 100 : 196);
+      cy = y + (seed ? 189 : 231) + Math.floor(j / 2) * (seed ? 92 : 184);
     const has = owned(s, n);
     const active = pet ? has : n === 16 + s.outfit;
     const label = secret ? '隐藏树' : names[n] + (seed ? '种子' : '');
-    const size = seed ? 92 : 186;
+    const size = seed ? 86 : 174;
     g.rect(x, cy + 2, 155, size, '#bd8a56', 16);
     g.rect(
       x,
@@ -127,14 +138,14 @@ export function market(g: Game) {
   });
   if (g.tab === 1) {
     for (const i of [0, 1]) {
-      const y1 = y + 368 + i * 66;
+      const y1 = y + 355 + i * 62;
       g.rect(mid, y1, 309, 57, '#f3dfbcd0', 15);
       g.text(names[20 + i] + ' × ' + s.feed[i], 111, y1, 15);
       g.text(i ? '剩余时间缩短 80%' : '剩余时间缩短 50%', 247, y1, 15, leaf);
     }
-    g.text('每轮生长可施一次，肥料不会过期', mid, y + 492, 14);
+    g.text('每轮生长可施一次，肥料不会过期', mid, y + 462, 14);
     if (canFeed(currentTree(s), s.now) && g.camera.mode === 'tree')
-      g.button('use-feed', '回树下施肥', mid, y + 531, 177, () => g.go('feed'), 'green', 39, 15);
+      g.button('use-feed', '回树下施肥', mid, y + 497, 177, () => g.go('feed'), 'green', 39, 15);
   }
 }
 export function detail(g: Game) {

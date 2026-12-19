@@ -26,6 +26,7 @@ import { createClubStore } from '../carrom/community.js';
 import { creditClubGame } from '../carrom/wallet.js';
 import { createCompetitionIdentities } from './identity-store.js';
 import { createDevelopmentAssets, type DevelopmentAssetAdapter } from './development-assets.js';
+import { createOrchard } from './orchard.js';
 import { createNightChat } from './night-chat.js';
 import { createNightPresence } from './night-presence.js';
 import { createNightSocial } from './night-social.js';
@@ -1678,6 +1679,7 @@ export function createCompetitionStore(
       });
     },
     nightAssets: nightAssetsFor,
+    orchard: createOrchard(db, now),
     nightChat: createNightChat(db, now, control, rules.get('night-overwatch')?.version, release),
     nightPresence: createNightPresence(db, now, control),
     nightSocial: createNightSocial(db, now, control),

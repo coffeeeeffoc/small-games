@@ -240,6 +240,13 @@ const profiles = {
     version: 2,
     outputRoot: nightBuild.outputRoot,
     games: ['my-orchard'],
+    localBackend: true,
+    apiUrls: {
+      test: process.env.MY_ORCHARD_API_URL || localApi,
+      ...(process.env.MY_ORCHARD_PRODUCTION_API_URL
+        ? { production: process.env.MY_ORCHARD_PRODUCTION_API_URL }
+        : {}),
+    },
     buildType: 'test',
     ads: [false],
     backend: [false],
@@ -254,6 +261,7 @@ const profiles = {
         platform: 'wechat',
         type: 'minigame',
         ads: 'configured',
+        backend: [process.env.MY_ORCHARD_OFFLINE !== '1'],
         appIds: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_APP_ID || '' },
         adUnits: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_AD_UNIT_ID || '' },
       },

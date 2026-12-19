@@ -88,7 +88,7 @@ export function mapPage(g: Game) {
           g.text(
             stage === 6
               ? available(plot, s.now)
-                ? '可摘 ' + count(available(plot, s.now))
+                ? (visitor ? '成熟 ' : '可摘 ') + count(available(plot, s.now))
                 : '本批摘完'
               : phases[stage],
             x,

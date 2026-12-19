@@ -57,7 +57,7 @@ export const trees = [
   texture,
   spray,
 }));
-export type Site = { center: V; attach: V; radius: number; angle: number };
+export type Site = { center: V; attach: V; spur?: V; radius: number; angle: number };
 export type Scaffold = { base: V; elbow: V; bend: V; tip: V; angle: number };
 export type Branches = { arms: Scaffold[]; sites: Site[]; trunk: V[] };
 export const atPlot = (i: number): V => {
@@ -151,11 +151,19 @@ export function scaffolds(t: Tree): Branches {
     const angle = arm.angle;
     const r = diameter * (0.4 + 0.14 * rng());
     const lateral = type === 4 ? (i % 2 ? 1 : -1) * (0.016 + rng() * 0.005) : 0.002 * (rng() - 0.5);
+    // A fruiting spur on older wood, with the shoot continuing beyond it.
+    const spur =
+      type === 0
+        ? i % 3 === 0
+          ? mix(arm.elbow, arm.bend, 0.68 + 0.22 * rng())
+          : mix(arm.bend, arm.tip, 0.06 + 0.39 * rng())
+        : undefined;
+    const attach = spur ? add(spur, rad(angle + (i % 2 ? 1 : -1) * 1.32, 0.053, -0.009)) : arm.tip;
     const center = add(
-      add(arm.tip, rad(angle, r * 0.34, -stem - r * 0.8 - rng() * 0.007)),
+      add(attach, rad(angle, r * 0.34, -stem - r * 0.8 - rng() * 0.007)),
       rad(angle + pi / 2, lateral),
     );
-    sites.push({ attach: arm.tip, center, radius: r, angle });
+    sites.push({ attach, spur, center, radius: r, angle });
   }
   return { arms, sites, trunk };
 }
@@ -164,7 +172,7 @@ const leafShade = (kind: number, f: number): V => {
   if (kind === 7) return [1.53 * f, 1.02 * f, 0.83 * f];
   if (kind === 1) return [1.05 * f, 1.03 * f, 1.0 * f];
   if (kind === 2) return [0.86 * f, 0.95 * f, 1.04 * f];
-  if (kind === 5) return [1.14 * f, 0.9 * f, 1.76 * f];
+  if (kind === 5) return [0.91 * f, 0.96 * f, 1.03 * f];
   return [1.09 * f, f, 1.04 * f];
 };
 function blade(
@@ -180,7 +188,9 @@ function blade(
   const { texture } = trees[kind],
     uv = lifeUV(texture);
   const n = unit(cross(axis, plane));
-  const side = mul(plane, r * 0.53),
+  // Scale the alpha-cut silhouettes, not just the surrounding quad.
+  const halfWidth = [0.46, 0.4, 0.46, 0.45, 0.46, 0.4][texture];
+  const side = mul(plane, r * halfWidth),
     direction = mul(axis, r);
   const origin = along(p, side, -1);
   if (!detail) {
@@ -192,11 +202,15 @@ function blade(
   // The alpha silhouettes leave a transparent margin below the petioles.
   // Anchor the first opaque texel to the twig, including the blade camber.
   const shifts = [-0.055, 0, 0.044, -0.037, 0, 0.043];
-  const start = along(along(along(p, plane, shifts[texture] * r), axis, -0.028 * r), n, -0.006 * r);
+  const start = along(
+    along(along(p, plane, (shifts[texture] * r * halfWidth) / 0.53), axis, -0.028 * r),
+    n,
+    -0.006 * r,
+  );
   for (let j = 0; j < 4; j++) {
     const t = j / 3;
     for (let k = -1; k <= 1; k++) {
-      const q = along(along(start, direction, t), side, k);
+      const q = along(along(start, direction, t), side, kind === 5 ? k * (0.77 + 0.4 * t) : k);
       const curve = r * (0.1 * Math.sin(pi * t) - Math.abs(k) * 0.068);
       const normal = unit(along(along(n, axis, 0.45 * (t - 0.5)), plane, k * 0.24));
       const v = leaves.vertex(
@@ -432,6 +446,9 @@ function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
       high ? 8 : mid ? 6 : 4,
       bark,
     );
+    const site = kind === 0 ? layout.sites[i] : undefined;
+    if (site?.spur) wood.rod(site.spur, site.attach, 0.006, 0.0034, bark, 5);
+    const node = site?.attach ?? tip;
     // Dappled canopy shadows, offset away from the morning sun.
     const ground: V = [tip[0] + 0.62 * tip[1], 0.001, tip[2] - 0.39 * tip[1]];
     shade.disk(ground, 0.83, 0.62, 0.21, angle);
@@ -444,8 +461,8 @@ function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
     const leafCount = beforeLeaves ? 3 : stage === 2 ? 5 : 9;
     if (mid && !beforeLeaves) {
       // A spur and curled foliar pair emerge just behind the fruit stalk.
-      const shoot = along(mix(tip, bend, 0.033), up, 0.024);
-      wood.rod(tip, shoot, 0.0027, 0.0017, rgb(0x677735), 4, undefined, Surface.Matte);
+      const shoot = along(mix(node, bend, 0.033), up, 0.024);
+      wood.rod(node, shoot, 0.0027, 0.0017, rgb(0x677735), 4, undefined, Surface.Matte);
       for (const sign of [-1, 1]) {
         const a = angle + sign * (1.36 + 0.18 * rng());
         const dir = unit(rad(a, 1, 0.29 + rng() * 0.39));
@@ -465,7 +482,7 @@ function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
       }
     }
     if (stage !== 2 && mid && (flowering || (i % 3 === 0 && i < 12))) {
-      const stem = mix(bend, tip, 0.91),
+      const stem = site?.attach ?? mix(bend, tip, 0.91),
         bud = along(stem, up, 0.041);
       wood.rod(stem, bud, 0.0022, 0.0015, rgb(0x9c9f4a), 4, undefined, Surface.Matte);
       if (flowering) bouquet(leaves, wood, kind, bud, angle, stage !== 4, high, rng);
@@ -581,7 +598,7 @@ function fruit(t: Tree, layout: Branches, stage: number, lod: number, now: numbe
         ? Surface.Matte
         : kind >= 6
           ? Surface.Magic
-          : kind === 1 || kind === 5
+          : kind === 0 || kind === 1 || kind === 5
             ? Surface.Velvet
             : Surface.Fruit;
       const tint = !ready

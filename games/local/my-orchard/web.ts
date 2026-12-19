@@ -1,3 +1,4 @@
+import type { Network } from './creator/Neighbors';
 import { Game, pictures, clips, PaintPort } from './creator/Game';
 import { SaveStore } from './creator/SaveStore';
 import { shareChallenge } from '../../../platforms/h5/publishing.js';
@@ -6,6 +7,43 @@ import { joinFields, shareFields } from './creator/Invite';
 import { currentTree, models } from './creator/Orchard';
 import { phase } from './creator/Crops';
 import { pawFile } from './creator/Pets';
+declare const ORCHARD_API: string;
+function connect(store: SaveStore): Network | undefined {
+  if (typeof ORCHARD_API === 'undefined' || !ORCHARD_API) return;
+  const config = { game: 'my-orchard', apiUrl: ORCHARD_API, platform: 'h5' };
+  async function post(path: string, body: unknown, owner?: { token: string }) {
+    const response = await fetch(ORCHARD_API + path, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        'content-type': 'application/json',
+        ...(owner ? { authorization: 'Bearer ' + owner.token } : {}),
+      },
+    });
+    const result = await response.json();
+    if (!response.ok) throw Object.assign(Error('Orchard request failed'), { code: result.error });
+    return result;
+  }
+  const identity = (globalThis as any).__createCompetitionIdentity({
+    config,
+    storage: store.identity(),
+    request: post,
+  });
+  identity.saved();
+  return async (input, expectedMe) => {
+    const owner = await identity.current();
+    if (expectedMe && owner.playerId !== expectedMe) throw Error('SESSION_CHANGED');
+    try {
+      const result = await post('/games/my-orchard', input, owner);
+      identity.assertCurrent(owner);
+      return result;
+    } catch (error) {
+      identity.invalidate(owner, error);
+      throw error;
+    }
+  };
+}
 const main = document.querySelector('main')!,
   stage = document.querySelector('section')!,
   canvas = document.querySelector<HTMLCanvasElement>('#hud')!,
@@ -132,6 +170,7 @@ async function start() {
     Promise.all(pictures.map(art)),
   ]);
   const game = new Game(save, store, {
+    network: connect(store),
     pets,
     render: (frame) => world.render(frame),
     clear: () => ctx.clearRect(0, 0, canvas.width, canvas.height),
@@ -153,7 +192,7 @@ async function start() {
     async share(card) {
       const { url, status } = await shareChallenge({
         title: '来我的果园串门吧',
-        text: '来看看我种的果树，试着摘一颗！',
+        text: '到园里看花果，和猫狗打个招呼吧！',
         params: shareFields(card),
       });
       if (status === 'copied') return '邀请链接已复制，可直接粘贴来串门';

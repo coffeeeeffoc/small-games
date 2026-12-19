@@ -4358,7 +4358,7 @@ test('shared game services select only their proven game consumers and fail clos
   }
 });
 
-test('shared identity client proves all fifteen consumers and native composition never loses any', async () => {
+test('shared identity client proves all sixteen consumers and native composition never loses any', async () => {
   const { competitionIdentityConsumers, competitionIdentityFileScope } = await import(
     './publication-scopes.mjs'
   );
@@ -4377,7 +4377,7 @@ test('shared identity client proves all fifteen consumers and native composition
     readHead: read,
   };
   const expected = Object.values(competitionIdentityConsumers);
-  assert.equal(expected.length, 15);
+  assert.equal(expected.length, 16);
   assert.deepEqual(competitionIdentityFileScope(context), expected);
   const general = reviewedSharedFileScopes(context),
     native = nineNativeFileScopes(context);
@@ -4409,6 +4409,13 @@ test('shared identity client proves all fifteen consumers and native composition
     assert.equal(nineNativeFileScopes({ ...context, ...variant }).size, 0);
   }
   for (const [file, changed] of [
+    [
+      'games/local/my-orchard/build.mjs',
+      read('games/local/my-orchard/build.mjs').replace(
+        '../../../platforms/competition/client.js',
+        './other.js',
+      ),
+    ],
     [
       'platforms/competition/client.js',
       read('platforms/competition/client.js') + "\nimport './unknown.js';",

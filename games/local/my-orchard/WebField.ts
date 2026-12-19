@@ -17,8 +17,8 @@ function source(effect: string, vertex: boolean) {
       )
       .replace(/#include <builtin\/uniforms\/cc-local>/, 'uniform mat4 cc_matWorld;')
       .replace(
-        'uniform Garden { vec4 climate; vec4 viewportShift; };',
-        'uniform vec4 climate; uniform vec4 viewportShift;',
+        'uniform Garden { vec4 climate; vec4 viewportShift; vec4 atmosphere; };',
+        'uniform vec4 climate; uniform vec4 viewportShift; uniform vec4 atmosphere;',
       )
       .replace(/\bin (vec[234])/g, vertex ? 'attribute $1' : 'varying $1')
       .replace(/\bout (vec[234])/g, 'varying $1')
@@ -166,6 +166,13 @@ export class WebField {
       gl.getUniformLocation(this.p, 'cc_matViewProj'),
       false,
       viewMatrix(frame.view),
+    );
+    gl.uniform4f(
+      gl.getUniformLocation(this.p, 'atmosphere'),
+      frame.weather ?? 0,
+      frame.period ?? 0,
+      0,
+      0,
     );
     gl.uniform4f(gl.getUniformLocation(this.p, 'cc_cameraPos'), ...frame.view.eye, 1);
     gl.uniform4f(

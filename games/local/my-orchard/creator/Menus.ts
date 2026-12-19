@@ -1,3 +1,4 @@
+import { byId } from './Collection';
 import type { Game } from './Game';
 import { brown, mid } from './Board';
 import {
@@ -15,12 +16,55 @@ import {
 import { species } from './Crops';
 import { postcard, readCard } from './Invite';
 import { mapPage, seedsPage, extension } from './MapPage';
+import { weekly, claimWeek, prizes, drawPrize } from './Rewards';
 import { market, detail, feedPage, petPage } from './Shop';
 
 export function drawMenu(g: Game) {
   const s = g.save,
     p = g.p;
   switch (g.page) {
+    case 'gallery':
+      return g.gallery.show(g);
+    case 'sample':
+      return g.gallery.preview(g);
+    case 'rank':
+      return g.neighbors.show(g);
+    case 'draw': {
+      const y = g.panel('幸运果篮', 534, () => g.go('journal'));
+      p.image('art8', mid, y + 104, 119);
+      g.text('每日免费 1 次 · 当地零点刷新，不累积', mid, y + 181, 14);
+      prizes.forEach((prize, i) => {
+        const x = mid + (i % 2 ? 79 : -79),
+          cy = y + 225 + Math.floor(i / 2) * 55;
+        g.rect(x, cy, 149, 49, '#fff9e9', 16, '#e9c380');
+        g.text(prize.label + '  ' + prize.odds + '%', x, cy, 15, brown, 137);
+      });
+      const r = s.rewards;
+      if (r.drawn && g.canOffer)
+        g.button('extra', '视频加抽 · 今日还可 1 次', mid, y + 347, 263, () => g.gift(true));
+      else
+        g.button(
+          'draw-prize',
+          r.drawn ? '今日已抽 · 余 0 次' : '免费抽取 · 余 1 次',
+          mid,
+          y + 347,
+          236,
+          () =>
+            void g.trade(
+              (next) => drawPrize(next),
+              () => {
+                g.audio('magic');
+                g.message('抽到了 ' + prizes[g.save.rewards.history[0]].label);
+              },
+            ),
+          r.drawn ? 'off' : 'green',
+        );
+      g.text('最近五次 · 最新在前', mid, y + 405, 16);
+      const history = r.history.map((n) => prizes[n].label);
+      g.text(history.slice(0, 3).join(' / ') || '还没有抽奖记录', mid, y + 444, 14, brown, 302);
+      g.text(history.slice(3).join(' / '), mid, y + 477, 14, brown, 302);
+      break;
+    }
     case 'shop':
       return market(g);
     case 'detail':
@@ -97,13 +141,57 @@ export function drawMenu(g: Game) {
       break;
     }
     case 'journal': {
-      const y = g.panel('今日收获', 515, () => g.play());
-      g.text('每天零点刷新前三项，请及时领取', mid, y + 67, 14);
-      tasks(s).forEach(({ name, now, goal, reward }, i) => {
-        const cy = y + 124 + i * 84,
-          done = !!(s.claimed & (1 << i));
+      const y = g.panel('收获手账', 570, () => g.play());
+      g.button(
+        'daily',
+        '每日',
+        91,
+        y + 68,
+        94,
+        () => {
+          g.weekly = false;
+        },
+        g.weekly ? 'milk' : 'green',
+        41,
+      );
+      g.button(
+        'weekly',
+        '每周',
+        mid,
+        y + 68,
+        94,
+        () => {
+          g.weekly = true;
+        },
+        g.weekly ? 'green' : 'milk',
+        41,
+      );
+      g.button(
+        'draw',
+        s.rewards.drawn ? '记录' : '抽奖',
+        299,
+        y + 68,
+        94,
+        () => g.go('draw'),
+        'milk',
+        41,
+      );
+      g.text(
+        g.weekly ? '周一零点刷新，未领奖励过期' : '前三项每日零点刷新，过期未领不保留',
+        mid,
+        y + 119,
+        14,
+      );
+      (g.weekly ? weekly(s) : tasks(s)).forEach(({ name, now, goal, reward }, i) => {
+        const cy = y + 175 + i * 84,
+          done = !!((g.weekly ? s.rewards.claimed : s.claimed) & (1 << i));
         g.rect(mid, cy, 315, 73, '#fff9e9', 18, '#e9c380');
-        p.image(['art11', 'art0', 'art8', 'art10'][i], 76, cy, 54);
+        p.image(
+          (g.weekly ? ['art0', 'art8', 'watercan'] : ['art11', 'art0', 'art8', 'art10'])[i],
+          76,
+          cy,
+          54,
+        );
         g.text(name + '  ' + Math.min(now, goal) + '/' + goal, 168, cy - 13, 15, brown, 137);
         g.text('+' + reward + ' 金币', 164, cy + 13, 14, '#986122');
         g.button(
@@ -114,7 +202,7 @@ export function drawMenu(g: Game) {
           87,
           () => {
             void g.trade(
-              (next) => claim(next, i),
+              (next) => (g.weekly ? claimWeek(next, i) : claim(next, i)),
               () => {
                 g.audio('coin');
                 g.message('获得 ' + reward + ' 金币');
@@ -126,16 +214,23 @@ export function drawMenu(g: Game) {
           15,
         );
       });
-      if (!g.trial && g.host.ads?.available && !(s.claimed & 16))
-        g.button('bonus', '果园礼物', mid, y + 460, 175, () => g.go('bonus'));
-      else g.text('累计采摘 ' + s.picked + ' 颗  ·  已种 ' + plantCount(s) + ' 棵', mid, y + 458);
+      if (g.canOffer)
+        g.button('bonus', '果园礼物 · 视频领 30 金币', mid, y + 516, 268, () => g.gift(false));
+      else g.text('累计采摘 ' + s.picked + ' 颗  ·  已种 ' + plantCount(s) + ' 棵', mid, y + 516);
       break;
     }
     case 'bonus': {
-      const y = g.panel('果园礼物', 330, () => g.go('journal'));
+      const y = g.panel('果园礼物', 330, () => g.go(g.giftDraw ? 'draw' : 'journal'));
       p.image('art11', mid, y + 104, 110);
-      g.text('完整观看一次视频，获得 30 金币', mid, y + 185);
-      g.text('每日一次，关闭不影响采摘', mid, y + 213, 14);
+      g.text(
+        g.giftDraw ? '完整观看后立即加抽一次，概率同上页' : '完整观看一次视频，获得 30 金币',
+        mid,
+        y + 185,
+        15,
+        brown,
+        309,
+      );
+      g.text('金币和加抽每天二选一，取消不消耗', mid, y + 213, 14);
       g.button(
         'watch',
         g.busy ? '等待播放完成' : '观看领取',
@@ -165,12 +260,14 @@ export function drawMenu(g: Game) {
           ' 棵树  ·  ' +
           names[16 + garden.outfit] +
           '  ·  ' +
-          (night(garden) ? '星夜' : '晴天'),
+          (byId(garden.collection.layout[18])?.name ?? '晴天') +
+          ' · ' +
+          (byId(garden.collection.layout[19])?.name ?? (night(garden) ? '星夜' : '白天')),
         mid,
         y + 224,
         18,
       );
-      g.text('保存分享时的风景，试摘不带走果子', mid, y + 259, 15);
+      g.text('走进园里看风景，能逗宠物，不能摘果', mid, y + 259, 15);
       if (visit) g.button('visit', '去逛逛', mid, y + 336, 204, () => g.arrive());
       else {
         g.button('share', '邀请朋友来玩', mid, y + 326, 214, () => void g.share());
@@ -264,12 +361,13 @@ export function drawMenu(g: Game) {
       g.text('昼夜', 90, y + 375, 17);
       g.button(
         'theme',
-        ['跟随时间', '晴天', '星夜'][s.light],
+        s.collection.layout[19] ? '恢复默认时光' : ['跟随时间', '白天', '星夜'][s.light],
         265,
         y + 375,
         132,
         () => {
-          s.light = (s.light + 1) % 3;
+          s.light = s.collection.layout[19] ? 0 : (s.light + 1) % 3;
+          s.collection.layout[19] = 0;
           g.persist();
         },
         'milk',
@@ -312,9 +410,9 @@ export function drawMenu(g: Game) {
       break;
     }
     case 'help': {
-      const y = g.panel('果园小贴士', 558, () => g.go('settings'));
+      const y = g.panel('果园小贴士', 598, () => g.go('settings'));
       [
-        '左杆前后左右走，右杆转头、抬头低头',
+        '左杆移动，拖动画面环顾、抬头低头',
         '双指捏合缩放，转动或平移双指看四周',
         '点树靠近，拖动绕树，点熟果采摘',
         '双指或滚轮放大，连摘会对准下一颗',
@@ -322,10 +420,13 @@ export function drawMenu(g: Game) {
         '地图可选一排播种，浇水后离开也能长',
         '果子分批成熟，摘完浇水可早些再开花',
         '点伙伴选一只，抛球后等它叼回来',
-        '手账领金币，邀请朋友来园里试摘',
+        '邀请朋友进园赏景，宠物可过来、绕圈',
+        '手账查日周任务、抽奖和可选视频奖励',
+        '商店进花园图鉴，试摆满意再购买',
+        '联网点排行查名次，开放后可互访点赞',
         '昼夜可跟随时间，赏景可收起界面',
-      ].forEach((item, i) => g.text(item, mid, y + 71 + i * 41, 15, brown, 312));
-      g.button('learn', '去试试看', mid, y + 502, 211, () => {
+      ].forEach((item, i) => g.text(item, mid, y + 71 + i * 36, 15, brown, 312));
+      g.button('learn', '去试试看', mid, y + 547, 211, () => {
         g.guidance = true;
         g.play();
       });

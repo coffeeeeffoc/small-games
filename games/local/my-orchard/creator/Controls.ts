@@ -93,7 +93,7 @@ export class Controls {
       return;
     this.camera = camera;
     this.fingers.set(id, { x, y, u: x, v: y, start: hit, moved: false, pan });
-    if (hit?.role === 'stick') this.joystick(hit, x - hit.x, y - hit.y);
+    if (hit?.role === 'stick') this.joystick(x - hit.x, y - hit.y);
     const scene = this.scene();
     if (scene.length >= 2) {
       for (const t of scene) t.moved = true;
@@ -103,10 +103,10 @@ export class Controls {
       }
     }
   }
-  private joystick(hit: Action, x: number, y: number) {
+  private joystick(x: number, y: number) {
     if (!this.camera) return;
     const d = Math.max(36, Math.hypot(x, y));
-    this.camera[hit.id === 'look' ? 'look' : 'stick'] = [x / d, y / d];
+    this.camera.stick = [x / d, y / d];
   }
   move(id: number, x: number, y: number) {
     const t = this.fingers.get(id);
@@ -119,7 +119,7 @@ export class Controls {
       hit = t.start;
     t.x = x;
     t.y = y;
-    if (hit?.role === 'stick') return this.joystick(hit, x - hit.x, y - hit.y);
+    if (hit?.role === 'stick') return this.joystick(x - hit.x, y - hit.y);
     if ((hit?.role === 'ui' && hit.id !== 'inspect') || hit?.role === 'plot') {
       if (this.at(x, y)?.id !== hit.id) t.moved = true;
       return;
@@ -179,7 +179,7 @@ export class Controls {
       this.camera?.stop();
     } else {
       const hit = this.fingers.get(id)?.start;
-      if (hit?.role === 'stick') this.joystick(hit, 0, 0);
+      if (hit?.role === 'stick') this.joystick(0, 0);
       const t = this.fingers.get(id);
       if (t && this.gesture && this.scene().includes(t)) {
         this.fingers.delete(id);

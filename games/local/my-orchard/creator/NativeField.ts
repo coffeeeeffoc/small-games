@@ -29,6 +29,7 @@ export class NativeField {
   private index = 0;
   private shift = new Vec4(0, 0, 1, 1);
   private climate = new Vec4();
+  private atmosphere = new Vec4();
   private constructor(parent: Node) {
     const ui =
       parent.getComponent(Canvas)?.cameraComponent ?? parent.getComponentInChildren(Camera);
@@ -141,7 +142,11 @@ export class NativeField {
     eye.setRotationFromEuler((v.pitch * 180) / Math.PI, (-v.yaw * 180) / Math.PI, 0);
     this.camera.fov = (360 / Math.PI) * Math.atan(Math.tan(v.fov / 2) * this.shift.z);
     this.climate.set(Number(frame.night), frame.wind, frame.lamp, frame.focus ?? 0);
-    for (const m of this.materials.values()) m.setProperty('climate', this.climate);
+    this.atmosphere.set(frame.weather ?? 0, frame.period ?? 0, 0, 0);
+    for (const m of this.materials.values()) {
+      m.setProperty('climate', this.climate);
+      m.setProperty('atmosphere', this.atmosphere);
+    }
     for (const model of frame.models) {
       if (!model.mesh.indices16.length) continue;
       const node = this.geometry(model.mesh);

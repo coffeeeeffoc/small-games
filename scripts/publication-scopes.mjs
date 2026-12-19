@@ -978,6 +978,7 @@ export const competitionConsumers = {
   'xiangqi-five': 'games/submodules/xiangqi-five',
 };
 export const competitionIdentityConsumers = Object.freeze({
+  'my-orchard': 'games/local/my-orchard',
   ...competitionConsumers,
   'carding-car': 'games/local/carding-car',
   'carrom-club': 'games/local/carrom-club',
@@ -2422,6 +2423,12 @@ export function competitionIdentityFileScope({ games, packages, readBase, readHe
   assert(
     hasUrlReference(
       readHead('games/local/carrom-club/network-config.mjs'),
+      '../../../platforms/competition/client.js',
+    ),
+  );
+  assert(
+    hasUrlReference(
+      readHead('games/local/my-orchard/build.mjs'),
       '../../../platforms/competition/client.js',
     ),
   );
@@ -5101,7 +5108,11 @@ function creatorClubFileScopes({
       ...services,
       ...extraClubGames,
     ];
-    const extraPreviewGames = ['games/local/cage-rescue', 'games/local/carding-car'];
+    const extraPreviewGames = [
+      'games/local/cage-rescue',
+      'games/local/carding-car',
+      'games/local/my-orchard',
+    ];
     const targets = {
       shell: [web],
       creator: [

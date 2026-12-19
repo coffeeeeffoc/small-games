@@ -73,6 +73,42 @@ export class SaveStore {
       });
     return this.pending.then(() => !this.failed);
   }
+  // The shared identity client reads synchronously after refresh. Persist its
+  // session under a separate IndexedDB key and reject a stale tab's rotation.
+  identity() {
+    let name = '',
+      value: string | null = null;
+    const transact = (change?: { expected: string | null; next: string | null }) =>
+      new Promise<boolean>((resolve, reject) => {
+        const tx = this.db.transaction('gardens', change ? 'readwrite' : 'readonly'),
+          table = tx.objectStore('gardens'),
+          read = table.get(name);
+        let latest: string | null = null,
+          accepted = false;
+        read.onsuccess = () => {
+          latest = read.result ?? null;
+          if (change && latest === change.expected) {
+            latest = change.next;
+            table.put(latest, name);
+            accepted = true;
+          }
+        };
+        tx.oncomplete = () => {
+          value = latest;
+          resolve(accepted);
+        };
+        tx.onabort = tx.onerror = () => reject(tx.error);
+      });
+    return {
+      getItem: (key: string) => {
+        name = key;
+        return value;
+      },
+      refresh: () => transact(),
+      compareAndSet: (key: string, expected: string | null, next: string | null) =>
+        key === name ? transact({ expected, next }) : Promise.resolve(false),
+    };
+  }
   close() {
     this.pending.then(() => this.db?.close());
   }

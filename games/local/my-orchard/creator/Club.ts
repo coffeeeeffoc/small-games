@@ -117,7 +117,24 @@ export class Club extends Component {
       this.last = '';
       this.layout();
       if (this.sounds.garden) this.bg.clip = this.sounds.garden;
+      const config = env.__COMPETITION_CONFIG__;
+      if (config?.game === 'my-orchard' && config.apiUrl && config.competitionEnabled !== false) {
+        try {
+          env.__installCompetition?.(config, sdk);
+        } catch {
+          console.warn('Orchard online features unavailable');
+        }
+      }
       this.orchard = new Game(save, this.store, {
+        network:
+          config?.apiUrl && env.__competition?.config === config
+            ? (input, expectedMe) =>
+                env.__competition.request(
+                  '/games/my-orchard',
+                  { body: JSON.stringify(input) },
+                  expectedMe,
+                )
+            : undefined,
         pets: scene.petData,
         render: (frame) => scene.field.draw(frame),
         sound: (name) => {

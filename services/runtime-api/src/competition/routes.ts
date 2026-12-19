@@ -19,6 +19,7 @@ import type { createCompetitionStore } from './store.js';
 import { registerGameRoutes } from './game-routes.js';
 import type { createRankedStore } from './ranked-store.js';
 import type { CompetitionControl } from './control.js';
+import { registerOrchard } from './orchard.js';
 import { registerIdentityRoutes } from './session-routes.js';
 
 const tokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
@@ -107,6 +108,7 @@ export async function registerCompetition(
         return auth;
       };
       registerIdentityRoutes(routes, store, platforms, player);
+      registerOrchard(routes, store.orchard, player);
       routes.get('/boards/:game', async (request) => {
         const game = z
           .string()

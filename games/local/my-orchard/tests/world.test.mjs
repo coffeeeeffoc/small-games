@@ -46,7 +46,7 @@ test('each cultivar remains in frame from bud to blossom, even as the branch ris
       if (ratio < 0.44) continue;
       const { arms, sites } = plot.branches;
       const shoot = add(
-        along(mix(arms[0].bend, arms[0].tip, 0.91), up, 0.043),
+        along(kind === 0 ? sites[0].attach : mix(arms[0].bend, arms[0].tip, 0.91), up, 0.043),
         rad(arms[0].angle, 0.026),
       );
       const point = phase(t, s.now) < 5 ? shoot : sites[0].center;
@@ -148,7 +148,7 @@ test('stationary look near a trunk stays outside the wood and ignores stick drif
   c.yaw = 1.18;
   c.pitch = -1.49;
   c.stick = [6 / 36, 0];
-  c.look = [1, 0];
+  c.keys.add('ArrowRight');
   for (let j = 0; j < 96; j++) {
     c.update(s, 1 / 30, false);
     assert.deepEqual(c.feet, position);

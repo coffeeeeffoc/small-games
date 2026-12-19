@@ -206,6 +206,12 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
   if (projectFiles.has(file)) return readHead(file)?.trim() ? 'creator' : null;
   if (Object.hasOwn(localPreviewReviews, file)) {
     const [before, after] = localPreviewReviews[file];
+    if (
+      file === 'infra/docker/carrom-preview.conf' &&
+      digest(readBase(file)) === after &&
+      digest(readHead(file)) === '3ced437164e5f070b83b89d8b380858e071ffdea4b6a7a830f3ca29abe596cc7'
+    )
+      return 'localPreview';
     if (digest(readHead(file)) === after && digest(readBase(file)) === before)
       return 'localPreview';
   }

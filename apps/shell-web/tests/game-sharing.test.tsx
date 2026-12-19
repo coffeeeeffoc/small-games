@@ -290,8 +290,9 @@ it('only passes one well-formed orchard postcard to the visitor', () => {
 it('routes a full orchard as a single public snapshot across both URL fields', () => {
   const id = 'my-orchard';
   // 168 mature trees, the last tree selected. Two bytes per tree plus header and checksum.
-  const bytes = [168, 167, 0, 0];
+  const bytes = [169, 167, 0, 0];
   for (let i = 0; i < 168; i++) bytes.push(i % 8 << 5, 6);
+  bytes.push(...Array(16).fill(1), 101, 124, 138, 142);
   bytes.push(bytes.reduce((n, b) => (n * 31 + b) & 255, 0));
   const code = 'v2' + Buffer.from(bytes).toString('base64url');
   const query = 'visit=' + code.slice(0, 250) + '&grove=' + code.slice(250);

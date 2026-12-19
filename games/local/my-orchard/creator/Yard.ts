@@ -1,7 +1,26 @@
 import { Save, fresh, night } from './Orchard';
 import { available, mature, origin } from './Crops';
-import { Frame, Model, View, along, dot, len, project, rad, sub, up } from './Geometry';
-import { Meadow } from './Meadow';
+import { precipitation } from './Weather';
+import { spotAt } from './Plantings';
+import { byId } from './Collection';
+import {
+  Frame,
+  Model,
+  Geometry,
+  V,
+  add,
+  pointAt,
+  instance,
+  View,
+  along,
+  dot,
+  len,
+  project,
+  rad,
+  sub,
+  up,
+} from './Geometry';
+import { Meadow, bounds } from './Meadow';
 import { CameraRig } from './Camera';
 import { Grove, atPlot, scaffolds, siteAt, trunkHeight } from './Botany';
 import { Kennel, PetData } from './Pets';
@@ -17,6 +36,8 @@ export class Yard {
   private display = new CameraRig();
   private shopId = -1;
   private clock = 0;
+  private weather = -1;
+  private drops?: Geometry;
   constructor(data: PetData) {
     this.kennel = new Kennel(data);
     for (const [i, k] of [
@@ -43,6 +64,7 @@ export class Yard {
     petId: number,
     sound: (name: string) => void,
     render?: (frame: Frame) => void,
+    demoSlot = -1,
   ) {
     const camera = mode === 'shop' ? this.display : this.camera;
     camera.width = w;
@@ -68,7 +90,7 @@ export class Yard {
         actors.push(...pet.draw());
       }
       s = this.cover;
-    } else {
+    } else if (demoSlot < 0) {
       this.shopId = -1;
       actors.push(...this.kennel.step(s, camera, dt, sound));
       const watch = this.kennel.byId(camera.watching);
@@ -81,18 +103,58 @@ export class Yard {
         actors.push(...camera.walker.draw(camera.feet, camera.yaw, s.outfit));
     }
     if (!render) return;
+    if (demoSlot >= 0) {
+      // Position the sample above the bottom sheet without moving the player's camera.
+      const b = bounds(s.plots.length);
+      const size = demoSlot < 16 ? byId(s.collection.layout[demoSlot]).height : 1;
+      const target: V =
+        demoSlot < 16
+          ? add(spotAt(demoSlot), [0, 0.51 * size, 0])
+          : demoSlot === 16
+            ? [7.45, 2.6, b.back - 3]
+            : demoSlot === 17
+              ? [0, 0.65, b.front]
+              : [0, 2.5, 0];
+      const eye: V =
+        demoSlot < 16
+          ? add(target, [0.24, 0.71, Math.max(1.68, 1.49 * size)])
+          : demoSlot === 16
+            ? [7.45, 3.1, b.back + 15]
+            : demoSlot === 17
+              ? [1.7, 1.43, b.front - 3.6]
+              : [0, 1.6, 6.8];
+      const direction = pointAt(eye, target);
+      view = { eye, ...direction, pitch: direction.pitch - 0.14, width: w, height: h, fov: 1.18 };
+      focus = -1;
+    }
     if (!reduced) this.clock += dt;
     if (!this.meadow) this.meadow = new Meadow();
-    const garden = this.meadow.draw(view, dark, s.plots);
-    const trees = this.grove.draw(s.plots, s.now, view, focus, this.clock);
+    const layout = s.collection.layout;
+    const garden = this.meadow.draw(view, dark, s.plots, layout);
+    const weather = Math.max(0, layout[18] - 124),
+      period = Math.max(0, layout[19] - 138);
+    if (weather !== this.weather) {
+      this.drops = precipitation(weather);
+      this.weather = weather;
+    }
+    if (this.drops) garden.push(instance(this.drops));
+    const trees = this.grove.draw(
+      demoSlot === 16 || demoSlot === 17 ? s.plots.map(() => null) : s.plots,
+      s.now,
+      view,
+      focus,
+      this.clock,
+    );
     const lamp = mode !== 'garden' || camera.mode === 'pet' ? 2 : camera.mode === 'tree' ? 1 : 0;
     render({
       models: [...garden, ...trees, ...actors],
       view,
       night: dark && mode !== 'shop',
+      weather,
+      period,
       wind: this.clock,
       lamp,
-      focus: mode === 'home' ? 2.4 : camera.focus,
+      focus: demoSlot >= 0 ? 0 : mode === 'home' ? 2.4 : camera.focus,
     });
   }
   get preview() {

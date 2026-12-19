@@ -124,11 +124,11 @@ test('two independent thumbs steer the feet and the view, including cancel and p
   const c = g.camera;
   const hit = (id) => g.hits.find((a) => a.id === id);
   const move = hit('move'),
-    look = hit('look'),
+    look = { x: 304, y: 544 },
     start = c.feet;
   const tick = () => g.draw(g.p, 740, 0.05, true);
-  assert(move.x < 80 && look.x > 310);
-  for (const pad of [move, look])
+  assert(move.x < 80 && !hit('look'));
+  for (const pad of [move])
     for (const btn of g.hits.filter((h) => h.role === 'ui'))
       assert(
         Math.abs(pad.x - btn.x) >= (pad.w + btn.w) / 2 ||
@@ -136,18 +136,18 @@ test('two independent thumbs steer the feet and the view, including cancel and p
         btn.id,
       );
   g.down(21, look.x, look.y);
-  g.move(21, look.x + 44, look.y);
+  g.move(21, look.x - 144, look.y);
   for (let k = 0; k < 92; k++) tick();
-  assert(c.yaw > Math.PI * 2);
+  assert(c.yaw > 0.5);
   assert.deepEqual(c.feet, start);
   assert.equal(c.stride, 0);
-  g.move(21, look.x, look.y + 39);
+  g.move(21, look.x - 144, look.y - 372);
   for (let k = 0; k < 32; k++) tick();
   assert(c.pitch < -1.45);
   assert.deepEqual(c.feet, start);
   g.down(25, move.x, move.y - 40);
-  g.move(21, look.x - 35, look.y - 25);
   const yaw = c.yaw;
+  g.move(21, look.x - 35, look.y - 25);
   tick();
   assert(c.walking && c.yaw < yaw && c.pitch > -1.49);
   assert.equal(c.mode, 'walk');
@@ -160,6 +160,7 @@ test('two independent thumbs steer the feet and the view, including cancel and p
   assert(!c.walking);
   g.down(26, move.x + 37, move.y);
   g.down(27, look.x + 42, look.y);
+  g.move(27, look.x - 50, look.y);
   g.cancel(26);
   const end = c.feet;
   tick();
@@ -169,7 +170,7 @@ test('two independent thumbs steer the feet and the view, including cancel and p
   g.visibility(true);
   g.visibility(false);
   assert.deepEqual(c.stick, [0, 0]);
-  assert.deepEqual(c.look, [0, 0]);
+  assert(!g.controls.active);
   assert.equal(g.save.picked, 0);
 });
 test('strafing, turning from the tree label and shift-drag never activate a tree', () => {
@@ -192,25 +193,26 @@ test('strafing, turning from the tree label and shift-drag never activate a tree
   }
   assert.equal(g.save.picked, 0);
 });
-test('invalid hot invitations preserve arrival, drag-out cancels, visitor can try harvest', () => {
+test('invalid hot invitations preserve arrival, drag-out cancels, visitor cannot harvest', () => {
   const { g, tap, draw } = create();
   g.receive(postcard(fresh()));
   g.receive('bad');
   tap('visit');
   draw();
-  let h = g.hits.find((x) => x.id === 'pick-0');
+  assert(!g.hits.some((x) => x.role === 'fruit'));
+  const h = { x: 193, y: 364 };
   g.down(0, h.x, h.y);
   g.move(0, 0, 0);
   g.up(0, h.x, h.y);
   assert.equal(available(currentTree(g.garden), g.garden.now), full);
   assert.notEqual(g.camera.yaw, 0);
   g.camera.reset();
-  tap('pick-0');
-  assert.equal(available(currentTree(g.garden), g.garden.now), full & ~1);
+  g.pluck({ plot: g.garden.tree, site: 0 });
+  assert.equal(available(currentTree(g.garden), g.garden.now), full);
   tap('return');
   assert.equal(g.save.basket[0], 0);
 });
-test('a visitor can finish a single ripe wave without a running countdown or changing the host', () => {
+test('a visitor can see the last ripe fruit without a running countdown or changing the host', () => {
   const { g, tap } = create();
   const orchard = fresh();
   const tree = currentTree(orchard);
@@ -219,7 +221,7 @@ test('a visitor can finish a single ripe wave without a running countdown or cha
   g.receive(postcard(orchard));
   tap('visit');
   assert.equal(available(currentTree(g.garden), g.garden.now), 1);
-  tap('pick-0');
+  g.activate('pick-0');
   g.inspect(g.garden.tree);
   const labels = [];
   g.draw(
@@ -234,7 +236,7 @@ test('a visitor can finish a single ripe wave without a running countdown or cha
     0,
     true,
   );
-  assert(labels.some((label) => label.includes('本批已试摘完')));
+  assert(labels.some((label) => label.includes('成熟 1 颗')));
   assert(!labels.some((label) => label.includes('后成熟')));
   tap('return');
   assert.equal(tree.picked, 0x248);

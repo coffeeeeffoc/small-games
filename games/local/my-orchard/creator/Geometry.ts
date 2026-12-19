@@ -80,6 +80,7 @@ export enum Surface {
   Star,
   Beetle,
   Denim,
+  Drop,
 }
 export type Texture = 'terrain' | 'plants' | 'sunrise' | 'starlight' | 'solid' | 'shadow' | 'fur';
 export type Geometry = {
@@ -106,6 +107,8 @@ export type Frame = {
   view: View;
   night: boolean;
   wind: number;
+  weather?: number;
+  period?: number;
   lamp: number;
   focus?: number;
 };

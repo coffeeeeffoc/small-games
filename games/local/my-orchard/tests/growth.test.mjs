@@ -332,7 +332,7 @@ test('public snapshot of 168 trees fits two fields, preserves all masks, old cod
   const v1 = 'v14231' + v.fruit.map((n) => (n + 1).toString(36).padStart(3, '0')).join('');
   assert.equal(currentTree(readCard(v1, now)).kind, 4);
   const sender = fresh(now);
-  assert(pick(readCard(postcard(sender), now), 1));
+  assert(!pick(readCard(postcard(sender), now), 1));
   assert.equal(currentTree(sender).picked, 0);
   for (const bad of [
     code + 'a',
