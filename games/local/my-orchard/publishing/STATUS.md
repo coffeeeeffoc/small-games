@@ -18,6 +18,16 @@
 
 所有图像均解码核对格式、尺寸与内容。两段视频用 FFprobe 校验视频与音频流，用 FFmpeg 完整解码并按时间抽帧复看，未发现解码错误。画面和声音来自 Windows 桌面 Chrome 的实际游戏与模拟触控。用独立浏览器存档布置可达的种植和宠物状态，关闭对系统剪贴板的写入。原始录制程序为 [capture.mjs](../tests/capture.mjs)。上述素材适用于通用首版交付，不能替代渠道手机实测。参考[素材授权与完整提示词](../docs/design/prompts.md)和 [18 个交付文件的 SHA-256](SHA256SUMS)。
 
+## 昼夜图标开发包
+
+代码 `ae9a5bac`，构建批次 `20261220T154430991Z-385a69`。白天显示太阳、星夜显示月亮。[H5 与微信实拍](../docs/design/README.md#当前昼夜图标)验证自然昼夜及手动往返切换。110 项规则测试和 TapTap H5 包的浏览器流程通过；微信开发者工具模拟触摸通过。TapTap 原生包通过官方转换、ZIP 完整性及图标资源检查。微信工程的 248 个构建文件及两个 ZIP 与批次归档校验一致。三端为联网开发包，手机真机未测。
+
+| 目标 | 本批次产物 |
+| --- | --- |
+| 微信小游戏 | `outputs/platform-packages/wechat-minigame/game`，主包 2,585,004 B，总计 19,205,489 B |
+| TapTap 小游戏 | `outputs/platform-packages/taptap-minigame/game.zip`，14,085,329 B，SHA-256 `2900774a3fbc8c2e6d6debfe716de443b3672dbc06c116974b53529b9a838f72` |
+| TapTap H5 | `outputs/platform-packages/taptap-h5/game.zip`，13,812,578 B，SHA-256 `4cc3af486084b793fe6710246ff74fe953e8ab46cc94806aa8c8d76985c1ea52` |
+
 ## 本地测试包与证据
 
 本次开发包批次 `20261220T150402841Z-32484b`。微信和 TapTap 接入同一 Docker 测试服的 HTTPS 入口，使用各渠道的本地游客身份。开发模式可用试用金币。未配置正式 AppID、账号授权或广告位，另开新园每处 1200 金币，天气节奏每次修改 45 金币。自动化覆盖广告完播、取消、重复回调和分地区视频计数。
