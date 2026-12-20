@@ -43,6 +43,8 @@ export async function assertNullrangeGameplay(frame, mobile = false) {
   const url = new URL(gameFrame.url());
   url.searchParams.set('dev', '1');
   await gameFrame.goto(url.href);
+  // The developer snapshot is available before the new world accepts input.
+  await expect(frame.locator('#nullrange-loading')).toHaveCount(0, { timeout: 60000 });
   await expect.poll(async () => (await snapshot(frame))?.screen, { timeout: 60000 }).toBe('home');
   expect((await snapshot(frame)).engine).toBe('Cocos Creator 3.8.8');
   expect(await frame.locator('body').evaluate(() => Object.keys(globalThis.__nullrange))).toEqual([

@@ -1,4 +1,5 @@
 """Run with python scripts/test-pages-deploy.py; no network or third-party modules."""
+import hashlib
 import json
 import os
 import pathlib
@@ -127,10 +128,63 @@ with tempfile.TemporaryDirectory() as directory:
         else:
             raise AssertionError("A successful API response must not hide a stale live site")
 
-    prepare.__globals__["MAX_GIT_FILE_BYTES"] = 1
-    rejected(lambda: prepare(source, state, site, "main", "f" * 40), "100 MiB")
-    prepare.__globals__["MAX_GIT_FILE_BYTES"] = 100 * 1024 ** 2
-    prepare.__globals__["MAX_SITE_BYTES"] = 1
-    rejected(lambda: prepare(source, state, site, "main", "f" * 40), "1 GiB")
+    with patch.dict(prepare.__globals__, {"MAX_GIT_FILE_BYTES": 1}):
+        rejected(lambda: prepare(source, state, site, "main", "f" * 40), "100 MiB")
+    with patch.dict(prepare.__globals__, {"MAX_SITE_BYTES": 1}):
+        rejected(lambda: prepare(source, state, site, "main", "f" * 40), "1 GiB")
+
+# Only the deployed dev preview can share reviewed Creator modules.
+# Saved branch snapshots, production's native updater and test stay independent.
+with tempfile.TemporaryDirectory() as directory:
+    root = pathlib.Path(directory)
+    source, state, site = (root / name for name in ("build", "state", "site"))
+    source.mkdir()
+    (source / "index.html").write_bytes(b"arcade")
+    engine = b"System.register([],function(){})"
+    digest = hashlib.sha256(engine).hexdigest()
+    script = "cocos-js/cc.12345.js"
+    mapping = "src/import-map.abcde.json"
+    imports = b'{"imports":{"cc":"./../cocos-js/cc.12345.js"}}'
+    tag = b'<script src="src/import-map.abcde.json" type="systemjs-importmap" charset="utf-8"> </script>'
+    for name in ("one", "two", "different", "scoped", "base"):
+        game = source / "games" / name
+        (game / "src").mkdir(parents=True)
+        (game / "cocos-js").mkdir()
+        (game / "index.html").write_bytes((b'<base href="/">' if name == "base" else b'') + tag)
+        (game / mapping).write_bytes(imports if name != "scoped" else b'{"imports":{"cc":"./other.js"}}')
+        (game / script).write_bytes(engine if name != "different" else b"another engine")
+
+    with patch.dict(prepare.__globals__, {"DEV_CREATOR_ENGINES": (("abcde", "12345", digest),)}):
+        prepare(source, state, site, "main", "a" * 40)
+        production_zip = (site / "mobile/web.zip").read_bytes()
+        prepare(source, state, site, "dev", "b" * 40)
+        prepare(source, state, site, "test", "c" * 40)
+        shared = site / "dev/shared-cocos" / digest
+        assert (shared / script).read_bytes() == engine
+        assert (site / "mobile/web.zip").read_bytes() == production_zip
+        for name in ("one", "two"):
+            folder = pathlib.Path("games") / name
+            for base in (site, site / "test", state / "dev"):
+                assert (base / folder / script).read_bytes() == engine
+                assert (base / folder / "index.html").read_bytes() == tag
+            entry = site / "dev" / folder / "index.html"
+            maps = list((entry.parent / "src").glob("import-map.*.json"))
+            assert len(maps) == 1 and maps[0].name != pathlib.Path(mapping).name
+            assert entry.read_bytes() == tag.replace(mapping.encode(), f"src/{maps[0].name}".encode())
+            paths = json.loads(maps[0].read_bytes())["imports"]
+            assert (maps[0].parent / paths["cc"]).resolve() == (shared / script).resolve()
+            # Every app's bundle is still resolved in its own directory.
+            prefix = next(key for key in paths if key.endswith("/src/"))
+            assert (maps[0].parent / prefix).resolve() == (shared / "src").resolve()
+            assert (maps[0].parent / paths[prefix]).resolve() == entry.parent / "src"
+            assert not (entry.parent / script).exists()
+        for name in ("different", "scoped", "base"):
+            folder = pathlib.Path("games") / name
+            for file in ("index.html", mapping, script):
+                assert (site / "dev" / folder / file).read_bytes() == (source / folder / file).read_bytes()
+        (source / "games/two" / script).write_bytes(b"changed")
+        prepare(source, state, site, "dev", "d" * 40)
+        assert not shared.exists()
+        assert (site / "dev/games/one" / script).read_bytes() == engine
 
 print("Pages bootstrap, isolation, deployment revision, live verification, native bundle and size checks passed")

@@ -1,4 +1,5 @@
 """Keep branch builds in gh-pages, then assemble one Pages site (stdlib only)."""
+import hashlib
 import json
 import pathlib
 import re
@@ -25,6 +26,59 @@ def unpublished_art(directory, names):
     if len(parts) >= 5 and parts[-5] == "games" and parts[-3:] == ("assets", "journey", "layers"):
         return {f"source-{name}.png" for name in ("cafe", "foreground", "meadow", "oldtown", "pagodas", "pier", "village")}
     return set()
+
+
+# Only these Creator 3.8.8 System.register([]) modules and their dynamic
+# imports have been checked. Never trust a short filename hash alone.
+# (import-map id, engine id, SHA-256 of the complete engine)
+DEV_CREATOR_ENGINES = (
+    ("11da7", "26d84", "a998741f445714d35b27af4e6ea004a16bac5f7d617d17bca27dbb41ea4c6611"),
+    ("420c2", "552b3", "21c7c5bbc9939d54edc4cc254998c64b736e149675ca2ae869f87b095a468639"),
+    ("1c500", "4e18a", "9697c62855880d052ae71529a9a618b9e98f2b56654cf07f4be80463085fd8fc"),
+)
+
+
+def share_dev_engines(dev):
+    # Change only the assembled dev site. Keep every standalone build
+    # complete in gh-pages, including its original map and engine.
+    for map_id, engine_id, digest in DEV_CREATOR_ENGINES:
+        mapping = f"src/import-map.{map_id}.json"
+        engine = f"cocos-js/cc.{engine_id}.js"
+        imports = ('{"imports":{"cc":"./../' + engine + '"}}').encode()
+        tag = f'<script src="{mapping}" type="systemjs-importmap" charset="utf-8">'.encode()
+        matches = []
+        for entry in sorted((dev / "games").glob("*/index.html")):
+            game = entry.parent
+            if not (game / mapping).is_file() or (game / mapping).read_bytes() != imports:
+                continue
+            html = entry.read_bytes()
+            if html.count(tag) != 1 or b"<base" in html.lower() or engine.encode() in html:
+                continue
+            script = game / engine
+            if script.is_file() and hashlib.sha256(script.read_bytes()).hexdigest() == digest:
+                matches.append(entry)
+        if len(matches) < 2:
+            continue
+
+        shared = dev / "shared-cocos" / digest
+        shared.mkdir(parents=True, exist_ok=False)
+        (shared / engine).parent.mkdir()
+        shutil.copy2(matches[0].parent / engine, shared / engine)
+
+        # The engine imports ../src/chunks relative to *its own* URL.
+        # Resolve that prefix back to each game's src directory. Give the
+        # new map a fresh URL so a cached pre-sharing map cannot win.
+        prefix = f"./../../../shared-cocos/{digest}/"
+        payload = json.dumps({"imports": {"cc": prefix + engine, prefix + "src/": "./"}}).encode()
+        new_map = f"src/import-map.{hashlib.sha256(payload).hexdigest()[:16]}.json"
+        for entry in matches:
+            with (entry.parent / new_map).open("xb") as output:
+                output.write(payload)
+            new_tag = tag.replace(mapping.encode(), new_map.encode())
+            entry.write_bytes(entry.read_bytes().replace(tag, new_tag))
+            (entry.parent / mapping).unlink()
+            (entry.parent / engine).unlink()
+        print(f"Pages dev: {len(matches)} games share {engine} ({digest})")
 
 
 def prepare(source, state, site, branch, sha):
@@ -72,6 +126,7 @@ def prepare(source, state, site, branch, sha):
     for name in ("dev", "test"):
         if (state / name).exists():
             shutil.copytree(state / name, site / name, ignore=unpublished_art)
+    share_dev_engines(site / "dev")
     size = sum(p.stat().st_size for p in files(site))
     if size > MAX_SITE_BYTES:
         raise ValueError(f"Combined Pages site exceeds 1 GiB: {size} bytes")
