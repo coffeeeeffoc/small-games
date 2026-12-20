@@ -267,7 +267,7 @@ test('row sowing is opt-in, does not change the current camera, and water starts
   assert.equal(g.save.plots[12], null);
   assert(valid(g.save));
 });
-test('the guide never harvests on its own and releases the lens on manual input', () => {
+test('picking leaves the camera still until the next explicit search', () => {
   const { g, tap } = create();
   const p = { box() {}, image() {}, text() {} };
   const hold = () => {
@@ -278,29 +278,20 @@ test('the guide never harvests on its own and releases the lens on manual input'
   tap('seek');
   hold();
   assert.equal(g.camera.anchor.site, 0);
-  tap('auto-seek');
-  hold();
-  assert.equal(g.camera.anchor.site, 0);
-  assert(g.followFruit);
-  assert.equal(g.save.picked, 0);
+  assert(!g.hits.some((a) => a.id === 'auto-seek'));
+  const first = g.camera.view.eye;
   tap('pick-0');
   hold();
-  assert.equal(g.camera.anchor.site, 1);
   assert.equal(g.save.picked, 1);
-  tap('pick-1');
-  g.down(1, 194, 364);
-  g.move(1, 243, 370);
-  g.up(1, 243, 370);
+  assert.equal(g.camera.anchor.site, 0);
+  assert.deepEqual(g.camera.view.eye, first);
+  tap('seek');
   hold();
-  assert(!g.followFruit);
+  assert.equal(g.camera.anchor.site, 1);
+  tap('pick-1');
+  hold();
   assert.equal(g.camera.anchor.site, 1);
   assert.equal(g.save.picked, 2);
-  tap('auto-seek');
-  g.wheel(194, 364, -30);
-  assert(!g.followFruit);
-  tap('auto-seek');
-  tap('settings');
-  assert(!g.followFruit);
 });
 for (const status of ['completed', 'dismissed', 'unavailable', 'failed', 'late']) {
   test('optional gift ' + status, async () => {

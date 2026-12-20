@@ -5,6 +5,8 @@ import {
   add,
   mul,
   along,
+  clamp,
+  cross,
   instance,
   mix,
   rot,
@@ -13,7 +15,10 @@ import {
   unit,
   dot,
   len,
+  pi,
+  Shape,
 } from './Geometry';
+import { torso } from './Rider';
 import { lakeLevel } from './Water';
 import { Hand, HandTemplate } from './Hands';
 import { gripLength, lock, paddle } from './Skiff';
@@ -73,8 +78,7 @@ export function stroke(side: number, pose: BoatPose, cast: number) {
 
 // The forearm keeps its length. As the rower reaches, the shoulder follows
 // the oar and the elbow opens in a plane tilted slightly away from the ribs.
-export function rowArm(side: number, wrist: V) {
-  const shoulder: V = [side * 0.213, 0.856, 0.352 + wrist[2] * 0.34];
+export function rowArm(side: number, wrist: V, shoulder: V) {
   const towards = sub(shoulder, wrist);
   const d = len(towards),
     axis = unit(towards);
@@ -87,52 +91,120 @@ export function rowArm(side: number, wrist: V) {
   return { elbow, shoulder };
 }
 
+// A single right hand leaves the handle, scoops by the hip, turns palm up,
+// flicks the fingers and settles back on the grip. All coordinates are in
+// the skiff frame, including the grain launch, even if the view changes.
+export function toss(pose: BoatPose, time: number, to: V) {
+  const aim = rot(sub(to, pose.pos), -pose.yaw);
+  const yaw = clamp(Math.atan2(aim[0], -aim[2]), -0.91, 1.42);
+  const lift = smooth((time - 0.16) / 0.224);
+  const reach = smooth((time - 0.344) / 0.295);
+  const fall = smooth((time - 0.625) / 0.436);
+  const weight = smooth(time / 0.21) * (1 - smooth((time - 0.88) / 0.375));
+  const extend = reach * (1 - fall);
+  const pitch = 0.26 * lift - 0.55 * reach + 0.17 * Math.sin(pi * reach);
+  const right = rot([1, 0, 0], -yaw * extend);
+  const back = rot([0, -Math.sin(pitch), Math.cos(pitch)], -yaw * extend);
+  const high = cross(back, right);
+  const wrist: V = [
+    0.357 - 0.229 * lift - 0.046 * extend + 0.382 * Math.sin(yaw) * extend + 0.09 * fall,
+    0.54 + 0.183 * lift + 0.174 * extend + 0.115 * Math.sin(pi * reach) - 0.093 * fall,
+    0.096 - 0.223 * lift - 0.312 * Math.cos(yaw) * extend + 0.053 * fall,
+  ];
+  const open = smooth((time - 0.417) / 0.201) * (1 - fall);
+  return { wrist, right, high, back, weight, open, extend, yaw };
+}
+type Toss = ReturnType<typeof toss>;
+
+function posture(pose: BoatPose, cast?: Toss) {
+  const weight = cast?.weight ?? 0;
+  const drive = pose.power * (1 - weight);
+  const reach = Math.cos(pose.phase) * drive;
+  const lean = 0.142 + drive * 0.116 - 0.26 * reach + 0.174 * (cast?.extend ?? 0);
+  const twist =
+    pose.turn * reach * 0.071 +
+    weight * (0.18 - 0.41 * (cast?.extend ?? 0) + 0.29 * (cast?.yaw ?? 0));
+  const seat: V = [0, 0.35, 0.362];
+  const x = rot([-1, 0, 0], -twist);
+  const y = rot([0, Math.cos(lean), -Math.sin(lean)], -twist);
+  const z = cross(x, y);
+  const neck = along(along(seat, y, 0.586), z, 0.05);
+  const shoulder = (side: number) =>
+    along(along(along(seat, y, 0.495), z, 0.034), x, -side * 0.183);
+  return { seat, x, y, z, neck, shoulder, lean, twist };
+}
+
 export class Rowing {
   private gear;
+  private player?: { outfit: number; body: Posed; head: number };
   constructor(data?: HandTemplate) {
     this.gear = [-1, 1].map((side) => ({
       side,
       shaft: new Posed(paddle()),
-      hand: data && new Hand(data),
+      hand: data && new Hand(data, true),
     }));
   }
   private splashes: { at: V; age: number; yaw: number }[] = [];
   private contact: (V | undefined)[] = [];
-  draw(models: Model[], pose: BoatPose, cast: number, rings: Geometry, dt: number, body: V) {
+  draw(
+    models: Model[],
+    pose: BoatPose,
+    cast: Toss | undefined,
+    rings: Geometry,
+    dt: number,
+    body: V,
+    outfit?: number,
+  ) {
     const { pos, yaw, bob, seated } = pose;
     const origin = add(pos, [0, bob, 0]);
+    const player = posture(pose, cast);
+    if (seated === 1 && outfit !== undefined) {
+      if (this.player?.outfit !== outfit) {
+        const shape = new Shape('solid');
+        const head = torso(shape, outfit);
+        this.player = { outfit, head, body: new Posed(shape.finish()) };
+      }
+      const { body: mesh, head } = this.player;
+      const { seat, x, y, z, neck, lean, twist } = player;
+      mesh.place(seat, x, y, z, 0, head);
+      const look = twist + (cast ? cast.weight * (0.19 + 0.39 * cast.yaw) : 0);
+      const nod = 0.084 + 0.23 * lean + (cast ? (cast.weight - cast.extend) * 0.25 : 0);
+      const right = rot([-1, 0, 0], -look);
+      const high = rot([0, Math.cos(nod), -Math.sin(nod)], -look);
+      const face = cross(right, high);
+      mesh.place(along(along(neck, high, -0.586), face, -0.05), right, high, face, head);
+      models.push(instance(mesh.mesh, origin, yaw));
+    }
     for (const [index, { side, shaft, hand }] of this.gear.entries()) {
-      const o = stroke(side, pose, cast);
+      const o = stroke(side, pose, cast?.weight ?? 0);
       shaft.place(o.pivot, o.shaft, o.bladeY, o.bladeZ);
       models.push(instance(shaft.mesh, origin, yaw));
-      const weight = seated * (side > 0 ? 1 - cast : 1);
-      if (weight > 0.005 && hand) {
-        const goal = mix([side * 0.256, 0.419, 0.048], o.handle, weight);
+      if (seated > 0.005 && hand) {
+        const goal = mix([side * 0.256, 0.419, 0.048], o.handle, seated);
         // The lower fingers curl over the wood. Let the wrist turn with
         // the feather and return to a neutral angle as it takes the load.
         const roll =
           0.55 +
           pose.power * (0.233 * Math.cos(pose.phase) - 0.078 * Math.sin(pose.phase)) +
-          (1 - weight) * 0.54;
-        const top = along(mul(o.top, Math.cos(roll)), o.back, Math.sin(roll));
-        const back = along(mul(o.back, Math.cos(roll)), o.top, -Math.sin(roll));
-        const wrist = add(goal, add(mul(back, 0.086), mul(top, 0.039)));
-        const { elbow, shoulder } = rowArm(side, wrist);
+          (1 - seated) * 0.54;
+        let top = along(mul(o.top, Math.cos(roll)), o.back, Math.sin(roll));
+        let back = along(mul(o.back, Math.cos(roll)), o.top, -Math.sin(roll));
+        let wrist = add(goal, add(mul(back, 0.086), mul(top, 0.039)));
+        let across = o.shaft,
+          open = -0.31 - 0.69 * smooth((seated - 0.76) / 0.24);
+        if (side > 0 && cast) {
+          const w = cast.weight,
+            roll = -pi * w;
+          wrist = mix(wrist, cast.wrist, w);
+          back = unit(mix(back, cast.back, w));
+          const horizontal = unit(cross(mix(top, cast.high, w), back));
+          across = along(mul(horizontal, Math.cos(roll)), cross(back, horizontal), Math.sin(roll));
+          top = cross(back, across);
+          open += (cast.open - open) * w;
+        }
+        const { elbow, shoulder } = rowArm(side, wrist, player.shoulder(side));
         models.push(
-          instance(
-            hand.pose(
-              wrist,
-              elbow,
-              o.shaft,
-              top,
-              back,
-              -0.31 - 0.69 * smooth((weight - 0.76) / 0.24),
-              1,
-              shoulder,
-            ),
-            body,
-            yaw,
-          ),
+          instance(hand.pose(wrist, elbow, across, top, back, open, 1, shoulder), body, yaw),
         );
       }
       // Use the submerged edge, not the shaft centre. Interpolating the

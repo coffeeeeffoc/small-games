@@ -361,9 +361,12 @@ test('swimmers stay below the water, dive under a passing keel, and return to th
 
 test('album follows each swimmer above the card and returns the player to the same boat and heading', () => {
   const game = new Game(fresh(now), new SaveStore(sdk()), { music() {}, sound() {} });
+  game.save.reduced = true;
   game.visit('pond');
   game.boardBoat();
   const c = game.camera;
+  c.switchBoatView();
+  c.zoomBy(game.save, 1.35);
   c.yaw += 1.37;
   c.pitch = -0.67;
   const { feet, yaw, pitch, boatYaw } = c;
@@ -383,7 +386,8 @@ test('album follows each swimmer above the card and returns the player to the sa
     );
   }
   game.leaveAlbum();
-  assert(c.boat && c.area === 'pond');
+  assert(c.boat && c.boatThird && c.area === 'pond');
+  assert.equal(c.zoom, 1.35);
   assert.deepEqual(
     { feet: c.feet, yaw: c.yaw, pitch: c.pitch, boatYaw: c.boatYaw },
     { feet, yaw, pitch, boatYaw },

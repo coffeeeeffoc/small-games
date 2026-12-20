@@ -211,6 +211,8 @@ export class Boots {
     const { positions, colors } = this.body;
     for (let j = 0; j < positions.length / 3; j++) {
       const z = positions[3 * j + 2];
+      // Tuck the thigh caps inside the seated pelvis, above the thwart.
+      if (z > 0.28) positions[3 * j + 2] = 0.28 + (z - 0.28) * 0.52;
       const occlusion = 0.74 - 0.31 * smooth((-z - 0.07) / 0.32) - 0.19 * smooth((z - 0.18) / 0.19);
       for (let channel = 0; channel < 3; channel++) colors[j * 4 + channel] *= occlusion;
     }

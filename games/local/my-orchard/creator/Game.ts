@@ -216,42 +216,6 @@ export class Game extends Board {
   bounce = -1;
   lastPick = -1;
   chain = 0;
-  // A guide only moves the lens. A new pointer-up is required for each pick.
-  followFruit?: { nextAt: number; mate?: number };
-  togglePicking() {
-    if (this.visitor) return;
-    if (this.followFruit) {
-      this.followFruit = undefined;
-      this.message('已停止连摘');
-      return;
-    }
-    const s = this.garden;
-    if (this.page !== 'play' || this.camera.mode !== 'tree' || !available(currentTree(s), s.now))
-      return;
-    this.followFruit = { nextAt: Infinity };
-    const site = this.camera.anchor?.site;
-    const keep = site != null && site >= 0 && available(currentTree(s), s.now) & (1 << site);
-    this.camera.seek(s, keep ? site : undefined, this.save.reduced);
-    this.message('点果子摘下，镜头会找下一颗');
-  }
-  private followNext() {
-    const guide = this.followFruit;
-    if (!guide) return;
-    const s = this.garden,
-      ripe = available(currentTree(s), s.now);
-    if (!ripe || this.camera.mode !== 'tree' || this.page !== 'play') {
-      this.followFruit = undefined;
-      return;
-    }
-    if (this.t < guide.nextAt || this.controls.active || this.camera.turning) return;
-    guide.nextAt = Infinity;
-    const next = guide.mate;
-    this.camera.seek(
-      s,
-      next !== undefined && ripe & (1 << next) ? next : undefined,
-      this.save.reduced,
-    );
-  }
   resumeReward?: () => void;
   reward = 0;
   busy = false;
@@ -653,7 +617,6 @@ export class Game extends Board {
   }
   move(id: number, x: number, y: number) {
     this.controls.move(id, x, y);
-    if (this.followFruit && this.controls.adjustingView) this.followFruit = undefined;
     if (this.controls.active) this.dirty = true;
   }
   private gesture() {
@@ -701,10 +664,7 @@ export class Game extends Board {
   }
   cancel(id?: number) {
     this.controls.cancel(id);
-    if (id == null) {
-      this.camera.stop();
-      this.followFruit = undefined;
-    }
+    if (id == null) this.camera.stop();
     this.dirty = true;
   }
   key(code: string, on: boolean) {
@@ -718,7 +678,6 @@ export class Game extends Board {
     }
     if (this.page !== 'play' || this.hidden || this.saving) return;
     if (on) {
-      if (code.startsWith('Arrow')) this.followFruit = undefined;
       if (this.camera.mode === 'walk') this.camera.keys.add(code);
       else if (code.startsWith('Arrow'))
         this.camera.rotate(
@@ -742,7 +701,6 @@ export class Game extends Board {
   wheel(x: number, y: number, dy: number) {
     const camera = this.input;
     if (!camera || this.saving || this.hidden || !dy) return;
-    this.followFruit = undefined;
     if (this.page === 'city' || this.page === 'bloom') {
       camera.zoomBy(
         this.planner.snapshot ?? this.garden,
@@ -765,7 +723,6 @@ export class Game extends Board {
   private perform(hit: Action) {
     if (this.hidden || this.saving) return;
     this.refresh();
-    if (hit.role === 'ui' && hit.id !== 'auto-seek') this.followFruit = undefined;
     if (hit.role === 'ui' || hit.role === 'plot') this.audio('tap');
     hit.run();
     this.dirty = true;
@@ -776,7 +733,6 @@ export class Game extends Board {
   }
   visit(area: Area) {
     if (this.visitor) return;
-    this.followFruit = undefined;
     this.shopTrail = false;
     this.camera.explore = true;
     this.camera.visit(area);
@@ -829,9 +785,10 @@ export class Game extends Board {
     if (this.visitor || this.camera.area !== 'pond') return;
     this.cancel();
     if (this.camera.transferring) return;
+    if (this.yard.farm.feeding.active) this.yard.farm.feeding.reset();
     this.camera.setBoat(!this.camera.boat, this.save.reduced);
     this.audio('lap');
-    this.message(this.camera.boat ? '摇杆划船，拖动环顾，轻点水面撒食' : '靠岸下船', 1.63);
+    this.message(this.camera.boat ? '摇杆划船，右上切换视角，点水面撒食' : '靠岸下船', 1.63);
   }
   sprinkle(point?: V) {
     const c = this.camera;
@@ -882,6 +839,7 @@ export class Game extends Board {
     pitch: number;
     boat: boolean;
     boatYaw: number;
+    boatThird: boolean;
     lowView: boolean;
     zoom: number;
   };
@@ -892,6 +850,7 @@ export class Game extends Board {
       c.place(saved.area, saved.feet, saved.yaw, saved.pitch);
       c.boat = saved.boat;
       c.boatYaw = saved.boatYaw;
+      c.boatThird = saved.boatThird;
       c.lowView = saved.lowView;
       c.zoom = saved.zoom;
     }
@@ -908,6 +867,7 @@ export class Game extends Board {
         pitch: c.pitch,
         boat: c.boat,
         boatYaw: c.boatYaw,
+        boatThird: c.boatThird,
         lowView: c.lowView,
         zoom: c.zoom,
       };
@@ -1002,11 +962,6 @@ export class Game extends Board {
     if (!pick(s, f.site)) return;
     this.chain = this.t - this.lastPick < 0.82 ? (this.chain + 1) % 4 : 0;
     this.lastPick = this.t;
-    if (this.followFruit) {
-      this.followFruit.nextAt = this.t + (this.save.reduced ? 0.18 : 0.35);
-      // The two cherries sharing one stalk are only a small pan apart.
-      this.followFruit.mate = tree.kind === 4 ? f.site ^ 1 : undefined;
-    }
     this.note = '';
     this.audio('pluck' + this.chain);
     if (this.save.buzz)
@@ -1304,7 +1259,6 @@ export class Game extends Board {
       });
     this.camera.explore = !this.visitor;
     this.gesture();
-    this.followNext();
     const cover = this.page === 'home' || (!this.playing && this.paused);
     this.camera.sensitivity = this.yard.preview.sensitivity = [0.4, 0.56, 0.74, 1, 1.25][
       this.save.sensitivity - 1

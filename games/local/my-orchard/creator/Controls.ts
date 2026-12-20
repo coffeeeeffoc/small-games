@@ -39,9 +39,6 @@ export class Controls {
       if (!t.moved && t.start && t.start.role !== 'stick') return t.start.id;
     return '';
   }
-  get adjustingView() {
-    return this.scene().some((t) => t.moved);
-  }
   get active() {
     return this.fingers.size > 0;
   }

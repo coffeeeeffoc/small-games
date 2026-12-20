@@ -349,7 +349,5 @@ test('a visitor may greet or circle, never give the pet a travel or feeding orde
   for (const action of ['greet', 'circle', 'fetch', 'follow', 'thirsty', 'sleep', 'sit'])
     g.command(action);
   assert.deepEqual(commands, ['greet', 'circle']);
-  g.togglePicking();
-  assert(!g.followFruit);
   assert(!g.canOffer);
 });

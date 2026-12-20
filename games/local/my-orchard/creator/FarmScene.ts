@@ -249,7 +249,14 @@ export class FarmScene {
     ];
     const near = len(sub(v.eye, pond)) < bankRadius + 10;
     const vessel = c.vessel;
-    const cast = this.feeding.draw(models, v, dt, c.transferring, this.shoal);
+    const cast = this.feeding.draw(
+      models,
+      v,
+      dt,
+      c.transferring,
+      this.shoal,
+      vessel.seated === 1 ? vessel : undefined,
+    );
     models.push(instance(this.hull, add(vessel.pos, [0, vessel.bob, 0]), vessel.yaw));
     // Follow the camera through the step, so the player never sees a
     // second pair of arms or a seated lap from the end of the boat.
@@ -266,7 +273,15 @@ export class FarmScene {
       models.push(instance(this.lap.legs, feet, vessel.yaw));
     }
     this.wake.draw(models, vessel, dt);
-    this.rowing.draw(models, vessel, cast, this.rings, dt, body);
+    this.rowing.draw(
+      models,
+      vessel,
+      cast,
+      this.rings,
+      dt,
+      body,
+      c.boatThird ? s.outfit : undefined,
+    );
     if (near || this.shoal.grains)
       this.shoal.step(clock, dt, vessel.pos, vessel.yaw, s.livestock, focus);
     if (this.shoal.grains) {

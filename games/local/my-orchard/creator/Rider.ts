@@ -52,10 +52,14 @@ function loop(g: Shape, x: number, y: number, z: number, w: number, d: number, r
     c,
   );
 }
-function clothes(g: Shape, outfit: number, width: number, third: boolean) {
+function palette(outfit: number) {
   const denim = rgb([0x365c7a, 0x993b4e, 0xa6602f, 0x493d78][outfit] ?? 0x365c7a);
   const stripe = rgb([0xaf462d, 0xd23e55, 0x94502d, 0x573d7d][outfit] ?? 0xaf462d);
   const cloth = rgb(0xefe0bb);
+  return { denim, stripe, cloth };
+}
+function clothes(g: Shape, outfit: number, width: number, third: boolean) {
+  const { denim, stripe, cloth } = palette(outfit);
   // Pillowed blanket with stitched trim, pommel and cantle.
   g.globe([0, -0.071, 0], [width + 0.025, 0.086, 0.336], stripe, 22, 9);
   loop(g, 0, -0.052, 0, width + 0.021, 0.327, 0.008, cloth);
@@ -104,8 +108,15 @@ function clothes(g: Shape, outfit: number, width: number, third: boolean) {
     }
     band(g, ring, 0.01, brass);
   }
+  torso(g, outfit, third);
+}
+
+// Both seats use the same overalls, scarf and hat. The neck is the pivot
+// for looking towards the water independently of the rowing stroke.
+export function torso(g: Shape, outfit: number, third = true) {
+  const { denim, stripe, cloth } = palette(outfit);
   g.globe([0, 0.119, 0], [0.207, 0.169, 0.154], denim, 18, 9, Surface.Denim);
-  if (!third) return;
+  if (!third) return g.size;
   g.globe([0, 0.367, 0.023], [0.213, 0.26, 0.153], shirt, 18, 13);
   g.globe([0, 0.287, 0.006], [0.209, 0.196, 0.164], denim, 20, 10, Surface.Denim);
   g.globe([0, 0.582, 0.05], [0.081, 0.106, 0.085], skin, 13, 7);
@@ -141,6 +152,7 @@ function clothes(g: Shape, outfit: number, width: number, third: boolean) {
     all,
     Surface.Matte,
   );
+  const head = g.size;
   // Profiled jaw, eyelids, brows, sideburns and hair tucked below a woven hat.
   g.globe([0, 0.738, 0.075], [0.131, 0.158, 0.132], skin, 22, 14, Surface.Matte, all, (n) => [
     n[0] * (1 + Math.min(0, n[1]) * 0.22),
@@ -215,6 +227,7 @@ function clothes(g: Shape, outfit: number, width: number, third: boolean) {
       5,
     );
   }
+  return head;
 }
 export class Rider {
   readonly mesh: Geometry;

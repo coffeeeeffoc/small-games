@@ -10,6 +10,7 @@ import {
   pointAt,
   project,
   rad,
+  rot,
   Shape,
   sub,
 } from '../creator/Geometry.ts';
@@ -178,15 +179,16 @@ test('a cast aboard releases only the right oar, coasts and returns to a two-han
     const models = [];
     c.handsBusy = feeding.active;
     c.update(profile, dt, false);
-    const cast = feeding.draw(models, c.view, dt, false, fish);
-    rowing.draw(models, c.vessel, cast, rings, dt, c.feet);
+    const cast = feeding.draw(models, c.view, dt, false, fish, c.vessel);
+    rowing.draw(models, c.vessel, cast, rings, dt, c.feet, 0);
     const hands = models.filter((m) => m.mesh.positions.length === grip);
-    assert(hands.length === 1 || hands.length === 2);
+    assert.equal(hands.length, 2);
     for (const hand of hands) {
       assert(hand.mesh.positions.every(Number.isFinite));
       assert(!reflectable(hand));
     }
-    if (i === 27 || i >= 78) assert.equal(hands.length, 2);
+    if (i === 27) assert(cast.open > 0 && cast.weight === 1);
+    if (i >= 78) assert(!cast);
     minPower = Math.min(minPower, c.boatSpeed);
   }
   assert(minPower < 0.025 && c.boatSpeed > 0.89);
@@ -194,10 +196,99 @@ test('a cast aboard releases only the right oar, coasts and returns to a two-han
     for (let i = 0; i < 81; i++) {
       const o = stroke(side, { ...c.vessel, phase: i * 0.08 }, 0);
       const wrist = along(along(o.handle, o.back, 0.086), o.top, 0.039);
-      const { elbow } = rowArm(side, wrist);
+      const { elbow } = rowArm(side, wrist, [side * 0.18, 0.83, 0.19]);
       close(len(sub(wrist, elbow)), 0.287);
     }
   }
+});
+test('boat orbit fits both blades, keeps the hull still and returns to the seated eye', () => {
+  const c = new CameraRig();
+  c.explore = true;
+  c.visit('pond');
+  c.update(profile, dt, false);
+  c.setBoat(true);
+  c.switchBoatView();
+  assert(!c.boatThird);
+  for (let i = 0; i < 150; i++) c.update(profile, dt, false);
+  const at = c.feet,
+    yaw = c.boatYaw;
+  c.switchBoatView();
+  assert(c.boatThird);
+  for (const [w, h] of [
+    [390, 844],
+    [360, 640],
+    [320, 760],
+    [844, 390],
+  ]) {
+    c.width = w;
+    c.height = h;
+    for (let i = 0; i < 36; i++) {
+      c.yaw = -yaw + (i * Math.PI) / 18;
+      c.update(profile, dt, false);
+      for (const side of [-1, 1]) {
+        const o = stroke(side, { ...c.vessel, power: 1, phase: i * 0.71 }, 0);
+        for (const point of [along(o.pivot, o.shaft, 1.464), [0, 1.37, 0.35], [0, 0.44, 1.34]]) {
+          const p = project(c.view, add(at, rot(point, yaw)));
+          assert(p.z > 0 && p.x > 0 && p.x < w && p.y > 0 && p.y < h);
+        }
+      }
+    }
+  }
+  c.rotate(119, 44);
+  c.zoomBy(profile, 1.55);
+  c.update(profile, dt, false);
+  assert.deepEqual(c.feet, at);
+  assert.equal(c.boatYaw, yaw);
+  c.switchBoatView();
+  c.update(profile, dt, false);
+  close(c.zoom, 1);
+  close(c.yaw, -yaw);
+  close(c.view.eye[1], 1.17 + c.vessel.bob);
+  c.switchBoatView();
+  c.setBoat(false);
+  assert(!c.boatThird);
+  for (let i = 0; i < 150; i++) c.update(profile, dt, false);
+  assert(!c.boat && !c.transferring);
+  c.setBoat(true, true);
+  c.stick = [0.52, -0.83];
+  for (let i = 0; i < 18; i++) c.update(profile, dt, false);
+  const steering = c.yaw;
+  const moving = c.vessel;
+  assert(c.walking && moving.power > 0);
+  c.switchBoatView();
+  assert.deepEqual(c.vessel, moving);
+  assert.equal(c.yaw, steering);
+  c.update(profile, dt, false);
+  assert(c.walking && c.boatPhase > moving.phase);
+  c.visit('orchard');
+  assert(!c.boatThird);
+});
+
+test('the palm and airborne grain follow the same world path across a camera switch', () => {
+  function path(orbit) {
+    const c = new CameraRig(),
+      feeding = new Feeding(),
+      fish = new Shoal();
+    c.visit('pond');
+    c.setBoat(true, true);
+    const target = add(deck, rad(dockAngle, -4.5));
+    feeding.request(target);
+    const trace = [];
+    for (let i = 0; i < 92; i++) {
+      if (orbit && [0, 27, 39].includes(i)) c.switchBoatView();
+      if (c.boatThird) c.rotate(12, 0);
+      c.update(profile, dt, false);
+      const models = [];
+      feeding.draw(models, c.view, dt, false, fish, c.vessel);
+      if (models.length) trace.push(Array.from(models[0].mesh.positions.slice(0, 3)));
+    }
+    close(len(sub(fish.grains.target, target)), 0);
+    return trace;
+  }
+  const first = path(false),
+    third = path(true);
+  assert(first.length > 65);
+  for (let i = 0; i < first.length; i++) close(len(sub(first[i], third[i])), 0, 0.012);
 });
 test('the wake stays in world space and decays when oars stop', () => {
   const wake = new Wake(),

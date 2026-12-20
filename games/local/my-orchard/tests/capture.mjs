@@ -7,7 +7,8 @@ import { build } from 'esbuild';
 async function fixtures() {
   const { outputFiles } = await build({
     stdin: {
-      contents: "export * from './Orchard';export {origin,mature,seedling,water} from './Crops'",
+      contents:
+        "export * from './Orchard';export {origin,mature,seedling,water,varieties,dayMs} from './Crops'",
       resolveDir: fileURLToPath(new URL('../creator/', import.meta.url)),
     },
     write: false,
@@ -161,8 +162,11 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
     }
     garden.plots[origin] = o.mature(kind, now, origin);
     garden.plots[origin + 1] = o.mature(1, now, origin + 1);
-    const blossom = o.seedling(1, now - 50000, origin + 2);
-    o.water(blossom, now - 50000);
+    const peach = o.varieties[1];
+    const planted =
+      now - Math.round((peach.sapling + (peach.bearing - peach.sapling) * 0.7) * o.dayMs);
+    const blossom = o.seedling(1, planted, origin + 2);
+    o.water(blossom, planted);
     garden.plots[origin + 2] = blossom;
     if (pets) {
       garden.cat = 0;
@@ -250,10 +254,22 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
       await p.keyboard.up('w');
       await pause(650);
       await press('show', 440);
-      await press('sprinkle', 1350);
-      await sweep(-133, -59, 1170);
-      await pause(3790);
-      await sweep(126, 62, 1220);
+      await press('boat-view', 460);
+      await p.keyboard.down('w');
+      await pause(1790);
+      await shot(p, 'photo-boat-third');
+      await pause(1400);
+      await p.keyboard.up('w');
+      await press('sprinkle', 355);
+      await shot(p, 'photo-boat-toss');
+      await pause(1300);
+      await sweep(316, 76, 1590);
+      await p.mouse.wheel(0, -365);
+      await pause(600);
+      await press('sprinkle', 306);
+      await shot(p, 'photo-boat-side');
+      await pause(1780);
+      await press('boat-view', 730);
       await press('boat');
       await still(p);
       await pause(830);
@@ -344,10 +360,10 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
       await press('pick-1', 750);
       await wait(p, 'picked', 2);
       if (mode === 'smoke') return;
-      await turn('auto-seek');
       for (let j = 2; j < 10; j++) {
-        await pause(j % 2 ? 605 : 820);
-        await p.touchscreen.tap(360, 640);
+        await turn('seek');
+        await pause(j % 2 ? 485 : 635);
+        await press('pick-' + j);
         await wait(p, 'picked', j + 1);
         await pause(540);
         await still(p);

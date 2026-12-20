@@ -179,6 +179,7 @@ async function pinch(p) {
   assert(Number(await value(p, 'zoom')) > 2);
 }
 async function harvest(p, offset = 0) {
+  assert.equal(await p.locator('#auto-seek').count(), 0);
   for (let i = 0; i < 12; i++) {
     await tap(p, 'seek');
     await still(p);
@@ -188,28 +189,6 @@ async function harvest(p, offset = 0) {
     await p.mouse.click(x, y);
     await wait(p, 'picked', offset + i + 1);
   }
-}
-async function assistedHarvest(p, offset) {
-  // Keep the pointer still for all 12 fruit. The lens may reframe but must
-  // never pick autonomously, even when the two cherries share a stalk.
-  await tap(p, 'auto-seek');
-  const { width, height } = p.viewportSize();
-  for (let i = 0; i < 12; i++) {
-    await p.waitForFunction((n) => {
-      const r = document.getElementById('pick-' + n)?.getBoundingClientRect();
-      return (
-        document.body.dataset.turning === 'false' &&
-        r &&
-        Math.hypot(r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2) <
-          3
-      );
-    }, i);
-    if (i === 1) await shot(p, 'assisted');
-    assert.equal(await value(p, 'picked'), String(offset + i));
-    await p.touchscreen.tap(width / 2, height / 2);
-    await wait(p, 'picked', offset + i + 1);
-  }
-  await p.locator('#auto-seek').waitFor({ state: 'detached' });
 }
 async function buy(p, id, next = 'play') {
   await tap(p, 'item-' + id);
@@ -365,7 +344,7 @@ async function check() {
   await shot(p, 'rotate');
   await tap(p, 'whole');
   await still(p);
-  await assistedHarvest(p, 12);
+  await harvest(p, 12);
   await tap(p, 'basket');
   await tap(p, 'sell');
   await state(p, 'receipt');
@@ -374,10 +353,10 @@ async function check() {
   for (let round = 1; round <= 3; round++) {
     await tap(p, 'continue');
     await clock(p, ripeAt + round * 26 * 3600000 + 30000);
-    await p.locator('#auto-seek').waitFor({ state: 'attached' });
+    await p.locator('#seek[aria-label="找果子"]').waitFor({ state: 'attached' });
     await tap(p, 'whole');
     await still(p);
-    await assistedHarvest(p, 12 + 12 * round);
+    await harvest(p, 12 + 12 * round);
     await tap(p, 'basket');
     await tap(p, 'sell');
     await state(p, 'receipt');
@@ -774,8 +753,8 @@ async function cabinFlow() {
   const p = await open();
   await tap(p, 'start');
   await state(p, 'play');
-  const cloudButtons=await p.locator('#ranking').count();
-  if(!process.env.ORCHARD_DIST)assert.equal(cloudButtons,0);
+  const cloudButtons = await p.locator('#ranking').count();
+  if (!process.env.ORCHARD_DIST) assert.equal(cloudButtons, 0);
   await shot(p, 'compact-hud');
   const left = ['invite', 'tasks', 'wheel-open', 'go-home'],
     right = ['atlas', 'farm', 'pond', 'cabin'];
@@ -815,9 +794,11 @@ async function cabinFlow() {
       ?.shadowRoot?.querySelector('[data-toggle]')
       ?.getBoundingClientRect();
     if (!tab?.width) return true;
-    return ['residents', 'pasture'].every((id) => {
+    return ['residents', 'pasture', 'boat-view', 'quiet-country'].every((id) => {
       const b = document.getElementById(id).getBoundingClientRect();
-      return b.right <= tab.left || b.left >= tab.right || b.top >= tab.bottom || b.bottom <= tab.top;
+      return (
+        b.right <= tab.left || b.left >= tab.right || b.top >= tab.bottom || b.bottom <= tab.top
+      );
     });
   });
   assert(clearOfTools, 'developer tab obscures an action while rowing');
@@ -826,20 +807,36 @@ async function cabinFlow() {
   await pause(201);
   await shot(p, 'scattering');
   await pause(1440);
+  const view = (text) =>
+    p.locator('#boat-view[aria-label="' + text + '"]').waitFor({ state: 'attached' });
+  await view('第三人称');
+  await tap(p, 'boat-view');
+  await view('第一人称');
   await p.keyboard.down('w');
-  await pause(1178);
+  await pause(2550);
   await shot(p, 'rowing');
   await p.keyboard.up('w');
+  await drag(p, [108, 394], [336, 384]);
+  await shot(p, 'rowing-side');
+  await tap(p, 'sprinkle');
+  await pause(260);
+  await shot(p, 'rowing-cast');
+  await tap(p, 'boat-view');
+  await view('第三人称');
+  await pause(1250);
+  await tap(p, 'boat-view');
   await tap(p, 'residents');
   await state(p, 'farm');
   await tap(p, 'close');
   await state(p, 'play');
   await boat('靠岸');
+  await view('第一人称');
   await tap(p, 'boat');
   await boat('靠岸中');
   await shot(p, 'landing');
   await still(p);
   await boat('上船');
+  assert.equal(await p.locator('#boat-view').count(), 0);
   await tap(p, 'return-garden');
   await tap(p, 'cabin');
   await wait(p, 'area', 'cabin');
@@ -899,7 +896,8 @@ async function cabinFlow() {
   await p.locator('#write-entry button[value=ok]').click();
   await tap(p, 'diary-save');
   await p.locator('#diary-edit').waitFor();
-  for (const name of ['backup','restore','clear-cloud']) assert.equal(await p.locator('#'+name).count(), cloudButtons);
+  for (const name of ['backup', 'restore', 'clear-cloud'])
+    assert.equal(await p.locator('#' + name).count(), cloudButtons);
   await shot(p, 'local-note');
   await tap(p, 'close');
   await tap(p, 'return-garden');

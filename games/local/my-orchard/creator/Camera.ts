@@ -94,6 +94,7 @@ export class CameraRig {
   area: Area = 'orchard';
   lowView = false;
   boat = false;
+  boatThird = false;
   boatPhase = 0;
   handsBusy = false;
   boatYaw = moored;
@@ -144,7 +145,7 @@ export class CameraRig {
     this.feet = [...p];
     this.yaw = yaw;
     this.pitch = pitch;
-    this.lowView = this.boat = this.lying = false;
+    this.lowView = this.boat = this.boatThird = this.lying = false;
     this.rest = this.boatSpeed = this.boatTurn = this.sailSpeed = 0;
     this.crossing = undefined;
     this.savedWalk = undefined;
@@ -166,8 +167,16 @@ export class CameraRig {
   }
   setBoat(on: boolean, reduced = false) {
     if (this.area !== 'pond' || this.crossing || on === this.boat) return;
-    const from = this.view,
-      initial = this.vessel;
+    const initial = this.vessel;
+    // The walk onto land starts at the seat, never at the orbiting camera.
+    const from = this.boatThird
+      ? {
+          ...this.view,
+          eye: seated(initial.pos, initial.yaw, initial.bob),
+          yaw: -initial.yaw,
+          pitch: -0.408,
+        }
+      : this.view;
     this.berth =
       on && len(sub(this.feet, mooring(this.berth).shore)) < 3.45
         ? this.berth
@@ -183,6 +192,13 @@ export class CameraRig {
     this.boatYaw = this.berth;
     this.boatPhase = 0;
     if (!reduced) this.crossing = new Crossing(on, from, initial, this.berth);
+  }
+  switchBoatView() {
+    if (!this.boat || this.crossing) return;
+    this.boatThird = !this.boatThird;
+    this.zoom = 1;
+    this.pitch = this.boatThird ? -0.56 : -0.408;
+    if (!this.walking) this.yaw = -this.boatYaw;
   }
   lie(reduced: boolean) {
     if (this.area !== 'cabin') return;
@@ -237,7 +253,7 @@ export class CameraRig {
   mount?: Riding;
   ride(animal: number, s: Save) {
     this.back(true);
-    this.lowView = this.boat = false;
+    this.lowView = this.boat = this.boatThird = false;
     this.mount = new Riding(
       animal,
       this.yaw,
@@ -288,7 +304,7 @@ export class CameraRig {
     this.area = 'orchard';
     this.berth = moored;
     this.homePoint = this.savedWalk = undefined;
-    this.lowView = this.boat = this.lying = false;
+    this.lowView = this.boat = this.boatThird = this.lying = false;
     this.rest = this.boatSpeed = this.boatTurn = this.sailSpeed = 0;
     this.crossing = undefined;
     this.mount = undefined;
@@ -324,7 +340,7 @@ export class CameraRig {
   goTo(i: number, s: Save) {
     this.area = 'orchard';
     this.mount = undefined;
-    this.boat = false;
+    this.boat = this.boatThird = false;
     this.crossing = undefined;
     this.stop();
     this.mode = 'walk';
@@ -475,7 +491,7 @@ export class CameraRig {
       return;
     }
     if (this.mode === 'walk') {
-      this.zoom = clamp(this.zoom * ratio, 0.75, 5);
+      this.zoom = clamp(this.zoom * ratio, 0.75, this.boatThird ? 1.85 : 5);
       return;
     }
     const t = currentTree(s),
@@ -657,7 +673,10 @@ export class CameraRig {
           : 0.305 * smooth((-this.pitch - 0.54) / 0.95);
       if (lean) v.eye = this.footpoint(add(v.eye, rad(-this.yaw, -lean)), s, 0.19, true);
       if (this.lying) this.pitch = clamp(this.pitch, -0.51, 1.54);
-      if (this.boat) {
+      if (this.boatThird) {
+        this.pitch = clamp(this.pitch, -1.22, -0.11);
+        v.fov = this.fov;
+      } else if (this.boat) {
         this.pitch = clamp(this.pitch, -1.23, 1.23);
         // Turn from the waist to look over a gunwale. Keep the neck
         // ahead of the shoulder instead of looking through a loose sleeve.
@@ -671,6 +690,15 @@ export class CameraRig {
           : clamp(this.pitch, -0.85, 1.17);
       v.pitch = this.pitch;
       v.yaw = this.yaw;
+      if (this.boatThird) {
+        // Look over the starboard quarter so the hat doesn't hide the throw.
+        // This offset is visual only: switching cameras never steers the hull.
+        v.yaw -= 0.76;
+        const span = Math.tan(v.fov / 2) * Math.min(1, v.width / v.height);
+        const range = Math.max(4.25, 2.26 / span) / this.zoom;
+        const target = add(this.feet, [0, 0.45, 0]);
+        v.eye = add(target, rad(-v.yaw, range * Math.cos(v.pitch), -range * Math.sin(v.pitch)));
+      }
       if (this.mount?.third) {
         v.fov = this.fov;
         this.mount.chase(v, this.zoom);

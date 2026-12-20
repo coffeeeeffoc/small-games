@@ -293,7 +293,7 @@ function basket(g: Game, x: number, y: number) {
   if (displayed > 0) badge(g, x + 21, y - 25, displayed > 999 ? '999+' : String(displayed));
 }
 function rowingRow(g: Game) {
-  return Math.round(g.h * 0.683);
+  return g.camera.boatThird ? g.h - 82 : Math.round(g.h * 0.683);
 }
 function stick(g: Game) {
   const x = g.left + 66,
@@ -508,7 +508,7 @@ function branch(g: Game) {
         'seek',
         '找果子',
         'lens',
-        mid - 41,
+        mid,
         y,
         () => c.seek(s, undefined, g.save.reduced),
         69,
@@ -525,18 +525,6 @@ function branch(g: Game) {
         66,
       );
     if (needsFeed) g.tool('feed', '施肥', 'feed1', mid + 42, y, () => g.go('feed'), 66, true);
-    else if (ripe && !g.visitor)
-      g.button(
-        'auto-seek',
-        g.followFruit ? '停止连摘' : '连摘',
-        mid + 50,
-        y,
-        90,
-        () => g.togglePicking(),
-        g.followFruit ? 'green' : 'milk',
-        44,
-        15,
-      );
     else if (stage >= 2 && !done && !ripe)
       g.button(
         'bug',
@@ -677,7 +665,30 @@ function country(g: Game) {
     44,
     16,
   );
-  g.button('quiet-country', '赏景', g.right - 49, 40, 75, () => g.scenery(), 'milk', 44, 16);
+  const afloat = c.boat && !c.transferring;
+  if (afloat)
+    g.button(
+      'boat-view',
+      c.boatThird ? '第一人称' : '第三人称',
+      g.right - 59,
+      40,
+      101,
+      () => c.switchBoatView(),
+      'milk',
+      44,
+      15,
+    );
+  g.button(
+    'quiet-country',
+    '赏景',
+    afloat ? g.left + 57 : g.right - 49,
+    afloat ? 153 : 40,
+    75,
+    () => g.scenery(),
+    'milk',
+    44,
+    16,
+  );
   g.text(
     (pool ? '鱼塘' : c.area === 'cabin' ? '小屋' : '牧场') + '  ·  ' + displayTime(g.save),
     mid,
