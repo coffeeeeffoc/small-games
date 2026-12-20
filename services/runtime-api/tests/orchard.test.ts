@@ -76,6 +76,8 @@ it('keeps private diary requests off public postcards and bounds both payload di
   const entries = Array(48).fill(note);
   const write = { action: 'write-diary', revision: 0, entries };
   expect(diaryAction.parse(write)).toEqual(write);
+  const multiline = { ...write, entries: [{ ...note, text: '池边看小鸭。🍃\n听到了鸟鸣。' }] };
+  expect(diaryAction.parse(multiline)).toEqual(multiline);
   expect(Buffer.byteLength(JSON.stringify(write))).toBeLessThan(56 * 1024);
   expect(diaryAction.safeParse({ action: 'read-diary' }).success).toBe(true);
   expect(orchardAction.safeParse(write).success).toBe(false);
@@ -91,6 +93,11 @@ it('keeps private diary requests off public postcards and bounds both payload di
       { text: 'x'.repeat(241) },
       { text: '\ud83c' },
       { text: 'a\0b' },
+      { text: 'a\tb' },
+      { text: 'a\rb' },
+      { text: 'a\u001fb' },
+      { text: 'a\u007fb' },
+      { text: 'a\udfff' },
       { city: 15 },
       { at: -1 },
       { likes: 1 },

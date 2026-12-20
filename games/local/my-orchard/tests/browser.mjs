@@ -832,7 +832,34 @@ async function cabinFlow() {
   await tap(p, 'rest');
   await still(p);
   await tap(p, 'diary');
+  await p.locator('#diary-write').waitFor();
+  // An Android GPU reset can also clear the HUD transform, without resizing
+  // the canvas. The notebook is static, so it must be repainted on restore.
+  assert(
+    await p.locator('#hud').evaluate((canvas) => {
+      const ctx = canvas.getContext('2d');
+      const { a, d } = ctx.getTransform();
+      ctx.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      canvas.dispatchEvent(new Event('contextrestored'));
+      return ctx.getTransform().a === a && ctx.getTransform().d === d;
+    }),
+  );
   await tap(p, 'diary-write');
+  // Android Chrome 113 can retarget the opening finger's zero-detail
+  // click to the Cancel button underneath it.
+  const dialog = p.locator('#write-entry');
+  await dialog.waitFor({ state: 'visible' });
+  assert(
+    await dialog.evaluate((editor) => {
+      const click = new PointerEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        detail: 0,
+        pointerType: 'touch',
+      });
+      return !editor.querySelector('button[value=cancel]').dispatchEvent(click) && editor.open;
+    }),
+  );
   const note = '午后，和小鸭一起看水纹。🍃\n天黑了，小屋的灯亮了。';
   await p.locator('#note-body').fill(note);
   await p.locator('#write-entry button[value=ok]').click();

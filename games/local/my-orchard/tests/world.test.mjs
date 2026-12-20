@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sceneScale } from '../WebField.ts';
+import { Board } from '../creator/Board.ts';
 import { mature, origin, phase, seedling, species, water, varieties } from '../creator/Crops.ts';
 import { fresh, models, trialGarden } from '../creator/Orchard.ts';
 import { Grove, atPlot, scaffolds, treeSize } from '../creator/Botany.ts';
@@ -58,6 +59,26 @@ test('budgeted scenery restores close-up leaves and fruit when the player inspec
   assert(distant > 0 && distant < detailed);
   assert.equal(count(origin), detailed);
   assert.equal(count(-1), distant);
+});
+
+test('a draggable H5 toggle can only move the close button when it covers the target', () => {
+  let toggle;
+  const board = new Board(() => toggle);
+  const draw = (width = 390) => {
+    board.layout({ image() {}, box() {}, text() {} }, 702, width);
+    board.panel('田园日记', 566, () => {});
+    const close = board.hits.find((hit) => hit.id === 'close');
+    assert.equal(close.y, 81);
+    return close.x;
+  };
+  assert.equal(draw(), 344);
+  toggle = { left: 337, right: 384, top: 79, bottom: 120 };
+  assert.equal(draw(), 46);
+  assert.equal(draw(900), 344);
+  toggle = { left: 15, right: 60, top: 73, bottom: 117 };
+  assert.equal(draw(), 344);
+  toggle = { left: 337, right: 384, top: 130, bottom: 171 };
+  assert.equal(draw(), 344);
 });
 
 function meshOk(mesh) {

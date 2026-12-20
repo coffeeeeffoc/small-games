@@ -103,7 +103,7 @@ function shortcuts(g: Game) {
   // Native debug builds do not have a floating DOM toggle. Measure the
   // actual draggable H5 control, then pack both visible lists from one top.
   let top = 94;
-  const overlay = g.host.overlay?.();
+  const overlay = g.overlay?.();
   if (
     overlay &&
     (overlay.left < 67 || overlay.right > g.w - 67) &&

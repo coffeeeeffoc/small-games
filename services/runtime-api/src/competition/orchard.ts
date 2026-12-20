@@ -145,12 +145,18 @@ const diaryEntry = z
       .string()
       .min(1)
       .max(480)
-      .refine(
-        (s) =>
-          s.trim().length > 0 &&
-          Array.from(s).length <= 240 &&
-          !/[\u0000-\u0009\u000b-\u001f\u007f\ud800-\udfff]/u.test(s),
-      ),
+      .refine((text) => {
+        const characters = Array.from(text);
+        if (!text.trim() || characters.length > 240) return false;
+        // Keep line breaks and complete emoji. Reject the same C0 controls,
+        // DEL and unpaired UTF-16 surrogates as the local notebook.
+        return characters.every((character) => {
+          const code = character.codePointAt(0) ?? 0;
+          return (
+            character === '\n' || (code >= 32 && code !== 127 && (code < 0xd800 || code > 0xdfff))
+          );
+        });
+      }),
   })
   .strict();
 const diaryList = z.array(diaryEntry).max(48);

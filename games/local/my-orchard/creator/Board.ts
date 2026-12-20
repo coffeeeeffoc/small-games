@@ -39,6 +39,11 @@ export const mid = 195,
   cream = '#fffaf0',
   leaf = '#3e7026';
 export class Board {
+  constructor(
+    readonly overlay?: () =>
+      | { left: number; right: number; top: number; bottom: number }
+      | undefined,
+  ) {}
   clearHud = false;
   controls = new Controls();
   p!: PaintPort;
@@ -183,7 +188,18 @@ export class Board {
     this.p.image('plank', mid, y + 5, 240, 78);
     this.text(label, mid, y + 8, 23, cream, 188, '#6b3617');
 
-    this.button('close', '×', 344, y + 13, 41, back, 'milk', 39, 24);
+    // H5's draggable developer control may cover the dismiss target on
+    // short screens. Both ends of the title plank have a free margin.
+    const toggle = this.overlay?.();
+    const closeY = y + 13;
+    const covered = (x: number) =>
+      toggle &&
+      toggle.left < this.pad + x + 24 &&
+      toggle.right > this.pad + x - 24 &&
+      toggle.top < closeY + 24 &&
+      toggle.bottom > closeY - 24;
+    const closeX = covered(344) && !covered(46) ? 46 : 344;
+    this.button('close', '×', closeX, closeY, 41, back, 'milk', 39, 24);
     return y;
   }
 

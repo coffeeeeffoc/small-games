@@ -108,7 +108,7 @@ export type Host = {
     cancel?: () => void;
   };
   debug?: boolean;
-  overlay?: () => { left: number; right: number; top: number; bottom: number } | undefined;
+  overlay?: Board['overlay'];
   network?: Network;
   render?: (frame: Frame) => void;
   pets?: PetData;
@@ -268,7 +268,7 @@ export class Game extends Board {
     public store: SaveStore,
     public host: Host,
   ) {
-    super();
+    super(host.overlay);
     if (renew(save)) this.persist();
     this.yard = new Yard(host.pets ?? []);
     if (host.network) void this.syncClimate();

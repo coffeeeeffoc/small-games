@@ -84,6 +84,23 @@ const main = document.querySelector('main')!,
   nav = document.querySelector('nav')!,
   loading = document.querySelector('aside')!,
   ctx = canvas.getContext('2d', { alpha: true })!;
+// Some Android builds report detail=0 even for a real finger tap.
+// Keyboard activation has neither a click count nor a pointer type.
+function pointerClick(e: MouseEvent) {
+  return !!(e.detail || ('pointerType' in e && e.pointerType));
+}
+function showDialog(dialog: HTMLDialogElement) {
+  // A nav pointerup may place a dialog button directly under that finger.
+  // Do not submit on the compatibility click from the opening tap.
+  let startedInside = false;
+  dialog.onpointerdown = () => {
+    startedInside = true;
+  };
+  dialog.onclick = (e) => {
+    if (!startedInside && pointerClick(e)) e.preventDefault();
+  };
+  dialog.showModal();
+}
 const images = new Map<string, HTMLImageElement>();
 const tiles = new Map<string, HTMLCanvasElement>();
 let tintedPixels = 0;
@@ -250,7 +267,11 @@ async function start() {
     network: connect(store),
     pets,
     render: (frame) => world.render(frame),
-    clear: () => ctx.clearRect(0, 0, canvas.width, canvas.height),
+    clear() {
+      // A restored 2D context starts at identity, even without a resize.
+      ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+    },
     sound: (id) => audio.play(id),
     music: (on, track, birds) => audio.music(on, track, birds),
     buzz: navigator.vibrate ? () => navigator.vibrate(9) : undefined,
@@ -285,17 +306,8 @@ async function start() {
       };
       field.oninput = update;
       update();
-      // A tap from the canvas can synthesize a click after pointerup, by
-      // which time a new dialog button may occupy that exact pixel.
-      let startedInside = false;
-      dialog.onpointerdown = () => {
-        startedInside = true;
-      };
-      dialog.onclick = (e) => {
-        if (e.detail && !startedInside) e.preventDefault();
-      };
       dialog.returnValue = '';
-      dialog.showModal();
+      showDialog(dialog);
       field.focus();
       return new Promise<string | undefined>((resolve) => {
         dialog.onclose = () => {
@@ -303,7 +315,6 @@ async function start() {
           field.value = '';
           dialog.onclose = null;
           field.oninput = null;
-          dialog.onpointerdown = dialog.onclick = null;
         };
       });
     },
@@ -312,7 +323,7 @@ async function start() {
         field = dialog.querySelector('input')!;
       field.value = '';
       dialog.returnValue = '';
-      dialog.showModal();
+      showDialog(dialog);
       return new Promise<string>((resolve) => {
         dialog.onclose = () => resolve(dialog.returnValue === 'ok' ? field.value : '');
       });
@@ -330,7 +341,7 @@ async function start() {
       const dialog = document.querySelector('dialog')!,
         field = dialog.querySelector('input')!;
       field.value = url;
-      dialog.showModal();
+      showDialog(dialog);
       field.select();
       field.onclick = () => field.select();
       return '';
@@ -363,7 +374,6 @@ async function start() {
     const ratio = Math.max(1, Math.min(3, devicePixelRatio * scale));
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
-    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const resolution = sceneScale(width, height, devicePixelRatio, world.software);
     field.width = Math.round(width * resolution);
     field.height = Math.round(height * resolution);
@@ -421,7 +431,7 @@ async function start() {
         btn.id = hit.id;
         btn.type = 'button';
         btn.onclick = (e) => {
-          if (!e.detail && !('pointerType' in e && e.pointerType)) {
+          if (!pointerClick(e)) {
             audio.unlock();
             game.activate(hit.id);
             render(0, true);
@@ -537,6 +547,9 @@ async function start() {
     zoom: game.camera.zoom,
     saveError: store.failed,
   }));
+  const repaint = () => render(0, true);
+  canvas.addEventListener('contextrestored', repaint);
+  field.addEventListener('webglcontextrestored', repaint);
   new ResizeObserver(layout).observe(main);
   layout();
   loading.remove();
