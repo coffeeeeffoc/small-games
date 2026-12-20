@@ -219,6 +219,7 @@ async function check() {
   await state(p, 'home');
   await shot(p, 'home');
   await tap(p, 'start');
+  assert.equal(await p.locator('#light').getAttribute('aria-label'), '当前白天，点击切换星夜');
   await shot(p, 'day');
   await walkAndLook(p);
   const [fx, fy] = await coords(p, 'pick-0');
@@ -439,6 +440,7 @@ async function check() {
   await clock(p, 10 * 86400000 + 10 * 3600000);
   await wait(p, 'phase', 6);
   await p.locator('body.night').waitFor();
+  assert.equal(await p.locator('#light').getAttribute('aria-label'), '当前星夜，点击切换白天');
   await shot(p, 'night');
   await tap(p, 'settings');
   await shot(p, 'settings');
@@ -495,6 +497,12 @@ async function check() {
   await p.context().close();
   const moon = await open();
   await tap(moon, 'start');
+  await tap(moon, 'light');
+  await moon.locator('body.night').waitFor();
+  assert.equal(await moon.locator('#light').getAttribute('aria-label'), '当前星夜，点击切换白天');
+  await tap(moon, 'light');
+  await moon.locator('body:not(.night)').waitFor();
+  assert.equal(await moon.locator('#light').getAttribute('aria-label'), '当前白天，点击切换星夜');
   await tap(moon, 'light');
   await moon.locator('body.night').waitFor();
   await tap(moon, 'inspect');

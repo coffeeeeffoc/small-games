@@ -150,22 +150,19 @@ function status(g: Game) {
   g.paper(x, 36, 52, 52, 'milk', 28);
   p.image(icon(16 + s.outfit), x, 35, g.pressed === 'outfit' ? 43 : 49);
   g.hit('outfit', '装扮 · 打开商店', x, 36, 56, 56, () => g.shop(4));
-  const light = night(s);
-  g.button(
+  const dark = night(s);
+  g.chip(
     'light',
-    light ? '白天' : '夜晚',
+    dark ? '当前星夜，点击切换白天' : '当前白天，点击切换星夜',
+    dark ? 'moon' : 'sun',
     right - 95,
     36,
-    63,
     () => {
       s.light = night(s) ? 1 : 2;
       s.collection.layout[19] = 0;
       g.persist();
       g.message('已切换到' + (s.light === 1 ? '白天' : '星夜') + '，设置中可跟随时间');
     },
-    'milk',
-    37,
-    14,
   );
   if (g.camera.mode === 'walk') {
     climateButton(g);

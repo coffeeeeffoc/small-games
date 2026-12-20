@@ -64,6 +64,8 @@ export const pictures = [
   'hut',
   'cup',
   'sign',
+  'sun',
+  'moon',
   ...['fetch', 'follow', 'sit', 'greet', 'circle', 'thirsty', 'sleep', 'receive'].map(
     (n) => 'cmd' + n,
   ),
