@@ -83,6 +83,7 @@ it('publishes an optional grant through the authenticated announcement API only 
       'xiangqi-five',
       'tetracube',
       'skybound-odyssey',
+      'my-orchard',
     ] as const) {
       const scoped = (path: string, expectedVersion: number, entries?: typeof announcements) =>
         f.app.inject({
@@ -98,7 +99,7 @@ it('publishes an optional grant through the authenticated announcement API only 
       expect((await scoped('publish', 1)).json().published).toEqual(rows);
       expect((await memory.service.carromBulletins(memory.session, game)).revision).toBe(2);
     }
-    for (const game of ['xiangqi-five', 'tetracube', 'skybound-odyssey'] as const) {
+    for (const game of ['xiangqi-five', 'tetracube', 'skybound-odyssey', 'my-orchard'] as const) {
       const result = await memory.service.carromBulletins(memory.session, game);
       expect(result.published).toEqual([{ ...entry, compensation, title: game }]);
     }

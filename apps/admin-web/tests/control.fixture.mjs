@@ -25,6 +25,7 @@ export const games = [
   'night-overwatch',
   'tetracube',
   'skybound-odyssey',
+  'my-orchard',
 ];
 const uuid = (value) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
 const clone = (value) => structuredClone(value);

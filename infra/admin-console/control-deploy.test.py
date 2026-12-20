@@ -21,7 +21,7 @@ control = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(control)
 SHA = 'a' * 40
 IMAGE = 'sha256:' + 'b' * 64
-CONTRACT = {'version': 1, 'schema': 'game_control', 'schemaVersion': 6,
+CONTRACT = {'version': 1, 'schema': 'game_control', 'schemaVersion': 7,
             'projectionSha256': 'c' * 64, 'metadataSha256': 'd' * 64}
 
 
@@ -73,7 +73,7 @@ class ControlContracts(unittest.TestCase):
             base = Path(folder).resolve()
             release = base / 'releases' / 'candidate'
             release.mkdir(parents=True)
-            names = ['control-deploy.py', 'control-database.py', 'control-fingerprint.sql', 'legacy-tools.py', 'backend-context.py', 'image-authority.py', 'migrations/002-control-center.sql', 'migrations/003-night-overwatch-control.sql', 'migrations/004-tetracube-control.sql', 'migrations/005-night-operations.sql', 'migrations/006-skybound-control.sql', 'admin-csp-contract.json']
+            names = ['control-deploy.py', 'control-database.py', 'control-fingerprint.sql', 'legacy-tools.py', 'backend-context.py', 'image-authority.py', 'migrations/002-control-center.sql', 'migrations/003-night-overwatch-control.sql', 'migrations/004-tetracube-control.sql', 'migrations/005-night-operations.sql', 'migrations/006-skybound-control.sql', 'migrations/007-my-orchard-control.sql', 'admin-csp-contract.json']
             files = {}
             for name in names:
                 target = release / name
@@ -83,11 +83,11 @@ class ControlContracts(unittest.TestCase):
                 files[name] = hashlib.sha256(data).hexdigest()
             value = {'version': 2, 'release': 'candidate', 'sourceSHA': SHA, 'kind': 'control-runner', 'services': [], 'scope': 'admin-control', 'qualityChecks': 'not-run', 'controlSchemaVersion': 4, 'migrationArtifactSha256': files[names[-2]], 'cspContractSha256': files['admin-csp-contract.json'], 'adminHtml': None, 'files': files}
             with patch.object(control, 'BASE', base):
-                for version, migration in ((2, names[-6]), (3, names[-5]), (4, names[-4]), (5, names[-3]), (6, names[-2])):
+                for version, migration in ((2, names[-7]), (3, names[-6]), (4, names[-5]), (5, names[-4]), (6, names[-3]), (7, names[-2])):
                     value.update(controlSchemaVersion=version, migrationArtifactSha256=files[migration])
                     (release / 'manifest.json').write_text(json.dumps(value))
                     self.assertEqual(control.manifest_from(release, True), value)
-                    if version == 6: self.assertEqual(control.manifest_from(release), value)
+                    if version == 7: self.assertEqual(control.manifest_from(release), value)
                     else:
                         with self.assertRaisesRegex(control.Stopped, 'RELEASE_MANIFEST'): control.manifest_from(release)
                 for paths in ([p for p in control.UI_PATHS if p != '/players'], [p for p in control.UI_PATHS if p not in ('/players','/releases')]):
@@ -106,7 +106,7 @@ class ControlContracts(unittest.TestCase):
                     value['cspContractSha256'] = files['admin-csp-contract.json']
                     (release / 'manifest.json').write_text(json.dumps(value))
                     with self.assertRaisesRegex(control.Stopped, 'CSP_CONTRACT'): control.manifest_from(release, False, True)
-                for version in (1, 7, True):
+                for version in (1, 8, True):
                     value['controlSchemaVersion'] = version
                     (release / 'manifest.json').write_text(json.dumps(value))
                     with self.assertRaisesRegex(control.Stopped, 'RELEASE_MANIFEST'): control.manifest_from(release, True)
@@ -123,8 +123,12 @@ class ControlContracts(unittest.TestCase):
             authority.reset_mock()
             control.restore_before_migration(release, state, explicit_not_committed=True)
             authority.assert_called_once_with({name: state['inventory'][name]['image'] for name in control.SERVICES}, control_catalog=4, night_operations=True)
+            state['initialFloor'] = floor.return_value = 'schema6'
+            authority.reset_mock()
+            control.restore_before_migration(release, state, explicit_not_committed=True)
+            authority.assert_called_once_with({name: state['inventory'][name]['image'] for name in control.SERVICES}, control_catalog=5, night_operations=True)
             state['initialFloor'] = 'schema4'
-            for actual_floor, activated, proven in [('schema6', False, True), ('schema5', False, True), ('schema4', True, True), ('schema4', False, False)]:
+            for actual_floor, activated, proven in [('schema7', False, True), ('schema5', False, True), ('schema4', True, True), ('schema4', False, False)]:
                 floor.return_value = actual_floor
                 state['newActivationAttempted'] = activated
                 command.reset_mock()
@@ -136,7 +140,7 @@ class ControlContracts(unittest.TestCase):
         module = SimpleNamespace(require_images=Mock(return_value={}), AuthorityError=RuntimeError)
         with patch.object(control, 'support', return_value=module):
             control.authority({'management': IMAGE})
-            module.require_images.assert_called_once_with({'management': IMAGE}, 'AUTHORITY_IMAGE_REQUIRED', control_catalog=5, night_operations=True)
+            module.require_images.assert_called_once_with({'management': IMAGE}, 'AUTHORITY_IMAGE_REQUIRED', control_catalog=6, night_operations=True)
 
     def test_pointer_retry_preserves_previous_and_rejects_unexpected_current(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -469,7 +473,7 @@ class ControlContracts(unittest.TestCase):
                 previous = base / 'previous-release'; previous.mkdir()
                 (base / 'current').symlink_to(previous)
                 release = base / 'candidate'
-                domain = SimpleNamespace(player_session_migration=Mock(), preflight_control_database=Mock(), provision_control_database=Mock())
+                domain = SimpleNamespace(runtime_domain_migration=Mock(), player_session_migration=Mock(), preflight_control_database=Mock(), provision_control_database=Mock())
                 guards = Mock(side_effect=[None, control.Stopped(failure)] if failure == 'ACTIVE_GAME' else None)
                 def command(*args, **_):
                     if args[-1] == facts()['kart']['id'] and failure in ('COMMAND_FAILED', 'SIGNAL_INTERRUPTED'):
@@ -485,9 +489,9 @@ class ControlContracts(unittest.TestCase):
         release = Path('/fixture/candidate')
         state = journal(release)
         proof = {'controlContract': CONTRACT}
-        domain = SimpleNamespace(provision_control_database=Mock(), provision_player_sessions=Mock())
+        domain = SimpleNamespace(provision_control_database=Mock(), provision_runtime_domain=Mock(), provision_player_sessions=Mock(), verify_runtime_domain=Mock())
         calls = []
-        with patch.object(control, 'domain_module', return_value=domain), patch.object(control, 'private_directory'), patch.object(control, 'private_json', return_value=state), patch.object(control, 'write_private'), patch.object(control, 'assert_nginx'), patch.object(control, 'target_inventory', return_value=state['inventory']['postgres']), patch.object(control, 'database_floor', return_value='schema6'), patch.object(control, 'read_precommit', return_value=(proof, 'f' * 64)), patch.object(control, 'authority'), patch.object(control, 'assert_env'), patch.object(control, 'contexts_for', return_value=state['contexts']), patch.object(control, 'verified_database'), patch.object(control, 'activate_services', side_effect=control.Stopped('COMMAND_FAILED')), patch.object(control, 'command', side_effect=lambda *args: calls.append(args)), patch.object(control, 'restore_before_migration') as restore:
+        with patch.object(control, 'domain_module', return_value=domain), patch.object(control, 'private_directory'), patch.object(control, 'private_json', return_value=state), patch.object(control, 'write_private'), patch.object(control, 'assert_nginx'), patch.object(control, 'target_inventory', return_value=state['inventory']['postgres']), patch.object(control, 'database_floor', return_value='schema7'), patch.object(control, 'read_precommit', return_value=(proof, 'f' * 64)), patch.object(control, 'authority'), patch.object(control, 'assert_env'), patch.object(control, 'contexts_for', return_value=state['contexts']), patch.object(control, 'verified_database'), patch.object(control, 'activate_services', side_effect=control.Stopped('COMMAND_FAILED')), patch.object(control, 'command', side_effect=lambda *args: calls.append(args)), patch.object(control, 'restore_before_migration') as restore:
             with self.assertRaisesRegex(control.Stopped, 'COMMAND_FAILED'):
                 with patch.object(Path, 'resolve', return_value=control.BASE / 'releases' / state['previous']), patch.object(control, 'guard_public_rooms') as rooms, patch.object(control, 'runtime_idle') as idle:
                     control.adopt(release, manifest(), Path('/caddy'), True)
@@ -506,7 +510,7 @@ class ControlContracts(unittest.TestCase):
             release = base / 'candidate'
             failure = control.Stopped('COMMAND_FAILED')
             failure.outcome, failure.oldDataUnchanged = 'not_committed', True
-            domain = SimpleNamespace(player_session_migration=Mock(), preflight_control_database=Mock(), provision_control_database=Mock(side_effect=failure))
+            domain = SimpleNamespace(runtime_domain_migration=Mock(), player_session_migration=Mock(), preflight_control_database=Mock(), provision_control_database=Mock(side_effect=failure))
             with patch.object(control, 'PRIVATE', private), patch.object(control, 'BASE', base), patch.object(control, 'domain_module', return_value=domain), patch.object(control, 'inventory', return_value=facts()), patch.object(control, 'database_floor', return_value='absent'), patch.object(control, 'manifest_from', return_value={}), patch.object(control, 'management_config', return_value=(Path('/opaque/management.env'), [1, 2, 3, 4], {})), patch.object(control, 'contexts_for', return_value={'runtime': {}, 'kart': {}}), patch.object(control, 'active_guards'), patch.object(control, 'build_image', return_value=IMAGE), patch.object(control, 'authority'), patch.object(control, 'pointers_for', return_value={}), patch.object(control, 'command'), patch.object(control, 'assert_nginx'), patch.object(control, 'stopped_writers'), patch.object(control, 'restore_before_migration', side_effect=control.Stopped('GAME_RESTART_FAILED')):
                 with self.assertRaisesRegex(control.Stopped, 'GAME_RESTART_FAILED'):
                     control.adopt(release, manifest(), base)
@@ -692,7 +696,7 @@ class ApplicationRepair(unittest.TestCase):
             live['nginx']['running'] = False
             new_image, events = 'sha256:' + 'f' * 64, []
             proof = {'controlContract': CONTRACT, 'databaseProof': {'backupSHA256': '1' * 64, 'oldStateSHA256': '2' * 64}}
-            domain = SimpleNamespace(load_sql=Mock(), player_session_metadata=Mock(return_value='6' * 64),
+            domain = SimpleNamespace(verify_runtime_domain=Mock(), load_sql=Mock(), player_session_metadata=Mock(return_value='6' * 64),
                                      provision_player_sessions=Mock(), provision_control_database=Mock())
             def command(*args, **kwargs):
                 events.append(args)
@@ -716,7 +720,7 @@ class ApplicationRepair(unittest.TestCase):
                 'domain_module': {'return_value': domain},
                 'read_precommit': {'return_value': ({'controlContract': CONTRACT}, '9' * 64)},
                 'assert_nginx': {'side_effect': ingress}, 'check_protected': {},
-                'database_floor': {'return_value': 'schema6'}, 'verified_database': {}, 'assert_env': {},
+                'database_floor': {'return_value': 'schema7'}, 'verified_database': {}, 'assert_env': {},
                 'target_inventory': {'side_effect': lambda name, **_: copy.deepcopy(live.get(name))},
                 'service_health': {}, 'assert_live_flags': {}, 'authority': {},
                 'build_image': {'return_value': new_image},
@@ -866,9 +870,11 @@ class HelperBoundary(unittest.TestCase):
             release = base / 'releases/candidate'
             (release / 'migrations').mkdir(parents=True)
             (private / release.name).mkdir(mode=0o700)
-            files = ('control-database.py', 'control-fingerprint.sql', 'migrations/002-control-center.sql', 'migrations/003-night-overwatch-control.sql', 'migrations/004-tetracube-control.sql', 'migrations/005-night-operations.sql', 'migrations/006-skybound-control.sql', 'migrations/014-player-sessions.sql')
+            files = ('control-database.py', 'control-fingerprint.sql', 'migrations/002-control-center.sql', 'migrations/003-night-overwatch-control.sql', 'migrations/004-tetracube-control.sql', 'migrations/005-night-operations.sql', 'migrations/006-skybound-control.sql', 'migrations/007-my-orchard-control.sql', 'migrations/014-player-sessions.sql')
+            files += tuple('migrations/' + name for name in db.RUNTIME_MIGRATIONS)
             for name in files:
-                shutil.copyfile((Path(control.__file__).parent.parent if name.endswith('014-player-sessions.sql') else Path(control.__file__).parent) / name, release / name)
+                is_runtime = Path(name).name in db.RUNTIME_MIGRATIONS or name.endswith('014-player-sessions.sql')
+                shutil.copyfile((Path(control.__file__).parent.parent if is_runtime else Path(control.__file__).parent) / name, release / name)
             value = dict(manifest(), release=release.name, migrationArtifactSha256=db.MIGRATION_SHA256,
                          files={name: hashlib.sha256((release / name).read_bytes()).hexdigest() for name in files})
             (release / 'manifest.json').write_text(json.dumps(value))
@@ -1034,7 +1040,7 @@ class RootPreconditionRecovery(unittest.TestCase):
                 elif failure == 'kart-removal': state['kartRemovalAttempted'] = True
                 elif failure == 'stopped': state['stopped'] = ['runtime']
                 elif failure == 'container': live['runtime']['id'] = 'f' * 64
-                elif failure == 'schema2': stack.enter_context(patch.object(control, 'database_floor', return_value='schema6'))
+                elif failure == 'schema2': stack.enter_context(patch.object(control, 'database_floor', return_value='schema7'))
                 elif failure == 'pointer': state['previous'] = 'other'
                 control.write_private(directory / 'control-journal.json', state)
                 with self.assertRaises(control.Stopped):
@@ -1178,8 +1184,8 @@ class NightV8CutoverContracts(unittest.TestCase):
             private.mkdir(mode=0o700)
             release = base / 'releases/candidate'
             release.mkdir()
-            domain = SimpleNamespace(player_session_migration=Mock(), preflight_control_database=Mock(),
-                                     provision_control_database=Mock(), provision_player_sessions=Mock())
+            domain = SimpleNamespace(runtime_domain_migration=Mock(), player_session_migration=Mock(), preflight_control_database=Mock(),
+                                     provision_control_database=Mock(), provision_runtime_domain=Mock(), provision_player_sessions=Mock(), verify_runtime_domain=Mock())
             live = facts()
             current = {name: dict(live[name], image=IMAGE) for name in control.SERVICES}
             proof = {'controlContract': CONTRACT, 'databaseProof': {'backupSHA256': 'a' * 64, 'oldStateSHA256': 'b' * 64}}
@@ -1242,7 +1248,7 @@ class NightV8CutoverContracts(unittest.TestCase):
                 directory.mkdir(mode=0o700)
                 state = dict(journal(release), initialFloor='schema3', nightV8Cutover=self.evidence(release))
                 control.write_private(directory / 'control-journal.json', state)
-                mocks['database_floor'].return_value = 'schema6'
+                mocks['database_floor'].return_value = 'schema7'
                 snapshot = dict(self.snapshot(), rowsSha256='8' * 64) if changed else self.snapshot()
                 with patch.object(control, 'runtime_idle', return_value=snapshot) as idle:
                     if changed:

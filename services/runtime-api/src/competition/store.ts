@@ -1679,7 +1679,7 @@ export function createCompetitionStore(
       });
     },
     nightAssets: nightAssetsFor,
-    orchard: createOrchard(db, now),
+    orchard: createOrchard(db, now, control),
     nightChat: createNightChat(db, now, control, rules.get('night-overwatch')?.version, release),
     nightPresence: createNightPresence(db, now, control),
     nightSocial: createNightSocial(db, now, control),

@@ -418,6 +418,8 @@ test('management stays on its sole origin with finite APIs and no SPA API fallba
     '/api/control/game-announcements/cops-robbers',
     '/api/control/game-announcements/cops-robbers-realtime/draft',
     '/api/control/game-announcements/xiangqi-five/publish',
+    '/api/control/game-announcements/my-orchard',
+    '/api/control/game-announcements/my-orchard/publish',
     '/api/control/carrom-announcements/publish',
     '/api/control/night-runtime',
     '/api/control/night-release/rollback',

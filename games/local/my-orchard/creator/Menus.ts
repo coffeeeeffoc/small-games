@@ -96,6 +96,8 @@ export function drawMenu(g: Game) {
       return g.planner.worldPage(g);
     case 'diary':
       return notebook(g);
+    case 'announcements':
+      return g.bulletins.show(g);
     case 'farm':
       return farmPage(g);
     case 'city':
@@ -192,40 +194,41 @@ export function drawMenu(g: Game) {
       g.button(
         'daily',
         '每日',
-        91,
+        70,
         y + 68,
-        94,
+        76,
         () => {
           g.weekly = false;
         },
         g.weekly ? 'milk' : 'green',
-        41,
+        44,
       );
       g.button(
         'weekly',
         '每周',
-        mid,
+        153,
         y + 68,
-        94,
+        76,
         () => {
           g.weekly = true;
         },
         g.weekly ? 'green' : 'milk',
-        41,
+        44,
       );
       g.button(
         'draw',
         '转盘',
-        299,
+        237,
         y + 68,
-        94,
+        76,
         () => {
           g.drawBack = 'journal';
           g.go('draw');
         },
         'milk',
-        41,
+        44,
       );
+      g.button('announcements', '公告', 320, y + 68, 76, () => g.bulletins.open(g), 'milk', 44);
       g.text(
         g.weekly ? '周一零点刷新，未领奖励过期' : '前三项每日零点刷新，过期未领不保留',
         mid,

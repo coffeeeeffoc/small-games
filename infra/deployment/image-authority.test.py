@@ -73,7 +73,7 @@ class AuthorityContracts(unittest.TestCase):
             package = root / 'node_modules/@coffeeeeffoc/service-kit'
             package.mkdir(parents=True)
             (package / 'package.json').write_text(json.dumps({'type': 'module', 'exports': './index.js'}))
-            def run(service_name, ids, reject_snapshot=False, reject_policy=False, catalog=5, operations='supported', night_operations=True):
+            def run(service_name, ids, reject_snapshot=False, reject_policy=False, catalog=6, operations='supported', night_operations=True):
                 _, export, floor, functions = authority.SPECS[service_name]
                 service.write_text('export const ' + export + '=' + json.dumps(dict(floor, controlCatalog=4)) + ';' + ''.join('export function ' + name + '(){}' for name in functions))
                 (package / 'index.js').write_text(
@@ -95,14 +95,16 @@ class AuthorityContracts(unittest.TestCase):
                     return authority.image_capability(service_name, IMAGE, control_catalog=catalog, night_operations=night_operations)
             ids = list(authority.CONTROL_GAMES)
             for service_name in ('runtime', 'management'):
-                self.assertEqual(run(service_name, ids)['controlCatalog'], 5)
+                self.assertEqual(run(service_name, ids)['controlCatalog'], 6)
                 self.assertEqual(run(service_name, ids, operations='supported', night_operations=True)['nightOperations'], 1)
                 for behavior in (None, 'strip', 'bad-digest'):
                     with self.subTest(service=service_name, behavior=behavior), self.assertRaises(authority.AuthorityError):
                         run(service_name, ids, operations=behavior, night_operations=True)
-                self.assertEqual(run(service_name, ids[:-2], catalog=3, night_operations=False)['controlCatalog'], 3)
-                self.assertEqual(run(service_name, ids[:-1], catalog=4, night_operations=False)['controlCatalog'], 4)
-                self.assertEqual(run(service_name, ids[:-1], catalog=4)['nightOperations'], 1)
+                self.assertEqual(run(service_name, ids[:-3], catalog=3, night_operations=False)['controlCatalog'], 3)
+                self.assertEqual(run(service_name, ids[:-2], catalog=4, night_operations=False)['controlCatalog'], 4)
+                self.assertEqual(run(service_name, ids[:-2], catalog=4)['nightOperations'], 1)
+                self.assertEqual(run(service_name, ids[:-1], catalog=5)['controlCatalog'], 5)
+                self.assertEqual(run(service_name, ids[:-1], catalog=5)['nightOperations'], 1)
                 with self.assertRaises(authority.AuthorityError):
                     run(service_name, ids, night_operations=False)
                 for bad in (ids[:-1], ids + ['unknown'], ids[:-1] + [ids[0]], ids[:-1] + ['unknown']):
@@ -114,7 +116,7 @@ class AuthorityContracts(unittest.TestCase):
             self.assertNotIn('controlCatalog', run('kart', [], True, True))
 
     def test_catalog_output_is_exact_and_never_a_version_floor(self):
-        for value in (None, 3, 4, 6, True, '5'):
+        for value in (None, 3, 4, 5, 6, 7, True, '6'):
             output = {'control': 1, 'authenticatedGameScope': 1}
             if value is not None: output['controlCatalog'] = value
             with patch.object(authority, 'owned_probe_output', return_value=json.dumps(output).encode()):
@@ -227,7 +229,7 @@ class AuthorityContracts(unittest.TestCase):
 
     def test_fixed_modules_integer_versions_and_function_shapes(self):
         for service, (module, export, floor, functions) in authority.SPECS.items():
-            versions = dict(floor, **({'controlCatalog': 5,'nightOperations': 1} if service != 'kart' else {}))
+            versions = dict(floor, **({'controlCatalog': 6,'nightOperations': 1} if service != 'kart' else {}))
             with patch.object(authority, 'owned_probe_output', return_value=json.dumps(versions).encode()) as probe:
                 self.assertEqual(authority.image_capability(service, IMAGE), {'image': IMAGE, **versions})
             script = probe.call_args.args[1]

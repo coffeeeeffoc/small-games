@@ -45,12 +45,16 @@ const scripts = [
   '022-carrom-wallet',
   '023-game-clubs',
   '024-tetracube-club',
+  '025-skybound-club',
+  '026-orchard-bulletin',
 ];
 const adminMigrations = [
   '002-control-center',
   '003-night-overwatch-control',
   '004-tetracube-control',
   '005-night-operations',
+  '006-skybound-control',
+  '007-my-orchard-control',
 ];
 const password = () => randomBytes(28).toString('hex');
 export async function fixture() {

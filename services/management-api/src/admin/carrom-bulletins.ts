@@ -1,4 +1,4 @@
-import { type ClubGame, carromAnnouncementsSchema } from '@coffeeeeffoc/service-kit';
+import { type BulletinGame, carromAnnouncementsSchema } from '@coffeeeeffoc/service-kit';
 import { ControlError, type CarromBulletins } from './control-model.js';
 import type { AdminSession } from './store.js';
 import type { createControlActions } from './control-access.js';
@@ -8,7 +8,7 @@ export function carromBulletinControl(
   now: () => number,
 ) {
   return {
-    carromBulletins(session: AdminSession, game: ClubGame = 'carrom-club') {
+    carromBulletins(session: AdminSession, game: BulletinGame = 'carrom-club') {
       return withPermission(session, 'control.read', (tx) => tx.carromBulletins(game));
     },
     writeCarromBulletins(
@@ -16,7 +16,7 @@ export function carromBulletinControl(
       expected: number,
       reason: string,
       draft?: CarromBulletins['draft'],
-      game: ClubGame = 'carrom-club',
+      game: BulletinGame = 'carrom-club',
     ) {
       const publish = draft === undefined;
       return withPermission(

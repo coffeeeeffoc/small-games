@@ -18,6 +18,7 @@ export type Snapshot = {
   nightOperations?: NightOperations;
 };
 export const bulletinGames = {
+  'my-orchard': '我的果园',
   tetracube: '空间俄罗斯方块',
   'skybound-odyssey': '无界滑行',
   'carrom-club': '克朗棋',

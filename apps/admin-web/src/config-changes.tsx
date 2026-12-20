@@ -4,6 +4,10 @@ import { gameNames } from './control-common';
 import { nightChanges } from './night-operations-model';
 
 export const stateNames = { enabled: '开放', draining: '停止新局', disabled: '停用并终止旧局结算' };
+export const stateNamesFor = (game: string) =>
+  game === 'my-orchard'
+    ? { enabled: '开放联网', draining: '维护（暂停新联网操作）', disabled: '停用联网' }
+    : stateNames;
 export const editableSnapshot = (snapshot: Snapshot, catalog?: string[]): Snapshot => {
   // Older management servers reject unknown keys even for a public-only draft.
   // Fill missing switches only when that server actually supports the game.
@@ -11,13 +15,14 @@ export const editableSnapshot = (snapshot: Snapshot, catalog?: string[]): Snapsh
   for (const id of ['night-overwatch', 'tetracube', 'skybound-odyssey']) {
     if (!catalog || catalog.includes(id)) games[id] ??= 'disabled';
   }
+  if (!catalog || catalog.includes('my-orchard')) games['my-orchard'] ??= 'enabled';
   return { ...snapshot, games };
 };
 /** Diff grouped by what it affects, so game-specific edits read as belonging to that game. */
 export function changeGroups(before: Snapshot | null, after: Snapshot) {
   before = before && editableSnapshot(before);
   after = editableSnapshot(after);
-  const was = (id: string) => (before ? stateNames[before.games[id]] : '未发布');
+  const was = (id: string) => (before ? stateNamesFor(id)[before.games[id]] : '未发布');
   const changed = (id: string) => before?.games[id] !== after.games[id];
   return [
     {
@@ -37,7 +42,7 @@ export function changeGroups(before: Snapshot | null, after: Snapshot) {
       title: '其他游戏开关',
       rows: Object.keys(after.games)
         .filter((id) => id !== 'night-overwatch' && changed(id))
-        .map((id) => `${gameNames[id] ?? id}：${was(id)} → ${stateNames[after.games[id]]}`),
+        .map((id) => `${gameNames[id] ?? id}：${was(id)} → ${stateNamesFor(id)[after.games[id]]}`),
     },
     {
       key: 'origins',

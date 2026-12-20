@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   gameBuildId,
-  clubGameSchema,
+  bulletinGameSchema,
   carromAnnouncementsSchema,
   nightChannelSchema,
 } from '@coffeeeeffoc/service-kit';
@@ -43,7 +43,7 @@ export async function registerControlRoutes(
           return endpoint === '/carrom-announcements'
             ? ('carrom-club' as const)
             : z
-                .object({ game: clubGameSchema.exclude(['carrom-club']) })
+                .object({ game: bulletinGameSchema.exclude(['carrom-club']) })
                 .strict()
                 .parse(request.params).game;
         };

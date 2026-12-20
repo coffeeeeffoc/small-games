@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
-import type { openDatabase } from '@coffeeeeffoc/service-kit';
+import { carromAnnouncementsSchema, type openDatabase } from '@coffeeeeffoc/service-kit';
 import { z } from 'zod';
+import { bulletinCoins } from '../carrom/wallet.js';
 import { assertResourceAuth, playerIdOf, type PlayerAuth } from './auth.js';
 import { CompetitionError } from './types.js';
+import { assertGameControl, gamePolicy, type CompetitionControl } from './control.js';
 
 // Game climate, not live observations. IDs are stable across catalogue releases.
 // Increment version on seed, algorithm, region or climate changes.
@@ -133,6 +135,13 @@ export const orchardAction = z.discriminatedUnion('action', [
   z.object({ action: z.literal('close') }).strict(),
   z.object({ action: z.literal('visit'), owner: z.string().uuid() }).strict(),
   z.object({ action: z.literal('like'), owner: z.string().uuid() }).strict(),
+  z.object({ action: z.literal('announcements') }).strict(),
+  z
+    .object({
+      action: z.literal('claim-announcement'),
+      id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/),
+    })
+    .strict(),
 ]);
 
 // This is an account-private backup, separate from the public postcard.
@@ -195,11 +204,64 @@ export function registerOrchard(
 }
 
 type Database = ReturnType<typeof openDatabase>['db'];
-export function createOrchard(db: Database, now: () => number) {
+export function createOrchard(db: Database, now: () => number, control?: CompetitionControl) {
   return (auth: PlayerAuth, input: z.infer<typeof orchardAction> | z.infer<typeof diaryAction>) =>
     db.transaction(async (tx) => {
       const me = playerIdOf(auth);
+      const policy = await gamePolicy(control, tx, 'my-orchard');
       await assertResourceAuth(tx, auth, 'my-orchard', now());
+      // Orchard operations are self-contained; maintenance allows announcements, private reads and unpublishing.
+      assertGameControl(
+        policy,
+        policy?.killEpoch,
+        !['announcements', 'read-diary', 'close'].includes(input.action),
+      );
+      if (input.action === 'announcements' || input.action === 'claim-announcement') {
+        const at = now();
+        const readReceipt = async (id: string) => {
+          const [row] = await tx.execute(sql`select coins from runtime.orchard_bulletin_receipts
+            where player_id=${me} and bulletin_id=${id}`);
+          return row && { id, coins: Number(row.coins) };
+        };
+        if (input.action === 'claim-announcement') {
+          const receipt = await readReceipt(input.id);
+          if (receipt) return { me, receipt };
+        }
+        const [row] =
+          await tx.execute(sql`select announcements from carrom_operations.game_published
+          where game='my-orchard'`);
+        const active = carromAnnouncementsSchema
+          .parse(row?.announcements)
+          .filter((item) => item.enabled && item.startsAt <= at && at < (item.endsAt ?? Infinity));
+        if (input.action === 'announcements') {
+          const rows = active.length
+            ? await tx.execute(sql`select bulletin_id,coins from runtime.orchard_bulletin_receipts
+              where player_id=${me} and bulletin_id in (${sql.join(
+                active.map((item) => sql`${item.id}`),
+                sql`,`,
+              )})`)
+            : [];
+          const receipts = new Map(
+            rows.map((entry) => [String(entry.bulletin_id), Number(entry.coins)]),
+          );
+          return {
+            me,
+            announcements: active.map((item) => {
+              const coins = receipts.get(item.id);
+              const receipt = coins === undefined ? undefined : { id: item.id, coins };
+              return { ...item, coins: bulletinCoins(item, at), claimed: !!receipt, receipt };
+            }),
+          };
+        }
+        const item = active.find((entry) => entry.id === input.id);
+        const coins = item && bulletinCoins(item, at);
+        if (!coins) throw new CompetitionError('BULLETIN_UNAVAILABLE', 409);
+        await tx.execute(sql`insert into runtime.orchard_bulletin_receipts(player_id,bulletin_id,coins,claimed_at)
+          values(${me},${input.id},${coins},${at}) on conflict do nothing`);
+        const receipt = await readReceipt(input.id);
+        if (!receipt) throw new CompetitionError('BULLETIN_UNAVAILABLE', 409);
+        return { me, receipt };
+      }
       if (input.action === 'read-diary') {
         const rows = await tx.execute(sql`select value,version from runtime.cloud_saves
           where player_id=${me} and game_id='my-orchard' and save_key='competition.diary.v1'`);

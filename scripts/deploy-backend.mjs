@@ -342,12 +342,13 @@ export function backendReceipt(text, selection) {
       'REMOTE_RECEIPT',
     );
     if (operations) assert.equal(proof.nightOperations, 1, 'REMOTE_RECEIPT');
-    if (name === 'runtime' && proof.controlCatalog === 5) assert(operations, 'REMOTE_RECEIPT');
+    if (name === 'runtime' && [5, 6].includes(proof.controlCatalog))
+      assert(operations, 'REMOTE_RECEIPT');
     assert.equal(proof.image, value.activeImages[name], 'REMOTE_RECEIPT');
     for (const [key, minimum] of Object.entries(floors[name]))
       assert(
         Number.isSafeInteger(proof[key]) &&
-          (key === 'controlCatalog' ? [minimum, 5].includes(proof[key]) : proof[key] >= minimum),
+          (key === 'controlCatalog' ? [minimum, 5, 6].includes(proof[key]) : proof[key] >= minimum),
         'REMOTE_RECEIPT',
       );
   }

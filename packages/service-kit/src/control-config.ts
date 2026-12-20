@@ -18,6 +18,7 @@ export const CONTROL_GAME_IDS = [
   'night-overwatch',
   'tetracube',
   'skybound-odyssey',
+  'my-orchard',
 ] as const;
 export type ControlGameId = (typeof CONTROL_GAME_IDS)[number];
 export const controlStateSchema = z.enum(['enabled', 'draining', 'disabled']);
@@ -57,15 +58,26 @@ export type ControlSnapshot = z.infer<typeof controlSnapshotSchema>;
 export const storedControlSnapshotSchema = z.union([
   controlSnapshotSchema,
   controlSnapshotSchema.extend({
-    games: z.object(gameShape).omit({ 'skybound-odyssey': true }).strict(),
+    games: z.object(gameShape).omit({ 'my-orchard': true }).strict(),
   }),
   controlSnapshotSchema.extend({
-    games: z.object(gameShape).omit({ 'skybound-odyssey': true, tetracube: true }).strict(),
+    games: z.object(gameShape).omit({ 'skybound-odyssey': true, 'my-orchard': true }).strict(),
   }),
   controlSnapshotSchema.extend({
     games: z
       .object(gameShape)
-      .omit({ 'night-overwatch': true, tetracube: true, 'skybound-odyssey': true })
+      .omit({ 'skybound-odyssey': true, tetracube: true, 'my-orchard': true })
+      .strict(),
+  }),
+  controlSnapshotSchema.extend({
+    games: z
+      .object(gameShape)
+      .omit({
+        'night-overwatch': true,
+        tetracube: true,
+        'skybound-odyssey': true,
+        'my-orchard': true,
+      })
       .strict(),
   }),
 ]);
@@ -76,6 +88,7 @@ export function normalizeControlSnapshot(value: unknown): ControlSnapshot {
     'night-overwatch': 'disabled' as const,
     tetracube: 'disabled' as const,
     'skybound-odyssey': 'disabled' as const,
+    'my-orchard': 'enabled' as const,
     ...parsed.games,
   };
   return {

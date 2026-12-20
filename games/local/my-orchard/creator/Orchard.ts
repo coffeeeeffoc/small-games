@@ -2,6 +2,7 @@ import { newStock, validStock } from './Husbandry';
 import { blankClimate, validClimate, timeOfDay, hour, relocate } from './Climate';
 import { rewards, validRewards, monday } from './Rewards';
 import { blankCollection, validCollection } from './Collection';
+import { validBulletinLedger } from './BulletinReceipt';
 import {
   Plot,
   advanceTree,
@@ -207,7 +208,13 @@ function plotState(s: Base) {
 }
 type Estate = ReturnType<typeof plotState>;
 export function fresh(now = Date.now()) {
-  return { ...singleGarden(now), estates: [] as Estate[], videos: Array<number>(15).fill(0) };
+  return {
+    ...singleGarden(now),
+    estates: [] as Estate[],
+    videos: Array<number>(15).fill(0),
+    bulletinReceipts: [] as string[],
+    bulletinPending: [] as string[],
+  };
 }
 export type Save = ReturnType<typeof fresh>;
 export const openingPrice = 1200,
@@ -258,6 +265,8 @@ export const copySave = (s: Save): Save => ({
   ...s,
   estates: [...s.estates],
   videos: [...s.videos],
+  bulletinReceipts: [...s.bulletinReceipts],
+  bulletinPending: [...s.bulletinPending],
   plots: s.plots.map((t) => t && { ...t }),
   collection: { owned: [...s.collection.owned], layout: [...s.collection.layout] },
   rewards: { ...s.rewards, history: [...s.rewards.history] },
@@ -290,6 +299,7 @@ function common(s: Save) {
 export function valid(s: Save) {
   if (
     !validActive(s) ||
+    !validBulletinLedger(s.bulletinReceipts, s.bulletinPending) ||
     !counts(s.videos, 15) ||
     s.videos.some((n) => n >= requiredVideos) ||
     !Array.isArray(s.estates) ||
@@ -357,6 +367,8 @@ export function restore(raw: unknown, now = Date.now()): Save {
       wildSeeds: 0,
       estates: [] as Estate[],
       videos: Array<number>(15).fill(0),
+      bulletinReceipts: [] as string[],
+      bulletinPending: [] as string[],
       sensitivity: 3,
       welcome: false,
       climate: blankClimate(),

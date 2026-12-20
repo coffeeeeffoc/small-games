@@ -10,6 +10,8 @@ export const sharedClubGames = [
 ] as const;
 export const clubGameSchema = z.enum(['carrom-club', ...sharedClubGames]);
 export type ClubGame = z.infer<typeof clubGameSchema>;
+export const bulletinGameSchema = z.enum(['carrom-club', ...sharedClubGames, 'my-orchard']);
+export type BulletinGame = z.infer<typeof bulletinGameSchema>;
 
 // An announcement may remain visible after its optional grant expires.
 export const carromAnnouncementSchema = nightAnnouncementSchema

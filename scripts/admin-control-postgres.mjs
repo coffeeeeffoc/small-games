@@ -68,6 +68,11 @@ const skyMigration = await readFile(
   'utf8',
 );
 receipt.skyMigrationSha256 = createHash('sha256').update(skyMigration).digest('hex');
+const orchardMigration = await readFile(
+  new URL('../infra/admin-console/migrations/007-my-orchard-control.sql', import.meta.url),
+  'utf8',
+);
+receipt.orchardMigrationSha256 = createHash('sha256').update(orchardMigration).digest('hex');
 const helperMigration = execFileSync(
   process.platform === 'win32' ? 'python' : 'python3',
   [
@@ -372,7 +377,7 @@ try {
     apiOrigins: ['http://localhost:8080'],
     games: Object.fromEntries(
       CONTROL_GAMES.filter(
-        (id) => !['night-overwatch', 'tetracube', 'skybound-odyssey'].includes(id),
+        (id) => !['night-overwatch', 'tetracube', 'skybound-odyssey', 'my-orchard'].includes(id),
       ).map((id) => [id, 'enabled']),
     ),
   };
@@ -429,8 +434,8 @@ try {
   const oldPolicies = priorPolicies();
   step('v5-to-v6-skybound-control');
   rejectUnknownNightSchema(psql, skyMigration, checked);
-  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
-  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  psql(skyMigration);
+  psql(skyMigration);
   rejectUnknownNightSchema(psql, skyMigration, checked);
   assert.equal(psql('select version from game_control.schema_version'), '6');
   assert.equal(psql('select count(*) from game_control.current_policy'), '14');
@@ -441,8 +446,31 @@ try {
     ),
     'disabled:0:1',
   );
+  await managementHealth(503);
+  step('v6-to-v7-my-orchard-control');
+  const beforeOrchardPolicies = psql(
+    'select jsonb_agg(p order by game_id)::text from game_control.current_policy p',
+  );
+  rejectUnknownNightSchema(psql, orchardMigration, checked);
+  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  rejectUnknownNightSchema(psql, orchardMigration, checked);
+  assert.equal(psql('select version from game_control.schema_version'), '7');
+  assert.equal(psql('select count(*) from game_control.current_policy'), '15');
+  assert.equal(
+    psql(
+      "select jsonb_agg(p order by game_id)::text from game_control.current_policy p where game_id<>'my-orchard'",
+    ),
+    beforeOrchardPolicies,
+  );
+  assert.equal(
+    psql(
+      "select state||':'||kill_epoch||':'||revision from game_control.current_policy where game_id='my-orchard'",
+    ),
+    'enabled:0:1',
+  );
   await managementHealth(200);
-  checked('control-enabled-management-health-rejects-schema2-3-4-5-and-accepts-schema6');
+  checked('control-enabled-management-health-rejects-schema2-3-4-5-6-and-accepts-schema7');
   assert.equal(history(), preserved);
   assert.equal(sentinel(), beforeSentinel);
   assert.equal(
@@ -453,7 +481,7 @@ try {
   );
   assert.equal((await service.state(active)).digest, legacyDigest);
   checked(
-    'v2-to-v3-to-v4-to-v5-to-v6-idempotent-preserves-published-history-digest-policies-and-ACL',
+    'v2-to-v3-to-v4-to-v5-to-v6-to-v7-idempotent-preserves-published-history-digest-policies-and-ACL',
   );
   step('CAS-publish-rollback-and-kill-epoch');
   const snapshot = {

@@ -438,7 +438,18 @@ const controlHelpers = {
     'infra/admin-console/migrations/004-tetracube-control.sql',
   'migrations/005-night-operations.sql': 'infra/admin-console/migrations/005-night-operations.sql',
   'migrations/006-skybound-control.sql': 'infra/admin-console/migrations/006-skybound-control.sql',
+  'migrations/007-my-orchard-control.sql':
+    'infra/admin-console/migrations/007-my-orchard-control.sql',
   'migrations/014-player-sessions.sql': 'infra/migrations/014-player-sessions.sql',
+  'migrations/006-cloud-saves.sql': 'infra/migrations/006-cloud-saves.sql',
+  'migrations/019-carrom-club.sql': 'infra/migrations/019-carrom-club.sql',
+  'migrations/020-carrom-community.sql': 'infra/migrations/020-carrom-community.sql',
+  'migrations/021-carrom-rankings.sql': 'infra/migrations/021-carrom-rankings.sql',
+  'migrations/022-carrom-wallet.sql': 'infra/migrations/022-carrom-wallet.sql',
+  'migrations/023-game-clubs.sql': 'infra/migrations/023-game-clubs.sql',
+  'migrations/024-tetracube-club.sql': 'infra/migrations/024-tetracube-club.sql',
+  'migrations/025-skybound-club.sql': 'infra/migrations/025-skybound-club.sql',
+  'migrations/026-orchard-bulletin.sql': 'infra/migrations/026-orchard-bulletin.sql',
 };
 
 export function controlInput(args) {
@@ -543,8 +554,8 @@ export async function writeControlBundle(
     services: runnerOnly ? [] : [...services],
     scope: 'admin-control',
     qualityChecks: 'not-run',
-    controlSchemaVersion: 6,
-    migrationArtifactSha256: files['migrations/006-skybound-control.sql'],
+    controlSchemaVersion: 7,
+    migrationArtifactSha256: files['migrations/007-my-orchard-control.sql'],
     cspContractSha256: files['admin-csp-contract.json'],
     adminHtml: runnerOnly
       ? null
@@ -631,7 +642,7 @@ export async function readControlBundle(directory, historicalCsp = false) {
     typeof manifest.files !== 'object' ||
     manifest.scope !== 'admin-control' ||
     manifest.qualityChecks !== 'not-run' ||
-    manifest.controlSchemaVersion !== 6 ||
+    manifest.controlSchemaVersion !== 7 ||
     !['control-application', 'control-runner'].includes(manifest.kind)
   )
     stop('BUNDLE_UNSAFE');
@@ -693,7 +704,7 @@ export async function readControlBundle(directory, historicalCsp = false) {
     Object.keys(controlHelpers)
       .filter((name) => name !== 'migrations/014-player-sessions.sql')
       .some((name) => !manifest.files[name]) ||
-    manifest.migrationArtifactSha256 !== manifest.files['migrations/006-skybound-control.sql'] ||
+    manifest.migrationArtifactSha256 !== manifest.files['migrations/007-my-orchard-control.sql'] ||
     manifest.cspContractSha256 !== manifest.files['admin-csp-contract.json'] ||
     !(
       historicalCsp
@@ -870,7 +881,7 @@ export function controlReceipt(text, mode, runnerSourceSHA) {
       'metadataSha256,projectionSha256,schema,schemaVersion,version' ||
     contract.version !== 1 ||
     contract.schema !== 'game_control' ||
-    contract.schemaVersion !== 6 ||
+    contract.schemaVersion !== 7 ||
     ['projectionSha256', 'metadataSha256'].some(
       (key) => typeof contract[key] !== 'string' || !/^[a-f0-9]{64}$/.test(contract[key]),
     ) ||

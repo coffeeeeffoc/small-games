@@ -26,7 +26,7 @@ import {
 
 import { CarromBulletinEditor } from './carrom-bulletin-editor';
 import { NightOperationsEditor } from './night-operations-editor';
-import { changeGroups, Changes, editableSnapshot, stateNames } from './config-changes';
+import { changeGroups, Changes, editableSnapshot, stateNamesFor } from './config-changes';
 import {
   newCompensationError,
   nightChanges,
@@ -365,10 +365,12 @@ export function ConfigWorkspace({
                                 aria-label={`${row.id} 状态`}
                                 value={snapshot.games[row.id]}
                                 disabled={!canWrite || operation.busy}
-                                options={Object.entries(stateNames).map(([value, label]) => ({
-                                  value,
-                                  label,
-                                }))}
+                                options={Object.entries(stateNamesFor(row.id)).map(
+                                  ([value, label]) => ({
+                                    value,
+                                    label,
+                                  }),
+                                )}
                                 onChange={(value: GameState) =>
                                   edited({
                                     ...snapshot,
@@ -391,6 +393,11 @@ export function ConfigWorkspace({
                     <p className="control-help">
                       停止新局会保留在途对局；停用会终止旧局结算，重新开放不会恢复旧局资格。只有发布后才改变目标策略。
                     </p>
+                    {catalog.games.includes('my-orchard') && (
+                      <p className="control-help">
+                        我的果园维护期间允许查看公告、读取自己的日记和取消公开果园；停用会关闭联网服务。种植等离线玩法仍可使用。
+                      </p>
+                    )}
                     {catalog.independentGames.map((game) => (
                       <Alert
                         key={game.id}

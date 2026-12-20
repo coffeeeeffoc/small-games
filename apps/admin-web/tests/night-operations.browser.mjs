@@ -407,25 +407,25 @@ export async function nightOperationsBrowserChecks(browser, url, evidence) {
 
 export async function checkCarromAnnouncements(page, width, evidence) {
   const data = { revision: 0, draft: [], published: [] };
+  const scoped = new Map();
   const visits = new Set();
   await page.route(
     /\/api\/control\/(?:carrom-announcements|game-announcements\/[a-z-]+)(?:\/(?:draft|publish))?$/,
     async (route) => {
       const req = route.request();
       const game = new URL(req.url()).pathname.split('/game-announcements/')[1]?.split('/')[0];
-      if (game) {
-        visits.add(game);
-        return route.fulfill({ json: { revision: 9, draft: [], published: [] } });
-      }
+      if (game && !scoped.has(game)) scoped.set(game, { revision: 9, draft: [], published: [] });
+      if (game) visits.add(game);
+      const target = game ? scoped.get(game) : data;
       if (req.method() === 'POST') {
         const body = req.postDataJSON();
-        assert.equal(body.expectedVersion, data.revision);
-        if (req.url().endsWith('/draft')) data.draft = body.announcements;
-        else if (req.url().endsWith('/publish')) data.published = data.draft;
+        assert.equal(body.expectedVersion, target.revision);
+        if (req.url().endsWith('/draft')) target.draft = body.announcements;
+        else if (req.url().endsWith('/publish')) target.published = target.draft;
         else throw Error('Unexpected bulletin mutation');
-        ++data.revision;
+        ++target.revision;
       }
-      await route.fulfill({ json: data });
+      await route.fulfill({ json: target });
     },
   );
   const tap = (el) => (width < 500 ? el.tap() : el.click());
@@ -494,4 +494,30 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     await page.locator('#bulletin-game:not(:disabled)').waitFor({ state: 'attached' });
   }
   assert.deepEqual([...visits], ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five']);
+  for (const [name, id] of [
+    ['无界滑行', 'skybound-odyssey'],
+    ['我的果园', 'my-orchard'],
+  ]) {
+    await tap(page.locator('.ant-select').filter({ has: page.locator('#bulletin-game') }));
+    await tap(page.locator('.ant-select-item-option-content').getByText(name, { exact: true }));
+    await page.getByText(/公告版本 9/).waitFor();
+    await click('新增公告');
+    await dialog.getByLabel('消息标题').fill(name + '维护补偿');
+    await dialog.getByLabel('消息正文').fill('感谢耐心等待。');
+    await tap(checkbox);
+    await amount.fill('59');
+    await deadline.fill(
+      new Date(until.getTime() - until.getTimezoneOffset() * 60000).toISOString().slice(0, 19),
+    );
+    await click('确定新增');
+    await dialog.waitFor({ state: 'hidden' });
+    await click('上线 ' + name + '维护补偿');
+    await save();
+    assert.equal(scoped.get(id).published.length, 0);
+    await click('发布公告');
+    await click('确认发布');
+    await page.getByText(/公告版本 11/).waitFor();
+    assert.equal(scoped.get(id).published[0].compensation.coins, 59);
+    assert.equal(scoped.get(id).published[0].title, name + '维护补偿');
+  }
 }

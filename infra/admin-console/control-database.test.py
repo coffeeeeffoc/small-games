@@ -21,10 +21,10 @@ IMAGE = 'sha256:d741b376874687de90374fd34f55c6b2760e8f7bd7e4ae5cd47f50757fc08cf8
 
 class Contracts(unittest.TestCase):
     def test_upgrade_bytes_are_identical_across_checkout_platforms(self):
-        source = (HERE / 'migrations/006-skybound-control.sql').read_bytes()
+        source = (HERE / 'migrations/007-my-orchard-control.sql').read_bytes()
         self.assertNotIn(b'\r', source)
         self.assertEqual(hashlib.sha256(source).hexdigest(), db.MIGRATION_SHA256)
-        self.assertIn('migrations/006-skybound-control.sql text eol=lf',
+        self.assertIn('migrations/007-my-orchard-control.sql text eol=lf',
                       (HERE / '.gitattributes').read_text())
 
     def test_ready_waits_for_final_tcp_server_before_using_socket(self):
@@ -72,9 +72,9 @@ class Contracts(unittest.TestCase):
 
     def test_verify_uses_actual_readonly_and_never_temp_setup(self):
         parts = db.load_sql()
-        expected = {'version':1,'schema':'game_control','schemaVersion':6,'projectionSha256':parts['projection'],'metadataSha256':'a'*64}
+        expected = {'version':1,'schema':'game_control','schemaVersion':7,'projectionSha256':parts['projection'],'metadataSha256':'a'*64}
         for readonly in (True,False):
-            result = db.MARKER + json.dumps({'supported':True,'versions':[6],'metadataSha256':'a'*64,'readOnly':readonly})
+            result = db.MARKER + json.dumps({'supported':True,'versions':[7],'metadataSha256':'a'*64,'readOnly':readonly})
             with patch.object(db,'psql',return_value=result) as execute:
                 if readonly:
                     actual = db.verify_control_database(pg_id='b'*64,migration_sha256=db.MIGRATION_SHA256,expected_contract=expected)
@@ -89,8 +89,8 @@ class Contracts(unittest.TestCase):
 
     def test_wrong_versions_projection_metadata_and_unknown_profile_fail(self):
         parts = db.load_sql()
-        expected = {'version':1,'schema':'game_control','schemaVersion':6,'projectionSha256':parts['projection'],'metadataSha256':'a'*64}
-        for versions,supported,sha in [([],True,'a'*64),([1],True,'a'*64),([6],False,'a'*64),([6],True,'b'*64)]:
+        expected = {'version':1,'schema':'game_control','schemaVersion':7,'projectionSha256':parts['projection'],'metadataSha256':'a'*64}
+        for versions,supported,sha in [([],True,'a'*64),([1],True,'a'*64),([7],False,'a'*64),([7],True,'b'*64)]:
             value = db.MARKER+json.dumps({'supported':supported,'versions':versions,'metadataSha256':sha,'readOnly':True})
             with patch.object(db,'psql',return_value=value):
                 with self.assertRaises(db.ControlDatabaseError):
@@ -152,7 +152,7 @@ class Contracts(unittest.TestCase):
             backup = directory / 'control-database.dump'
             backup.write_bytes(b'fixture-backup')
             parts = db.load_sql()
-            contract = {'version': 1, 'schema': 'game_control', 'schemaVersion': 6,
+            contract = {'version': 1, 'schema': 'game_control', 'schemaVersion': 7,
                         'projectionSha256': parts['projection'], 'metadataSha256': 'a' * 64}
             with patch.object(db, 'preflight_control_database', return_value=('SELECT 1;', parts, 'a' * 64, directory)), patch.object(db, 'state', return_value={}), patch.object(db, 'write_private'), patch.object(db, 'command', return_value=b'fixture'), patch.object(db, 'restore_proof', return_value=({}, contract)), patch.object(db, 'check_inventory'), patch.object(db, 'psql', side_effect=db.ControlDatabaseError('CONTROL_COMMAND_TIMEOUT')) as execute:
                 with self.assertRaises(db.ControlDatabaseError) as caught:
@@ -245,10 +245,10 @@ def actual_postgres(fixture_uuid, receipt_path):
             release = base/('fixture-'+fixture_uuid)
             release.mkdir(mode=0o700)
             (release/'migrations').mkdir(mode=0o700)
-            for name in ('control-database.py','control-fingerprint.sql','migrations/002-control-center.sql','migrations/003-night-overwatch-control.sql','migrations/004-tetracube-control.sql','migrations/005-night-operations.sql','migrations/006-skybound-control.sql'):
+            for name in ('control-database.py','control-fingerprint.sql','migrations/002-control-center.sql','migrations/003-night-overwatch-control.sql','migrations/004-tetracube-control.sql','migrations/005-night-operations.sql','migrations/006-skybound-control.sql','migrations/007-my-orchard-control.sql'):
                 shutil.copyfile(HERE/name,release/name)
             manifest={'release':release.name,'sourceSHA':'1'*40,'migrationArtifactSha256':db.MIGRATION_SHA256,
-                      'files':{name:hashlib.sha256((release/name).read_bytes()).hexdigest() for name in ('control-database.py','control-fingerprint.sql','migrations/002-control-center.sql','migrations/003-night-overwatch-control.sql','migrations/004-tetracube-control.sql','migrations/005-night-operations.sql','migrations/006-skybound-control.sql')}}
+                      'files':{name:hashlib.sha256((release/name).read_bytes()).hexdigest() for name in ('control-database.py','control-fingerprint.sql','migrations/002-control-center.sql','migrations/003-night-overwatch-control.sql','migrations/004-tetracube-control.sql','migrations/005-night-operations.sql','migrations/006-skybound-control.sql','migrations/007-my-orchard-control.sql')}}
             (release/'manifest.json').write_bytes(db.encoded_json(manifest))
             (private/release.name).mkdir(mode=0o700)
             with db.isolated_postgres(IMAGE,'source',fixture_uuid) as source:
@@ -325,6 +325,30 @@ INSERT INTO admin_console.admin_sessions VALUES(repeat('b',64),repeat('c',64),tr
                 (release/'manifest.json').write_bytes(db.encoded_json(manifest))
                 pid = '00000000-0000-4000-8000-000000000014'
                 db.psql(source, "INSERT INTO runtime.competition_players(id,created_at,display_name) VALUES('"+pid+"',1,'保留玩家'); INSERT INTO runtime.competition_sessions(token_hash,player_id,expires_at) VALUES(repeat('a',64),'"+pid+"',100);")
+                for filename in db.RUNTIME_MIGRATIONS:
+                    member = 'migrations/' + filename
+                    shutil.copyfile(HERE.parent/member,release/member)
+                    manifest['files'][member] = hashlib.sha256((release/member).read_bytes()).hexdigest()
+                (release/'manifest.json').write_bytes(db.encoded_json(manifest))
+                with patch.object(db,'PRIVATE',private):
+                    # Simulate lost COMMIT response and resume exact business proof.
+                    business_lost = [False]
+                    real_psql = db.psql
+                    def business_response_lost(pg, query, *args, **kwargs):
+                        value = real_psql(pg,query,*args,**kwargs)
+                        if pg == source and 'DO $post$' in query and not business_lost[0]:
+                            business_lost[0] = True
+                            raise db.ControlDatabaseError('CONTROL_COMMAND_TIMEOUT')
+                        return value
+                    with patch.object(db,'psql',side_effect=business_response_lost):
+                        with unittest.TestCase().assertRaises(db.ControlDatabaseError):
+                            db.provision_runtime_domain(release,source)
+                    db.require(business_lost[0], 'FIXTURE_COMMIT_LOSS_NOT_REACHED')
+                    business_proof = db.provision_runtime_domain(release,source)
+                    db.require(db.provision_runtime_domain(release,source)==business_proof,'FIXTURE_BUSINESS_RETRY')
+                    db.require(db.psql(source,"SELECT carrom_public_id FROM runtime.competition_players WHERE id='"+pid+"';")=='10001','FIXTURE_PLAYER_NUMBER')
+                    db.require(db.psql(source,"SELECT count(*) FROM carrom_operations.game_bulletins WHERE game IN('my-orchard','skybound-odyssey');")=='2','FIXTURE_BULLETIN')
+                    passed.append('actual_runtime_domain_restore_and_commit_loss_recovery')
                 before_sessions = db.state(source,parts)
                 real_psql, real_write = db.psql, db.write_private
                 lost = [False]
@@ -348,6 +372,12 @@ INSERT INTO admin_console.admin_sessions VALUES(repeat('b',64),repeat('c',64),tr
                             db.provision_player_sessions(release,source)
                     session_proof = db.provision_player_sessions(release,source)
                     db.require(db.provision_player_sessions(release,source)==session_proof,'FIXTURE_014_RETRY')
+                    db.require(db.verify_runtime_domain(release,source)==business_proof,'FIXTURE_BUSINESS_FINAL_PROOF')
+                    db.psql(source,'REVOKE SELECT ON carrom_operations.game_published FROM runtime_app;')
+                    with unittest.TestCase().assertRaises(db.ControlDatabaseError):
+                        db.verify_runtime_domain(release,source)
+                    db.psql(source,'GRANT SELECT ON carrom_operations.game_published TO runtime_app;')
+                    db.verify_runtime_domain(release,source)
                     db.require(db.psql(source,"SELECT display_name FROM runtime.competition_players WHERE id='"+pid+"';")=='保留玩家','FIXTURE_PLAYER_CHANGED')
                     db.require(db.psql(source,'SELECT count(*) FROM runtime.competition_sessions;')=='0','FIXTURE_LEGACY_CREDENTIAL_REMAINED')
                     db.psql(source,"SET ROLE runtime_app; INSERT INTO runtime.player_game_access VALUES('"+pid+"','cops-robbers'); BEGIN; SELECT player_id FROM runtime.player_game_access FOR KEY SHARE; COMMIT; RESET ROLE;")
@@ -422,9 +452,9 @@ def exercise_mutations(pg,parts,passed,changed):
     rejected('trigger_enabled','ALTER TABLE game_control.roles DISABLE TRIGGER immutable_builtin;','ALTER TABLE game_control.roles ENABLE TRIGGER immutable_builtin;')
     rejected('policy','CREATE POLICY control_proof_policy ON game_control.members USING(true);','DROP POLICY control_proof_policy ON game_control.members;')
     rejected('unknown_type',"CREATE TYPE game_control.control_proof_type AS ENUM('a');",'DROP TYPE game_control.control_proof_type;')
-    rejected('missing_version','DELETE FROM game_control.schema_version;','INSERT INTO game_control.schema_version VALUES(6);')
+    rejected('missing_version','DELETE FROM game_control.schema_version;','INSERT INTO game_control.schema_version VALUES(7);')
     rejected('wrong_version','ALTER TABLE game_control.schema_version DROP CONSTRAINT schema_version_version_check; UPDATE game_control.schema_version SET version=2;',
-             'UPDATE game_control.schema_version SET version=6; ALTER TABLE game_control.schema_version ADD CONSTRAINT schema_version_version_check CHECK(version=6);')
+             'UPDATE game_control.schema_version SET version=7; ALTER TABLE game_control.schema_version ADD CONSTRAINT schema_version_version_check CHECK(version=7);')
     for value in (None,dict(expected,projectionSha256='0'*64)):
         try:
             db.verify_control_database(pg_id=pg,migration_sha256=db.MIGRATION_SHA256,expected_contract=value)

@@ -27,6 +27,7 @@ import { Frame, V, add, along, clamp, len, pointAt, project, rad, ray, sub } fro
 import { Area, bankRadius, hut, onPasture, pond, west } from './Paths';
 import { pondCount, residents } from './Husbandry';
 import { Diary } from './Diary';
+import { Bulletins } from './Bulletins';
 import type { Editor } from './Keyboard';
 import { SaveStore } from './SaveStore';
 import { Yard, Target } from './Yard';
@@ -144,6 +145,7 @@ export type Page =
   | 'detail'
   | 'settings'
   | 'journal'
+  | 'announcements'
   | 'invite'
   | 'arrival'
   | 'help'
@@ -399,6 +401,9 @@ export class Game extends Board {
     this.dirty = true;
   }
   persist() {
+    // A transaction's copied save must finish before an autosave can capture
+    // live state; otherwise a stale queued snapshot can erase its receipt.
+    if (this.saving) return Promise.resolve(false);
     return this.trial
       ? Promise.resolve(true)
       : this.store.write(this.save, true).then((saved) => {
@@ -622,6 +627,7 @@ export class Game extends Board {
     if (this.controls.active) this.dirty = true;
   }
   private gesture() {
+    if (this.saving) return;
     const pinch = this.controls.flushGesture(),
       camera = this.input;
     if (!pinch || !camera) return;
@@ -750,6 +756,7 @@ export class Game extends Board {
     if (area === 'cabin') this.message('点床休息，也可以听鸟鸣、写日记');
   }
   readonly diary = new Diary();
+  readonly bulletins = new Bulletins();
   openDiary() {
     void this.diary.open(this);
   }

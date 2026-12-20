@@ -1,4 +1,4 @@
-"""Protected v2/v3/v4/v5/v6 database boundary. Import is inert; no service lifecycle or secrets."""
+"""Protected v2/v3/v4/v5/v6/v7 database boundary. Import is inert; no service lifecycle or secrets."""
 import contextlib
 import hashlib
 import json
@@ -16,7 +16,8 @@ PRIVATE = Path('/opt/small-games/admin-private')
 BASELINE_SHA256 = 'd16a0a06e9da6531b8140fa196dc0fe2a3d91a74cc2fcf877685fe7346f74451'
 NIGHT_MIGRATION_SHA256 = '4d34f4dd305387dc3e1c0554ed752f15e1277c03db6074d8914653862f929797'
 TETRACUBE_MIGRATION_SHA256 = 'b114f40c7a0e7255dc2d0c97b166a5c23545297111065479eb002feaa8760f66'
-MIGRATION_SHA256 = '5cb72be61e11c09d6f7afddc19f83d9f71687285da83fe975dad010c8f9877d8'
+SKYBOUND_MIGRATION_SHA256 = '5cb72be61e11c09d6f7afddc19f83d9f71687285da83fe975dad010c8f9877d8'
+MIGRATION_SHA256 = 'd04f79978239052c49767c330de3f1fa13da86765dd278759bd2a808757e2dd9'
 OPERATIONS_MIGRATION_SHA256 = '11653ac25a750ea10e4620ded710426a7f28b0a868bb0c4e8ebfae48514647d4'
 PG_VERSION = '170006'
 FIXTURE_LABEL = 'io.small-games.control-fixture'
@@ -191,22 +192,22 @@ def contract_expression(parts):
 
 def contract_value(value, parts):
     require(isinstance(value, dict) and set(value) == {'supported','versions','metadataSha256','readOnly'}
-            and value['supported'] is True and value['versions'] == [6] and digest(value['metadataSha256']), 'CONTROL_CONTRACT_MISMATCH')
-    return {'version': 1, 'schema': 'game_control', 'schemaVersion': 6,
+            and value['supported'] is True and value['versions'] == [7] and digest(value['metadataSha256']), 'CONTROL_CONTRACT_MISMATCH')
+    return {'version': 1, 'schema': 'game_control', 'schemaVersion': 7,
             'projectionSha256': parts['projection'], 'metadataSha256': value['metadataSha256']}
 
 
 def valid_contract(value):
     return (isinstance(value, dict) and set(value) == {'version','schema','schemaVersion','projectionSha256','metadataSha256'}
             and type(value['version']) is int and value['version'] == 1 and value['schema'] == 'game_control'
-            and type(value['schemaVersion']) is int and value['schemaVersion'] == 6
+            and type(value['schemaVersion']) is int and value['schemaVersion'] == 7
             and digest(value['projectionSha256']) and digest(value['metadataSha256']))
 
 
 def migration_file(release, checksum):
     require(checksum == MIGRATION_SHA256, 'CONTROL_MIGRATION_ARTIFACT')
     bodies = []
-    for name, expected in [('002-control-center.sql', BASELINE_SHA256), ('003-night-overwatch-control.sql', NIGHT_MIGRATION_SHA256), ('004-tetracube-control.sql', TETRACUBE_MIGRATION_SHA256), ('005-night-operations.sql', OPERATIONS_MIGRATION_SHA256), ('006-skybound-control.sql', checksum)]:
+    for name, expected in [('002-control-center.sql', BASELINE_SHA256), ('003-night-overwatch-control.sql', NIGHT_MIGRATION_SHA256), ('004-tetracube-control.sql', TETRACUBE_MIGRATION_SHA256), ('005-night-operations.sql', OPERATIONS_MIGRATION_SHA256), ('006-skybound-control.sql', SKYBOUND_MIGRATION_SHA256), ('007-my-orchard-control.sql', checksum)]:
         file = release / 'migrations' / name
         require(file.resolve(strict=True) == file and hashlib.sha256(file.read_bytes()).hexdigest() == expected, 'CONTROL_MIGRATION_ARTIFACT')
         bodies.append(migration_body(file.read_text(encoding='utf-8')))
@@ -214,12 +215,13 @@ def migration_file(release, checksum):
     return """DO $baseline$ DECLARE current_version integer; BEGIN
 IF to_regnamespace('game_control') IS NOT NULL THEN SELECT version INTO STRICT current_version FROM game_control.schema_version; END IF;
 IF current_version IS NULL OR current_version=2 THEN EXECUTE $baseline_v2$""" + bodies[0] + """$baseline_v2$;
-ELSIF current_version NOT IN (3,4,5,6) THEN RAISE EXCEPTION 'CONTROL_UNSUPPORTED_VERSION'; END IF;
+ELSIF current_version NOT IN (3,4,5,6,7) THEN RAISE EXCEPTION 'CONTROL_UNSUPPORTED_VERSION'; END IF;
 IF current_version IS NULL OR current_version IN (2,3) THEN EXECUTE $upgrade_v3$""" + bodies[1] + """$upgrade_v3$; END IF;
 IF current_version IS NULL OR current_version IN (2,3,4) THEN EXECUTE $upgrade_v4$""" + bodies[2] + """$upgrade_v4$; END IF;
 IF current_version IS NULL OR current_version IN (2,3,4,5) THEN EXECUTE $upgrade_v5$""" + bodies[3] + """$upgrade_v5$; END IF;
+IF current_version IS NULL OR current_version IN (2,3,4,5,6) THEN EXECUTE $upgrade_v6$""" + bodies[4] + """$upgrade_v6$; END IF;
 END $baseline$;
-""" + bodies[4]
+""" + bodies[5]
 
 
 def verify_control_database(*, pg_id, migration_sha256, expected_contract):
@@ -269,7 +271,7 @@ DO $post$ DECLARE actual_full jsonb; actual_contract jsonb; BEGIN
 IF pg_temp.sg_control_state(true) IS DISTINCT FROM """ + sql_json(before) + """ THEN RAISE EXCEPTION 'CONTROL_OLD_CHANGED'; END IF;
 actual_full := pg_temp.sg_control_state(false);
 """ + full_guard + '\n' + contract_expression(parts).replace('SELECT jsonb_build_object', 'SELECT jsonb_build_object', 1) + ' INTO actual_contract;\n' + """
-IF actual_contract->'supported' IS DISTINCT FROM 'true'::jsonb OR actual_contract->'versions' IS DISTINCT FROM '[6]'::jsonb THEN RAISE EXCEPTION 'CONTROL_CONTRACT_INVALID'; END IF;
+IF actual_contract->'supported' IS DISTINCT FROM 'true'::jsonb OR actual_contract->'versions' IS DISTINCT FROM '[7]'::jsonb THEN RAISE EXCEPTION 'CONTROL_CONTRACT_INVALID'; END IF;
 """ + contract_guard + """
 IF EXISTS(SELECT FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND backend_type='client backend') THEN RAISE EXCEPTION 'CONTROL_UNKNOWN_CLIENT'; END IF;
 INSERT INTO pg_temp.sg_cf_result VALUES(jsonb_build_object('full',actual_full,'contract',actual_contract));
@@ -448,7 +450,7 @@ def preflight_control_database(*, release, source_sha, migration_sha256, invento
         manifest = json_value((release / 'manifest.json').read_bytes())
         require(manifest.get('sourceSHA') == source_sha and manifest.get('release') == release.name
                 and manifest.get('migrationArtifactSha256') == migration_sha256, 'CONTROL_MANIFEST')
-        for name in ('control-database.py','control-fingerprint.sql','migrations/002-control-center.sql','migrations/003-night-overwatch-control.sql','migrations/004-tetracube-control.sql','migrations/005-night-operations.sql','migrations/006-skybound-control.sql'):
+        for name in ('control-database.py','control-fingerprint.sql','migrations/002-control-center.sql','migrations/003-night-overwatch-control.sql','migrations/004-tetracube-control.sql','migrations/005-night-operations.sql','migrations/006-skybound-control.sql','migrations/007-my-orchard-control.sql'):
             file = release / name
             require(file.resolve(strict=True) == file and manifest['files'].get(name) == hashlib.sha256(file.read_bytes()).hexdigest(), 'CONTROL_RELEASE_HASH')
         migration = migration_file(release, migration_sha256)
@@ -539,11 +541,16 @@ def player_session_migration(release):
     return manifest, checksum, migration_body(migration.decode('utf-8'))
 
 
-def player_session_metadata(pg, parts):
-    query = parts['contract'].replace(SCOPE, "WHERE n.nspname = 'runtime'").replace(VERSIONS, "'[]'::jsonb")
+def schema_metadata(pg, parts, namespace):
+    require(namespace in ('runtime', 'carrom_operations'), 'CONTROL_SQL_CONTRACT')
+    query = parts['contract'].replace(SCOPE, "WHERE n.nspname = '" + namespace + "'").replace(VERSIONS, "'[]'::jsonb")
     result = output_json(psql(pg, "BEGIN READ ONLY;" + parts['session'] + "SELECT '" + MARKER + "'||jsonb_build_object('supported',supported,'metadata',metadata)::text FROM (" + query + ") q;COMMIT;"))
     require(result['supported'] is True, 'CONTROL_UNSUPPORTED_PROFILE')
     return hashlib.sha256(encoded_json(result['metadata'])).hexdigest()
+
+
+def player_session_metadata(pg, parts):
+    return schema_metadata(pg, parts, 'runtime')
 
 
 def player_session_transaction(migration, parts, before, after):
@@ -566,18 +573,19 @@ IF pg_temp.sg_control_state(false) IS DISTINCT FROM """ + sql_json(after) + """ 
 """ + guard + "END $post$;COMMIT;"
 
 
-def provision_player_sessions(release, pg):
-    """014 runs after 002 under the same stopped-writer barrier, with its own restore proof."""
+def provision_proven_migration(release, pg, stem, manifest, checksum, migration, *, bulletin=False):
     directory = PRIVATE / release.name
     private_directory(directory)
-    manifest, checksum, migration = player_session_migration(release)
     parts = load_sql(release / 'control-fingerprint.sql')
-    plan_file, completed = directory / 'player-sessions-precommit.json', directory / 'player-sessions-complete.json'
+    plan_file, completed = directory / (stem + '-precommit.json'), directory / (stem + '-complete.json')
     if completed.exists():
         private_metadata(completed)
         proof = json_value(completed.read_bytes())
         require(proof.get('migrationSHA256') == checksum and proof.get('sourceSHA') == manifest['sourceSHA'], 'CONTROL_RELEASE_HASH')
-        require(proof.get('metadataSHA256') == player_session_metadata(pg, parts), 'CONTROL_CONTRACT_MISMATCH')
+        if bulletin:
+            verify_runtime_domain(release, pg, proof, allow_pending_sessions=True)
+        else:
+            require(proof.get('metadataSHA256') == player_session_metadata(pg, parts), 'CONTROL_CONTRACT_MISMATCH')
         return proof
     if plan_file.exists():
         private_metadata(plan_file)
@@ -585,7 +593,7 @@ def provision_player_sessions(release, pg):
         require(proof.get('migrationSHA256') == checksum and proof.get('sourceSHA') == manifest['sourceSHA'], 'CONTROL_RELEASE_HASH')
     else:
         before = state(pg, parts)
-        backup, roles_file = directory / 'player-sessions.dump', directory / 'player-sessions-roles.sql'
+        backup, roles_file = directory / (stem + '.dump'), directory / (stem + '-roles.sql')
         if not roles_file.exists():
             write_private(roles_file, command('docker', 'exec', pg, 'pg_dumpall', '-U', 'platform_owner', '--roles-only', '--no-role-passwords'))
         if not backup.exists():
@@ -601,8 +609,13 @@ def provision_player_sessions(release, pg):
             psql(clone, player_session_transaction(migration, parts, after, after))
             require(state(clone, parts) == after, 'CONTROL_NOT_IDEMPOTENT')
             metadata = player_session_metadata(clone, parts)
+            if bulletin:
+                check_runtime_domain(clone)
+                bulletin_metadata = schema_metadata(clone, parts, 'carrom_operations')
         proof = {'sourceSHA': manifest['sourceSHA'], 'migrationSHA256': checksum, 'before': before, 'after': after,
                  'metadataSHA256': metadata, 'backupSHA256': hashlib.sha256(backup.read_bytes()).hexdigest()}
+        if bulletin:
+            proof['bulletinMetadataSHA256'] = bulletin_metadata
         write_private(plan_file, encoded_json(proof))
     actual = state(pg, parts)
     require(actual in (proof['before'], proof['after']), 'CONTROL_SOURCE_CHANGED')
@@ -610,5 +623,136 @@ def provision_player_sessions(release, pg):
         psql(pg, player_session_transaction(migration, parts, proof['before'], proof['after']))
     require(state(pg, parts) == proof['after'], 'CONTROL_PRODUCTION_PROOF')
     require(player_session_metadata(pg, parts) == proof['metadataSHA256'], 'CONTROL_CONTRACT_MISMATCH')
+    if bulletin:
+        check_runtime_domain(pg)
+        require(schema_metadata(pg, parts, 'carrom_operations') == proof['bulletinMetadataSHA256'], 'CONTROL_CONTRACT_MISMATCH')
     write_private(completed, encoded_json(proof))
     return proof
+
+
+def provision_player_sessions(release, pg):
+    """014 keeps its historical proof format and runs after the business migration."""
+    manifest, checksum, migration = player_session_migration(release)
+    return provision_proven_migration(release, pg, 'player-sessions', manifest, checksum, migration)
+
+
+# Hashes are LF-normalized repository bytes, with each raw packaged byte hash
+# independently checked against the immutable release manifest.
+RUNTIME_MIGRATIONS = {
+    '006-cloud-saves.sql': 'a8dcb894177f51437b241b8926b324ca827e722160524dcc9c7decd58b7acd5f',
+    '019-carrom-club.sql': '5bb53ed71a317a568c56861eb57708673b223cd2e02f31271433a718079130a0',
+    '020-carrom-community.sql': 'c47565f1020c7cc23337c2c54ffb6b3cd545129ab09d0396751dc631d94c4340',
+    '021-carrom-rankings.sql': '8c61ac05ec02c0104b68db40eccd33382876447db571381f43ee06bb2db16c37',
+    '022-carrom-wallet.sql': '3c864426a7b6a953680cae65acc447ebba712832a44c4eef5b3ff290314885c2',
+    '023-game-clubs.sql': 'ce14da4047bec1baa53e3425532b52b73233a2efc5be4657b713cdf01f8e45a6',
+    '024-tetracube-club.sql': '381f73770c25505f7f173a4a44c7a3b04c9771525ee8b11c03f4f506e0fd3d2f',
+    '025-skybound-club.sql': 'f015630025de02598d9023282cb3dc712b30d83cf720a50ca4caa7b34aa89f2d',
+    '026-orchard-bulletin.sql': '8647bc88df323765345377ad4b4e6c87bc618bde548c0e5fb3ee9ab46f95614e',
+}
+
+# 020 originally allocates new player numbers in heap order via a volatile
+# default. Make the first allocation deterministic across dump/restore, and
+# leave an existing column/sequence untouched. RESTART is transactional.
+CARROM_PLAYER_IDS = '''
+DO $ids$
+DECLARE next_id bigint; total bigint;
+BEGIN
+  IF NOT EXISTS(SELECT FROM pg_attribute WHERE attrelid='runtime.competition_players'::regclass
+    AND attname='carrom_public_id' AND NOT attisdropped) THEN
+    IF to_regclass('runtime.carrom_player_number') IS NOT NULL THEN RAISE EXCEPTION 'Unexpected partial club player sequence'; END IF;
+    CREATE SEQUENCE runtime.carrom_player_number START WITH 10001;
+    SELECT last_value + CASE WHEN is_called THEN 1 ELSE 0 END INTO next_id FROM runtime.carrom_player_number;
+    ALTER TABLE runtime.competition_players ADD COLUMN carrom_public_id bigint;
+    WITH numbers AS (SELECT id,next_id+row_number() OVER(ORDER BY id)-1 AS number FROM runtime.competition_players)
+      UPDATE runtime.competition_players p SET carrom_public_id=n.number FROM numbers n WHERE p.id=n.id;
+    SELECT count(*) INTO total FROM runtime.competition_players;
+    IF total>0 THEN EXECUTE format('ALTER SEQUENCE runtime.carrom_player_number RESTART WITH %s',next_id+total); END IF;
+    ALTER TABLE runtime.competition_players ALTER COLUMN carrom_public_id SET DEFAULT nextval('runtime.carrom_player_number'),
+      ALTER COLUMN carrom_public_id SET NOT NULL;
+  ELSIF to_regclass('runtime.carrom_player_number') IS NULL THEN RAISE EXCEPTION 'Unexpected partial club player number';
+  END IF;
+END $ids$;
+'''
+
+
+def runtime_domain_migration(release):
+    manifest = json_value((release / 'manifest.json').read_bytes())
+    bodies = []
+    for name, checksum in RUNTIME_MIGRATIONS.items():
+        file = release / 'migrations' / name
+        require(file.is_file() and file.resolve(strict=True) == file, 'CONTROL_MIGRATION_ARTIFACT')
+        raw = file.read_bytes()
+        require(manifest['files'].get('migrations/' + name) == hashlib.sha256(raw).hexdigest(), 'CONTROL_RELEASE_HASH')
+        normalized = raw.replace(b'\r\n', b'\n')
+        require(hashlib.sha256(normalized).hexdigest() == checksum, 'CONTROL_MIGRATION_ARTIFACT')
+        text = normalized.decode('utf-8')
+        if name == '006-cloud-saves.sql':
+            text = 'BEGIN;' + text[len('begin;'):text.rindex('commit;')] + 'COMMIT;'
+        if name in ('024-tetracube-club.sql', '025-skybound-club.sql'):
+            text = 'BEGIN;\n' + text.rstrip() + '\nCOMMIT;'
+        if name == '020-carrom-community.sql':
+            bodies.append(CARROM_PLAYER_IDS)
+        bodies.append(migration_body(text))
+    migration = '\n'.join(bodies)
+    return manifest, hashlib.sha256(migration.encode('utf-8')).hexdigest(), migration
+
+
+def verify_runtime_domain(release, pg, proof=None, *, allow_pending_sessions=False):
+    directory = PRIVATE / release.name
+    manifest, checksum, _ = runtime_domain_migration(release)
+    if proof is None:
+        completed = directory / 'runtime-domain-complete.json'
+        private_metadata(completed)
+        proof = json_value(completed.read_bytes())
+    require(proof.get('sourceSHA') == manifest['sourceSHA'] and proof.get('migrationSHA256') == checksum,
+            'CONTROL_RELEASE_HASH')
+    parts = load_sql(release / 'control-fingerprint.sql')
+    check_runtime_domain(pg)
+    require(proof.get('bulletinMetadataSHA256') == schema_metadata(pg, parts, 'carrom_operations'),
+            'CONTROL_CONTRACT_MISMATCH')
+    runtime_metadata = player_session_metadata(pg, parts)
+    sessions = directory / 'player-sessions-complete.json'
+    pending = directory / 'player-sessions-precommit.json'
+    if sessions.exists() or (allow_pending_sessions and pending.exists()):
+        session_file = sessions if sessions.exists() else pending
+        private_metadata(session_file)
+        receipt = json_value(session_file.read_bytes())
+        _, session_checksum, _ = player_session_migration(release)
+        require(receipt.get('sourceSHA') == manifest['sourceSHA'] and receipt.get('migrationSHA256') == session_checksum
+                and receipt.get('before') == proof.get('after'), 'CONTROL_RELEASE_HASH')
+        allowed = [receipt.get('metadataSHA256')]
+        if not sessions.exists():
+            allowed.append(proof.get('metadataSHA256'))
+        require(runtime_metadata in allowed, 'CONTROL_CONTRACT_MISMATCH')
+    else:
+        require(allow_pending_sessions and runtime_metadata == proof.get('metadataSHA256'), 'CONTROL_CONTRACT_MISMATCH')
+    return proof
+
+
+def check_runtime_domain(pg):
+    # The immutable migrations grant access to the published view only. Check
+    # the actual runtime/management role contract before allowing activation.
+    require(psql(pg, """BEGIN READ ONLY;
+SELECT (SELECT count(*) FROM carrom_operations.game_bulletins WHERE game IN
+ ('cops-robbers','cops-robbers-realtime','xiangqi-five','tetracube','skybound-odyssey','my-orchard'))=6
+ AND (SELECT count(*) FROM carrom_operations.bulletins WHERE singleton)=1
+ AND has_table_privilege('runtime_app','carrom_operations.game_published','SELECT')
+ AND NOT has_table_privilege('runtime_app','carrom_operations.game_bulletins','SELECT')
+ AND NOT has_table_privilege('runtime_app','carrom_operations.bulletins','SELECT')
+ AND has_table_privilege('management_app','carrom_operations.game_bulletins','SELECT')
+ AND has_table_privilege('management_app','carrom_operations.game_bulletins','UPDATE')
+ AND has_table_privilege('management_app','carrom_operations.bulletins','SELECT')
+ AND has_table_privilege('management_app','carrom_operations.bulletins','UPDATE')
+ AND has_table_privilege('runtime_app','runtime.cloud_saves','SELECT')
+ AND has_table_privilege('runtime_app','runtime.cloud_saves','INSERT')
+ AND has_table_privilege('runtime_app','runtime.cloud_saves','UPDATE')
+ AND has_table_privilege('runtime_app','runtime.orchard_bulletin_receipts','SELECT')
+ AND has_table_privilege('runtime_app','runtime.orchard_bulletin_receipts','INSERT')
+ AND NOT has_table_privilege('runtime_app','runtime.orchard_bulletin_receipts','UPDATE')
+ AND NOT has_table_privilege('runtime_app','runtime.orchard_bulletin_receipts','DELETE');
+COMMIT;""") == 't', 'CONTROL_CONTRACT_MISMATCH')
+
+
+def provision_runtime_domain(release, pg):
+    manifest, checksum, migration = runtime_domain_migration(release)
+    return provision_proven_migration(release, pg, 'runtime-domain', manifest, checksum, migration, bulletin=True)

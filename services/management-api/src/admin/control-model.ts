@@ -3,7 +3,7 @@ import {
   controlSnapshotSchema,
   normalizeControlSnapshot,
   controlSnapshotDigest,
-  type ClubGame,
+  type BulletinGame,
   type CarromAnnouncement,
   type StoredControlSnapshot,
 } from '@coffeeeeffoc/service-kit';
@@ -132,11 +132,11 @@ export type CarromBulletins = {
 };
 /** Every mutation and membership bootstrap uses the same transaction lock. */
 export interface ControlTransaction {
-  carromBulletins(game?: ClubGame): Promise<CarromBulletins>;
+  carromBulletins(game?: BulletinGame): Promise<CarromBulletins>;
   writeCarromBulletins(
     expected: number,
     draft?: CarromAnnouncement[],
-    game?: ClubGame,
+    game?: BulletinGame,
   ): Promise<boolean>;
   members(): Promise<ControlMember[]>;
   roles(): Promise<ControlRole[]>;

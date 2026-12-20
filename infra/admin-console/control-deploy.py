@@ -127,7 +127,10 @@ def domain_module():
             and callable(getattr(value, 'preflight_control_database', None))
             and callable(getattr(value, 'verify_control_database', None))
             and callable(getattr(value, 'provision_player_sessions', None))
-            and callable(getattr(value, 'player_session_migration', None)), 'DATABASE_HELPER_REQUIRED')
+            and callable(getattr(value, 'player_session_migration', None))
+            and callable(getattr(value, 'runtime_domain_migration', None))
+            and callable(getattr(value, 'provision_runtime_domain', None))
+            and callable(getattr(value, 'verify_runtime_domain', None)), 'DATABASE_HELPER_REQUIRED')
     return value
 
 
@@ -221,11 +224,11 @@ def manifest_from(release, historical=False, historical_csp=False):
             and set(value) == {'version', 'release', 'sourceSHA', 'kind', 'services', 'scope', 'qualityChecks', 'controlSchemaVersion', 'migrationArtifactSha256', 'cspContractSha256', 'adminHtml', 'files'}
             and value['kind'] in ('control-application', 'control-runner')
             and value['scope'] == 'admin-control' and value['qualityChecks'] == 'not-run'
-            and type(value['controlSchemaVersion']) is int and value['controlSchemaVersion'] in ((2,3,4,5,6) if historical else (6,))
+            and type(value['controlSchemaVersion']) is int and value['controlSchemaVersion'] in ((2,3,4,5,6,7) if historical else (7,))
             and value['services'] in (list(SERVICES), ['management'], [])
             and {'control-deploy.py', 'control-database.py', 'control-fingerprint.sql', 'legacy-tools.py', 'backend-context.py', 'image-authority.py', 'migrations/002-control-center.sql', 'admin-csp-contract.json'} <= set(value['files'])
             and digest(value['migrationArtifactSha256'])
-            and value['migrationArtifactSha256'] == value['files'].get({2: 'migrations/002-control-center.sql', 3: 'migrations/003-night-overwatch-control.sql', 4: 'migrations/004-tetracube-control.sql', 5: 'migrations/005-night-operations.sql', 6: 'migrations/006-skybound-control.sql'}[value['controlSchemaVersion']])
+            and value['migrationArtifactSha256'] == value['files'].get({2: 'migrations/002-control-center.sql', 3: 'migrations/003-night-overwatch-control.sql', 4: 'migrations/004-tetracube-control.sql', 5: 'migrations/005-night-operations.sql', 6: 'migrations/006-skybound-control.sql', 7: 'migrations/007-my-orchard-control.sql'}[value['controlSchemaVersion']])
             and value['cspContractSha256'] == value['files']['admin-csp-contract.json'], 'RELEASE_MANIFEST')
     if value['kind'] == 'control-runner':
         require(value['services'] == [] and value['adminHtml'] is None, 'RELEASE_MANIFEST')
@@ -244,7 +247,7 @@ def manifest_from(release, historical=False, historical_csp=False):
 def control_contract(value):
     require(isinstance(value, dict) and set(value) == {'version', 'schema', 'schemaVersion', 'projectionSha256', 'metadataSha256'}
             and type(value['version']) is int and value['version'] == 1 and value['schema'] == 'game_control'
-            and type(value['schemaVersion']) is int and value['schemaVersion'] == 6
+            and type(value['schemaVersion']) is int and value['schemaVersion'] == 7
             and digest(value['projectionSha256']) and digest(value['metadataSha256']), 'CONTROL_CONTRACT')
     return value
 
@@ -265,14 +268,14 @@ def database_floor(pg):
             return 'absent'
         if absent == 'f':
             version = tools.psql(pg, 'BEGIN TRANSACTION READ ONLY; SELECT version FROM game_control.schema_version; COMMIT;')
-            if version in ('2','3','4','5','6'): return 'schema' + version
+            if version in ('2','3','4','5','6','7'): return 'schema' + version
 
     except Exception:
         pass
     raise Stopped('DATABASE_OUTCOME_UNKNOWN')
 
 
-def authority(images, failure='AUTHORITY_IMAGE_REQUIRED', *, control_catalog=5, night_operations=True):
+def authority(images, failure='AUTHORITY_IMAGE_REQUIRED', *, control_catalog=6, night_operations=True):
     module = support('image-authority.py')
     try:
         return module.require_images(images, failure, control_catalog=control_catalog, night_operations=night_operations)
@@ -884,7 +887,7 @@ def adoption_journal(value, release, manifest):
             and isinstance(value['inventory'], dict) and set(value['inventory']) == {*SERVICES, 'postgres', 'nginx', 'web'}
             and isinstance(value['contexts'], dict) and set(value['contexts']) == {'runtime', 'kart'}
             and isinstance(value['pointers'], dict), 'RECOVERY_REQUIRED')
-    require(value.get('initialFloor', 'absent') in ('absent', 'schema2', 'schema3', 'schema4', 'schema5'), 'RECOVERY_REQUIRED')
+    require(value.get('initialFloor', 'absent') in ('absent', 'schema2', 'schema3', 'schema4', 'schema5', 'schema6'), 'RECOVERY_REQUIRED')
     if 'nightV8Cutover' in value:
         evidence = night_cutover_evidence(value['nightV8Cutover'], release, manifest, value['candidateImage'])
         require(not (value['domainInvoked'] or value['newActivationAttempted']) or evidence['finalized'], 'NIGHT_CUTOVER_EVIDENCE')
@@ -964,9 +967,10 @@ def restore_before_migration(release, journal, *, explicit_not_committed=False):
         actual, expected = stable_identity(target_inventory(name)), stable_identity(items[name])
         actual['running'] = expected['running']
         require(actual == expected, 'RESTORE_IDENTITY')
-    if journal.get('initialFloor') in ('schema3', 'schema4', 'schema5'):
+    if journal.get('initialFloor') in ('schema3', 'schema4', 'schema5', 'schema6'):
         authority({name: items[name]['image'] for name in SERVICES},
-                  control_catalog=3 if journal['initialFloor'] == 'schema3' else 4, night_operations=journal['initialFloor']=='schema5')
+                  control_catalog={'schema3':3,'schema4':4,'schema5':4,'schema6':5}[journal['initialFloor']],
+                  night_operations=journal['initialFloor'] in ('schema5', 'schema6'))
     for name in ('runtime', 'kart', 'management'):
         if name in journal['stopped']:
             command('docker', 'start', items[name]['id'])
@@ -1009,7 +1013,7 @@ def adopt(release, manifest, caddy, recover=False, root_precondition=False, allo
                     **({'nightV8Cutover': journal['nightV8Cutover']} if 'nightV8Cutover' in journal else {})}
         assert_nginx(journal['inventory'], True)
         require(target_inventory('postgres')['id'] == journal['inventory']['postgres']['id'], 'DATABASE_IDENTITY')
-        require(database_floor(journal['inventory']['postgres']['id']) == 'schema6', 'DATABASE_OUTCOME_UNKNOWN')
+        require(database_floor(journal['inventory']['postgres']['id']) == 'schema7', 'DATABASE_OUTCOME_UNKNOWN')
         precommit, checksum = read_precommit(release, manifest)
         require(journal.get('precommitSHA256') in (None, checksum), 'PRECOMMIT_PROOF')
         journal['precommitSHA256'] = checksum
@@ -1030,11 +1034,12 @@ def adopt(release, manifest, caddy, recover=False, root_precondition=False, allo
         require(not journal_file.exists(), 'RECOVERY_REQUIRED')
         try:
             domain.player_session_migration(release)
+            domain.runtime_domain_migration(release)
         except BaseException as error:
             raise database_failure('DATABASE_PREFLIGHT_FAILED', error) from None
         items = inventory()
         initial_floor = database_floor(items['postgres']['id'])
-        require(initial_floor in ('absent', 'schema2', 'schema3', 'schema4', 'schema5'), 'CONTROL_ALREADY_ADOPTED')
+        require(initial_floor in ('absent', 'schema2', 'schema3', 'schema4', 'schema5', 'schema6'), 'CONTROL_ALREADY_ADOPTED')
         previous = (BASE / 'current').resolve(strict=True)
         old = manifest_from(previous, True)
         require(items['management']['admin'] == previous.name, 'UNKNOWN_MANAGEMENT_SERVICE')
@@ -1096,7 +1101,7 @@ def adopt(release, manifest, caddy, recover=False, root_precondition=False, allo
             precommit, checksum = read_precommit(release, manifest)
             require(all(result[key] == precommit[key] for key in ('controlContract', 'backupSHA256', 'oldStateSHA256')), 'PRECOMMIT_PROOF')
             journal['precommitSHA256'] = checksum
-            require(database_floor(items['postgres']['id']) == 'schema6', 'DATABASE_OUTCOME_UNKNOWN')
+            require(database_floor(items['postgres']['id']) == 'schema7', 'DATABASE_OUTCOME_UNKNOWN')
             verified_database(domain, items['postgres']['id'], manifest, result['controlContract'])
         except BaseException as error:
             # Never infer not_committed from a missing/late response or a failed SQL read.
@@ -1114,7 +1119,9 @@ def adopt(release, manifest, caddy, recover=False, root_precondition=False, allo
     try:
         # 014 has a separate restore proof; the control upgrade preserves its own history.
         try:
+            domain.provision_runtime_domain(release, journal['inventory']['postgres']['id'])
             domain.provision_player_sessions(release, journal['inventory']['postgres']['id'])
+            domain.verify_runtime_domain(release, journal['inventory']['postgres']['id'])
         except BaseException as error:
             raise database_failure('DATABASE_OUTCOME_UNKNOWN', error) from None
         current = activate_services(release, manifest, journal, SERVICES)
@@ -1198,7 +1205,7 @@ def repair_application(release, manifest, target, target_manifest):
     assert_nginx(source['inventory'], not complete)
     check_protected(source['inventory'], source['pointers'])
     pg = source['inventory']['postgres']['id']
-    require(database_floor(pg) == 'schema6', 'DATABASE_OUTCOME_UNKNOWN')
+    require(database_floor(pg) == 'schema7', 'DATABASE_OUTCOME_UNKNOWN')
     verified_database(domain, pg, manifest, precommit['controlContract'])
     sessions_file = PRIVATE / target.name / 'player-sessions-complete.json'
     private_metadata(sessions_file)
@@ -1208,6 +1215,7 @@ def repair_application(release, manifest, target, target_manifest):
             and sessions.get('migrationSHA256') == target_manifest['files']['migrations/014-player-sessions.sql']
             and sessions.get('metadataSHA256') == domain.player_session_metadata(
                 pg, domain.load_sql(target / 'control-fingerprint.sql')), 'PLAYER_SESSIONS_PROOF')
+    domain.verify_runtime_domain(target, pg)
     assert_env(Path(source['envFile']), source['envMetadata'])
     live = {name: target_inventory(name, optional=name == 'management') for name in SERVICES}
     for name in ('runtime', 'kart'):
@@ -1301,7 +1309,7 @@ def guarded_management(release, expected_image):
 def update(release, manifest, caddy, rollback=False):
     domain = domain_module()
     items = inventory()
-    require(database_floor(items['postgres']['id']) == 'schema6', 'CONTROL_NOT_ADOPTED')
+    require(database_floor(items['postgres']['id']) == 'schema7', 'CONTROL_NOT_ADOPTED')
     saved = saved_pointers()
     current_release = Path(saved['current'])
     old_manifest, old_proof, envfile, signature = guarded_management(current_release, items['management']['image'])
@@ -1310,6 +1318,7 @@ def update(release, manifest, caddy, rollback=False):
     authority({name: items[name]['image'] for name in SERVICES}, 'AUTHORITY_FALLBACK_REQUIRED')
     assert_live_flags(items)
     verified_database(domain, items['postgres']['id'], manifest, old_proof['controlContract'])
+    domain.verify_runtime_domain(BASE / 'releases' / old_proof['databaseProof']['release'], items['postgres']['id'])
     operation = release
     if rollback:
         require(saved['previous'] is not None, 'AUTHORITY_FALLBACK_REQUIRED')

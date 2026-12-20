@@ -233,12 +233,14 @@ test('bootstrap and Runtime child environment use only owned credentials and req
       '023-game-clubs.sql',
       '024-tetracube-club.sql',
       '025-skybound-club.sql',
+      '026-orchard-bulletin.sql',
       '001-admin-auth.sql',
       '002-control-center.sql',
       '003-night-overwatch-control.sql',
       '004-tetracube-control.sql',
       '005-night-operations.sql',
       '006-skybound-control.sql',
+      '007-my-orchard-control.sql',
     ],
   );
   const env = runtimeEnvironment(

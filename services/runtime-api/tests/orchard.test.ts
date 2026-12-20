@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import {
+  createOrchard,
   diaryAction,
   orchardClimate,
   orchardAction,
   validPostcard,
 } from '../src/competition/orchard.js';
+import { controlDatabase, gateFixture } from './control-fixture.js';
 
 function encode(data: number[]) {
   return (
@@ -105,4 +107,60 @@ it('keeps private diary requests off public postcards and bounds both payload di
   ])
     expect(diaryAction.safeParse(invalid).success).toBe(false);
   expect(diaryAction.safeParse({ ...write, entries: [] }).success).toBe(true);
+});
+
+it('uses the published game control and immutable account-private orchard grant receipts', async () => {
+  const gate = gateFixture();
+  let at = 15;
+  const gift = {
+    id: 'opening',
+    title: '果园开张',
+    body: '欢迎回来',
+    enabled: true,
+    startsAt: 10,
+    compensation: { coins: 12, claimUntil: 20 },
+  };
+  const receipts = new Map<string, number>();
+  const { db, queries } = controlDatabase((query, params) => {
+    const key = JSON.stringify(params.slice(0, 2));
+    if (query.includes('insert into runtime.orchard_bulletin_receipts')) {
+      if (!receipts.has(key)) receipts.set(key, Number(params[2]));
+    } else if (query.includes('select coins from runtime.orchard_bulletin_receipts')) {
+      const coins = receipts.get(key);
+      return coins === undefined ? [] : [{ coins }];
+    } else if (query.includes('select bulletin_id,coins')) {
+      const coins = receipts.get(key);
+      return coins === undefined ? [] : [{ bulletin_id: params[1], coins }];
+    } else if (query.includes('carrom_operations.game_published')) {
+      return [{ announcements: [gift] }];
+    }
+    return [];
+  });
+  const orchard = createOrchard(db, () => at, gate.control);
+  const claim = { action: 'claim-announcement', id: 'opening' } as const;
+  expect(await orchard('a', { action: 'announcements' })).toMatchObject({
+    me: 'a',
+    announcements: [{ id: 'opening', coins: 12, claimed: false }],
+  });
+  expect(await orchard('a', claim)).toEqual({ me: 'a', receipt: { id: 'opening', coins: 12 } });
+  expect(await orchard('a', { action: 'announcements' })).toMatchObject({
+    announcements: [{ claimed: true, receipt: { id: 'opening', coins: 12 } }],
+  });
+  at = 21;
+  expect(await orchard('a', claim)).toEqual({ me: 'a', receipt: { id: 'opening', coins: 12 } });
+  await expect(orchard('b', claim)).rejects.toMatchObject({ code: 'BULLETIN_UNAVAILABLE' });
+  expect(receipts.size).toBe(1);
+  expect(
+    queries.filter((item) => item.sql.includes('insert into runtime.orchard_bulletin_receipts')),
+  ).toHaveLength(1);
+  gate.set('draining', 2);
+  await expect(orchard('a', { action: 'announcements' })).resolves.toMatchObject({ me: 'a' });
+  await expect(orchard('a', claim)).rejects.toMatchObject({ code: 'GAME_DRAINING' });
+  await expect(orchard('a', { action: 'read-diary' })).resolves.toMatchObject({ diary: [] });
+  await expect(orchard('a', { action: 'close' })).resolves.toEqual({ published: false });
+  gate.set('disabled', 3);
+  await expect(orchard('a', { action: 'read-diary' })).rejects.toMatchObject({
+    code: 'GAME_DISABLED',
+  });
+  await expect(orchard('a', claim)).rejects.toMatchObject({ code: 'GAME_DISABLED' });
 });

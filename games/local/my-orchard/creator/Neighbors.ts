@@ -2,6 +2,7 @@ import type { Entry } from './Diary';
 import type { Game } from './Game';
 import { postcard, readCard } from './Invite';
 import { mid, brown, leaf } from './Board';
+import type { Bulletin, BulletinResponse } from './Bulletins';
 
 type Row = { owner: string; score: number; rank: number };
 type Board = { entries: Row[]; me: string; mine: Row | null; more: boolean };
@@ -9,6 +10,8 @@ type Intent =
   | { action: 'read-diary' }
   | { action: 'write-diary'; revision: number; entries: Entry[] }
   | { action: 'weather'; version: number }
+  | { action: 'announcements' }
+  | { action: 'claim-announcement'; id: string }
   | { action: 'visit' | 'like'; owner: string }
   | { action: 'list'; sort: string; page: number }
   | { action: 'publish'; card: string }
@@ -25,6 +28,8 @@ export type Network = (
     policy?: import('./Climate').Policy;
     version?: number;
     time?: number;
+    announcements?: Bulletin[];
+    receipt?: BulletinResponse['receipt'];
   }
 >;
 const sorts = ['likes', 'guests', 'trips'],

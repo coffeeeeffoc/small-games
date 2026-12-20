@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const social = process.argv.includes('--social');
+const bulletins = process.argv.includes('--bulletins');
 const record = process.argv.includes('--record');
 const out = fileURLToPath(new URL('../outputs/check/', import.meta.url));
 await mkdir(out, { recursive: true });
@@ -29,6 +30,10 @@ const errors = [];
 const base = Date.UTC(2026, 9, 10, 4); // Noon in Hangzhou regardless of the runner's time zone.
 const forecasts = new WeakMap();
 const options = { viewport: { width: 390, height: 844 }, hasTouch: true };
+const bulletinPlayer = '00000000-0000-4000-8000-000000000001';
+const bulletinReceipt = { id: 'browser-grant', coins: 120 };
+let bulletinClaimed = false,
+  bulletinClaims = 0;
 function observe(page) {
   page.setDefaultTimeout(25000);
   page.on('pageerror', (e) => {
@@ -79,6 +84,53 @@ async function open(opts = options, link = url) {
       },
     });
   });
+  if (bulletins)
+    await p.route('https://orchard-test.invalid/**', async (route) => {
+      const request = route.request(),
+        endpoint = new URL(request.url()).pathname;
+      const headers = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'POST, OPTIONS',
+        'access-control-allow-headers': 'authorization, content-type',
+      };
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      const input = request.postDataJSON();
+      let result;
+      if (endpoint.endsWith('/sessions/guest') || endpoint.endsWith('/sessions/refresh'))
+        result = {
+          identityKind: 'guest',
+          game: 'my-orchard',
+          playerId: bulletinPlayer,
+          sessionId: '00000000-0000-4000-8000-000000000002',
+          token: 'a'.repeat(64),
+          refreshToken: 'b'.repeat(64),
+          expiresAt: base + 3600000,
+          refreshExpiresAt: base + 7200000,
+        };
+      else if (input.action === 'weather') result = { me: bulletinPlayer, time: base, version: 1 };
+      else if (input.action === 'announcements')
+        result = {
+          me: bulletinPlayer,
+          announcements: [
+            {
+              id: bulletinReceipt.id,
+              title: '果园维护补偿',
+              body: '感谢耐心等待，欢迎回到果园。',
+              coins: bulletinClaimed ? 0 : bulletinReceipt.coins,
+              claimed: bulletinClaimed,
+              ...(bulletinClaimed ? { receipt: bulletinReceipt } : {}),
+            },
+          ],
+        };
+      else if (input.action === 'claim-announcement') {
+        assert.equal(input.id, bulletinReceipt.id);
+        assert.equal(request.headers().authorization, 'Bearer ' + 'a'.repeat(64));
+        bulletinClaimed = true;
+        bulletinClaims++;
+        result = { me: bulletinPlayer, receipt: bulletinReceipt };
+      } else throw Error('Unexpected bulletin fixture request');
+      return route.fulfill({ status: 200, headers, json: result });
+    });
   await p.goto(link);
   return p;
 }
@@ -1170,7 +1222,34 @@ async function mediaFlow() {
 }
 
 try {
-  if (process.argv.includes('--media')) await mediaFlow();
+  if (bulletins) {
+    const p = await open();
+    await tap(p, 'start');
+    await tap(p, 'tasks');
+    await tap(p, 'announcements');
+    await p.locator('#bulletin-claim').waitFor({ state: 'attached' });
+    await shot(p, 'bulletin-before-claim');
+    await tap(p, 'bulletin-claim');
+    await wait(p, 'coins', 120);
+    await shot(p, 'bulletin-claimed');
+    await p.reload();
+    await tap(p, 'start');
+    await wait(p, 'coins', 120);
+    await tap(p, 'tasks');
+    const loaded = p.waitForResponse(
+      (r) =>
+        r.request().method() === 'POST' &&
+        r.url().endsWith('/games/my-orchard') &&
+        r.request().postDataJSON()?.action === 'announcements',
+    );
+    await tap(p, 'announcements');
+    await (await loaded).json();
+    await pause(250);
+    assert.equal(await p.locator('#bulletin-claim').count(), 0);
+    assert.equal(await value(p, 'coins'), '120');
+    assert.equal(bulletinClaims, 1);
+    console.log('ORCHARD_BULLETINS_OK');
+  } else if (process.argv.includes('--media')) await mediaFlow();
   else if (process.argv.includes('--cabin')) await cabinFlow();
   else if (process.argv.includes('--regions')) await regionalFlow();
   else if (social) {

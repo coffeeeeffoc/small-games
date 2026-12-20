@@ -43,6 +43,8 @@ export {
   sharedClubGames,
   clubGameSchema,
   type ClubGame,
+  bulletinGameSchema,
+  type BulletinGame,
   carromAnnouncementSchema,
   carromAnnouncementsSchema,
   type CarromAnnouncement,
