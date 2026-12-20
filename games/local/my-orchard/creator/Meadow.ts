@@ -1,5 +1,6 @@
 import { paddock, bankRadius, gateZ, gateHalf, gateX, pond, hut } from './Paths';
 import { district } from './District';
+import { windbreak } from './Windbreak';
 import { byId } from './Collection';
 import { Plantings } from './Plantings';
 import { columns, origin, position, spacing } from './Crops';
@@ -109,40 +110,28 @@ function ridge(x: number, z: number) {
       0.62 * Math.sin(0.17 * z - 0.11 * x))
   );
 }
-function hedges(plants: Shape, land: number) {
-  const rng = random(61281 + 53 * land);
-  const tint = rgb(
-    [0xc7d9bf, 0xa5c3c8, 0xc9cbb4, 0xd5c494, 0x85adb1, 0xadc4ac, 0x96cd99, 0xc0c79d][land],
-  );
-  // Offset overlapping clumps on both sides of the crest, with gaps to the valley.
-  for (let j = 0; j < 37; j++) {
-    const u = (j + 0.73 * rng()) / 37;
-    const t = u * (paddock.front - paddock.back + 2 * (gateX - paddock.left));
-    const corner = gateX - paddock.left;
-    const end = corner + paddock.front - paddock.back;
-    const x = t < corner ? gateX - t : paddock.left + Math.max(0, t - end);
-    const z = clamp(paddock.back + t - corner, paddock.back, paddock.front);
-    const az = Math.atan2(x - (gateX + paddock.left) * 0.5, z + 1);
-    const base = add([x, 0, z], rad(az, 3.8 + 10 * rng()));
-    const size = (0.78 + 2.45 * rng() ** 2) * (land === 3 ? 0.58 : 1);
-    for (let i = 0; i < 4; i++) {
-      const p = add(base, rad(rng() * turn, rng() * size * 1.52));
-      p[1] = ridge(p[0], p[2]) - 0.33;
-      const w = size * (0.8 + 1.21 * rng());
-      const high = mul(tint, 0.86 + 0.32 * rng());
-      for (let k = 0; k < 3; k++) {
-        const a = az + 0.73 + k * 1.11;
-        plants.quad(
-          add(p, rad(a, -0.5 * w)),
-          rad(a, w),
-          [0, w * (0.62 + 0.31 * rng()), 0],
-          lifeUV(6 + ((i + j) % 4)),
-          mul(high, 0.42),
-          Surface.Leaf,
+// Match both triangles of each terrain cell. A horizontal tree-shadow
+// disk on a slope would protrude into the sky above the far bank.
+function hillShadow(g: Shape, x: number, z: number, r: number) {
+  const w = r * 1.68,
+    h = r * 1.48;
+  const gridX = (p: number) => Math.floor(p / tileMeters + 0.43);
+  const gridZ = (p: number) => Math.floor(p / tileMeters - 0.17);
+  for (let j = gridZ(z - h); j <= gridZ(z + h); j++) {
+    for (let i = gridX(x - w); i <= gridX(x + w); i++) {
+      for (let k = 0; k < 4; k++) {
+        const px = (i + (k % 2) - 0.43) * tileMeters,
+          pz = (j + (k >> 1) + 0.17) * tileMeters;
+        g.vertex(
+          [px, ridge(px, pz) + 0.006, pz],
           up,
-          high,
+          [0.26, 0, 0],
+          Surface.Shadow,
+          0.5 + (0.5 * (px - x)) / w,
+          0.5 + (0.5 * (pz - z)) / h,
         );
       }
+      g.panel(g.size - 4);
     }
   }
 }
@@ -157,7 +146,7 @@ function earth() {
     return [v, v, v * 0.99] as V;
   };
   for (let j = -28; j <= 29; j++) {
-    for (let i = -38; i <= 28; i++) {
+    for (let i = -49; i <= 28; i++) {
       const uv = tiles(0, 4, 2, 0.006);
       for (let p = 0; p < 4; p++) {
         const u = p % 2,
@@ -260,7 +249,7 @@ function cottage(size: number, house: number, fence: number, land: number, indoo
   rail(b.right, b.back, hut[0] + 1.5 - b.right, 0);
   rail(hut[0] - 1.5, b.back, b.left - hut[0] + 1.5, 0);
   rail(b.left, b.back, 0, gateZ - gateHalf - b.back);
-  rail(b.left, gateZ + gateHalf, 0, b.front - gateZ - gateHalf);
+  rail(b.left, gateZ + gateHalf, 0, Math.max(paddock.front, b.front) - gateZ - gateHalf);
   if (!indoors) {
     // The house sits outside the planted rows. It can be approached from the lane.
     const x = 7.45,
@@ -431,31 +420,7 @@ function cottage(size: number, house: number, fence: number, land: number, indoo
       up,
     );
   }
-  hedges(plants, land);
-  // Far windbreaks have open gaps towards the mountain ridge.
-  for (let i = 0; i < (land === 3 ? 18 : land === 5 || land === 6 ? 62 : 106); i++) {
-    const a = rng() * turn,
-      r = 39 + rng() * 14,
-      p: V = rad(a, r);
-    if (p[0] < gateX && p[2] > -19 && p[2] < 17) continue;
-    if (p[2] < b.back && Math.abs(p[0]) < 23) continue;
-    if (p[2] > 0 && p[2] < b.front + 3 && Math.abs(p[0]) < b.right + 2) continue;
-    const h = 1.1 + rng() * 4.4;
-    g.rod(p, add(p, [0, h, 0]), h * 0.04, 0.05, timber, 5);
-    for (let j = 0; j < 5; j++) {
-      const w = h * (0.56 + rng() * 0.46);
-      plants.quad(
-        add(p, rad(j, w * -0.49, h * (0.28 + rng() * 0.45))),
-        rad(j, w),
-        [0, w, 0],
-        lifeUV(6 + (i % 4)),
-        rgb(0x899899),
-        Surface.Leaf,
-        up,
-      );
-    }
-  }
-  return [g.finish(), plants.finish(), shade.finish()];
+  return [g.finish(), plants.finish(), shade.finish(), ...windbreak(land, b, ridge, hillShadow)];
 }
 function basin() {
   const v = new Shape('solid'),
@@ -517,7 +482,7 @@ function meadow(x: number, z: number, plots: unknown[]) {
   for (let i = 0; i < 460; i++) {
     const px = x * 6 + 6 * rng(),
       pz = z * 6 + 6 * rng();
-    const west = px < gateX && pz > -18 && pz < 16;
+    const west = px < gateX && pz > paddock.back && pz < paddock.front;
     if (
       west &&
       (Math.hypot(px - pond[0], pz - pond[2]) < bankRadius + 0.25 || (px < -40 && pz < -13))
@@ -531,7 +496,7 @@ function meadow(x: number, z: number, plots: unknown[]) {
     if (
       west &&
       ((pz < 2 && Math.abs(px + 31.9 + 0.43 * Math.sin(pz * 0.7)) < 0.58) ||
-        (pz > 1.8 && Math.abs(Math.hypot(px - pond[0], pz - pond[2]) - 5.24) < 0.48))
+        Math.abs(Math.hypot(px - pond[0], pz - pond[2]) - (bankRadius + 0.83)) < 0.48)
     )
       continue;
     if (path < 0.425 || Math.hypot(px - bowl[0], pz - bowl[2]) < 0.75) continue;
@@ -619,7 +584,8 @@ export class Meadow {
         const key = a + ':' + b;
         keep.add(key);
         if (!this.patches.has(key)) this.patches.set(key, meadow(a, b, plots));
-        models.push(instance(this.patches.get(key)!));
+        const patch = this.patches.get(key)!;
+        if (patch.indices16.length) models.push(instance(patch));
       }
     if (this.patches.size > 28)
       for (const key of this.patches.keys()) if (!keep.has(key)) this.patches.delete(key);

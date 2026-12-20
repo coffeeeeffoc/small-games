@@ -122,7 +122,7 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
     const garden = o.fresh(now);
     garden.coins = 185;
     garden.guided = true;
-    if (mode === 'country') {
+    if (mode === 'country' || mode === 'lake') {
       garden.climate.city = 0;
       garden.collection.owned.push(125);
       garden.collection.layout[18] = 125;
@@ -234,6 +234,33 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
       close: () => p.context().close(),
     };
   };
+  if (mode === 'lake') {
+    const { p, press, film, sweep, close } = await landscape(false, 0, true, true);
+    await press('pond', 2530);
+    await film('pond-walkthrough', async () => {
+      await pause(720);
+      await press('boat');
+      await still(p);
+      await pause(680);
+      await press('quiet-country', 530);
+      await p.keyboard.down('w');
+      await pause(2360);
+      await shot(p, 'photo-boat-hands');
+      await pause(1050);
+      await p.keyboard.up('w');
+      await pause(650);
+      await press('show', 440);
+      await press('sprinkle', 1350);
+      await sweep(-133, -59, 1170);
+      await pause(3790);
+      await sweep(126, 62, 1220);
+      await press('boat');
+      await still(p);
+      await pause(830);
+    });
+    await close();
+    return;
+  }
   if (mode === 'country') {
     const { p, press, film, sweep, close } = await landscape(false, 0, true, true);
     await pause(2690);

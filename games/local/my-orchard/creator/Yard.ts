@@ -22,6 +22,7 @@ import {
   up,
 } from './Geometry';
 import { Cabin } from './Cabin';
+import { inView } from './Water';
 import { HerdLibrary } from './HerdRig';
 import { FarmScene } from './FarmScene';
 import { Meadow, bounds } from './Meadow';
@@ -92,6 +93,8 @@ export class Yard {
     let dogZ: number | undefined;
     const actors: Model[] = [];
     let view: View = camera.view;
+    if (mode !== 'garden' || camera.area !== 'pond') this.field?.feeding.reset();
+    camera.handsBusy = this.field?.feeding.active ?? false;
     let focus = -1;
     if (mode === 'home') {
       const dog = this.kennel.preview(5, reduced ? 0 : dt, 0, true, reduced);
@@ -121,10 +124,13 @@ export class Yard {
       if (camera.area === 'orchard') actors.push(...this.kennel.step(s, camera, dt, sound));
       const watch = this.kennel.byId(camera.watching);
       const before = camera.stride,
-        stroke = Math.floor(camera.boatPhase / Math.PI - 0.28);
+        stroke = Math.floor(camera.vessel.phase / (Math.PI * 2) - 0.05);
       camera.update(s, dt, reduced, watch?.watch);
-      if (camera.boat) {
-        if (camera.boatSpeed > 0.18 && Math.floor(camera.boatPhase / Math.PI - 0.28) !== stroke)
+      if (camera.boat || camera.transferring) {
+        if (
+          camera.vessel.power > 0.18 &&
+          Math.floor(camera.vessel.phase / (Math.PI * 2) - 0.05) !== stroke
+        )
           sound('paddle');
       } else if (camera.stride !== before)
         sound((camera.mount ? 'hoof' : 'step') + (camera.stride % 2));
@@ -135,6 +141,7 @@ export class Yard {
         render &&
         resident < 0 &&
         !camera.boat &&
+        !this.field?.feeding.active &&
         camera.area !== 'cabin' &&
         camera.mode === 'walk' &&
         !camera.turning &&
@@ -173,8 +180,13 @@ export class Yard {
     const indoors = mode === 'garden' && demoSlot < 0 && camera.area === 'cabin';
     const garden = this.meadow.draw(view, dark, s.plots, layout, land, indoors);
     if (indoors) garden.push(...(this.room ??= new Cabin()).draw(camera.rest > 0.38));
-    if (mode === 'garden' && view.eye[0] < -12 && !indoors) {
+    const countryside = mode === 'garden' && view.eye[0] < -12 && !indoors;
+    if (countryside) {
       garden.push(...this.farm.draw(s, camera, view, this.clock, dt, resident));
+      if (this.farm.feeding.splash) {
+        sound('lap');
+        this.farm.feeding.splash = false;
+      }
     }
     const weather = mode === 'shop' ? 1 : sky,
       period = layout[19] ? layout[19] - 138 : s.light || mode === 'home' ? 0 : timeOfDay(s);
@@ -200,6 +212,7 @@ export class Yard {
             : 0;
     render({
       models: [...garden, ...trees, ...actors],
+      reflectPond: countryside && inView(view),
       view,
       night: dark,
       weather,

@@ -16,7 +16,7 @@ import {
   V,
   woodUV,
 } from './Geometry';
-import { drinking, paddock, shelter } from './Paths';
+import { bankRadius, drinking, paddock, pond, shelter } from './Paths';
 
 // An open timber shelter, a watering trough, meadow flowers and a low split
 // rail on the far side. The path from the fruit trees stays open.
@@ -170,8 +170,9 @@ export function pasture(): Model[] {
   // Taller wildflowers along the margins, keeping the grazing area low.
   for (let i = 0; i < 123; i++) {
     const a = rng() * turn;
-    const p: V = [-38.8 + 9.6 * Math.sin(a), 0, -1.15 + 14.65 * Math.cos(a)];
+    const p: V = [-38.8 + 9.6 * Math.sin(a), 0, -0.37 + 16.25 * Math.cos(a)];
     if (p[2] < -11.8 && p[0] < -40) continue;
+    if (Math.hypot(p[0] - pond[0], p[2] - pond[2]) < bankRadius + 1.09) continue;
     const color = rgb([0xffe779, 0xffebde, 0xee9c65, 0xbab2fc][i % 4]);
     for (let j = 0; j < 4; j++) {
       const o = add(p, rad(rng() * turn, 0.93 * rng())),

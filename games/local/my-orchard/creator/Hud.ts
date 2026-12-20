@@ -292,9 +292,12 @@ function basket(g: Game, x: number, y: number) {
   const displayed = n - g.flights.length;
   if (displayed > 0) badge(g, x + 21, y - 25, displayed > 999 ? '999+' : String(displayed));
 }
+function rowingRow(g: Game) {
+  return Math.round(g.h * 0.683);
+}
 function stick(g: Game) {
   const x = g.left + 66,
-    y = g.h - 166,
+    y = g.camera.boat ? rowingRow(g) - 29 : g.h - 166,
     d = g.camera.stick;
   g.rect(x, y, 103, 103, '#182e2763', 55, '#fff9dfac', 1.8);
   for (const sign of [-1, 1]) {
@@ -302,8 +305,8 @@ function stick(g: Game) {
     g.text(sign < 0 ? '▲' : '▼', x, y + sign * 39, 12, cream, 20);
   }
   g.rect(x + d[0] * 28, y + d[1] * 28, 44, 44, '#f9eac5c7', 22, '#fffbdfef', 2);
-  g.text('移动', x + d[0] * 28, y + d[1] * 28, 13, brown, 39);
-  g.hit('move', '前后左右走动', x, y, 113, 113, () => {}, 'stick');
+  g.text(g.camera.boat ? '划船' : '移动', x + d[0] * 28, y + d[1] * 28, 13, brown, 39);
+  g.hit('move', g.camera.boat ? '划桨移动' : '前后左右走动', x, y, 113, 113, () => {}, 'stick');
   if (g.camera.waypoint) {
     const a = project(g.camera.view, g.camera.waypoint);
     if (a.z > 0) g.p.image('halo', a.x - g.pad, a.y, 55, 22);
@@ -690,10 +693,25 @@ function country(g: Game) {
     return;
   }
   const right = g.right - 59;
+  // Keep the album clear of H5's movable debug tab without taking space
+  // away from the rowing hands or moving the native controls.
+  const toggle = g.overlay?.();
+  function secondRow(x: number) {
+    const cx = x + g.pad;
+    if (
+      !toggle ||
+      toggle.top >= 97 + 25 ||
+      toggle.bottom <= 97 - 25 ||
+      toggle.right <= cx - 52 ||
+      toggle.left >= cx + 52
+    )
+      return x;
+    return (x < mid ? toggle.right + 59 : toggle.left - 59) - g.pad;
+  }
   g.button(
     pool ? 'pasture' : 'pond',
     pool ? '去牧场' : '去鱼塘',
-    g.left + 57,
+    secondRow(g.left + 57),
     97,
     92,
     () => g.visit(pool ? 'pasture' : 'pond'),
@@ -704,16 +722,26 @@ function country(g: Game) {
   if (pool) {
     g.button(
       'boat',
-      c.boat ? '靠岸' : '上船',
+      c.transferring ? (c.boat ? '登船中' : '靠岸中') : c.boat ? '靠岸' : '上船',
       right,
-      g.h - 222,
+      c.boat ? rowingRow(g) - 58 : g.h - 222,
       92,
       () => g.boardBoat(),
       'milk',
       46,
       16,
     );
-    g.button('sprinkle', '撒鱼食', right, g.h - 163, 92, () => g.sprinkle(), 'green', 46, 16);
+    g.button(
+      'sprinkle',
+      '撒鱼食',
+      right,
+      c.boat ? rowingRow(g) : g.h - 163,
+      92,
+      () => g.sprinkle(),
+      'green',
+      46,
+      16,
+    );
   } else {
     g.button(
       'crouch',
@@ -732,8 +760,8 @@ function country(g: Game) {
   g.button(
     'residents',
     pool ? '鱼虾图册' : '动物图册',
-    right,
-    g.h - 99,
+    pool && c.boat ? secondRow(right) : right,
+    pool && c.boat ? 97 : g.h - 99,
     102,
     () =>
       g.observe(

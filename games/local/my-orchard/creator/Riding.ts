@@ -17,6 +17,7 @@ import { animalScale, HerdRig } from './HerdRig';
 import { pondCount, residents } from './Husbandry';
 import { grazingRadii } from './Paths';
 import { Rider } from './Rider';
+import type { HandTemplate } from './Hands';
 
 // Width at knee, seat above spine, bridle width, walk, trot.
 const mounts = [
@@ -47,6 +48,7 @@ export class Riding {
     yaw: number,
     readonly rig?: HerdRig,
     private outfit = 0,
+    private hands?: HandTemplate,
   ) {
     this.index = mountIndex(animal);
     this.name = residents[animal].name;
@@ -114,7 +116,10 @@ export class Riding {
     eye[0] += swing[0];
     eye[2] += swing[2];
     eye[1] = 1.55 + (eye[1] - 1.55) * climb + 0.21 * Math.sin(pi * climb);
-    return eye;
+    // As the animal turns beneath the rider, turn the head around the
+    // neck. The eye stays clear of the rider's own shoulder and sleeve.
+    const look = smooth(Math.abs(angleDiff(this.angle, pi - yaw)) / 1.43);
+    return add(eye, rad(-yaw, -0.293 * look * climb));
   }
   chase(view: View, zoom: number) {
     if (!this.third) return;
@@ -130,7 +135,7 @@ export class Riding {
     const [width, , cheek] = mounts[this.index],
       scale = animalScale[this.index + 2];
     if (!this.rig) return [];
-    this.rider ??= new Rider(this.outfit, width, this.third);
+    this.rider ??= new Rider(this.outfit, width, this.third, this.hands);
     const reach = this.rig.body.meta.nose;
     const head = this.rig.body.meta.bind[this.rig.body.head];
     const bridle = mul(

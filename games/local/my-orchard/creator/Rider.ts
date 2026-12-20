@@ -1,5 +1,10 @@
 import {
   add,
+  along,
+  unit,
+  cross,
+  sub,
+  up,
   all,
   clamp,
   Geometry,
@@ -14,6 +19,7 @@ import {
   turn,
   V,
 } from './Geometry';
+import { Hand, HandTemplate } from './Hands';
 
 // Seat-local coordinates. The knees straddle the ribcage; the leather runs
 // from the stirrups to the saddle. Hide only the rider's head and shoulders
@@ -97,32 +103,6 @@ function clothes(g: Shape, outfit: number, width: number, third: boolean) {
       ring.push(add(heel, [0.098 * Math.cos(a), -0.017 + 0.109 * Math.sin(a), 0.096]));
     }
     band(g, ring, 0.01, brass);
-    const hand: V = [0.151 * sign, 0.282, 0.387];
-    const elbow: V = [0.26 * sign, 0.35, 0.097];
-    g.branch(
-      [elbow, add(elbow, [-sign * 0.02, -0.009, 0.08]), add(hand, [sign * 0.025, 0, -0.076]), hand],
-      [0.066, 0.067, 0.041, 0.032],
-      12,
-      skin,
-      all,
-      Surface.Matte,
-    );
-    g.globe(hand, [0.056, 0.064, 0.066], skin, 12, 8);
-    g.globe(add(hand, [-sign * 0.039, 0.033, 0.03]), [0.025, 0.033, 0.042], skin, 9, 6);
-    g.branch(
-      [
-        [sign * 0.17, 0.505, 0.028],
-        [sign * 0.217, 0.49, 0.045],
-        elbow,
-        add(elbow, [-sign * 0.009, 0, 0.05]),
-      ],
-      [0.078, 0.09, 0.082, 0.078],
-      12,
-      shirt,
-      all,
-      Surface.Matte,
-    );
-    g.globe(add(elbow, [0, 0, 0.032]), [0.086, 0.084, 0.068], cloth, 12, 7);
   }
   g.globe([0, 0.119, 0], [0.207, 0.169, 0.154], denim, 18, 9, Surface.Denim);
   if (!third) return;
@@ -240,7 +220,9 @@ export class Rider {
   readonly mesh: Geometry;
   private rest: Float32Array;
   private reins: Geometry;
-  constructor(outfit: number, width: number, third: boolean) {
+  private hands: Hand[];
+  constructor(outfit: number, width: number, third: boolean, template?: HandTemplate) {
+    this.hands = template ? [new Hand(template, true), new Hand(template, true)] : [];
     const g = new Shape('solid');
     clothes(g, outfit, width, third);
     this.mesh = g.finish();
@@ -278,6 +260,10 @@ export class Rider {
     }
     this.mesh.revision++;
     // A shallow catenary between each hand and the moving bit.
+    const models = [
+      instance(this.mesh, add(pos, rot(seat, yaw)), yaw),
+      instance(this.reins, pos, yaw),
+    ];
     const v = this.reins.positions;
     for (let side = 0; side < 3; side++) {
       const sign = side ? 1 : -1;
@@ -286,21 +272,52 @@ export class Rider {
           ? add(bridle, [-width, 0, 0])
           : add(seat, [sign * 0.151 + roll * 0.282, 0.282 + lift, 0.387 + lean * 0.282]);
       const b = add(bridle, [sign * width, 0, 0]);
+      const hand = this.hands[side];
+      if (hand) {
+        // Hold the leather with thumbs on top, little fingers below.
+        // Hand and rein share the same moving saddle-space contact.
+        const back = unit([0, 0.136, -1]);
+        const down = unit([0, -1, -0.136]);
+        const x = along([sign * Math.sin(0.32), 0, 0], down, Math.cos(0.32));
+        const y = along([sign * Math.cos(0.32), 0, 0], down, -Math.sin(0.32));
+        const wrist = along(along(a, back, 0.086), y, 0.039);
+        const elbow = add(seat, [sign * 0.247 + 0.35 * roll, 0.336 + lift, 0.069 + lean * 0.35]);
+        const shoulder = add(seat, [sign * 0.182 + 0.5 * roll, 0.504 + lift, 0.034 + lean * 0.5]);
+        models.push(instance(hand.pose(wrist, elbow, x, y, back, -1, 1, shoulder), pos, yaw));
+      }
+      // The folded end actually passes between the fingers. A short loop
+      // exits below the little finger and takes the load of the rein.
+      const path: V[] = [];
       for (let j = 0; j < 13; j++) {
-        const f = j / 12,
-          center = mix(a, b, f);
-        const crown = Math.sin(f * Math.PI);
-        center[1] += side === 2 ? width * 1.27 * crown : -0.113 * crown;
-        center[0] += side === 2 ? 0 : sign * 0.13 * crown;
+        if (side !== 2 && j < 3) {
+          path.push(add(a, [sign * (-0.017 + j * 0.012), 0.052 - 0.039 * j, 0.007 - 0.0053 * j]));
+          continue;
+        }
+        const f = side === 2 ? j / 12 : (j - 3) / 9;
+        const center = mix(a, b, f),
+          crown = Math.sin(f * Math.PI);
+        center[1] += side === 2 ? width * 1.27 * crown : -0.091 * crown - 0.054 * (1 - f);
+        center[0] += side === 2 ? 0 : sign * 0.105 * crown;
+        path.push(center);
+      }
+      for (let j = 0; j < 13; j++) {
+        const axis = unit(sub(path[Math.min(12, j + 1)], path[Math.max(0, j - 1)]));
+        const across = unit(cross(axis, side === 2 ? up : [1, 0, 0])),
+          high = cross(axis, across);
         for (let k = 0; k <= 6; k++) {
           const index = ((side * 13 + j) * 7 + k) * 3;
-          v[index] = center[0] + (side === 2 ? 0 : 0.009 * Math.sin((k * turn) / 6));
-          v[index + 1] = center[1] + 0.009 * Math.cos((k * turn) / 6);
-          v[index + 2] = center[2] + (side === 2 ? 0.009 * Math.sin((k * turn) / 6) : 0);
+          const a = (k * turn) / 6;
+          const w = side !== 2 && j < 4 ? (j === 0 ? 0.011 : 0.016) : 0.01;
+          const x = Math.cos(a),
+            y = Math.sin(a);
+          for (let k = 0; k < 3; k++) {
+            v[index + k] = path[j][k] + across[k] * w * x + high[k] * 0.008 * y;
+            this.reins.normals[index + k] = high[k] * y + across[k] * x;
+          }
         }
       }
     }
     this.reins.revision++;
-    return [instance(this.mesh, add(pos, rot(seat, yaw)), yaw), instance(this.reins, pos, yaw)];
+    return models;
   }
 }

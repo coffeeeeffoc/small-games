@@ -1,15 +1,50 @@
+export class Target {
+  private frame: WebGLFramebuffer;
+  readonly color: WebGLTexture;
+  private depth: WebGLRenderbuffer;
+  protected width = 0;
+  protected height = 0;
+  private ready = false;
+  constructor(protected gl: WebGLRenderingContext) {
+    this.frame = gl.createFramebuffer()!;
+    this.color = gl.createTexture()!;
+    this.depth = gl.createRenderbuffer()!;
+  }
+  start(w: number, h: number) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame);
+    if (w !== this.width || h !== this.height) {
+      this.width = w;
+      this.height = h;
+      gl.bindTexture(gl.TEXTURE_2D, this.color);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
+      this.ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    }
+    if (!this.ready) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return this.ready;
+  }
+
+  dispose() {
+    this.gl.deleteTexture(this.color);
+    this.gl.deleteRenderbuffer(this.depth);
+    this.gl.deleteFramebuffer(this.frame);
+  }
+}
+
 // The colour pass stores optical defocus in alpha. Gather nearby highlights
 // without pulling sharp foreground stems into distant mountains or sky.
-export class Lens {
+export class Lens extends Target {
   private p: WebGLProgram;
   private buffer: WebGLBuffer;
-  private frame: WebGLFramebuffer;
-  private color: WebGLTexture;
-  private depth: WebGLRenderbuffer;
-  private width = 0;
-  private height = 0;
-  private ready = false;
-  constructor(private gl: WebGLRenderingContext) {
+  constructor(gl: WebGLRenderingContext) {
+    super(gl);
     const p = (this.p = gl.createProgram()!);
     const add = (stage: number, code: string) => {
       const shader = gl.createShader(stage)!;
@@ -54,29 +89,6 @@ export class Lens {
     this.buffer = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    this.frame = gl.createFramebuffer()!;
-    this.color = gl.createTexture()!;
-    this.depth = gl.createRenderbuffer()!;
-  }
-  start(w: number, h: number) {
-    const gl = this.gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame);
-    if (w !== this.width || h !== this.height) {
-      this.width = w;
-      this.height = h;
-      gl.bindTexture(gl.TEXTURE_2D, this.color);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0);
-      gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
-      this.ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    }
-    if (!this.ready) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return this.ready;
   }
   finish(distance: number, attributes: number[]) {
     const gl = this.gl;
@@ -102,10 +114,8 @@ export class Lens {
     gl.enable(gl.DEPTH_TEST);
   }
   dispose() {
-    this.gl.deleteTexture(this.color);
-    this.gl.deleteRenderbuffer(this.depth);
+    super.dispose();
     this.gl.deleteBuffer(this.buffer);
-    this.gl.deleteFramebuffer(this.frame);
     this.gl.deleteProgram(this.p);
   }
 }

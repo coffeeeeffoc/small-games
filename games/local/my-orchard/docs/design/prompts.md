@@ -246,7 +246,13 @@ All three head tops strictly BELOW the top canvas edge, the shoulders fill the d
 | herd5.bin | [Chick](https://vinish-models.pages.dev/chickens-ducks-and-geese/chick.glb)           |  4826 |   5740 |   52 | `d1e5923d4b5590929afc03bd0a051d07c58a3d883f434f7865bccdf956354f83` |
 | herd6.bin | [Duckling](https://vinish-models.pages.dev/chickens-ducks-and-geese/duckling.glb)     |  4843 |   5740 |   52 | `8f2940128938ed7fbe6747c0a9adfd12ea7b3c489650790fcc4fe7c8a8804e72` |
 
-以表中英文文件名放在同一个目录，在游戏目录运行 `blender --background --factory-startup --python tools/pack-herd.py -- <GLB目录>`。使用本地 Blender 和 NumPy。调整体型、网格精度、毛色与眼睛的顶点数据，采样局部骨骼姿态和蒙皮权重。运行文件不内嵌图像。禽类采用待机、行走、啄食和呼唤，其他牲畜采用待机、行走、小跑和吃草。打包的奔跑片段保留备用。饮水姿势根据水位求解颈部骨链，运动时按每种动物实际行程推进步态。骑手、马具、木舟、池塘和室内陈设由本游戏程序建模。
+以表中英文文件名放在同一个目录，在游戏目录运行 `blender --background --factory-startup --python tools/pack-herd.py -- <GLB目录>`。使用本地 Blender 和 NumPy。调整体型、网格精度、毛色与眼睛的顶点数据，采样局部骨骼姿态和蒙皮权重。运行文件不内嵌图像。禽类采用待机、行走、啄食和呼唤，其他牲畜采用待机、行走、小跑和吃草。打包的奔跑片段保留备用。饮水姿势根据水位求解颈部骨链，运动时按每种动物实际行程推进步态。骑手躯干、马具、木舟、池塘和室内陈设由本游戏程序建模。近景增加随骨骼运动的鬃毛、羽片和羊毛。木船有连续船壳、舷板、肋骨、座板、桨架与系缆。岸线在同一水位上连接浅滩、水草和碎石。
+
+### 第一人称双手
+
+使用 [WebXR Input Profiles 手部资源](https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/assets/README.md) 的 `@webxr-input-profiles/assets@1.0.20` 中 `dist/profiles/generic-hand/right.glb`，源文件 SHA-256 为 `291790c14f7f88a7f9bd35330c47392ed8e8d395ae6728f4bb7089f1bc1f2b96`。版权归 Amazon（2019），[MIT 许可](../../tools/hand-LICENSE.md)随运行时文件保留。
+
+在游戏目录安装好 NumPy 和 SciPy 后，运行 `python tools/pack-hand.py <right.glb 的路径>`。脚本将手部的 25 个关节调整为握桨、捧食和松手三种姿势，烘焙到 `creator/art/hand.bin`。运行时镜像得到另一只手，按木柄和腕骨位置求解双臂。撒食时从掌心抛出颗粒，再恢复握桨。
 
 新增两首短曲《柳下琴声》《溪边竹笛》和独立鸟鸣声道，均由 [合成脚本](../../tools/cabin-music.py) 制作。用带 NumPy 的 Python 和 FFmpeg 在本地运行。蹄声与木桨水声由 [声音脚本](../../sounds.mjs) 合成。音乐不会写入玩家存档或日记备份。
 

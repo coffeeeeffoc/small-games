@@ -8,6 +8,7 @@ import {
   Mesh,
   MeshRenderer,
   Node,
+  RenderTexture,
   Texture2D,
   Vec3,
   Vec4,
@@ -15,18 +16,24 @@ import {
   utils,
 } from 'cc';
 import { Frame, Geometry, Texture, far, near } from './Geometry';
+import { reflection, reflectable, targetSize } from './Water';
 import { animalFiles } from './HerdRig';
 
+const mirrorLayer = 1 << 17;
 type Entry = { mesh: Mesh; revision: number; nodes: Node[]; active: number; last: number };
 // A separate perspective camera draws the world behind Creator's existing HUD.
 // Mesh instances are retained while visible, not recreated on animation ticks.
 export class NativeField {
   private root: Node;
   private camera: Camera;
+  private mirror?: Camera;
+  private target?: RenderTexture;
+  private size = { width: 256, height: 512 };
+  private mirrorBroken = false;
   private materials = new Map<Texture, Material>();
   private meshes = new Map<Geometry, Entry>();
   private index = 0;
-  private shift = new Vec4(0, 0, 1, 1);
+  private shift = new Vec4(0, 0, 1, 0);
   private climate = new Vec4();
   private atmosphere = new Vec4();
   private constructor(parent: Node) {
@@ -42,7 +49,7 @@ export class NativeField {
     this.root.addChild(eye);
     this.camera = eye.addComponent(Camera);
     this.camera.priority = 1;
-    this.camera.visibility = Layers.Enum.DEFAULT;
+    this.camera.visibility = Layers.Enum.DEFAULT | mirrorLayer;
     this.camera.projection = Camera.ProjectionType.PERSPECTIVE;
     this.camera.clearFlags = Camera.ClearFlag.SOLID_COLOR;
     this.camera.near = near;
@@ -96,8 +103,58 @@ export class NativeField {
   layout(width: number, height: number, left: number, top: number, w: number, h: number) {
     // Centre the 3-D projection on the usable region. The scenery continues
     // behind system insets, but the fruit hit coordinates match the safe HUD.
-    this.shift.set((left * 2 + w) / width - 1, 1 - (top * 2 + h) / height, height / h, 1);
+    this.size = targetSize(width, height);
+    this.shift.set(
+      (left * 2 + w) / width - 1,
+      1 - (top * 2 + h) / height,
+      height / h,
+      this.shift.w,
+    );
     for (const m of this.materials.values()) m.setProperty('viewportShift', this.shift);
+  }
+  private reflect(frame: Frame) {
+    if (!frame.reflectPond || this.mirrorBroken) {
+      if (this.mirror) this.mirror.enabled = false;
+      return false;
+    }
+    try {
+      if (!this.mirror) {
+        const node = new Node('Pond reflection');
+        this.root.addChild(node);
+        const cam = (this.mirror = node.addComponent(Camera));
+        cam.enabled = false;
+        cam.priority = 0;
+        cam.visibility = mirrorLayer;
+        cam.projection = Camera.ProjectionType.PERSPECTIVE;
+        cam.clearFlags = Camera.ClearFlag.SOLID_COLOR;
+        cam.near = 0.075;
+        cam.far = far;
+      }
+      if (
+        !this.target ||
+        this.size.width !== this.target.width ||
+        this.size.height !== this.target.height
+      ) {
+        const old = this.target;
+        this.target = new RenderTexture();
+        this.target.reset(this.size);
+        this.mirror.targetTexture = this.target;
+        // Only transparent draws sample the target. They never belong
+        // to the reflected camera's visibility mask.
+        this.materials.get('shadow')!.setProperty('waterMirror', this.target);
+        old?.destroy();
+      }
+      const v = reflection(frame.view);
+      this.mirror.node.setPosition(...v.eye);
+      this.mirror.node.setRotationFromEuler((v.pitch * 180) / Math.PI, (-v.yaw * 180) / Math.PI, 0);
+      this.mirror.fov = this.camera.fov;
+      this.mirror.enabled = true;
+      return true;
+    } catch {
+      if (this.mirror) this.mirror.enabled = false;
+      this.mirrorBroken = true;
+      return false;
+    }
   }
   private geometry(g: Geometry) {
     let entry = this.meshes.get(g);
@@ -143,6 +200,11 @@ export class NativeField {
     eye.setPosition(...v.eye);
     eye.setRotationFromEuler((v.pitch * 180) / Math.PI, (-v.yaw * 180) / Math.PI, 0);
     this.camera.fov = (360 / Math.PI) * Math.atan(Math.tan(v.fov / 2) * this.shift.z);
+    const reflect = Number(this.reflect(frame));
+    if (this.shift.w !== reflect) {
+      this.shift.w = reflect;
+      for (const m of this.materials.values()) m.setProperty('viewportShift', this.shift);
+    }
     this.climate.set(Number(frame.night), frame.wind, frame.lamp, frame.focus ?? 0);
     this.atmosphere.set(frame.weather ?? 0, frame.dogZ ?? 100, frame.land ?? 0, frame.hour ?? 12);
     for (const m of this.materials.values()) {
@@ -152,6 +214,8 @@ export class NativeField {
     for (const model of frame.models) {
       if (!model.mesh.indices16.length) continue;
       const node = this.geometry(model.mesh);
+      const layer = reflectable(model) ? mirrorLayer : Layers.Enum.DEFAULT;
+      if (node.layer !== layer) node.layer = layer;
       node.setPosition(...model.pos);
       node.setRotationFromEuler(0, (model.yaw * 180) / Math.PI, 0);
       node.setScale(...model.scale);
@@ -167,7 +231,12 @@ export class NativeField {
     }
   }
   dispose() {
+    if (this.mirror) {
+      this.mirror.enabled = false;
+      this.mirror.targetTexture = null;
+    }
     if (this.root.isValid) this.root.destroy();
+    this.target?.destroy();
     for (const entry of this.meshes.values()) entry.mesh.destroy();
     this.meshes.clear();
     for (const m of this.materials.values()) m.destroy();

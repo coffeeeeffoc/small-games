@@ -89,6 +89,11 @@ export enum Surface {
   PondBed,
   Pond,
   Ripple,
+  Gravel = 14.24,
+  Lily = 0.025,
+  Sedge = 0.053,
+  Sleeve = 0.12,
+  Skin = 0.32,
 }
 export type Texture =
   | 'terrain'
@@ -131,6 +136,7 @@ export type Frame = {
   dogZ?: number;
   lamp: number;
   focus?: number;
+  reflectPond?: boolean;
 };
 export const near = 0.009,
   far = 155;
@@ -166,11 +172,11 @@ export const pointAt = (eye: V, p: V) => {
   const d = sub(p, eye);
   return { yaw: Math.atan2(d[0], -d[2]), pitch: Math.atan2(d[1], Math.hypot(d[0], d[2])) };
 };
-export function viewMatrix(v: View) {
+export function viewMatrix(v: View, clip = near) {
   const { dir, right, top, focal } = axes(v);
   const r = mul(right, (focal * 2) / v.width),
     u = mul(top, (focal * 2) / v.height),
-    b = mul(dir, (far + near) / (far - near));
+    b = mul(dir, (far + clip) / (far - clip));
   return new Float32Array([
     r[0],
     u[0],
@@ -186,7 +192,7 @@ export function viewMatrix(v: View) {
     dir[2],
     -dot(r, v.eye),
     -dot(u, v.eye),
-    -dot(b, v.eye) - (2 * near * far) / (far - near),
+    -dot(b, v.eye) - (2 * clip * far) / (far - clip),
     -dot(dir, v.eye),
   ]);
 }

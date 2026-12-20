@@ -1,4 +1,4 @@
-import { V, clamp, add, mul, sub, unit } from './Geometry';
+import { V, clamp, add, mul, rad, sub, unit } from './Geometry';
 import { position, spacing } from './Crops';
 
 // The west gate and house are fixed to the first row, even after expansion.
@@ -6,15 +6,21 @@ export const gateX = position(0).x - spacing * 0.73,
   gateZ = 2.4,
   gateHalf = 2.5;
 export const hut: V = [7.45, 0, position(0).z - spacing * 0.73 - 6.2];
-export const pond: V = [-38, 0, 6.7],
-  bankRadius = 4.43;
+export const pond: V = [-50.8, 0, 20.6],
+  bankRadius = 20,
+  dockAngle = 2.23;
 export const grazingRadii = [0.55, 1.04, 1.22];
 export const shelter: V = [-44.1, 0, -15.31];
 export const drinking: V = [-45.23, 0, -7.6];
-export const shore: V = [-32.98, 0, 6.18];
-export const deck: V = [-34.94, 0, 6.18];
+export const shore: V = add(pond, rad(dockAngle, bankRadius + 0.61));
+export const deck: V = add(pond, rad(dockAngle, bankRadius - 1.52));
 export const fieldEntry: V = [-30.13, 0, 0.66];
-export const paddock = { left: -49.7, back: -18, right: gateX, front: 15.8 };
+export const paddock = {
+  left: pond[0] - bankRadius - 4.6,
+  back: -18,
+  right: gateX,
+  front: pond[2] + bankRadius + 4.4,
+};
 export const bed: V = add(hut, [2.35, 0, -0.46]);
 export type Area = 'orchard' | 'pasture' | 'pond' | 'cabin';
 
@@ -48,7 +54,7 @@ export function inCabin(point: V, r: number): V {
 export function afloat(point: V): V {
   const offset = sub(point, pond);
   offset[1] = 0;
-  const radius = bankRadius - 1.36;
+  const radius = bankRadius - 1.48;
   return Math.hypot(offset[0], offset[2]) > radius
     ? add(pond, mul(unit(offset), radius))
     : add(pond, offset);

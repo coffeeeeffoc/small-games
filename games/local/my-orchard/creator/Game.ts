@@ -828,16 +828,19 @@ export class Game extends Board {
   boardBoat() {
     if (this.visitor || this.camera.area !== 'pond') return;
     this.cancel();
-    this.camera.setBoat(!this.camera.boat);
-    this.message(this.camera.boat ? '摇杆划船，拖动环顾，轻点水面撒食' : '回到了岸边');
+    if (this.camera.transferring) return;
+    this.camera.setBoat(!this.camera.boat, this.save.reduced);
+    this.audio('lap');
+    this.message(this.camera.boat ? '摇杆划船，拖动环顾，轻点水面撒食' : '靠岸下船', 1.63);
   }
   sprinkle(point?: V) {
     const c = this.camera;
     if (this.visitor || c.area !== 'pond') return;
-    const nearby = along(c.feet, sub(pond, c.feet), 0.49);
-    this.yard.farm.sprinkle(point ?? (c.boat ? add(c.feet, rad(-c.yaw, -2.47)) : nearby));
-    this.audio('lap');
-    this.message('鱼群正游过来', 1.15);
+    const nearby = add(c.feet, rad(-c.yaw, -(c.boat ? 2.82 : 3.02)));
+    const look = len(sub(nearby, pond)) < bankRadius - 0.67;
+    const aim = look ? nearby : along(c.feet, sub(pond, c.feet), 0.145);
+    // The throw and the splash confirm the action without covering the hand.
+    this.yard.farm.sprinkle(point ?? aim);
   }
   private countryTap(x: number, y: number) {
     const c = this.camera;
@@ -1357,7 +1360,7 @@ export class Game extends Board {
             ? this.camera.mount
               ? 168
               : this.camera.area === 'pond'
-                ? h - 285
+                ? 153
                 : h - 243
             : 139
           : this.page === 'farm'

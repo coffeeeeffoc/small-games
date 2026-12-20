@@ -26,13 +26,15 @@ import {
 } from './Geometry';
 import { bowl, inside } from './Meadow';
 import { Riding } from './Riding';
+import { BoatPose, Crossing, moored, mooring, nearestLanding, seated } from './Boating';
 import type { HerdLibrary } from './HerdRig';
 import { pondCount } from './Husbandry';
 import {
   Area,
   afloat,
+  bankRadius,
+  pond,
   bed,
-  deck,
   fieldEntry,
   gatePass,
   gateX,
@@ -93,8 +95,30 @@ export class CameraRig {
   lowView = false;
   boat = false;
   boatPhase = 0;
-  boatYaw = 1.62;
+  handsBusy = false;
+  boatYaw = moored;
+  private berth = moored;
   boatSpeed = 0;
+  private boatTurn = 0;
+  private sailSpeed = 0;
+  private bob = 0;
+  private crossing?: Crossing;
+  get transferring() {
+    return !!this.crossing;
+  }
+  get vessel(): BoatPose {
+    return (
+      this.crossing?.pose ?? {
+        pos: this.boat ? this.feet : mooring(this.berth).deck,
+        yaw: this.boat ? this.boatYaw : this.berth,
+        seated: this.boat ? 1 : 0,
+        power: this.boat ? this.boatSpeed : 0,
+        phase: this.boatPhase,
+        turn: this.boatTurn,
+        bob: this.bob,
+      }
+    );
+  }
   lying = false;
   rest = 0;
   private breath = 0;
@@ -121,7 +145,8 @@ export class CameraRig {
     this.yaw = yaw;
     this.pitch = pitch;
     this.lowView = this.boat = this.lying = false;
-    this.rest = this.boatSpeed = 0;
+    this.rest = this.boatSpeed = this.boatTurn = this.sailSpeed = 0;
+    this.crossing = undefined;
     this.savedWalk = undefined;
   }
   visit(area: Area) {
@@ -129,19 +154,35 @@ export class CameraRig {
       this.homePoint = { feet: [...this.feet], yaw: this.yaw, pitch: this.pitch };
     this.mount = undefined;
     if (area === 'cabin') this.place(area, add(hut, [-0.83, 0, -1.84]), 2.28, -0.208);
-    else if (area === 'pond') this.place(area, shore, -1.34, -0.548);
-    else if (area === 'pasture') this.place(area, fieldEntry, -0.775, -0.238);
+    else if (area === 'pond') {
+      this.berth = moored;
+      this.place(area, shore, -moored + 0.22, -0.548);
+    } else if (area === 'pasture') this.place(area, fieldEntry, -0.775, -0.238);
     else {
       const p = this.homePoint;
       this.place('orchard', p?.feet ?? start, p?.yaw ?? 0, p?.pitch ?? -0.038);
       this.homePoint = undefined;
     }
   }
-  setBoat(on: boolean) {
-    if (this.area !== 'pond') return;
-    this.place('pond', on ? deck : shore, on ? -1.68 : -1.34, on ? -0.362 : -0.548);
+  setBoat(on: boolean, reduced = false) {
+    if (this.area !== 'pond' || this.crossing || on === this.boat) return;
+    const from = this.view,
+      initial = this.vessel;
+    this.berth =
+      on && len(sub(this.feet, mooring(this.berth).shore)) < 3.45
+        ? this.berth
+        : nearestLanding(this.feet);
+    const landing = mooring(this.berth);
+    this.place(
+      'pond',
+      on ? landing.deck : landing.shore,
+      on ? -this.berth : -this.berth + 0.22,
+      on ? -0.408 : -0.548,
+    );
     this.boat = on;
-    this.boatYaw = 1.62;
+    this.boatYaw = this.berth;
+    this.boatPhase = 0;
+    if (!reduced) this.crossing = new Crossing(on, from, initial, this.berth);
   }
   lie(reduced: boolean) {
     if (this.area !== 'cabin') return;
@@ -197,7 +238,13 @@ export class CameraRig {
   ride(animal: number, s: Save) {
     this.back(true);
     this.lowView = this.boat = false;
-    this.mount = new Riding(animal, this.yaw, this.herd?.create(animal - pondCount), s.outfit);
+    this.mount = new Riding(
+      animal,
+      this.yaw,
+      this.herd?.create(animal - pondCount),
+      s.outfit,
+      this.herd?.hand,
+    );
     this.feet = this.footpoint(this.feet, s, this.mount.radius);
     this.pitch = this.mount.povPitch;
   }
@@ -215,7 +262,7 @@ export class CameraRig {
   private motion?: { from: View; time: number; duration: number; orbit: boolean };
   private maxZoom = 80;
   get turning() {
-    return !!this.motion;
+    return !!this.motion || this.transferring;
   }
   private transition(reduced: boolean, duration = 0.34, orbit = false) {
     this.motion = reduced
@@ -239,9 +286,11 @@ export class CameraRig {
   }
   reset() {
     this.area = 'orchard';
+    this.berth = moored;
     this.homePoint = this.savedWalk = undefined;
     this.lowView = this.boat = this.lying = false;
-    this.rest = this.boatSpeed = 0;
+    this.rest = this.boatSpeed = this.boatTurn = this.sailSpeed = 0;
+    this.crossing = undefined;
     this.mount = undefined;
     this.stop();
     this.mode = 'walk';
@@ -263,6 +312,7 @@ export class CameraRig {
     }
   }
   back(reduced: boolean) {
+    this.crossing = undefined;
     this.stop();
     this.mode = 'walk';
     this.watching = -1;
@@ -275,6 +325,7 @@ export class CameraRig {
     this.area = 'orchard';
     this.mount = undefined;
     this.boat = false;
+    this.crossing = undefined;
     this.stop();
     this.mode = 'walk';
     this.zoom = 1;
@@ -478,6 +529,13 @@ export class CameraRig {
     this.pitch = clamp(this.pitch + angle, -1.49, 1.54);
   }
   private walk(s: Save, dt: number, reduced: boolean) {
+    if (this.area === 'pond') {
+      this.breath += dt * 1.86;
+      this.bob = reduced
+        ? 0
+        : 0.011 * Math.sin(this.breath) + 0.012 * this.boatSpeed * Math.cos(2 * this.boatPhase);
+    }
+    if (this.crossing) dt = 0;
     const key = (...keys: string[]) => Number(keys.some((v) => this.keys.has(v)));
     const axis = (n: number) => Math.sign(n) * clamp((Math.abs(n) - 0.14) / 0.86);
     // Separate movement and look axes. Looking around never changes a
@@ -499,7 +557,7 @@ export class CameraRig {
     const pace = this.lying
       ? 0
       : this.boat
-        ? 0.87
+        ? 1.93
         : (this.mount?.pace(fast) ?? (this.area === 'cabin' ? 1.02 : fast ? 2.57 : 1.52));
     const radius = this.mount?.radius ?? 0.29;
     let speed =
@@ -512,8 +570,36 @@ export class CameraRig {
         speed = 0;
       }
     }
+    if (this.boat) {
+      // Let the boat coast while the right hand is off its oar.
+      if (this.handsBusy) speed = 0;
+      const effort = clamp(speed / pace);
+      let turn = 0,
+        sign = 1;
+      if (effort > 0.031) {
+        const towards = Math.atan2(-v[0], -v[2]);
+        let diff = angleDiff(this.boatYaw, towards);
+        if (Math.abs(diff) > 2.05) {
+          sign = -1;
+          diff = angleDiff(this.boatYaw, towards + pi);
+        }
+        turn = clamp(diff * 2.22, -1, 1);
+        this.boatYaw += turn * dt * 1.59;
+        speed *= Math.max(0, Math.cos(diff));
+      }
+      this.boatTurn += (turn - this.boatTurn) * (1 - Math.exp(-dt * 6));
+      this.boatSpeed += (effort - this.boatSpeed) * (1 - Math.exp(-dt * (effort ? 5.1 : 3.4)));
+      // One catch and one recovery per stroke. Power builds during the
+      // submerged half, inertia carries the hull while the blade is clear.
+      if (this.boatSpeed > 0.006)
+        this.boatPhase += dt * sign * (3.46 + 1.13 * effort) * smooth(this.boatSpeed * 4);
+      const drive = sign * speed * (1 + 0.44 * Math.sin(this.boatPhase));
+      this.sailSpeed += (drive - this.sailSpeed) * (1 - Math.exp(-dt * (effort ? 3.48 : 2.32)));
+      v = rad(this.boatYaw, this.sailSpeed < 0 ? 1 : -1);
+      speed = Math.abs(this.sailSpeed);
+    }
     const before = this.feet;
-    if (speed > 0.06 && dt > 0) {
+    if (speed > (this.boat ? 0.006 : 0.06) && dt > 0) {
       const next = along(this.feet, unit(v), speed * dt);
       const p = this.footpoint(next, s, radius);
       if (this.waypoint && len(sub(p, next)) > 0.001) {
@@ -527,7 +613,8 @@ export class CameraRig {
     if (this.explore && this.area !== 'cabin' && len(delta) > 0.00001) {
       if (this.feet[0] < gateX - 0.14) {
         if (this.area === 'orchard') this.homePoint = undefined;
-        if (this.feet[2] > 0.95) this.area = 'pond';
+        if (this.feet[2] > 0.95 || len(sub(this.feet, pond)) < bankRadius + 1.29)
+          this.area = 'pond';
         else if (this.feet[2] < 0.38 || this.area === 'orchard') this.area = 'pasture';
       } else if (this.feet[0] > gateX + 0.14) this.area = 'orchard';
     }
@@ -537,20 +624,7 @@ export class CameraRig {
       if (this.lying)
         return add(this.feet, [0, 1.035 + (reduced ? 0 : 0.005 * Math.sin(this.breath)), 0]);
     }
-    if (this.boat) {
-      // Looking over the gunwale must leave the hull under the player.
-      // Only motion steers the bow, with a bounded turn rate at low speed.
-      if (this.walking) {
-        const goal = Math.atan2(-delta[0], -delta[2]);
-        this.boatYaw += clamp(angleDiff(this.boatYaw, goal), -dt * 1.6, dt * 1.6);
-      }
-      this.boatPhase += dt * 0.8 + len(delta) * 2.6;
-      this.boatSpeed += ((this.walking ? 1 : 0) - this.boatSpeed) * clamp(dt * 6);
-      return add(
-        this.feet,
-        rad(this.boatYaw, 0.29, 1.264 + (reduced ? 0 : 0.018 * Math.sin(2 * this.boatPhase))),
-      );
-    }
+    if (this.boat) return seated(this.feet, this.boatYaw, this.bob);
     if (this.mount) return this.mount.step(this.feet, this.yaw, delta, dt, reduced);
     const eye = this.walker.step(this.feet, this.yaw, delta, dt, reduced);
     if (this.area === 'orchard') this.lowView = false;
@@ -583,7 +657,14 @@ export class CameraRig {
           : 0.305 * smooth((-this.pitch - 0.54) / 0.95);
       if (lean) v.eye = this.footpoint(add(v.eye, rad(-this.yaw, -lean)), s, 0.19, true);
       if (this.lying) this.pitch = clamp(this.pitch, -0.51, 1.54);
-      if (this.boat) this.pitch = clamp(this.pitch, -1.23, 1.23);
+      if (this.boat) {
+        this.pitch = clamp(this.pitch, -1.23, 1.23);
+        // Turn from the waist to look over a gunwale. Keep the neck
+        // ahead of the shoulder instead of looking through a loose sleeve.
+        const side = smooth(Math.abs(angleDiff(-this.boatYaw, this.yaw)) / 1.045);
+        const dip = smooth((-this.pitch - 0.408) / 0.62);
+        v.eye = add(v.eye, rad(-this.yaw, -0.124 * dip - side * (0.188 + 0.073 * dip)));
+      }
       if (this.mount)
         this.pitch = this.mount.third
           ? clamp(this.pitch, -1.05, 0.043)
@@ -677,6 +758,7 @@ export class CameraRig {
       if (f < 0.9) this.focus = 0;
       if (f >= 1) this.motion = undefined;
     }
+    if (this.crossing?.update(v, dt, this.bob)) this.crossing = undefined;
     this.view = v;
   }
 }

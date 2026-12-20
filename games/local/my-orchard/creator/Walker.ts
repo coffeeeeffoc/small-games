@@ -108,7 +108,7 @@ export class Walker {
 
 // Reuse the same vertex buffers. Each row is height, half width, half depth,
 // centre towards the toe and fabric colour, in the local frame of a limb.
-class Boots {
+export class Boots {
   readonly body: Geometry;
   readonly shadow: Geometry;
   private readonly bind: Float32Array;
@@ -193,6 +193,28 @@ class Boots {
     this.bind = this.body.positions.slice();
     this.normals = this.body.normals.slice();
     this.shadow = shade.finish();
+  }
+  sit() {
+    // Feet are braced on the floorboards, knees below the return stroke.
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      this.pose(
+        i,
+        [side * 0.092, 0.285, 0.415],
+        [side * 0.113, 0.248, 0.021],
+        [side * 0.121, 0.092, -0.391],
+        [side * 0.121, 0, -0.391],
+      );
+    }
+    // In the boat the knees and feet sit in the shade of the oars and
+    // the front thwart. Keep the same boots and colours as on the bank.
+    const { positions, colors } = this.body;
+    for (let j = 0; j < positions.length / 3; j++) {
+      const z = positions[3 * j + 2];
+      const occlusion = 0.74 - 0.31 * smooth((-z - 0.07) / 0.32) - 0.19 * smooth((z - 0.18) / 0.19);
+      for (let channel = 0; channel < 3; channel++) colors[j * 4 + channel] *= occlusion;
+    }
+    return this.body;
   }
   pose(i: number, hip: V, knee: V, ankle: V, foot: V) {
     this.joint(i * 3, knee, unit(sub(hip, knee)));

@@ -799,13 +799,47 @@ async function cabinFlow() {
   await state(p, 'play');
   if (await p.locator('#pond').count()) await tap(p, 'pond');
   await wait(p, 'area', 'pond');
+  const boat = (text) =>
+    p.locator('#boat[aria-label="' + text + '"]').waitFor({ state: 'attached' });
+  await shot(p, 'shoreline');
   await tap(p, 'boat');
-  await tap(p, 'sprinkle');
-  await p.keyboard.down('w');
-  await pause(1787);
-  await p.keyboard.up('w');
+  await boat('登船中');
+  await pause(313);
+  await shot(p, 'boarding');
+  await still(p);
+  await boat('靠岸');
+  assert((await coords(p, 'residents'))[1] < (await coords(p, 'sprinkle'))[1]);
+  const clearOfTools = await p.evaluate(() => {
+    const tab = document
+      .querySelector('[data-game-dev-tools]')
+      ?.shadowRoot?.querySelector('[data-toggle]')
+      ?.getBoundingClientRect();
+    if (!tab?.width) return true;
+    return ['residents', 'pasture'].every((id) => {
+      const b = document.getElementById(id).getBoundingClientRect();
+      return b.right <= tab.left || b.left >= tab.right || b.top >= tab.bottom || b.bottom <= tab.top;
+    });
+  });
+  assert(clearOfTools, 'developer tab obscures an action while rowing');
   await shot(p, 'on-water');
+  await tap(p, 'sprinkle');
+  await pause(201);
+  await shot(p, 'scattering');
+  await pause(1440);
+  await p.keyboard.down('w');
+  await pause(1178);
+  await shot(p, 'rowing');
+  await p.keyboard.up('w');
+  await tap(p, 'residents');
+  await state(p, 'farm');
+  await tap(p, 'close');
+  await state(p, 'play');
+  await boat('靠岸');
   await tap(p, 'boat');
+  await boat('靠岸中');
+  await shot(p, 'landing');
+  await still(p);
+  await boat('上船');
   await tap(p, 'return-garden');
   await tap(p, 'cabin');
   await wait(p, 'area', 'cabin');
@@ -1071,8 +1105,67 @@ async function regionalFlow() {
   await p.context().close();
   console.log('ORCHARD_REGIONS_OK');
 }
+async function mediaFlow() {
+  const p = await (await browser.newContext(options)).newPage();
+  observe(p);
+  await clock(p, 0);
+  await p.addInitScript(() => {
+    if (location.hash === '#no-database')
+      Object.defineProperty(window, 'indexedDB', { value: undefined });
+  });
+  const note = '静一静，听竹叶沙沙响。🐟';
+  await p.goto(url + '#no-database');
+  await tap(p, 'start');
+  await tap(p, 'cabin');
+  await tap(p, 'diary');
+  await tap(p, 'diary-write');
+  await p.locator('#note-body').fill(note);
+  await p.locator('#write-entry button[value=ok]').click();
+  await tap(p, 'diary-save');
+  await p.locator('#diary-edit').waitFor();
+  const files = await p.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const content = async (name) =>
+      (await (await root.getFileHandle(name + '.dat')).getFile()).text();
+    return [
+      (await content('my-orchard-v1')).includes('"version":2'),
+      await content('my-orchard-diary-v1'),
+    ];
+  });
+  assert(files[0] && files[1].includes(note));
+  await p.goto('about:blank');
+  await p.goto(url);
+  await tap(p, 'start');
+  await tap(p, 'cabin');
+  await tap(p, 'diary');
+  await tap(p, 'diary-edit');
+  assert.equal(await p.locator('#note-body').inputValue(), note);
+  await p.locator('#write-entry button[value=cancel]').click();
+  await tap(p, 'close');
+  await tap(p, 'diary-delete');
+  await tap(p, 'yes');
+  await p.locator('#diary-write').waitFor();
+  await p.reload();
+  await tap(p, 'start');
+  await tap(p, 'cabin');
+  await tap(p, 'diary');
+  await p.locator('#diary-write').waitFor();
+  assert.equal(await p.locator('#diary-edit').count(), 0);
+  // A second database outage must not revive the deleted private note.
+  await p.goto('about:blank');
+  await p.goto(url + '#no-database');
+  await tap(p, 'start');
+  await tap(p, 'cabin');
+  await tap(p, 'diary');
+  await p.locator('#diary-write').waitFor();
+  assert.equal(await p.locator('#diary-edit').count(), 0);
+  await p.context().close();
+  console.log('ORCHARD_MEDIA_FALLBACK_AND_RECOVERY_OK');
+}
+
 try {
-  if (process.argv.includes('--cabin')) await cabinFlow();
+  if (process.argv.includes('--media')) await mediaFlow();
+  else if (process.argv.includes('--cabin')) await cabinFlow();
   else if (process.argv.includes('--regions')) await regionalFlow();
   else if (social) {
     const a = await open();

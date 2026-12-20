@@ -25,14 +25,14 @@ import type { CameraRig } from './Camera';
 // Young birds have their own rigs and take shorter steps behind an adult.
 const residents = [
   [-32.04, -1.41, 1.22, 0.269, 0.258, 0.32],
-  [-33.67, 2.72, -0.61, 0.312, 0.263, 0.32],
+  [-33.58, 2.28, -0.61, 0.312, 0.263, 0.32],
   [-34.93, -3.75, 1.07, grazingRadii[0], 0.698, 0.67],
   [-34.16, -8.31, -0.72, grazingRadii[1], 0.865, 0.956],
   [-38.51, -5.44, 0.88, grazingRadii[2], 1.18, 1.36],
   [-32.54, -1.36, 1.59, 0.11, 0.19, 0.104],
-  [-34.11, 3.02, -0.25, 0.135, 0.22, 0.122],
+  [-34.06, 2.35, -0.25, 0.135, 0.22, 0.122],
   [-32.53, -1.08, 1.88, 0.11, 0.189, 0.104],
-  [-33.73, 3.26, -0.72, 0.138, 0.213, 0.12],
+  [-33.67, 2.76, -0.72, 0.138, 0.213, 0.12],
 ];
 const kindOf = (id: number) => (id < 7 ? id : id - 2);
 const family = (id: number) => (id < 5 ? id : kindOf(id) - 5);
@@ -40,7 +40,7 @@ function wateringSpot(kind: number) {
   // Low, clear section of the pond margin. Larger grazing animals each
   // approach a separate section of the stone trough from the east.
   if (kind < 2) {
-    const angle = kind ? 0.83 : 0.17;
+    const angle = kind ? 0.63 : 0.48;
     return add(pond, rad(Math.PI - angle, bankRadius + 0.135));
   }
   return add(

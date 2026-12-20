@@ -1,4 +1,5 @@
-import { Lens } from './Lens';
+import { reflection, reflectable, targetSize } from './creator/Water';
+import { Lens, Target } from './Lens';
 import { Frame, Geometry, Texture, viewMatrix } from './creator/Geometry';
 
 type Buffers = { vertex: WebGLBuffer[]; index: WebGLBuffer; revision: number; seen: number };
@@ -57,6 +58,7 @@ export class WebField {
   private tick = 0;
   private gl: GL;
   private lens!: Lens;
+  private mirror?: Target;
   private p!: WebGLProgram;
   private attributes: number[] = [];
   private world!: WebGLUniformLocation;
@@ -110,6 +112,7 @@ export class WebField {
     const gl = this.gl;
     this.textures.clear();
     this.cache.clear();
+    this.mirror = undefined;
     this.lens = new Lens(gl);
     this.p = program(gl, this.effect);
     gl.useProgram(this.p);
@@ -147,6 +150,9 @@ export class WebField {
       gl.activeTexture(gl.TEXTURE1 + i);
       gl.bindTexture(gl.TEXTURE_2D, this.textures.get(n)!);
     }
+    gl.uniform1i(gl.getUniformLocation(this.p, 'waterMirror'), 3);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.textures.get('sunrise')!);
     gl.activeTexture(gl.TEXTURE0);
   }
   private bind(g: Geometry) {
@@ -180,45 +186,26 @@ export class WebField {
     entry.revision = g.revision;
     gl.bindTexture(gl.TEXTURE_2D, this.textures.get(g.texture) ?? this.textures.get('terrain')!);
   }
-  render(frame: Frame) {
+  private pass(frame: Frame, mirror: boolean) {
     const gl = this.gl;
-    if (gl.isContextLost()) return;
-    this.tick++;
-    gl.useProgram(this.p);
-    // Draw foliage into the single-sample target on software renderers.
-    // The canvas still resolves at its normal sample count in the final pass.
-    const offscreen =
-      (this.software || !!frame.focus) && this.lens.start(this.canvas.width, this.canvas.height);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    const v = mirror ? reflection(frame.view) : frame.view;
     gl.clearColor(0.06, 0.085, 0.13, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(
       gl.getUniformLocation(this.p, 'cc_matViewProj'),
       false,
-      viewMatrix(frame.view),
+      viewMatrix(v, mirror ? 0.075 : undefined),
     );
-    gl.uniform4f(
-      gl.getUniformLocation(this.p, 'atmosphere'),
-      frame.weather ?? 0,
-      frame.dogZ ?? 100,
-      frame.land ?? 0,
-      frame.hour ?? 12,
-    );
-    gl.uniform4f(gl.getUniformLocation(this.p, 'cc_cameraPos'), ...frame.view.eye, 1);
-    gl.uniform4f(
-      gl.getUniformLocation(this.p, 'climate'),
-      Number(frame.night),
-      frame.wind,
-      frame.lamp,
-      frame.focus ?? 0,
-    );
+    gl.uniform4f(gl.getUniformLocation(this.p, 'cc_cameraPos'), ...v.eye, 1);
     let last: Geometry | undefined;
     for (const shadow of [false, true]) {
+      if (shadow && mirror) break;
       if (shadow) {
         gl.enable(gl.BLEND);
         gl.depthMask(false);
       }
       for (const m of frame.models) {
+        if (mirror && !reflectable(m)) continue;
         const g = m.mesh;
         if (!g.indices16.length || shadow !== (g.texture === 'shadow')) continue;
         if (last !== g) {
@@ -235,6 +222,54 @@ export class WebField {
     }
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+  }
+  render(frame: Frame) {
+    const gl = this.gl;
+    if (gl.isContextLost()) return;
+    this.tick++;
+    gl.useProgram(this.p);
+    gl.uniform4f(
+      gl.getUniformLocation(this.p, 'atmosphere'),
+      frame.weather ?? 0,
+      frame.dogZ ?? 100,
+      frame.land ?? 0,
+      frame.hour ?? 12,
+    );
+    gl.uniform4f(
+      gl.getUniformLocation(this.p, 'climate'),
+      Number(frame.night),
+      frame.wind,
+      frame.lamp,
+      frame.focus ?? 0,
+    );
+    // The mirror pass uses a small, reusable colour/depth pair. Unbind
+    // it from *every* sampler before issuing any draw into that target.
+    const shift = gl.getUniformLocation(this.p, 'viewportShift');
+    const { width, height } = this.canvas;
+    let reflected = false;
+    if (frame.reflectPond) {
+      const size = targetSize(width, height, this.software);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, this.textures.get('sunrise')!);
+      gl.activeTexture(gl.TEXTURE0);
+      this.mirror ??= new Target(gl);
+      if (this.mirror.start(size.width, size.height)) {
+        gl.bindTexture(gl.TEXTURE_2D, this.textures.get('terrain')!);
+        gl.uniform4f(shift, 0, 0, 1, 1);
+        gl.viewport(0, 0, size.width, size.height);
+        this.pass(frame, true);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, this.mirror.color);
+        gl.activeTexture(gl.TEXTURE0);
+        reflected = true;
+      }
+    }
+    gl.uniform4f(shift, 0, 0, 1, Number(reflected));
+    // Keep the CPU rasterizer on its single-sample colour buffer.
+    const offscreen = (this.software || !!frame.focus) && this.lens.start(width, height);
+    gl.viewport(0, 0, width, height);
+    this.pass(frame, false);
     if (offscreen) this.lens.finish(frame.focus ?? 0, this.attributes);
     for (const [key, entry] of this.cache)
       if (this.tick - entry.seen > 4) {
@@ -247,6 +282,7 @@ export class WebField {
     for (const entry of this.cache.values())
       for (const b of [...entry.vertex, entry.index]) this.gl.deleteBuffer(b);
     for (const tex of this.textures.values()) this.gl.deleteTexture(tex);
+    this.mirror?.dispose();
     this.lens.dispose();
     this.gl.deleteProgram(this.p);
     this.cache.clear();

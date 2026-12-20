@@ -1,3 +1,5 @@
+import { coat } from './Coat';
+import { handTemplate, HandTemplate } from './Hands';
 import { models } from './Orchard';
 import {
   add,
@@ -30,6 +32,7 @@ import {
 export const animalFiles = [
   ...models.map((_, i) => 'paw' + i),
   ...Array.from({ length: 7 }, (_, i) => 'herd' + i),
+  'hand',
 ];
 type Header = {
   bind: V[];
@@ -77,12 +80,11 @@ class Body {
     this.neck = names.indexOf('Neck1');
     this.feet = names.flatMap((n, i) => (/Hoof_|^Toes_/.test(n) ? [i] : []));
     this.bird = this.feet.length === 2;
-    const pos = (this.vertices = new Float32Array(count * 3)),
-      normals = (this.normals = new Float32Array(count * 3)),
-      colors = (this.vertices4 = new Float32Array(count * 4)),
-      uvs = (this.uvs = new Float32Array(count * 2)),
-      joints = (this.joints = new Uint16Array(count * 4)),
-      weights = (this.weights = new Float32Array(count * 4));
+    const pos = new Float32Array(count * 3),
+      normals = new Float32Array(count * 3),
+      colors = new Float32Array(count * 4),
+      joints = new Uint16Array(count * 4),
+      weights = new Float32Array(count * 4);
     let off = 4 + length;
     for (let i = 0; i < count; i++, off += 21) {
       for (let j = 0; j < 3; j++) {
@@ -91,9 +93,6 @@ class Body {
         colors[i * 4 + j] = v.getUint8(off + 9 + j) / 255;
       }
       colors[i * 4 + 3] = v.getUint8(off + 20);
-      const h = bind[1][1];
-      uvs[2 * i] = (pos[i * 3] + 0.84 * pos[i * 3 + 2] - 0.16 * pos[i * 3 + 1]) / h;
-      uvs[2 * i + 1] = (pos[i * 3 + 1] + 0.33 * pos[i * 3 + 2]) / h;
       let sum = 0;
       for (let j = 0; j < 4; j++) {
         joints[4 * i + j] = v.getUint8(off + 12 + j) * 12;
@@ -101,8 +100,23 @@ class Body {
       }
       for (let j = 0; j < 4; j++) weights[4 * i + j] /= sum || 1;
     }
-    this.indices16 = new Uint16Array(m.indices);
-    for (let j = 0; j < m.indices; j++, off += 2) this.indices16[j] = v.getUint16(off, true);
+    const indices16 = new Uint16Array(m.indices);
+    for (let j = 0; j < m.indices; j++, off += 2) indices16[j] = v.getUint16(off, true);
+    const mesh = coat(kind, m.eye, m.nose, {
+      vertices: pos,
+      normals,
+      colors,
+      joints,
+      weights,
+      indices16,
+    });
+    this.indices16 = mesh.indices16;
+    this.vertices = mesh.vertices;
+    this.normals = mesh.normals;
+    this.vertices4 = mesh.colors;
+    this.uvs = mesh.uvs;
+    this.weights = mesh.weights;
+    this.joints = mesh.joints;
     for (const [name, duration, frames] of m.clips) {
       const values = new Float32Array(frames * bind.length * 4);
       for (let j = 0; j < values.length; j++, off += 2) values[j] = v.getInt16(off, true) / 32767;
@@ -116,6 +130,11 @@ class Body {
 export class HerdLibrary {
   private bodies = new Map<number, Body>();
   constructor(private data: (ArrayBuffer | undefined)[]) {}
+  private hands?: HandTemplate;
+  get hand() {
+    const raw = this.data[animalFiles.indexOf('hand')];
+    if (raw) return (this.hands ??= handTemplate(raw));
+  }
   create(kind: number) {
     const raw = this.data[models.length + kind];
     if (!raw) return;

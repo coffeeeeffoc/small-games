@@ -461,7 +461,8 @@ export function drawMenu(g: Game) {
         'creativecommons.org/licenses/by/4.0/',
         '犬吠 · George vuf 1996（公有领域）',
         '猫叫 · George Miquilena（CC0）',
-      ].forEach((line, i) => g.text(line, mid, y + 64 + i * 33, 14, brown, 312));
+        '手部 · WebXR Generic Hand · Amazon (MIT)',
+      ].forEach((line, i) => g.text(line, mid, y + 64 + i * 30, 14, brown, 312));
       g.button('credits-back', '回到设置', mid, y + 439, 194, () => g.go('settings'));
       break;
     }
