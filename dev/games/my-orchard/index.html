@@ -30,11 +30,11 @@
         content: '';
         position: absolute;
         inset: -60px;
-        background: #345b36 url('./art/valley.jpg') center/cover;
+        background: #345b36 url('./art/sunrise.jpg') center/cover;
         filter: blur(35px) brightness(0.68);
       }
       body.night:before {
-        background-image: url('./art/moon.jpg');
+        background-image: url('./art/starlight.jpg');
       }
       main {
         position: absolute;
@@ -45,7 +45,7 @@
       }
       section {
         position: relative;
-        box-shadow: 0 10px 90px #0b160e70;
+        overflow: hidden;
       }
       canvas,
       nav {
@@ -59,6 +59,12 @@
         cursor: pointer;
         border: 0;
         border-radius: 22px;
+      }
+      nav {
+        cursor: grab;
+      }
+      nav:active {
+        cursor: grabbing;
       }
       nav button {
         background: transparent;
@@ -95,7 +101,33 @@
         background: #548727;
         font: inherit;
       }
-      input {
+      #write-entry {
+        width: min(92vw, 352px);
+      }
+      #write-entry output {
+        float: right;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      #write-entry textarea {
+        -webkit-user-select: text;
+        touch-action: auto;
+        font: 16px/1.65 system-ui;
+        background: #fffdf3;
+        color: #382715;
+        border: 1px solid #caa97d;
+        border-radius: 12px;
+        resize: vertical;
+        height: clamp(105px, 25dvh, 211px);
+      }
+      #write-entry button[value='cancel'] {
+        background: #806045;
+      }
+      #write-entry button:disabled {
+        opacity: 0.45;
+      }
+      input,
+      textarea {
         user-select: text;
         padding: 10px;
         width: 100%;
@@ -107,7 +139,8 @@
   <body>
     <main>
       <section>
-        <canvas aria-hidden="true"></canvas>
+        <canvas id="garden" aria-hidden="true"></canvas>
+        <canvas id="hud" aria-hidden="true"></canvas>
         <nav aria-label="果园操作"></nav>
       </section>
     </main>
@@ -124,6 +157,21 @@
           aria-label="果园码"
           autocomplete="off"
         /><button value="ok">去串门</button> <button value="cancel">取消</button>
+      </form>
+    </dialog>
+    <dialog id="write-entry">
+      <form method="dialog">
+        <label for="note-body">今天的田园</label>
+        <output aria-live="polite"></output>
+        <textarea
+          id="note-body"
+          maxlength="480"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="写下今天想记住的一刻…"
+        ></textarea>
+        <button value="ok">完成</button>
+        <button value="cancel">取消</button>
       </form>
     </dialog>
     <script type="module" src="./orchard.js"></script>
