@@ -240,34 +240,32 @@ const profiles = {
     version: 2,
     outputRoot: nightBuild.outputRoot,
     games: ['my-orchard'],
+    // 在这里切换：test 使用本地测试服，production 使用正式服；两者均关闭开发模式。
+    // 需要调试功能时可选 development，同样使用本地测试服。
+    buildType: 'test',
     localBackend: true,
     apiUrls: {
       test: process.env.MY_ORCHARD_API_URL || localApi,
-      ...(process.env.MY_ORCHARD_PRODUCTION_API_URL
-        ? { production: process.env.MY_ORCHARD_PRODUCTION_API_URL }
-        : {}),
+      production:
+        process.env.MY_ORCHARD_PRODUCTION_API_URL || 'https://api.nenggongzhiren.cn/small-games/v1',
     },
-    buildType: 'test',
-    ads: [false],
+    ads: [false], // 广告位开通后填入对应渠道的 adUnits，再开启广告。
     backend: [process.env.MY_ORCHARD_OFFLINE !== '1'],
     targets: [
       {
         platform: 'taptap',
         type: 'h5',
-        ads: 'configured',
         adUnits: { 'my-orchard': process.env.MY_ORCHARD_TAPTAP_H5_AD_UNIT_ID || '' },
       },
       {
         platform: 'wechat',
         type: 'minigame',
-        ads: 'configured',
         appIds: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_APP_ID || '' },
         adUnits: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_AD_UNIT_ID || '' },
       },
       {
         platform: 'taptap',
         type: 'minigame',
-        ads: 'configured',
         pluginArchive:
           process.env.TAPTAP_PLUGIN_ARCHIVE ||
           process.env.TAPTAP_OFFICIAL_PLUGIN_ARCHIVE ||
@@ -399,6 +397,6 @@ const profiles = {
   },
 };
 export const carromBuild = profiles['carrom-club'];
-const selected = process.env.SMALL_GAMES_BUILD_PROFILE || 'club-games';
+const selected = process.env.SMALL_GAMES_BUILD_PROFILE || 'my-orchard';
 if (!Object.hasOwn(profiles, selected)) throw Error('未知打包配置 ' + selected);
 export default profiles[selected];

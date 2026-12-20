@@ -2,7 +2,7 @@
 
 本文件维护当前批量入口的配置与产物边界。通用产品要求见[游戏开发规范](../game-development.md)，广告接口与多渠道接线见[广告指南](taptap-rewarded-ads.md)，上架资料在各游戏 `publishing/` 中按[统一规范](../game-publishing.md)维护。可扩展多平台不表示当前命令已经支持所有目标。
 
-`pnpm build:games` 按根目录 `game-build.local.mjs` 串行构建。根配置默认使用 `club-games`，为围捕小队、街区围捕和象五子棋各构建 TapTap H5 和微信小游戏联网开发包。通过 `SMALL_GAMES_BUILD_PROFILE=carrom-club` 或 `night-overwatch` 选择克朗棋或夜航守望。`targets[].games` 可给各平台选择不同的游戏，省略时沿用根 `games`。构建器按平台、包类型和游戏校验支持范围。带注释的模板见 `infra/builds/games.example.mjs`。
+`pnpm build:games` 按根目录 `game-build.local.mjs` 串行构建。根配置默认使用 `my-orchard`，为我的果园构建微信小游戏、TapTap 小游戏与 TapTap H5 联网测试包，关闭开发模式和广告。通过 `SMALL_GAMES_BUILD_PROFILE=club-games` 选择围捕小队、街区围捕和象五子棋，或选择 `carrom-club`、`night-overwatch` 等单款配置。`targets[].games` 可给各平台选择不同的游戏，省略时沿用根 `games`。构建器按平台、包类型和游戏校验支持范围。带注释的模板见 `infra/builds/games.example.mjs`。
 
 五款游戏的广告＋统一基础服务使用 `infra/builds/five-taptap-h5.mjs`，通过 `pnpm build:games --config infra/builds/five-taptap-h5.mjs` 构建。AppID、广告位和注意事项见 [TapTap 广告指南](taptap-rewarded-ads.md)。
 
@@ -63,7 +63,8 @@ pnpm --dir games/local/skybound-odyssey build:channels --target wechat-minigame 
 - `CLUB_GAMES_TAPTAP_NATIVE=1` 额外启用 `taptap-minigame`。`TAPTAP_PLUGIN_ARCHIVE` 或 `TAPTAP_OFFICIAL_PLUGIN_ARCHIVE` 指向官方 1.2.2 转换插件 ZIP，默认读取 `.scratch/taptap-local/tools/tap-minigame-ts-1.2.2.zip`。校验插件 SHA-256 后从独立的干净 Creator 构建转换，检查脚本、配置、资源清单与最终 ZIP。输出位于 `taptap-minigame/<变体>/game.zip`，同级 `conversion.json` 保留转换证据。该入口和旧 Canvas 原生清单相互独立。
 
 ```powershell
-# 在仓库根目录执行，默认三款共六个目标
+# 在仓库根目录选择三款共六个目标
+$env:SMALL_GAMES_BUILD_PROFILE = 'club-games'
 pnpm build:games --dry-run
 pnpm build:games
 # 单独构建街区围捕的微信测试包

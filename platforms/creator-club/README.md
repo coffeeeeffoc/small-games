@@ -14,12 +14,13 @@
 
 ```powershell
 pnpm --dir games/local/carrom-club backend:rebuild --admin
+$env:SMALL_GAMES_BUILD_PROFILE = 'club-games'
 pnpm build:games --dry-run
 pnpm build:games
 pnpm --dir apps/shell-web dev:club
 ```
 
-`pnpm build:games` 默认启用三款游戏的联网开发包，关闭未配置的广告位。分平台参数、原生 TapTap 插件、生产配置和输出路径见[统一构建指南](../../docs/operations/game-builds.md)。组装好的微信工程在各游戏 `build/wechatgame` 及批次目录，H5 位于 `dist` 及渠道 ZIP。独立 Web 的普通构建会替换 `dist`，重跑渠道浏览器测试前应先构建所需的 Creator H5。
+选定 `club-games` 后，`pnpm build:games` 生成三款游戏的联网开发包，关闭未配置的广告位。分平台参数、原生 TapTap 插件、生产配置和输出路径见[统一构建指南](../../docs/operations/game-builds.md)。组装好的微信工程在各游戏 `build/wechatgame` 及批次目录，H5 位于 `dist` 及渠道 ZIP。独立 Web 的普通构建会替换 `dist`，重跑渠道浏览器测试前应先构建所需的 Creator H5。
 
 - 独立测试可进入[围捕小队](https://nas.hc2a5c9f0.nyat.app:29549/games-test/play/cops-robbers/)、[街区围捕](https://nas.hc2a5c9f0.nyat.app:29549/games-test/play/cops-robbers-realtime/)和[象五子棋](https://nas.hc2a5c9f0.nyat.app:29549/games-test/play/xiangqi-five/)。链接依赖本机 Docker 与隧道持续运行。
 - 聚合站从 `http://127.0.0.1:49373/#/games/<game>` 进入。预览静态资源来自本机容器。两个入口和微信模拟器都向同一 HTTPS 服务请求，存档和会话在不同宿主分开。
