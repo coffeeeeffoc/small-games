@@ -85,6 +85,10 @@ export enum Surface {
   Scales,
   Carapace,
   Fin,
+  Iris,
+  PondBed,
+  Pond,
+  Ripple,
 }
 export type Texture =
   | 'terrain'
@@ -93,8 +97,6 @@ export type Texture =
   | 'starlight'
   | 'horizonA'
   | 'horizonB'
-  | 'livestock'
-  | 'riding'
   | 'solid'
   | 'shadow'
   | 'fur';

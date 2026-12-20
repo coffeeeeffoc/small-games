@@ -80,17 +80,12 @@ export class WebField {
       'horizonA',
       'horizonB',
       'fur',
-      'livestock',
-      'riding',
     ] as const;
     const [effect] = await Promise.all([
       fetch('./art/orchard.effect').then((r) => r.text()),
       ...files.map(async (key) => {
         const image = new Image();
-        image.src =
-          './art/' +
-          key +
-          (key === 'plants' || key === 'livestock' || key === 'riding' ? '.png' : '.jpg');
+        image.src = './art/' + key + (key === 'plants' ? '.png' : '.jpg');
         await image.decode();
         images.set(key, image);
       }),

@@ -21,6 +21,8 @@ import {
   sub,
   up,
 } from './Geometry';
+import { Cabin } from './Cabin';
+import { HerdLibrary } from './HerdRig';
 import { FarmScene } from './FarmScene';
 import { Meadow, bounds } from './Meadow';
 import { CameraRig } from './Camera';
@@ -31,10 +33,15 @@ export type Screen = { x: number; y: number; z: number; w: number; h: number };
 export type Target = Screen & { plot: number; site: number; radius: number };
 export class Yard {
   readonly grove = new Grove();
-  readonly camera = new CameraRig(this.grove);
+  readonly camera: CameraRig;
+  private herd: HerdLibrary;
   readonly tour = new CameraRig();
   readonly kennel: Kennel;
-  private farm?: FarmScene;
+  private field?: FarmScene;
+  private room?: Cabin;
+  get farm() {
+    return (this.field ??= new FarmScene(this.herd));
+  }
   private meadow?: Meadow;
   private cover = fresh();
   private display = new CameraRig();
@@ -44,6 +51,9 @@ export class Yard {
   private drops?: Geometry;
   constructor(data: PetData) {
     this.kennel = new Kennel(data);
+    this.herd = new HerdLibrary(data);
+    this.camera = new CameraRig(this.grove, this.herd);
+    this.camera.avoidHerd = (p, r) => this.farm.grazing.avoid(p, r, this.camera.mount?.animal);
     for (const [i, k] of [
       [origin + 1, 1],
       [origin - 12, 3],
@@ -57,6 +67,7 @@ export class Yard {
   reset() {
     this.camera.reset();
     this.kennel.clear();
+    this.field = undefined;
   }
   render(
     s: Save,
@@ -69,6 +80,7 @@ export class Yard {
     sound: (name: string) => void,
     render?: (frame: Frame) => void,
     demoSlot = -1,
+    resident = -1,
   ) {
     const camera = demoSlot === 20 ? this.tour : mode === 'shop' ? this.display : this.camera;
     camera.width = w;
@@ -106,22 +118,32 @@ export class Yard {
       view = camera.view;
     } else if (demoSlot < 0) {
       this.shopId = -1;
-      actors.push(...this.kennel.step(s, camera, dt, sound));
+      if (camera.area === 'orchard') actors.push(...this.kennel.step(s, camera, dt, sound));
       const watch = this.kennel.byId(camera.watching);
-      const before = camera.stride;
+      const before = camera.stride,
+        stroke = Math.floor(camera.boatPhase / Math.PI - 0.28);
       camera.update(s, dt, reduced, watch?.watch);
-      if (camera.stride !== before) sound('step' + (camera.stride % 2));
-      view = camera.view;
+      if (camera.boat) {
+        if (camera.boatSpeed > 0.18 && Math.floor(camera.boatPhase / Math.PI - 0.28) !== stroke)
+          sound('paddle');
+      } else if (camera.stride !== before)
+        sound((camera.mount ? 'hoof' : 'step') + (camera.stride % 2));
+      view = resident >= 0 ? this.farm.portrait(camera.view, resident, this.clock) : camera.view;
       if (camera.mode === 'tree') focus = s.tree;
-      if (camera.mount) actors.push(camera.mount.draw());
-      else if (render && camera.mode === 'walk' && !camera.turning && view.pitch < -0.4)
+      if (camera.mount) actors.push(...camera.mount.draw());
+      else if (
+        render &&
+        resident < 0 &&
+        !camera.boat &&
+        camera.area !== 'cabin' &&
+        camera.mode === 'walk' &&
+        !camera.turning &&
+        view.pitch < -0.4
+      )
         actors.push(...camera.walker.draw(camera.feet, camera.yaw, s.outfit));
     }
     if (!render) return;
-    if (demoSlot >= 21) {
-      this.farm ??= new FarmScene();
-      view = this.farm.view(demoSlot - 21, w, h, this.clock);
-    } else if (demoSlot >= 0 && demoSlot !== 20) {
+    if (demoSlot >= 0 && demoSlot !== 20) {
       // Position the sample above the bottom sheet without moving the player's camera.
       const b = bounds(s.plots.length);
       const size = demoSlot < 16 ? byId(s.collection.layout[demoSlot]).height : 1;
@@ -148,10 +170,11 @@ export class Yard {
     if (!reduced) this.clock += dt;
     if (!this.meadow) this.meadow = new Meadow();
     const layout = s.collection.layout;
-    const garden = this.meadow.draw(view, dark, s.plots, layout, land);
-    if (mode === 'garden' && (demoSlot >= 21 || view.eye[0] < -13)) {
-      this.farm ??= new FarmScene();
-      garden.push(...this.farm.draw(s, this.clock, demoSlot - 21, camera.mount?.animal));
+    const indoors = mode === 'garden' && demoSlot < 0 && camera.area === 'cabin';
+    const garden = this.meadow.draw(view, dark, s.plots, layout, land, indoors);
+    if (indoors) garden.push(...(this.room ??= new Cabin()).draw(camera.rest > 0.38));
+    if (mode === 'garden' && view.eye[0] < -12 && !indoors) {
+      garden.push(...this.farm.draw(s, camera, view, this.clock, dt, resident));
     }
     const weather = mode === 'shop' ? 1 : sky,
       period = layout[19] ? layout[19] - 138 : s.light || mode === 'home' ? 0 : timeOfDay(s);
@@ -167,7 +190,14 @@ export class Yard {
       focus,
       this.clock,
     );
-    const lamp = mode !== 'garden' || camera.mode === 'pet' ? 2 : camera.mode === 'tree' ? 1 : 0;
+    const lamp =
+      camera.area !== 'orchard' || camera.mount
+        ? 1
+        : mode !== 'garden' || camera.mode === 'pet'
+          ? 2
+          : camera.mode === 'tree'
+            ? 1
+            : 0;
     render({
       models: [...garden, ...trees, ...actors],
       view,
@@ -181,6 +211,9 @@ export class Yard {
       lamp,
       focus: demoSlot >= 0 ? 0 : mode === 'home' ? 2.4 : camera.focus,
     });
+  }
+  get daytime() {
+    return this.clock;
   }
   get preview() {
     return this.display;

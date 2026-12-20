@@ -52,6 +52,22 @@ async function open(opts = options, link = url) {
   const p = await (await browser.newContext(opts)).newPage();
   observe(p);
   if (!social) await clock(p, 0);
+  if (process.argv.includes('--cabin'))
+    await p.addInitScript(() => {
+      const active = new Set();
+      const proto = AudioBufferSourceNode.prototype;
+      const { start, stop } = proto;
+      proto.start = function (...args) {
+        const result = start.apply(this, args);
+        if (this.loop) active.add(this);
+        return result;
+      };
+      proto.stop = function (...args) {
+        active.delete(this);
+        return stop.apply(this, args);
+      };
+      window.orchardAudio = () => [...active].map((src) => src.buffer.duration);
+    });
   // Never write a test invitation to a developer's system clipboard.
   await p.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: undefined });
@@ -706,6 +722,148 @@ async function expansion(entry = url) {
   await p.context().close();
   console.log('EXPANSION_AND_LONG_INVITE_OK');
 }
+async function cloudDiary(p) {
+  // Synthetic account created by a fresh browser context on the test server.
+  const note = '田园日记 · 看小鸭游泳 🦆';
+  const request = async (button, action) => {
+    const response = p.waitForResponse(
+      (r) =>
+        r.url().endsWith('/games/my-orchard/diary') &&
+        r.request().postDataJSON()?.action === action,
+    );
+    await tap(p, button);
+    const result = await response;
+    assert.equal(result.status(), 200);
+    return result.json();
+  };
+  await tap(p, 'cabin');
+  await tap(p, 'diary');
+  await tap(p, 'diary-write');
+  await p.locator('#note-body').fill(note);
+  await p.locator('#write-entry button[value=ok]').click();
+  await tap(p, 'diary-save');
+  const empty = await request('backup', 'read-diary');
+  assert.deepEqual(empty.diary, []);
+  await tap(p, 'no');
+  assert.equal((await request('backup', 'read-diary')).revision, 0);
+  await shot(p, 'cloud-confirm');
+  const first = await request('yes', 'write-diary');
+  assert.equal(first.revision, 1);
+  assert.equal(first.me, empty.me);
+  await tap(p, 'diary-delete');
+  await tap(p, 'yes');
+  await p.locator('#diary-write').waitFor();
+  assert.equal(await p.locator('#diary-edit').count(), 0);
+  const remote = await request('restore', 'read-diary');
+  assert.equal(remote.diary[0].text, note);
+  await request('yes', 'read-diary');
+  await tap(p, 'diary-edit');
+  assert.equal(await p.locator('#note-body').inputValue(), note);
+  await p.locator('#write-entry button[value=cancel]').click();
+  await tap(p, 'close');
+  await request('clear-cloud', 'read-diary');
+  assert.equal((await request('yes', 'write-diary')).revision, 2);
+  assert.deepEqual((await request('backup', 'read-diary')).diary, []);
+  await tap(p, 'no');
+  await p.locator('#diary-edit').waitFor();
+  await tap(p, 'close');
+  await tap(p, 'return-garden');
+  console.log('ORCHARD_PRIVATE_BACKUP_OK');
+}
+async function cabinFlow() {
+  const p = await open();
+  await tap(p, 'start');
+  await state(p, 'play');
+  const cloudButtons=await p.locator('#ranking').count();
+  if(!process.env.ORCHARD_DIST)assert.equal(cloudButtons,0);
+  await shot(p, 'compact-hud');
+  const left = ['invite', 'tasks', 'wheel-open', 'go-home'],
+    right = ['atlas', 'farm', 'pond', 'cabin'];
+  for (let i = 0; i < left.length; i++) {
+    const [x, y] = await coords(p, left[i]),
+      [x2, y2] = await coords(p, right[i]);
+    assert(Math.abs(y - y2) < 1.1 && Math.abs(x + x2 - 390) < 1.1);
+    if (i) assert(Math.abs(y - (await coords(p, left[i - 1]))[1] - 56) < 1.1);
+  }
+  await tap(p, 'farm');
+  await wait(p, 'area', 'pasture');
+  await shot(p, 'free-meadow');
+  await drag(p, [141, 421], [256, 401]);
+  await tap(p, 'crouch');
+  await tap(p, 'residents');
+  await state(p, 'farm');
+  await shot(p, 'hen-family');
+  await tap(p, 'animal-next');
+  await shot(p, 'white-duck');
+  await tap(p, 'befriend');
+  await state(p, 'play');
+  if (await p.locator('#pond').count()) await tap(p, 'pond');
+  await wait(p, 'area', 'pond');
+  await tap(p, 'boat');
+  await tap(p, 'sprinkle');
+  await p.keyboard.down('w');
+  await pause(1787);
+  await p.keyboard.up('w');
+  await shot(p, 'on-water');
+  await tap(p, 'boat');
+  await tap(p, 'return-garden');
+  await tap(p, 'cabin');
+  await wait(p, 'area', 'cabin');
+  await shot(p, 'indoors');
+  await p.waitForFunction(() => window.orchardAudio().length === 0);
+  await tap(p, 'cabin-music');
+  await tap(p, 'birds');
+  await p.waitForFunction(() => window.orchardAudio().length === 2);
+  const reed = p.waitForResponse((r) => r.url().endsWith('/reed.mp3'));
+  await tap(p, 'cabin-music');
+  assert((await reed).ok());
+  await p.waitForFunction(() => window.orchardAudio().length === 2);
+  await tap(p, 'cabin-music');
+  await p.waitForFunction(() => window.orchardAudio().length === 1);
+  await tap(p, 'cabin-music');
+  await p.waitForFunction(() => window.orchardAudio().length === 2);
+  await tap(p, 'rest');
+  await still(p);
+  await pause(1600);
+  await shot(p, 'resting');
+  await tap(p, 'quiet-country');
+  await wait(p, 'scenery', 'true');
+  await tap(p, 'show');
+  await tap(p, 'rest');
+  await still(p);
+  await tap(p, 'diary');
+  await tap(p, 'diary-write');
+  const note = '午后，和小鸭一起看水纹。🍃\n天黑了，小屋的灯亮了。';
+  await p.locator('#note-body').fill(note);
+  await p.locator('#write-entry button[value=ok]').click();
+  await tap(p, 'diary-save');
+  await p.locator('#diary-edit').waitFor();
+  for (const name of ['backup','restore','clear-cloud']) assert.equal(await p.locator('#'+name).count(), cloudButtons);
+  await shot(p, 'local-note');
+  await tap(p, 'close');
+  await tap(p, 'return-garden');
+  await p.waitForFunction(() => window.orchardAudio().length === 1);
+  await tap(p, 'go-home');
+  await p.waitForFunction(() => window.orchardAudio().length === 0);
+  await p.reload();
+  await tap(p, 'start');
+  await tap(p, 'cabin');
+  await tap(p, 'diary');
+  await tap(p, 'diary-edit');
+  assert.equal(await p.locator('#note-body').inputValue(), note);
+  await p.locator('#write-entry button[value=cancel]').click();
+  await tap(p, 'close');
+  await tap(p, 'diary-delete');
+  await tap(p, 'yes');
+  await p.locator('#diary-write').waitFor();
+  assert.equal(await p.locator('#diary-edit').count(), 0);
+  await tap(p, 'close');
+  await tap(p, 'return-garden');
+  await tap(p, 'go-home');
+  await state(p, 'home');
+  await p.context().close();
+  console.log('ORCHARD_CABIN_OK');
+}
 async function regionalFlow() {
   const p = await open(options, url + '?dev=1');
   await p.touchscreen.tap(...(await coords(p, 'start')));
@@ -758,17 +916,22 @@ async function regionalFlow() {
   for (const i of [1, 10, 10, 10]) await tap(p, 'digit-' + i);
   await tap(p, 'add-funds');
   await wait(p, 'coins', 2000);
-  await tap(p, 'farm');
+  await tap(p, 'pond');
+  await wait(p, 'area', 'pond');
   await shot(p, 'pond');
+  await tap(p, 'residents');
   await tap(p, 'care');
   await tap(p, 'animal-prev');
   await shot(p, 'prawn');
+  await tap(p, 'close');
   await tap(p, 'pasture');
+  await tap(p, 'residents');
   await shot(p, 'hen');
   await tap(p, 'animal-prev');
   await shot(p, 'horse');
   assert.equal(await p.locator('#ride').count(), 0);
   await tap(p, 'close');
+  await tap(p, 'return-garden');
   await tap(p, 'shop');
   await tap(p, 'grade-1');
   await shot(p, 'nursery');
@@ -839,16 +1002,17 @@ async function regionalFlow() {
   await tap(p, 'city-1');
   await tap(p, 'choose-city');
   await state(p, 'play');
-  await tap(p, 'farm');
-  await tap(p, 'ready');
+  await tap(p, 'pond');
+  await tap(p, 'residents');
   await shot(p, 'fishready');
   await tap(p, 'care');
   await tap(p, 'close');
+  await tap(p, 'return-garden');
   await tap(p, 'funds');
   for (const i of [0, 10, 10, 10]) await tap(p, 'digit-' + i);
   await tap(p, 'add-funds');
   await tap(p, 'farm');
-  await tap(p, 'pasture');
+  await tap(p, 'residents');
   for (const species of ['horse', 'cow', 'sheep']) {
     await tap(p, 'animal-prev');
     await tap(p, 'care');
@@ -856,6 +1020,8 @@ async function regionalFlow() {
     await state(p, 'play');
     await pause(1320);
     await shot(p, 'ride-' + species);
+    await tap(p, 'ride-view');
+    await shot(p, 'rider-' + species);
     await tap(p, 'gait');
     await drag(p, [145, 384], [284, 391]);
     const [x, y] = await coords(p, 'move');
@@ -865,17 +1031,22 @@ async function regionalFlow() {
     await pause(680);
     await p.mouse.up();
     await shot(p, 'move-' + species);
+    await tap(p, 'ride-view');
     await tap(p, 'dismount');
+    await state(p, 'play');
+    await tap(p, 'residents');
     await state(p, 'farm');
   }
   await tap(p, 'close');
+  await tap(p, 'return-garden');
   await tap(p, 'go-home');
   await state(p, 'home');
   await p.context().close();
   console.log('ORCHARD_REGIONS_OK');
 }
 try {
-  if (process.argv.includes('--regions')) await regionalFlow();
+  if (process.argv.includes('--cabin')) await cabinFlow();
+  else if (process.argv.includes('--regions')) await regionalFlow();
   else if (social) {
     const a = await open();
     const readBoard = async (p, id) => {
@@ -909,6 +1080,7 @@ try {
     const climate = await forecast.json();
     assert.equal(climate.policy.version, climate.version);
     assert(climate.policy.regions.some((r) => r.name === '杭州'));
+    await cloudDiary(a);
     const endpoint = '**/games/my-orchard';
     let interrupted = 0;
     const dropRead = async (route) => {
@@ -937,6 +1109,7 @@ try {
       assert.notEqual(neighbors.me, first.me);
       await visitOwner(b, neighbors, first.me);
       await shot(b, 'visiting');
+      assert.equal(await b.locator('#diary,#cabin,#backup,#clear-cloud').count(), 0);
       assert.equal(await b.locator('[id^=pick-],#outfit,#basket,#shop,#water').count(), 0);
       const liked = b.waitForResponse(
         (res) =>

@@ -60,6 +60,7 @@ const internalCompetitionPaths = [
   '/api/competition/v1/sessions/(?:guest|platform|refresh|upgrade|logout)',
   '/api/competition/v1/me',
   '/api/competition/v1/games/night-overwatch/runs/[a-f0-9-]{36}/resume',
+  '/api/competition/v1/games/my-orchard/diary',
   '/api/competition/v1/games/skybound-odyssey/runs/[a-f0-9-]{36}/cancel',
   '/api/competition/v1/boards/[A-Za-z0-9][A-Za-z0-9-]{0,79}',
   '/api/competition/v1/rooms(?:/(?:join|[A-F0-9]{12}(?:/(?:ready|leave|rematch|actions|role|initiative))?))?',

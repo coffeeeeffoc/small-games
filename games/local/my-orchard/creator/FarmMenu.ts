@@ -3,119 +3,100 @@ import { duration } from './Crops';
 import type { Game } from './Game';
 import { mid, leaf, brown } from './Board';
 
+const habits = [
+  '常带着雏鸡，在草根和落叶间找食。',
+  '喜欢沿浅岸散步，低头啜水，再抬起头。',
+  '跟着草香慢慢走，偶尔抖抖耳朵。',
+  '去饮水槽边等一等，它会自己走过来。',
+  '鬃毛随步伐起伏，可以骑着它沿小路兜风。',
+];
 export function farmPage(g: Game) {
   const s = g.save,
     i = g.animal,
     pool = i < pondCount,
     item = residents[i];
   const { action, cost, remaining } = careStatus(s, i);
-  const y = g.h - 130;
-  g.button('close', '回园', g.left + 54, 39, 84, () => g.play(), 'milk', 43, 16);
-  g.tag('余额 ' + s.coins, g.right - 77, 39, 116);
-  g.rect(mid, y, 350, 233, '#fff4dcf5', 24, '#b48647', 2);
-  g.button('pond', '鱼塘', 116, y - 82, 141, () => (g.animal = 0), pool ? 'green' : 'milk', 42, 17);
-  g.button(
-    'pasture',
-    '小牧场',
-    274,
-    y - 82,
-    141,
-    () => (g.animal = pondCount),
-    pool ? 'milk' : 'green',
-    42,
-    17,
-  );
+  const y = g.h - 107;
+  g.button('close', '继续逛', g.left + 62, 40, 96, () => g.leaveAlbum(), 'milk', 44, 16);
+  g.tag('金币 ' + s.coins, g.right - 77, 40, 116);
+  g.rect(mid, y, 352, 181, '#fff4dcf5', 24, '#b48647', 2);
   const start = pool ? 0 : pondCount,
     total = pool ? pondCount : residents.length - pondCount;
-  for (const d of [-1, 1])
+  for (const d of [-1, 1]) {
     g.button(
       d < 0 ? 'animal-prev' : 'animal-next',
       d < 0 ? '‹' : '›',
-      mid + d * 135,
-      y - 25,
+      mid + d * 139,
+      y - 52,
       47,
-      () => {
-        g.animal = start + ((i - start + d + total) % total);
-      },
+      () => g.observe(start + ((i - start + d + total) % total)),
       'milk',
       45,
       25,
     );
-  g.text(item.name + '  ' + (i - start + 1) + ' / ' + total, mid, y - 30, 19, brown, 207);
-  g.text(
-    action === 'wait'
-      ? duration(remaining) + '后可收取' + item.yieldName
-      : (action === 'buy' ? '试养预览 · ' : '') +
-          '投喂后 ' +
-          item.hours +
-          ' 小时 · ' +
-          item.yieldName +
-          ' +' +
-          item.revenue,
-    mid,
-    y + 13,
-    14,
-    leaf,
-    318,
-  );
+  }
+  g.text(item.name + '   ' + (i - start + 1) + ' / ' + total, mid, y - 57, 19, brown, 219);
+  const line = pool
+    ? i >= 12
+      ? '喜欢躲在水草间，细看触须和尾扇。'
+      : '轻点水面撒鱼食，等它摆着尾巴游过来。'
+    : habits[i - pondCount];
+  g.text(line, mid, y - 13, 14, leaf, 317);
   const label =
     action === 'buy'
-      ? (pool ? '放养' : '领养') + ' −' + cost
+      ? (pool ? '放养' : '领养') + '  −' + cost
       : action === 'feed'
-        ? '投喂 −' + cost
+        ? '喂食  −' + cost
         : action === 'collect'
-          ? '收取' + item.yieldName + ' +' + item.revenue
-          : '正在生长';
+          ? item.yieldName + '  +' + item.revenue
+          : duration(remaining) + ' 后再来';
   g.button(
     'care',
-    s.coins < cost ? '还差 ' + (cost - s.coins) + ' 金币' : label,
-    mid,
-    y + 70,
-    216,
+    s.coins < cost ? '差 ' + (cost - s.coins) + ' 金币' : label,
+    mid + 79,
+    y + 41,
+    146,
     () =>
       void g.trade(
         (n) => care(n, i, action),
         () => {
           g.audio(action === 'collect' ? 'coin' : 'magic');
+          if (action === 'feed') {
+            if (pool) g.yard.farm.sprinkle(g.yard.farm.swim(i, g.yard.daytime).pos);
+            else g.yard.farm.grazing.find(i).eat();
+          }
           g.message(
             action === 'buy'
-              ? '已入住，投喂后开始生长'
+              ? '已留在你的田园'
               : action === 'feed'
-                ? '已投喂，离开果园也会生长'
-                : item.yieldName + '收入 +' + item.revenue + ' 金币',
+                ? '喂好了，慢慢逛一会儿吧'
+                : item.yieldName + '换得 ' + item.revenue + ' 金币',
           );
         },
       ),
-    s.coins < cost || action === 'wait' || g.saving ? 'off' : 'green',
+    s.coins < cost || action === 'wait' || g.saving ? 'off' : 'milk',
+    46,
+    15,
   );
   if (i >= pondCount + 2 && s.livestock[i] >= 0)
+    g.button('ride', '骑上' + item.name, mid - 79, y + 41, 141, () => g.ride(), 'green', 46, 16);
+  else
     g.button(
-      'ride',
-      '骑上' + item.name,
-      mid,
-      g.h - 280,
-      145,
+      'befriend',
+      pool ? '一起看鱼' : '唤过来',
+      mid - 79,
+      y + 41,
+      141,
       () => {
-        if (g.visitor || s.livestock[i] < 0) return;
-        g.camera.ride(i, s);
         g.play();
-        g.message('摇杆移动，拖动看风景，点地面前往');
+        if (pool) g.sprinkle();
+        else {
+          g.yard.farm.grazing.find(i).approach(g.camera.feet);
+          g.message('稍等一下，它听见了');
+        }
       },
       'green',
       46,
-      17,
-    );
-  const ready = s.livestock.map((_, j) => j).filter((j) => careStatus(s, j).action === 'collect');
-  if (ready.length)
-    g.button(
-      'ready',
-      '待收取 ' + ready.length,
-      g.left + 72,
-      90,
-      118,
-      () => (g.animal = ready[0]),
-      'milk',
-      41,
-      15,
+      16,
     );
 }

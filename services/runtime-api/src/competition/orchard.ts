@@ -135,6 +135,40 @@ export const orchardAction = z.discriminatedUnion('action', [
   z.object({ action: z.literal('like'), owner: z.string().uuid() }).strict(),
 ]);
 
+// This is an account-private backup, separate from the public postcard.
+// Only the authenticated player can address it. Keep the public 1 KiB limit.
+const diaryEntry = z
+  .object({
+    at: z.number().int().min(946684800000).max(253402300799999),
+    city: z.number().int().min(0).max(14),
+    text: z
+      .string()
+      .min(1)
+      .max(480)
+      .refine(
+        (s) =>
+          s.trim().length > 0 &&
+          Array.from(s).length <= 240 &&
+          !/[\u0000-\u0009\u000b-\u001f\u007f\ud800-\udfff]/u.test(s),
+      ),
+  })
+  .strict();
+const diaryList = z.array(diaryEntry).max(48);
+export const diaryAction = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('read-diary') }).strict(),
+  z
+    .object({
+      action: z.literal('write-diary'),
+      revision: z
+        .number()
+        .int()
+        .min(0)
+        .max(Number.MAX_SAFE_INTEGER - 1),
+      entries: diaryList,
+    })
+    .strict(),
+]);
+
 export function registerOrchard(
   routes: FastifyInstance,
   orchard: ReturnType<typeof createOrchard>,
@@ -146,14 +180,45 @@ export function registerOrchard(
     async (request) =>
       orchard(await player(request.headers.authorization), orchardAction.parse(request.body)),
   );
+  routes.post(
+    '/games/my-orchard/diary',
+    { bodyLimit: 56 * 1024, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request) =>
+      orchard(await player(request.headers.authorization), diaryAction.parse(request.body)),
+  );
 }
 
 type Database = ReturnType<typeof openDatabase>['db'];
 export function createOrchard(db: Database, now: () => number) {
-  return (auth: PlayerAuth, input: z.infer<typeof orchardAction>) =>
+  return (auth: PlayerAuth, input: z.infer<typeof orchardAction> | z.infer<typeof diaryAction>) =>
     db.transaction(async (tx) => {
       const me = playerIdOf(auth);
       await assertResourceAuth(tx, auth, 'my-orchard', now());
+      if (input.action === 'read-diary') {
+        const rows = await tx.execute(sql`select value,version from runtime.cloud_saves
+          where player_id=${me} and game_id='my-orchard' and save_key='competition.diary.v1'`);
+        const record = rows[0];
+        return {
+          me,
+          revision: record ? Number(record.version) : 0,
+          diary: record ? diaryList.parse(record.value) : [],
+        };
+      }
+      if (input.action === 'write-diary') {
+        // PostgreSQL arbitrates simultaneous first writes and later revisions.
+        // Emptying the notebook retains the revision to reject stale restores.
+        const value = JSON.stringify(input.entries);
+        const rows =
+          input.revision === 0
+            ? await tx.execute(sql`insert into runtime.cloud_saves(player_id,game_id,save_key,value,version,updated_at)
+            values(${me},'my-orchard','competition.diary.v1',${value}::jsonb,1,${now()})
+            on conflict do nothing returning version`)
+            : await tx.execute(sql`update runtime.cloud_saves set value=${value}::jsonb,version=version+1,updated_at=${now()}
+            where player_id=${me} and game_id='my-orchard' and save_key='competition.diary.v1'
+              and version=${input.revision} returning version`);
+        if (!rows.length) throw new CompetitionError('DIARY_CONFLICT', 409);
+        return { me, revision: Number(rows[0]!.version) };
+      }
       if (input.action === 'weather')
         return {
           time: now(),

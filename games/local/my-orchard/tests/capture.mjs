@@ -122,6 +122,14 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
     const garden = o.fresh(now);
     garden.coins = 185;
     garden.guided = true;
+    if (mode === 'country') {
+      garden.climate.city = 0;
+      garden.collection.owned.push(125);
+      garden.collection.layout[18] = 125;
+      garden.climate.until = now + 3600000;
+      garden.light = 1;
+      garden.livestock.fill(0);
+    }
     if (orchard) {
       for (const [i, v] of [
         [39, 3],
@@ -226,6 +234,75 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
       close: () => p.context().close(),
     };
   };
+  if (mode === 'country') {
+    const { p, press, film, sweep, close } = await landscape(false, 0, true, true);
+    await pause(2690);
+    await shot(p, 'photo-country-hud');
+    await press('scenery', 2550);
+    await shot(p, 'photo-country-walk');
+    await press('show');
+    await press('farm', 350);
+    await press('crouch');
+    await press('quiet-country', 2550);
+    await film('pasture', async () => {
+      await sweep(103, -45, 1890);
+      await sweep(-204, 23, 3030);
+      await pause(430);
+    });
+    await press('show');
+    await press('residents');
+    await press('animal-prev');
+    await press('ride', 3050);
+    await film('canter', async () => {
+      await p.keyboard.down('w');
+      await pause(930);
+      await press('ride-view', 550);
+      await p.keyboard.up('w');
+      await press('gait');
+      await press('ride-quiet', 510);
+      await sweep(351, -12, 2250);
+      await pause(490);
+      await shot(p, 'photo-country-ride');
+      await sweep(-332, 21, 2010);
+      await p.keyboard.down('w');
+      await pause(1710);
+      await p.keyboard.up('w');
+      await pause(510);
+    });
+    await press('show');
+    await press('dismount');
+    await press('return-garden');
+    await press('pond', 2760);
+    await press('quiet-country', 2500);
+    await shot(p, 'photo-country-bank');
+    await press('show');
+    await press('boat');
+    await press('quiet-country', 2820);
+    await film('rowing', async () => {
+      await p.keyboard.down('w');
+      await pause(2600);
+      await p.keyboard.up('w');
+      await sweep(-210, -47, 2360);
+      await shot(p, 'photo-country-boat');
+      await pause(1760);
+    });
+    await press('show');
+    await press('return-garden');
+    await press('cabin', 2500);
+    await press('cabin-music');
+    await press('birds', 2700);
+    await shot(p, 'photo-country-cabin');
+    await film('resting', async () => {
+      await pause(1125);
+      await press('rest', 1380);
+      await press('quiet-country');
+      await sweep(-79, 10, 2180);
+      await shot(p, 'photo-country-rest');
+      await sweep(124, -17, 2280);
+    });
+    await close();
+    return;
+  }
   if (mode === 'all' || mode === 'raw' || mode === 'smoke') {
     const { p, press, turn, film, sweep, locate, close } = await landscape(false, 4);
     await locate();

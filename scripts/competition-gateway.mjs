@@ -27,6 +27,7 @@ export function isPublicCompetitionPath(pathname) {
   )
     return true;
   if (
+    pathname === '/api/competition/v1/games/my-orchard/diary' ||
     pathname.includes('/club') ||
     pathname.startsWith('/api/competition/v1/games/skybound-odyssey/runs/') ||
     pathname.startsWith('/api/competition/v1/runs/cops-robbers-realtime')

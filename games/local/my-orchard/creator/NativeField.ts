@@ -15,8 +15,7 @@ import {
   utils,
 } from 'cc';
 import { Frame, Geometry, Texture, far, near } from './Geometry';
-import { models } from './Orchard';
-import { pawFile } from './Pets';
+import { animalFiles } from './HerdRig';
 
 type Entry = { mesh: Mesh; revision: number; nodes: Node[]; active: number; last: number };
 // A separate perspective camera draws the world behind Creator's existing HUD.
@@ -55,29 +54,15 @@ export class NativeField {
         resources.load('orchard', EffectAsset, (e, r) => (e ? reject(e) : resolve(r))),
       ),
       Promise.all(
-        models.map(
-          (_, i) =>
+        animalFiles.map(
+          (file) =>
             new Promise<ArrayBuffer>((resolve, reject) => {
-              resources.load(pawFile(i), BufferAsset, (e, r) =>
-                e ? reject(e) : resolve(r.buffer()),
-              );
+              resources.load(file, BufferAsset, (e, r) => (e ? reject(e) : resolve(r.buffer())));
             }),
         ),
       ),
       Promise.all(
-        (
-          [
-            'terrain',
-            'plants',
-            'fur',
-            'sunrise',
-            'starlight',
-            'horizonA',
-            'horizonB',
-            'livestock',
-            'riding',
-          ] as const
-        ).map(
+        (['terrain', 'plants', 'fur', 'sunrise', 'starlight', 'horizonA', 'horizonB'] as const).map(
           (name) =>
             new Promise<[Texture, Texture2D]>((resolve, reject) => {
               resources.load(name + '/texture', Texture2D, (e, r) =>
@@ -101,7 +86,7 @@ export class NativeField {
       m.setProperty('albedo', textures[0][1]);
       field.materials.set(name, m);
     }
-    for (const key of ['horizonA', 'horizonB'] as const) {
+    for (const key of ['horizonA', 'horizonB', 'shadow'] as const) {
       const m = field.materials.get(key)!;
       m.setProperty('clouds', textures[3][1]);
       m.setProperty('nightClouds', textures[4][1]);

@@ -205,6 +205,9 @@ CCProgram orchard-fs %{
     float s=floor(v_tint.w+0.5);
     float night=1.-smoothstep(-.24,.24,sin((atmosphere.w-6.)*.261799388));
     if(s==22.0){
+      // Cull only precipitation under the cottage eaves. Outside rain keeps
+      // falling through the view framed by the real window openings.
+      if(abs(v_world.x-7.45)<4.31 && abs(v_world.z+28.904)<3.16 && v_world.y<4.43)discard;
       float d=length(v_world-cc_cameraPos.xyz);
       if(d<.7||v_world.y<.025)discard;
       if((atmosphere.x==10.||atmosphere.x==6.||(atmosphere.x==11.&&v_tint.x>.5))&&length(v_uv*vec2(1.,2.))>1.)discard;
@@ -233,6 +236,32 @@ CCProgram orchard-fs %{
     float dist=max(0.001,length(eye));
     vec3 viewDir=eye/dist;
     vec3 n=normalize(v_n);
+    if(s==31.){
+      float broken=.74+.26*sin(v_uv.x*41.+climate.y*1.5);
+      return vec4(mix(vec3(.86,.95,.89),vec3(.39,.53,.62),night),.51*broken);
+    }
+    if(s==30.){
+      // Thin transparent surface over the fish. Ripples distort the sky
+      // reflection more at low viewing angles than when looking straight down.
+      vec2 p=v_world.xz;
+      float t=climate.y;
+      vec2 wave=sin(p*vec2(6.7,9.4)+p.yx*vec2(2.6,-4.4)+t*vec2(1.7,-2.9));
+      wave+=.42*sin(p.yx*vec2(23.,19.)+wave*1.3+t*2.6);
+      wave+=.32*sin(p*vec2(31.,41.)+wave+t*3.7);
+      vec3 normal=normalize(vec3(wave.x*.047,1.,wave.y*.052));
+      vec3 refl=reflect(-viewDir,normal);
+      vec2 skyUv=vec2(clamp(.49+refl.x*.42,.01,.99),clamp(.46-refl.y*.56,.02,.42));
+      vec3 sky=mix(texture(clouds,skyUv).rgb,texture(nightClouds,skyUv).rgb,night);
+      vec3 bank=mix(vec3(.164,.29,.143),vec3(.041,.074,.067),night);
+      float trees=.216+.053*sin(refl.z*23.)+.039*sin(refl.x*53.);
+      vec3 environment=mix(bank,sky,smoothstep(trees-.165,trees+.18,refl.y));
+      float grazing=1.-clamp(dot(viewDir,normal),0.,1.);
+      float glare=pow(max(0.,dot(refl,sunDirection())),170.)*(1.-night);
+      float reflectivity=.19+.63*grazing*grazing;
+      vec3 lake=mix(vec3(.076,.337,.307),vec3(.047,.134,.184),night);
+      vec3 surface=mix(lake,environment,.38+.62*grazing)+vec3(.62,.57,.41)*glare;
+      return vec4(air(surface,-viewDir,dist,night),min(.93,reflectivity+glare));
+    }
     vec4 texel=texture(albedo,v_uv);
     if((s==3.0||s==4.0)&&v_coat.w>.01){
       // Eyelids occupy the bottom strip of the same atlas as the coat.
@@ -310,15 +339,27 @@ CCProgram orchard-fs %{
       base*=.73+.4*variation+.12*sin(v_uv.x*316.+v_uv.y*1.2);
       base*=mix(.74,1.04,smoothstep(0.,.45,v_uv.y));
     } else if(s==24.){
-      if(texel.a<.51)discard;
-      base*=texel.rgb;
+      // Bind-space grain follows the skeleton. Denser at the roots, with
+      // broken tips on the long feathers. Fade before high-frequency aliasing.
+      vec2 grain=v_uv*vec2(126.,31.);
+      float lock=sin(grain.y+1.36*sin(grain.x*.073)+.6*sin(v_uv.x*17.));
+      float fibre=sin(grain.x+.8*lock);
+      float detail=1.-smoothstep(.6,3.6,dist);
+      base*=1.+detail*(.035*lock+.044*fibre+.019*cos(2.1*grain.x+grain.y));
+      n=normalize(n+detail*vec3(.016*fibre,.027*lock,.018*fibre));
     } else if(s==7.0) {
       vec2 p=v_world.xz;
       vec3 dirt=texture(albedo,v_uv+vec2(0.25,0.0)).rgb;
       float trail=abs(p.x-2.4+0.5*sin(p.y*0.63)+0.15*sin(p.y*1.73));
       trail=min(trail,abs(p.y-2.4+0.36*sin(p.x*.6)));
+      if(p.x < -27.5){
+        if(cc_cameraPos.x < -12. && length(p-vec2(-38.,6.7))<4.43)discard;
+        if(p.y<2.)trail=min(trail,abs(p.x+31.9+.43*sin(p.y*.7)));
+        if(p.y>1.8)trail=min(trail,abs(length(p-vec2(-38.,6.7))-5.24));
+      }
+      if(p.y<-15.)trail=min(trail,abs(p.x-7.45));
       trail+=0.42*(texel.g-.48)+0.17*(dirt.g-.54);
-      float edge=smoothstep(0.22,0.66,trail);
+      float edge=max(smoothstep(0.22,0.66,trail),smoothstep(.03,.18,v_world.y));
       vec3 turf=texel.rgb*vec3(0.90,0.915,1.03)+vec3(.022,.016,.01);
       float ripple = sin(1.92*climate.y-dot(p,vec2(.69,-.25)));
       base*=mix(dirt*vec3(1.1,1.13,1.14),turf*(1.+.036*ripple),edge);
@@ -335,18 +376,24 @@ CCProgram orchard-fs %{
       base+=.097*pow(.5+.5*sin(29.*d.y+13.*d.x+climate.y),7.);
       base*=1.-.31*smoothstep(.435,.5,r);
       if(v_world.x < -28.){
-        // Shallow pond. The moving lines of concentrated light are distorted
-        // by a second wave field, so the bank stays still under the ripples.
-        vec2 p=v_world.xz*5.2;
-        float t=climate.y*.72;
-        vec2 warp=p+.44*sin(p.yx*1.32+t)+.32*sin(p*2.1-t);
-        float waves=sin(warp.x*1.43+t)+cos(warp.y*1.57-1.3*t)+sin(dot(warp,vec2(.9,-.82))+t);
-        float caustic=.09*pow(max(0.,1.-abs(waves)*.62),4.);
-        float reflection=.4+.31*sin(p.y*.47+p.x*.34+w*.85)+.09*waves;
-        base=mix(vec3(.056,.247,.227),vec3(.17,.425,.428),reflection)+vec3(.64,.96,.86)*caustic;
-        base+=.034*sin(p.x*4.+warp.y*2.+t);
-        base*=1.-.41*smoothstep(.34,.5,r);
+        // Dark trough walls occlude most of the sky. Small concentric waves
+        // start beneath the hand pump, instead of radiating from the bowl UV.
+        float reach=length(v_world.xz-vec2(-45.307,-6.68));
+        float ripples=.066*cos(70.*reach-climate.y*12.)*exp(-reach*3.);
+        base=mix(vec3(.113,.217,.185),vec3(.254,.434,.439),canopy)+ripples+.017*cos(17.*v_world.z-climate.y);
+        base*=1.-.39*smoothstep(.27,.5,abs(d.x));
       }
+    } else if (s==29.) {
+      vec2 p=v_world.xz*5.2;
+      float t=climate.y*.72;
+      vec2 warp=p+.44*sin(p.yx*1.32+t)+.32*sin(p*2.1-t);
+      float waves=sin(warp.x*1.43+t)+cos(warp.y*1.57-1.3*t)+sin(dot(warp,vec2(.9,-.82))+t);
+      float caustic=.079*pow(max(0.,1.-abs(waves)*.62),4.);
+      float fleck=.5+.5*sin(dot(p,vec2(13.1,9.4))+2.4*cos(p.y*8.2))*sin(p.x*11.7-p.y*3.9);
+      float shore=smoothstep(.276,.495,length(v_uv-.5));
+      base=mix(vec3(.075,.247,.214),vec3(.361,.413,.249),shore);
+      base*=.99+.08*fleck+.047*sin(p.x*.54+warp.y)+.026*waves;
+      base+=vec3(.67,.88,.65)*caustic;
     } else if (s==3.0) {
       float mask=clamp((v_tint.w-3.0)/.45,0.0,1.0);
       vec2 st=(1.-abs(1.-mod(v_coat.xy,2.)))*.244+.003;
@@ -403,8 +450,8 @@ CCProgram orchard-fs %{
     float facing=max(0.0,dot(viewDir,n));
     float spec=max(0.0,dot(n,normalize(viewDir+lightDir)));
     vec3 lit=base*sunlight;
-    if(s==4.0 || s==11.0 || s==16.0 || s==17.0 || s==18.0 || s==20.0){
-      float sharp=s==4.0?135.0:66.0;
+    if(s==4.0 || s==28.0 || s==11.0 || s==16.0 || s==17.0 || s==18.0 || s==20.0){
+      float sharp=(s==4.0||s==28.)?135.0:66.0;
       float lobes=.47*pow(spec,sharp)+.10*pow(spec,11.0);
       if(s==4.0)lobes*=.36*(1.-v_coat.w);
       if(s==11. && v_world.x < -28.)lobes*=.09;
@@ -416,6 +463,7 @@ CCProgram orchard-fs %{
       float catchLight=smoothstep(.86,.985,dot(refl,normalize(vec3(.15,.6,-.86))));
       lit+=vec3(.42,.51,.58)*catchLight*(.135+.33*rim);
     }
+    if(s==24.)lit=base*mix(sunlight,vec3(.88,.87,.85),.24)+vec3(.14,.11,.07)*rim*(.25+.75*diffuse);
     if(s>=25. && s<=27.){
       vec2 p=v_world.xz;
       // A water film softens the upper silhouette; sunlight crosses both the
@@ -431,7 +479,7 @@ CCProgram orchard-fs %{
         lit+=.043*exp(-120.*line*line);
       }else if(s==26.)lit*=.91+.09*sin(v_uv.y*53.);
       else lit=mix(lit,vec3(.19,.43,.38),v_uv.y*(.33+.15*cos(75.*v_uv.x/max(.035,v_uv.y))));
-      lit=mix(lit*.79,vec3(.15,.41,.37),.11+.23*rim)+.09*waterLight*waterLight;
+      lit=mix(lit*1.07,vec3(.15,.41,.37),.034+.15*rim-.31*v_world.y)+.09*waterLight*waterLight;
     }
     if(s==16.0||s==4.0)lit=mix(lit,base,.48);
     if(s==17.0)lit=mix(lit,base*.84,.63);
@@ -447,6 +495,13 @@ CCProgram orchard-fs %{
     if(s==4.0)moon+=vec3(.25);
     if(s==3.0||s==16.0||s==17.0)moon+=vec3(.235,.184,.125)*min(1.,climate.z);
     if(s==7.0)moon*=.72;
+    if(abs(v_world.x-7.45)<4.18 && abs(v_world.z+28.904)<3.02 && v_world.y<4.48){
+      vec3 warm=v_world-vec3(8.414,1.012,-30.064);
+      float lampLight=(.16+night*.58)/(.8+dot(warm,warm));
+      vec3 bounced=base*vec3(1.,.788,.55)*(.63+.22*max(0.,n.y));
+      lit=mix(lit,bounced,.45)+base*vec3(1.,.65,.32)*lampLight;
+      moon=mix(moon,vec3(1.,.76,.55),.42+.49*min(1.,lampLight));
+    }
     float mist=smoothstep(7.,58.,dist)*.39;
     vec3 haze=mix(vec3(.69,.79,.84),vec3(.02,.035,.07),night);
     lit=mix(lit*mix(vec3(1.),moon,night),haze,mist);

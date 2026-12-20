@@ -4,9 +4,9 @@ import { SaveStore } from './creator/SaveStore';
 import { shareChallenge } from '../../../platforms/h5/publishing.js';
 import { WebField } from './WebField';
 import { joinFields, shareFields } from './creator/Invite';
-import { currentTree, models } from './creator/Orchard';
+import { currentTree } from './creator/Orchard';
 import { phase } from './creator/Crops';
-import { pawFile } from './creator/Pets';
+import { animalFiles } from './creator/HerdRig';
 declare const ORCHARD_API: string;
 function connect(store: SaveStore): Network | undefined {
   const injected = (globalThis as any).__COMPETITION_CONFIG__;
@@ -64,7 +64,11 @@ function connect(store: SaveStore): Network | undefined {
     const owner = await identity.current();
     if (expectedMe && owner.playerId !== expectedMe) throw Error('SESSION_CHANGED');
     try {
-      const result = await post('/games/my-orchard', input, owner);
+      const result = await post(
+        input.action.endsWith('-diary') ? '/games/my-orchard/diary' : '/games/my-orchard',
+        input,
+        owner,
+      );
       identity.assertCurrent(owner);
       return result;
     } catch (error) {
@@ -80,7 +84,10 @@ const main = document.querySelector('main')!,
   nav = document.querySelector('nav')!,
   loading = document.querySelector('aside')!,
   ctx = canvas.getContext('2d', { alpha: true })!;
-const images = new Map<string, HTMLImageElement | HTMLCanvasElement>();
+const images = new Map<string, HTMLImageElement>();
+const tiles = new Map<string, HTMLCanvasElement>();
+let tintedPixels = 0;
+const maxTintedPixels = 1024 * 1024;
 async function art(name: string) {
   const img = new Image();
   img.src = './art/' + name + (name.startsWith('breed') ? '.jpg' : '.png');
@@ -91,7 +98,7 @@ function tinted(name: string, color: string) {
   const source = images.get(name)!;
   if (color === '#ffffff') return source;
   const key = name + color;
-  if (!images.has(key)) {
+  if (!tiles.has(key)) {
     const tile = document.createElement('canvas');
     tile.width = source.width;
     tile.height = source.height;
@@ -102,9 +109,19 @@ function tinted(name: string, color: string) {
     c.fillRect(0, 0, tile.width, tile.height);
     c.globalCompositeOperation = 'destination-in';
     c.drawImage(source, 0, 0);
-    images.set(key, tile);
+    const pixels = tile.width * tile.height;
+    if (pixels > maxTintedPixels) return tile;
+    while (tiles.size >= 32 || tintedPixels + pixels > maxTintedPixels) {
+      const oldest = tiles.keys().next().value!;
+      const stale = tiles.get(oldest)!;
+      tintedPixels -= stale.width * stale.height;
+      tiles.delete(oldest);
+      stale.width = stale.height = 0;
+    }
+    tiles.set(key, tile);
+    tintedPixels += pixels;
   }
-  return images.get(key)!;
+  return tiles.get(key)!;
 }
 const painter: PaintPort = {
   image(name, x, y, w, h = w, tint = '#ffffff', angle = 0) {
@@ -145,8 +162,10 @@ const painter: PaintPort = {
 class Music {
   private ctx?: AudioContext;
   private buffers = new Map<string, AudioBuffer>();
-  private loop?: AudioBufferSourceNode;
-  private wanted = false;
+  private loops = new Map<string, AudioBufferSourceNode>();
+  private pending = new Set<string>();
+  private track = '';
+  private birds = false;
   async load() {
     if (!window.AudioContext) return;
     this.ctx = new AudioContext();
@@ -157,7 +176,7 @@ class Music {
         this.buffers.set(name, await context.decodeAudioData(await raw.arrayBuffer()));
       }),
     );
-    this.music(this.wanted);
+    this.update();
   }
   unlock() {
     if (this.ctx?.state === 'suspended') void this.ctx.resume();
@@ -168,18 +187,47 @@ class Music {
     if (!c || !b) return;
     const src = c.createBufferSource();
     src.buffer = b;
-    src.loop = name === 'garden';
-    if (src.loop) this.loop = src;
     src.connect(c.destination);
     src.start();
   }
-  music(on: boolean) {
-    this.wanted = on;
-    if (on && !this.loop) this.play('garden');
-    if (!on && this.loop) {
-      this.loop.stop();
-      this.loop = undefined;
+  private update() {
+    const c = this.ctx;
+    if (!c) return;
+    const list = [this.track, this.birds ? 'warblers' : ''].filter(Boolean);
+    for (const [name, src] of this.loops)
+      if (!list.includes(name)) {
+        src.stop();
+        src.disconnect();
+        this.loops.delete(name);
+      }
+    for (const name of list) {
+      if (this.loops.has(name)) continue;
+      const buffer = this.buffers.get(name);
+      if (buffer) {
+        const src = c.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+        src.connect(c.destination);
+        this.loops.set(name, src);
+        src.start();
+      } else if (name !== 'garden' && !this.pending.has(name)) {
+        this.pending.add(name);
+        void fetch('./art/' + name + '.mp3')
+          .then((res) => res.arrayBuffer())
+          .then((bytes) => c.decodeAudioData(bytes))
+          .then((clip) => {
+            this.buffers.set(name, clip);
+            this.update();
+          })
+          .catch(() => {})
+          .finally(() => this.pending.delete(name));
+      }
     }
+  }
+  music(on: boolean, track = 'garden', birds = false) {
+    this.track = on ? track : '';
+    this.birds = birds;
+    this.update();
   }
 }
 async function start() {
@@ -190,8 +238,8 @@ async function start() {
     store.open(),
     WebField.open(field),
     Promise.all(
-      models.map(async (_, i) => {
-        const raw = await fetch('./art/' + pawFile(i) + '.bin');
+      animalFiles.map(async (file) => {
+        const raw = await fetch('./art/' + file + '.bin');
         if (!raw.ok) throw Error('伙伴加载失败');
         return raw.arrayBuffer();
       }),
@@ -204,10 +252,61 @@ async function start() {
     render: (frame) => world.render(frame),
     clear: () => ctx.clearRect(0, 0, canvas.width, canvas.height),
     sound: (id) => audio.play(id),
-    music: (on) => audio.music(on),
+    music: (on, track, birds) => audio.music(on, track, birds),
     buzz: navigator.vibrate ? () => navigator.vibrate(9) : undefined,
     ads: (globalThis as any).SmallGamesRewardAds,
     debug: window.SmallGamesDev?.isEnabled(),
+    overlay() {
+      const toggle = document
+        .querySelector('[data-game-dev-tools]')
+        ?.shadowRoot?.querySelector('[data-toggle]');
+      if (!toggle) return;
+      const r = toggle.getBoundingClientRect(),
+        stage = canvas.getBoundingClientRect();
+      if (!r.width || !stage.height) return;
+      const k = h / stage.height;
+      return {
+        left: (r.left - stage.left) * k,
+        right: (r.right - stage.left) * k,
+        top: (r.top - stage.top) * k,
+        bottom: (r.bottom - stage.top) * k,
+      };
+    },
+    async editText(initial, limit) {
+      const dialog = document.querySelector<HTMLDialogElement>('#write-entry')!;
+      const field = dialog.querySelector('textarea')!,
+        count = dialog.querySelector('output')!,
+        done = dialog.querySelector<HTMLButtonElement>('button[value=ok]')!;
+      field.value = initial;
+      const update = () => {
+        const n = Array.from(field.value).length;
+        count.textContent = n + ' / ' + limit;
+        done.disabled = n > limit;
+      };
+      field.oninput = update;
+      update();
+      // A tap from the canvas can synthesize a click after pointerup, by
+      // which time a new dialog button may occupy that exact pixel.
+      let startedInside = false;
+      dialog.onpointerdown = () => {
+        startedInside = true;
+      };
+      dialog.onclick = (e) => {
+        if (e.detail && !startedInside) e.preventDefault();
+      };
+      dialog.returnValue = '';
+      dialog.showModal();
+      field.focus();
+      return new Promise<string | undefined>((resolve) => {
+        dialog.onclose = () => {
+          resolve(dialog.returnValue === 'ok' ? field.value : undefined);
+          field.value = '';
+          dialog.onclose = null;
+          field.oninput = null;
+          dialog.onpointerdown = dialog.onclick = null;
+        };
+      });
+    },
     async readCode() {
       const dialog = document.querySelector<HTMLDialogElement>('#read-code')!,
         field = dialog.querySelector('input')!;
@@ -300,6 +399,7 @@ async function start() {
     const garden = game.garden;
     const stage = String(phase(currentTree(garden), garden.now));
     const companion = game.yard.kennel.byId(c.watching)?.state ?? '';
+    if (data.area !== c.area) data.area = c.area;
     if (data.phase !== stage) data.phase = stage;
     if (data.tree !== String(garden.tree)) data.tree = String(garden.tree);
     if (data.pet !== companion) data.pet = companion;

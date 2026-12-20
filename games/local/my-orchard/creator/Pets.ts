@@ -67,7 +67,6 @@ export const petMood: Record<Activity, string> = {
   bark: '在跟你打招呼',
 };
 export type PetData = (ArrayBuffer | undefined)[];
-export const pawFile = (i: number) => 'paw' + i;
 const face = (delta: V) => Math.atan2(delta[0], delta[2]);
 const xzDistance = (a: V, b: V) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const ahead = (owner: CameraRig, d: number, side: number) =>

@@ -1,3 +1,4 @@
+import type { Entry } from './Diary';
 import type { Game } from './Game';
 import { postcard, readCard } from './Invite';
 import { mid, brown, leaf } from './Board';
@@ -5,6 +6,8 @@ import { mid, brown, leaf } from './Board';
 type Row = { owner: string; score: number; rank: number };
 type Board = { entries: Row[]; me: string; mine: Row | null; more: boolean };
 type Intent =
+  | { action: 'read-diary' }
+  | { action: 'write-diary'; revision: number; entries: Entry[] }
   | { action: 'weather'; version: number }
   | { action: 'visit' | 'like'; owner: string }
   | { action: 'list'; sort: string; page: number }
@@ -15,6 +18,8 @@ export type Network = (
   expectedMe?: string,
 ) => Promise<
   Board & {
+    revision?: number;
+    diary?: Entry[];
     card?: string;
     liked?: boolean;
     policy?: import('./Climate').Policy;

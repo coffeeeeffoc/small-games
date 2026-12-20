@@ -446,18 +446,35 @@ test('all eleven breeds and active companions fit into one full public garden', 
   assert.equal(visitor.plots.length, 168);
 });
 
+import { readFileSync } from 'node:fs';
+import { HerdLibrary, animalFiles } from '../creator/HerdRig.ts';
 import { CameraRig } from '../creator/Camera.ts';
 import { bounds } from '../creator/Meadow.ts';
 
 test('each owned mount raises the rider view, moves inside the fence, turns, and returns on foot', () => {
   const s = fresh(now);
-  const rig = new CameraRig();
+  const library = new HerdLibrary(
+    animalFiles.map((name) =>
+      name.startsWith('herd')
+        ? new Uint8Array(readFileSync(new URL('../creator/art/' + name + '.bin', import.meta.url)))
+            .buffer
+        : undefined,
+    ),
+  );
+  const rig = new CameraRig(undefined, library);
   for (let i = 18; i <= 20; i++) {
     rig.reset();
     rig.ride(i, s);
     rig.update(s, 0.05, true);
-    assert.equal(rig.view.eye[1], [1.65, 2.1, 2.36][i - 18]);
-    assert.equal(rig.mount.draw().mesh.texture, 'riding');
+    assert(rig.view.eye[1] > 1.55);
+    const pov = rig.mount.draw();
+    assert(pov.some((m) => m.mesh.texture === 'solid' && m.mesh.positions.length > 24000));
+    rig.switchRide();
+    rig.update(s, 0.02, true);
+    const chase = rig.mount.draw();
+    assert(chase[2].mesh.positions.length > pov[2].mesh.positions.length);
+    assert(Math.hypot(rig.view.eye[0] - rig.feet[0], rig.view.eye[2] - rig.feet[2]) > 2.5);
+    rig.switchRide();
     const initial = rig.feet[2];
     rig.keys.add('KeyW');
     for (let n = 0; n < 25; n++) rig.update(s, 0.04, false);

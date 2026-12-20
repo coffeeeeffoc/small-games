@@ -1,6 +1,8 @@
-// The three-dimensional orchard replaces these 2D images from 438ee87a.
+// The three-dimensional orchard replaces these 2D images from 438ee87a and 82552815.
 // Bind binary assets by their Git blob IDs instead of decoding them as text.
 export const orchardAssetRetirementBlobs = Object.freeze({
+  'games/local/my-orchard/creator/art/livestock.png': '4087e7ae60b15fc83aa64d8c05a745c1916285d4',
+  'games/local/my-orchard/creator/art/riding.png': '836dc34d3cd745093807cb172032ac14b989a25c',
   'games/local/my-orchard/creator/art/artpet0.png': '591c71210205b69075b96c422a7f1eba7f77c42d',
   'games/local/my-orchard/creator/art/artpet1.png': '26eb4eb3e3314ba12350a2c449cb0cea37c96ff3',
   'games/local/my-orchard/creator/art/artpet2.png': '231e4caa6585515297d702cd0ea04922fed50782',

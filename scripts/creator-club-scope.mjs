@@ -173,9 +173,20 @@ const skyboundReviews = Object.freeze({
   },
 });
 const localPreviewReviews = Object.freeze({
+  // Adjacent hashes are reviewed preview changes, in chronological order.
+  'scripts/competition-gateway.mjs': [
+    'f5171cbd792e849ddb490038e2e1e7173e3b9f5c6e78eec7b04986be27939a37',
+    'f6530e40513b254dd5e507e66c9600400d17596ad259f44182bd84de0006ed32',
+  ],
+  'scripts/competition-gateway.test.mjs': [
+    '816515c3c22cf5938f9d221031f4272129eeec84539994d8ce89ef5d3f1d9a05',
+    'c15863a5b3c325c8d8a2f4b3c532aaa041f3579c14191559f42eecfc3000e4c6',
+  ],
   'infra/docker/carrom-preview.conf': [
     '123d4336fc8d3508af3c1ad54b917653fcbd31bc221e968836c69671e244a531',
     '5c9a28e6c5566ec4d2f52595d618251202e47e1f00beff1d906d59a93caba1de',
+    '3ced437164e5f070b83b89d8b380858e071ffdea4b6a7a830f3ca29abe596cc7',
+    '8105c3321f26386e669d1ef76016dac416be17064e1bcb0b02c879da153cce04',
   ],
   'scripts/carrom-local-backend.mjs': [
     'b650f41ba7d6cc606ce184d0920564d5183c8adca6d45bc6e74edb4b5cffb0ce',
@@ -205,14 +216,12 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
   }
   if (projectFiles.has(file)) return readHead(file)?.trim() ? 'creator' : null;
   if (Object.hasOwn(localPreviewReviews, file)) {
-    const [before, after] = localPreviewReviews[file];
-    if (
-      file === 'infra/docker/carrom-preview.conf' &&
-      digest(readBase(file)) === after &&
-      digest(readHead(file)) === '3ced437164e5f070b83b89d8b380858e071ffdea4b6a7a830f3ca29abe596cc7'
-    )
-      return 'localPreview';
-    if (digest(readHead(file)) === after && digest(readBase(file)) === before)
+    const reviewed = localPreviewReviews[file];
+    const next = reviewed.indexOf(digest(readHead(file)));
+    const before = digest(readBase(file));
+    if (next > 0 && reviewed[next - 1] === before) return 'localPreview';
+    // The last successful dev build predates both the orchard and its diary.
+    if (file === 'infra/docker/carrom-preview.conf' && next === 3 && before === reviewed[1])
       return 'localPreview';
   }
   const match =

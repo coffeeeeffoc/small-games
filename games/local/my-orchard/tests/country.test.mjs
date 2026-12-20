@@ -1,0 +1,491 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fresh, enterGarden, valid } from '../creator/Orchard.ts';
+import { mature } from '../creator/Crops.ts';
+import { postcard } from '../creator/Invite.ts';
+import { SaveStore, storageBytes } from '../creator/SaveStore.ts';
+import { validEntries, maxEntries, maxText } from '../creator/Diary.ts';
+import { Game } from '../creator/Game.ts';
+import { CameraRig } from '../creator/Camera.ts';
+import { nativeEditor } from '../creator/Keyboard.ts';
+import { HerdLibrary, animalFiles } from '../creator/HerdRig.ts';
+import { Grazing } from '../creator/Grazing.ts';
+import { bankRadius, onPasture, drinking, gateX, gateZ, pond, hut } from '../creator/Paths.ts';
+import { Shoal, bottom, pool } from '../creator/Pond.ts';
+import { add, sub, len, project, rad } from '../creator/Geometry.ts';
+const now = Date.UTC(2026, 11, 20, 4);
+const herd = new HerdLibrary(
+  animalFiles.map((name) =>
+    name.startsWith('herd')
+      ? new Uint8Array(readFileSync(new URL('../creator/art/' + name + '.bin', import.meta.url)))
+          .buffer
+      : undefined,
+  ),
+);
+const entry = { at: now, city: 1, text: '🍎'.repeat(maxText) };
+
+function sdk() {
+  const records = new Map();
+  return {
+    records,
+    used: 20,
+    writes: 0,
+    getStorageSync(name) {
+      return records.get(name) || '';
+    },
+    setStorageSync(name, value) {
+      this.writes++;
+      records.set(name, value);
+    },
+    getStorageInfoSync() {
+      return { currentSize: this.used, limitSize: 10240 };
+    },
+  };
+}
+
+test('15 full-sized orchards and an emoji notebook fit in separate storage slots', async () => {
+  const device = sdk(),
+    store = new SaveStore(device);
+  await store.open();
+  const s = fresh(now);
+  s.coins = 90000;
+  const policy = s.climate.policy;
+  s.climate.policy = {
+    ...policy,
+    regions: Array.from({ length: 15 }, (_, id) => ({ ...policy.regions[id % 8], id })),
+  };
+  for (let id = 0; id < 15; id++) {
+    assert(enterGarden(s, id, id ? 'coins' : 'visit'));
+    s.plots = Array.from({ length: 168 }, (_, i) => mature(i % 8, s.now, i));
+  }
+  assert(valid(s));
+  assert.equal(s.estates.length, 14);
+  const packed = JSON.stringify(s);
+  const notes = Array(maxEntries).fill(entry);
+  assert(validEntries(notes));
+  const diary = JSON.stringify(notes);
+  assert(!validEntries([...notes, entry]));
+  assert(!validEntries([{ ...entry, text: entry.text + 'x' }]));
+  assert(!validEntries([{ ...entry, text: '\ud800' }]));
+  assert(!validEntries([{ ...entry, text: ' \n ' }]));
+  assert(storageBytes(packed) < 768 * 1024 && storageBytes(diary) < 56 * 1024);
+  for (const text of [packed, diary, 'a\u007f\u0080中🐮\ud800!\udfff']) {
+    assert.equal(storageBytes(text), Buffer.byteLength(text));
+  }
+  console.log('MAX_ORCHARD_AND_DIARY_BYTES', storageBytes(packed), storageBytes(diary));
+  assert(await store.write(s));
+  await store.journal({ previous: '', next: diary });
+  assert.equal(device.records.size, 2);
+  assert.equal(await store.journal(), diary);
+  assert.equal((await new SaveStore(device).open()).estates.length, 14);
+});
+
+test('preflight, write-time quota errors, stale tabs and oversized records leave stored data intact', async () => {
+  const device = sdk(),
+    store = new SaveStore(device);
+  await store.open();
+  const s = fresh(now);
+  s.coins = 125;
+  assert(await store.write(s));
+  const original = JSON.stringify(s);
+  const saved = JSON.stringify([{ ...entry, text: '春天' }]);
+  await store.journal({ previous: '', next: saved });
+  device.used = 10239;
+  s.coins = 12000;
+  assert.equal(await store.write(s), false);
+  assert(store.full && store.failed);
+  assert.equal(device.writes, 2);
+  await assert.rejects(
+    store.journal({ previous: saved, next: JSON.stringify([entry]) }),
+    /STORAGE_FULL/,
+  );
+  assert.equal(await store.journal(), saved);
+  assert.equal((await new SaveStore(device).open()).coins, 125);
+  device.used = 21;
+  await assert.rejects(store.journal({ previous: '', next: '[]' }), /STALE_DIARY/);
+  await assert.rejects(
+    store.journal({ previous: saved, next: '🐈'.repeat(16000) }),
+    /STORAGE_FULL/,
+  );
+  assert.equal(await store.write({ ...s, extra: 'x'.repeat(800 * 1024) }), false);
+  assert.equal(device.records.get('my-orchard-v1'), original);
+  const failing = new SaveStore({
+    ...device,
+    setStorageSync() {
+      throw { name: 'QuotaExceededError' };
+    },
+  });
+  await failing.open();
+  assert.equal(await failing.write(s), false);
+  assert(failing.full);
+  assert.equal(device.records.get('my-orchard-v1'), original);
+  assert(await store.write(s));
+  assert(!store.failed && !store.full);
+  assert.equal(await store.journal(), saved);
+});
+
+test('local diary stays off the postcard, requires confirmation for cloud transfers and keeps drafts on storage failure', async () => {
+  const dev = sdk(),
+    store = new SaveStore(dev);
+  await store.open();
+  const save = fresh(now);
+  save.climate.city = 0;
+  let remote = [],
+    rev = 0,
+    owner = 'alice';
+  const game = new Game(save, store, {
+    sound() {},
+    music() {},
+    network: async (input, who) => {
+      if (input.action === 'weather') return {};
+      if (who && who !== owner) throw Error('SESSION_CHANGED');
+      if (input.action === 'write-diary') {
+        if (input.revision !== rev) throw Error('DIARY_CONFLICT');
+        remote = input.entries;
+        rev++;
+      }
+      return { diary: remote, me: owner, revision: rev };
+    },
+  });
+  game.visit('cabin');
+  const d = game.diary,
+    code = postcard(save);
+  await d.open(game);
+  d.begin(game, true);
+  d.draft = '今日赏花。\n🍃';
+  await d.commit(game);
+  assert.equal(d.entries.length, 1);
+  assert.equal(remote.length, 0);
+  assert.equal(postcard(game.save), code);
+  await d.prepare(game, 'backup');
+  assert.equal(rev, 0);
+  await d.accept(game);
+  assert.equal(remote.length, 1);
+  d.confirm = 'delete';
+  await d.accept(game);
+  assert.equal(d.entries.length, 0);
+  await d.prepare(game, 'restore');
+  assert.equal(d.entries.length, 0);
+  await d.accept(game);
+  assert.equal(d.entries[0].text, '今日赏花。\n🍃');
+  d.begin(game, false);
+  d.draft = '🦋'.repeat(45);
+  dev.used = 10239;
+  await d.commit(game);
+  assert(d.editing && d.draft.length === 90);
+  assert.equal(d.entries[0].text, '今日赏花。\n🍃');
+  dev.used = 12;
+  await d.commit(game);
+  await d.prepare(game, 'backup');
+  rev++;
+  await d.accept(game);
+  assert.equal(remote[0].text, '今日赏花。\n🍃');
+  await d.prepare(game, 'clear');
+  owner = 'bob';
+  await d.accept(game);
+  assert.equal(remote.length, 1);
+  owner = 'alice';
+  await d.prepare(game, 'clear');
+  await d.accept(game);
+  assert.equal(remote.length, 0);
+  assert.equal(d.entries.length, 1);
+  game.trial = true;
+  await d.open(game);
+  assert.equal(d.entries.length, 0);
+  d.begin(game, true);
+  d.draft = 'trial';
+  await d.commit(game);
+  await d.prepare(game, 'backup');
+  assert.equal(d.confirm, undefined);
+  assert(!(await store.journal()).includes('trial'));
+  game.trial = false;
+  game.visitor = fresh(now);
+  game.go('play');
+  await d.open(game);
+  assert.equal(game.page, 'play');
+});
+
+test('native keyboard completes once and unregisters its listener, including failures', async () => {
+  const listeners = new Set();
+  const api = {
+    showKeyboard(opt) {
+      assert.equal(opt.defaultValue, '田园');
+      assert.equal(opt.multiple, true);
+    },
+    onKeyboardComplete(fn) {
+      listeners.add(fn);
+    },
+    offKeyboardComplete(fn) {
+      listeners.delete(fn);
+    },
+  };
+  const draft = nativeEditor(api)('田园', 240);
+  assert.equal(listeners.size, 1);
+  for (const f of listeners) f({ value: '落雨\n🍎' });
+  assert.equal(await draft, '落雨\n🍎');
+  assert.equal(listeners.size, 0);
+  await assert.rejects(
+    nativeEditor({
+      ...api,
+      showKeyboard(o) {
+        o.fail();
+      },
+    })('', 240),
+  );
+  assert.equal(listeners.size, 0);
+  assert.equal(nativeEditor({}), undefined);
+});
+test('the full rigs deform, articulate the drinking chain and cast planted foot contacts', () => {
+  for (let kind = 0; kind < 7; kind++) {
+    const rig = herd.create(kind);
+    const { meta, weights } = rig.body;
+    assert.equal(meta.names.length, kind < 2 ? 53 : kind >= 5 ? 52 : 32);
+    assert(rig.body.feet.length >= 2 && weights.some((v) => v > 0 && v < 1));
+    const p = rig.geometry.positions;
+    rig.animate('rest', 0.05);
+    const initial = p.slice();
+    rig.animate('walk', 0.2, 0.073);
+    assert(p.some((x, k) => Math.abs(x - initial[k]) > 0.001));
+    const lifted = rig.muzzle[1];
+    rig.animate('graze', 1, 0);
+    assert(rig.muzzle[1] < lifted && p.every(Number.isFinite));
+    if (kind < 5) {
+      rig.animate('drink', 0.86, 0, 0, kind < 2 ? 0.08 : 0.217);
+      assert(rig.muzzle[1] < lifted);
+      if (kind >= 2) assert(Math.abs(rig.muzzle[1] * (kind === 2 ? 1.16 : 1) - 0.23) < 0.089);
+    }
+    for (const model of rig.draw([0, 0, 0], 0)) {
+      assert(['solid', 'shadow'].includes(model.mesh.texture));
+      assert(model.mesh.indices16.every((id) => id * 3 < model.mesh.positions.length));
+    }
+  }
+});
+
+test('walk through the west gate, keep visitors inside, walk the bank, row, lie down and return', () => {
+  const s = fresh(now),
+    c = new CameraRig();
+  c.feet = [gateX + 0.6, 0, gateZ];
+  c.yaw = -Math.PI / 2;
+  c.keys.add('KeyW');
+  for (let i = 0; i < 34; i++) c.update(s, 0.04, false);
+  assert(c.feet[0] > gateX);
+  c.explore = true;
+  for (let i = 0; i < 34; i++) c.update(s, 0.04, false);
+  assert(c.feet[0] < gateX);
+  c.visit('pond');
+  c.keys.add('KeyW');
+  for (let i = 0; i < 110; i++) c.update(s, 0.04, false);
+  assert(len(sub(c.feet, pond)) > bankRadius);
+  c.setBoat(true);
+  c.keys.add('KeyW');
+  for (let i = 0; i < 234; i++) {
+    c.update(s, 0.04, false);
+    assert(len(sub(c.feet, pond)) < bankRadius - 1.32);
+  }
+  c.setBoat(false);
+  assert(!c.boat && len(sub(pond, c.feet)) > bankRadius);
+  c.visit('orchard');
+  const original = c.feet;
+  c.visit('cabin');
+  const previous = c.feet;
+  c.lie(false);
+  c.keys.add('KeyW');
+  for (let i = 0; i < 50; i++) c.update(s, 0.04, false);
+  assert(c.view.eye[1] < 1.1 && c.view.eye[1] > 0.92);
+  assert.equal(c.rest, 1);
+  assert(len(sub(c.feet, hut)) < 3);
+  c.lie(true);
+  assert.deepEqual(c.feet, previous);
+  c.visit('orchard');
+  assert.deepEqual(c.feet, original);
+});
+
+test('independent pasture routines reach grazing and drinking without jumps or intersecting neighbours', () => {
+  const g = new Grazing(herd),
+    c = new CameraRig(),
+    v = c.view;
+  c.visit('pasture');
+  // Exercise the simulation off-screen so no full mesh uploads are required.
+  v.eye = [4, 1.6, 0];
+  const actions = g.herd.map(() => new Set()),
+    start = g.herd.map((a) => a.pos);
+  let worst = Infinity;
+  for (let i = 0; i < 2400; i++) {
+    const before = g.herd.map((a) => a.pos);
+    g.draw(c, v, i / 20, 0.05, -1);
+    for (const a of g.herd) {
+      actions[a.id].add(a.action);
+      assert(len(sub(a.pos, before[a.id])) < 0.085, 'uninterrupted step ' + a.id);
+      for (const b of g.herd)
+        if (a !== b) worst = Math.min(worst, len(sub(a.pos, b.pos)) - a.radius - b.radius);
+    }
+  }
+  assert(worst >= -0.001, 'minimum clearance ' + worst);
+  for (let i = 0; i < 5; i++) {
+    assert(
+      actions[i].has('walk') && actions[i].has('graze') && actions[i].has('drink'),
+      i + ' ' + [...actions[i]].join('/'),
+    );
+    assert(len(sub(g.herd[i].pos, start[i])) > 0.1);
+  }
+});
+
+test('swimmers stay below the water, dive under a passing keel, and return to their shoal without teleporting', () => {
+  const fish = new Shoal(),
+    dt = 1 / 30;
+  const meshes = pool();
+  assert.equal(meshes.water.texture, 'shadow');
+  assert.equal(meshes.bed.texture, 'solid');
+  const before = Array.from({ length: 16 }, (_, i) => fish.at(i, 0).pos);
+  let closest = 9,
+    dives = 0;
+  for (let i = 0; i < 590; i++) {
+    const t = i * dt;
+    if (i === 163) fish.sprinkle(pond);
+    const hull = i < 53 ? before[2] : add(pond, [Math.sin(t * 1.6) * 3, 0, Math.cos(t) * 0.4]);
+    fish.step(t, dt, hull, t * 0.47);
+    for (let id = 0; id < 16; id++) {
+      const { pos, yaw } = fish.at(id, t);
+      assert(Number.isFinite(yaw) && pos[1] < 0.04 && pos[1] > bottom);
+      assert(len(sub(pos, before[id])) < 0.039, 'continuous approach ' + id);
+      assert(len(sub(pos, pond)) < bankRadius - 0.57);
+      before[id] = pos;
+      if (id === 2 && pos[1] < -0.29) dives++;
+      if (i >= 185 && i < 351) closest = Math.min(closest, len(sub(pos, pond)));
+    }
+  }
+  assert(closest < 0.59 && dives > 1);
+  assert.equal(fish.grains, undefined);
+});
+
+test('album follows each swimmer above the card and returns the player to the same boat and heading', () => {
+  const game = new Game(fresh(now), new SaveStore(sdk()), { music() {}, sound() {} });
+  game.visit('pond');
+  game.boardBoat();
+  const c = game.camera;
+  c.yaw += 1.37;
+  c.pitch = -0.67;
+  const { feet, yaw, pitch, boatYaw } = c;
+  c.update(game.save, 0.033, false);
+  assert.equal(c.boatYaw, boatYaw);
+  for (let i = 0; i < 16; i++) {
+    game.observe(i);
+    c.update(game.save, 0.04, false);
+    const farm = game.yard.farm,
+      v = farm.portrait(c.view, i, 2);
+    const p = project(v, farm.swim(i, 2).pos);
+    assert(
+      p.z > 0 &&
+        Math.abs(p.x / v.width - 0.5) < 0.001 &&
+        p.y / v.height < 0.44 &&
+        p.y / v.height > 0.35,
+    );
+  }
+  game.leaveAlbum();
+  assert(c.boat && c.area === 'pond');
+  assert.deepEqual(
+    { feet: c.feet, yaw: c.yaw, pitch: c.pitch, boatYaw: c.boatYaw },
+    { feet, yaw, pitch, boatYaw },
+  );
+});
+
+test('an async storage check leaves room for identity and coalesces only queued autosaves', async () => {
+  const device = sdk();
+  delete device.getStorageInfoSync;
+  device.getStorageInfo = (o) => Promise.resolve({ limitSize: 2048, currentSize: device.used });
+  const store = new SaveStore(device);
+  const s = await store.open();
+  const saves = [];
+  for (let i = 0; i < 120; i++) {
+    s.coins = i;
+    saves.push(store.write(s, true));
+  }
+  saves.push(store.write({ ...s, coins: 300 }));
+  saves.push(store.write({ ...s, coins: 301 }, true), store.write({ ...s, coins: 302 }, true));
+  assert((await Promise.all(saves)).every(Boolean));
+  assert.equal(device.writes, 3);
+  assert.equal(JSON.parse(device.records.get('my-orchard-v1')).coins, 302);
+  device.used = 2040;
+  await assert.rejects(
+    store.journal({ previous: '', next: JSON.stringify([entry]) }),
+    /STORAGE_FULL/,
+  );
+  assert.equal(device.records.size, 1);
+  device.used = 101;
+  assert.equal(await store.write({ ...s, extra: 'x'.repeat(501 * 1024) }), false);
+  assert.equal(JSON.parse(device.records.get('my-orchard-v1')).coins, 302);
+});
+
+test('native draft survives backgrounding and SDKs with only confirm or promise failures release listeners', async () => {
+  const listeners = new Map();
+  const sdk = { showKeyboard() {}, hideKeyboard() {} };
+  for (const event of ['Confirm', 'Input']) {
+    sdk['onKeyboard' + event] = (fn) => listeners.set(event, fn);
+    sdk['offKeyboard' + event] = (fn) => {
+      if (listeners.get(event) === fn) listeners.delete(event);
+    };
+  }
+  const edit = nativeEditor(sdk);
+  const first = edit('春', 240);
+  listeners.get('Input')({ value: '春暖花开' });
+  edit.cancel();
+  assert.equal(await first, '春暖花开');
+  assert.equal(listeners.size, 0);
+  const next = edit('春', 240);
+  listeners.get('Confirm')({ value: '雨后' });
+  assert.equal(await next, '雨后');
+  sdk.showKeyboard = () => Promise.reject(Error('no keyboard'));
+  await assert.rejects(edit('', 240), /UNAVAILABLE/);
+  assert.equal(listeners.size, 0);
+});
+
+test('a notebook write racing the last autosave cannot spend its quota twice', async () => {
+  const device = sdk();
+  const value = JSON.stringify(Array.from({ length: maxEntries }, () => entry));
+  const initial = Math.ceil(Math.max(value.length * 2, storageBytes(value)) / 1024) + 16;
+  let free = initial;
+  const checked = [];
+  device.getStorageInfoSync = () => undefined;
+  device.getStorageInfo = ({ success }) => {
+    const estimate = free;
+    checked.push(estimate);
+    setTimeout(() => success({ limitSize: 1024, currentSize: 1024 - estimate }), 0);
+  };
+  const write = device.setStorageSync.bind(device);
+  device.setStorageSync = (name, value) => {
+    free -= Math.ceil(Math.max(value.length * 2, storageBytes(value)) / 1024);
+    write(name, value);
+  };
+  const store = new SaveStore(device);
+  const s = await store.open();
+  const main = store.write(s, true);
+  const note = store.journal({ previous: '', next: value });
+  assert(await main);
+  assert(free >= 16);
+  await assert.rejects(note, /STORAGE_FULL/);
+  assert.deepEqual(checked, [initial, free]);
+  assert.equal(device.writes, 1);
+  assert.equal(await store.journal(), '');
+  free = 1024;
+  assert.equal(await store.journal({ previous: '', next: value }), value);
+});
+
+test('a grazing mount can ride out of the trough and leave a safe landing on the open side', () => {
+  for (let i = 18; i <= 20; i++) {
+    const g = new Grazing(herd),
+      a = g.find(i);
+    a.release(
+      add(drinking, [a.radius + 0.39, 0, i === 20 ? -2.44 : i === 18 ? 2.37 : 0]),
+      -Math.PI / 2,
+    );
+    const { pos, facing } = g.departure(i);
+    for (let n = 0.1; n <= 3; n += 0.1) {
+      const p = add(pos, rad(facing, n));
+      assert(len(sub(onPasture(g.avoid(p, a.radius, i), a.radius), p)) < 0.01);
+    }
+    const feet = g.dismount(i, pos, 0);
+    for (const o of g.herd) assert(len(sub(o.pos, feet)) >= o.radius + 0.289);
+    assert.deepEqual(onPasture(feet, 0.29), feet);
+  }
+});

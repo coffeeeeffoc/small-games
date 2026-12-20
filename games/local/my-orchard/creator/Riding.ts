@@ -2,114 +2,153 @@ import {
   add,
   angleDiff,
   clamp,
-  gray,
-  instance,
   len,
   Model,
-  Shape,
+  mul,
+  pi,
+  rad,
+  rot,
   smooth,
-  Surface,
-  turn,
-  unit,
   V,
+  View,
+  zero,
 } from './Geometry';
+import { animalScale, HerdRig } from './HerdRig';
 import { pondCount, residents } from './Husbandry';
+import { grazingRadii } from './Paths';
+import { Rider } from './Rider';
 
+// Width at knee, seat above spine, bridle width, walk, trot.
 const mounts = [
-  // Rider eye height, walking speed, trotting speed, stride, neck width.
-  [1.65, 1.62, 2.27, 1.21, 0.42],
-  [2.1, 1.85, 2.85, 1.82, 0.46],
-  [2.36, 2.45, 4.35, 2.63, 0.43],
+  [0.248, 0.183, 0.074, 1.12, 2.12],
+  [0.355, 0.258, 0.164, 1.42, 2.85],
+  [0.337, 0.278, 0.157, 1.81, 4.31],
 ];
 export const mountIndex = (animal: number) => animal - pondCount - 2;
-
-// Tessellate a curved neck from poll to withers. Perspective foreshortens
-// the neck naturally when looking down. The head lags behind a turn.
-function neck(index: number) {
-  const g = new Shape('riding');
-  const [left, right] = [
-    [1, 510],
-    [514, 1034],
-    [1041, 1534],
-  ][index];
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24,
-      crest = Math.sin(t * Math.PI);
-    for (let j = 0; j <= 16; j++) {
-      const x = j / 8 - 1,
-        depth = 0.97 - 0.79 * t;
-      const k = g.vertex(
-        [x * mounts[index][4] * 0.5, -0.214 - 0.67 * t - 0.078 * x * x * crest, -depth],
-        unit([x * 0.52 * crest, 0.83, 0.67]),
-        gray(1.05),
-        Surface.Livestock,
-        (left + ((right - left) * j) / 16) / 1536,
-        0.003 + t * 0.994,
-      );
-      if (i && j) g.panel(k - 18, k - 17, k - 1, k);
-    }
-  }
-  return g.finish();
-}
 
 export class Riding {
   readonly index: number;
   readonly name: string;
   readonly radius: number;
-  private mesh: ReturnType<typeof neck>;
-  private heading: number;
   private progress = 0;
   private phase = 0;
-  private time = 0;
   private motion = 0;
-  private pos: V = [0, 0, 0];
+  private feet: V = zero;
+  private seat: V = zero;
+  private rider?: Rider;
+  private angle: number;
+  private lift = 0;
+  private roll = 0;
+  private lean = 0;
   fast = false;
+  third = false;
   constructor(
     readonly animal: number,
     yaw: number,
+    readonly rig?: HerdRig,
+    private outfit = 0,
   ) {
     this.index = mountIndex(animal);
     this.name = residents[animal].name;
-    this.radius = [0.56, 0.78, 0.85][this.index];
-    this.mesh = neck(this.index);
-    this.heading = yaw;
+    this.radius = grazingRadii[this.index];
+    this.angle = pi - yaw;
+  }
+  get povPitch() {
+    return [-0.43, -0.249, -0.172][this.index];
+  }
+  switchView() {
+    this.third = !this.third;
+    this.rider = undefined;
   }
   pace(fast: boolean) {
-    return mounts[this.index][this.fast || fast ? 2 : 1] * smooth(this.progress);
+    return mounts[this.index][this.fast || fast ? 4 : 3] * smooth(this.progress);
   }
   get stride() {
-    return Math.floor(this.phase / Math.PI);
+    return this.rig?.stride ?? Math.floor(this.phase / pi);
+  }
+  get facing() {
+    return this.angle;
   }
   step(feet: V, yaw: number, delta: V, dt: number, reduced: boolean) {
-    const [height, , , stride] = mounts[this.index];
-    const distance = len(delta);
-    this.progress = reduced ? 1 : Math.min(1, this.progress + dt / 0.75);
-    const climb = smooth(this.progress);
-    this.phase += (turn * distance) / stride;
-    this.motion += ((distance > 0.001 ? 1 : 0) - this.motion) * Math.min(1, dt * 8);
-    this.time += dt;
-    const roll = reduced ? 0 : Math.sin(this.phase) * this.motion;
-    const lift = reduced ? 0 : Math.sin(this.phase * 2) * this.motion;
-    const shift = angleDiff(this.heading, yaw);
-    this.heading = yaw - clamp(shift * Math.exp(-dt * 6), -0.48, 0.48);
-    const heightNow =
-      1.55 + (height - 1.55) * climb + (reduced ? 0 : Math.sin(climb * Math.PI) * 0.16);
-    const eye = add(feet, [
-      0.021 * roll * Math.cos(yaw),
-      heightNow + lift * 0.021,
-      0.021 * roll * Math.sin(yaw),
-    ]);
-    this.pos = add(feet, [
-      0.014 * roll * Math.cos(yaw),
-      heightNow -
-        0.84 * (1 - climb) -
-        0.026 * lift +
-        (reduced ? 0 : 0.007 * Math.sin(this.time * 2)),
-      0.014 * roll * Math.sin(yaw),
-    ]);
+    const distance = len(delta),
+      moving = distance > 0.0001;
+    this.progress = reduced ? 1 : Math.min(1, this.progress + dt / 0.74);
+    const climb = smooth(this.progress),
+      kind = this.index + 2;
+    this.feet = feet;
+    const trot = this.fast || distance > dt * mounts[this.index][3] * 1.1;
+    this.motion += ((moving ? 1 : 0) - this.motion) * clamp(dt * 9);
+    this.phase += distance * (trot ? 3.09 : 4.24);
+    // Orbiting a stationary animal in chase view does not rotate its hooves.
+    const goal = moving ? Math.atan2(delta[0], delta[2]) : this.third ? this.angle : pi - yaw;
+    const change = clamp(angleDiff(this.angle, goal), -dt * 4.3, dt * 4.3);
+    this.angle += change;
+    const travel = distance + Math.abs(change) * this.radius * 0.42;
+    this.rig?.animate(
+      travel > 0.0001 ? (trot ? 'trot' : 'walk') : 'rest',
+      dt,
+      travel,
+      clamp(angleDiff(this.angle, pi - yaw), -0.36, 0.36),
+    );
+    const [width, height] = mounts[this.index];
+    const scale = animalScale[kind];
+    this.seat = this.rig
+      ? mul(this.rig.socket('Spine', [0, height, -this.rig.body.meta.bind[2][2] - 0.023]), scale)
+      : [0, [0.936, 1.405, 1.68][this.index], 0];
+    this.roll = reduced ? 0 : Math.sin(this.phase) * this.motion * 0.044;
+    this.lift = reduced ? 0 : this.motion * (1 - Math.cos(this.phase * 2)) * (trot ? 0.034 : 0.011);
+    this.lean = 0.076 + 0.16 * this.motion * (trot ? 1 : 0.36);
+    const eye = add(
+      feet,
+      rot(
+        add(this.seat, [
+          this.roll * 0.51,
+          0.744 + this.lift * 0.41,
+          [-0.062, 0.043, 0.102][this.index] + this.lean * 0.46,
+        ]),
+        this.angle,
+      ),
+    );
+    // During mounting, come up from the near stirrup and settle into the seat.
+    const swing = rot([-(width + 0.31) * (1 - climb), 0, 0], this.angle);
+    eye[0] += swing[0];
+    eye[2] += swing[2];
+    eye[1] = 1.55 + (eye[1] - 1.55) * climb + 0.21 * Math.sin(pi * climb);
     return eye;
   }
-  draw(): Model {
-    return instance(this.mesh, this.pos, -this.heading);
+  chase(view: View, zoom: number) {
+    if (!this.third) return;
+    const tilt = clamp(view.pitch, -1.05, 0.043),
+      distance =
+        ((this.index === 0 ? 3.08 : 3.98) * clamp(view.height / view.width / 1.94, 1, 1.52)) /
+        clamp(zoom, 0.65, 1.48);
+    const target = add(this.feet, [0, this.seat[1] + 0.28, 0]);
+    view.eye = add(target, rad(-view.yaw, distance * Math.cos(tilt), -distance * Math.sin(tilt)));
+    view.pitch = tilt;
+  }
+  draw(): Model[] {
+    const [width, , cheek] = mounts[this.index],
+      scale = animalScale[this.index + 2];
+    if (!this.rig) return [];
+    this.rider ??= new Rider(this.outfit, width, this.third);
+    const reach = this.rig.body.meta.nose;
+    const head = this.rig.body.meta.bind[this.rig.body.head];
+    const bridle = mul(
+      this.rig.socket('Head', [0, (reach[1] - head[1]) * 0.64, (reach[2] - head[2]) * 0.79]),
+      scale,
+    );
+    return [
+      ...this.rig.draw(this.feet, this.angle),
+      ...this.rider.draw(
+        this.feet,
+        this.angle,
+        this.seat,
+        bridle,
+        cheek,
+        this.lean,
+        this.roll,
+        this.lift,
+      ),
+    ];
   }
 }

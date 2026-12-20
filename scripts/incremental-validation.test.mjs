@@ -1145,7 +1145,7 @@ test('shared competition protocol modules select all actual H5 consumers and nat
       'cops-robbers-realtime',
       ...(file.endsWith('client.js') ? ['flick-arena'] : []),
       'letters-words2',
-      ...(file.endsWith('client.js') ? ['night-overwatch'] : []),
+      ...(file.endsWith('client.js') ? ['my-orchard', 'night-overwatch'] : []),
       ...(file.endsWith('client.js')
         ? ['place-and-clear', 'skybound-odyssey', 'tetracube', 'tower-brake']
         : []),

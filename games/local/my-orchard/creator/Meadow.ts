@@ -1,3 +1,4 @@
+import { paddock, bankRadius, gateZ, gateHalf, gateX, pond, hut } from './Paths';
 import { district } from './District';
 import { byId } from './Collection';
 import { Plantings } from './Plantings';
@@ -15,6 +16,8 @@ import {
   gray,
   instance,
   lifeUV,
+  mul,
+  unit,
   pi,
   rad,
   random,
@@ -87,6 +90,62 @@ function starField() {
   return mesh.finish();
 }
 const tileMeters = 2.1;
+// Roll the land up behind the rails and down again towards the skyline.
+// Leave a full tile of level ground for footsteps, the shelter and shadows.
+function ridge(x: number, z: number) {
+  const d = Math.max(
+    paddock.left - x,
+    Math.min(gateX - x, Math.max(paddock.back - z, z - paddock.front)),
+  );
+  const f = clamp((d - tileMeters) / 9);
+  return (
+    f *
+    f *
+    (3 - 2 * f) *
+    clamp((32 - d) / 12) *
+    (1.72 +
+      0.58 * Math.sin(x * 0.28 + z * 0.14) +
+      0.43 * Math.cos(z * 0.61 - x * 0.12) +
+      0.62 * Math.sin(0.17 * z - 0.11 * x))
+  );
+}
+function hedges(plants: Shape, land: number) {
+  const rng = random(61281 + 53 * land);
+  const tint = rgb(
+    [0xc7d9bf, 0xa5c3c8, 0xc9cbb4, 0xd5c494, 0x85adb1, 0xadc4ac, 0x96cd99, 0xc0c79d][land],
+  );
+  // Offset overlapping clumps on both sides of the crest, with gaps to the valley.
+  for (let j = 0; j < 37; j++) {
+    const u = (j + 0.73 * rng()) / 37;
+    const t = u * (paddock.front - paddock.back + 2 * (gateX - paddock.left));
+    const corner = gateX - paddock.left;
+    const end = corner + paddock.front - paddock.back;
+    const x = t < corner ? gateX - t : paddock.left + Math.max(0, t - end);
+    const z = clamp(paddock.back + t - corner, paddock.back, paddock.front);
+    const az = Math.atan2(x - (gateX + paddock.left) * 0.5, z + 1);
+    const base = add([x, 0, z], rad(az, 3.8 + 10 * rng()));
+    const size = (0.78 + 2.45 * rng() ** 2) * (land === 3 ? 0.58 : 1);
+    for (let i = 0; i < 4; i++) {
+      const p = add(base, rad(rng() * turn, rng() * size * 1.52));
+      p[1] = ridge(p[0], p[2]) - 0.33;
+      const w = size * (0.8 + 1.21 * rng());
+      const high = mul(tint, 0.86 + 0.32 * rng());
+      for (let k = 0; k < 3; k++) {
+        const a = az + 0.73 + k * 1.11;
+        plants.quad(
+          add(p, rad(a, -0.5 * w)),
+          rad(a, w),
+          [0, w * (0.62 + 0.31 * rng()), 0],
+          lifeUV(6 + ((i + j) % 4)),
+          mul(high, 0.42),
+          Surface.Leaf,
+          up,
+          high,
+        );
+      }
+    }
+  }
+}
 function earth() {
   const g = new Shape('terrain');
   const color = (x: number, z: number) => {
@@ -98,17 +157,23 @@ function earth() {
     return [v, v, v * 0.99] as V;
   };
   for (let j = -28; j <= 29; j++) {
-    for (let i = -28; i <= 28; i++) {
+    for (let i = -38; i <= 28; i++) {
       const uv = tiles(0, 4, 2, 0.006);
       for (let p = 0; p < 4; p++) {
         const u = p % 2,
           v = p >> 1,
           x = i + u,
-          z = j + v;
+          z = j + v,
+          px = (x - 0.43) * tileMeters,
+          pz = (z + 0.17) * tileMeters,
+          y = ridge(px, pz);
+        const normal = y
+          ? unit([ridge(px - 1, pz) - ridge(px + 1, pz), 2, ridge(px, pz - 1) - ridge(px, pz + 1)])
+          : up;
         g.vertex(
-          [(x - 0.43) * tileMeters, -0.002, (z + 0.17) * tileMeters],
-          up,
-          color(x, z),
+          [px, y - 0.002, pz],
+          normal,
+          mul(color(x, z), 1 - clamp(y * 0.154, 0, 0.42)),
           Surface.Ground,
           uv[0] + (i & 1 ? 1 - u : u) * uv[2],
           uv[1] + (j & 1 ? 1 - v : v) * uv[3],
@@ -119,7 +184,7 @@ function earth() {
   }
   return g.finish();
 }
-function cottage(size: number, house: number, fence: number, land: number) {
+function cottage(size: number, house: number, fence: number, land: number, indoors: boolean) {
   const wall = house ? rgb(byId(house).color, 1.25) : white;
   const tilesTint = house ? rgb([0xacd4ff, 0xfa9169, 0x889fdb, 0xb4ce9b][house % 4]) : gray(0.89);
   const board = fence ? rgb(byId(fence).color, 1.14) : rgb(0xefd7b6);
@@ -192,172 +257,187 @@ function cottage(size: number, house: number, fence: number, land: number) {
   };
   rail(b.left, b.front, b.right - b.left, 0);
   rail(b.right, b.front, 0, b.back - b.front);
-  rail(b.right, b.back, b.left - b.right, 0);
-  rail(b.left, b.back, 0, b.front - b.back);
-  // The house sits outside the planted rows. It can be approached from the lane.
-  const x = 7.45,
-    z = b.back - 6.2;
-  g.block(
-    [x, 0, z],
-    8.2,
-    3.35,
-    5.9,
-    house ? stone : stucco,
-    house ? wall : rgb(0xffe5b6),
-    Surface.Rock,
-  );
-  g.block([x, 0, z + 2.97], 1.45, 2.34, 0.1, door, white, Surface.Bark);
-  const windowAt = (cx: number, cy: number, cz: number, w = 1.27, h = 1.52) => {
-    g.block([cx, cy, cz], w + 0.22, h + 0.2, 0.14, woodUV, timber, Surface.Bark);
-    g.block([cx, cy + 0.12, cz + 0.077], w, h, 0.03, door, white, Surface.Lamp);
-    for (const d of [-0.26, 0.26])
-      g.block([cx + w * d, cy, cz + 0.1], 0.073, h + 0.2, 0.06, woodUV, timber, Surface.Bark);
-    for (const d of [0.35, 0.72])
-      g.block([cx, cy + h * d, cz + 0.1], w, 0.07, 0.06, woodUV, timber, Surface.Bark);
-    for (const d of [-1, 1])
-      g.block(
-        [cx + (w / 2 + 0.37) * d, cy, cz],
-        0.43,
-        h + 0.2,
-        0.1,
+  rail(b.right, b.back, hut[0] + 1.5 - b.right, 0);
+  rail(hut[0] - 1.5, b.back, b.left - hut[0] + 1.5, 0);
+  rail(b.left, b.back, 0, gateZ - gateHalf - b.back);
+  rail(b.left, gateZ + gateHalf, 0, b.front - gateZ - gateHalf);
+  if (!indoors) {
+    // The house sits outside the planted rows. It can be approached from the lane.
+    const x = 7.45,
+      z = b.back - 6.2;
+    g.block(
+      [x, 0, z],
+      8.2,
+      3.35,
+      5.9,
+      house ? stone : stucco,
+      house ? wall : rgb(0xffe5b6),
+      Surface.Rock,
+    );
+    g.block([x, 0, z + 2.97], 1.45, 2.34, 0.1, door, white, Surface.Bark);
+    const windowAt = (cx: number, cy: number, cz: number, w = 1.27, h = 1.52) => {
+      g.block([cx, cy, cz], w + 0.22, h + 0.2, 0.14, woodUV, timber, Surface.Bark);
+      g.block([cx, cy + 0.12, cz + 0.077], w, h, 0.03, door, white, Surface.Lamp);
+      for (const d of [-0.26, 0.26])
+        g.block([cx + w * d, cy, cz + 0.1], 0.073, h + 0.2, 0.06, woodUV, timber, Surface.Bark);
+      for (const d of [0.35, 0.72])
+        g.block([cx, cy + h * d, cz + 0.1], w, 0.07, 0.06, woodUV, timber, Surface.Bark);
+      for (const d of [-1, 1])
+        g.block(
+          [cx + (w / 2 + 0.37) * d, cy, cz],
+          0.43,
+          h + 0.2,
+          0.1,
+          woodUV,
+          rgb(0x63785b),
+          Surface.Bark,
+        );
+      g.block([cx, cy - 0.09, cz + 0.08], w + 0.42, 0.15, 0.38, woodUV, wood, Surface.Bark);
+      for (let k = 0; k < 4; k++)
+        plants.quad(
+          [cx - w * 0.53 + k * 0.3, cy, cz + 0.2],
+          [0.6, 0, 0],
+          [0, 0.38, 0],
+          lifeUV((k % 3) + 11),
+          white,
+          Surface.Grass,
+          up,
+        );
+    };
+    for (const d of [-1, 1]) {
+      windowAt(x + d * 2.55, 0.94, z + 2.96);
+      g.block([x + 4 * d, 0, z + 2.94], 0.26, 3.55, 0.22, woodUV, wood, Surface.Bark);
+      const w: V = [0, 0, 7.14],
+        h: V = [4.73 * d, -2.82, 0];
+      if (house)
+        g.quad([x, 5.88, z - 3.57], w, h, roof, tilesTint, Surface.Rock, [0.5 * d, 0.86, 0]);
+      else {
+        // Overlap reed courses from the eaves to the ridge, with a rough hem
+        // and a bound crest. Local roof UVs orient the straw down the slope.
+        const normal: V = [0.52 * d, 0.854, 0];
+        for (let course = 0; course < 6; course++) {
+          const f = course / 6,
+            shade = 1.14 - 0.06 * course;
+          for (let i = 0; i < 62; i++) {
+            const base: V = [x + 4.73 * d * f, 6.19 - 2.98 * f, z - 3.68 + i * 0.118];
+            const h: V = [d * (0.89 + rng() * 0.18), -0.56 - rng() * 0.13, 0];
+            g.quad(
+              base,
+              [0, 0, 0.124],
+              h,
+              [rng(), 0, 0.071, 1],
+              rgb(0xd7a55c, shade * (0.84 + 0.24 * rng())),
+              Surface.Thatch,
+              normal,
+            );
+            g.quad(
+              add(base, h),
+              [0, 0, 0.124],
+              [0, -0.11 - 0.08 * rng(), 0],
+              [0, 0, 0.06, 0.3],
+              rgb(0x765432),
+              Surface.Thatch,
+              [d, 0, 0],
+            );
+          }
+        }
+        g.rod([x, 6.14, z - 3.7], [x, 6.14, z + 3.7], 0.21, 0.21, rgb(0xb87936), 10, woodUV);
+        for (let i = 0; i < 10; i++)
+          g.rod(
+            [x, 6.34, z - 3.4 + i * 0.75],
+            [x + 0.57 * d, 5.93, z - 3.4 + i * 0.75],
+            0.042,
+            0.04,
+            timber,
+            6,
+          );
+      }
+      g.block([x + 4.61 * d, 2.98, z], 0.26, 0.18, 7.15, woodUV, timber, Surface.Bark);
+      g.rod([x, 5.86, z + 3.56], [x + 4.78 * d, 3, z + 3.56], 0.145, 0.145, wood, 6, woodUV);
+      g.rod(
+        [x + 0.9 * d, 0, z + 3.45],
+        [x + 0.9 * d, 2.57, z + 3.45],
+        0.088,
+        0.084,
+        wood,
+        6,
         woodUV,
-        rgb(0x63785b),
+      );
+    }
+    const n: V = [0, 0, 1];
+    for (const [px, py, u, v] of [
+      [-4.1, 3.3, 0, 1],
+      [4.1, 3.3, 1, 1],
+      [0, 5.85, 0.5, 0],
+    ])
+      g.vertex(
+        [x + px, py, z + 2.95],
+        n,
+        wall,
         Surface.Bark,
+        stucco[0] + u * stucco[2],
+        stucco[1] + v * stucco[3],
       );
-    g.block([cx, cy - 0.09, cz + 0.08], w + 0.42, 0.15, 0.38, woodUV, wood, Surface.Bark);
-    for (let k = 0; k < 4; k++)
-      plants.quad(
-        [cx - w * 0.53 + k * 0.3, cy, cz + 0.2],
-        [0.6, 0, 0],
-        [0, 0.38, 0],
-        lifeUV((k % 3) + 11),
-        white,
-        Surface.Grass,
-        up,
-      );
-  };
-  for (const d of [-1, 1]) {
-    windowAt(x + d * 2.55, 0.94, z + 2.96);
-    g.block([x + 4 * d, 0, z + 2.94], 0.26, 3.55, 0.22, woodUV, wood, Surface.Bark);
-    const w: V = [0, 0, 7.14],
-      h: V = [4.73 * d, -2.82, 0];
-    if (house) g.quad([x, 5.88, z - 3.57], w, h, roof, tilesTint, Surface.Rock, [0.5 * d, 0.86, 0]);
+    g.tri(g.size - 3, g.size - 2, g.size - 1);
+    if (house) windowAt(x, 3.63, z + 2.956, 0.78, 0.84);
     else {
-      // Overlap reed courses from the eaves to the ridge, with a rough hem
-      // and a bound crest. Local roof UVs orient the straw down the slope.
-      const normal: V = [0.52 * d, 0.854, 0];
-      for (let course = 0; course < 6; course++) {
-        const f = course / 6,
-          shade = 1.14 - 0.06 * course;
-        for (let i = 0; i < 62; i++) {
-          const base: V = [x + 4.73 * d * f, 6.19 - 2.98 * f, z - 3.68 + i * 0.118];
-          const h: V = [d * (0.89 + rng() * 0.18), -0.56 - rng() * 0.13, 0];
+      // A thick front skirt over the porch. Each bundle follows the ridge line
+      // down to a staggered end, leaving weathered straw visible from the path.
+      const normal: V = [0, 0.55, 0.835];
+      for (let i = -36; i < 36; i++) {
+        const dx = i * 0.127,
+          top = 6.21 - Math.abs(dx + 0.0635) * 0.63;
+        for (let j = 0; j < 3; j++) {
+          const f = j / 3,
+            drop = top - 2.93;
+          const base: V = [x + dx, top - f * drop, z + 3.72 + f * 0.61];
+          const slope: V = [0, -drop / 3 - 0.086 - rng() * 0.124, 0.26];
+          const color = rgb(j === 2 ? 0xcb9141 : 0xdfae62, 0.83 + rng() * 0.29);
+          g.quad(base, [0.132, 0, 0], slope, [rng(), 0, 0.083, 1], color, Surface.Thatch, normal);
           g.quad(
-            base,
-            [0, 0, 0.124],
-            h,
-            [rng(), 0, 0.071, 1],
-            rgb(0xd7a55c, shade * (0.84 + 0.24 * rng())),
+            add(base, slope),
+            [0.132, 0, 0],
+            [0, -0.058, 0.009],
+            [0, 0, 0.05, 0.27],
+            rgb(0x734624),
             Surface.Thatch,
             normal,
           );
-          g.quad(
-            add(base, h),
-            [0, 0, 0.124],
-            [0, -0.11 - 0.08 * rng(), 0],
-            [0, 0, 0.06, 0.3],
-            rgb(0x765432),
-            Surface.Thatch,
-            [d, 0, 0],
-          );
         }
       }
-      g.rod([x, 6.14, z - 3.7], [x, 6.14, z + 3.7], 0.21, 0.21, rgb(0xb87936), 10, woodUV);
-      for (let i = 0; i < 10; i++)
+      for (const d of [-1, 1])
         g.rod(
-          [x, 6.34, z - 3.4 + i * 0.75],
-          [x + 0.57 * d, 5.93, z - 3.4 + i * 0.75],
-          0.042,
-          0.04,
-          timber,
-          6,
+          [x, 6.22, z + 3.74],
+          [x + d * 4.62, 3.32, z + 3.74],
+          0.112,
+          0.092,
+          rgb(0xa77535),
+          7,
+          woodUV,
         );
     }
-    g.block([x + 4.61 * d, 2.98, z], 0.26, 0.18, 7.15, woodUV, timber, Surface.Bark);
-    g.rod([x, 5.86, z + 3.56], [x + 4.78 * d, 3, z + 3.56], 0.145, 0.145, wood, 6, woodUV);
-    g.rod([x + 0.9 * d, 0, z + 3.45], [x + 0.9 * d, 2.57, z + 3.45], 0.088, 0.084, wood, 6, woodUV);
-  }
-  const n: V = [0, 0, 1];
-  for (const [px, py, u, v] of [
-    [-4.1, 3.3, 0, 1],
-    [4.1, 3.3, 1, 1],
-    [0, 5.85, 0.5, 0],
-  ])
-    g.vertex(
-      [x + px, py, z + 2.95],
-      n,
-      wall,
-      Surface.Bark,
-      stucco[0] + u * stucco[2],
-      stucco[1] + v * stucco[3],
+    g.block([x, 3.19, z + 3], 8.4, 0.22, 0.22, woodUV, timber, Surface.Bark);
+    if (house) {
+      g.block([x - 2.43, 3.9, z - 0.8], 0.86, 2.35, 0.77, stone, white, Surface.Rock);
+      g.block([x - 2.43, 6.21, z - 0.8], 1.08, 0.24, 0.99, stone, gray(0.62), Surface.Rock);
+    }
+    g.quad(
+      [x - 1.37, 2.85, z + 2.94],
+      [2.74, 0, 0],
+      [0, -0.38, 1.24],
+      house ? roof : [0, 0, 1.8, 1],
+      house ? white : rgb(0xcda15d),
+      house ? Surface.Rock : Surface.Thatch,
+      up,
     );
-  g.tri(g.size - 3, g.size - 2, g.size - 1);
-  if (house) windowAt(x, 3.63, z + 2.956, 0.78, 0.84);
-  else {
-    // A thick front skirt over the porch. Each bundle follows the ridge line
-    // down to a staggered end, leaving weathered straw visible from the path.
-    const normal: V = [0, 0.55, 0.835];
-    for (let i = -36; i < 36; i++) {
-      const dx = i * 0.127,
-        top = 6.21 - Math.abs(dx + 0.0635) * 0.63;
-      for (let j = 0; j < 3; j++) {
-        const f = j / 3,
-          drop = top - 2.93;
-        const base: V = [x + dx, top - f * drop, z + 3.72 + f * 0.61];
-        const slope: V = [0, -drop / 3 - 0.086 - rng() * 0.124, 0.26];
-        const color = rgb(j === 2 ? 0xcb9141 : 0xdfae62, 0.83 + rng() * 0.29);
-        g.quad(base, [0.132, 0, 0], slope, [rng(), 0, 0.083, 1], color, Surface.Thatch, normal);
-        g.quad(
-          add(base, slope),
-          [0.132, 0, 0],
-          [0, -0.058, 0.009],
-          [0, 0, 0.05, 0.27],
-          rgb(0x734624),
-          Surface.Thatch,
-          normal,
-        );
-      }
-    }
-    for (const d of [-1, 1])
-      g.rod(
-        [x, 6.22, z + 3.74],
-        [x + d * 4.62, 3.32, z + 3.74],
-        0.112,
-        0.092,
-        rgb(0xa77535),
-        7,
-        woodUV,
-      );
   }
-  g.block([x, 3.19, z + 3], 8.4, 0.22, 0.22, woodUV, timber, Surface.Bark);
-  if (house) {
-    g.block([x - 2.43, 3.9, z - 0.8], 0.86, 2.35, 0.77, stone, white, Surface.Rock);
-    g.block([x - 2.43, 6.21, z - 0.8], 1.08, 0.24, 0.99, stone, gray(0.62), Surface.Rock);
-  }
-  g.quad(
-    [x - 1.37, 2.85, z + 2.94],
-    [2.74, 0, 0],
-    [0, -0.38, 1.24],
-    house ? roof : [0, 0, 1.8, 1],
-    house ? white : rgb(0xcda15d),
-    house ? Surface.Rock : Surface.Thatch,
-    up,
-  );
+  hedges(plants, land);
   // Far windbreaks have open gaps towards the mountain ridge.
   for (let i = 0; i < (land === 3 ? 18 : land === 5 || land === 6 ? 62 : 106); i++) {
     const a = rng() * turn,
       r = 39 + rng() * 14,
       p: V = rad(a, r);
+    if (p[0] < gateX && p[2] > -19 && p[2] < 17) continue;
     if (p[2] < b.back && Math.abs(p[0]) < 23) continue;
     if (p[2] > 0 && p[2] < b.front + 3 && Math.abs(p[0]) < b.right + 2) continue;
     const h = 1.1 + rng() * 4.4;
@@ -437,11 +517,23 @@ function meadow(x: number, z: number, plots: unknown[]) {
   for (let i = 0; i < 460; i++) {
     const px = x * 6 + 6 * rng(),
       pz = z * 6 + 6 * rng();
-    if (px < -27.8 && px > -37 && pz < 12 && pz > -14) continue;
+    const west = px < gateX && pz > -18 && pz < 16;
+    if (
+      west &&
+      (Math.hypot(px - pond[0], pz - pond[2]) < bankRadius + 0.25 || (px < -40 && pz < -13))
+    )
+      continue;
+    if (Math.abs(px - hut[0]) < 4.4 && Math.abs(pz - hut[2]) < 3.2) continue;
     const path = Math.min(
       Math.abs(px - 2.4 + 0.5 * Math.sin(0.63 * pz) + 0.15 * Math.sin(1.73 * pz)),
       Math.abs(pz - 2.4 + 0.36 * Math.sin(px * 0.6)),
     );
+    if (
+      west &&
+      ((pz < 2 && Math.abs(px + 31.9 + 0.43 * Math.sin(pz * 0.7)) < 0.58) ||
+        (pz > 1.8 && Math.abs(Math.hypot(px - pond[0], pz - pond[2]) - 5.24) < 0.48))
+    )
+      continue;
     if (path < 0.425 || Math.hypot(px - bowl[0], pz - bowl[2]) < 0.75) continue;
     const a = rng() * turn,
       kind = rng(),
@@ -455,7 +547,8 @@ function meadow(x: number, z: number, plots: unknown[]) {
       clamp((path - 0.394) * 3.7, 0.17, 1) *
       (0.18 + 0.19 * rng()) *
       (slot === 10 ? 0.86 : 1.14) *
-      sparse;
+      sparse *
+      (west && Math.abs(px + 38) < 7.7 && pz > -12 && pz < 0.7 ? 0.35 : 1);
     const width = clump * (slot === 10 ? 1.38 : 1.08);
     const dx = Math.round((px - 0.93) / spacing),
       dz = Math.round((pz + 0.63) / spacing);
@@ -490,11 +583,18 @@ export class Meadow {
   private design = '';
   private plantings = new Plantings();
   private patches = new Map<string, Geometry>();
-  draw(v: View, night: boolean, plots: unknown[], layout: number[] = [], land = 0) {
+  draw(
+    v: View,
+    night: boolean,
+    plots: unknown[],
+    layout: number[] = [],
+    land = 0,
+    indoors = false,
+  ) {
     const size = plots.length;
-    const design = [size, layout[16], layout[17], land].join('/');
+    const design = [size, layout[16], layout[17], land, indoors].join('/');
     if (this.design !== design) {
-      this.boundary = cottage(size, layout[16], layout[17], land);
+      this.boundary = cottage(size, layout[16], layout[17], land, indoors);
       this.scenery = district(land, bounds(size).back);
       this.design = design;
     }

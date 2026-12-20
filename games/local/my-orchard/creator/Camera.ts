@@ -26,6 +26,22 @@ import {
 } from './Geometry';
 import { bowl, inside } from './Meadow';
 import { Riding } from './Riding';
+import type { HerdLibrary } from './HerdRig';
+import { pondCount } from './Husbandry';
+import {
+  Area,
+  afloat,
+  bed,
+  deck,
+  fieldEntry,
+  gatePass,
+  gateX,
+  hut,
+  inCabin,
+  onPasture,
+  shore,
+  west,
+} from './Paths';
 import { Walker } from './Walker';
 
 export function nearestPlot(p: V, size: number) {
@@ -68,7 +84,90 @@ export type Watch = {
 };
 const start: V = [0, 0, 7.74];
 export class CameraRig {
-  constructor(private grove?: Grove) {}
+  constructor(
+    private grove?: Grove,
+    private herd?: HerdLibrary,
+  ) {}
+  explore = false;
+  area: Area = 'orchard';
+  lowView = false;
+  boat = false;
+  boatPhase = 0;
+  boatYaw = 1.62;
+  boatSpeed = 0;
+  lying = false;
+  rest = 0;
+  private breath = 0;
+  private savedWalk?: { feet: V; yaw: number; pitch: number };
+  private homePoint?: { feet: V; yaw: number; pitch: number };
+  avoidHerd?: (p: V, r: number) => V;
+  private footpoint(p: V, s: Save, r: number, lean = false): V {
+    if (!this.explore) return freePoint(p, s, r, lean);
+    if (this.area === 'cabin') return inCabin(p, r);
+    if (this.boat) return afloat(p);
+    if (gatePass(p, r)) return p;
+    if (west(p)) {
+      const q = onPasture(p, r);
+      return this.avoidHerd ? onPasture(this.avoidHerd(q, r), r) : q;
+    }
+    if (Math.abs(p[0] - hut[0]) < 1.42 - r && p[2] < hut[2] + 7.5)
+      return [p[0], p[1], Math.max(p[2], hut[2] + 3.18 + r)];
+    return freePoint(p, s, r, lean);
+  }
+  place(area: Area, p: V, yaw: number, pitch: number) {
+    this.back(true);
+    this.area = area;
+    this.feet = [...p];
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.lowView = this.boat = this.lying = false;
+    this.rest = this.boatSpeed = 0;
+    this.savedWalk = undefined;
+  }
+  visit(area: Area) {
+    if (area !== 'orchard' && this.area === 'orchard')
+      this.homePoint = { feet: [...this.feet], yaw: this.yaw, pitch: this.pitch };
+    this.mount = undefined;
+    if (area === 'cabin') this.place(area, add(hut, [-0.83, 0, -1.84]), 2.28, -0.208);
+    else if (area === 'pond') this.place(area, shore, -1.34, -0.548);
+    else if (area === 'pasture') this.place(area, fieldEntry, -0.775, -0.238);
+    else {
+      const p = this.homePoint;
+      this.place('orchard', p?.feet ?? start, p?.yaw ?? 0, p?.pitch ?? -0.038);
+      this.homePoint = undefined;
+    }
+  }
+  setBoat(on: boolean) {
+    if (this.area !== 'pond') return;
+    this.place('pond', on ? deck : shore, on ? -1.68 : -1.34, on ? -0.362 : -0.548);
+    this.boat = on;
+    this.boatYaw = 1.62;
+  }
+  lie(reduced: boolean) {
+    if (this.area !== 'cabin') return;
+    this.stop();
+    this.zoom = 1;
+    this.lying = !this.lying;
+    if (this.lying) {
+      this.savedWalk = { feet: this.feet, yaw: this.yaw, pitch: this.pitch };
+      this.feet = add(bed, [0, 0, -0.838]);
+      this.yaw = pi + 0.084;
+      this.pitch = 0.052;
+    } else if (this.savedWalk) {
+      Object.assign(this, this.savedWalk);
+      this.savedWalk = undefined;
+    }
+    if (reduced) this.rest = this.lying ? 1 : 0;
+    this.transition(reduced, 0.92);
+  }
+  switchRide() {
+    const mount = this.mount;
+    if (!mount) return;
+    mount.switchView();
+    this.zoom = 1;
+    this.pitch = mount.third ? -0.279 : mount.povPitch;
+    if (!mount.third) this.yaw = pi - mount.facing;
+  }
   feet: V = [...start];
   yaw = 0;
   pitch = -0.038;
@@ -97,9 +196,10 @@ export class CameraRig {
   mount?: Riding;
   ride(animal: number, s: Save) {
     this.back(true);
-    this.mount = new Riding(animal, this.yaw);
-    this.feet = freePoint(this.feet, s, this.mount.radius);
-    this.pitch = -0.108;
+    this.lowView = this.boat = false;
+    this.mount = new Riding(animal, this.yaw, this.herd?.create(animal - pondCount), s.outfit);
+    this.feet = this.footpoint(this.feet, s, this.mount.radius);
+    this.pitch = this.mount.povPitch;
   }
   dismount(reduced: boolean) {
     this.mount = undefined;
@@ -138,6 +238,10 @@ export class CameraRig {
     this.walker.reset();
   }
   reset() {
+    this.area = 'orchard';
+    this.homePoint = this.savedWalk = undefined;
+    this.lowView = this.boat = this.lying = false;
+    this.rest = this.boatSpeed = 0;
     this.mount = undefined;
     this.stop();
     this.mode = 'walk';
@@ -168,6 +272,9 @@ export class CameraRig {
     this.transition(reduced);
   }
   goTo(i: number, s: Save) {
+    this.area = 'orchard';
+    this.mount = undefined;
+    this.boat = false;
     this.stop();
     this.mode = 'walk';
     this.zoom = 1;
@@ -234,7 +341,7 @@ export class CameraRig {
     const d = ray(this.view, x, y);
     if (d[1] > -0.038) return;
     const p = along(this.view.eye, d, -this.view.eye[1] / d[1]);
-    this.waypoint = freePoint(p, s, 0.39);
+    if (!this.lying) this.waypoint = this.footpoint(p, s, this.mount?.radius ?? 0.39);
   }
   private pickAnchor(s: Save, i: number): Anchor {
     const t = currentTree(s),
@@ -389,13 +496,17 @@ export class CameraRig {
       x * Math.sin(this.yaw) + y * Math.cos(this.yaw),
     ];
     const fast = !!key('ShiftLeft', 'ShiftRight');
-    const pace = this.mount?.pace(fast) ?? (fast ? 2.57 : 1.52);
+    const pace = this.lying
+      ? 0
+      : this.boat
+        ? 0.87
+        : (this.mount?.pace(fast) ?? (this.area === 'cabin' ? 1.02 : fast ? 2.57 : 1.52));
     const radius = this.mount?.radius ?? 0.29;
     let speed =
       Math.min(len(v), 1) * pace * (1 - (0.32 * Math.abs(x)) / (len(v) || 1) - 0.21 * clamp(y));
     if (this.waypoint) {
       v = sub(this.waypoint, this.feet);
-      speed = Math.min(this.mount ? pace : 1.61, len(v) * 4.4);
+      speed = Math.min(this.mount || this.area !== 'orchard' ? pace : 1.61, len(v) * 4.4);
       if (len(v) < 0.077) {
         this.waypoint = null;
         speed = 0;
@@ -404,17 +515,47 @@ export class CameraRig {
     const before = this.feet;
     if (speed > 0.06 && dt > 0) {
       const next = along(this.feet, unit(v), speed * dt);
-      const p = freePoint(next, s, radius);
+      const p = this.footpoint(next, s, radius);
       if (this.waypoint && len(sub(p, next)) > 0.001) {
         // Slide around a trunk even on a perfectly head-on approach.
         const tangent = unit([v[2], 0, -v[0]]);
-        this.feet = freePoint(along(p, tangent, Math.min(0.081, speed * dt)), s, radius);
+        this.feet = this.footpoint(along(p, tangent, Math.min(0.081, speed * dt)), s, radius);
       } else this.feet = p;
     }
     const delta = sub(this.feet, before);
     if (dt > 0) this.walking = len(delta) > 0.06 * dt;
+    if (this.explore && this.area !== 'cabin' && len(delta) > 0.00001) {
+      if (this.feet[0] < gateX - 0.14) {
+        if (this.area === 'orchard') this.homePoint = undefined;
+        if (this.feet[2] > 0.95) this.area = 'pond';
+        else if (this.feet[2] < 0.38 || this.area === 'orchard') this.area = 'pasture';
+      } else if (this.feet[0] > gateX + 0.14) this.area = 'orchard';
+    }
+    if (this.area === 'cabin') {
+      this.breath += 1.62 * dt;
+      this.rest = clamp(this.rest + (this.lying ? 1 : -1) * dt * 1.18);
+      if (this.lying)
+        return add(this.feet, [0, 1.035 + (reduced ? 0 : 0.005 * Math.sin(this.breath)), 0]);
+    }
+    if (this.boat) {
+      // Looking over the gunwale must leave the hull under the player.
+      // Only motion steers the bow, with a bounded turn rate at low speed.
+      if (this.walking) {
+        const goal = Math.atan2(-delta[0], -delta[2]);
+        this.boatYaw += clamp(angleDiff(this.boatYaw, goal), -dt * 1.6, dt * 1.6);
+      }
+      this.boatPhase += dt * 0.8 + len(delta) * 2.6;
+      this.boatSpeed += ((this.walking ? 1 : 0) - this.boatSpeed) * clamp(dt * 6);
+      return add(
+        this.feet,
+        rad(this.boatYaw, 0.29, 1.264 + (reduced ? 0 : 0.018 * Math.sin(2 * this.boatPhase))),
+      );
+    }
     if (this.mount) return this.mount.step(this.feet, this.yaw, delta, dt, reduced);
-    return this.walker.step(this.feet, this.yaw, delta, dt, reduced);
+    const eye = this.walker.step(this.feet, this.yaw, delta, dt, reduced);
+    if (this.area === 'orchard') this.lowView = false;
+    if (this.lowView) eye[1] -= 0.89;
+    return eye;
   }
   update(s: Save, dt: number, reduced: boolean, pet?: Watch, preview = false): void {
     const t = currentTree(s),
@@ -436,11 +577,23 @@ export class CameraRig {
       v.fov = 2 * Math.atan(Math.tan(v.fov / 2) / this.zoom);
       v.eye = this.walk(s, dt, reduced);
       // Lean over the boots without pushing the eye through a nearby trunk.
-      const lean = this.mount ? 0 : 0.305 * smooth((-this.pitch - 0.54) / 0.95);
-      if (lean) v.eye = freePoint(add(v.eye, rad(-this.yaw, -lean)), s, 0.19, true);
-      if (this.mount) this.pitch = clamp(this.pitch, -0.6, 1.17);
+      const lean =
+        this.mount || this.boat || this.area === 'cabin'
+          ? 0
+          : 0.305 * smooth((-this.pitch - 0.54) / 0.95);
+      if (lean) v.eye = this.footpoint(add(v.eye, rad(-this.yaw, -lean)), s, 0.19, true);
+      if (this.lying) this.pitch = clamp(this.pitch, -0.51, 1.54);
+      if (this.boat) this.pitch = clamp(this.pitch, -1.23, 1.23);
+      if (this.mount)
+        this.pitch = this.mount.third
+          ? clamp(this.pitch, -1.05, 0.043)
+          : clamp(this.pitch, -0.85, 1.17);
       v.pitch = this.pitch;
       v.yaw = this.yaw;
+      if (this.mount?.third) {
+        v.fov = this.fov;
+        this.mount.chase(v, this.zoom);
+      }
     } else if (this.mode === 'tree' && !preview) {
       const base = trunkHeight(t, s.now),
         center = along(atPlot(s.tree), up, p === 0 ? 0.074 : base * 0.51);

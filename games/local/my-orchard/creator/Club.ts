@@ -3,6 +3,7 @@ import {
   Component,
   AudioSource,
   AudioClip,
+  Node,
   SpriteFrame,
   Texture2D,
   resources,
@@ -13,6 +14,7 @@ import {
   EventTouch,
   view,
 } from 'cc';
+import { nativeEditor } from './Keyboard';
 import { Paint } from './Paint';
 import { Game, clips, pictures } from './Game';
 import { SaveStore } from './SaveStore';
@@ -27,6 +29,33 @@ export class Club extends Component {
   private field?: NativeField;
   private v!: Paint;
   private bg!: AudioSource;
+  private birds!: AudioSource;
+  private wanted = new Map<AudioSource, string>();
+  private loadingSounds = new Set<string>();
+  private loop(source: AudioSource, name: string) {
+    this.wanted.set(source, name);
+    if (!name) {
+      source.pause();
+      return;
+    }
+    const clip = this.sounds[name];
+    if (clip) {
+      if (source.clip !== clip) {
+        source.stop();
+        source.clip = clip;
+      }
+      if (!source.playing) source.play();
+    } else if (!this.loadingSounds.has(name)) {
+      source.stop();
+      this.loadingSounds.add(name);
+      resources.load(name, AudioClip, (err, clip) => {
+        this.loadingSounds.delete(name);
+        if (err || !this.isValid) return;
+        this.sounds[name] = clip;
+        if (this.wanted.get(source) === name) this.loop(source, name);
+      });
+    }
+  }
   private sounds: Record<string, AudioClip> = {};
   private height = 780;
   private failed = false;
@@ -59,6 +88,11 @@ export class Club extends Component {
     this.bg = this.node.addComponent(AudioSource);
     this.bg.loop = true;
     this.bg.playOnAwake = false;
+    const ambience = new Node('Birdsong');
+    this.node.addChild(ambience);
+    this.birds = ambience.addComponent(AudioSource);
+    this.birds.loop = true;
+    this.birds.playOnAwake = false;
     this.onLaunch(sdk?.getLaunchOptionsSync?.());
     sdk?.onShow?.(this.onLaunch);
     sdk?.onShareAppMessage?.(this.shareMenu);
@@ -125,12 +159,18 @@ export class Club extends Component {
           console.warn('Orchard online features unavailable');
         }
       }
+      const readClipboard = sdk?.getClipboardData
+        ? () =>
+            new Promise<string>((resolve, reject) =>
+              sdk.getClipboardData({ success: (r: any) => resolve(r.data || ''), fail: reject }),
+            )
+        : undefined;
       this.orchard = new Game(save, this.store, {
         network:
           config?.apiUrl && env.__competition?.config === config
             ? (input, expectedMe) =>
                 env.__competition.request(
-                  '/games/my-orchard',
+                  input.action.endsWith('-diary') ? '/games/my-orchard/diary' : '/games/my-orchard',
                   { body: JSON.stringify(input) },
                   expectedMe,
                 )
@@ -140,19 +180,16 @@ export class Club extends Component {
         sound: (name) => {
           if (this.sounds[name]) this.bg.playOneShot(this.sounds[name]);
         },
-        music: (on) => {
-          if (!on) this.bg.pause();
-          else if (this.bg.clip && !this.bg.playing) this.bg.play();
+        music: (on, track = 'garden', birds = false) => {
+          this.loop(this.bg, on ? track : '');
+          this.loop(this.birds, birds ? 'warblers' : '');
         },
         buzz: sdk?.vibrateShort ? () => sdk.vibrateShort({ type: 'light' }) : undefined,
         ads: env.SmallGamesRewardAds,
         debug: env.__SMALL_GAMES_BUILD__?.type === 'development',
-        readCode: sdk?.getClipboardData
-          ? () =>
-              new Promise((resolve, reject) =>
-                sdk.getClipboardData({ success: (r: any) => resolve(r.data || ''), fail: reject }),
-              )
-          : undefined,
+        editText: nativeEditor(sdk),
+        readCode: readClipboard,
+        pasteNote: readClipboard,
         share: async (code) => {
           if (sdk?.shareAppMessage) {
             sdk.shareAppMessage(this.invitation(code));

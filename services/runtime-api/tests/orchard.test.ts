@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { orchardClimate, orchardAction, validPostcard } from '../src/competition/orchard.js';
+import {
+  diaryAction,
+  orchardClimate,
+  orchardAction,
+  validPostcard,
+} from '../src/competition/orchard.js';
 
 function encode(data: number[]) {
   return (
@@ -65,4 +70,32 @@ it('rejects invalid layout, pet and plot state, injected identity and scores', (
     { action: 'publish', card: encode([120, 0, 0, 0, 0, 6, 255, 119]), score: 20 },
   ])
     expect(orchardAction.safeParse(request).success).toBe(false);
+});
+it('keeps private diary requests off public postcards and bounds both payload dimensions', () => {
+  const note = { at: 1797721350000, city: 1, text: '🍃'.repeat(240) };
+  const entries = Array(48).fill(note);
+  const write = { action: 'write-diary', revision: 0, entries };
+  expect(diaryAction.parse(write)).toEqual(write);
+  expect(Buffer.byteLength(JSON.stringify(write))).toBeLessThan(56 * 1024);
+  expect(diaryAction.safeParse({ action: 'read-diary' }).success).toBe(true);
+  expect(orchardAction.safeParse(write).success).toBe(false);
+  expect(orchardAction.safeParse({ action: 'read-diary' }).success).toBe(false);
+  for (const invalid of [
+    { ...write, owner: 'another player' },
+    { action: 'read-diary', owner: 'anonymous' },
+    { ...write, revision: -1 },
+    { ...write, revision: 1.2 },
+    { ...write, entries: [...entries, note] },
+    ...[
+      { text: ' ' },
+      { text: 'x'.repeat(241) },
+      { text: '\ud83c' },
+      { text: 'a\0b' },
+      { city: 15 },
+      { at: -1 },
+      { likes: 1 },
+    ].map((bad) => ({ ...write, entries: [{ ...note, ...bad }] })),
+  ])
+    expect(diaryAction.safeParse(invalid).success).toBe(false);
+  expect(diaryAction.safeParse({ ...write, entries: [] }).success).toBe(true);
 });

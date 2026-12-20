@@ -4381,6 +4381,35 @@ test('shared identity client proves all sixteen consumers and native composition
   const expected = Object.values(competitionIdentityConsumers);
   assert.equal(expected.length, 16);
   assert.deepEqual(competitionIdentityFileScope(context), expected);
+  const history = '95b1ca8121698c2ef38ffae2ef4f2c309cd06a7c';
+  const entries = new Map(
+    ['games', 'platforms', 'games/local/my-orchard'].map((file) => [
+      file,
+      execFileSync('git', ['ls-tree', history, '--', file], { encoding: 'utf8' }).trim(),
+    ]),
+  );
+  const replay = {
+    ...context,
+    mirror: 'games/local/place-and-clear/competition.js',
+    baseCommit: '4e97662fd910758595c345f2985a805d1a19095d',
+    readHead: (file) => {
+      if (file === 'games/local/my-orchard/build.mjs') throw Error('absent orchard');
+      return read(file);
+    },
+    readHeadEntry: (file) => entries.get(file),
+  };
+  assert.deepEqual(
+    competitionIdentityFileScope(replay),
+    expected.filter((p) => p !== 'games/local/my-orchard'),
+  );
+  for (const changed of [
+    { mirror: 'platforms/competition/client.js' },
+    { baseCommit: history },
+    ...[...entries.keys()].map((name) => ({
+      readHeadEntry: (file) => (file === name ? 'different' : entries.get(file)),
+    })),
+  ])
+    assert.throws(() => competitionIdentityFileScope({ ...replay, ...changed }), /absent orchard/);
   const general = reviewedSharedFileScopes(context),
     native = nineNativeFileScopes(context);
   const combined = new Map([...general, ...native]);
@@ -7069,6 +7098,49 @@ test('Runtime frozen-format and release configuration changes are bound to revie
         readHead: (name) => readHead(name) + (name === file ? '\nUNREVIEWED' : ''),
       }).has(file),
     );
+  }
+});
+
+test('only the reviewed Orchard diary path is added to the local gateways', async () => {
+  const { clubInputGroup } = await import('./creator-club-scope.mjs');
+  const edits = [
+    ['infra/docker/carrom-preview.conf', '|my-orchard)', '|my-orchard(?:/diary)?)'],
+    [
+      'scripts/competition-gateway.mjs',
+      "    pathname.includes('/club') ||",
+      "    pathname === '/api/competition/v1/games/my-orchard/diary' ||\n    pathname.includes('/club') ||",
+    ],
+    [
+      'scripts/competition-gateway.test.mjs',
+      "    'games/tower-brake',",
+      "    'games/my-orchard/diary',\n    'games/tower-brake',",
+    ],
+  ];
+  for (const [file, before, after] of edits) {
+    const base = execFileSync('git', ['show', '8255281513ddbff552d9c33cba6ca665c51d23e6:' + file], {
+      encoding: 'utf8',
+    });
+    let head = base.replace(before, after);
+    if (file.endsWith('.test.mjs'))
+      head = head.replace(
+        "    'games/wulong-city/presence',",
+        "    'games/other/diary',\n    'games/my-orchard/diary/other',\n    'games/wulong-city/presence',",
+      );
+    const group = (a, b) => clubInputGroup(file, { readBase: () => a, readHead: () => b });
+    assert.equal(group(base, head), 'localPreview', file);
+    if (file === 'infra/docker/carrom-preview.conf') {
+      const previous = execFileSync(
+        'git',
+        ['show', '438ee87a21a338d37ed07a938dfb5ff5bf869b14:' + file],
+        { encoding: 'utf8' },
+      );
+      assert.equal(previous.replace('|cage-rescue)', '|cage-rescue|my-orchard)'), base);
+      assert.equal(group(previous, head), 'localPreview');
+      assert.equal(group(previous + '\n', head), null);
+      assert.equal(group(previous, head + '\n'), null);
+    }
+    assert.equal(group(base + '\n', head), null);
+    assert.equal(group(base, head + '\n'), null);
   }
 });
 

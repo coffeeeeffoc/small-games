@@ -182,7 +182,9 @@ Create an exact 4x4 production sprite sheet, SQUARE canvas, 16 SEPARATE isolated
 
 Transparent background, a single blank wooden sign asset with generous empty warm cinnamon brown plank space across the center for future text. Very wide, low, horizontal wooden sign, 4 to 1 silhouette, landscape canvas, front facing, one thick polished oak slab with rounded uneven corners and beveled warm golden brown edges, honey highlights and fine subtle wood grain, decorated ONLY at both ends with a few bright green orchard leaves and tiny white apple blossoms and little brass rivet. Center 75% clean, flat smooth continuous moderately dark brown. Incredibly charming polished handpainted stylized high-end 3D cozy farming game menu. No text, letters, icons, rope, posts, nothing else. Isolated.
 
-## 地区远景、禽畜与骑乘
+## 地区远景与旧版禽畜、骑乘插画
+
+地区远景继续使用。下方旧版禽畜与骑乘图仅保留生成记录，两个运行资源已从工程移除。
 
 八个地区的原创远景分别压在两张四行图集中。只采样地平线附近，保留动态云层、光照与天气。杭州的五层塔参考[杭州城研中心的雷峰塔介绍](https://m.thepaper.cn/baijiahao_6867916)，开罗的枣椰参考[联合国粮农组织的树形资料](https://www.fao.org/4/y4360e/y4360e05.htm)。地标和城市轮廓是游戏美术演绎。近景枣椰、茅草、鱼虾使用程序网格。新增三款伙伴沿用上文骨骼来源，按绑定坐标生成毛色，头像由实际模型渲染。
 
@@ -228,4 +230,43 @@ LEFT third: Behind the short thick curly ivory WOOL neck of a small sheep with s
 MIDDLE third: Behind the black and white piebald neck and head of a hornless Holstein dairy COW, black ears pointing out to the side, small tuft of cream hair on crown.
 RIGHT third: Behind a beautiful chestnut riding HORSE, rich brown with a long silky dark brown mane flowing down the center of neck and two upright alert ears, slim leather bridle behind ears. No braid.
 All three head tops strictly BELOW the top canvas edge, the shoulders fill the depth down to the bottom of the frame. Match sizes across three columns, ALL THREE have backs of heads towards us and are looking straight away from us, like three separate riding POV shots.
+```
+
+## 西门牧场、鱼塘与田园小屋
+
+[鸡鸭及幼禽](https://vinish.dev/free-3d-models/chickens-ducks-and-geese)、[绵羊和奶牛](https://vinish.dev/free-3d-models/farm-animals)、[马](https://vinish.dev/free-3d-models/horses)的网格、骨架和动作由 vinish.dev 创作，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。作者未参与本次改编或代言。资源头、游戏内素材署名与下表保留来源。
+
+| 运行文件  | 原模型                                                                                |  顶点 | 三角面 | 关节 | 原始 GLB 的 SHA-256                                                |
+| --------- | ------------------------------------------------------------------------------------- | ----: | -----: | ---: | ------------------------------------------------------------------ |
+| herd0.bin | [Hen](https://vinish-models.pages.dev/chickens-ducks-and-geese/hen.glb)               | 13022 |  18684 |   53 | `43e2ab8fabfea42a30666a639faca648e4a9748d5025ed193c654f36184b2a6f` |
+| herd1.bin | [Pekin Duck](https://vinish-models.pages.dev/chickens-ducks-and-geese/pekin-duck.glb) | 12513 |  17949 |   53 | `35f714ab970cd7e7e581515c627fac405d583e2f54d8d0bd6090f62f73cef7cb` |
+| herd2.bin | [Sheep](https://vinish-models.pages.dev/farm-animals/sheep.glb)                       | 10304 |  19570 |   32 | `8ab9fa3a49931e5f99899c0e413cc1788b8d9044f49d1442b97c66692133ab1d` |
+| herd3.bin | [Dairy Cow](https://vinish-models.pages.dev/farm-animals/dairy-cow.glb)               | 11320 |  21368 |   32 | `8a8966028a33e4a687327c2b42c1966c0c33f519a18c77a8d534a718d6d704dd` |
+| herd4.bin | [Bay Horse](https://vinish-models.pages.dev/horses/bay-horse.glb)                     | 15735 |  28709 |   32 | `85615b21bd84c26502be1f3350a0e5026d114851a7b16065bb37be489651b54f` |
+| herd5.bin | [Chick](https://vinish-models.pages.dev/chickens-ducks-and-geese/chick.glb)           |  4826 |   5740 |   52 | `d1e5923d4b5590929afc03bd0a051d07c58a3d883f434f7865bccdf956354f83` |
+| herd6.bin | [Duckling](https://vinish-models.pages.dev/chickens-ducks-and-geese/duckling.glb)     |  4843 |   5740 |   52 | `8f2940128938ed7fbe6747c0a9adfd12ea7b3c489650790fcc4fe7c8a8804e72` |
+
+以表中英文文件名放在同一个目录，在游戏目录运行 `blender --background --factory-startup --python tools/pack-herd.py -- <GLB目录>`。使用本地 Blender 和 NumPy。调整体型、网格精度、毛色与眼睛的顶点数据，采样局部骨骼姿态和蒙皮权重。运行文件不内嵌图像。禽类采用待机、行走、啄食和呼唤，其他牲畜采用待机、行走、小跑和吃草。打包的奔跑片段保留备用。饮水姿势根据水位求解颈部骨链，运动时按每种动物实际行程推进步态。骑手、马具、木舟、池塘和室内陈设由本游戏程序建模。
+
+新增两首短曲《柳下琴声》《溪边竹笛》和独立鸟鸣声道，均由 [合成脚本](../../tools/cabin-music.py) 制作。用带 NumPy 的 Python 和 FFmpeg 在本地运行。蹄声与木桨水声由 [声音脚本](../../sounds.mjs) 合成。音乐不会写入玩家存档或日记备份。
+
+### 西门田园构图目标
+
+[设计稿](meadow-study.jpg) 只供构图参考。实际画面见[实拍记录](README.md)。
+
+```text
+A preproduction game art direction sheet for an original Chinese mobile 3D orchard game. FOUR equal tall portrait phone game viewport mockups side by side from edge to edge, no device frames, no branding or captions. Full height 9:19 narrow views. Consistent polished naturalistic real time 3D rural landscape with realistic animals and foliage, sunny green hillside orchard valley beneath fluffy clouds. Calm uncluttered, player’s-eye perspective, warm fresh light and dappled shading, attainable fine details. Each viewport has sparse integrated mobile touch UI, short white Simplified Chinese words on small dark green translucent rounded pills around periphery, thin pale rim. Small semi-transparent circular joystick at lower left.
+First left viewport, walk inside the paddock, animal-height perspective, richly modeled brown hen and white duck near feet, beyond them a Holstein cow and sheep grazing, low wooden rail fences, scattered natural shrubs and trees, timber shade shelter with drinking trough, small wildflowers. Top left 回园 top right 鱼塘. No store interface.
+Second viewport, first-person on a small old wooden rowboat, two oars and the bow at bottom of frame. Red and white koi visible under blue-green gently rippling water, lily pads, clusters of reeds and pond stones, willows and white ducks and orchard on shore. Single action 靠岸.
+Third viewport, riding through the same orchard looking from just above and behind detailed full body of a farmer in a round straw hat, light warm shirt and indigo dungarees, riding a realistic chestnut horse in a leather saddle on a path among fruit trees. Small pill 第一人称 at upper right. Show the whole horse down to the hooves.
+Fourth viewport, first person inside a cosy thatched cottage. Timber floor, sloping roof with wooden rafters, warm plaster textured walls, wooden bed with folded blanket, glowing bedside lamp, wooden writing desk and an open diary. Sunlight pours in through rectangular windows onto floor, can see fruit trees outside. Small touch buttons 躺下 日记.
+The scenes are the focus, real perspective and quiet atmosphere. No currency or meters.
+```
+
+### 侧边栏图标
+
+由内置图像工具按下列提示生成透明图集。分离六枚图标，保留透明通道，缩小至 80×80。运行资源为 almanac、barn、koi、hut、cup、sign。
+
+```text
+Original cozy Chinese countryside mobile orchard game inventory icons, sprite sheet with TRANSPARENT BACKGROUND for game developer. Landscape 3:2 image with EXACTLY SIX separated floating icons on an invisible perfectly aligned 3 column by 2 row grid. Individual icons centered at x=1/6, 1/2 and 5/6 width, y=1/4 and 3/4 height. Each icon fits inside a square cell and fills 76 percent of cell width, all same apparent size. No objects touch, generously spaced. A crisp premium naturalistic storybook illustration style, rich vibrant hand-painted color and dark warm brown contour outlines, warm sunlight from upper left and volume. Very readable silhouettes at tiny sizes. No text, no letters, no symbols on buildings, no numbers, no logos, no buttons, no background, no panel or border, no shadow outside the objects. Upper row, left to right: (1) a single open cream-colored illustrated botanical encyclopedia, with green covers, pages illustrated with an apple and a leaf. (2) A small red wooden American barn with crossed white door, straw bale in front, NO animals. (3) An oval of bright turquoise pond with two cattails and a red-white koi fish viewed from above. Lower row: (4) a little rustic straw-thatched cottage, honey brown thick thatched roof, one round lit golden window and timber front with wildflowers. (5) a gold championship cup trophy with a red ribbon. (6) A simple wooden leftward return arrow signpost on grass, NO text or other markings. No decorative elements outside each symbol, clean contours, isolated objects with well defined silhouette.
 ```

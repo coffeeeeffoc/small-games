@@ -23,7 +23,11 @@ import { available, phase, water, fertilize, species, origin, full } from './Cro
 import { pasted, postcard, readCard } from './Invite';
 import { Board, PaintPort, mid, cream } from './Board';
 import { Action } from './Controls';
-import { Frame, clamp, len, sub } from './Geometry';
+import { Frame, V, add, along, clamp, len, pointAt, project, rad, ray, sub } from './Geometry';
+import { Area, bankRadius, hut, onPasture, pond, west } from './Paths';
+import { pondCount, residents } from './Husbandry';
+import { Diary } from './Diary';
+import type { Editor } from './Keyboard';
 import { SaveStore } from './SaveStore';
 import { Yard, Target } from './Yard';
 import { Activity, PetData } from './Pets';
@@ -54,6 +58,12 @@ export const pictures = [
   'book',
   'paw',
   'spade',
+  'almanac',
+  'barn',
+  'koi',
+  'hut',
+  'cup',
+  'sign',
   ...['fetch', 'follow', 'sit', 'greet', 'circle', 'thirsty', 'sleep', 'receive'].map(
     (n) => 'cmd' + n,
   ),
@@ -77,22 +87,28 @@ export const clips = [
   'bark',
   'bark2',
   'meow',
+  'hoof0',
+  'hoof1',
+  'paddle',
   'step0',
   'step1',
 ];
 export type { PaintPort };
 export type Host = {
   sound: (clip: string) => void;
-  music: (on: boolean) => void;
+  music: (on: boolean, track?: string, birds?: boolean) => void;
   buzz?: () => void;
   share: (card: string) => Promise<string>;
   readCode?: () => Promise<string>;
+  pasteNote?: () => Promise<string>;
+  editText?: Editor;
   ads?: {
     available: boolean;
     offer: (options: { id: string; reward: string }) => Promise<{ status: string }>;
     cancel?: () => void;
   };
   debug?: boolean;
+  overlay?: () => { left: number; right: number; top: number; bottom: number } | undefined;
   network?: Network;
   render?: (frame: Frame) => void;
   pets?: PetData;
@@ -109,6 +125,7 @@ export type Page =
   | 'world'
   | 'city'
   | 'farm'
+  | 'diary'
   | 'rhythm'
   | 'accelerate'
   | 'home'
@@ -184,8 +201,11 @@ export class Game extends Board {
   touched = -10;
   flights: Flight[] = [];
   quiet = false;
+  get onlineRank() {
+    return !!this.host.network && !this.trial;
+  }
   get basketX() {
-    return this.camera.mode === 'walk' ? mid - 105 : this.right - 43;
+    return this.camera.mode === 'walk' ? mid - (this.onlineRank ? 140 : 105) : this.right - 43;
   }
   scenery() {
     this.cancel();
@@ -415,7 +435,7 @@ export class Game extends Board {
   persist() {
     return this.trial
       ? Promise.resolve(true)
-      : this.store.write(this.save).then((saved) => {
+      : this.store.write(this.save, true).then((saved) => {
           this.dirty = true;
           return saved;
         });
@@ -439,17 +459,27 @@ export class Game extends Board {
   audio(clip: string) {
     if (this.save.sound && !this.hidden) this.host.sound(clip);
   }
+  cabinTrack = 0;
+  birds = false;
   bg() {
-    this.host.music(this.playing && !this.paused && !this.hidden && this.save.music);
+    const active = this.playing && !this.paused && !this.hidden && !this.disposed;
+    const cabin = this.camera.area === 'cabin' && !this.visitor;
+    this.host.music(
+      active && (cabin ? this.cabinTrack > 0 : this.save.music),
+      cabin ? ['', 'willow', 'reed'][this.cabinTrack] : 'garden',
+      active && cabin && this.birds,
+    );
   }
   go(page: Page) {
     this.cancel();
+    if (this.page === 'diary') this.host.editText?.cancel?.();
     if (this.busy) {
       this.reward++;
       this.busy = false;
       this.resumeReward?.();
       this.host.ads?.cancel?.();
     }
+    if (page !== 'farm') this.beforeAlbum = undefined;
     if (this.page === 'draw') this.lottery.reset();
     this.token++;
     this.neighbors.busy = false;
@@ -597,6 +627,7 @@ export class Game extends Board {
   visibility(hidden: boolean) {
     if (hidden && !this.hidden && !this.saving && !this.save.welcome) void this.persist();
     this.hidden = hidden;
+    if (hidden) this.host.editText?.cancel?.();
     this.cancel();
     if (!hidden) {
       this.refresh();
@@ -635,7 +666,14 @@ export class Game extends Board {
       camera.zoomBy(this.planner.snapshot ?? this.garden, ratio, x, cy);
       return;
     }
-    if (first && !camera.mount && camera.mode === 'walk' && camera.zoom === 1 && ratio > 1) {
+    if (
+      first &&
+      !camera.mount &&
+      camera.area === 'orchard' &&
+      camera.mode === 'walk' &&
+      camera.zoom === 1 &&
+      ratio > 1
+    ) {
       const plot = this.yard
         .trees(this.garden)
         .find((t) => Math.abs(x - t.x) < t.w / 2 && Math.abs(cy - t.y) < t.h / 2);
@@ -657,7 +695,7 @@ export class Game extends Board {
       this.yard.tour.point(this.planner.snapshot ?? this.garden, x + this.pad, y);
     else if (hit === null && this.page === 'play') {
       if (this.quiet) this.scenery();
-      else this.camera.point(this.garden, x + this.pad, y);
+      else if (!this.countryTap(x + this.pad, y)) this.camera.point(this.garden, x + this.pad, y);
     }
     this.dirty = true;
   }
@@ -689,7 +727,7 @@ export class Game extends Board {
         );
       if (code === 'Equal' || code === 'Minus')
         this.wheel(mid, this.h / 2, code === 'Minus' ? 140 : -140);
-      if (code === 'KeyM') this.map();
+      if (code === 'KeyM' && this.camera.area === 'orchard' && !this.camera.mount) this.map();
       if (code === 'KeyH') this.scenery();
     }
     this.dirty = true;
@@ -714,7 +752,7 @@ export class Game extends Board {
       );
       return;
     }
-    if (!camera.mount && camera.mode === 'walk') {
+    if (!camera.mount && camera.area === 'orchard' && camera.mode === 'walk') {
       if (dy > 0) return;
       const plot = this.nearTree(x, y);
       if (!plot) return;
@@ -736,14 +774,198 @@ export class Game extends Board {
     const hit = this.hits.find((h) => h.id === id);
     if (hit) this.perform(hit);
   }
-  dismount() {
-    this.camera.dismount(this.save.reduced);
+  visit(area: Area) {
+    if (this.visitor) return;
+    this.followFruit = undefined;
+    this.shopTrail = false;
+    this.camera.explore = true;
+    this.camera.visit(area);
+    this.go('play');
+    if (area === 'pond') {
+      this.animal = 0;
+      this.message('沿岸散步，轻点水面撒食，也可以上船');
+    }
+    if (area === 'pasture') {
+      this.animal = pondCount;
+      this.message('拖动看四周，靠近或点动物一起玩');
+    }
+    if (area === 'cabin') this.message('点床休息，也可以听鸟鸣、写日记');
+  }
+  readonly diary = new Diary();
+  openDiary() {
+    void this.diary.open(this);
+  }
+  private cabinTap(x: number, y: number) {
+    const v = this.camera.view;
+    const d = ray(v, x, y);
+    const intersects = (p: V, half: V) => {
+      let lo = 0,
+        hi = 10;
+      for (let j = 0; j < 3; j++) {
+        const offset = p[j] - v.eye[j],
+          dir = d[j] || 0.000001;
+        const a = (offset - half[j]) / dir,
+          b = (offset + half[j]) / dir;
+        lo = Math.max(lo, Math.min(a, b));
+        hi = Math.min(hi, Math.max(a, b));
+      }
+      return hi >= lo;
+    };
+    if (intersects(add(hut, [-2.34, 0.61, 1.88]), [1.15, 0.54, 0.56])) {
+      this.openDiary();
+      return true;
+    }
+    if (!this.camera.lying && intersects(add(hut, [2.35, 0.489, -0.46]), [0.854, 0.44, 1.28])) {
+      this.camera.lie(this.save.reduced);
+      return true;
+    }
+    if (intersects(add(hut, [0, 1.17, 2.93]), [0.71, 1.17, 0.13])) {
+      this.visit('orchard');
+      return true;
+    }
+    return this.camera.lying;
+  }
+  boardBoat() {
+    if (this.visitor || this.camera.area !== 'pond') return;
+    this.cancel();
+    this.camera.setBoat(!this.camera.boat);
+    this.message(this.camera.boat ? '摇杆划船，拖动环顾，轻点水面撒食' : '回到了岸边');
+  }
+  sprinkle(point?: V) {
+    const c = this.camera;
+    if (this.visitor || c.area !== 'pond') return;
+    const nearby = along(c.feet, sub(pond, c.feet), 0.49);
+    this.yard.farm.sprinkle(point ?? (c.boat ? add(c.feet, rad(-c.yaw, -2.47)) : nearby));
+    this.audio('lap');
+    this.message('鱼群正游过来', 1.15);
+  }
+  private countryTap(x: number, y: number) {
+    const c = this.camera;
+    if (this.visitor || c.mount || c.mode !== 'walk') return false;
+    if (c.area === 'cabin') return this.cabinTap(x, y);
+    if (c.area === 'orchard') {
+      const door = project(c.view, [hut[0], 1.44, hut[2] + 3]);
+      if (
+        door.z > 0 &&
+        door.z < 21 &&
+        Math.hypot(x - door.x, y - door.y) < Math.max(33, (this.h * 0.9) / door.z)
+      ) {
+        this.visit('cabin');
+        return true;
+      }
+      return false;
+    }
+    const picked = this.yard.farm.grazing.pick(c.view, x, y);
+    if (picked >= 0 && !c.boat) {
+      this.observe(picked);
+      return true;
+    }
+    if (c.area === 'pond') {
+      const d = ray(c.view, x, y);
+      if (d[1] < -0.02) {
+        const p = along(c.view.eye, d, (0.08 - c.view.eye[1]) / d[1]);
+        if (len(sub(pond, p)) < bankRadius) {
+          this.sprinkle(p);
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  private beforeAlbum?: {
+    area: Area;
+    feet: V;
+    yaw: number;
+    pitch: number;
+    boat: boolean;
+    boatYaw: number;
+    lowView: boolean;
+    zoom: number;
+  };
+  leaveAlbum() {
+    const saved = this.beforeAlbum;
+    if (saved) {
+      const c = this.camera;
+      c.place(saved.area, saved.feet, saved.yaw, saved.pitch);
+      c.boat = saved.boat;
+      c.boatYaw = saved.boatYaw;
+      c.lowView = saved.lowView;
+      c.zoom = saved.zoom;
+    }
+    this.play();
+  }
+  observe(i: number) {
+    if (this.visitor || !residents[i]) return;
+    const c = this.camera;
+    if (this.page !== 'farm')
+      this.beforeAlbum = {
+        area: c.area,
+        feet: [...c.feet],
+        yaw: c.yaw,
+        pitch: c.pitch,
+        boat: c.boat,
+        boatYaw: c.boatYaw,
+        lowView: c.lowView,
+        zoom: c.zoom,
+      };
+    this.animal = i;
+    if (i >= pondCount) {
+      const group = this.yard.farm.grazing,
+        animal = group.find(i);
+      const low = animal.height < 0.52;
+      const range = Math.max(1.46, animal.height * 2.78);
+      const places = [1.02, -1.02, 1.76, -1.76, 0.11].map((a) => {
+        const p = add(animal.pos, rad(animal.yaw + a, range));
+        const q = onPasture(group.avoid(onPasture(p, 0.29), 0.29), 0.29);
+        return { q, score: len(sub(p, q)) };
+      });
+      const feet = places.sort((a, b) => a.score - b.score)[0].q;
+      const { yaw, pitch } = pointAt(add(feet, [0, low ? 0.66 : 1.55, 0]), animal.target);
+      c.place('pasture', feet, yaw, pitch - 0.118);
+      c.lowView = low;
+    } else {
+      // A view from the bank, looking down at the section of water closest to this species.
+      const { pos } = this.yard.farm.swim(i, this.yard.daytime);
+      const a = Math.atan2(pos[0] - pond[0], pos[2] - pond[2]);
+      const p = add(pond, rad(a, bankRadius + 0.57));
+      const { yaw, pitch } = pointAt(add(p, [0, 1.55, 0]), pos);
+      c.place('pond', p, yaw, pitch - 0.16);
+    }
     this.go('farm');
+  }
+  ride() {
+    const i = this.animal;
+    if (this.visitor || i < pondCount + 2 || !residents[i] || !(this.save.livestock[i] >= 0))
+      return;
+    const { pos, facing } = this.yard.farm.grazing.departure(i);
+    this.camera.place('pasture', pos, Math.PI - facing, -0.17);
+    this.camera.ride(i, this.save);
+    this.play();
+    this.message('摇杆骑行，拖动看风景，右上角切换视角');
+  }
+  dismount() {
+    const c = this.camera,
+      mount = c.mount;
+    if (!mount) return;
+    const animal = this.yard.farm.grazing.find(mount.animal);
+    if (west(c.feet)) {
+      c.feet = this.yard.farm.grazing.dismount(mount.animal, c.feet, mount.facing);
+      c.yaw = pointAt(c.feet, animal.pos).yaw;
+    }
+    c.dismount(this.save.reduced);
+    c.pitch = -0.23;
+    this.go('play');
+    this.message(west(c.feet) ? '已下地，可以继续散步' : '已下地，坐骑回牧场休息了');
   }
   back() {
     if (this.saving) return;
     if (this.page === 'play' && this.camera.mount) return this.dismount();
     if (this.quiet) return this.scenery();
+    if (this.page === 'play' && this.camera.area !== 'orchard') {
+      if (this.camera.boat) return this.boardBoat();
+      if (this.camera.lying) return this.camera.lie(this.save.reduced);
+      return this.visit('orchard');
+    }
     if (this.page === 'play' && this.shopTrail && !this.visitor && this.camera.mode === 'tree')
       return this.openPreviousShop();
     if (this.page === 'play') {
@@ -1077,6 +1299,7 @@ export class Game extends Board {
         }
         return false;
       });
+    this.camera.explore = !this.visitor;
     this.gesture();
     this.followNext();
     const cover = this.page === 'home' || (!this.playing && this.paused);
@@ -1104,9 +1327,8 @@ export class Game extends Board {
           ? this.gallery.slot
           : this.page === 'city' || this.page === 'bloom'
             ? 20
-            : this.page === 'farm'
-              ? 21 + this.animal
-              : -1,
+            : -1,
+        this.page === 'farm' ? this.animal : -1,
       );
     if (this.page === 'home') drawTitle(this);
     else if (this.page === 'play') drawScene(this);
@@ -1117,9 +1339,11 @@ export class Game extends Board {
       this.text(
         this.trial
           ? '开发试用 · 不保存'
-          : this.store.conflict
-            ? '其他窗口已更新，请刷新后再继续'
-            : '暂时无法保存 · 本次仅在内存中游玩',
+          : this.store.full
+            ? '存储空间不足 · 原存档已保留'
+            : this.store.conflict
+              ? '其他窗口已更新，请刷新后再继续'
+              : '暂时无法保存 · 本次仅在内存中游玩',
         mid,
         h - 10,
         12,
@@ -1131,11 +1355,13 @@ export class Game extends Board {
         this.page === 'play'
           ? this.camera.mode === 'walk'
             ? this.camera.mount
-              ? 112
-              : h - 243
+              ? 168
+              : this.camera.area === 'pond'
+                ? h - 285
+                : h - 243
             : 139
           : this.page === 'farm'
-            ? h - 339
+            ? h - 230
             : Math.min(h - 26, h / 2 + 307);
       this.tag(this.note, mid, y, Math.min(362, this.note.length * 16 + 44), 15);
     } else this.note = '';

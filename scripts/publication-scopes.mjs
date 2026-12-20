@@ -2399,7 +2399,15 @@ function assertGameServiceCopies(readHead) {
 }
 
 /** One complete client boundary shared by general and native classifiers. */
-export function competitionIdentityFileScope({ games, packages, readBase, readHead }) {
+export function competitionIdentityFileScope({
+  games,
+  packages,
+  readBase,
+  readHead,
+  mirror,
+  baseCommit,
+  readHeadEntry,
+}) {
   const file = 'platforms/competition/client.js';
   for (const reader of [readBase, readHead]) {
     const text = reader(file);
@@ -2407,7 +2415,21 @@ export function competitionIdentityFileScope({ games, packages, readBase, readHe
     assert(!/\bimport\b|\brequire\s*\(|\bexport\s*[^;\n]*\bfrom\s*['"]/m.test(text));
   }
   assertCompetitionRegistry(readHead, games);
-  for (const [id, source] of Object.entries(competitionIdentityConsumers)) {
+  // The Moss replay compares the 4e97662f..95b1ca81 trees against
+  // today's workspace. That exact mirror predates the Orchard workspace.
+  // A missing build script alone must never remove a current consumer.
+  const beforeOrchard =
+    mirror === 'games/local/place-and-clear/competition.js' &&
+    baseCommit === '4e97662fd910758595c345f2985a805d1a19095d' &&
+    readHeadEntry?.('games').trim() ===
+      '040000 tree ba76cc9fbea23ac1cb0af009ebe6772f21adcbc1\tgames' &&
+    readHeadEntry('platforms').trim() ===
+      '040000 tree 6d50575a4ab05c6af60cbea4858041b021a6aa44\tplatforms' &&
+    readHeadEntry('games/local/my-orchard') === '';
+  const consumers = Object.entries(competitionIdentityConsumers).filter(
+    ([id]) => !beforeOrchard || id !== 'my-orchard',
+  );
+  for (const [id, source] of consumers) {
     assert.equal(games.filter((game) => game.id === id).length, 1);
     assert.equal(games.filter((game) => game.source === source).length, 1);
     assert.equal(games.filter((game) => game.id === id && game.source === source).length, 1);
@@ -2426,14 +2448,15 @@ export function competitionIdentityFileScope({ games, packages, readBase, readHe
       '../../../platforms/competition/client.js',
     ),
   );
-  assert(
-    hasUrlReference(
-      readHead('games/local/my-orchard/build.mjs'),
-      '../../../platforms/competition/client.js',
-    ),
-  );
+  if (!beforeOrchard)
+    assert(
+      hasUrlReference(
+        readHead('games/local/my-orchard/build.mjs'),
+        '../../../platforms/competition/client.js',
+      ),
+    );
   assertGameServiceCopies(readHead);
-  return Object.values(competitionIdentityConsumers);
+  return consumers.map(([, source]) => source);
 }
 /** Only the four new shared rule inputs may be added to the deployment list. */
 export function rankedDeploymentFileScope(before, after) {
@@ -6181,7 +6204,15 @@ export function reviewedSharedFileScopes({
         competitionIdentityScopePaths.includes(file) ||
         competitionIdentityMirrorPaths.includes(file)
       ) {
-        const consumers = competitionIdentityFileScope({ games, packages, readBase, readHead });
+        const consumers = competitionIdentityFileScope({
+          games,
+          packages,
+          readBase,
+          readHead,
+          mirror: file,
+          baseCommit: treeContext.baseCommit,
+          readHeadEntry: treeContext.readHeadEntry,
+        });
         if (file === 'scripts/competition-client.test.mjs')
           for (const host of ['apps/shell-minigame']) {
             assert.equal(packages.filter((pkg) => pkg.dir === host).length, 1);

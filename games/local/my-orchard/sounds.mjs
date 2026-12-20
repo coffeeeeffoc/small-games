@@ -115,3 +115,44 @@ for (const side of [0, 1]) {
     );
   });
 }
+
+// Alternating hollow hoof strikes, then the softer fall of the hind hoof.
+// Use a separate noise stream so modifying one sound never changes another.
+for (const side of [0, 1]) {
+  let seed = 819 + 23 * side,
+    low = 0,
+    band = 0;
+  synth('hoof' + side, 0.23, (t) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const sample = seed / 2147483648 - 1;
+    low += 0.047 * (sample - low);
+    band += 0.23 * (sample - band);
+    const tap = (s, pitch) => {
+      if (s < 0) return 0;
+      const shell =
+        0.065 * wave(s, pitch * (1 - 0.36 * s)) + 0.072 * wave(s, pitch * 1.72) + 0.096 * band;
+      const earth = 0.089 * wave(s, 94 * (1 - 1.38 * s)) + 0.36 * low;
+      return Math.min(1, s * 836) * (shell * Math.exp(-81 * s) + earth * Math.exp(-36 * s));
+    };
+    return tap(t, 339 + side * 26) + 0.57 * tap(t - 0.062 - 0.017 * side, 246 + side * 35);
+  });
+}
+// The blade enters, scoops, then spills a short trail of droplets.
+{
+  let seed = 93,
+    slow = 0,
+    fast = 0;
+  synth('paddle', 0.694, (t) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const sample = seed / 2147483648 - 1;
+    slow += 0.021 * (sample - slow);
+    fast += 0.25 * (sample - fast);
+    const press = Math.min(1, t * 15) * Math.exp(-4.9 * t);
+    const wake = Math.max(0, 1 - Math.abs(t - 0.27) / 0.236);
+    return (
+      (0.34 * slow + 0.054 * (fast - slow)) * (press + 0.49 * wake) +
+      0.43 * droplets(t, 0.012, 311) +
+      0.31 * droplets(t - 0.28, 0.013, 724)
+    );
+  });
+}

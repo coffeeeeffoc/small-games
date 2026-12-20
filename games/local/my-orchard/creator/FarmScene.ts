@@ -1,3 +1,10 @@
+import { bankRadius, deck, pond } from './Paths';
+import { pasture } from './Pasture';
+import type { CameraRig } from './Camera';
+import { HerdLibrary } from './HerdRig';
+import { Grazing } from './Grazing';
+import { len, sub, woodUV } from './Geometry';
+import { bottom, pool, Shoal } from './Pond';
 import type { Save } from './Orchard';
 import { residents, pondCount } from './Husbandry';
 import {
@@ -12,28 +19,26 @@ import {
   gray,
   mix,
   instance,
-  pointAt,
   rad,
   random,
   rgb,
   turn,
   up,
   unit,
+  pointAt,
+  clamp,
 } from './Geometry';
 
-const pond: V = [-32, 0, 4];
 function bank() {
   const g = new Shape('solid'),
     rng = random(63);
-  const center = g.vertex([0, 0.08, 0], up, rgb(0x225f59), Surface.Water, 0.5, 0.5);
-  let last = center;
   for (let i = 0; i <= 88; i++) {
     const a = (i * turn) / 88,
-      p = rad(a, 3.46, 0.08);
-    const k = g.vertex(p, up, rgb(0x468980), Surface.Water, 0.5 + p[0] / 6.92, 0.5 + p[2] / 6.92);
-    if (i) g.tri(center, last, k);
-    last = k;
-    const r = 0.17 + rng() * 0.16;
+      p = rad(a, bankRadius, 0.08);
+    // Leave a sand margin on the north-east side for the waterfowl
+    // and a landing on the east. A few gaps open onto the water.
+    if ((a > 1.42 && a < 1.87) || (a > 2.19 && a < 3.1) || rng() < 0.29) continue;
+    const r = 0.094 + rng() * 0.16;
     g.globe(
       p,
       [r, 0.12 + rng() * 0.14, r * 0.94],
@@ -43,7 +48,7 @@ function bank() {
     );
     if (i % 11 < 4) {
       for (let j = 0; j < 10; j++) {
-        const foot = rad(a + rng() * 0.075, 3.65 + rng() * 0.34);
+        const foot = rad(a + rng() * 0.075, bankRadius + 0.05 + rng() * 0.38);
         const tip = add(foot, rad(rng() * turn, 0.18, 0.21 + 0.6 * rng()));
         g.branch(
           [foot, tip],
@@ -56,7 +61,7 @@ function bank() {
         if (!j) g.globe(tip, [0.029, 0.113, 0.028], rgb(0x67381e), 6, 4);
       }
       if (i % 2 === 1) {
-        const leaf = rad(a, 2.92 + rng() * 0.2, 0.093);
+        const leaf = rad(a, bankRadius - 0.74 + rng() * 0.44, 0.093);
         g.globe(leaf, [0.23, 0.014, 0.18], rgb(0x628d40), 12, 4);
         if (i % 3 === 0)
           for (let j = 0; j < 9; j++)
@@ -196,106 +201,247 @@ function aquatic(id: number) {
   return [g.finish(), tail.finish(), shade.finish()];
 }
 
-// Two poses per animal. Use the same physical scale and place the feet
-// on the ground for both poses, even when the head is lowered to graze.
-const frames = [
-  [190, 5, 448, 247, 777, 17, 1050, 247, 0.49],
-  [170, 257, 456, 481, 756, 320, 1068, 479, 0.51],
-  [145, 485, 495, 729, 710, 503, 1075, 729, 1.14],
-  [90, 726, 545, 971, 699, 740, 1118, 972, 1.53],
-  [123, 972, 507, 1253, 707, 1022, 1109, 1254, 1.9],
-];
-function pasture() {
-  const g = new Shape('solid'),
-    rng = random(57);
-  for (let i = 0; i <= 10; i++) {
-    const z = -1.5 - i * 1.52;
-    const wood = rgb(i % 2 ? 0x795237 : 0x876446);
-    g.block([-35, 0, z], 0.14, 1.16, 0.15, all, wood);
-    if (i)
-      for (const y of [0.36, 0.84]) g.block([-34.93, y, z + 0.76], 0.087, 0.132, 1.53, all, wood);
-    for (let j = 0; j < 38; j++) {
-      const foot: V = [-35.2 + rng() * 2.2, 0, z + rng() * 1.5];
-      g.branch(
-        [foot, add(foot, rad(rng() * turn, 0.095, 0.09 + rng() * 0.18))],
-        [0.029, 0],
-        3,
-        rgb(j % 2 ? 0x728f35 : 0x889732),
-        all,
-        Surface.Matte,
+function landing() {
+  const g = new Shape('terrain');
+  for (let i = 0; i < 9; i++) {
+    const p = add(deck, [1.417 + 0.139 * i, 0.133, 0]);
+    g.block(p, 0.132, 0.075, 1.68, woodUV, rgb(0xd7ac7a, 0.81 + (i % 4) * 0.06), Surface.Bark);
+    for (const d of [-1, 1])
+      g.globe(add(p, [0, 0.21 - 0.133, 0.648 * d]), [0.014, 0.003, 0.014], rgb(0x544235), 6, 3);
+  }
+  for (const d of [-1, 1])
+    for (const x of [1.46, 2.47]) {
+      const p = add(deck, [x, 0, 0.72 * d]);
+      g.rod(p, add(p, [0, 0.49, 0]), 0.064, 0.058, rgb(0xc29570), 9, woodUV);
+      g.globe(add(p, [0, 0.49, 0]), [0.058, 0.019, 0.058], rgb(0x977850), 10, 4);
+    }
+  return g.finish();
+}
+function skiff() {
+  const g = new Shape('terrain');
+  const cedar = rgb(0xd19f72),
+    pine = rgb(0xefcc97),
+    tar = rgb(0x6f4d35);
+  // Continuous keel and planking between the two curved gunwales.
+  for (let j = 0; j <= 20; j++) {
+    const t = j / 10 - 1,
+      w = 0.514 - 0.47 * Math.abs(t) ** 2.4;
+    for (let k = 0; k <= 8; k++) {
+      const f = k / 4 - 1;
+      const m = g.vertex(
+        [w * 0.81 * f, 0.124 + 0.029 * Math.abs(f), t * 1.165],
+        up,
+        k % 2 ? pine : cedar,
+        Surface.Bark,
+        woodUV[0] + (woodUV[2] * k) / 8,
+        woodUV[1] + (woodUV[3] * j) / 20,
       );
+      if (k && j) g.panel(m - 10, m - 9, m - 1, m);
+    }
+  }
+  for (const d of [-1, 1]) {
+    const lip: V[] = [];
+    for (let j = 0; j <= 20; j++) {
+      const t = j / 10 - 1,
+        z = t * 1.35,
+        width = d * (0.514 - 0.47 * Math.abs(t) ** 2.4);
+      const edge: V = [width, 0.379 + 0.107 * t * t, z];
+      lip.push(edge);
+      for (let y = 0; y < 5; y++) {
+        const f = y / 4;
+        const p: V = [
+          width * (0.68 + 0.32 * f),
+          0.05 + f * (edge[1] - 0.05),
+          z * (0.78 + 0.22 * f),
+        ];
+        const k = g.vertex(
+          p,
+          unit([-d, 0.48, -t * 0.7]),
+          y % 2 ? cedar : pine,
+          Surface.Bark,
+          woodUV[0] + (woodUV[2] * j) / 20,
+          woodUV[1] + woodUV[3] * f,
+        );
+        if (y && j) g.panel(k - 6, k - 5, k - 1, k);
+      }
+      if (j % 4 === 1) g.rod([width * 0.63, 0.118, z * 0.77], edge, 0.026, 0.026, tar, 6, woodUV);
+    }
+    g.branch(
+      lip,
+      lip.map(() => 0.034),
+      8,
+      tar,
+      woodUV,
+    );
+    g.block([0, 0.298, 0.59 * d], 0.847, 0.051, 0.215, woodUV, pine, Surface.Bark);
+    // Close the bow and stern with a pair of fitted triangular deck boards.
+    for (let j = 0; j <= 10; j++) {
+      const z = 0.834 + j * 0.0513,
+        t = z / 1.35;
+      const half = 0.514 - 0.47 * Math.abs(t) ** 2.4;
+      for (let i = 0; i <= 4; i++) {
+        const x = i * 0.5 - 1,
+          y = 0.381 + 0.107 * t * t - 0.01 * Math.abs(x);
+        const k = g.vertex(
+          [x * half, y, z * d],
+          unit([0, 1, -d * t * 0.14]),
+          i % 2 ? pine : cedar,
+          Surface.Bark,
+          woodUV[0] + woodUV[2] * (x * half + 0.5),
+          woodUV[1] + (woodUV[3] * j) / 24,
+        );
+        if (i && j) g.panel(k - 6, k - 5, k - 1, k);
+      }
+    }
+    g.rod([0, 0.103, 1.071 * d], [0, 0.49, 1.339 * d], 0.075, 0.066, tar, 7, woodUV);
+  }
+  return g.finish();
+}
+function paddle() {
+  const g = new Shape('terrain');
+  g.rod([-0.438, 0.14, 0], [1.07, -0.38, 0], 0.027, 0.02, rgb(0xe7bb83), 8, woodUV);
+  g.globe(
+    [1.12, -0.394, 0],
+    [0.305, 0.035, 0.083],
+    rgb(0xc08d51),
+    14,
+    6,
+    Surface.Bark,
+    woodUV,
+    (n) => [n[0], n[1] - n[0] * 2.35, n[2]],
+  );
+  return g.finish();
+}
+function rings() {
+  const g = new Shape('shadow');
+  for (const r of [0.63, 0.86]) {
+    for (let i = 0; i <= 48; i++) {
+      const a = (i * turn) / 48;
+      for (let j = 0; j < 2; j++) {
+        const k = g.vertex(rad(a, r + 0.012 * j), up, rgb(0xb4d4bb), Surface.Ripple, i / 48, j);
+        if (i && j) g.panel(k - 3, k - 2, k - 1, k);
+      }
     }
   }
   return g.finish();
 }
-function animal(index: number) {
-  const frame = frames[index],
-    scale = frame[8] / (frame[3] - frame[1]);
-  const shade = new Shape('shadow');
-  shade.disk([0, 0.009, 0], 0.33 * frame[8], frame[8] * 0.67, 0.76);
-  return [
-    shade.finish(),
-    ...[0, 4].map((k) => {
-      const g = new Shape('livestock'),
-        [x, y, x2, y2] = frame.slice(k);
-      const width = (x2 - x) * scale;
-      g.quad(
-        [0, 0.008, width / 2],
-        [0, 0, -width],
-        [0, (y2 - y) * scale, 0],
-        [x / 1247, y / 1261, (x2 - x) / 1247, (y2 - y) / 1261],
-        gray(1.5),
-        Surface.Livestock,
-        [1, 0, 0],
-      );
-      return g.finish();
-    }),
-  ];
-}
-const centerZ = (index: number) => -3 - index * 2.58;
+
+// Keep the swimming paths continuous when a handful of grain enters the
+// water. Angular offsets keep the school from collapsing into a single point.
 export class FarmScene {
   private bank = bank();
   private pasture = pasture();
-  private animals = frames.map((_, i) => animal(i));
+  private landing = landing();
+  private hull = skiff();
+  private oar = paddle();
+  private rings = rings();
+  private pool = pool();
+  private shoal = new Shoal();
+  private seeds: Geometry;
   private fish = new Map<number, Geometry[]>();
-  private swim(i: number, clock: number) {
-    const lane = i % 4,
-      r = 0.65 + lane * 0.616;
-    const a = (Math.floor(i / 4) * turn) / 4 + lane * 1.98 + (clock * 0.33) / r;
-    return { pos: add(pond, rad(a, r, 0.109)), yaw: a + turn / 4 };
+  readonly grazing: Grazing;
+  constructor(lib: HerdLibrary) {
+    this.grazing = new Grazing(lib);
+    const g = new Shape('solid'),
+      rng = random(17);
+    for (let i = 0; i < 26; i++)
+      g.globe(
+        rad(rng() * turn, rng() * 0.453, 0.104),
+        gray(0.015),
+        rgb(0xffca6d, 0.7 + rng() * 0.43),
+        5,
+        3,
+      );
+    this.seeds = g.finish();
   }
-  view(idx: number, width: number, height: number, clock: number): View {
-    const index = idx - pondCount;
-    const d = Math.max(0.96, height / width / 2);
-    const z = centerZ(index),
-      size = frames[index]?.[8] ?? 0;
-    const subject = index < 0 ? this.swim(idx, clock).pos : pond;
-    const eye: V =
-      index < 0 ? add(subject, [0.98 * d, 1.65 * d, 0]) : [-32 + size * 3.17 * d, size * 1.02, z];
-    const target: V = index < 0 ? add(subject, [0.39 * d, -0.12, 0]) : [-32, -0.09 * size, z];
-    return { eye, ...pointAt(eye, target), width, height, fov: 1.17 };
+  sprinkle(point: V) {
+    this.shoal.sprinkle(point);
   }
-  draw(s: Save, clock: number, focus: number, mounted?: number): Model[] {
-    const models = [instance(this.bank, pond), instance(this.pasture)];
-    s.livestock.forEach((since, i) => {
-      if (i === mounted || (since < 0 && i !== focus)) return;
-      if (i < pondCount) {
+  swim(i: number, clock: number) {
+    return this.shoal.at(i, clock);
+  }
+  private boat(c: CameraRig, clock: number) {
+    const p = c.boat ? c.feet : deck,
+      yaw = c.boat ? c.boatYaw : 1.62;
+    const bob = c.boat ? Math.sin(2 * c.boatPhase) * 0.018 : 0.009 * Math.sin(clock * 2.04);
+    const models = [instance(this.hull, add(p, [0, bob, 0]), yaw)];
+    for (const d of [-1, 1]) {
+      const phase = c.boatPhase * 2,
+        a = yaw + (d < 0 ? Math.PI : 0) + d * (0.16 + Math.sin(phase) * c.boatSpeed * 0.48);
+      const axle = add(
+        add(p, rad(yaw, -0.355)),
+        rad(yaw + Math.PI / 2, d * 0.486, 0.432 + bob + 0.057 * Math.cos(phase) * c.boatSpeed),
+      );
+      const lift = c.boatSpeed * Math.cos(phase);
+      models.push(instance(this.oar, axle, a, [1, 0.94 - 0.27 * lift, 1]));
+      const t = (c.boatPhase / Math.PI) % 1;
+      if (c.boatSpeed > 0.12 && t > 0.28 && t < 0.88) {
+        const ripple = add([axle[0], 0.086, axle[2]], rad(a + turn * 0.25, 1.15));
+        models.push(instance(this.rings, ripple, 0, gray(0.17 + 0.48 * t)));
+      }
+    }
+    return models;
+  }
+
+  // The album uses the same swimmers and residents as the world, with
+  // optical zoom for the small fish. Keep the selected animal above the card.
+  portrait(view: View, focus: number, clock: number): View {
+    const fish = focus < pondCount;
+    const target = fish ? this.swim(focus, clock).pos : this.grazing.find(focus).target;
+    const aim = pointAt(view.eye, target);
+    let fov = view.fov;
+    if (fish) {
+      const desired = focus >= 12 ? 0.89 : 1.98;
+      const span = (desired * view.height) / view.width;
+      fov = clamp(2 * Math.atan((0.5 * span) / len(sub(target, view.eye))), 0.205, 1.32);
+    }
+    return {
+      ...view,
+      fov,
+      yaw: aim.yaw,
+      pitch: aim.pitch - Math.atan(0.201 * Math.tan(fov * 0.5)),
+    };
+  }
+  draw(s: Save, c: CameraRig, v: View, clock: number, dt: number, focus: number) {
+    const models = [
+      ...this.pasture,
+      instance(this.pool.bed, pond),
+      instance(this.bank, pond),
+      instance(this.landing),
+      ...this.boat(c, clock),
+    ];
+    const near = len(sub(v.eye, pond)) < 18;
+    if (near || this.shoal.grains)
+      this.shoal.step(clock, dt, c.boat ? c.feet : deck, c.boat ? c.boatYaw : 1.62);
+    if (this.shoal.grains) {
+      const { target, time: t } = this.shoal.grains;
+      if (t < 4) models.push(instance(this.seeds, add(target, [0, -0.01 * t, 0]), t * 0.06));
+      if (t < 1.71)
+        models.push(instance(this.rings, add(target, [0, 0.086, 0]), 0, gray(0.21 + t * 0.63)));
+    }
+    if (near) {
+      for (let i = 0; i < pondCount; i++) {
+        // A wild shoal is always present. Stocked species and previews join it.
+        if (s.livestock[i] < 0 && i !== focus && ![1, 2, 4, 7, 10, 11, 12].includes(i)) continue;
         if (!this.fish.has(i)) this.fish.set(i, aquatic(i));
         const [fish, tail, shade] = this.fish.get(i)!;
-        const { pos, yaw } = this.swim(i, clock);
+        const { pos, yaw, phase } = this.swim(i, clock);
+        const size = i >= 12 ? 0.52 : i === focus ? 1.34 : 1;
+        const wag = Math.sin(phase);
         models.push(
-          instance(shade, [pos[0] - 0.077, 0.083, pos[2] + 0.042], yaw),
-          instance(fish, pos, yaw),
-          instance(tail, add(pos, rad(yaw, -0.279)), yaw + 0.48 * Math.sin(9 * clock + i)),
+          instance(shade, [pos[0] - 0.092, bottom + 0.009, pos[2] + 0.086], yaw, gray(size)),
+          instance(fish, pos, yaw + 0.043 * wag, gray(size)),
+          instance(
+            tail,
+            add(pos, rad(yaw + 0.043 * wag, -0.279 * size)),
+            yaw + 0.47 * wag,
+            gray(size),
+          ),
         );
-      } else {
-        const index = i - pondCount;
-        const pos: V = [-32, 0, centerZ(index)];
-        const [shadow, head, grazing] = this.animals[index];
-        const grazingNow = (clock + i * 1.63) % 10 < (since > 0 ? 5 : 1.7);
-        models.push(instance(shadow, pos), instance(grazingNow ? grazing : head, pos));
       }
-    });
+    }
+    models.push(instance(this.pool.water, pond));
+    models.push(...this.grazing.draw(c, v, clock, dt, focus));
     return models;
   }
 }

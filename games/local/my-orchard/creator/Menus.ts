@@ -1,3 +1,4 @@
+import { notebook } from './CabinMenu';
 import { farmPage } from './FarmMenu';
 import { weatherLabel } from './Planner';
 import { byId } from './Collection';
@@ -93,6 +94,8 @@ export function drawMenu(g: Game) {
       return g.planner.timing(g);
     case 'world':
       return g.planner.worldPage(g);
+    case 'diary':
+      return notebook(g);
     case 'farm':
       return farmPage(g);
     case 'city':
@@ -447,16 +450,18 @@ export function drawMenu(g: Game) {
     case 'credits': {
       const y = g.panel('素材署名', 496, () => g.go('settings'));
       [
-        '猫狗模型与基础动作 · vinish.dev',
+        '宠物与牧场模型、基础动作 · vinish.dev',
         'vinish.dev/free-3d-models/',
         'Orange Tabby · Siamese · Bengal',
         'British Shorthair · Corgi · Golden Retriever',
         'Border Collie · Siberian Husky',
+        'Hen · Pekin Duck · Chick · Duckling',
+        'Sheep · Dairy Cow · Bay Horse',
         'CC BY 4.0 · 已调整网格、材质和动作',
         'creativecommons.org/licenses/by/4.0/',
         '犬吠 · George vuf 1996（公有领域）',
         '猫叫 · George Miquilena（CC0）',
-      ].forEach((line, i) => g.text(line, mid, y + 73 + i * 37, 14, brown, 312));
+      ].forEach((line, i) => g.text(line, mid, y + 64 + i * 33, 14, brown, 312));
       g.button('credits-back', '回到设置', mid, y + 439, 194, () => g.go('settings'));
       break;
     }
