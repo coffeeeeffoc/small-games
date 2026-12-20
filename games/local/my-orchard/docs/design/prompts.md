@@ -30,7 +30,7 @@ blender --background --factory-startup --python-exit-code 2 --python games/local
 
 ## 图像生成与打包
 
-以下为本轮内置 imagegen 的完整提示词。效果图与宣传插画不作实机证据。夜景参照同一片山谷的日景编辑，闭眼图集参照对应猫犬的睁眼图集编辑，方版宣传图以本轮横版为参考重新构图。使用 Sharp 打包纹理、排入图集并按交付尺寸重采样。远处天空与山景使用 sunrise 和 starlight，地表与屋舍用 terrain，叶、花、枝簇及果皮用 plants。fur 含面部与毛发素材及模型中授权的细节纹理。宠物身体与树枝使用真实三角网格，动画由骨骼、世界坐标和相机产生。启动页小图由本轮红苹果图标缩至 144 像素。早期未沿用的素材记录见[平面版档案](https://github.com/coffeeeeffoc/small-games/blob/acd97f13/games/local/my-orchard/docs/design/prompts.md)。
+以下为内置 imagegen 的完整提示词。效果图与宣传插画不作实机证据。夜景参照同一片山谷的日景编辑，闭眼图集参照对应猫犬的睁眼图集编辑，方版宣传图以本轮横版为参考重新构图。使用 Sharp 打包纹理、排入图集并按交付尺寸重采样。远处天空与山景使用 sunrise 和 starlight，地表与屋舍用 terrain，叶、花、枝簇及果皮用 plants。fur 含面部与毛发素材及模型中授权的细节纹理。宠物身体与树枝使用真实三角网格，动画由骨骼、世界坐标和相机产生。2026-12-20 更新上架图标为整座果园的构图，重采样为 1024×1024 像素的上架图和 144×144 像素的启动图。早期未沿用的素材记录见[平面版档案](https://github.com/coffeeeeffoc/small-games/blob/acd97f13/games/local/my-orchard/docs/design/prompts.md)。
 
 ### 交互设计 · 果园与照料（design3）
 
@@ -144,11 +144,10 @@ Edit this photographic four-tile cat texture atlas, keeping every face precisely
 Edit this photographic four-tile dog atlas for 3D texture painting. Keep each face precisely at its original size, orientation, locations and crop. Preserve the exact square image aspect ratio, identical quadrants. Make this ONE change: all four real dogs have their eyelids completely closed peacefully as if dozing in the sun. Show natural softly curved dark fine lines where upper and lower eyelids meet, relaxed sleeping facial muscles and detailed realistic coat hair. No visible eyes, no pupils, no eyeshine. Do not change anything else about these same individual dogs. Preserve the natural fur markings, nose, ears, mouth, angle, light, head positions, symmetric front views and charcoal gray backgrounds. No text.
 ```
 
-### 上架图标（appicon3）
+### 上架与启动图标（2026-12-20）
 
 ```text
-为本游戏制作 TapTap 上架图标。方图 · 不低于 512×512 px · JPG/PNG；建议输出 1024×1024 PNG。不得使用白底、黑底或透明底，不自行切圆角。主体和美术风格与游戏一致，缩小后仍清晰可辨，无额外文字、水印或平台标志。调整已有图标时，在满足上述背景与方图要求的前提下，按用户最新要求和本次认可效果图落实主体、构图、配色与细节；旧图标不限制新样式，并检查缩小后的清晰度。
-Game is a peaceful warm first-person 3D orchard game. Full-bleed square, a single lush crisp slightly heart-shaped glowing red apple hanging by a short real stem from a little slanting twig and TWO bright green detailed leaves, with a few tiny sparkling dew drops on the sunlit fruit, a tiny natural red ladybug on the nearer leaf. Apple dominates the shape, fills most of the frame, its bottom is visible. Soft light around the edge, simple blurred green meadow below, soft sunlit distant blue mountain ridge and sky behind it, leafy dappled olive green in upper corner. Cozy dreamy grounded 3D game illustration, realistic fruit material with natural tiny gold freckles, bold clean shape and strong light and shadow, naturalistic saturated spring colors with appealing bright cherry-red contrasting against green and blue. No faces on fruit, no typography, no text, no rim, no frame, no UI, no logos.
+为原创治愈田园模拟游戏《我的果园》制作全新的 TapTap 上架图标。方图 · 不低于 512×512 px · JPG/PNG；建议输出 1024×1024 PNG。不得使用白底、黑底或透明底，不自行切圆角。主体是整座温暖、可散步的果园，明晰展示一个舒适的果园空间：略微俯瞰、宽角度的三维田园视角，数棵冠幅饱满的苹果与桃树沿小径排列，枝叶间点缀少量较小红果，远处有绿色山谷和温暖的木质茅草小屋，前景为一段木栅栏和向果园内部延伸的曲折土路、少量野花。晴天蓝空、明亮暖阳，绿叶与草地有清晰层次，具有自然写实的精致 3D 游戏宣传插画风格，柔和可亲、令人想走进画里。中部几棵果树、弯曲路径、小屋组成清晰的大形体与景深，构图紧凑有辨识度，在 64x64 或 144x144 缩略图中能读出果园的空间环境。饱和但自然的翠绿色、天蓝、暖木色，适量苹果红作为点缀。果实仅作为树上的小尺度细节，避免水果大特写、巨型苹果、篮子中水果、巨型动物、界面元素、文字、任何标志以及水印。完整无边框方形背景，画面覆盖四角，平台负责裁切圆角。高清游戏 App icon quality。
 ```
 
 ### 横版封面（promo3）
