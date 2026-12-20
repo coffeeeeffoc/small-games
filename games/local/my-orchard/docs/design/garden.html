@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="utf-8" /><title>果园 · 花园与邻里交互设计</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>果园 · 花园与邻里交互设计</title>
   <style>
     body {
       background: #203d32;
@@ -15,7 +17,7 @@
       gap: 22px;
     }
     section {
-      width: 390px;
+      width: min(390px, 100%);
       height: 844px;
       background: center/cover url(../../publishing/gameplay/screenshots/walk.jpg);
       display: flex;
@@ -24,9 +26,10 @@
     }
     article {
       background: center/100% 100% url(../../creator/art/paper.png);
-      width: 318px;
+      box-sizing: border-box;
+      width: min(370px, 100%);
       color: #55331f;
-      min-height: 440px;
+      min-height: 474px;
       padding: 0 26px 34px;
     }
     h2 {
@@ -63,6 +66,19 @@
       margin: 7px auto;
       line-height: 62px;
     }
+    section:target {
+      outline: 3px solid #f6cd71;
+      scroll-margin-block: 8px;
+    }
+    #pond,
+    #rowing,
+    #pasture-book {
+      background-image: url(../../publishing/gameplay/screenshots/boat.jpg);
+    }
+    #farm,
+    #riding {
+      background-image: url(../../publishing/gameplay/screenshots/rider.jpg);
+    }
     #try {
       background-image: url(../../publishing/gameplay/screenshots/blossom.jpg);
       align-items: end;
@@ -78,7 +94,7 @@
     }
   </style>
   <h1>我的果园 · 花园与邻里</h1>
-  <p>构图草案，场景取自原版。点击标签查看去向。金币与名次是示例。</p>
+  <p>交互草案，场景取自游戏实拍。点击标签查看去向。金币与名次是示例。</p>
   <main>
     <section id="lobby">
       <article>
@@ -86,7 +102,9 @@
         <p>继续经营 · 我的果园 · 设置</p>
         <a href="#park">进入当前果园</a><a href="#climate">我的果园</a>
       </article>
-      <article id="park">
+    </section>
+    <section id="park">
+      <article>
         <h2>果园内</h2>
         <p>上方天气和时钟，左侧邀请、手账、转盘与首页，右侧图鉴和三个去处。联网时底部显示排行。</p>
         <a href="#farm">牧场</a><a href="#pond">鱼塘</a><a href="#cabin">小屋</a
@@ -101,7 +119,9 @@
         <a href="#riding">骑上骏马</a><a href="#pond">沿岸走走</a>
         <a href="#pasture-book">动物图册</a><a href="#park">回园</a>
       </article>
-      <article id="riding">
+    </section>
+    <section id="riding">
+      <article>
         <h2>骑着去果园</h2>
         <p>第一人称看耳朵和前路，第三人称看玩家骑行。滑动环顾，摇杆移动，点地面前往。</p>
         <a href="#riding">切换人称</a><a href="#riding">慢行 / 小跑</a><a href="#farm">下来</a>
@@ -114,14 +134,18 @@
         <a href="#rowing">上船</a><a href="#pond">撒鱼食</a><a href="#pasture-book">鱼虾图册</a>
         <a href="#farm">牧场</a><a href="#park">回园</a>
       </article>
-      <article id="rowing">
+    </section>
+    <section id="rowing">
+      <article>
         <h2>泛舟</h2>
         <p>推摇杆双手划桨，松开后小船滑行。滑动看倒影和水下游鱼，撒食时右手离桨。</p>
         <p>合上图册回到船上。点靠岸，船会划向就近的池岸，再起身下船。</p>
         <a href="#rowing">撒鱼食</a><a href="#pasture-book">鱼虾图册</a>
         <a href="#pond">靠岸</a><a href="#park">回园</a>
       </article>
-      <article id="pasture-book">
+    </section>
+    <section id="pasture-book">
+      <article>
         <h2>动物图册和鱼虾图册</h2>
         <p>按需打开。近看动物和鱼虾，在这里领养、照料或收取。合上回到原来的落脚点。</p>
         <a href="#farm">牧场</a><a href="#pond">鱼塘</a><a href="#rowing">回船上</a>
@@ -133,7 +157,9 @@
         <p>走进屋内，躺下看窗外，挑一段轻音乐，听听鸟鸣。</p>
         <a href="#cabin">躺下 / 起身</a><a href="#diary">日记</a><a href="#park">出门</a>
       </article>
-      <article id="diary">
+    </section>
+    <section id="diary">
+      <article>
         <h2>田园日记</h2>
         <p>日记默认保存到本机，访客不可见。确认后可以整本备份到当前账号、取回或清空云端。</p>
         <a href="#diary">写下今天</a><a href="#cabin">合上</a>
@@ -188,7 +214,9 @@
         <p>查看各城的温度、天气和周边植被。首次安家免费。</p>
         <a href="#starter">选好地区</a>
       </article>
-      <article id="starter">
+    </section>
+    <section id="starter">
+      <article>
         <h2>开园礼</h2>
         <p>自选一棵成树、一棵树苗、两袋种子。点天数看小苗、试果和成熟节点。</p>
         <a href="#nursery">开园</a>
@@ -200,7 +228,9 @@
         <p>选择品种，再选种子、树苗或成树。点成熟天数看各阶段。</p>
         <a href="#timing">成熟 5 天</a><a href="#climate">地区天气</a>
       </article>
-      <article id="timing">
+    </section>
+    <section id="timing">
+      <article>
         <h2>成长日历</h2>
         <p>小苗 → 花蕾 → 开花 → 中苗试果 → 盛果期。花期可环绕预览。</p>
         <p>购买 → 地图选位 → 播种浇水 → 返回商店或继续种植</p>
@@ -215,12 +245,16 @@
         </p>
         <a href="#rhythm">天气节奏</a><a href="#ticket">天气券</a>
       </article>
-      <article id="rhythm">
+    </section>
+    <section id="rhythm">
+      <article>
         <h2>天气节奏</h2>
         <p>选择每天变化几次，每次持续多久。确认后付金币，启用广告时只看视频。</p>
         <a href="#climate">返回</a>
       </article>
-      <article id="ticket">
+    </section>
+    <section id="ticket">
+      <article>
         <h2>天气券</h2>
         <p>可存入背包。启用后持续 24 小时，然后恢复地区天气。极端天气仅作景观。</p>
         <a href="#climate">返回</a>
