@@ -119,16 +119,15 @@ function shortcuts(g: Game) {
       const y = top + step * row,
         pressed = g.pressed === id ? 2 : 0;
       g.paper(x, y + pressed, 47, 49, 'milk', 18);
-      g.p.image(art, x, y - 7 + pressed, 32);
-      g.text(label, x, y + 14 + pressed, 12, cream, 47, '#213420');
+      g.p.image(art, x, y + pressed, 40);
       g.hit(id, label, x, y, 50, 50, run);
-      if (id === 'wheel-open' && !s.rewards.drawn) badge(g, x + 16, y - 16, '1');
+      if (id === 'wheel-open' && !s.rewards.drawn) badge(g, x + 19, y - 19, '1');
       if (
         id === 'tasks' &&
         (weekly(s).some((t, i) => !(s.rewards.claimed & (1 << i)) && t.now >= t.goal) ||
           tasks(s).some((t, i) => !(s.claimed & (1 << i)) && t.now >= t.goal))
       )
-        badge(g, x + 16, y - 16, '!');
+        badge(g, x + 19, y - 19, '!');
     });
   }
 }

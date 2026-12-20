@@ -28,6 +28,16 @@
 | TapTap 小游戏 | `outputs/platform-packages/taptap-minigame/game.zip`，14,085,329 B，SHA-256 `2900774a3fbc8c2e6d6debfe716de443b3672dbc06c116974b53529b9a838f72` |
 | TapTap H5 | `outputs/platform-packages/taptap-h5/game.zip`，13,812,578 B，SHA-256 `4cc3af486084b793fe6710246ff74fe953e8ab46cc94806aa8c8d76985c1ea52` |
 
+## 两侧快捷入口开发包
+
+构建批次 `20261220T162816966Z-c33e1e`，来自包含独立启动图标更新的本地工作树。两侧八个入口改为居中的纯图标，手账、转盘保留奖励红点，底部保留文字，首次安家提示图标顺序。[H5 前后对照与微信实拍](../docs/design/README.md#果园两侧快捷入口)和 110 项规则测试通过。已检查实际 H5 包的首次提示及首页布局，微信开发者工具模拟触摸检查手账、转盘、图鉴与引导。TapTap 小游戏通过官方转换、ZIP 与新引导文本检查，未在原生客户端或真机运行。八类上架资料仍适用，18 份交付文件的 SHA-256 均与现有清单一致。
+
+| 目标 | 最新本地开发包 |
+| --- | --- |
+| 微信小游戏 | `outputs/platform-packages/wechat-minigame/game`，与本批归档 248 个构建文件相符 |
+| TapTap 小游戏 | `outputs/platform-packages/taptap-minigame/game.zip`，14,085,422 B，SHA-256 `acad0d96be71b49967062e8e7428a6c7f4dd1e38d35de817029f8dab70be6896` |
+| TapTap H5 | `outputs/platform-packages/taptap-h5/game.zip`，13,812,663 B，SHA-256 `6c861d4217115465353b46ff1238f78b5ca2131220f8d97e6b1af17b62be165f` |
+
 ## 本地测试包与证据
 
 本次开发包批次 `20261220T150402841Z-32484b`。微信和 TapTap 接入同一 Docker 测试服的 HTTPS 入口，使用各渠道的本地游客身份。开发模式可用试用金币。未配置正式 AppID、账号授权或广告位，另开新园每处 1200 金币，天气节奏每次修改 45 金币。自动化覆盖广告完播、取消、重复回调和分地区视频计数。

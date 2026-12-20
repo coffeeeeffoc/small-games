@@ -159,7 +159,7 @@ export class Planner {
             g.yard.reset();
             g.play();
             g.audio('magic');
-            g.message('点熟果采摘，地图里有你的树苗和种子', 3.6);
+            g.message('左：邀请·手账·转盘·首页  右：图鉴·牧场·鱼塘·小屋', 5);
           },
         ),
     );

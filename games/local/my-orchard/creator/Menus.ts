@@ -471,6 +471,8 @@ export function drawMenu(g: Game) {
       [
         '左杆移动，拖动环顾，骑乘划船可切视角',
         '双指捏合缩放，转动或平移双指看四周',
+        '左侧从上到下：邀请、手账、转盘、首页',
+        '右侧从上到下：图鉴、牧场、鱼塘、小屋',
         '点树靠近，拖动绕树，点熟果采摘',
         '点找果子对准一颗，双指或滚轮放大',
         '图鉴查天数，商店买种子、树苗或成树',
@@ -482,7 +484,7 @@ export function drawMenu(g: Game) {
         '点天气开新园，切换后原园继续生长',
         '联网点排行查名次，开放后可互访点赞',
         '点首页返回，点赏景收起操作界面',
-      ].forEach((item, i) => g.text(item, mid, y + 71 + i * 36, 15, brown, 312));
+      ].forEach((item, i) => g.text(item, mid, y + 71 + i * 31, 15, brown, 312));
       g.button('learn', '去试试看', mid, y + 547, 211, () => {
         g.guidance = true;
         g.play();
