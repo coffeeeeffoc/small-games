@@ -15,6 +15,7 @@ import {
   View,
   along,
   dot,
+  frustum,
   len,
   project,
   rad,
@@ -22,6 +23,7 @@ import {
   up,
 } from './Geometry';
 import { Cabin } from './Cabin';
+import { paddock } from './Paths';
 import { inView } from './Water';
 import { HerdLibrary } from './HerdRig';
 import { FarmScene } from './FarmScene';
@@ -29,6 +31,14 @@ import { Meadow, bounds } from './Meadow';
 import { CameraRig } from './Camera';
 import { Grove, atPlot, scaffolds, siteAt, trunkHeight } from './Botany';
 import { Kennel, PetData } from './Pets';
+
+// Include the rails, grass beyond the fence and the top of the shelter.
+const farmCenter: V = [(paddock.left + paddock.right) / 2, 1.5, (paddock.back + paddock.front) / 2];
+const farmHalf: V = [
+  (paddock.right - paddock.left) / 2 + 2,
+  3,
+  (paddock.front - paddock.back) / 2 + 2,
+];
 
 export type Screen = { x: number; y: number; z: number; w: number; h: number };
 export type Target = Screen & { plot: number; site: number; radius: number };
@@ -177,12 +187,21 @@ export class Yard {
     if (!reduced) this.clock += dt;
     if (!this.meadow) this.meadow = new Meadow();
     const layout = s.collection.layout;
+    const visible = frustum(view);
+    if (mode === 'garden' && demoSlot < 0 && camera.area !== 'orchard') {
+      // Companions stay in the orchard while the player is away.
+      for (const pet of this.kennel.pets)
+        if (visible(pet.pos, [1.5, 1.5, 1.5])) actors.push(...pet.draw());
+    }
     const indoors = mode === 'garden' && demoSlot < 0 && camera.area === 'cabin';
-    const garden = this.meadow.draw(view, dark, s.plots, layout, land, indoors);
+    const garden = this.meadow.draw(view, dark, s.plots, layout, land, indoors, visible);
     if (indoors) garden.push(...(this.room ??= new Cabin()).draw(camera.rest > 0.38));
-    const countryside = mode === 'garden' && view.eye[0] < -12 && !indoors;
+    // Keep local simulation running while riding, feeding or rowing, even
+    // if the player turns away. Elsewhere only the actual lens matters.
+    const countryside =
+      camera.area === 'pasture' || camera.area === 'pond' || visible(farmCenter, farmHalf);
     if (countryside) {
-      garden.push(...this.farm.draw(s, camera, view, this.clock, dt, resident));
+      garden.push(...this.farm.draw(s, camera, view, this.clock, dt, resident, visible));
       if (this.farm.feeding.splash) {
         sound('lap');
         this.farm.feeding.splash = false;
@@ -201,6 +220,7 @@ export class Yard {
       view,
       focus,
       this.clock,
+      visible,
     );
     const lamp =
       camera.area !== 'orchard' || camera.mount
@@ -212,7 +232,7 @@ export class Yard {
             : 0;
     render({
       models: [...garden, ...trees, ...actors],
-      reflectPond: countryside && inView(view),
+      reflectPond: countryside && inView(view, visible),
       view,
       night: dark,
       weather,

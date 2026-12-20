@@ -152,6 +152,34 @@ export function axes(v: View) {
   const dir: V = [Math.sin(v.yaw) * c, Math.sin(v.pitch), -Math.cos(v.yaw) * c];
   return { dir, right, top: cross(right, dir), focal: v.height / (2 * Math.tan(v.fov / 2)) };
 }
+// Reject a world-space box or horizontal disk only when it lies wholly outside one plane.
+// The centre can be off screen even when part of a field is in the frame.
+export function frustum(v: View) {
+  const { dir, right, top, focal } = axes(v);
+  const horizontal = mul(dir, v.width / (2 * focal));
+  const vertical = mul(dir, v.height / (2 * focal));
+  const plane = (n: V, clip = 0) => ({
+    n,
+    extent: n.map(Math.abs) as V,
+    horizontal: Math.hypot(n[0], n[2]),
+    offset: dot(n, v.eye) + clip,
+  });
+  const planes = [
+    plane(add(horizontal, right)),
+    plane(sub(horizontal, right)),
+    plane(add(vertical, top)),
+    plane(sub(vertical, top)),
+    plane(dir, near),
+    plane(mul(dir, -1), -far),
+  ];
+  return (center: V, half: V | number) => {
+    for (const p of planes) {
+      const reach = typeof half === 'number' ? p.horizontal * half : dot(p.extent, half);
+      if (dot(p.n, center) + reach < p.offset) return false;
+    }
+    return true;
+  };
+}
 export function project(v: View, p: V) {
   const { dir, right, top, focal } = axes(v);
   const d = sub(p, v.eye),

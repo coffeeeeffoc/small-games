@@ -6,7 +6,7 @@ import { HerdLibrary } from './HerdRig';
 import { Grazing } from './Grazing';
 import { bottom, pool, Shoal, fishCount, inhabitant, species } from './Pond';
 import { skiff } from './Skiff';
-import { Rowing } from './Crew';
+import { Posed, Rowing } from './Crew';
 import { Wake } from './Wake';
 import { seated } from './Boating';
 import { Boots } from './Walker';
@@ -16,8 +16,7 @@ import { residents, pondCount } from './Husbandry';
 import {
   Shape,
   Surface,
-  axes,
-  dot,
+  frustum,
   len,
   sub,
   woodUV,
@@ -163,6 +162,34 @@ function aquatic(id: number) {
   return [g.finish(), tail.finish(), shade.finish()];
 }
 
+// Keep each distant swimmer at its simulated position, but submit the
+// whole school in one draw instead of three draws per fish. The fixed
+// slots share a buffer across frames. Unused slots collapse to a point.
+function distantShoal() {
+  const shape = new Shape('solid');
+  const slots = [0];
+  for (let i = 0; i < fishCount; i++) {
+    const id = species(i),
+      spec = residents[id];
+    const width = id >= 12 ? 0.055 : [3, 4, 11].includes(id) ? 0.113 : 0.085;
+    shape.globe(
+      [0, 0, 0],
+      [width, width * 0.8, 0.31],
+      rgb(spec.color),
+      6,
+      4,
+      id >= 12 ? Surface.Carapace : Surface.Scales,
+    );
+    const tail = rgb(spec.marks);
+    const tip = shape.vertex([0, 0, -0.19], up, tail, Surface.Fin);
+    shape.vertex([-width, 0, -0.4], up, tail, Surface.Fin);
+    shape.vertex([width, 0, -0.4], up, tail, Surface.Fin);
+    shape.tri(tip, tip + 1, tip + 2);
+    slots.push(shape.size);
+  }
+  return { body: new Posed(shape.finish()), slots };
+}
+
 function landing() {
   const g = new Shape('terrain');
   for (let i = 0; i < 9; i++) {
@@ -207,6 +234,7 @@ export class FarmScene {
   private rings = rings();
   private pool = pool();
   private shoal = new Shoal();
+  private distant = distantShoal();
   private fish = new Map<number, Geometry[]>();
   readonly grazing: Grazing;
   constructor(lib: HerdLibrary) {
@@ -240,14 +268,29 @@ export class FarmScene {
       pitch: aim.pitch - Math.atan(0.201 * Math.tan(fov * 0.5)),
     };
   }
-  draw(s: Save, c: CameraRig, v: View, clock: number, dt: number, focus: number) {
+  draw(
+    s: Save,
+    c: CameraRig,
+    v: View,
+    clock: number,
+    dt: number,
+    focus: number,
+    visible = frustum(v),
+  ) {
+    const herd = this.grazing.draw(c, v, clock, dt, focus, visible);
+    if (
+      c.area !== 'pond' &&
+      !this.shoal.grains &&
+      !visible(pond, [bankRadius + 3, 3, bankRadius + 3])
+    )
+      return [...this.pasture, ...herd];
     const models = [
       ...this.pasture,
       instance(this.pool.bed, pond),
       instance(this.bank, pond),
       instance(this.landing, deck, dockAngle - Math.PI / 2),
     ];
-    const near = len(sub(v.eye, pond)) < bankRadius + 10;
+    const seeFish = visible(pond, [bankRadius, 1, bankRadius]);
     const vessel = c.vessel;
     const cast = this.feeding.draw(
       models,
@@ -282,7 +325,7 @@ export class FarmScene {
       body,
       c.boatThird ? s.outfit : undefined,
     );
-    if (near || this.shoal.grains)
+    if (seeFish || c.area === 'pond' || this.shoal.grains)
       this.shoal.step(clock, dt, vessel.pos, vessel.yaw, s.livestock, focus);
     if (this.shoal.grains) {
       const { target, time: t } = this.shoal.grains;
@@ -295,32 +338,27 @@ export class FarmScene {
           ]),
         );
     }
-    if (near) {
-      const { dir, right, top, focal } = axes(v);
-      const spanX = (0.5 * v.width) / focal,
-        spanY = (0.5 * v.height) / focal;
+    if (seeFish) {
+      const { body, slots } = this.distant;
+      let batched = false;
+      body.mesh.positions.fill(0);
       for (let i = 0; i < fishCount; i++) {
         if (!inhabitant(i, s.livestock, focus)) continue;
         const { pos, yaw, phase, speed } = this.swim(i, clock);
         const id = species(i);
-        if (i !== focus) {
-          const delta = sub(pos, v.eye);
-          const depth = dot(delta, dir);
-          // A generous border covers the tail and apparent displacement
-          // from refraction. Offscreen fish keep swimming in the same shoal.
-          if (
-            depth < -0.61 ||
-            len(delta) > 11.5 ||
-            Math.abs(dot(delta, right)) > spanX * depth + 0.72 ||
-            Math.abs(dot(delta, top)) > spanY * depth + 0.85
-          )
-            continue;
-        }
-        if (!this.fish.has(id)) this.fish.set(id, aquatic(id));
-        const [fish, tail, shade] = this.fish.get(id)!;
+        // Allow for the tail and apparent displacement from refraction.
+        if (i !== focus && !visible(pos, [0.72, 0.85, 0.72])) continue;
         const size =
           id >= 12 ? 0.52 : i === focus ? 1.34 : i >= pondCount ? 0.59 + (i % 5) * 0.072 : 1;
         const wag = Math.sin(phase) * (0.47 + speed * 0.53);
+        if (i !== focus && len(sub(pos, v.eye)) > 11.5) {
+          const angle = yaw + 0.075 * wag;
+          body.place(pos, rad(angle + Math.PI / 2), up, rad(angle), slots[i], slots[i + 1], size);
+          batched = true;
+          continue;
+        }
+        if (!this.fish.has(id)) this.fish.set(id, aquatic(id));
+        const [fish, tail, shade] = this.fish.get(id)!;
         models.push(
           instance(shade, [pos[0] - 0.092, bottom + 0.009, pos[2] + 0.086], yaw, gray(size)),
           instance(fish, pos, yaw + 0.043 * wag, gray(size)),
@@ -332,9 +370,10 @@ export class FarmScene {
           ),
         );
       }
+      if (batched) models.push(instance(body.mesh));
     }
     models.push(instance(this.pool.water, pond));
-    models.push(...this.grazing.draw(c, v, clock, dt, focus));
+    models.push(...herd);
     return models;
   }
 }

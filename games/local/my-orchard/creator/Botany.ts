@@ -10,13 +10,12 @@ import {
   View,
   add,
   along,
-  axes,
   barkUV,
   clamp,
   cross,
-  dot,
   east,
   flowerUV,
+  frustum,
   fruitUV,
   gray,
   instance,
@@ -576,7 +575,7 @@ function fruit(t: Tree, layout: Branches, stage: number, lod: number, now: numbe
     color = rgb(0x886137);
   const ripe = ripeMask(t, now),
     growth = progress(t, now);
-  if ((stage === 5 || stage === 6) && lod < 2)
+  if (stage === 5 || stage === 6)
     layout.sites.forEach((site, i) => {
       if (t.picked & (1 << i) || (earlyFruit(t, now) && !(smallCrop & (1 << i)))) return;
       const { center, attach } = site,
@@ -612,8 +611,8 @@ function fruit(t: Tree, layout: Branches, stage: number, lod: number, now: numbe
         center,
         [r, r * ratio, r],
         tint,
-        high ? 24 : 9,
-        high ? 18 : 7,
+        high ? 24 : lod === 1 ? 9 : 5,
+        high ? 18 : lod === 1 ? 7 : 4,
         s,
         fruitUV(kind),
         (n, a) => {
@@ -762,25 +761,22 @@ export class Grove {
     }
     return data;
   }
-  draw(plots: (Tree | null)[], now: number, v: View, focus: number, time = 0) {
+  draw(
+    plots: (Tree | null)[],
+    now: number,
+    v: View,
+    focus: number,
+    time = 0,
+    inFrame = frustum(v),
+  ) {
     const models: Model[] = [],
       keep = new Set<number>();
-    const { dir, right, top, focal } = axes(v);
     const visible: { i: number; t: Tree; d: number }[] = [];
     plots.forEach((t, i) => {
       if (!t) return;
-      const rel = sub(add(atPlot(i), [0, 1.62, 0]), v.eye);
-      const depth = dot(dir, rel),
-        sx = v.width / (2 * focal),
-        sy = v.height / (2 * focal);
-      if (
-        i !== focus &&
-        (depth < -2.4 ||
-          Math.abs(dot(rel, right)) > depth * sx + 2.48 * Math.hypot(1, sx) ||
-          Math.abs(dot(rel, top)) > depth * sy + 2.48 * Math.hypot(1, sy))
-      )
-        return;
-      visible.push({ i, t, d: len(rel) });
+      const center = add(atPlot(i), [0, 1.62, 0]);
+      if (i !== focus && !inFrame(center, [2.48, 2.48, 2.48])) return;
+      visible.push({ i, t, d: len(sub(center, v.eye)) });
     });
     visible.sort((a, b) => a.d - b.d);
     for (const [j, { i, t, d }] of visible.entries()) {

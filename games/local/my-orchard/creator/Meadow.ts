@@ -12,8 +12,9 @@ import {
   View,
   add,
   along,
-  axes,
   clamp,
+  far,
+  frustum,
   gray,
   instance,
   lifeUV,
@@ -49,16 +50,17 @@ export function inside(p: V, size: number, pad = 0.52): V {
 }
 function sky() {
   const g = new Shape('horizonA'),
+    radius = far - 2,
     segments = 128;
   // A mirrored cylinder at the horizon, fading to a single colour overhead.
   for (let j = 0; j <= 32; j++) {
     const angle = (j / 32 - 0.5) * pi,
       y = Math.sin(angle),
-      r = 109 * Math.cos(angle);
+      r = radius * Math.cos(angle);
     for (let i = 0; i <= segments; i++) {
       const a = (i / segments) * turn;
       const u = 0.25 + a / pi;
-      const p: V = [r * Math.sin(a), y * 109, -r * Math.cos(a)];
+      const p: V = [r * Math.sin(a), y * radius, -r * Math.cos(a)];
       const k = g.vertex(p, up, white, Surface.Sky, u, clamp(0.761 - angle * 0.96, 0.001, 0.999));
       if (i && j) g.panel(k - segments - 2, k - segments - 1, k - 1, k);
     }
@@ -476,9 +478,8 @@ function basin() {
   shade.disk([0, 0.002, 0], 0.268, 0.22, 0.82);
   return [v.finish(), shade.finish()];
 }
-function meadow(x: number, z: number, plots: unknown[]) {
-  const rng = random((x + 81) * 19937 + (z + 56) * 93167),
-    plants = new Shape('plants');
+function meadow(plants: Shape, x: number, z: number, plots: unknown[]) {
+  const rng = random((x + 81) * 19937 + (z + 56) * 93167);
   for (let i = 0; i < 460; i++) {
     const px = x * 6 + 6 * rng(),
       pz = z * 6 + 6 * rng();
@@ -535,6 +536,14 @@ function meadow(x: number, z: number, plots: unknown[]) {
       );
     }
   }
+}
+// Batch four original 6 m seed cells per draw. Retain their exact plants
+// and colours when the viewer approaches or turns back towards the field.
+const patchSize = 12;
+const patchHalf: V = [patchSize / 2 + 0.85, 0.4, patchSize / 2 + 0.85];
+function grassPatch(x: number, z: number, plots: unknown[]) {
+  const plants = new Shape('plants');
+  for (let i = 0; i < 4; i++) meadow(plants, x * 2 + (i % 2), z * 2 + (i >> 1), plots);
   return plants.finish();
 }
 export class Meadow {
@@ -555,6 +564,7 @@ export class Meadow {
     layout: number[] = [],
     land = 0,
     indoors = false,
+    visible = frustum(v),
   ) {
     const size = plots.length;
     const design = [size, layout[16], layout[17], land, indoors].join('/');
@@ -572,22 +582,31 @@ export class Meadow {
       ...this.bowl.map((g) => instance(g, bowl)),
     ];
     if (night) models.push(instance(this.constellations, v.eye));
-    const { dir } = axes(v),
-      r = Math.floor(v.eye[0] / 6),
-      s = Math.floor(v.eye[2] / 6);
+    const b = bounds(size);
+    const pending: { x: number; z: number; key: string; distance: number }[] = [];
     const keep = new Set<string>();
-    for (let a = r - 2; a <= r + 2; a++)
-      for (let b = s - 2; b <= s + 2; b++) {
-        const dx = a * 6 + 3 - v.eye[0],
-          dz = b * 6 + 3 - v.eye[2];
-        if (Math.hypot(dx, dz) > 13 || dx * dir[0] + dz * dir[2] < -4.4) continue;
-        const key = a + ':' + b;
+    const back = Math.min(b.back, hut[2] - 3.2, paddock.back);
+    const front = Math.max(b.front, paddock.front);
+    for (let x = Math.floor(paddock.left / patchSize); x * patchSize < b.right; x++)
+      for (let z = Math.floor(back / patchSize); z * patchSize < front; z++) {
+        const cx = (x + 0.5) * patchSize,
+          cz = (z + 0.5) * patchSize;
+        if (!visible([cx, 0.25, cz], patchHalf)) continue;
+        const key = x + ':' + z;
         keep.add(key);
-        if (!this.patches.has(key)) this.patches.set(key, meadow(a, b, plots));
-        const patch = this.patches.get(key)!;
-        if (patch.indices16.length) models.push(instance(patch));
+        const patch = this.patches.get(key);
+        if (!patch) pending.push({ x, z, key, distance: Math.hypot(cx - v.eye[0], cz - v.eye[2]) });
+        else if (patch.indices16.length) models.push(instance(patch));
       }
-    if (this.patches.size > 28)
+    // Reconsider missing cells on every draw, including stationary and
+    // reduced-motion frames. A turn never leaves a stale queue to drain.
+    pending.sort((a, b) => a.distance - b.distance);
+    for (const { x, z, key } of pending.slice(0, 3)) {
+      const patch = grassPatch(x, z, plots);
+      this.patches.set(key, patch);
+      if (patch.indices16.length) models.push(instance(patch));
+    }
+    if (this.patches.size > keep.size + 8)
       for (const key of this.patches.keys()) if (!keep.has(key)) this.patches.delete(key);
     return models;
   }

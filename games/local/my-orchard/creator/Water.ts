@@ -1,4 +1,4 @@
-import { Model, Surface, View } from './Geometry';
+import { frustum, Model, Surface, View } from './Geometry';
 import { bankRadius, pond } from './Paths';
 
 export const lakeLevel = 0.08;
@@ -9,15 +9,8 @@ export function reflection(view: View): View {
     pitch: -view.pitch,
   };
 }
-export function inView(v: View) {
-  if (v.pitch > v.fov / 2 || v.eye[1] < 0.18) return false;
-  const x = pond[0] - v.eye[0],
-    z = pond[2] - v.eye[2],
-    d = Math.hypot(x, z);
-  if (d <= bankRadius + 0.25) return true;
-  const half = Math.atan((Math.tan(v.fov / 2) * v.width) / v.height);
-  const toWater = (x * Math.sin(v.yaw) - z * Math.cos(v.yaw)) / d;
-  return toWater > Math.cos(Math.asin(bankRadius / d) + half + 0.16);
+export function inView(v: View, visible = frustum(v)) {
+  return v.eye[1] >= 0.18 && visible([pond[0], lakeLevel, pond[2]], bankRadius);
 }
 // Only the sky, shore and above-water geometry participate. In particular
 // the target texture is never simultaneously bound as a source and target.

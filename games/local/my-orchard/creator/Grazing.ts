@@ -2,9 +2,9 @@ import {
   add,
   along,
   angleDiff,
-  axes,
   clamp,
   dot,
+  frustum,
   len,
   Model,
   pi,
@@ -215,9 +215,7 @@ class Animal {
     this.distance += len(sub(this.pos, before)) + Math.abs(da) * this.radius * 0.39;
   }
   draw(library: HerdLibrary, view: View) {
-    const delta = sub(this.pos, view.eye),
-      range = len(delta);
-    if (range > 26 || dot(delta, axes(view).dir) < -this.radius * 1.9) return [];
+    const range = len(sub(this.pos, view.eye));
     this.rig ??= library.create(this.kind);
     const rig = this.rig;
     if (!rig) return [];
@@ -305,12 +303,21 @@ export class Grazing {
   find(index: number) {
     return this.herd[index - pondCount];
   }
-  draw(camera: CameraRig, view: View, time: number, dt: number, focus: number): Model[] {
+  draw(
+    camera: CameraRig,
+    view: View,
+    time: number,
+    dt: number,
+    focus: number,
+    visible = frustum(view),
+  ): Model[] {
     const entries = this.active(camera.mount?.animal);
     const models: Model[] = [];
     for (const o of entries) {
       if (dt) o.update(dt, time, entries, camera, o.owner === focus);
-      models.push(...o.draw(this.library, view));
+      const reach = o.radius * 1.9;
+      if (visible(o.target, [reach, o.height * 1.5, reach]))
+        models.push(...o.draw(this.library, view));
     }
     return models;
   }

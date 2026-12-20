@@ -8,11 +8,24 @@ import { fresh, models, trialGarden } from '../creator/Orchard.ts';
 import { Grove, atPlot, scaffolds, treeSize } from '../creator/Botany.ts';
 import { CameraRig } from '../creator/Camera.ts';
 import { Yard } from '../creator/Yard.ts';
+import { animalFiles } from '../creator/HerdRig.ts';
+import { pond, fieldEntry } from '../creator/Paths.ts';
 import { bowl, bounds, waterLevel } from '../creator/Meadow.ts';
 import { Kennel, Companion } from '../creator/Pets.ts';
 import { ball, glove } from '../creator/Fetch.ts';
 import { Rig, still } from '../creator/Rig.ts';
-import { Surface, add, along, len, mix, project, rad, sub, up } from '../creator/Geometry.ts';
+import {
+  Surface,
+  add,
+  along,
+  len,
+  mix,
+  pointAt,
+  project,
+  rad,
+  sub,
+  up,
+} from '../creator/Geometry.ts';
 
 const now = Date.UTC(2026, 9, 10, 5);
 const data = models.map(
@@ -59,6 +72,111 @@ test('budgeted scenery restores close-up leaves and fruit when the player inspec
   assert(distant > 0 && distant < detailed);
   assert.equal(count(origin), detailed);
   assert.equal(count(-1), distant);
+});
+
+function stationaryFrame(yard, s, width = 390, height = 844) {
+  let frame;
+  yard.render(
+    s,
+    0,
+    width,
+    height,
+    true,
+    'garden',
+    -1,
+    () => {},
+    (f) => (frame = f),
+  );
+  return frame;
+}
+
+test('turning in place reveals the lake, distant swimmers and livestock without crossing the gate', () => {
+  const assets = animalFiles.map((name) =>
+    name === 'herd4'
+      ? new Uint8Array(readFileSync(new URL('../creator/art/herd4.bin', import.meta.url))).buffer
+      : undefined,
+  );
+  const yard = new Yard(assets),
+    s = fresh(now),
+    c = yard.camera;
+  const start = [...c.feet];
+  function look(yaw, pitch = -0.04) {
+    c.yaw = yaw;
+    c.pitch = pitch;
+    return stationaryFrame(yard, s);
+  }
+  const has = (frame, material) => frame.models.some((m) => m.mesh.colors[3] === material);
+  const lake = look(pointAt(start, pond).yaw);
+  assert(lake.reflectPond && has(lake, Surface.Pond) && has(lake, Surface.PondBed));
+  const school = lake.models.filter((m) => m.mesh.colors[3] === Surface.Scales);
+  assert.equal(school.length, 1);
+  assert(school[0].mesh.positions.some((x) => x < -31));
+  const edge = look(lake.view.yaw + 0.51);
+  assert(project(edge.view, pond).x < 0);
+  assert(edge.reflectPond && has(edge, Surface.Pond));
+  const horse = yard.farm.grazing.herd[4];
+  assert(len(sub(horse.pos, start)) > 26);
+  const pasture = look(pointAt(start, horse.pos).yaw);
+  assert(pasture.models.some((m) => m.mesh === horse.rig?.geometry));
+  const away = look(Math.PI / 2);
+  assert(!away.reflectPond && !has(away, Surface.Pond));
+  assert(!away.models.some((m) => m.mesh === horse.rig.geometry));
+  assert(!look(lake.view.yaw, 1.4).reflectPond);
+  assert(look(lake.view.yaw).reflectPond);
+  assert.deepEqual(c.feet, start);
+  assert.equal(c.area, 'orchard');
+});
+
+test('stationary wide views finish loading grass, including after an about-face, and retain visible patches', () => {
+  const yard = new Yard([]),
+    s = fresh(now),
+    c = yard.camera;
+  const draw = () =>
+    stationaryFrame(yard, s, 900, 390)
+      .models.map((m) => m.mesh)
+      .filter((g) => g.colors[3] === Surface.Grass);
+  const settle = () => {
+    const first = draw();
+    for (let i = 0; i < 28; i++) draw();
+    const loaded = draw();
+    assert(loaded.length > first.length);
+    const next = draw();
+    assert.equal(next.length, loaded.length);
+    assert(loaded.every((mesh) => next.includes(mesh)));
+    return loaded;
+  };
+  const growsAt = (patches, x, z) =>
+    patches.some(({ positions: p }) => {
+      for (let i = 0; i < p.length; i += 3)
+        if (Math.abs(p[i] - x) < 1 && Math.abs(p[i + 2] - z) < 1 && p[i + 1] < 0) return true;
+      return false;
+    });
+  c.yaw = -Math.PI / 2;
+  const west = settle();
+  assert(growsAt(west, -21, 8) && growsAt(west, -55, -6));
+  c.yaw = Math.PI / 2;
+  const east = settle();
+  assert(growsAt(east, 26, 8) && !growsAt(east, -21, 8));
+  c.yaw = -Math.PI / 2;
+  assert(growsAt(settle(), -55, -6));
+});
+
+test('a view back into the orchard retains unpicked fruit and companions without enabling distant picking', () => {
+  const yard = new Yard(data),
+    s = fresh(now),
+    c = yard.camera;
+  s.pets = 1;
+  s.cat = 0;
+  stationaryFrame(yard, s);
+  const pet = yard.kennel.byId(0);
+  c.place('pasture', fieldEntry, Math.PI / 2, 0);
+  const fruit = (m) => m.mesh.colors.some((x, i) => i % 4 === 3 && x === 256 + Surface.Fruit);
+  const scene = stationaryFrame(yard, s).models;
+  assert(scene.some(fruit));
+  assert(scene.some((m) => m.mesh === pet.rig.geometry));
+  assert.deepEqual(yard.trees(s), []);
+  s.plots[origin].picked = 0xfff;
+  assert(!stationaryFrame(yard, s).models.some(fruit));
 });
 
 test('a draggable H5 toggle can only move the close button when it covers the target', () => {
