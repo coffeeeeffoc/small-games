@@ -45,10 +45,37 @@ type Header = {
   nose: V;
 };
 export type Behaviour = 'rest' | 'walk' | 'trot' | 'graze' | 'drink' | 'call';
-const paces = [[0.165], [0.166], [0.555, 1.171], [0.932, 2.417], [1.194, 3.092], [0.053], [0.063]];
 // Travel in metres per second, measured at the planted toes/forehooves of
-// each imported clip. A stride advances by the actual unobstructed distance.
+// each imported clip before scaling or extending the birds' steps.
+const paces = [[0.165], [0.166], [0.555, 1.171], [0.932, 2.417], [1.194, 3.092], [0.053], [0.063]];
 export const animalScale = [1.16, 1.14, 1.16, 1, 1, 1.68, 1.6];
+// Extra ground covered in one left/right cycle, in world metres.
+const extraStride = [0.064, 0.048, 0, 0, 0, 0.024, 0.022];
+const inverse = ([x, y, z, w]: Quat): Quat => [-x, -y, -z, w];
+
+// The thigh, shin and tarsus in the bird clips flex about the local X axis.
+// Extend the planted stroke without stretching either link or tipping the toes.
+function extendStep(locals: Bone[], foot: number, advance: number) {
+  const thigh = locals[foot - 3],
+    shin = locals[foot - 2],
+    ankle = locals[foot - 1],
+    toes = locals[foot];
+  const upper = spin(thigh.q, shin.q),
+    lower = spin(upper, ankle.q);
+  const target = add(rotate(upper, ankle.p), rotate(lower, toes.p));
+  target[2] += advance;
+  const length = (p: V) => Math.hypot(p[1], p[2]);
+  const angle = (p: V) => Math.atan2(-p[2], -p[1]);
+  const a = length(ankle.p),
+    b = length(toes.p),
+    c = length(target);
+  const knee = Math.acos(clamp((a * a + c * c - b * b) / (2 * a * c), -1, 1));
+  const alpha = angle(target) + knee - angle(ankle.p);
+  const beta = angle(sub(target, rotate(bend(alpha), ankle.p))) - angle(toes.p);
+  shin.q = spin(inverse(thigh.q), bend(alpha));
+  ankle.q = bend(beta - alpha);
+  toes.q = spin(bend(-beta), spin(lower, toes.q));
+}
 
 class Body {
   readonly meta: Header;
@@ -151,6 +178,7 @@ export class HerdRig {
   private from: Bone[] = [];
   private phase = 0;
   private changed = 0;
+  private blendTime = 0;
   private clock = 0;
   private last = '';
   private bones: Bone[] = [];
@@ -222,6 +250,25 @@ export class HerdRig {
     }
     return locals;
   }
+  private birdWalk(locals: Bone[], look: number) {
+    const { kind, neck, head, feet } = this.body;
+    // Each foot swings from 34% to 80% of its cycle. During stance the
+    // added reach retreats at precisely the extra speed of the body.
+    for (let side = 0; side < 2; side++) {
+      const t = (this.phase + side * 0.5) % 1;
+      const reach = 0.06 - t + smooth((t - 0.34) / 0.46);
+      extendStep(locals, feet[side], (reach * extraStride[kind]) / animalScale[kind]);
+    }
+    // Let the body catch up, then reach forward. Counter-rotate the head
+    // so the bill remains level, even as the duck shifts between its feet.
+    const chicken = kind === 0 || kind === 5;
+    const step = (this.phase * 2 + 0.75) % 1;
+    const reach = (chicken ? 0.32 : 0.055) * (0.26 - step + smooth((step - 0.52) / 0.48));
+    const chest = spin(locals[1].q, locals[2].q);
+    locals[neck].q = spin(inverse(chest), spin(turn(look * 0.49), bend(reach)));
+    for (let i = neck + 1; i < head; i++) locals[i].q = identity();
+    locals[head].q = spin(bend(-reach), turn(look * 0.51));
+  }
   private resolve(locals: Bone[]) {
     const bones: Bone[] = [];
     for (let i = 0; i < locals.length; i++) {
@@ -261,6 +308,7 @@ export class HerdRig {
     locals[neck].q = spin(bend(clamp(angle, -1.1, 0.45)), locals[neck].q);
   }
   animate(action: Behaviour, dt: number, distance = 0, look = 0, water = 0.217) {
+    if (!dt && this.previous.length) return;
     const { meta, kind, bird, clips, head } = this.body;
     const name =
       action === 'walk'
@@ -280,12 +328,15 @@ export class HerdRig {
     if (action !== this.last) {
       this.changed = 0;
       this.from = this.previous;
+      const stopping = action === 'rest' && (this.last === 'walk' || this.last === 'trot');
+      this.blendTime = moving || stopping ? 0.17 : bird ? 0.26 : 0.69;
       this.last = action;
     }
     this.changed += dt;
-    if (moving)
-      this.phase +=
-        distance / (animalScale[kind] * paces[kind][name === 'Trot' ? 1 : 0] * duration);
+    if (moving) {
+      const stride = animalScale[kind] * paces[kind][name === 'Trot' ? 1 : 0] * duration;
+      this.phase += distance / (stride + extraStride[kind]);
+    }
     const sip = 0.5 - 0.5 * Math.cos(this.changed * 3.2);
     const phase = moving
       ? this.phase
@@ -295,7 +346,8 @@ export class HerdRig {
           ? this.changed / duration
           : this.clock / duration;
     const locals = this.sample(name, phase, this.clock, look, action);
-    if (action === 'drink') {
+    if (moving && bird) this.birdWalk(locals, look);
+    else if (action === 'drink') {
       this.dip(
         locals,
         (water + 0.012 + Math.pow(sip, 5) * (bird ? 0.095 : 0.061)) / animalScale[kind],
@@ -305,7 +357,7 @@ export class HerdRig {
         locals,
         (kind === 2 ? 0.081 : kind === 3 ? 0.099 : 0.076) + 0.01 * Math.sin(this.clock * 7.8),
       );
-    const f = smooth(this.changed / (moving ? 0.17 : bird ? 0.26 : 0.69));
+    const f = smooth(this.changed / this.blendTime);
     if (this.from.length && f < 1) {
       for (let i = 0; i < locals.length; i++) {
         locals[i].q = blend(this.from[i].q, locals[i].q, f);

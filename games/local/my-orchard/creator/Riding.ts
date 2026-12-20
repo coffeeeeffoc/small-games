@@ -73,23 +73,22 @@ export class Riding {
   }
   step(feet: V, yaw: number, delta: V, dt: number, reduced: boolean) {
     const distance = len(delta),
-      moving = distance > 0.0001;
+      moving = distance > dt * 0.06;
     this.progress = reduced ? 1 : Math.min(1, this.progress + dt / 0.74);
     const climb = smooth(this.progress),
       kind = this.index + 2;
     this.feet = feet;
-    const trot = this.fast || distance > dt * mounts[this.index][3] * 1.1;
+    const trot = distance > dt * mounts[this.index][3] * 1.1;
     this.motion += ((moving ? 1 : 0) - this.motion) * clamp(dt * 9);
-    this.phase += distance * (trot ? 3.09 : 4.24);
+    if (moving) this.phase += distance * (trot ? 3.09 : 4.24);
     // Orbiting a stationary animal in chase view does not rotate its hooves.
     const goal = moving ? Math.atan2(delta[0], delta[2]) : this.third ? this.angle : pi - yaw;
     const change = clamp(angleDiff(this.angle, goal), -dt * 4.3, dt * 4.3);
     this.angle += change;
-    const travel = distance + Math.abs(change) * this.radius * 0.42;
     this.rig?.animate(
-      travel > 0.0001 ? (trot ? 'trot' : 'walk') : 'rest',
+      moving ? (trot ? 'trot' : 'walk') : 'rest',
       dt,
-      travel,
+      distance,
       clamp(angleDiff(this.angle, pi - yaw), -0.36, 0.36),
     );
     const [width, height] = mounts[this.index];

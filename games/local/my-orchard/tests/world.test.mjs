@@ -403,6 +403,36 @@ test('wind advances in the garden and freezes for reduced motion and paused fram
   assert.equal(time(0.1, true), next);
   assert.equal(time(0, false), next);
 });
+test('pets walk short errands and keep paws still when turning or blocked by the group', () => {
+  const s = fresh(now),
+    c = new CameraRig();
+  c.feet = [2, 0, 6];
+  for (const [id, bytes] of data.entries()) {
+    const start = [2, 0, 4];
+    const pet = new Companion(new Rig(id, bytes), start);
+    const clips = new Set();
+    pet.rig.update = ({ clip }) => clips.add(clip);
+    pet.yaw = Math.PI;
+    pet.order('idle', s, c);
+    for (let j = 0; j < 22; j++) pet.step(s, c, 0.04, [], () => {});
+    assert.notEqual(pet.yaw, Math.PI);
+    assert.deepEqual(pet.pos, start);
+    pet.yaw = 0;
+    pet.order('run', s, c);
+    pet.goal = [2, 0, 4.38];
+    for (let j = 0; j < 10; j++) {
+      pet.move(s, c, 0.04, [], () => {});
+      assert(pet.pos[2] > start[2]);
+      pet.pos = start; // A neighbour cancels the entire attempted step.
+      pet.finishStep(c, 0.04);
+    }
+    assert.deepEqual([...clips], ['Idle']);
+    for (let j = 0; j < 60 && pet.state === 'run'; j++) pet.step(s, c, 0.04, [], () => {});
+    assert.equal(pet.state, 'idle');
+    assert.deepEqual([...clips], ['Idle', 'Walk']);
+  }
+});
+
 test('all eight animals lift their feet and keep the loaded paw planted while walking', () => {
   const s = fresh(now),
     c = new CameraRig();

@@ -11,6 +11,7 @@ import {
   project,
   rad,
   random,
+  smooth,
   sub,
   unit,
   V,
@@ -24,18 +25,19 @@ import type { CameraRig } from './Camera';
 // Body centre, facing, collision radius, wandering speed and eye target height.
 // Young birds have their own rigs and take shorter steps behind an adult.
 const residents = [
-  [-32.04, -1.41, 1.22, 0.269, 0.258, 0.32],
-  [-33.58, 2.28, -0.61, 0.312, 0.263, 0.32],
+  [-32.04, -1.41, 1.22, 0.269, 0.221, 0.32],
+  [-33.58, 2.28, -0.61, 0.312, 0.226, 0.32],
   [-34.93, -3.75, 1.07, grazingRadii[0], 0.698, 0.67],
   [-34.16, -8.31, -0.72, grazingRadii[1], 0.865, 0.956],
   [-38.51, -5.44, 0.88, grazingRadii[2], 1.18, 1.36],
-  [-32.54, -1.36, 1.59, 0.11, 0.19, 0.104],
-  [-34.06, 2.35, -0.25, 0.135, 0.22, 0.122],
-  [-32.53, -1.08, 1.88, 0.11, 0.189, 0.104],
-  [-33.67, 2.76, -0.72, 0.138, 0.213, 0.12],
+  [-32.54, -1.36, 1.59, 0.11, 0.147, 0.104],
+  [-34.06, 2.35, -0.25, 0.135, 0.167, 0.122],
+  [-32.53, -1.08, 1.88, 0.11, 0.146, 0.104],
+  [-33.67, 2.76, -0.72, 0.138, 0.162, 0.12],
 ];
 const kindOf = (id: number) => (id < 7 ? id : id - 2);
 const family = (id: number) => (id < 5 ? id : kindOf(id) - 5);
+const arrival = 0.046;
 function wateringSpot(kind: number) {
   // Low, clear section of the pond margin. Larger grazing animals each
   // approach a separate section of the stone trough from the east.
@@ -70,6 +72,7 @@ class Animal {
   private blocked = 0;
   private elapsed = 0;
   private distance = 0;
+  private stopped = 0;
   private look = 0;
   action: Behaviour;
   rig?: HerdRig;
@@ -139,7 +142,7 @@ class Animal {
     const before = this.pos;
     this.wait -= dt;
     if (watch && !parent) {
-      if (this.action === 'walk') {
+      if (this.goal) {
         this.goal = undefined;
         this.action = 'rest';
       }
@@ -153,7 +156,7 @@ class Animal {
     if (this.goal) {
       const diff = sub(this.goal, this.pos),
         range = len(diff);
-      if (range < 0.046) {
+      if (range < arrival) {
         this.goal = undefined;
         this.wait =
           this.next === 'drink' ? 4.8 : this.next === 'call' ? 3.55 : 1.68 + this.rng() * 4.25;
@@ -168,15 +171,19 @@ class Animal {
             front = dot(gap, v),
             side = gap[0] * v[2] - gap[2] * v[0];
           const space = this.radius + o.radius + 0.09;
-          if (front > 0 && front < space + 0.62 && Math.abs(side) < space) {
+          if (front > 0 && front < Math.min(range, space + 0.62) && Math.abs(side) < space) {
             const turn = side < 0 ? 1 : -1;
             v = unit(add(v, [turn * v[2] * 1.46, 0, -turn * v[0] * 1.46]));
           }
         }
         desired = Math.atan2(v[0], v[2]);
         const turn = angleDiff(this.yaw, desired);
-        const speed =
-          this.speed * clamp(1 - Math.abs(turn) * 0.83) * (parent && range > 0.82 ? 1.6 : 1);
+        // A short trip never reaches cruising speed. Young birds only hurry
+        // when they have a real gap to close behind their parent.
+        const approach =
+          0.36 + 0.64 * smooth((range - arrival) / Math.max(0.62, this.speed * 1.65));
+        const catchUp = parent ? 1 + 0.65 * smooth((range - 0.62) / 0.62) : 1;
+        const speed = this.speed * approach * catchUp * clamp(1 - Math.abs(turn) * 0.83);
         if (Math.abs(turn) < 1.25) {
           const candidate = add(this.pos, rad(this.yaw, Math.min(range, dt * speed)));
           const bounded = this.next === 'drink' ? candidate : onPasture(candidate, this.radius);
@@ -190,14 +197,20 @@ class Animal {
           )
             this.pos = q;
         }
-        this.action = 'walk';
-        if (len(sub(this.goal, this.pos)) >= range - 0.001) this.blocked += dt;
+        if (len(sub(this.goal, this.pos)) >= range - dt * this.speed * 0.06) this.blocked += dt;
         else this.blocked = Math.max(0, this.blocked - dt * 0.3);
         if (this.blocked > 2.1) {
           this.goal = undefined;
-          this.action = 'rest';
           this.wait = 0.72;
         }
+        const travel = len(sub(this.pos, before));
+        // Contact can alternate between a tiny step and no movement. Hold
+        // the pose briefly across gaps without advancing the feet in place.
+        this.stopped = travel > dt * this.speed * 0.06 ? 0 : this.stopped + dt;
+        const walking =
+          this.action === 'walk' ? this.stopped < 0.12 : travel > dt * this.speed * 0.15;
+        this.action = this.goal && walking ? 'walk' : 'rest';
+        if (this.action === 'walk') this.distance += travel;
       }
     }
     if (this.action === 'drink') desired = this.kind < 2 ? -(this.kind ? 0.83 : 0.17) : -pi * 0.5;
@@ -212,7 +225,8 @@ class Animal {
       : 0.083 * Math.sin(time * 1.11 + this.id);
     this.look += (glance - this.look) * clamp(dt * 3.4);
     this.elapsed += dt;
-    this.distance += len(sub(this.pos, before)) + Math.abs(da) * this.radius * 0.39;
+    // Discard pending off-screen travel when the animal plants its feet.
+    if (this.action !== 'walk') this.distance = 0;
   }
   draw(library: HerdLibrary, view: View) {
     const range = len(sub(this.pos, view.eye));

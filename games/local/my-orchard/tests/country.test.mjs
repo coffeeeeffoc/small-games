@@ -9,8 +9,10 @@ import { validEntries, maxEntries, maxText } from '../creator/Diary.ts';
 import { Game } from '../creator/Game.ts';
 import { CameraRig } from '../creator/Camera.ts';
 import { nativeEditor } from '../creator/Keyboard.ts';
-import { HerdLibrary, animalFiles } from '../creator/HerdRig.ts';
+import { HerdLibrary, animalFiles, animalScale } from '../creator/HerdRig.ts';
 import { Grazing } from '../creator/Grazing.ts';
+import { Riding } from '../creator/Riding.ts';
+import { pondCount } from '../creator/Husbandry.ts';
 import { bankRadius, onPasture, drinking, gateX, gateZ, pond, hut } from '../creator/Paths.ts';
 import { Shoal, bottom, pool } from '../creator/Pond.ts';
 import { add, sub, len, project, rad } from '../creator/Geometry.ts';
@@ -299,6 +301,90 @@ test('walk through the west gate, keep visitors inside, walk the bank, row, lie 
   assert.deepEqual(c.feet, previous);
   c.visit('orchard');
   assert.deepEqual(c.feet, original);
+});
+
+test('turning in place and a blocked path do not cycle feet or trigger mounted hoofbeats', () => {
+  const c = new CameraRig(),
+    g = new Grazing(herd);
+  const origin = [-36, 0, -1];
+  for (const a of g.herd.slice(0, 5)) {
+    a.release(origin, Math.PI);
+    a.approach(add(origin, [0, 0, 4]));
+    c.feet = add(origin, [0, 0, a.radius + 0.27]);
+    for (let j = 0; j < 42; j++) {
+      a.update(0.05, j * 0.05, [a], c, false);
+      a.draw(herd, c.view);
+    }
+    assert.deepEqual(a.pos, origin);
+    assert(Math.abs(a.yaw - Math.PI) > 2);
+    assert.equal(a.rig.stride, 0);
+    assert.equal(a.action, 'rest');
+    if (a.kind < 2) continue;
+    const mount = new Riding(a.owner, 0, herd.create(a.kind));
+    mount.fast = true;
+    for (let j = 0; j < 20; j++) mount.step(origin, j * 0.15, [0, 0, 0], 0.05, false);
+    assert.equal(mount.stride, 0);
+    for (let j = 0; j < 20; j++)
+      mount.step(add(origin, [0, 0, j * 0.05]), Math.PI, [0, 0, 0.05], 0.05, false);
+    assert(mount.stride > 0);
+  }
+});
+
+test('pasture animals slow down on short approaches, including at high frame rates', () => {
+  const c = new CameraRig();
+  for (const dt of [1 / 20, 1 / 120]) {
+    for (const a of new Grazing(herd).herd.slice(0, 5)) {
+      const start = [-36, 0, -1];
+      const advance = (range) => {
+        a.release(start, 0);
+        c.feet = add(start, [0, 0, range + a.radius + 0.94]);
+        a.approach(c.feet);
+        for (let t = 0; t < 0.2; t += dt) a.update(dt, t, [a], c, false);
+        return len(sub(a.pos, start));
+      };
+      const far = advance(3),
+        near = advance(0.18);
+      assert(near > 0 && near < far * 0.5);
+      for (let t = 0; t < 3; t += dt) a.update(dt, t, [a], c, false);
+      assert.equal(a.action, 'call');
+    }
+  }
+});
+
+test('hens, ducks and their young plant alternate feet and keep their bills steady while walking', () => {
+  const g = new Grazing(herd);
+  for (const kind of [0, 1, 5, 6]) {
+    const rig = herd.create(kind),
+      scale = animalScale[kind];
+    const step = g.herd[kind].speed / 60;
+    const heights = [],
+      reach = [],
+      slip = [],
+      lift = [0, 0];
+    let last;
+    for (let j = 0; j < 120; j++) {
+      rig.animate('walk', 1 / 60, step);
+      const feet = ['Toes_L', 'Toes_R'].map((name) => rig.socket(name));
+      heights.push(rig.muzzle[1] * scale);
+      reach.push(rig.muzzle[2] * scale);
+      for (const side of [0, 1]) {
+        const sole = rig.body.meta.bind[rig.body.feet[side]][1];
+        const foot = feet[side];
+        lift[side] = Math.max(lift[side], (foot[1] - sole) * scale);
+        if (last && Math.max(foot[1], last[side][1]) < sole * 1.05)
+          slip.push(Math.abs(1 + ((foot[2] - last[side][2]) * scale) / step));
+      }
+      last = feet;
+    }
+    const span = (values) => Math.max(...values) - Math.min(...values);
+    const adult = kind < 2;
+    assert.equal(rig.stride, adult ? 4 : 9);
+    assert(span(heights) < (adult ? 0.01 : 0.002));
+    if (kind === 0) assert(span(reach) > 0.015, 'a forward reach without nodding');
+    assert(lift.every((h) => h > (adult ? 0.018 : 0.005)));
+    slip.sort((a, b) => a - b);
+    assert(slip.length > 30 && slip[slip.length >> 1] < 0.1, 'planted toe ' + kind);
+  }
 });
 
 test('independent pasture routines reach grazing and drinking without jumps or intersecting neighbours', () => {

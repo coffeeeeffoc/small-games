@@ -105,6 +105,8 @@ export class Companion {
   private lift = 0;
   private passing = new Passing();
   private gaitSpeed = 0;
+  private previous: V = zero;
+  private travel = 0;
   private arrived = false;
   get clearance() {
     return this.rig.length * 0.565 + 0.034;
@@ -246,8 +248,13 @@ export class Companion {
     const yaw = this.passing.heading(this, others, s, face(diff), distance, speed, besideBowl);
     const step = angleDiff(this.yaw, yaw);
     if (distance > 0.02) this.yaw += clamp(step, -dt * 6.8, dt * 6.8);
+    // Keep the last few paw lengths at a walk. An orbit has a moving
+    // waypoint, so its distance isn't the length of the remaining trip.
+    const walk = this.rig.speed.Walk * 1.25;
+    const approach =
+      this.state === 'circle' ? speed : walk + (speed - walk) * smooth((distance - 0.4) / 1.6);
     const desired =
-      Math.min(speed, this.rig.speed.Run * 2.28, distance * 4.4) *
+      Math.min(speed, approach, this.rig.speed.Run * 2.28, distance * 4.4) *
       clamp(1.28 - Math.abs(step) * 0.47, 0.06, 1);
     this.vel += clamp(desired - this.vel, -dt * 8, dt * 5.9);
     const motion = rad(this.yaw, Math.min(distance, this.vel * dt));
@@ -261,12 +268,20 @@ export class Companion {
     s: Save,
     owner: CameraRig,
     dt: number,
-    others: Companion[] = [],
+    others: Companion[] | undefined,
+    sound: (clip: string) => void,
+  ) {
+    this.move(s, owner, dt, others ?? [], sound);
+    this.finishStep(owner, dt);
+  }
+  move(
+    s: Save,
+    owner: CameraRig,
+    dt: number,
+    others: Companion[],
     sound: (clip: string) => void,
     background = false,
-    intermediate = false,
   ) {
-    this.deferSkin = intermediate;
     this.age += dt;
     if (!this.waiting) this.remaining -= dt;
     this.distant =
@@ -274,8 +289,7 @@ export class Companion {
       owner.watching !== this.id &&
       (owner.mode !== 'walk' || xzDistance(this.pos, owner.feet) > 5);
     this.cooldown -= dt;
-    const previous = this.pos,
-      heading = this.yaw;
+    this.previous = this.pos;
     const ownerDistance = xzDistance(this.pos, owner.feet);
     const commandedBowl = this.state === 'thirsty' || this.state === 'drink';
     if (
@@ -388,6 +402,11 @@ export class Companion {
         this.vel = 0;
       }
     } else this.vel = 0;
+    this.travel = xzDistance(this.previous, this.pos);
+  }
+  finishStep(owner: CameraRig, dt: number, intermediate = false) {
+    this.deferSkin = intermediate;
+    const state = this.state;
     const wag =
       state === 'circle' ||
       state === 'greet' ||
@@ -426,7 +445,14 @@ export class Companion {
           : undefined;
     if (this.state === 'sit') this.animate('Sit', 1, dt, wag, look);
     else if (this.state === 'bark') this.animate(this.cat ? 'Meow' : 'Bark', 1, dt, wag, look);
-    else this.gait(previous, heading, dt, wag, look);
+    else {
+      // Separation can cancel a step or push an idle neighbour sideways.
+      // Only count the part of our own movement that survived contact.
+      const dx = this.pos[0] - this.previous[0],
+        dz = this.pos[2] - this.previous[2];
+      const forward = dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw);
+      this.gait(clamp(forward, 0, this.travel), dt, wag, look);
+    }
     this.retrieving = clamp(
       this.retrieving +
         dt * (this.state === 'fetch' || picking || carrying || offering || giving ? 2.6 : -2.2),
@@ -434,12 +460,11 @@ export class Companion {
     if (offering) this.handSide = Math.sin(this.yaw + owner.view.yaw) < 0 ? -1 : 1;
     if (giving && time < 0.62) this.releasePoint = this.mouth;
   }
-  private gait(previous: V, heading: number, dt: number, wag: number, look = 0) {
-    // Stepping through a turn also moves paws, even if the chest barely moves.
-    const arc = Math.abs(angleDiff(heading, this.yaw)) * this.rig.length * 0.24;
+  private gait(distance: number, dt: number, wag: number, look = 0) {
     if (!dt && this.age > 0) return;
-    const measured = dt ? Math.max(arc, xzDistance(previous, this.pos)) / dt : 0;
-    this.gaitSpeed += (measured - this.gaitSpeed) * (1 - Math.exp(-dt * 14));
+    const measured = dt ? distance / dt : 0;
+    // Smooth clip selection, never the distance advanced within that clip.
+    this.gaitSpeed = measured - Math.max(0, measured - this.gaitSpeed) * Math.exp(-dt * 14);
     const speed = this.gaitSpeed;
     const pace = this.rig.speed;
     // Separate entry and exit thresholds keep small corrections from restarting the gait.
@@ -451,7 +476,7 @@ export class Companion {
         : speed > pace.Walk * (last === 'Trot' ? 1.5 : 1.75)
           ? 'Trot'
           : 'Walk';
-    this.animate(clip, clamp(speed / pace[clip], 0.24, 2.5), dt, wag, look);
+    this.animate(clip, Math.min(measured / pace[clip], 2.5), dt, wag, look);
   }
   private animate(clip: string, rate: number, dt: number, wag: number, look = 0) {
     this.animTime += dt;
@@ -491,12 +516,11 @@ export class Companion {
     if (cover) {
       // A short approach, pause to sniff, turn and trot back to the lane.
       const t = reduced ? 1.6 : (this.age + 1.4) % 12;
-      const previous = this.pos,
-        heading = this.yaw;
+      const previous = this.pos;
       const u = t < 2 ? smooth(t / 2) : 1 - smooth((t - 7) / 4);
       this.pos = [2.39 - 0.097 * u, 0, -2.85 + u * 3.12];
       this.yaw = pi * (smooth((t - 6.05) / 0.95) - smooth(t - 11)) - 0.031;
-      this.gait(previous, heading, dt, 0.76);
+      this.gait(xzDistance(previous, this.pos), dt, 0.76);
     } else {
       this.yaw = yaw;
       this.animate('Idle', 1, dt, 0.37, 0.15 * Math.sin(this.age * 2.16));
@@ -622,8 +646,9 @@ export class Kennel {
         wants[0];
       this.drinking = first?.id ?? -1;
       for (const p of pets) p.waiting = p.state === 'thirsty' && p !== first;
-      for (const p of pets) p.step(s, owner, slice, pets, sound, pets.length > 2, k + 1 < slices);
+      for (const p of pets) p.move(s, owner, slice, pets, sound, pets.length > 2);
       separate(pets, s, slice);
+      for (const p of pets) p.finishStep(owner, slice, k + 1 < slices);
     }
     return pets.flatMap((p) => p.draw(owner));
   }
