@@ -489,8 +489,9 @@ class ControlContracts(unittest.TestCase):
         calls = []
         with patch.object(control, 'domain_module', return_value=domain), patch.object(control, 'private_directory'), patch.object(control, 'private_json', return_value=state), patch.object(control, 'write_private'), patch.object(control, 'assert_nginx'), patch.object(control, 'target_inventory', return_value=state['inventory']['postgres']), patch.object(control, 'database_floor', return_value='schema6'), patch.object(control, 'read_precommit', return_value=(proof, 'f' * 64)), patch.object(control, 'authority'), patch.object(control, 'assert_env'), patch.object(control, 'contexts_for', return_value=state['contexts']), patch.object(control, 'verified_database'), patch.object(control, 'activate_services', side_effect=control.Stopped('COMMAND_FAILED')), patch.object(control, 'command', side_effect=lambda *args: calls.append(args)), patch.object(control, 'restore_before_migration') as restore:
             with self.assertRaisesRegex(control.Stopped, 'COMMAND_FAILED'):
-                with patch.object(Path, 'resolve', return_value=control.BASE / 'releases' / state['previous']), patch.object(control, 'runtime_idle') as idle:
+                with patch.object(Path, 'resolve', return_value=control.BASE / 'releases' / state['previous']), patch.object(control, 'guard_public_rooms') as rooms, patch.object(control, 'runtime_idle') as idle:
                     control.adopt(release, manifest(), Path('/caddy'), True)
+            rooms.assert_called_once_with(state['inventory']['postgres']['id'], IMAGE)
             idle.assert_called_once_with(state['inventory']['postgres']['id'], candidate_image=IMAGE)
             self.assertEqual(calls, [('docker', 'stop', '--time', '30', state['inventory']['nginx']['id'])])
             restore.assert_not_called()
@@ -601,6 +602,44 @@ class ControlContracts(unittest.TestCase):
             control.stopped_writers('pg', False, IMAGE)
             self.assertEqual(idle.call_count, 2)
             idle.assert_called_with('pg', False, candidate_image=IMAGE)
+
+    def test_idle_night_rooms_require_candidate_rules_and_no_connected_members(self):
+        versions = ['night-duel-v12']
+        reader = Mock(return_value=json.dumps({'blocked': 0, 'versions': versions}))
+        probe = Mock(return_value=json.dumps(versions).encode())
+        def module(name):
+            return SimpleNamespace(psql=reader) if name == 'legacy-tools.py' else SimpleNamespace(owned_probe_output=probe)
+        with patch.object(control, 'support', side_effect=module):
+            self.assertEqual(control.retained_night_rooms('pg', IMAGE), versions)
+            query = reader.call_args.args[1]
+            for guard in ('BEGIN TRANSACTION READ ONLY', "data->>'game' IS DISTINCT FROM 'night-overwatch'",
+                          'runtime.night_presence', "member->>'seenAt'", "member->>'reconnectUntil'",
+                          "data->'spectators'"):
+                self.assertIn(guard, query)
+            self.assertIn('release.multiplayer.get(version)', probe.call_args.args[1])
+            for value in ({'blocked': 1, 'versions': versions}, {'blocked': False, 'versions': versions},
+                          {'blocked': 0, 'versions': [None]}, {'blocked': 0, 'versions': ['night-input-replay-v18']}):
+                reader.return_value = json.dumps(value)
+                with self.assertRaisesRegex(control.Stopped, 'ACTIVE_GAME'):
+                    control.retained_night_rooms('pg', IMAGE)
+            self.assertEqual(probe.call_count, 1)
+            reader.return_value = json.dumps({'blocked': 0, 'versions': versions})
+            probe.return_value = b'[]'
+            with self.assertRaisesRegex(control.Stopped, 'ACTIVE_GAME'):
+                control.retained_night_rooms('pg', IMAGE)
+        with patch.object(control, 'support', return_value=SimpleNamespace(psql=Mock(return_value='1'))), patch.object(control, 'retained_night_rooms') as retained:
+            with self.assertRaisesRegex(control.Stopped, 'ACTIVE_GAME'):
+                control.guard_public_rooms('pg')
+            control.guard_public_rooms('pg', IMAGE)
+            retained.assert_called_once_with('pg', IMAGE)
+        with patch.object(control, 'support', return_value=SimpleNamespace(psql=Mock(return_value='0'), guard_games=Mock())) as support, patch.object(control, 'guard_public_rooms') as rooms, patch.object(control, 'runtime_idle'):
+            control.active_guards(facts(), False, IMAGE)
+            support.return_value.guard_games.assert_called_once_with({'kart': facts()['kart']})
+            rooms.assert_called_once_with(facts()['postgres']['id'], IMAGE)
+            control.stopped_writers('pg', False, IMAGE)
+            rooms.assert_called_with('pg', IMAGE)
+            control.stopped_writers('pg', True)
+            rooms.assert_called_with('pg', None)
 
     def test_recovery_binds_historical_data_without_executing_historical_runner(self):
         with tempfile.TemporaryDirectory() as folder:

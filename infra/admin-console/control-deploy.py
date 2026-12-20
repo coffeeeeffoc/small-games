@@ -569,9 +569,62 @@ def check_protected(items, pointers):
 
 
 def active_guards(items, allow_night_v8_cutover=False, candidate_image=None):
-    support('backend-context.py').guard_games({name: items[name] for name in ('runtime', 'kart')})
+    if candidate_image is None or allow_night_v8_cutover:
+        support('backend-context.py').guard_games({name: items[name] for name in ('runtime', 'kart')})
+    else:
+        support('backend-context.py').guard_games({'kart': items['kart']})
+        guard_public_rooms(items['postgres']['id'], candidate_image)
     return (runtime_idle(items['postgres']['id'], allow_night_v8_cutover) if candidate_image is None
             else runtime_idle(items['postgres']['id'], allow_night_v8_cutover, candidate_image=candidate_image))
+
+
+def guard_public_rooms(pg, candidate_image=None):
+    tools = support('legacy-tools.py')
+    if tools.psql(pg, "BEGIN TRANSACTION READ ONLY; SELECT count(*) FROM runtime.competition_rooms WHERE data->>'status' IN ('waiting','playing') AND expires_at>(extract(epoch from now())*1000)::bigint; COMMIT;") == '0':
+        return
+    require(candidate_image is not None, 'ACTIVE_GAME')
+    retained_night_rooms(pg, candidate_image)
+
+
+def retained_night_rooms(pg, image):
+    # Night rooms have no expiry by design. Only fully idle rooms with compatible
+    # persisted rule versions may survive the control migration.
+    value = json_value(support('legacy-tools.py').psql(pg, """BEGIN TRANSACTION READ ONLY;
+WITH clock AS (SELECT (extract(epoch from now())*1000)::bigint AS at), rooms AS (
+  SELECT data FROM runtime.competition_rooms,clock WHERE data->>'status' IN ('waiting','playing') AND expires_at>at
+)
+SELECT json_build_object(
+ 'blocked', (SELECT count(*) FROM rooms,clock
+   WHERE data->>'game' IS DISTINCT FROM 'night-overwatch' OR data->>'version' IS NULL
+      OR jsonb_typeof(data->'players') IS DISTINCT FROM 'array'
+      OR jsonb_array_length(data->'players')=0
+      OR jsonb_array_length(COALESCE(data->'spectators','[]'::jsonb))>0
+      OR EXISTS(SELECT FROM jsonb_array_elements(data->'players') member
+        WHERE NOT COALESCE((member->>'takenOver')::boolean,false)
+          AND (member->>'id' IS NULL OR member->>'seenAt' IS NULL
+               OR (member->>'seenAt')::bigint>at-30000
+               OR (member->>'reconnectUntil')::bigint>at)))
+   + (SELECT count(*) FROM runtime.night_presence,clock WHERE seen_at>at-20000),
+ 'versions', (SELECT COALESCE(json_agg(version ORDER BY version),'[]'::json)
+   FROM (SELECT DISTINCT data->>'version' AS version FROM rooms WHERE data->>'game'='night-overwatch') versions));
+COMMIT;"""))
+    require(isinstance(value, dict) and set(value) == {'blocked', 'versions'}
+            and type(value['blocked']) is int and value['blocked'] == 0
+            and isinstance(value['versions'], list) and len(value['versions']) <= 16
+            and all(isinstance(v, str) and re.fullmatch(r'night-duel-v[0-9]{1,4}', v)
+                    for v in value['versions']), 'ACTIVE_GAME')
+    script = ('try {const {loadNightRelease}=await import("file:///app/services/runtime-api/dist/competition/night-release.js");'
+              'const {default:ranked}=await import("file:///app/services/runtime-api/rules/night-ranked.mjs");'
+              'const {default:duel}=await import("file:///app/services/runtime-api/rules/night.mjs");'
+              'const release=await loadNightRelease(ranked,duel,{});'
+              'const versions=' + json.dumps(value['versions']) + ';'
+              'for(const version of versions){const rule=release.multiplayer.get(version);'
+              'if(!rule||rule.id!=="night-overwatch"||rule.version!==version||rule.lobby!==true||'
+              '["initial","action","advance","result","configure","takeover","view","roomSize"].some(key=>typeof rule[key]!=="function"))throw new Error();}'
+              'process.stdout.write(JSON.stringify(versions));}catch{process.exitCode=78;}')
+    output = support('image-authority.py').owned_probe_output(image, script)
+    require(json_value(output) == value['versions'], 'ACTIVE_GAME')
+    return value['versions']
 
 
 def runtime_idle(pg, allow_night_v8_cutover=False, observed_at=None, candidate_image=None):
@@ -650,7 +703,7 @@ COMMIT;"""))
 def stopped_writers(pg, allow_night_v8_cutover=False, candidate_image=None):
     tools = support('legacy-tools.py')
     require(tools.psql(pg, "BEGIN TRANSACTION READ ONLY; SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type='client backend'; COMMIT;") == '0', 'UNKNOWN_DATABASE_WRITER')
-    require(tools.psql(pg, "BEGIN TRANSACTION READ ONLY; SELECT count(*) FROM runtime.competition_rooms WHERE data->>'status' IN ('waiting','playing') AND expires_at>(extract(epoch from now())*1000)::bigint; COMMIT;") == '0', 'ACTIVE_GAME')
+    guard_public_rooms(pg, None if allow_night_v8_cutover else candidate_image)
     return (runtime_idle(pg, allow_night_v8_cutover) if candidate_image is None
             else runtime_idle(pg, allow_night_v8_cutover, candidate_image=candidate_image))
 
@@ -968,6 +1021,7 @@ def adopt(release, manifest, caddy, recover=False, root_precondition=False, allo
             require(runtime_idle(journal['inventory']['postgres']['id'], True, snapshot['observedAt']) == snapshot,
                     'NIGHT_CUTOVER_EVIDENCE')
         else:
+            guard_public_rooms(journal['inventory']['postgres']['id'], journal['candidateImage'])
             runtime_idle(journal['inventory']['postgres']['id'], candidate_image=journal['candidateImage'])
         assert_env(Path(journal['envFile']), journal['envMetadata'])
         require(contexts_for(journal['inventory']) == journal['contexts'], 'COMPOSE_CONTEXT_CHANGED')
