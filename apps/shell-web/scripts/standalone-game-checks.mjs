@@ -21,6 +21,9 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
     const click = (selector) =>
       mobile ? frame.locator(selector).tap() : frame.locator(selector).click();
     const body = frame.locator('body');
+    await expect(body).toHaveAttribute('data-screen', /^(welcome|play)$/);
+    // First visit includes choosing the starter tree. Returning orchards enter directly.
+    if ((await body.getAttribute('data-screen')) === 'welcome') await click('#settle');
     await expect(body).toHaveAttribute('data-screen', 'play');
     const before = Number(await body.getAttribute('data-picked'));
     await click('[id^="pick-"] >> nth=0');

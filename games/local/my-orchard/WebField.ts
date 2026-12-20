@@ -43,7 +43,15 @@ function program(gl: GL, effect: string) {
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p) || 'program');
   return p;
 }
+/** A CPU rasterizer shares its frame budget with input, audio and compositing.
+ * Limit the 3D framebuffer only, keeping the HUD and hit areas at full size. */
+export function sceneScale(width: number, height: number, ratio: number, software: boolean) {
+  const scale = Math.min(2.1, Math.max(1, ratio), 1340 / height, 1800 / width);
+  return software ? Math.min(scale, Math.sqrt(128000 / (width * height))) : scale;
+}
+
 export class WebField {
+  readonly software: boolean;
   private cache = new Map<Geometry, Buffers>();
   private textures = new Map<Texture, WebGLTexture>();
   private tick = 0;
@@ -66,6 +74,12 @@ export class WebField {
     });
     if (!gl) throw Error('此浏览器没有开启 WebGL，请开启硬件加速');
     this.gl = gl;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+    this.software =
+      /swiftshader|llvmpipe|softpipe|lavapipe|software rasterizer|microsoft basic render/i.test(
+        renderer,
+      );
     this.initialize();
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => this.initialize());
@@ -107,7 +121,7 @@ export class WebField {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-    const ext = gl.getExtension('EXT_texture_filter_anisotropic');
+    const ext = !this.software && gl.getExtension('EXT_texture_filter_anisotropic');
     for (const [name, image] of this.images) {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -171,8 +185,10 @@ export class WebField {
     if (gl.isContextLost()) return;
     this.tick++;
     gl.useProgram(this.p);
-    const focus =
-      frame.focus && this.lens.start(this.canvas.width, this.canvas.height) ? frame.focus : 0;
+    // Draw foliage into the single-sample target on software renderers.
+    // The canvas still resolves at its normal sample count in the final pass.
+    const offscreen =
+      (this.software || !!frame.focus) && this.lens.start(this.canvas.width, this.canvas.height);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0.06, 0.085, 0.13, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -219,7 +235,7 @@ export class WebField {
     }
     gl.depthMask(true);
     gl.disable(gl.BLEND);
-    if (focus) this.lens.finish(focus, this.attributes);
+    if (offscreen) this.lens.finish(frame.focus ?? 0, this.attributes);
     for (const [key, entry] of this.cache)
       if (this.tick - entry.seen > 4) {
         for (const q of entry.vertex) gl.deleteBuffer(q);

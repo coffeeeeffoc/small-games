@@ -2,7 +2,7 @@ import type { Network } from './creator/Neighbors';
 import { Game, pictures, clips, PaintPort } from './creator/Game';
 import { SaveStore } from './creator/SaveStore';
 import { shareChallenge } from '../../../platforms/h5/publishing.js';
-import { WebField } from './WebField';
+import { sceneScale, WebField } from './WebField';
 import { joinFields, shareFields } from './creator/Invite';
 import { currentTree } from './creator/Orchard';
 import { phase } from './creator/Crops';
@@ -336,6 +336,7 @@ async function start() {
       return '';
     },
   });
+  if (world.software) game.yard.grove.detailedNeighbours = 0;
   const params = new URLSearchParams(location.search),
     codes = params.getAll('visit'),
     rest = params.getAll('grove');
@@ -347,9 +348,13 @@ async function start() {
     last = performance.now(),
     frame = 0;
   const controls = new Map<string, HTMLButtonElement>();
+  let size = '';
   function layout() {
     const { clientWidth: width, clientHeight: height } = main;
     if (!width || !height) return;
+    const next = [width, height, devicePixelRatio].join(',');
+    if (next === size) return;
+    size = next;
     h = Math.max(648, (height * 390) / width);
     w = (width * h) / height;
     const scale = height / h;
@@ -359,9 +364,9 @@ async function start() {
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-    const sceneScale = Math.min(2.1, Math.max(1, devicePixelRatio), 1340 / height, 1800 / width);
-    field.width = Math.round(width * sceneScale);
-    field.height = Math.round(height * sceneScale);
+    const resolution = sceneScale(width, height, devicePixelRatio, world.software);
+    field.width = Math.round(width * resolution);
+    field.height = Math.round(height * resolution);
     game.cancel();
     previous = '';
     render(0, true);
@@ -487,9 +492,16 @@ async function start() {
     }
   });
   document.addEventListener('keyup', (e) => game.key(e.code, false));
+  let yieldFrame = false;
   function animate(now: number) {
-    render((now - last) / 1000);
-    last = now;
+    // Leave one presentation turn for the browser's input and compositor
+    // threads on CPU renderers, including when a single frame is expensive.
+    // The wheel animates on the HUD over a frozen world at display speed.
+    if (!world.software || game.lottery.active || (now - last >= 80 && !yieldFrame)) {
+      render((now - last) / 1000);
+      last = now;
+      yieldFrame = world.software;
+    } else yieldFrame = false;
     frame = requestAnimationFrame(animate);
   }
   window.addEventListener('blur', () => game.cancel());

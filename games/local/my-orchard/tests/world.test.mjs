@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { sceneScale } from '../WebField.ts';
 import { mature, origin, phase, seedling, species, water, varieties } from '../creator/Crops.ts';
 import { fresh, models, trialGarden } from '../creator/Orchard.ts';
 import { Grove, atPlot, scaffolds, treeSize } from '../creator/Botany.ts';
@@ -18,6 +19,47 @@ const data = models.map(
     new Uint8Array(readFileSync(new URL('../creator/art/paw' + i + '.bin', import.meta.url)))
       .buffer,
 );
+test('software rasterization caps pixel count in both orientations without changing hardware resolution', () => {
+  for (const [w, h, dpr] of [
+    [1280, 720, 1],
+    [390, 844, 3],
+    [844, 390, 3],
+    [2048, 1152, 2],
+  ]) {
+    const regular = sceneScale(w, h, dpr, false);
+    const fallback = sceneScale(w, h, dpr, true);
+    assert.equal(regular, Math.min(2.1, dpr, 1340 / h, 1800 / w));
+    assert(fallback > 0 && fallback < regular);
+    assert(Math.round(w * fallback) * Math.round(h * fallback) <= 129000);
+    assert(Math.abs(Math.round(w * fallback) / Math.round(h * fallback) - w / h) < 0.01);
+  }
+  assert.equal(sceneScale(200, 180, 1, true), 1);
+});
+
+test('budgeted scenery restores close-up leaves and fruit when the player inspects a tree', () => {
+  const s = fresh(now),
+    grove = new Grove(),
+    view = {
+      eye: add(atPlot(origin), [0, 1.62, 3]),
+      pitch: 0,
+      yaw: 0,
+      fov: 1.18,
+      width: 390,
+      height: 844,
+    };
+  s.plots[origin] = mature(0, now, origin);
+  const count = (focus) =>
+    grove
+      .draw(s.plots, now, view, focus)
+      .reduce((sum, model) => sum + model.mesh.indices16.length, 0);
+  const detailed = count(-1);
+  grove.detailedNeighbours = 0;
+  const distant = count(-1);
+  assert(distant > 0 && distant < detailed);
+  assert.equal(count(origin), detailed);
+  assert.equal(count(-1), distant);
+});
+
 function meshOk(mesh) {
   const n = mesh.positions.length / 3;
   assert(n > 0 && n <= 65535);

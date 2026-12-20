@@ -4382,12 +4382,14 @@ test('shared identity client proves all sixteen consumers and native composition
   assert.equal(expected.length, 16);
   assert.deepEqual(competitionIdentityFileScope(context), expected);
   const history = '95b1ca8121698c2ef38ffae2ef4f2c309cd06a7c';
-  const entries = new Map(
-    ['games', 'platforms', 'games/local/my-orchard'].map((file) => [
-      file,
-      execFileSync('git', ['ls-tree', history, '--', file], { encoding: 'utf8' }).trim(),
-    ]),
-  );
+  const treeEntries = (head) =>
+    new Map(
+      ['games', 'platforms', 'games/local/my-orchard'].map((file) => [
+        file,
+        execFileSync('git', ['ls-tree', head, '--', file], { encoding: 'utf8' }).trim(),
+      ]),
+    );
+  const entries = treeEntries(history);
   const replay = {
     ...context,
     mirror: 'games/local/place-and-clear/competition.js',
@@ -4410,6 +4412,28 @@ test('shared identity client proves all sixteen consumers and native composition
     })),
   ])
     assert.throws(() => competitionIdentityFileScope({ ...replay, ...changed }), /absent orchard/);
+  const [first, second] = [
+    '9e5413fb176668ddd25268cfbd38b35fa924f09f',
+    'dcc5d0ed24e1c2558e584d92f82ae8812e6afd85',
+  ].map(treeEntries);
+  const night = {
+    ...replay,
+    baseCommit: 'baaae8d717559610df529aff43a0cb2a31961393',
+    mirror: 'platforms/competition/client.js',
+    readHeadEntry: (file) => first.get(file),
+  };
+  for (const trees of [first, second])
+    assert.deepEqual(
+      competitionIdentityFileScope({ ...night, readHeadEntry: (file) => trees.get(file) }),
+      expected.filter((p) => p !== 'games/local/my-orchard'),
+    );
+  for (const changed of [
+    { baseCommit: history },
+    { mirror: 'scripts/competition-client.test.mjs' },
+    { readHeadEntry: (file) => (file === 'platforms' ? second : first).get(file) },
+    { readHeadEntry: (file) => (file === 'games/local/my-orchard' ? 'present' : first.get(file)) },
+  ])
+    assert.throws(() => competitionIdentityFileScope({ ...night, ...changed }), /absent orchard/);
   const general = reviewedSharedFileScopes(context),
     native = nineNativeFileScopes(context);
   const combined = new Map([...general, ...native]);

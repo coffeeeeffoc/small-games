@@ -2415,16 +2415,33 @@ export function competitionIdentityFileScope({
     assert(!/\bimport\b|\brequire\s*\(|\bexport\s*[^;\n]*\bfrom\s*['"]/m.test(text));
   }
   assertCompetitionRegistry(readHead, games);
-  // The Moss replay compares the 4e97662f..95b1ca81 trees against
-  // today's workspace. That exact mirror predates the Orchard workspace.
-  // A missing build script alone must never remove a current consumer.
-  const beforeOrchard =
-    mirror === 'games/local/place-and-clear/competition.js' &&
+  // Moss and Night replay older commits against today's catalog. Bind only
+  // the reviewed client paths and *paired* game/platform trees that predate
+  // Orchard. A missing build script never narrows a current publication.
+  const moss =
     baseCommit === '4e97662fd910758595c345f2985a805d1a19095d' &&
-    readHeadEntry?.('games').trim() ===
-      '040000 tree ba76cc9fbea23ac1cb0af009ebe6772f21adcbc1\tgames' &&
-    readHeadEntry('platforms').trim() ===
-      '040000 tree 6d50575a4ab05c6af60cbea4858041b021a6aa44\tplatforms' &&
+    mirror === 'games/local/place-and-clear/competition.js';
+  const night =
+    baseCommit === 'baaae8d717559610df529aff43a0cb2a31961393' &&
+    (mirror === file || competitionIdentityMirrorPaths.includes(mirror));
+  const matchesTrees = (gamesTree, platformsTree) =>
+    readHeadEntry?.('games').trim() === `040000 tree ${gamesTree}\tgames` &&
+    readHeadEntry('platforms').trim() === `040000 tree ${platformsTree}\tplatforms`;
+  const beforeOrchard =
+    ((moss &&
+      matchesTrees(
+        'ba76cc9fbea23ac1cb0af009ebe6772f21adcbc1',
+        '6d50575a4ab05c6af60cbea4858041b021a6aa44',
+      )) ||
+      (night &&
+        (matchesTrees(
+          'a658b29ef20038022872bbebf1b081648905009d',
+          'c1c5943e093f098a6fe96ca0fcced8ca2050c09a',
+        ) ||
+          matchesTrees(
+            '218cb3e1c8c8e25c969b355faaf0bef06d610be1',
+            '3345f1181333fcb36fdb648bd5e897340ed2942f',
+          )))) &&
     readHeadEntry('games/local/my-orchard') === '';
   const consumers = Object.entries(competitionIdentityConsumers).filter(
     ([id]) => !beforeOrchard || id !== 'my-orchard',

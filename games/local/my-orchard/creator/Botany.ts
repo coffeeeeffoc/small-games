@@ -727,6 +727,9 @@ function wind(mesh: Geometry) {
     for (let i = 3; i < mesh.colors.length; i += 4) mesh.colors[i] += 256;
 }
 export class Grove {
+  // Close inspection always uses the detailed crown. Distant leaves on
+  // a small software framebuffer can share the existing mid-range sprays.
+  detailedNeighbours = 2;
   private cache = new Map<number, Cached>();
   tree(t: Tree, i: number, lod: number, now: number) {
     const p = phase(t, now);
@@ -783,7 +786,7 @@ export class Grove {
     for (const [j, { i, t, d }] of visible.entries()) {
       const before = this.cache.get(i);
       const lod =
-        i === focus || (j < 2 && d < (before?.lod === 0 ? 5.2 : 4.7))
+        i === focus || (j < this.detailedNeighbours && d < (before?.lod === 0 ? 5.2 : 4.7))
           ? 0
           : d < (before?.lod === 1 ? 12.8 : 12.1)
             ? 1

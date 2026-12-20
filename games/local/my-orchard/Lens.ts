@@ -34,7 +34,7 @@ export class Lens {
     uniform sampler2D picture;
     void main() {
       vec4 center=texture2D(picture,uv);
-      if(center.a<.026){gl_FragColor=vec4(center.rgb,1.);return;}
+      if(radius.x==0. || center.a<.026){gl_FragColor=vec4(center.rgb,1.);return;}
       vec3 color=center.rgb*center.rgb;
       float total=1.;
       vec2 p=vec2(0.0,1.0);
@@ -83,7 +83,7 @@ export class Lens {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.disable(gl.DEPTH_TEST);
     gl.useProgram(this.p);
-    const radius = Math.min(13, this.height * 0.011) / (1 + 0.82 * distance);
+    const radius = distance ? Math.min(13, this.height * 0.011) / (1 + 0.82 * distance) : 0;
     gl.uniform2f(
       gl.getUniformLocation(this.p, 'radius'),
       radius / this.width,
