@@ -38,7 +38,10 @@ test('native TapTap has separate identities, reward slots and a pinned converter
   assert.throws(() => jobs({ appSecret: 'canary' }), /BUILD_TARGET/);
   assert.throws(() => jobs({ tapLogin: { [id]: true } }), /MiniApp ID/);
   assert.throws(() => jobs({ ads: [true] }), /AD_UNIT_REQUIRED/);
-  assert.throws(() => jobs({}, 'production'), /MiniApp ID/);
+  assert.throws(() => jobs({}, 'production'), {
+    code: 'ERR_ASSERTION',
+    message: /BUILD_APP_IDS: cops-robbers\/taptap\/minigame release requires a MiniApp ID/,
+  });
   assert.throws(() => jobs({ release: true }), /BUILD_RELEASE/);
   const configured = {
     appIds: Object.fromEntries(clubGames.map((game, i) => [game, 'example' + i])),

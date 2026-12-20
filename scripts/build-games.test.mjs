@@ -39,6 +39,43 @@ const h5Configuration = {
   targets: [{ platform: 'taptap', type: 'h5' }],
 };
 
+test('Orchard defaults to H5 and WeChat releases, with native TapTap opt-in', () => {
+  const config = (env = {}) => {
+    const setup = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        "import config from './game-build.local.mjs'; console.log(JSON.stringify(config))",
+      ],
+      {
+        cwd: fileURLToPath(new URL('../', import.meta.url)),
+        env: {
+          SMALL_GAMES_BUILD_PROFILE: 'my-orchard',
+          MY_ORCHARD_WECHAT_APP_ID: 'wx0123456789abcdef',
+          ...env,
+        },
+        windowsHide: true,
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(setup.status, 0, setup.stderr);
+    return parseGameBuildConfig(JSON.parse(setup.stdout));
+  };
+  const releases = gameBuildPlan(config(), 'production');
+  assert.deepEqual(
+    releases.map((job) => [job.platform, job.type]),
+    [
+      ['taptap', 'h5'],
+      ['wechat', 'minigame'],
+    ],
+  );
+  assert(releases.every((job) => job.backend && !job.devMode && !job.effectiveAdsEnabled));
+  const native = config({ MY_ORCHARD_TAPTAP_NATIVE: '1' });
+  assert(gameBuildPlan(native).some((job) => job.platform === 'taptap' && job.type === 'minigame'));
+  assert.throws(() => gameBuildPlan(native, 'production'), /BUILD_APP_IDS.*MiniApp ID/);
+});
+
 test('Skybound bundles four channels and gates ads, tools, services and release identities per build', () => {
   // Load the env-based profile in isolation: no real IDs, credentials or developer presets.
   const config = (env = {}) => {

@@ -263,16 +263,21 @@ const profiles = {
         appIds: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_APP_ID || '' },
         adUnits: { 'my-orchard': process.env.MY_ORCHARD_WECHAT_AD_UNIT_ID || '' },
       },
-      {
-        platform: 'taptap',
-        type: 'minigame',
-        pluginArchive:
-          process.env.TAPTAP_PLUGIN_ARCHIVE ||
-          process.env.TAPTAP_OFFICIAL_PLUGIN_ARCHIVE ||
-          '.scratch/taptap-local/tools/tap-minigame-ts-1.2.2.zip',
-        appIds: { 'my-orchard': process.env.MY_ORCHARD_TAPTAP_APP_ID || '' },
-        adUnits: { 'my-orchard': process.env.MY_ORCHARD_TAPTAP_AD_UNIT_ID || '' },
-      },
+      // 需要原生 TapTap 小游戏时才设置 MY_ORCHARD_TAPTAP_NATIVE=1。
+      ...(process.env.MY_ORCHARD_TAPTAP_NATIVE === '1'
+        ? [
+            {
+              platform: 'taptap',
+              type: 'minigame',
+              pluginArchive:
+                process.env.TAPTAP_PLUGIN_ARCHIVE ||
+                process.env.TAPTAP_OFFICIAL_PLUGIN_ARCHIVE ||
+                '.scratch/taptap-local/tools/tap-minigame-ts-1.2.2.zip',
+              appIds: { 'my-orchard': process.env.MY_ORCHARD_TAPTAP_APP_ID || '' },
+              adUnits: { 'my-orchard': process.env.MY_ORCHARD_TAPTAP_AD_UNIT_ID || '' },
+            },
+          ]
+        : []),
     ],
   },
   tetracube: {

@@ -2,7 +2,7 @@
 
 本文件维护当前批量入口的配置与产物边界。通用产品要求见[游戏开发规范](../game-development.md)，广告接口与多渠道接线见[广告指南](taptap-rewarded-ads.md)，上架资料在各游戏 `publishing/` 中按[统一规范](../game-publishing.md)维护。可扩展多平台不表示当前命令已经支持所有目标。
 
-`pnpm build:games` 按根目录 `game-build.local.mjs` 串行构建。根配置默认使用 `my-orchard`，为我的果园构建微信小游戏、TapTap 小游戏与 TapTap H5 联网测试包，关闭开发模式和广告。通过 `SMALL_GAMES_BUILD_PROFILE=club-games` 选择围捕小队、街区围捕和象五子棋，或选择 `carrom-club`、`night-overwatch` 等单款配置。`targets[].games` 可给各平台选择不同的游戏，省略时沿用根 `games`。构建器按平台、包类型和游戏校验支持范围。带注释的模板见 `infra/builds/games.example.mjs`。
+`pnpm build:games` 按根目录 `game-build.local.mjs` 串行构建。根配置默认使用 `my-orchard`，为我的果园构建微信小游戏与 TapTap H5 联网测试包，关闭开发模式和广告；设置 `MY_ORCHARD_TAPTAP_NATIVE=1` 后额外构建 TapTap 原生小游戏。通过 `SMALL_GAMES_BUILD_PROFILE=club-games` 选择围捕小队、街区围捕和象五子棋，或选择 `carrom-club`、`night-overwatch` 等单款配置。`targets[].games` 可给各平台选择不同的游戏，省略时沿用根 `games`。构建器按平台、包类型和游戏校验支持范围。带注释的模板见 `infra/builds/games.example.mjs`。
 
 五款游戏的广告＋统一基础服务使用 `infra/builds/five-taptap-h5.mjs`，通过 `pnpm build:games --config infra/builds/five-taptap-h5.mjs` 构建。AppID、广告位和注意事项见 [TapTap 广告指南](taptap-rewarded-ads.md)。
 

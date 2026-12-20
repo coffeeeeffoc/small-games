@@ -25,6 +25,8 @@ export function planTapClub(job, target, settings, config) {
   const apiUrl = backend ? (settings.apiUrl ?? config.apiUrl) : '';
   if (backend) assert(apiUrl, 'BUILD_API_URL_REQUIRED: backend=true requires apiUrl');
   const appId = target.appIds[game] || '';
+  if (release)
+    assert(appId, `BUILD_APP_IDS: ${game}/taptap/minigame release requires a MiniApp ID`);
   const adUnitId = ads ? target.adUnits[game] : '';
   if (ads) assert(adUnitId, `BUILD_AD_UNIT_REQUIRED: ${game}/taptap/minigame`);
   const identityProvider = backend && target.tapLogin?.[game] ? 'taptap' : undefined;
