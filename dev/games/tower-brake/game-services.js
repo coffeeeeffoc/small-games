@@ -255,7 +255,7 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
       const credential = matchOwner ? await auth.forOwner(matchOwner) : await auth.current();
       matchOwner = { ...credential };
       const queue =
-        gameId === 'skybound-odyssey'
+        gameId === 'skybound-odyssey' || gameId === 'chase-thief'
           ? {
               mode: options?.mode,
               version: ruleVersion,

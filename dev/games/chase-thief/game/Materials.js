@@ -42,7 +42,7 @@ function block(version, name, fields) {
     ? 'layout(std140) uniform ' + name + ' {\n' + lines + '\n};'
     : fields.map(([t, n]) => 'uniform ' + t + ' ' + n + ';').join('\n');
 }
-function source(version, textured, road) {
+function source(version, textured, road, actor = false, skybox = false) {
   const input = version === 3 ? 'in' : 'attribute';
   const vout = version === 3 ? 'out' : 'varying';
   const vin = version === 3 ? 'in' : 'varying';
@@ -76,27 +76,56 @@ function source(version, textured, road) {
     textured ? 'c*=' + (version === 3 ? 'texture' : 'texture2D') + '(mainTexture,uv);' : '',
     road
       ? [
-          'vec2 grid=vec2(uv.x*1.45+mod(floor(uv.y*1.4),2.0)*.5,uv.y*1.4);',
+          'vec2 grid=vec2(uv.x*1.42+mod(floor(uv.y*1.8),2.0)*.5,uv.y*1.8);',
           'vec2 f=fract(grid);float grout=smoothstep(0.0,.025,f.x)*smoothstep(0.0,.03,f.y)*smoothstep(0.0,.025,1.0-f.x)*smoothstep(0.0,.03,1.0-f.y);',
           'float detail=1.0-smoothstep(18.0,70.0,length(worldPos-cc_cameraPos.xyz));',
-          'c.rgb*=mix(.96,mix(.87,.95+noise(floor(grid))*.07,grout),detail);',
+          'c.rgb*=mix(.98,mix(.83,.925+noise(floor(grid))*.105,grout),detail);',
+          'float shade=smoothstep(-.4,.84,uv.x*.49+.27+.44*sin(uv.y*.273+uv.x*.38));',
+          'c.rgb*=mix(vec3(.77,.855,.98),vec3(1.),shade);',
         ].join('\n')
       : '',
-    'vec3 n=normalize(worldNormal);float sun=max(0.0,dot(n,normalize(vec3(-.42,.80,-.35))));',
-    'float sky=.67+.15*n.y;c.rgb*=vec3(sky)+sun*vec3(.46,.41,.34);',
-    'float fog=smoothstep(48.0,155.0,length(worldPos-cc_cameraPos.xyz));',
-    'c.rgb=mix(c.rgb,vec3(.65,.81,.88),fog*.88);',
+    'vec3 n=normalize(worldNormal);float sun=dot(n,normalize(vec3(-.55,.76,-.31)));',
+    actor
+      ? [
+          'vec3 view=normalize(cc_cameraPos.xyz-worldPos);',
+          'float rim=pow(1.0-max(0.,dot(n,view)),3.);',
+          'vec3 bounce=vec3(.74,.77,.87)+.12*n.y;',
+          'float lightBand=smoothstep(-.02,.23,sun);',
+          'c.rgb=c.rgb*(bounce+lightBand*vec3(.25,.215,.154))+.045*max(0.,sun);',
+          'c.rgb+=vec3(.66,.71,.79)*rim*(.15+.46*smoothstep(-.15,.4,n.y));',
+          'float shine=pow(max(0.,dot(n,normalize(view+vec3(-.48,.9,-.09)))),15.);',
+          'c.rgb+=shine*vec3(.136,.121,.105);',
+        ].join('\n')
+      : skybox
+        ? ''
+        : textured
+          ? 'c.rgb*=mix(vec3(.82,.9,1.02),vec3(1.045,1.02,.976),smoothstep(-.33,.44,sun));'
+          : 'c.rgb*=vec3(.715,.767,.90)+.073*n.y+max(0.,sun)*vec3(.392,.323,.159);',
+    skybox
+      ? ''
+      : [
+          'float dist=length(worldPos-cc_cameraPos.xyz);',
+          'float fog=smoothstep(34.,156.,dist);',
+          'c.rgb=mix(c.rgb,vec3(.62,.855,1.),fog*.87);',
+        ].join('\n'),
     (version === 3 ? 'fragColor' : 'gl_FragColor') + '=c;}',
   ].join('\n');
   return { vert, frag };
 }
 let installed = false;
-export function installMaterials() {
+export function installMaterials(sourceWeb = true) {
   if (installed) return;
   installed = true;
-  installUI(cc);
-  for (const [i, name] of ['city-solid', 'city-facade', 'city-road', 'city-shadow'].entries()) {
-    const textured = i === 1;
+  if (sourceWeb) installUI(cc);
+  for (const [i, name] of [
+    'city-solid',
+    'city-facade',
+    'city-road',
+    'city-shadow',
+    'city-athlete',
+    'city-horizon',
+  ].entries()) {
+    const textured = i === 1 || i === 5;
     const program = 'chase/' + name;
     const effect = new cc.EffectAsset();
     effect.name = name;
@@ -124,9 +153,9 @@ export function installMaterials() {
     effect.shaders = [
       {
         name: program,
-        hash: 8845100 + i,
-        glsl3: source(3, textured, i === 2),
-        glsl1: source(1, textured, i === 2),
+        hash: 8845400 + i,
+        glsl3: source(3, textured, i === 2, i === 4, i === 5),
+        glsl1: source(1, textured, i === 2, i === 4, i === 5),
         builtins: {
           globals: {
             blocks: [{ name: 'CCCamera', defines: [] }],

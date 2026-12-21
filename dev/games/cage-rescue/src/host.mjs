@@ -25,7 +25,7 @@ export function createLocalHost(storage) {
   return {
     session: Object.freeze({
       gameId: 'cage-rescue',
-      gameVersion: '0.1.0',
+      gameVersion: '2.0.0',
       releaseChannel: 'development',
       adAuthority: 'none',
       sessionId: `local-${Date.now()}`,

@@ -11,6 +11,7 @@ import {
   coinsAt,
 } from './route.js';
                                                            
+import { caseAt, RACE_LENGTH } from './cases.js';
 export const RULES = Object.freeze({
   fixedStep: 1 / 60,
   startSpeed: 13,
@@ -25,7 +26,8 @@ export const RULES = Object.freeze({
   health: 3,
   maxEvents: 24,
 });
-                                                         
+                                                                  
+                                                   
                            
                
                   
@@ -34,7 +36,18 @@ export const RULES = Object.freeze({
                       
                
                       
-                                       
+                                               
+             
+                
+                
+                 
+               
+                 
+               
+                 
+                 
+                  
+                 
                     
                       
             
@@ -80,8 +93,32 @@ export function createRun({
   seed = 1,
   departure = 'old-town',
   practice = false,
-}                                                              = {})      {
+  mode = 'endless',
+  level = 1,
+}   
+                
+                       
+                     
+              
+                 
+  = {})      {
+  const brief = mode === 'campaign' ? caseAt(level) : null;
+  if (brief) {
+    departure = brief.district;
+    seed = brief.seed;
+  }
   const run      = {
+    mode,
+    level,
+    limit: brief?.limit ?? (mode === 'race' ? RACE_LENGTH : 0),
+    lead: brief?.lead ?? 17,
+    target: brief?.target ?? 0,
+    energy: 0,
+    dash: 0,
+    bursts: 0,
+    inputs: 0,
+    lastHit: -10,
+    stride: 0,
     seed: Number.isFinite(seed) ? seed >>> 0 || 1 : 1,
     departure: DISTRICTS.includes(departure) ? departure : 'old-town',
     phase: 'running',
@@ -92,7 +129,7 @@ export function createRun({
     elapsed: 0,
     ticks: 0,
     accumulator: 0,
-    speed: RULES.startSpeed,
+    speed: brief?.pace ?? RULES.startSpeed,
     lane: 1,
     laneVisual: 1,
     action: 'run',
@@ -104,7 +141,7 @@ export function createRun({
     bestCombo: 0,
     score: 0,
     distance: 0,
-    thiefDistance: 17,
+    thiefDistance: Math.min(23, brief?.lead ?? 17),
     collisions: 0,
     successes: 0,
     protection: 0,
@@ -137,7 +174,13 @@ export function act(run     , action        )          {
     if (run.action !== 'run') return false;
     run.action = action;
     run.actionRemaining = action === 'jump' ? RULES.jumpDuration : RULES.slideDuration;
+  } else if (action === 'dash' && run.energy >= 100 && run.dash <= 0) {
+    run.energy = 0;
+    run.bursts++;
+    run.dash = 1.55;
+    run.slowRemaining = 0;
   } else return false;
+  run.inputs++;
   emit(run, 'action', { action, lane: run.lane });
   return true;
 }
@@ -154,7 +197,8 @@ export function resumeRun(run     ) {
   }
 }
 export function rewardProtection(run     )          {
-  if (run.phase !== 'paused' || run.rewardProtectionUsed) return false;
+  if (run.mode !== 'endless' || run.practice || run.phase !== 'paused' || run.rewardProtectionUsed)
+    return false;
   run.rewardProtectionUsed = true;
   run.protection = Math.max(run.protection, 5);
   return true;
@@ -175,7 +219,9 @@ export function drainEvents(run     ) {
 }
 function fill(run     ) {
   while (38 + run.nextWave * WAVE_SPACING < run.s + LOOK_AHEAD) {
-    run.obstacles.push(...waveAt(run.nextWave, run.seed, run.departure));
+    run.obstacles.push(
+      ...waveAt(run.nextWave, run.seed, run.departure, run.mode === 'campaign' ? run.level : 0),
+    );
     run.pickups.push(...coinsAt(run.nextWave, run.seed, run.departure));
     run.nextWave++;
   }
@@ -189,6 +235,12 @@ function lose(run     , reason        ) {
   run.accumulator = 0;
   emit(run, 'lose', { reason });
 }
+function gain(run     , points        , close        ) {
+  const previous = run.energy;
+  if (run.dash <= 0) run.energy = Math.min(100, previous + points);
+  if (previous < 100 && run.energy === 100) emit(run, 'charged');
+  if (run.mode === 'campaign') run.lead = Math.max(0, run.lead - close);
+}
 function hit(run     , type        ) {
   if (run.invincible) {
     run.practice = true;
@@ -199,7 +251,14 @@ function hit(run     , type        ) {
     lose(run, '没有跳过沟壑');
     return;
   }
+  if (run.dash > 0) {
+    emit(run, 'smash', { obstacle: type });
+    return;
+  }
   if (run.protection > 0) return;
+  run.lastHit = run.elapsed;
+  run.energy = Math.max(0, run.energy - 25);
+  if (run.mode === 'campaign') run.lead += 2.5;
   run.health--;
   run.collisions++;
   run.combo = 0;
@@ -212,6 +271,7 @@ function tick(run     ) {
   const dt = RULES.fixedStep;
   run.ticks++;
   run.elapsed = run.ticks * dt;
+  run.dash = Math.max(0, run.dash - dt);
   run.protection = Math.max(0, run.protection - dt);
   run.slowRemaining = Math.max(0, run.slowRemaining - dt);
   run.actionRemaining = Math.max(0, run.actionRemaining - dt);
@@ -219,9 +279,14 @@ function tick(run     ) {
   const age = run.action === 'jump' ? 1 - run.actionRemaining / RULES.jumpDuration : 0;
   run.jumpHeight = run.action === 'jump' ? Math.sin(age * Math.PI) * RULES.jumpHeight : 0;
   run.laneVisual += (run.lane - run.laneVisual) * (1 - Math.exp(-RULES.laneRate * dt));
+  const pace =
+    run.mode === 'campaign' ? caseAt(run.level).pace : run.mode === 'race' ? 16 : RULES.startSpeed;
   run.speed =
-    Math.min(RULES.maxSpeed, RULES.startSpeed + run.elapsed * RULES.acceleration) *
-    (run.slowRemaining > 0 ? 0.58 : 1);
+    Math.min(RULES.maxSpeed, pace + run.elapsed * RULES.acceleration) *
+      (run.slowRemaining > 0 ? 0.58 : 1) +
+    (run.dash > 0 ? 6 : 0);
+  // Integrate footfall phase. A speed change must never teleport a swinging leg.
+  run.stride += dt * (9.6 + run.speed * 0.4);
   const before = run.s;
   run.s += run.speed * dt;
   run.world = run.s;
@@ -248,6 +313,11 @@ function tick(run     ) {
     if (run.forkChoice >= 0 && route.split < 0.05 && run.s - info.start > SEGMENT_LENGTH * 0.8) {
       run.forks++;
       run.coins += run.forkChoice === info.riskSide ? 5 : 1;
+      gain(
+        run,
+        run.forkChoice === info.riskSide ? 32 : 9,
+        run.forkChoice === info.riskSide ? 3.4 : 0.5,
+      );
       emit(run, 'fork-clear', { lane: run.forkChoice });
       run.forkChoice = -2;
     }
@@ -282,7 +352,19 @@ function tick(run     ) {
       run.combo++;
       run.successes++;
       run.bestCombo = Math.max(run.bestCombo, run.combo);
+      run.lastWaveResolved = o.wave;
+      gain(run, 26, 1.6 + Math.min(run.combo, 6) * 0.12);
       emit(run, 'clear', { obstacle: o.type, combo: run.combo });
+    }
+    // A clean sidestep is worth less than a timed vault. Resolve a row only once.
+    if (
+      run.lastWaveResolved !== o.wave &&
+      !o.fullWidth &&
+      !run.obstacles.some((other) => other.wave === o.wave && !other.resolved) &&
+      run.elapsed - run.lastHit > 0.5
+    ) {
+      gain(run, 6, 0.4);
+      run.lastWaveResolved = o.wave;
     }
     if (run.phase !== 'running') break;
   }
@@ -292,10 +374,11 @@ function tick(run     ) {
         !coin.collected &&
         coin.at >= before &&
         coin.at <= run.s &&
-        Math.abs(run.laneVisual - coin.lane) < 0.4
+        (run.dash > 0 || Math.abs(run.laneVisual - coin.lane) < 0.4)
       ) {
         coin.collected = true;
         run.coins += coin.value;
+        gain(run, 9, 0.22 * coin.value);
         emit(run, 'pickup', { value: coin.value });
       }
     }
@@ -309,13 +392,35 @@ function tick(run     ) {
         (run.slowRemaining > 0 ? 4 : 0),
     ),
   );
-  run.thiefDistance += (targetDistance - run.thiefDistance) * (1 - Math.exp(-dt * 1.5));
-  run.score = Math.floor(run.s) + run.coins * 25 + run.successes * 40;
+  if (run.mode === 'campaign') {
+    if (run.dash > 0) run.lead = Math.max(0, run.lead - dt * 4.8);
+    if (run.coins < run.target) run.lead = Math.max(2, run.lead);
+    run.thiefDistance += (Math.min(run.lead, 23) - run.thiefDistance) * (1 - Math.exp(-dt * 5));
+  } else run.thiefDistance += (targetDistance - run.thiefDistance) * (1 - Math.exp(-dt * 1.5));
+  run.score =
+    Math.floor(run.s) + run.coins * 25 + run.successes * 40 + run.bestCombo * 10 + run.bursts * 80;
+  if (run.limit && run.phase === 'running') {
+    if (run.mode === 'race' ? run.s >= run.limit : run.lead <= 0 && run.thiefDistance <= 1.1) {
+      run.phase = 'won';
+      run.reason = run.mode === 'race' ? '冲过终点' : '失物已追回';
+      run.score += Math.max(0, Math.floor(run.limit - run.s)) * 5 + run.health * 100;
+      run.accumulator = 0;
+      emit(run, 'win');
+    } else if (run.s >= run.limit) {
+      lose(
+        run,
+        run.coins < run.target ? '失物不足，再多收集一路金币' : '小贼逃走了，蓄满闪电后点按冲刺',
+      );
+    }
+  }
   const next = run.obstacles.find((o) => !o.resolved && o.at > run.s);
   run.hint =
-    route.fork && route.split < 0.4
+    route.fork && run.forkChoice === -1 && route.split < 0.4
       ? '前方分路 · 向左或向右滑动'
-      : next && next.wave < 3 && next.at - run.s < 26
+      : next &&
+          (run.mode !== 'campaign' || run.level === 1) &&
+          next.wave < 3 &&
+          next.at - run.s < 26
         ? ['上滑 · 跳过矮栏', '下滑 · 穿过横杆', '左右滑动 · 绕开箱堆'][next.wave]
         : next?.fullWidth && next.at - run.s < run.speed * 1.5
           ? next.type === 'beam'
@@ -335,4 +440,8 @@ export function updateRun(run     , dt        )      {
     tick(run);
   }
   return run;
+}
+
+export function advanceSteps(run     , steps        ) {
+  for (let i = 0; i < steps && run.phase === 'running'; i++) tick(run);
 }

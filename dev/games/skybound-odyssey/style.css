@@ -521,38 +521,16 @@ button:disabled {
   background: url('./art/star.svg') center/contain no-repeat;
   filter: drop-shadow(0 0 7px #ffb648);
 }
-.latin {
-  font:
-    600 max(10px, 14 * var(--u)) / 1.2 Georgia,
-    'Times New Roman',
-    serif;
-  letter-spacing: 0.389em;
-  padding-left: 0.389em;
-  color: #ffe2b8;
-  display: flex;
-  gap: 0.71em;
-  align-items: center;
-}
-.latin::before,
-.latin::after {
-  content: '';
-  width: 3em;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #ffdb91);
-}
-.latin::after {
-  transform: rotate(180deg);
-}
 .home-menu .divider {
-  margin: calc(13 * var(--u)) 0 calc(21 * var(--u));
-  width: 74%;
+  margin: calc(8 * var(--u)) 0 calc(26 * var(--u));
+  width: 64%;
 }
 .home-menu .primary {
   width: max(183px, 283 * var(--u));
 }
 .home-links {
-  margin-top: calc(8 * var(--u));
-  gap: 0.73em;
+  margin-top: calc(12 * var(--u));
+  gap: 1em;
 }
 .home-links button {
   padding: 0 0.34em;
@@ -1182,9 +1160,9 @@ header > .feather {
   line-height: 1.46;
   color: #fff3dc;
   font:
-    500 max(12px, 15.8 * var(--u)) / 1.51 system-ui,
+    500 max(12px, 16 * var(--u)) / 1.65 system-ui,
     sans-serif;
-  width: 87%;
+  width: 83%;
   text-wrap: balance;
 }
 .lesson-buttons button {
@@ -1660,6 +1638,9 @@ header > .feather {
   padding: 0.36em 0.86em;
   gap: 0.61em;
   font-size: max(12px, 0.74em);
+}
+#game[data-guiding='true'] #mode {
+  bottom: calc(var(--bottom) + 13 * var(--u) + 50px);
 }
 #game[data-cinema='true'] :is(#vitals, #alert),
 #game[data-watch='true'] :is(#jump, #skill) {

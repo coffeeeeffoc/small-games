@@ -14,10 +14,10 @@ const makeLevel = (index, name, subtitle, hint, cages, bricks, changes = {}) => 
   unlockAfter: index ? `rescue-${String(index).padStart(2, '0')}` : null,
   target: cages.length,
   lives: 3,
-  ballSpeed: 250,
-  personSpeed: 38,
+  ballSpeed: 332,
+  personSpeed: 78,
   paddleWidth: 108,
-  releaseGap: 2.0,
+  releaseGap: 1.35,
   cages,
   bricks,
   ...changes,
@@ -70,7 +70,7 @@ export const LEVELS = [
       cage('f', 291, 240),
     ],
     [...row('bridge', [54, 168, 282], 330), ...row('upper', [107, 227], 188)],
-    { ballSpeed: 258, initialAngle: -0.38 },
+    { ballSpeed: 342, initialAngle: -0.38 },
   ),
   makeLevel(
     3,
@@ -91,7 +91,7 @@ export const LEVELS = [
       brick('step-c', 115, 355),
       brick('step-d', 234, 382),
     ],
-    { ballSpeed: 265, paddleWidth: 104, initialAngle: 0.42 },
+    { ballSpeed: 350, paddleWidth: 104, initialAngle: 0.42 },
   ),
   makeLevel(
     4,
@@ -107,7 +107,7 @@ export const LEVELS = [
       cage('f', 302, 280, 2),
     ],
     [...row('center', [167], 130), ...row('center2', [167], 232), ...row('lower', [85, 250], 373)],
-    { ballSpeed: 272, personSpeed: 40, paddleWidth: 104, initialAngle: -0.43 },
+    { ballSpeed: 356, personSpeed: 82, paddleWidth: 104, initialAngle: -0.43 },
   ),
   makeLevel(
     5,
@@ -123,7 +123,7 @@ export const LEVELS = [
       cage('f', 291, 272, 2),
     ],
     [...row('upper', [104, 228], 197), ...row('lower', [39, 168, 297], 368)],
-    { ballSpeed: 280, personSpeed: 40, paddleWidth: 100, initialAngle: 0.38 },
+    { ballSpeed: 366, personSpeed: 85, paddleWidth: 100, initialAngle: 0.38 },
   ),
 ];
 
@@ -433,10 +433,10 @@ for (const [offset, [name, route, variant, hint]] of blueprints.entries()) {
         route,
         chapter:
           stage < 13 ? '机关入门' : stage < 19 ? '路线挑战' : stage < 25 ? '重甲突围' : '协作终章',
-        ballSpeed: 265 + variant * 8,
-        personSpeed: 38,
+        ballSpeed: 355 + variant * 9,
+        personSpeed: 84 + variant * 3,
         paddleWidth: 108,
-        releaseGap: 2.2,
+        releaseGap: 1.2,
         wind:
           stage >= 13 && stage !== 19
             ? { amplitude: 12 + variant * 3, period: 8, phase: stage % 3 }
@@ -467,7 +467,7 @@ export function createEndlessLevel(wave = 1, seed = 0) {
     y: item.y + shiftY,
   });
   return {
-    ...structuredClone(layout),
+    ...layout,
     id: `endless-${wave}`,
     name: `无尽救援 · 第 ${wave} 波`,
     unlockAfter: null,
@@ -477,7 +477,7 @@ export function createEndlessLevel(wave = 1, seed = 0) {
         ? layout.hint.replace(/[左右]/g, (direction) => (direction === '左' ? '右' : '左'))
         : layout.hint,
     initialAngle: (hash & 128 ? -1 : 1) * layout.initialAngle,
-    ballSpeed: advanced ? Math.max(281, layout.ballSpeed) : layout.ballSpeed,
+    ballSpeed: advanced ? Math.max(382, layout.ballSpeed) : layout.ballSpeed,
     wind: advanced ? layout.wind || { amplitude: 18, period: 8, phase: wave % 3 } : layout.wind,
     cages: layout.cages.map((item, i) => ({
       ...shape(item),
@@ -510,13 +510,13 @@ export function validateLevels(levels = LEVELS) {
       errors.push(`${prefix}: expected all teammates rescued and three lives.`);
     if (!Array.isArray(level.cages) || level.cages.length !== 6)
       errors.push(`${prefix}: six cages are required.`);
-    if (!Number.isFinite(level.ballSpeed) || level.ballSpeed < 200 || level.ballSpeed > 320)
+    if (!Number.isFinite(level.ballSpeed) || level.ballSpeed < 200 || level.ballSpeed > 435)
       errors.push(`${prefix}: unsafe ball speed.`);
-    if (!Number.isFinite(level.personSpeed) || level.personSpeed < 25 || level.personSpeed > 48)
+    if (!Number.isFinite(level.personSpeed) || level.personSpeed < 25 || level.personSpeed > 118)
       errors.push(`${prefix}: unsafe falling speed.`);
     if (!Number.isFinite(level.paddleWidth) || level.paddleWidth < 96 || level.paddleWidth > 130)
       errors.push(`${prefix}: unsafe paddle width.`);
-    if (!Number.isFinite(level.releaseGap) || level.releaseGap < 1.5)
+    if (!Number.isFinite(level.releaseGap) || level.releaseGap < 0.95)
       errors.push(`${prefix}: insufficient landing separation.`);
     if (
       level.wind &&
