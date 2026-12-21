@@ -16,27 +16,43 @@ const json = async (f) => JSON.parse(await readFile(f, 'utf8'));
 const dir = path.join(root, 'outputs', 'platform-packages', 'wechat-minigame', 'game');
 const config = await json(path.join(dir, 'project.config.json'));
 assert.equal(config.appid, 'wx6ac3f5090a6b99c5', 'Use a guest package');
-const code = await readFile(path.join(dir, 'game.js'), 'utf8');
+const rewards = process.argv.includes('--rewards');
+let code = await readFile(path.join(dir, 'game.js'), 'utf8');
 assert(code.includes('/games-test/api/competition/v1'));
-const expected = [
-  'home',
-  'levels',
-  'leaderboard',
-  'store',
-  'tasks',
-  'wheel',
-  'bag',
-  'friends',
-  'mail',
-  'versus',
-  'rooms',
-  'aim',
-  'play',
-  'pause',
-  'settings',
-  'endless',
-];
-const output = path.join(root, 'outputs', 'wx');
+if (rewards) {
+  // Exercise the packaged bridge in DevTools, changing only its guest copy's public settings.
+  const disabled = JSON.stringify({ platform: 'wechat', adsEnabled: false, adUnitId: '' });
+  assert.equal(code.split(disabled).length, 2, 'Use a guest build with advertising off');
+  code = code.replace(
+    disabled,
+    JSON.stringify({
+      platform: 'wechat',
+      adsEnabled: true,
+      adUnitId: 'adunit-rescuefixture01',
+    }),
+  );
+}
+const expected = rewards
+  ? ['empty', 'credited', 'resumed']
+  : [
+      'home',
+      'levels',
+      'leaderboard',
+      'store',
+      'tasks',
+      'wheel',
+      'bag',
+      'friends',
+      'mail',
+      'versus',
+      'rooms',
+      'aim',
+      'play',
+      'pause',
+      'settings',
+      'endless',
+    ];
+const output = path.join(root, 'outputs', rewards ? 'wx-rewards' : 'wx');
 await mkdir(output, { recursive: true });
 const scratch = await mkdtemp(path.join(output, 'review-'));
 await cp(dir, scratch, { recursive: true });
@@ -111,13 +127,15 @@ try {
   const prj = await json(path.join(scratch, 'project.config.json'));
   prj.setting.urlCheck = false;
   await writeFile(path.join(scratch, 'project.config.json'), JSON.stringify(prj));
-  await writeFile(
-    path.join(scratch, 'probe.js'),
-    (await readFile(new URL('wechat-probe.js', import.meta.url), 'utf8')).replace(
-      '__CONTROLLER__',
-      controller,
-    ),
-  );
+  if (rewards)
+    await cp(
+      new URL('wechat-rewards.js', import.meta.url),
+      path.join(scratch, 'wechat-rewards.js'),
+    );
+  const probe = (await readFile(new URL('wechat-probe.js', import.meta.url), 'utf8'))
+    .replace('__CONTROLLER__', controller)
+    .replace('__REWARD_PROBE__', rewards ? "require('./wechat-rewards.js')" : 'null');
+  await writeFile(path.join(scratch, 'probe.js'), probe);
   await writeFile(path.join(scratch, 'game.js'), "require('./probe.js');\n" + code);
   const opened = invoke();
   const end = Date.now() + 95000;

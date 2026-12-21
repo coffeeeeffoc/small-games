@@ -380,16 +380,16 @@ export class Painter {
         if (n === 'pause') {
           for (const a of [-0.39, 0.1]) this.rect(a, -0.51, 0.29, 1.02, 0.1, color);
         } else {
-          this.rect(-0.78, -0.57, 1.56, 1.14, 0.22, color);
+          this.rect(-0.78, -0.57, 1.56, 1.14, 0.22, '#fffbe2', ink, 0.09);
           this.line(
             [
-              [-0.16, -0.28],
-              [0.31, 0],
-              [-0.16, 0.28],
+              [-0.2, -0.36],
+              [0.4, 0],
+              [-0.2, 0.36],
             ],
             null,
             1,
-            'white',
+            ink,
           );
         }
       }

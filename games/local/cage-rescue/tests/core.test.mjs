@@ -231,6 +231,49 @@ test('revive cannot override an impossible rescue target, including inconsistent
   assert.equal(reviveGame(state), false);
 });
 
+test('the last ball cannot offer a video while a missed parachute is between deck and net', () => {
+  const state = createGame();
+  dropBall(state);
+  dropBall(state);
+  const person = falling(state, 0, 50, state.paddle.y - RULES.personRadius - 0.1);
+  dropBall(state);
+  assert.equal(state.lossReason, 'no-lives');
+  assert.equal(person.status, 'falling');
+  assert.ok(person.y + person.r > state.paddle.y && person.y + person.r < RULES.netY);
+  assert.equal(canRevive(state), false);
+  assert.equal(reviveGame(state), false);
+  assert.equal(state.usedRevive, false);
+});
+
+test('after a video the boat can reposition before the next launch resumes the same descent', () => {
+  const state = createGame();
+  dropBall(state);
+  dropBall(state);
+  const person = falling(state, 0, 74, state.paddle.y - RULES.personRadius - 3);
+  const queued = falling(state, 1, 316, 238);
+  queued.status = 'waiting';
+  queued.releaseAt += 1;
+  dropBall(state);
+  assert.equal(reviveGame(state), true);
+  const { time, realTime } = state;
+  const people = structuredClone(state.people);
+  advance(state, 6, { targetX: person.x });
+  assert.equal(state.phase, 'ready');
+  assert.equal(state.time, time);
+  assert.equal(state.realTime, realTime);
+  assert.deepEqual(state.people, people);
+  assert.equal(state.paddle.x, person.x);
+  assert.equal(state.ball.x, state.paddle.x);
+  assert.equal(state.lives, 1);
+  assert.equal(launchBall(state), true);
+  advance(state, 0.1);
+  assert.equal(person.status, 'rescued');
+  assert.equal(queued.status, 'waiting');
+  advance(state, 1);
+  assert.equal(queued.status, 'falling');
+  assert.equal(state.rescued, 1);
+});
+
 test('people continue falling while waiting for the replacement ball to launch', () => {
   const state = createGame();
   const person = falling(state, 0, 80, 400);

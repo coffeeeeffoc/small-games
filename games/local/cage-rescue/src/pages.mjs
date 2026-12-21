@@ -316,9 +316,13 @@ function play(u, a) {
     return;
   }
   if (s.phase === 'ready') {
-    if (!a.data.steps.launch && a.settings.guide)
+    if (s.revivePrep && !a.paintedNotice) {
+      u.rect(91, 54, 139, 30, 15, '#0d344bef', '#fff3cd', 1.5);
+      u.icon('pause', 109, 69, 22, '#ffdd63');
+      u.text('先移艇，再发球', 173, 70, 14, '#fffdf3', 'center', 104);
+    } else if (!a.data.steps.launch && a.settings.guide)
       a.teach('launch', /^launch$/, '点球场瞄准，按右下角三角发球', 76);
-    else {
+    else if (!s.people.some((p) => p.status === 'falling' || p.status === 'waiting')) {
       const title = a.starting ? '正在准备…' : s.level.name;
       u.text(title, 195, y - 20, 24, '#fffdf3', 'center', 340, '#1b597c', 4);
       u.text(s.level.subtitle, 195, y + 11, 15, '#fffdf3', 'center', 318, '#1b597c', 3);

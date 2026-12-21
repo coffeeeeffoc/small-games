@@ -20,7 +20,8 @@ const browser = await chromium.launch({
 });
 try {
   for (const shared of [false, true]) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const viewport = shared ? { width: 320, height: 568 } : { width: 390, height: 844 };
+  const page = await browser.newPage({ viewport });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   // Only this fixture substitutes a GameHost. Production has no test reward source.
@@ -84,26 +85,26 @@ try {
   await page.locator('#start').click();
   let state = await snapshot();
   const bounds = await page.locator('#scene').boundingBox();
-  // Miss three balls using actual pointer input and the live requestAnimationFrame loop.
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height * 0.89);
-  await page.mouse.down();
-  for (let i = 0; i < 900 && state.screen !== 'result'; i++) {
-    if (state.game.phase === 'ready') {
-      await page.mouse.up();
-      await page.locator('#launch').click();
-      await page.mouse.move(
-        bounds.x + (state.game.paddle.x / 390) * bounds.width,
-        bounds.y + bounds.height * 0.89,
-      );
-      await page.mouse.down();
-    }
-    const x = state.game.ball.x < 195 ? 320 : 70;
-    await page.mouse.move(bounds.x + (x / 390) * bounds.width, bounds.y + bounds.height * 0.89);
-    await page.clock.runFor(100);
+  const control = await page.locator('#paddle-control').boundingBox();
+  const steer = (x) => page.mouse.click(control.x + x * control.width / 390, control.y + control.height / 2);
+  // First remove the two low bricks, then release the middle parachute.
+  // Steer clear of each returning ball with the slider, without touching game state.
+  for (const x of [116, 274, 195]) {
+    await steer(x);
+    await page.clock.runFor(400);
     state = await snapshot();
+    assert.equal(state.game.phase, 'ready');
+    assert.ok(Math.abs(state.game.paddle.x - x) < 2);
+    await page.mouse.click(bounds.x + bounds.width * x / 390, bounds.y + bounds.height * 0.36);
+    await page.locator('#launch').click();
+    await steer(x < 195 ? 320 : 70);
+    await page.clock.runFor(3300);
   }
-  await page.mouse.up();
+  state = await snapshot();
   assert.equal(state.screen, 'result');
+  assert.equal(state.game.people.length, 1);
+  assert.equal(state.game.people[0].status, 'falling');
+  const held = state.game.people;
   assert.equal(state.game.lossReason, 'no-lives');
   assert.equal(state.trial, false);
   for (const status of ['unavailable', 'dismissed', 'failed']) {
@@ -140,6 +141,19 @@ try {
   });
   await page.evaluate(() => globalThis.__finishReward({ isEnded: true }));
   assert.equal((await snapshot()).game.lives, 1);
+  await page.clock.runFor(350);
+  assert.equal(await page.locator('#paddle-control').count(), 1);
+  await steer(195);
+  await page.clock.runFor(900);
+  state = await snapshot();
+  assert.deepEqual(state.game.people, held);
+  assert.ok(Math.abs(state.game.paddle.x - 195) < 2);
+  assert.equal(state.game.revivePrep, true);
+  await page.locator('#launch').click();
+  await page.clock.runFor(300);
+  state = await snapshot();
+  assert.ok(state.game.people[0].y > held[0].y);
+  assert.equal(state.game.phase, 'playing');
   assert.equal(requests, 0, 'backend off never initializes the same-origin API');
   assert.deepEqual(errors, []);
   console.log(

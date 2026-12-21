@@ -1,5 +1,6 @@
 // Runs only in a temporary guest test project, never in a distribution.
 (function () {
+  const checkRewards = __REWARD_PROBE__;
   const notify = (data) =>
     new Promise((resolve, reject) =>
       wx.request({ url: '__CONTROLLER__', method: 'POST', data, success: resolve, fail: reject }),
@@ -65,6 +66,7 @@
     client = globalThis.__cageRescue;
     if (!client) throw Error('Game not loaded');
     await until((s) => s.screen === 'home', 'home');
+    if (checkRewards) return checkRewards({ notify, delay, get, until, shot, input, tap });
     await shot('home');
     for (const id of [
       'levels',
