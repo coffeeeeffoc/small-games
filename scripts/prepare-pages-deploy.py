@@ -81,6 +81,49 @@ def share_dev_engines(dev):
         print(f"Pages dev: {len(matches)} games share {engine} ({digest})")
 
 
+# These standalone games use the same named-export ESM engine. The reviewed
+# loaders request no relative script packages. A different loader or engine
+# needs its own copy until its imports have been checked.
+DEV_WEB_RUNTIME = {
+    "cc.js": "fffa27f1b13fa7e9385f39d3d6bd6fd8fec8a820d86db7aae77e1133ba521495",
+    "LICENSE": "e8799a9198184e8cc31e45e66521b1cca52f9099a932de7a56abb9d212311318",
+    "provenance.json": "57cf4abc6a2c5f91c2dea96e49f5a828ab6a75aae1ffcd3bf22cd01c07617e6a",
+}
+DEV_WEB_LOADERS = {
+    "ball-roguelite": ("vendor/cocos/bootstrap.mjs", "613189bb5ec89d9cadff0fccde5456ebf58b23b4eea5de6067c08c4cc6a42daa"),
+    "flick-arena": ("src/cocos-runtime.mjs", "543bef17503ef469438b92c12335dea1826b17d41bec316972ddc9a9c91fc48b"),
+    "porcelain-puzzle": ("vendor/cocos/bootstrap.mjs", "fda75505b3c9fec6e47b5cfc20521812b1aa793f5d7c53ef54250c00e0b6f4b1"),
+    "waterline-station": ("vendor/cocos/bootstrap.mjs", "f2ffe66639676fb1a7f7b16ce28594640327c152f7d756f1557572a7df8e160b"),
+}
+
+
+def share_dev_web_runtime(dev):
+    def matches(file, expected):
+        return file.is_file() and hashlib.sha256(file.read_bytes()).hexdigest() == expected
+
+    copies = []
+    for game, (loader, expected) in DEV_WEB_LOADERS.items():
+        root = dev / "games" / game
+        folder = root / "vendor/cocos"
+        if matches(root / loader, expected) and all(
+            matches(folder / name, digest) for name, digest in DEV_WEB_RUNTIME.items()
+        ):
+            copies.append(folder)
+    if len(copies) < 2:
+        return
+
+    digest = DEV_WEB_RUNTIME["cc.js"]
+    shared = dev / "shared-cocos" / digest
+    shared.mkdir(parents=True, exist_ok=False)
+    for name in DEV_WEB_RUNTIME:
+        shutil.copy2(copies[0] / name, shared / name)
+    # Retain the module URL for cached bootstraps and direct runtime imports.
+    bridge = f'export * from "../../../../shared-cocos/{digest}/cc.js";\n'.encode()
+    for folder in copies:
+        (folder / "cc.js").write_bytes(bridge)
+    print(f"Pages dev: {len(copies)} games share the ESM engine ({digest})")
+
+
 def prepare(source, state, site, branch, sha):
     if branch not in BRANCHES or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise ValueError("Expected main/dev/test and a full commit SHA")
@@ -127,6 +170,7 @@ def prepare(source, state, site, branch, sha):
         if (state / name).exists():
             shutil.copytree(state / name, site / name, ignore=unpublished_art)
     share_dev_engines(site / "dev")
+    share_dev_web_runtime(site / "dev")
     size = sum(p.stat().st_size for p in files(site))
     if size > MAX_SITE_BYTES:
         raise ValueError(f"Combined Pages site exceeds 1 GiB: {size} bytes")

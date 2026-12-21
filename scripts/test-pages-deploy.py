@@ -187,4 +187,54 @@ with tempfile.TemporaryDirectory() as directory:
         assert not shared.exists()
         assert (site / "dev/games/one" / script).read_bytes() == engine
 
+# A pinned, self-contained ESM runtime can share bytes without changing
+# any game's module URL or the original branch builds.
+with tempfile.TemporaryDirectory() as directory:
+    root = pathlib.Path(directory)
+    source, state, site = (root / name for name in ("build", "state", "site"))
+    source.mkdir()
+    (source / "index.html").write_bytes(b"arcade")
+    runtime = {"cc.js": b"export const game = {};", "LICENSE": b"license", "provenance.json": b"{}"}
+    hashes = {key: hashlib.sha256(value).hexdigest() for key, value in runtime.items()}
+    loader = b"import * as cc from './vendor/cocos/cc.js';"
+    allowed = ("one", "two", "changed", "other-loader", "no-license", "other-proof")
+    loaders = {name: ("start.mjs", hashlib.sha256(loader).hexdigest()) for name in allowed}
+    vendor = pathlib.Path("vendor/cocos")
+    for game in (*allowed, "unreviewed"):
+        folder = source / "games" / game
+        (folder / vendor).mkdir(parents=True)
+        (folder / "start.mjs").write_bytes(loader)
+        for file, content in runtime.items():
+            (folder / vendor / file).write_bytes(content)
+    (source / "games/changed" / vendor / "cc.js").write_bytes(b"export const game = 42;")
+    (source / "games/other-loader/start.mjs").write_bytes(loader + b"loadScripts()")
+    (source / "games/no-license" / vendor / "LICENSE").unlink()
+    (source / "games/other-proof" / vendor / "provenance.json").write_bytes(b"null")
+
+    with patch.dict(prepare.__globals__, {"DEV_WEB_RUNTIME": hashes, "DEV_WEB_LOADERS": loaders}):
+        prepare(source, state, site, "main", "a" * 40)
+        mobile = (site / "mobile/web.zip").read_bytes()
+        prepare(source, state, site, "test", "b" * 40)
+        prepare(source, state, site, "dev", "c" * 40)
+        assert (site / "mobile/web.zip").read_bytes() == mobile
+        shared = site / "dev/shared-cocos" / hashes["cc.js"]
+        for name, content in runtime.items():
+            assert (shared / name).read_bytes() == content
+        for game in ("one", "two"):
+            local = pathlib.Path("games") / game / vendor
+            for prefix in (source, state / "dev", site, site / "test"):
+                assert (prefix / local / "cc.js").read_bytes() == runtime["cc.js"]
+            module = site / "dev" / local / "cc.js"
+            url = module.read_text(encoding="utf-8").split('"')[1]
+            assert module.read_bytes() == f'export * from "{url}";\n'.encode()
+            assert (module.parent / url).resolve() == shared / "cc.js"
+            assert (module.parent / "LICENSE").read_bytes() == runtime["LICENSE"]
+        for game in (*allowed[2:], "unreviewed"):
+            script = pathlib.Path("games") / game / vendor / "cc.js"
+            assert (site / "dev" / script).read_bytes() == (source / script).read_bytes()
+        (source / "games/two/start.mjs").unlink()
+        prepare(source, state, site, "dev", "d" * 40)
+        assert not shared.exists()
+        assert (site / "dev/games/one" / vendor / "cc.js").read_bytes() == runtime["cc.js"]
+
 print("Pages bootstrap, isolation, deployment revision, live verification, native bundle and size checks passed")

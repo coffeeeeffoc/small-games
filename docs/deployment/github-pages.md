@@ -66,6 +66,8 @@ Remove-Item Env:PAGES_BASE_PATH
 
 组装 `dev/` 预览时，`scripts/prepare-pages-deploy.py` 只合并已核对的同版本 Creator 引擎。入口标签、导入映射和引擎完整 SHA-256 必须匹配，且至少有两份。每组在 `dev/shared-cocos/<sha256>/` 保留一份引擎，各游戏的 SystemJS 映射仍将动态加载的 `src/chunks/` 指向自己。独立构建、`gh-pages` 分支快照、主站、`test/` 和移动更新包保持原样。更换引擎后需复核导入路径并验证受影响游戏的嵌入与触屏流程，再更新已核对的摘要。
 
+`dev/` 组装还会核对 `ball-roguelite`、`flick-arena`、`porcelain-puzzle` 和 `waterline-station` 的 Cocos 3.8.8 ES 模块。仅当引擎、许可、构建溯源及各自的加载脚本完整摘要匹配，且至少有两份时，才将引擎连同许可与溯源复制到 `dev/shared-cocos/<sha256>/`。各自的 `vendor/cocos/cc.js` 保留为原路径的命名导出入口。当前引擎没有默认导出，四个加载器都不使用相对脚本包。变更版本时先核对这些条件并实测合并后的预览。摘要不符的游戏保持原样，总体容量仍受 1 GiB 限制。
+
 2026-10-02 使用同一实际构建模拟三个环境，合计 **1,008,535,427 字节（约 962 MiB）**，已经接近官方标示的 1 GB 站点限制；本地 1 GiB 预算检查不能代替首次远端部署验收。后续素材增长前需处理容量，例如把移动下载包移至独立分发存储。
 
 这些路径共用同一 origin，浏览器 localStorage/IndexedDB 存档不会因路径不同自动隔离；本次分离的是构建内容与访问路径，没有新增后端或账号/存档隔离。
