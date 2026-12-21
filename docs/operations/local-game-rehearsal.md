@@ -30,12 +30,18 @@ node infra/admin-console/local-games/start.mjs
 | 夜航守望       | 独立 Creator Web                     | `/games-test/play/night-overwatch/`       | [八类目录](../../games/local/night-overwatch/publishing/STATUS.md)       |
 | 打破笼子接住人 | 独立 Web，匿名身份、回放验分、排行榜 | `/games-test/play/cage-rescue/`           | [基础资料及状态](../../games/local/cage-rescue/publishing/STATUS.md)     |
 | 浪湾卡丁车     | 独立 Creator Web，使用 `/kart` WSS   | `/games-test/play/carding-car/`           | 需要归档当前版本的八类资料                                               |
-| 小贼哪里跑     | 独立 Web，好友距离挑战               | `/games-test/play/chase-thief/`           | 素材留在本机交付目录                                                     |
+| 小贼哪里跑     | 晴港追捕、在线竞速与好友距离挑战     | `/games-test/play/chase-thief/`           | [八类目录](../../games/local/chase-thief/publishing/STATUS.md)           |
 | 我的果园       | 独立 Web，在线邀请与果园快照         | `/games-test/play/my-orchard/`            | [八类目录](../../games/local/my-orchard/publishing/STATUS.md)            |
 
 H5 预设通过 `SMALL_GAMES_BUILD_PROFILE` 选择，运行 `pnpm build:games --target taptap-h5 --build-type test`。无界滑行使用 `pnpm --dir games/local/skybound-odyssey preview:club <批次目录>`。围捕两款与象五子棋在联网 Web 构建时同步预览。替换其他测试目录时核对 ZIP 和文件 SHA-256，只复制 Web 运行文件，最后替换入口。克朗棋的挂载点为游戏目录内的 `dist`，其余游戏各有 `.scratch/carrom-selftest/play/<game-id>` 挂载点。
 
 独立 Web 使用相应游戏的 `build` 命令。`COMPETITION_PUBLIC_API_URL` 设为当前隧道下的 `/games-test/api/competition/v1`，夜航使用独立测试库的 `/api/competition/v1`。卡丁车在实际 Creator 构建时设置 `KART_SERVER_URL` 为同一隧道的 `wss://…/kart`。需要应用新地址时使用真实构建，避免沿用包含旧地址的预构建文件。部署时核对页面、构建配置、访客会话及各游戏业务请求。[统一构建指南](game-builds.md)
+
+### 小贼哪里跑的联网演练
+
+选择 `SMALL_GAMES_BUILD_PROFILE=chase-thief`，不设 `CHASE_THIEF_OFFLINE`，核对 `build.json` 中的 `serviceEnabled`、`apiUrl` 与本次隧道一致。需要改地址时用 `CHASE_THIEF_API_URL` 重建。将 TapTap H5 ZIP 中 `dist/` 的**内容**放在上述游戏的挂载点。单独的 Web 开发构建默认使用本机档案。
+
+共享数据库需要运行库迁移 `028-chase-thief-club.sql`，启用了控制策略的环境还需后管迁移 `008-chase-thief-control.sql`。初始策略为关闭。通过后管核对游戏状态与允许来源，按测试环境授权发布后再验。用两部设备以不同访客进入游戏。第一人在「好友」的在线列表或好友列表中打开对方名片并发起约战，第二人从信箱中的邀请加入。同样可从「竞速」进入公开房或随机匹配。两边都操作并成功越障，核对双方抵达时间、积分及再战。可在隔离环境向测试身份发放一条限时补偿，刷新后核对只能领取一次。看到本机成绩或大厅旧的距离挑战均不能证明在线竞速已连通。
 
 ## 本地管理控制
 
@@ -43,7 +49,7 @@ H5 预设通过 `SMALL_GAMES_BUILD_PROFILE` 选择，运行 `pnpm build:games --
 
 有 `control.publish` 权限可点「维护设置」单独暂停或恢复试玩、发布或清空大厅公告。应用时校验当前登录、来源、CSRF 和该游戏的修订号。操作人和历史记录只对后管可见。状态、计数及邀请存放在独立 SQLite 数据卷中，重建容器时保留。管理端口 43005 不映射到宿主机或隧道。维护拦截该游戏入口、创建和加入房间、匹配、新开单局或卡丁车新连接，保留已有连接和结算，卡丁车断线重连需等重新开放。已打开的单机客户端仍可本地游玩。此层不改变正式 Runtime 策略、玩家资产或版本登记。
 
-我的果园与小贼哪里跑使用异步好友邀请。先在同一设备同一浏览器通过大厅进入游戏，采摘保存一次或结束一场普通追逐。返回大厅，点「邀请串门」或「发起挑战」并复制链接。仅在主动点击后上传果园外观快照或街区与距离，邀请 24 小时有效。访客试摘不改好友存档，距离由好友在同街区完成后返回链接对比，不计公开排名。维护时暂停签发和读取邀请。
+小贼哪里跑的「竞速」提供好友房、在线约战和随机匹配，使用共享 Runtime。原有无尽距离挑战与我的果园串门仍可从大厅异步邀请。先在同一设备同一浏览器通过大厅进入游戏，采摘保存一次或结束一场无尽追逐。返回大厅，点「邀请串门」或「发起挑战」并复制链接。仅在主动点击后上传果园外观快照或街区与距离，邀请 24 小时有效。访客试摘不改好友存档，距离由好友在同街区完成后返回链接对比，不计公开排名。维护时暂停签发和读取邀请。
 
 ### 接入另一款游戏
 

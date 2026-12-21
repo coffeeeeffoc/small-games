@@ -1,7 +1,9 @@
 :root {
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
   color-scheme: dark;
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  background: #1b302e;
+  background: #062451;
   color: #f8ecd2;
 }
 * {
@@ -18,7 +20,7 @@ body {
 body {
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at 50% 20%, #496657, #182b28);
+  background: radial-gradient(ellipse at 50% 20%, #2289c9, #082756);
 }
 #game {
   position: relative;
@@ -51,7 +53,9 @@ body {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  background: #1d3e38;
+  background:
+    linear-gradient(#1262b994, #124882d9),
+    url(./art/harbor.jpg) center / cover;
 }
 #loading[hidden] {
   display: none;
@@ -66,13 +70,13 @@ body {
 }
 #loading p {
   font-size: 15px;
-  color: #d3ccad;
+  color: #fff7d4;
 }
 #loading button {
   margin-top: 24px;
   border: 0;
   border-radius: 14px;
-  background: #b8562d;
+  background: #f78915;
   color: #fff0d0;
   padding: 16px 30px;
   font: inherit;
@@ -80,7 +84,7 @@ body {
 }
 @media (max-width: 600px) {
   #game {
-    width: 100vw;
+    width: min(100vw, 65dvh);
     max-width: none;
   }
 }

@@ -26,6 +26,23 @@ const report = {
   errors: [],
 };
 const state = (p) => p.evaluate(() => globalThis.__chase?.snapshot());
+const savedSound = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const db = indexedDB.open('chase-thief-harbor');
+        db.onsuccess = () => {
+          const request = db.result
+            .transaction('progress')
+            .objectStore('progress')
+            .get('chase-thief.progress.v2');
+          request.onsuccess = () => resolve(JSON.parse(request.result || '{}').sound);
+          request.onerror = () => reject(request.error);
+          db.result.close();
+        };
+        db.onerror = () => reject(db.error);
+      }),
+  );
 const waitForReady = (p) =>
   expect.poll(async () => (await state(p))?.ready, { timeout: 60000 }).toBe(true);
 async function ready(p, url = '?dev=0') {
@@ -80,7 +97,7 @@ try {
   });
   const page = await context.newPage();
   await ready(page);
-  await expect(page).toHaveTitle('小贼哪里跑 · 无尽城市追逐');
+  await expect(page).toHaveTitle('小贼哪里跑 · 晴港飞追');
   assert.equal(await page.evaluate(() => typeof globalThis.__chaseDev), 'undefined');
   await shot(page, 'home-390x844');
   await tap(page, 'help');
@@ -90,11 +107,7 @@ try {
   await tap(page, 'settings');
   await screen(page, 'settings');
   await tap(page, 'toggle:sound');
-  await expect
-    .poll(() =>
-      page.evaluate(() => JSON.parse(localStorage.getItem('chase-thief.progress.v2')).sound),
-    )
-    .toBe(false);
+  await expect.poll(() => savedSound(page)).toBe(false);
   await tap(page, 'back');
   await screen(page, 'home');
   await tap(page, 'districts');
@@ -177,6 +190,7 @@ try {
   });
   const p = await dev.newPage();
   await ready(p, '?dev=1');
+  await tap(p, 'districts');
   await tap(p, 'start');
   await screen(p, 'running');
   await p.evaluate(() => {
@@ -287,11 +301,7 @@ try {
     .poll(async () => (await state(mousePage)).controls.some((c) => c.id === 'toggle:sound'))
     .toBe(true);
   await mouseTap('toggle:sound');
-  await expect
-    .poll(() =>
-      mousePage.evaluate(() => JSON.parse(localStorage.getItem('chase-thief.progress.v2')).sound),
-    )
-    .toBe(false);
+  await expect.poll(() => savedSound(mousePage)).toBe(false);
   await mouseTap('back');
   await screen(mousePage, 'home');
   await expect
@@ -332,6 +342,7 @@ try {
     hasTouch: true,
   });
   await broken.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { value: undefined });
     Storage.prototype.getItem = () => {
       throw Error('Blocked storage');
     };

@@ -96,6 +96,7 @@ export async function creditClubGame(
   wallet.games++;
   if (game === 'cage-rescue')
     (await rules).countRescueGame(wallet, new Date(at + 8 * 3600000).toISOString().slice(0, 10));
+  if (game === 'chase-thief') (await rules).countChaseGame(wallet, at);
   if (game === 'tetracube')
     wallet.lastPlayed = new Date(at + 8 * 3600000).toISOString().slice(0, 10);
   await save(tx, playerId, wallet, game);
@@ -156,7 +157,7 @@ export function createCarromWallet(
       if (game === skyId) (await sky()).refreshPeriods(wallet, at);
       if (input === undefined) return { wallet, serverNow: at };
       const cmd = mutation.parse(input);
-      const { gameGoods, transact, CLUB_TASKS, claimTask } = await rules;
+      const { gameGoods, transact, CLUB_TASKS, claimTask, claimChaseTask } = await rules;
       const goods = game === skyId ? [] : gameGoods(game);
       if (
         game === skyId
@@ -177,7 +178,8 @@ export function createCarromWallet(
                     ? !cmd.id
                     : cmd.action === 'task'
                       ? game === 'carrom-club' ||
-                        !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id)
+                        (!(game === 'chase-thief' && ['day', 'week'].includes(cmd.id)) &&
+                          !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id))
                       : !goods.some((g: { id: string }) => g.id === cmd.id)
       )
         throw new CompetitionError('INVALID_ITEM', 422);
@@ -211,7 +213,9 @@ export function createCarromWallet(
                   () => randomInt(0x100000000) / 0x100000000,
                 )
             : cmd.action === 'task'
-              ? claimTask(wallet, cmd.id)
+              ? game === 'chase-thief'
+                ? claimChaseTask(wallet, cmd.id, at)
+                : claimTask(wallet, cmd.id)
               : transact(
                   wallet,
                   cmd.action,

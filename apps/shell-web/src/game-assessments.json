@@ -114,18 +114,17 @@
       "opportunities": ["challenge", "share"],
       "schedule": "current",
       "implementationStatus": "implemented",
-      "scheduleReason": "2026-10-22 用户明确恢复投入，重构为单次追逐的 3D 城市无尽跑酷。",
-      "strengths": [
-        "真实弯道、高差与三类街区连续变化；同一小偷持续引导追逐，侧路选择提供风险回报。"
-      ],
-      "weaknesses": ["当前完成浏览器版；仍需物理手机性能与操作手感验收。"],
+      "scheduleReason": "2026-12-22 按用户要求重做晴港追捕、双人竞速、美术和界面，构建微信小游戏与 TapTap H5。",
+      "strengths": ["在弯道、坡道和岔路抢回失物。连续越障加快蓄力，冲刺缩短追距，沟壑仍需跳跃。"],
+      "weaknesses": ["尚需在真实手机上核对长跑帧率、联网延迟和平台广告回调。"],
       "improvements": ["继续在真实手机验证障碍辨识度、连续游玩帧率与首局学习成本。"],
       "evidence": [
         "games/local/chase-thief/README.md",
-        "games/local/chase-thief/docs/design/endless-city-2026-10-22/plan.md"
+        "games/local/chase-thief/docs/design/harbor/plan.md"
       ],
       "delivered": [
-        "Cocos 3D 无尽街区、六类障碍、分路选择、层级骨架角色、暂停恢复与独立新版存档；旧抓捕限时规则退役。"
+        "18 关追捕委托、三个无尽起点、电脑陪练、同机接力与联网竞速。",
+        "支持主题与装扮试跑、签到任务、幸运转盘、排行榜、好友与约战、公告补偿。联网成绩由后端重演操作核验。"
       ]
     },
     {

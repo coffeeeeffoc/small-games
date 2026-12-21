@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+import { packArt } from './scripts/pack-art.mjs';
 import { cp, mkdir, rm, readFile, readdir, writeFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -13,25 +15,13 @@ await mkdir(output, { recursive: true });
 for (const name of ['index.html', 'style.css', 'bootstrap.mjs', 'dev-mode.js'])
   await cp(new URL(name, root), new URL(name, output));
 await cp(new URL('vendor/', root), new URL('vendor/', output), { recursive: true });
-// Keep Creator's PNGs in resources. Publish only the matching lossless WebP
-// versions to the browser, including the file inventory below.
-const art = new URL('assets/resources/art/', root);
-const webArt = new Map([
-  ['icon.png', '3af42be6f2a794bc9f62d36ebeb374b852a659b1cff6c7512fddf2fce3b9bbb2'],
-  ['facades.png', 'aa4541196f122c5a1d6a47f3f2431eed83a6b480a3b1d168953ea18ea20ebcdf'],
-]);
-for (const name of await readdir(art)) {
-  if (webArt.has(name)) {
-    const png = await readFile(new URL(name, art));
-    if (createHash('sha256').update(png).digest('hex') !== webArt.get(name))
-      throw new Error('Regenerate the lossless WebP for ' + name + ' (see assets/ASSETS.md)');
-    const file = name.replace('.png', '.webp');
-    await cp(new URL('web-art/' + file, root), new URL('art/' + file, output));
-  } else {
-    await cp(new URL(name, art), new URL('art/' + name, output), { recursive: true });
-  }
-}
+await packArt(fileURLToPath(new URL('art/', output)), { web: true });
 const hashes = [];
+const shared = {
+  '../../../carrom-club/src/club-wallet.mjs': 'wallet.js',
+  '../../../../../platforms/competition/game-services.js': 'services.js',
+  '../../../../../platforms/competition/client.js': 'client.js',
+};
 async function compile(path = '') {
   const input = new URL('assets/scripts/' + path, root),
     destination = new URL('game/' + path, output);
@@ -43,17 +33,24 @@ async function compile(path = '') {
     }
     if (!entry.name.endsWith('.ts') || entry.name === 'Entry.ts') continue;
     const source = await readFile(new URL(entry.name, input), 'utf8');
-    const code = stripTypeScriptTypes(source, { mode: 'strip' })
+    let code = stripTypeScriptTypes(source, { mode: 'strip' })
       .replace(/(from\s+['"][^'"]+)\.ts(['"])/g, '$1.js$2')
       .replace(
         /from\s+['"]cc['"]/g,
         `from '${'../'.repeat(path.split('/').length)}vendor/cocos/cc.js'`,
       );
+    for (const [from, to] of Object.entries(shared)) code = code.replaceAll(from, './' + to);
     await writeFile(new URL(entry.name.replace(/\.ts$/, '.js'), destination), code);
     hashes.push([path + entry.name, createHash('sha256').update(source).digest('hex')]);
   }
 }
 await compile();
+for (const [from, to] of Object.entries(shared)) {
+  const module = new URL('assets/scripts/' + from, root);
+  const bytes = await readFile(module);
+  hashes.push([from, createHash('sha256').update(bytes).digest('hex')]);
+  await writeFile(new URL('game/' + to, output), bytes);
+}
 const runtimeFiles = [];
 async function inventory(path = '') {
   for (const entry of await readdir(new URL(path, output), { withFileTypes: true })) {

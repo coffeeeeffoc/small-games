@@ -52,6 +52,11 @@ test('every local build has an independent entry and admissions preserve in-flig
     'carrom-club',
   );
   assert.equal(admission('/kart', 'GET'), 'carding-car');
+  assert.equal(admission(prefix + 'games/chase-thief/match', 'POST'), 'chase-thief');
+  assert.equal(
+    admission(prefix + 'games/chase-thief/rooms/AABBCCDDEEFF/actions', 'POST'),
+    undefined,
+  );
   assert.equal(
     admission(prefix + 'runs/cops-robbers-realtime/start', 'POST'),
     'cops-robbers-realtime',
@@ -154,7 +159,7 @@ test('session, publish permission, CSRF, concurrent updates, audit and per-game 
   const rows = (await read('/games-test/local/catalog')).data;
   assert.deepEqual(
     rows.filter((row) => row.service === 'invite').map((row) => row.id),
-    ['my-orchard', 'chase-thief'],
+    ['my-orchard'],
   );
   assert.deepEqual(
     rows.filter((row) => !row.open).map((row) => row.id),
@@ -194,7 +199,17 @@ test('opt-in challenge links are scoped to the game, expire and respect maintena
   assert.deepEqual((await read(link)).data, { game: id, value });
   assert.equal((await write({ id, open: false, revision: 0, notice: '' })).status, 200);
   assert.equal((await read(link)).status, 503);
-  assert.equal((await read(byId.get(id).path)).status, 503);
+  // The Runtime serves this game through nginx. Area maintenance now
+  // applies at the entry and match subrequest, not the invitation file server.
+  for (const [path, method] of [
+    [byId.get(id).path, 'GET'],
+    ['/games-test/api/competition/v1/games/chase-thief/match', 'POST'],
+  ]) {
+    assert.equal(
+      (await read('/check', { 'x-game-path': path, 'x-game-method': method })).status,
+      403,
+    );
+  }
   assert.equal((await read(endpoint, { origin }, { id, value })).status, 503);
   db.exec('UPDATE invites SET expires=0');
   assert.equal((await read(link)).status, 404);

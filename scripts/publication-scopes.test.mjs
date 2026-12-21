@@ -4286,6 +4286,7 @@ test('shared game services select only their proven game consumers and fail clos
   assert.deepEqual(plan.browser_ids, [
     'cage-rescue',
     'carding-car',
+    'chase-thief',
     'cops-robbers',
     'cops-robbers-realtime',
     'letters-words2',
@@ -4300,6 +4301,7 @@ test('shared game services select only their proven game consumers and fail clos
   assert.deepEqual(plan.developer_mode_ids, ['cage-rescue', 'tower-brake']);
   assert.deepEqual(plan.publishing_browser_ids, [
     'cage-rescue',
+    'chase-thief',
     'cops-robbers',
     'cops-robbers-realtime',
     'tower-brake',
@@ -4364,7 +4366,7 @@ test('shared game services select only their proven game consumers and fail clos
   }
 });
 
-test('shared identity client proves all sixteen consumers and native composition never loses any', async () => {
+test('shared identity client proves all seventeen consumers and native composition never loses any', async () => {
   const { competitionIdentityConsumers, competitionIdentityFileScope } = await import(
     './publication-scopes.mjs'
   );
@@ -4383,7 +4385,7 @@ test('shared identity client proves all sixteen consumers and native composition
     readHead: read,
   };
   const expected = Object.values(competitionIdentityConsumers);
-  assert.equal(expected.length, 16);
+  assert.equal(expected.length, 17);
   assert.deepEqual(competitionIdentityFileScope(context), expected);
   const history = '95b1ca8121698c2ef38ffae2ef4f2c309cd06a7c';
   const treeEntries = (head) =>
@@ -4406,7 +4408,7 @@ test('shared identity client proves all sixteen consumers and native composition
   };
   assert.deepEqual(
     competitionIdentityFileScope(replay),
-    expected.filter((p) => p !== 'games/local/my-orchard'),
+    expected.filter((p) => !['games/local/my-orchard', 'games/local/chase-thief'].includes(p)),
   );
   for (const changed of [
     { mirror: 'platforms/competition/client.js' },
@@ -4429,7 +4431,7 @@ test('shared identity client proves all sixteen consumers and native composition
   for (const trees of [first, second])
     assert.deepEqual(
       competitionIdentityFileScope({ ...night, readHeadEntry: (file) => trees.get(file) }),
-      expected.filter((p) => p !== 'games/local/my-orchard'),
+      expected.filter((p) => !['games/local/my-orchard', 'games/local/chase-thief'].includes(p)),
     );
   for (const changed of [
     { baseCommit: history },
@@ -4468,6 +4470,17 @@ test('shared identity client proves all sixteen consumers and native composition
     assert.equal(nineNativeFileScopes({ ...context, ...variant }).size, 0);
   }
   for (const [file, changed] of [
+    [
+      'games/local/chase-thief/build.mjs',
+      read('games/local/chase-thief/build.mjs').replace(
+        'platforms/competition/client.js',
+        'platforms/competition/missing.js',
+      ),
+    ],
+    [
+      'games/local/chase-thief/turbo.json',
+      read('games/local/chase-thief/turbo.json').replace('club-wallet.mjs', 'other.mjs'),
+    ],
     [
       'games/local/my-orchard/build.mjs',
       read('games/local/my-orchard/build.mjs').replace(
@@ -7318,6 +7331,106 @@ test('rescue service registrations and TapTap release preflight keep reviewed co
         [side]: (name) => context[side](name) + (file === name ? '\nunreviewed' : ''),
       };
       assert(!reviewedSharedFileScopes(mutated).has(file), file + ' ' + side);
+    }
+  }
+});
+
+test('chase-thief gameplay, gateway and replay changes select their registered consumers', async () => {
+  const { clubInputGroup } = await import('./creator-club-scope.mjs');
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = (file) =>
+    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const preview = [
+    'scripts/club-preview.mjs',
+    'scripts/competition-gateway.mjs',
+    'scripts/competition-gateway.test.mjs',
+    'infra/docker/carrom-preview.conf',
+  ];
+  const shared = [
+    ...preview,
+    'scripts/deploy-tencent.mjs',
+    'scripts/competition.mjs',
+    'scripts/platform.mjs',
+  ];
+  const chase = 'games/local/chase-thief';
+  const wallet = 'games/local/carrom-club/src/club-wallet.mjs';
+  const walletScopes = reviewedSharedFileScopes({
+    games,
+    packages,
+    changedPaths: [wallet],
+    readBase: readHead,
+    readHead,
+  });
+  for (const consumer of [
+    chase,
+    'services/runtime-api',
+    'games/local/cage-rescue',
+    'games/local/carrom-club',
+    'games/local/tetracube',
+    'games/local/cops-robbers',
+    'games/local/cops-robbers-realtime',
+    'games/submodules/xiangqi-five',
+  ])
+    assert(walletScopes.get(wallet)?.includes(consumer), consumer);
+  const core = ['cases', 'route', 'race', 'simulation'].map(
+    (name) => chase + '/assets/scripts/core/' + name + '.ts',
+  );
+  const stage = 'platforms/creator-club/stage.mjs';
+  for (const sha of [
+    '4f5b4c541940a4427d2d470c05e3b859cbb1c3ff',
+    '438ee87a21a338d37ed07a938dfb5ff5bf869b14',
+  ]) {
+    const snapshot = new Map(
+      shared.map((file) => [
+        file,
+        execFileSync('git', ['show', sha + ':' + file], { encoding: 'utf8' }),
+      ]),
+    );
+    const readBase = (file) => snapshot.get(file) ?? readHead(file);
+    const context = {
+      packages,
+      games,
+      readHead,
+      readBase,
+      changedPaths: [...shared, stage, ...core],
+    };
+    const scopes = reviewedSharedFileScopes(context);
+    for (const file of [...shared, stage, ...core]) {
+      const actual = scopes.get(file);
+      assert(actual?.includes(chase) && actual.includes('services/runtime-api'), file);
+      if (core.includes(file)) assert.deepEqual(actual, [chase, 'services/runtime-api']);
+      if (file === stage) assert(actual.includes('platforms/wechat'));
+      if (!shared.includes(file)) continue;
+      for (const dir of [
+        'games/local/cage-rescue',
+        'services/management-api',
+        'apps/admin-web',
+        ...(preview.includes(file)
+          ? ['apps/shell-web', 'games/local/my-orchard', 'services/kart-server']
+          : []),
+      ])
+        assert(actual.includes(dir), file + ' -> ' + dir);
+      for (const side of ['readHead', 'readBase']) {
+        const edited = {
+          ...context,
+          changedPaths: [file],
+          [side]: (f) => context[side](f) + (f === file ? '\nother' : ''),
+        };
+        assert.equal(clubInputGroup(file, edited), null, file + ' ' + side);
+        // The gateway test also has an independent, general game-services scope.
+        if (!file.endsWith('.test.mjs'))
+          assert(!reviewedSharedFileScopes(edited).has(file), file + ' ' + side);
+      }
+    }
+    const missing = reviewedSharedFileScopes({
+      ...context,
+      games: games.filter((game) => game.source !== chase),
+    });
+    for (const file of [...shared, stage, ...core]) {
+      assert(!missing.get(file)?.includes(chase), file);
+      if (!file.endsWith('.test.mjs')) assert(!missing.has(file), file);
     }
   }
 });

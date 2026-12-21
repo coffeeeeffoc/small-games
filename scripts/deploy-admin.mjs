@@ -440,6 +440,8 @@ const controlHelpers = {
   'migrations/006-skybound-control.sql': 'infra/admin-console/migrations/006-skybound-control.sql',
   'migrations/007-my-orchard-control.sql':
     'infra/admin-console/migrations/007-my-orchard-control.sql',
+  'migrations/008-chase-thief-control.sql':
+    'infra/admin-console/migrations/008-chase-thief-control.sql',
   'migrations/014-player-sessions.sql': 'infra/migrations/014-player-sessions.sql',
   'migrations/006-cloud-saves.sql': 'infra/migrations/006-cloud-saves.sql',
   'migrations/019-carrom-club.sql': 'infra/migrations/019-carrom-club.sql',
@@ -451,6 +453,7 @@ const controlHelpers = {
   'migrations/025-skybound-club.sql': 'infra/migrations/025-skybound-club.sql',
   'migrations/026-orchard-bulletin.sql': 'infra/migrations/026-orchard-bulletin.sql',
   'migrations/027-cage-rescue-club.sql': 'infra/migrations/027-cage-rescue-club.sql',
+  'migrations/028-chase-thief-club.sql': 'infra/migrations/028-chase-thief-club.sql',
 };
 
 export function controlInput(args) {
@@ -555,8 +558,8 @@ export async function writeControlBundle(
     services: runnerOnly ? [] : [...services],
     scope: 'admin-control',
     qualityChecks: 'not-run',
-    controlSchemaVersion: 7,
-    migrationArtifactSha256: files['migrations/007-my-orchard-control.sql'],
+    controlSchemaVersion: 8,
+    migrationArtifactSha256: files['migrations/008-chase-thief-control.sql'],
     cspContractSha256: files['admin-csp-contract.json'],
     adminHtml: runnerOnly
       ? null
@@ -643,7 +646,7 @@ export async function readControlBundle(directory, historicalCsp = false) {
     typeof manifest.files !== 'object' ||
     manifest.scope !== 'admin-control' ||
     manifest.qualityChecks !== 'not-run' ||
-    manifest.controlSchemaVersion !== 7 ||
+    manifest.controlSchemaVersion !== 8 ||
     !['control-application', 'control-runner'].includes(manifest.kind)
   )
     stop('BUNDLE_UNSAFE');
@@ -705,7 +708,7 @@ export async function readControlBundle(directory, historicalCsp = false) {
     Object.keys(controlHelpers)
       .filter((name) => name !== 'migrations/014-player-sessions.sql')
       .some((name) => !manifest.files[name]) ||
-    manifest.migrationArtifactSha256 !== manifest.files['migrations/007-my-orchard-control.sql'] ||
+    manifest.migrationArtifactSha256 !== manifest.files['migrations/008-chase-thief-control.sql'] ||
     manifest.cspContractSha256 !== manifest.files['admin-csp-contract.json'] ||
     !(
       historicalCsp
@@ -882,7 +885,7 @@ export function controlReceipt(text, mode, runnerSourceSHA) {
       'metadataSha256,projectionSha256,schema,schemaVersion,version' ||
     contract.version !== 1 ||
     contract.schema !== 'game_control' ||
-    contract.schemaVersion !== 7 ||
+    contract.schemaVersion !== 8 ||
     ['projectionSha256', 'metadataSha256'].some(
       (key) => typeof contract[key] !== 'string' || !/^[a-f0-9]{64}$/.test(contract[key]),
     ) ||

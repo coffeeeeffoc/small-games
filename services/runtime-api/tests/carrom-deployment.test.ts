@@ -67,6 +67,11 @@ it('packages an executable carrom rule with its engine and content, without ship
       'services/runtime-api/rules/tetracube.mjs',
       'services/runtime-api/rules/skybound.mjs',
       'services/runtime-api/rules/rescue.mjs',
+      'services/runtime-api/rules/chase.mjs',
+      'games/local/chase-thief/assets/scripts/core/cases.ts',
+      'games/local/chase-thief/assets/scripts/core/simulation.ts',
+      'games/local/chase-thief/assets/scripts/core/route.ts',
+      'games/local/chase-thief/assets/scripts/core/race.ts',
       'services/runtime-api/rules/skybound-ranked.mjs',
       'games/local/tetracube/assets/scripts/core/session.js',
       'games/local/tetracube/assets/scripts/core/arena.js',
@@ -113,6 +118,7 @@ it('packages an executable carrom rule with its engine and content, without ship
       'night-overwatch',
       'tetracube',
       'skybound-odyssey',
+      'chase-thief',
       'cops-robbers',
       'xiangqi-five',
     ]);
@@ -121,6 +127,12 @@ it('packages an executable carrom rule with its engine and content, without ship
     ))
       expect(item.create('endless', 123).game.mode).toBe('endless');
 
+    const chaseUrl = pathToFileURL(
+      path.join(destination, 'services/runtime-api/rules/chase.mjs'),
+    ).href;
+    const { default: sprint, chaseRanked } = await import(chaseUrl);
+    expect(sprint.initial(123).lanes).toHaveLength(2);
+    expect(chaseRanked.create('campaign', 123, 'port-18').run.level).toBe(18);
     const rescueUrl = pathToFileURL(
       path.join(destination, 'services/runtime-api/rules/rescue.mjs'),
     ).href;

@@ -38,7 +38,7 @@
     "id": "chase-thief",
     "source": "games/local/chase-thief",
     "title": "小贼哪里跑",
-    "description": "穿过热闹的老城街巷，追赶小贼，收集沿途掉落的物品！左右闪避、跳跃滑铲，挑战更远的追逐纪录。",
+    "description": "追上卷走船票的小贼！在晴港街头跳过路障、滑过横杆，蓄满闪电一口气追回失物。挑战 18 份委托、无尽追逐和 620 米双人竞速。",
     "output": "dist"
   },
   {

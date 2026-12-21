@@ -67,3 +67,23 @@ test('Blender export has finite indexed meshes and a valid parent-first skeleton
     assert(mesh.indices.every((i) => Number.isInteger(i) && i >= 0 && i < count));
   }
 });
+
+test('both channels retain scenery and drop the legacy runner and facades from the package', async (t) => {
+  const { packArt } = await import('../scripts/pack-art.mjs');
+  const source = JSON.parse(
+    await readFile(new URL('../assets/resources/art/city-models.json', import.meta.url)),
+  );
+  const root = await mkdtemp(path.join(os.tmpdir(), 'chase-art-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const web of [true, false]) {
+    const target = path.join(root, web ? 'web' : 'wechat');
+    await packArt(target, { web });
+    const models = JSON.parse(await readFile(path.join(target, 'city-models.json')));
+    // JSON serialization canonicalizes Blender's negative zero to zero.
+    assert.deepEqual(models.meshes, JSON.parse(JSON.stringify(source.meshes)));
+    assert(!models.rig);
+    for (const file of ['facades.png', 'icon.png', ...(web ? [] : ['icon.webp'])])
+      await assert.rejects(readFile(path.join(target, file)), { code: 'ENOENT' });
+    if (web) assert((await readFile(path.join(target, 'icon.webp'))).length > 100);
+  }
+});

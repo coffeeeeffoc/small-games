@@ -73,6 +73,11 @@ const orchardMigration = await readFile(
   'utf8',
 );
 receipt.orchardMigrationSha256 = createHash('sha256').update(orchardMigration).digest('hex');
+const chaseMigration = await readFile(
+  new URL('../infra/admin-console/migrations/008-chase-thief-control.sql', import.meta.url),
+  'utf8',
+);
+receipt.chaseMigrationSha256 = createHash('sha256').update(chaseMigration).digest('hex');
 const helperMigration = execFileSync(
   process.platform === 'win32' ? 'python' : 'python3',
   [
@@ -377,7 +382,14 @@ try {
     apiOrigins: ['http://localhost:8080'],
     games: Object.fromEntries(
       CONTROL_GAMES.filter(
-        (id) => !['night-overwatch', 'tetracube', 'skybound-odyssey', 'my-orchard'].includes(id),
+        (id) =>
+          ![
+            'night-overwatch',
+            'tetracube',
+            'skybound-odyssey',
+            'my-orchard',
+            'chase-thief',
+          ].includes(id),
       ).map((id) => [id, 'enabled']),
     ),
   };
@@ -452,8 +464,8 @@ try {
     'select jsonb_agg(p order by game_id)::text from game_control.current_policy p',
   );
   rejectUnknownNightSchema(psql, orchardMigration, checked);
-  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
-  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  psql(orchardMigration);
+  psql(orchardMigration);
   rejectUnknownNightSchema(psql, orchardMigration, checked);
   assert.equal(psql('select version from game_control.schema_version'), '7');
   assert.equal(psql('select count(*) from game_control.current_policy'), '15');
@@ -469,8 +481,31 @@ try {
     ),
     'enabled:0:1',
   );
+  await managementHealth(503);
+  step('v7-to-v8-chase-thief-control');
+  const oldChasePolicies = psql(
+    'select jsonb_agg(p order by game_id)::text from game_control.current_policy p',
+  );
+  rejectUnknownNightSchema(psql, chaseMigration, checked);
+  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  rejectUnknownNightSchema(psql, chaseMigration, checked);
+  assert.equal(psql('select version from game_control.schema_version'), '8');
+  assert.equal(psql('select count(*) from game_control.current_policy'), '16');
+  assert.equal(
+    psql(
+      "select jsonb_agg(p order by game_id)::text from game_control.current_policy p where game_id<>'chase-thief'",
+    ),
+    oldChasePolicies,
+  );
+  assert.equal(
+    psql(
+      "select state||':'||kill_epoch||':'||revision from game_control.current_policy where game_id='chase-thief'",
+    ),
+    'disabled:0:1',
+  );
   await managementHealth(200);
-  checked('control-enabled-management-health-rejects-schema2-3-4-5-6-and-accepts-schema7');
+  checked('control-enabled-management-health-rejects-schema2-3-4-5-6-7-and-accepts-schema8');
   assert.equal(history(), preserved);
   assert.equal(sentinel(), beforeSentinel);
   assert.equal(
@@ -481,7 +516,7 @@ try {
   );
   assert.equal((await service.state(active)).digest, legacyDigest);
   checked(
-    'v2-to-v3-to-v4-to-v5-to-v6-to-v7-idempotent-preserves-published-history-digest-policies-and-ACL',
+    'v2-to-v3-to-v4-to-v5-to-v6-to-v7-to-v8-idempotent-preserves-published-history-digest-policies-and-ACL',
   );
   step('CAS-publish-rollback-and-kill-epoch');
   const snapshot = {
@@ -616,7 +651,7 @@ try {
     url: `postgres://runtime_app:${runtimePassword}@127.0.0.1:${guard()}/control_test`,
     checked,
   });
-  psql(skyMigration);
+  psql(chaseMigration);
   assert.equal((await service.state(active)).digest, state.digest);
   step('observation-and-restart-persistence');
   assert.equal(state.status, 'desired');
@@ -637,7 +672,7 @@ try {
   assert.equal((await restarted.state(active)).version, state.version);
   assert.equal((await restarted.members(active)).filter((member) => member.active).length, 1);
   assert.equal(sentinel(), beforeSentinel);
-  psql(skyMigration);
+  psql(chaseMigration);
   assert.deepEqual(
     (await restarted.state(active)).snapshot.nightOperations,
     state.snapshot.nightOperations,

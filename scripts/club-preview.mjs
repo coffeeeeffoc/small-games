@@ -8,6 +8,7 @@ export const clubGames = [
   'xiangqi-five',
   'tetracube',
   'skybound-odyssey',
+  'chase-thief',
   'cage-rescue',
 ];
 export const previewGames = [...clubGames, 'tower-brake', 'night-overwatch', 'carding-car'];
@@ -17,6 +18,8 @@ export const testApiRoutes = [
   '/games/tower-brake/rooms',
   '/games/cage-rescue',
   '/games/cage-rescue/leaderboards/campaign',
+  '/games/chase-thief',
+  '/games/chase-thief/leaderboards/versus',
   '/games/carding-car',
   '/boards/carding-car',
 ];

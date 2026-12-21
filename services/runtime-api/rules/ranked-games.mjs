@@ -3,6 +3,7 @@ import * as rescue from '../../../games/local/cage-rescue/src/core.mjs';
 import * as tower from '../../../games/local/tower-brake/engine.mjs';
 import { LEVELS as towerLevels } from '../../../games/local/tower-brake/levels.mjs';
 import night from './night-ranked.mjs';
+import { chaseRanked } from './chase.mjs';
 import skybound from './skybound-ranked.mjs';
 import tetracube from './tetracube-ranked.mjs';
 
@@ -136,6 +137,7 @@ export const rankedRules = [
   night,
   tetracube,
   skybound,
+  chaseRanked,
   patrolChallenges,
   chessChallenges,
 ];
