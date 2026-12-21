@@ -275,11 +275,15 @@ try {
     } finally {
       await cdp.detach();
     }
-    await pausePlaying(page, input, `multitouch-${width}x${height}`);
-    await input.tap('restart');
-    await input.tap('confirm');
+    const restartAfter = async (stage) => {
+      await pausePlaying(page, input, `${stage}-${width}x${height}`);
+      await input.tap('restart');
+      await input.tap('confirm');
+    };
+    await restartAfter('multitouch');
+    const initialShots = (await snapshot(page)).run.shots;
     for (let i = 0; i < 3; i++) {
-      const tapShots = (await snapshot(page)).run.shots;
+      const tapShots = initialShots + i;
       await input.tap('fire');
       await expect.poll(async () => (await snapshot(page)).run.shots).toBeGreaterThan(tapShots);
       await page.waitForTimeout(180);
@@ -289,6 +293,9 @@ try {
         'one quick tap produces exactly one shot',
       );
     }
+    // A slow renderer can leave the player one hit from defeat after the taps.
+    // Start the independent combo and live screenshot with a real sector retry.
+    await restartAfter('quick-taps');
     const combo = await context.newCDPSession(page);
     try {
       const points = await Promise.all(['right', 'fire', 'jump'].map(input.point));
