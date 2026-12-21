@@ -63,6 +63,8 @@ export class Club {
     this.offset = 0;
     this.ready = false;
     this.walletKnown = !this.online;
+    this.checkingService = !!this.api?.metadata;
+    this.legacyService = false;
     this.next = 0;
     this.drafts = new Map();
     this.rooms = [];
@@ -81,8 +83,11 @@ export class Club {
   get week() {
     return rescueWeek(this.day);
   }
+  get walletKey() {
+    return this.legacyService ? 'localWallet' : 'wallet';
+  }
   get wallet() {
-    return this.a.data.wallet;
+    return this.a.data[this.walletKey];
   }
   get outfit() {
     return equippedGoods(this.wallet, this.now, goods);
@@ -122,6 +127,8 @@ export class Club {
     this.api.savedOwner();
     await a.platform.cache?.refresh().catch(() => {});
     this.owner = this.api.savedOwner()?.playerId || '';
+    // Let slow gateways finish in the background without holding the first frame.
+    const deadline = new Promise((resolve) => setTimeout(resolve, 1200));
     const connect = this.api.session().catch(() => null);
     if (!this.owner) {
       const first = await Promise.race([
@@ -131,7 +138,7 @@ export class Club {
       this.owner = first?.playerId || '';
     }
     await a.log.open(this.owner, true);
-    void this.refresh(connect);
+    await Promise.race([this.refresh(connect), deadline]);
   }
   async refresh(connection) {
     if (!this.online || this.refreshing || this.a.disposed) return;
@@ -149,6 +156,27 @@ export class Club {
           a.save();
         }
         this.owner = user.playerId;
+      }
+      if (this.checkingService) {
+        const service = await this.api.metadata().catch(() => null);
+        if (a.disposed) return;
+        this.checkingService = false;
+        // Only the known solo predecessor gets a local wallet. Never convert
+        // a timeout, disabled release or newer rules into spendable credit.
+        if (
+          service?.game === 'cage-rescue' &&
+          service.versions?.ranked === 'rescue-ranked-v2' &&
+          service.versions.multiplayer === null &&
+          service.capabilities?.multiplayer === false &&
+          !service.capabilities.wallet
+        ) {
+          this.online = false;
+          this.walletKnown = true;
+          this.legacyService = true;
+          a.data.localWallet ??= newWallet();
+          if (!a.log.warned && a.screen === 'home') a.pageTip('联机服务待更新 · 金币仅存本机');
+          return;
+        }
       }
       const rev = this.epoch;
       const [lobby, balance] = await Promise.all([this.call('lobby'), this.call('wallet')]);
@@ -306,7 +334,7 @@ export class Club {
           message,
           prize: before !== wallet.recentDraws ? wallet.lastPrize : undefined,
         };
-        a.data.wallet = wallet;
+        a.data[this.walletKey] = wallet;
         await a.save();
       }
       a.sound(result.prize ? 'spin' : 'coin');

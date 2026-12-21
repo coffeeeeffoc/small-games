@@ -93,6 +93,14 @@ function fixture(route) {
       },
     });
   }
+  if (path.endsWith('/games/' + gameId))
+    return route.fulfill({
+      json: {
+        game: gameId,
+        versions: { ranked: RANKED_RULE_VERSION, multiplayer: 'sky-rescue-1' },
+        capabilities: { multiplayer: true, wallet: true },
+      },
+    });
   if (path.endsWith('/club'))
     return route.fulfill({
       json: {
@@ -315,6 +323,81 @@ try {
   await blocked.close();
   report.checks.push(
     '320px and landscape leaderboard controls remain touch sized; a module that never loads cannot freeze local input beyond startup timeout',
+  );
+  // A public gateway still serving the previous solo game must not receive v3 runs or orders.
+  const previous = await createContext();
+  let upgraded = true;
+  const unexpected = [];
+  let probes = 0;
+  let holdMetadata;
+  await previous.route('**/api/competition/v1/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/games/' + gameId)) {
+      probes++;
+      if (holdMetadata) await holdMetadata;
+      if (!upgraded)
+        return route.fulfill({
+          json: {
+            game: gameId,
+            versions: { ranked: 'rescue-ranked-v2', multiplayer: null },
+            capabilities: { identity: true, leaderboards: true, multiplayer: false },
+          },
+        });
+    } else if (!path.endsWith('/sessions/guest')) {
+      if (!upgraded || request.method() !== 'GET') unexpected.push(path);
+      if (path.endsWith('/wallet'))
+        return route.fulfill({
+          json: { wallet: { ...newWallet(), balance: 87 }, serverNow: Date.now() },
+        });
+    }
+    return fixture(route);
+  });
+  const switching = await open(previous);
+  const balance = () => snap(switching).then((state) => state.balance);
+  await expect.poll(balance).toBe(87);
+  upgraded = false;
+  await switching.reload();
+  await expect(switching.locator('#bag')).toBeVisible();
+  assert.equal(await balance(), 0, 'cached account balance is never spendable in local mode');
+  const hit = (id) => switching.locator('#' + id).tap();
+  await hit('tasks');
+  await hit('sign');
+  await expect.poll(balance).toBe(30);
+  await hit('back');
+  await hit('start');
+  await hit('launch');
+  await hit('pause');
+  await hit('home');
+  await switching.reload();
+  await expect(switching.locator('#bag')).toBeVisible();
+  assert.equal(await balance(), 30);
+  upgraded = true;
+  await switching.reload();
+  await expect(switching.locator('#friends')).toBeVisible();
+  await expect.poll(balance).toBe(87);
+  upgraded = false;
+  await switching.reload();
+  await expect(switching.locator('#bag')).toBeVisible();
+  assert.equal(await balance(), 30);
+  let releaseMetadata;
+  holdMetadata = new Promise((resolve) => {
+    releaseMetadata = resolve;
+  });
+  await switching.reload({ waitUntil: 'domcontentloaded' });
+  await expect(switching.locator('#start')).toBeVisible({ timeout: 4400 });
+  await hit('start');
+  await hit('launch');
+  await hit('pause');
+  await hit('home');
+  releaseMetadata();
+  await expect(switching.locator('#bag')).toBeVisible();
+  assert.equal(await balance(), 30);
+  assert.equal(probes, 6);
+  assert.deepEqual(unexpected, []);
+  await previous.close();
+  report.checks.push(
+    'v2 solo gateway uses a separate persistent wallet; v3 restores online play and the account wallet without uploading local rewards',
   );
   // Production artifact handshake: only compatible runs may submit input.
   for (const variant of ['same', 'old', 'new', 'missing', 'legacy-strict', 'rejected']) {

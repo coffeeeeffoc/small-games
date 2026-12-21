@@ -33,6 +33,7 @@ node games/local/cage-rescue/tools/verify-media.mjs
 
 - 游戏沿用 Canvas 2D、共享规则和 120 Hz 逻辑步长。`src/app.mjs` 管页面栈、触控和对局，`src/paint.mjs`、`pages.mjs`、`render.mjs` 管绘制，`src/core.mjs` 和 `src/race.mjs` 管规则与房间。Web 和微信原生小游戏共用场景和交互。音频生成器见 `tools/score.mjs`。
 - 浏览器首选 IndexedDB，微信使用小游戏存储，旧本机 `cage-rescue:host:progress` 可迁入。账号和本机进度分开，联机资产由服务端核准。Web 支持 `?dev=1` 和 `?dev=0`，试玩不结算。
+- 如果网关明确返回旧版 `rescue-ranked-v2`，且不支持双人和钱包，使用同一档案的关卡进度，只在本机结算任务、商店和转盘。旧服务下不提交新版成绩，不动账号钱包和待确认订单。服务升级后重新进入，恢复账号资产，本机奖励不合并。普通断网、维护和未知版本不会开启此钱包。
 - 仅本机静态服务没有 Runtime。Web 可在构建或启动前注入 `COMPETITION_PUBLIC_API_URL`。`tests/operations-browser.mjs` 需要先构建游戏和 Runtime，并有本地 Docker 运行临时 PostgreSQL。`tests/cloud-browser.mjs` 仅在隔离的测试环境验证双账号和重连，使用 `RESCUE_PLAY_URL` 指定试玩入口。联机启用前要在对应环境部署匹配的服务、后管与迁移 `027-cage-rescue-club.sql`。
 
 ## 双端测试包

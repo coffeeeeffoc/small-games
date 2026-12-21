@@ -30,7 +30,8 @@ function balance(u, a, amount = a.club.wallet.balance) {
   const y = 72;
   u.rect(14, y, 142, 36, 18, '#124267', '#f8d398', 1.4);
   u.icon(7, 32, y + 18, 35);
-  u.text(a.club.walletKnown ? amount : '—', 99, y + 19, 18, '#fffbe1', 'center', 90);
+  const value = a.club.legacyService ? '本机 ' + amount : amount;
+  u.text(a.club.walletKnown ? value : '—', 99, y + 19, 18, '#fffbe1', 'center', 90);
   if (a.club.online && !a.club.ready) {
     u.btn('reconnect', '重新连接', [234, y - 2, 140, 38], () => a.club.refresh(), {
       symbol: 'retry',
