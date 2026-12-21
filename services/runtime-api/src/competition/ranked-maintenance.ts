@@ -22,6 +22,7 @@ const batch = z
           'night-overwatch',
           'tetracube',
           'skybound-odyssey',
+          'chase-thief',
         ]),
       })
       .strict(),

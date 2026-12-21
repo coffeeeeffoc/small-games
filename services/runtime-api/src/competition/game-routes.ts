@@ -277,7 +277,7 @@ export function registerGameRoutes(
   routes.post('/games/:game/runs/:id/cancel', { bodyLimit: 1024 }, async (request) => {
     const { game, id } = runParams(request.params);
     z.object({}).strict().parse(request.body);
-    if (game !== 'night-overwatch' && game !== 'skybound-odyssey')
+    if (game !== 'night-overwatch' && game !== 'skybound-odyssey' && game !== 'chase-thief')
       throw new CompetitionError('INVALID_INPUT', 422);
     return ranked.cancel(await player(request.headers.authorization), game, id);
   });
@@ -324,7 +324,7 @@ export function registerGameRoutes(
   });
   routes.post('/games/:game/match', { bodyLimit: 1024 }, async (request) => {
     const game = multiplayerGame(request.params);
-    if (game === 'skybound-odyssey') {
+    if (['skybound-odyssey', 'chase-thief'].includes(game)) {
       const queue = z
         .object({
           mode: z.string().min(1).max(40),
@@ -359,7 +359,7 @@ export function registerGameRoutes(
         })
         .strict()
         .parse(request.body ?? {});
-      if (game === 'skybound-odyssey' && input.mode === 'match')
+      if (['skybound-odyssey', 'chase-thief'].includes(game) && input.mode === 'match')
         throw new CompetitionError('INVALID_MODE', 422);
       return store.create(await player(request.headers.authorization), game, {
         ...input,

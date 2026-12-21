@@ -4,3 +4,4 @@ migrations/004-tetracube-control.sql text eol=lf
 migrations/005-night-operations.sql text eol=lf
 migrations/006-skybound-control.sql text eol=lf
 migrations/007-my-orchard-control.sql text eol=lf
+migrations/008-chase-thief-control.sql text eol=lf

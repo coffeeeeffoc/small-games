@@ -8,6 +8,7 @@ export const clubGames = [
   'xiangqi-five',
   'tetracube',
   'skybound-odyssey',
+  'chase-thief',
 ];
 export const previewGames = [
   ...clubGames,

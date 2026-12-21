@@ -12,6 +12,8 @@ export interface Result {
 export interface Progress {
   version: 2;
   sound: boolean;
+  music: boolean;
+  seen: string[];
   haptics: boolean;
   reducedMotion: boolean;
   touchButtons: boolean;
@@ -25,6 +27,8 @@ export function freshProgress(): Progress {
   return {
     version: 2,
     sound: true,
+    music: true,
+    seen: [],
     haptics: true,
     reducedMotion: false,
     touchButtons: false,
@@ -81,8 +85,17 @@ export function loadProgress(raw: unknown, legacyRaw: unknown = null): Progress 
     p.writable = false;
     return p;
   }
-  for (const key of ['sound', 'haptics', 'reducedMotion', 'touchButtons', 'tutorialSeen'] as const)
+  for (const key of [
+    'sound',
+    'music',
+    'haptics',
+    'reducedMotion',
+    'touchButtons',
+    'tutorialSeen',
+  ] as const)
     if (typeof data[key] === 'boolean') p[key] = data[key];
+  if (Array.isArray(data.seen))
+    p.seen = data.seen.filter((key) => typeof key === 'string').slice(-80);
   if (DISTRICTS.includes(data.selected)) p.selected = data.selected;
   for (const district of DISTRICTS)
     if (validResult(data.best?.[district])) p.best[district] = { ...data.best[district] };
@@ -94,7 +107,8 @@ export function loadProgress(raw: unknown, legacyRaw: unknown = null): Progress 
 /** Only maxima are recorded, so repeated result delivery is idempotent. No currency is minted here. */
 export function recordRun(progress: Progress, run: Run): Progress {
   const next = loadProgress(progress);
-  if (run.practice || run.invincible || run.rewardProtectionUsed || run.phase !== 'lost') return next;
+  if (run.practice || run.invincible || run.rewardProtectionUsed || run.phase !== 'lost')
+    return next;
   const result = {
     distance: Math.floor(run.s),
     score: run.score,

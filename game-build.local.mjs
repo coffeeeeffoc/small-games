@@ -236,6 +236,36 @@ const profiles = {
     ],
   },
   'club-games': clubBuild,
+  'chase-thief': {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: ['chase-thief'],
+    buildType: 'test',
+    localBackend: true,
+    apiUrls: {
+      test: process.env.CHASE_THIEF_API_URL || localApi,
+      ...(process.env.CHASE_THIEF_PRODUCTION_API_URL
+        ? { production: process.env.CHASE_THIEF_PRODUCTION_API_URL }
+        : {}),
+    },
+    ads: [false],
+    backend: [process.env.CHASE_THIEF_OFFLINE !== '1'],
+    targets: [
+      {
+        platform: 'wechat',
+        type: 'minigame',
+        ads: 'configured',
+        appIds: { 'chase-thief': process.env.CHASE_THIEF_WECHAT_APP_ID || '' },
+        adUnits: { 'chase-thief': process.env.CHASE_THIEF_WECHAT_AD_UNIT_ID || '' },
+      },
+      {
+        platform: 'taptap',
+        type: 'h5',
+        ads: 'configured',
+        adUnits: { 'chase-thief': process.env.CHASE_THIEF_TAPTAP_H5_AD_UNIT_ID || '' },
+      },
+    ],
+  },
   'my-orchard': {
     version: 2,
     outputRoot: nightBuild.outputRoot,
@@ -341,7 +371,7 @@ const profiles = {
   },
   ...Object.fromEntries(clubGames.map((game) => [game, clubProfile([game])])),
   ...Object.fromEntries(
-    ['cage-rescue', 'carding-car', 'chase-thief'].map((game) => [
+    ['cage-rescue', 'carding-car'].map((game) => [
       game,
       {
         version: 2,

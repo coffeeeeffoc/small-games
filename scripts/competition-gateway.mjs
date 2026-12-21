@@ -30,6 +30,7 @@ export function isPublicCompetitionPath(pathname) {
     pathname === '/api/competition/v1/games/my-orchard/diary' ||
     pathname.includes('/club') ||
     pathname.startsWith('/api/competition/v1/games/skybound-odyssey/runs/') ||
+    pathname.startsWith('/api/competition/v1/games/chase-thief/runs/') ||
     pathname.startsWith('/api/competition/v1/runs/cops-robbers-realtime')
   )
     return competitionPaths.test(pathname) && pathname.startsWith('/api/competition/v1/');

@@ -13,7 +13,7 @@ const snapshot = () => ({
 });
 it('has exactly fifteen implemented IDs and the same canonical digest independent of JSON key order', () => {
   const normalized = normalizeControlSnapshot(snapshot());
-  expect(CONTROL_GAME_IDS).toHaveLength(15);
+  expect(CONTROL_GAME_IDS).toHaveLength(16);
   expect(CONTROL_GAME_IDS).not.toContain('tianxia-chalu');
   expect(normalized.apiOrigins).toEqual(['https://a.example', 'https://z.example']);
   const reversed = {
@@ -58,7 +58,10 @@ it('rejects missing/unknown game keys, origins, states, versions and digest drif
 it('verifies the original eleven-game digest before adding disabled night in memory', () => {
   const games = Object.fromEntries(
     CONTROL_GAME_IDS.filter(
-      (id) => !['night-overwatch', 'tetracube', 'skybound-odyssey', 'my-orchard'].includes(id),
+      (id) =>
+        !['night-overwatch', 'tetracube', 'skybound-odyssey', 'my-orchard', 'chase-thief'].includes(
+          id,
+        ),
     ).map((id) => [id, 'enabled']),
   );
   const legacy = { apiOrigins: ['https://a.example'], games };
@@ -81,7 +84,11 @@ it('verifies the original eleven-game digest before adding disabled night in mem
 it('preserves the twelve-game digest and rejects Tetracube without Night Overwatch', () => {
   const games = Object.fromEntries(
     CONTROL_GAME_IDS.filter(
-      (id) => id !== 'tetracube' && id !== 'skybound-odyssey' && id !== 'my-orchard',
+      (id) =>
+        id !== 'tetracube' &&
+        id !== 'skybound-odyssey' &&
+        id !== 'my-orchard' &&
+        id !== 'chase-thief',
     ).map((id) => [id, 'enabled']),
   );
   const legacy = { apiOrigins: [], games };
@@ -106,10 +113,9 @@ it('preserves the twelve-game digest and rejects Tetracube without Night Overwat
 
 it('verifies the full signed 13-game catalog before normalizing skybound to disabled', () => {
   const games = Object.fromEntries(
-    CONTROL_GAME_IDS.filter((id) => id !== 'skybound-odyssey' && id !== 'my-orchard').map((id) => [
-      id,
-      'enabled',
-    ]),
+    CONTROL_GAME_IDS.filter(
+      (id) => id !== 'skybound-odyssey' && id !== 'my-orchard' && id !== 'chase-thief',
+    ).map((id) => [id, 'enabled']),
   );
   const old = { apiOrigins: [], games };
   const before = createHash('sha256').update(JSON.stringify(old)).digest('hex');
@@ -124,7 +130,10 @@ it('verifies the full signed 13-game catalog before normalizing skybound to disa
 
 it('preserves schema6 digest and existing orchard service availability', () => {
   const games = Object.fromEntries(
-    CONTROL_GAME_IDS.filter((id) => id !== 'my-orchard').map((id) => [id, 'enabled']),
+    CONTROL_GAME_IDS.filter((id) => id !== 'my-orchard' && id !== 'chase-thief').map((id) => [
+      id,
+      'enabled',
+    ]),
   );
   const legacy = { apiOrigins: [], games };
   const digest = createHash('sha256').update(JSON.stringify(legacy)).digest('hex');
@@ -135,4 +144,16 @@ it('preserves schema6 digest and existing orchard service availability', () => {
   const wrong = { ...games, 'my-orchard': 'enabled' };
   Reflect.deleteProperty(wrong, 'skybound-odyssey');
   expect(() => controlSnapshotDigest({ ...legacy, games: wrong })).toThrow();
+});
+
+it('retains the signed catalog before adding harbor and waits for explicit activation', () => {
+  const games = Object.fromEntries(CONTROL_GAME_IDS.slice(0, -1).map((id) => [id, 'enabled']));
+  const legacy = { apiOrigins: [], games };
+  expect(controlSnapshotDigest(legacy)).toBe(
+    createHash('sha256').update(JSON.stringify(legacy)).digest('hex'),
+  );
+  expect(normalizeControlSnapshot(legacy).games['chase-thief']).toBe('disabled');
+  const bad = { ...games, 'chase-thief': 'enabled' };
+  Reflect.deleteProperty(bad, 'my-orchard');
+  expect(() => controlSnapshotDigest({ ...legacy, games: bad })).toThrow();
 });

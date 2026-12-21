@@ -12,6 +12,8 @@ const types = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.jpg': 'image/jpeg',
 };
 const fixed = new Set([
   'index.html',
@@ -20,7 +22,6 @@ const fixed = new Set([
   'dev-mode.js',
   'build-info.json',
   'art/icon.webp',
-  'art/facades.webp',
 ]);
 export function assetFor(requestUrl) {
   const pathname = decodeURIComponent(requestUrl.split('?')[0]);
@@ -33,7 +34,7 @@ export function assetFor(requestUrl) {
   )
     return null;
   return fixed.has(asset) ||
-    /^(?:game\/(?:core\/)?[A-Za-z]+\.js|art\/[a-z-]+\.(?:json|png|wav)|vendor\/cocos\/(?:cc\.js|provenance\.json|LICENSE))$/.test(
+    /^(?:game\/(?:core\/)?[A-Za-z]+\.js|art\/[a-z-]+\.(?:json|png|jpg|wav|mp3)|vendor\/cocos\/(?:cc\.js|provenance\.json|LICENSE))$/.test(
       asset,
     )
     ? asset

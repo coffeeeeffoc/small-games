@@ -140,7 +140,7 @@ export interface Coin {
   collected: boolean;
   value: number;
 }
-export function waveAt(index: number, seed: number, departure: District): Obstacle[] {
+export function waveAt(index: number, seed: number, departure: District, chapter = 0): Obstacle[] {
   const at = 38 + index * WAVE_SPACING;
   const segment = segmentInfo(Math.floor(at / SEGMENT_LENGTH), seed, departure);
   const local = at - segment.start;
@@ -161,12 +161,14 @@ export function waveAt(index: number, seed: number, departure: District): Obstac
       : [];
   }
   // Matching full-width rows teach timed actions without ever mixing incompatible moves.
-  if (index >= 3 && index % 3 === 0) {
+  const offset = chapter > 1 ? Math.floor(hash(chapter, seed) * 5) + chapter : 0;
+  const pattern = index + offset;
+  if (pattern >= 3 && pattern % 3 === 0) {
     return [0, 1, 2].map((lane) => ({
       id: `w${index}-${lane}`,
       at,
       lane,
-      type: index % 6 === 3 ? 'barrier' : 'beam',
+      type: pattern % 6 === 3 ? 'barrier' : 'beam',
       fullWidth: true,
       resolved: false,
       offset: 0,
@@ -174,16 +176,16 @@ export function waveAt(index: number, seed: number, departure: District): Obstac
     }));
   }
   const kind =
-    index < 3
-      ? OBSTACLE_TYPES[index]
-      : index === 4
+    pattern < 3
+      ? OBSTACLE_TYPES[pattern]
+      : pattern === 4
         ? 'gap'
         : OBSTACLE_TYPES[Math.floor(hash(index + 32, seed) * 6)];
-  const lane = index < 3 ? 1 : Math.floor(hash(index + 87, seed) * 3);
+  const lane = pattern < 3 ? 1 : Math.floor(hash(index + 87, seed) * 3);
   const result: Obstacle[] = [
     { id: `w${index}-a`, at, lane, type: kind, resolved: false, offset: 0, wave: index },
   ];
-  if (index >= 3) {
+  if (pattern >= 3) {
     const otherLane = (lane + 1 + Math.floor(hash(index + 209, seed) * 2)) % 3;
     const type = OBSTACLE_TYPES[Math.floor(hash(index + 887, seed) * 6)];
     result.push({
@@ -207,11 +209,23 @@ export function coinsAt(index: number, seed: number, departure: District): Coin[
       ? 1
       : Math.floor(hash(index + 607, seed) * 3);
   // Coin strings are a voluntary risk/reward route, never the only safe path.
-  return [0, 1, 2].map((n) => ({
-    id: `c${index}-${n}`,
-    at: at + 7 + n * 3.2,
-    lane,
-    collected: false,
-    value: segment.fork ? 2 : 1,
-  }));
+  const opening =
+    index === 0
+      ? [9, 12.2, 15.4, 18.6].map((at, i) => ({
+          id: 'welcome-' + i,
+          at,
+          lane: 1,
+          collected: false,
+          value: 1,
+        }))
+      : [];
+  return opening.concat(
+    [0, 1, 2].map((n) => ({
+      id: `c${index}-${n}`,
+      at: at + 7 + n * 3.2,
+      lane,
+      collected: false,
+      value: segment.fork ? 2 : 1,
+    })),
+  );
 }

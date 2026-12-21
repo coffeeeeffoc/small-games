@@ -9,9 +9,10 @@ export const repo = fileURLToPath(new URL('../../', import.meta.url));
 export const shared = path.join(repo, 'platforms/creator-club');
 export const clubGames = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'];
 export const creatorGames = [...clubGames, 'my-orchard'];
+export const wechatCreatorGames = [...creatorGames, 'chase-thief'];
 export const localApi = 'https://nas.hc2a5c9f0.nyat.app:29549/games-test/api/competition/v1';
 export function gameRoot(id) {
-  assert(creatorGames.includes(id), 'Unknown Creator game');
+  assert(wechatCreatorGames.includes(id), 'Unknown Creator game');
   return path.join(repo, 'games', id === 'xiangqi-five' ? 'submodules' : 'local', id);
 }
 export const json = async (file) => JSON.parse(await readFile(file, 'utf8'));
@@ -49,7 +50,12 @@ export async function stageProject(id, target) {
     await save(file, settings);
   }
   const resources = path.join(assets, 'resources');
-  await cp(path.join(root, 'creator/art'), resources, { recursive: true });
+  const chase = id === 'chase-thief';
+  if (chase) {
+    assert.equal(target, 'wechatgame');
+    const { packArt } = await import('../../games/local/chase-thief/scripts/pack-art.mjs');
+    await packArt(path.join(resources, 'art'));
+  } else await cp(path.join(root, 'creator/art'), resources, { recursive: true });
   if (id === 'my-orchard') {
     // The orchard shares the Creator scene, renderer and channel adapters only.
     await cp(path.join(shared, 'src/Paint.ts'), path.join(scripts, 'Paint.ts'));
@@ -59,8 +65,9 @@ export async function stageProject(id, target) {
       await cp(path.join(root, 'creator', name), path.join(scripts, name));
     return { stage, game, root };
   }
-  await createSounds(resources, id);
+  if (!chase) await createSounds(resources, id);
   const roots = new Map([
+    [path.join(repo, 'platforms/competition'), 'shared/competition'],
     [path.join(shared, 'src'), ''],
     [path.join(root, 'creator'), 'game'],
     [path.join(repo, 'games/local/carrom-club/src/club-wallet.mjs'), 'shared/wallet'],
@@ -69,6 +76,8 @@ export async function stageProject(id, target) {
   ]);
   const seen = new Set();
   function destination(file) {
+    if (chase && file === path.join(root, 'assets/scripts/Entry.ts'))
+      return path.join(scripts, 'Club.ts');
     for (const [dir, prefix] of roots) {
       if (file === dir) return path.join(scripts, prefix + '.ts');
       if (!file.startsWith(dir + path.sep)) continue;
@@ -100,6 +109,10 @@ export async function stageProject(id, target) {
     await mkdir(path.dirname(to), { recursive: true });
     await writeFile(to, result + src.slice(offset));
     return to;
+  }
+  if (chase) {
+    await stageScript(path.join(root, 'assets/scripts/Entry.ts'));
+    return { stage, game, root };
   }
   await stageScript(path.join(shared, 'src/Club.ts'));
   assert((await readdir(scripts)).includes('game'), 'Missing selected game adapter');

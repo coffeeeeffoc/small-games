@@ -15,6 +15,7 @@ import { createCompetitionStore } from '../../../services/runtime-api/dist/compe
 import { createRankedStore } from '../../../services/runtime-api/dist/competition/ranked-store.js';
 import { registerCompetition } from '../../../services/runtime-api/dist/competition/routes.js';
 import { rankedRules } from '../../../services/runtime-api/rules/ranked-games.mjs';
+import chase from '../../../services/runtime-api/rules/chase.mjs';
 import cops from '../../../services/runtime-api/rules/cops.mjs';
 import street from '../../../services/runtime-api/rules/realtime.mjs';
 import chess from '../../../services/runtime-api/rules/chess.mjs';
@@ -47,6 +48,7 @@ const scripts = [
   '024-tetracube-club',
   '025-skybound-club',
   '026-orchard-bulletin',
+  '028-chase-thief-club',
 ];
 const adminMigrations = [
   '002-control-center',
@@ -55,6 +57,7 @@ const adminMigrations = [
   '005-night-operations',
   '006-skybound-control',
   '007-my-orchard-control',
+  '008-chase-thief-control',
 ];
 const password = () => randomBytes(28).toString('hex');
 export async function fixture() {
@@ -185,7 +188,7 @@ export async function fixture() {
     );
     const store = createCompetitionStore(
       runtime.db,
-      new Map([cops, street, chess].map((rule) => [rule.id, rule])),
+      new Map([cops, street, chess, chase].map((rule) => [rule.id, rule])),
     );
     const ranked = createRankedStore(
       runtime.db,
@@ -213,9 +216,9 @@ export async function fixture() {
       (e) => (e.cause || e).code === '42501',
     );
     const manage = async (id, i, coins = 80 + 10 * i) => {
-      assert(clubGames.includes(id));
+      assert(clubGames.includes(id) || id === chase.id);
       const now = Date.now();
-      const title = ['海湾小队集合', '港口夜巡通知', '竹林棋会开场'][i];
+      const title = ['海湾小队集合', '港口夜巡通知', '竹林棋会开场', '晴港开航补给'][i];
       const item = {
         id: 'opening',
         enabled: true,
@@ -224,6 +227,7 @@ export async function fixture() {
           '海湾的钟声响了。试试让两名队员守住路口，第三名从侧面包抄。',
           '第一班夜巡从岔路口出发。安排两人守住出口，再派第三名队员追赶。',
           '今日棋谱是「十字路口」。先找两条线的交点，再留一辆车接应。',
+          '新的追捕委托已经送达。领取金币，换一套喜欢的装扮再出发吧！',
         ][i],
         startsAt: now - 10000,
         endsAt: now + 7200000,

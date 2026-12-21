@@ -59,6 +59,15 @@ export function createRankedStore(
         );
         run.killEpoch = policy?.killEpoch ?? 0;
         const rule = retainedRule(rules, run.game, run.version, release?.ranked)!;
+        if (run.game === 'chase-thief') {
+          const { level } = (run.state as { run: { level: number } }).run;
+          if (level > 1) {
+            const unlocked = await tx.execute(
+              sql`select 1 from runtime.club_clears where game=${run.game} and player_id=${run.playerId} and mode='campaign' and level=${level - 1}`,
+            );
+            if (!unlocked.length) throw new CompetitionError('LEVEL_LOCKED', 422);
+          }
+        }
         if (run.game === 'skybound-odyssey') await configureSkybound(tx, run.playerId, run.state);
         if (run.game === 'night-overwatch' && rule.progression && rule.configure) {
           run.loadout = run.offline

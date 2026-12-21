@@ -53,7 +53,10 @@ test('HTTP server serves runtime JavaScript with MIME, HEAD and safe error respo
   assert.equal(script.headers['content-type'], 'text/javascript; charset=utf-8');
   assert.equal(script.headers['x-content-type-options'], 'nosniff');
   assert(script.body.length > 0);
-  for (const name of ['icon', 'facades']) {
+  assert.equal((await call('/art/walls.jpg')).headers['content-type'], 'image/jpeg');
+  assert.equal((await call('/art/plaza.mp3')).headers['content-type'], 'audio/mpeg');
+  assert.equal((await call('/art/facades.webp')).status, 404);
+  for (const name of ['icon']) {
     const webp = await call('/art/' + name + '.webp');
     assert.equal(webp.status, 200);
     assert.equal(webp.headers['content-type'], 'image/webp');

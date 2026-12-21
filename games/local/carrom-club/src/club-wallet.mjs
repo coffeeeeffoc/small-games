@@ -126,6 +126,120 @@ export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].in
 // probabilities use the same contract on the client and on the authoritative server.
 export function gameGoods(game) {
   if (game === 'carrom-club') return GOODS;
+  if (game === 'chase-thief')
+    return [
+      {
+        id: 'lagoon',
+        slot: '主题',
+        name: '薄荷小巷',
+        price: 30,
+        detail: '青绿百叶与海风，搭配凉爽的薄荷色控件。',
+      },
+      {
+        id: 'citrus',
+        slot: '主题',
+        name: '橘子码头',
+        price: 35,
+        detail: '晴日果市，橘黄棚布与海蓝木窗。',
+      },
+      {
+        id: 'dusk',
+        slot: '主题',
+        name: '星灯夜航',
+        price: 60,
+        detail: '深蓝街道亮起冷紫灯光，金色金币更显眼。',
+      },
+      {
+        id: 'dawn',
+        slot: '主题',
+        name: '追光落日',
+        price: 45,
+        detail: '蜜橘天际线与晚霞下的暖色路面。',
+      },
+      {
+        id: 'blossom',
+        slot: '主题',
+        name: '花见春风',
+        price: 50,
+        detail: '樱花色的街巷，搭配柔粉色屋顶与花瓣。',
+      },
+      { id: 'frost', slot: '皮肤', name: '冰川白', price: 25, detail: '云白运动外套，海蓝饰边。' },
+      { id: 'jade', slot: '皮肤', name: '风行绿', price: 30, detail: '翠绿外套，白色竞速条。' },
+      { id: 'berry', slot: '皮肤', name: '莓果红', price: 30, detail: '红色运动夹克，明黄挎包。' },
+      {
+        id: 'violet',
+        slot: '皮肤',
+        name: '夜巡紫',
+        price: 40,
+        detail: '紫罗兰运动夹克，浅紫袖口。',
+      },
+      {
+        id: 'sea-glass',
+        slot: '主题色',
+        name: '海盐青',
+        price: 15,
+        detail: '独立改变按钮主色，保留街区。',
+      },
+      {
+        id: 'sakura',
+        slot: '主题色',
+        name: '珊瑚红',
+        price: 15,
+        detail: '按钮与选中项换上珊瑚红。',
+      },
+      {
+        id: 'bloom',
+        slot: '特效',
+        name: '金色焰火',
+        price: 25,
+        detail: '冲刺时身边飞出金色星星。',
+      },
+      {
+        id: 'ice-spark',
+        slot: '特效',
+        name: '蓝星轨迹',
+        price: 25,
+        detail: '冲刺释放冰蓝色光环。',
+      },
+      {
+        id: 'chime',
+        slot: '音效',
+        name: '玻璃风铃',
+        price: 20,
+        detail: '收集失物时奏响清亮的风铃。',
+      },
+      {
+        id: 'portrait',
+        slot: '头像',
+        name: '橙衣飞客',
+        price: 15,
+        detail: '个人名片换成蒙面小贼。',
+      },
+      { id: 'laurel', slot: '装饰', name: '星光徽章', price: 15, detail: '在头像上佩戴一枚金星。' },
+      {
+        id: 'tea-stickers',
+        slot: '表情',
+        name: '赛场应援',
+        price: 15,
+        days: 7,
+        detail: '在聊天中发送「接招」「漂亮」。',
+      },
+      {
+        id: 'slide',
+        slot: '转场',
+        name: '侧身闪过',
+        price: 15,
+        detail: '界面沿移动方向滑入，返回方向相反。',
+      },
+      { id: 'zoom', slot: '转场', name: '弹力跳', price: 15, detail: '切换时新页面轻盈弹入。' },
+      {
+        id: 'dissolve',
+        slot: '转场',
+        name: '云雾淡入',
+        price: 10,
+        detail: '短暂的浅色云雾软化切换。',
+      },
+    ];
   if (game === 'tetracube')
     return [
       {
@@ -324,6 +438,58 @@ export function claimTask(wallet, id) {
   if (wallet.receipts.includes(key)) return '这项任务已经领取';
   wallet.balance += task.coins;
   wallet.receipts.push(key);
+  return '任务完成 · +' + task.coins + ' 金币';
+}
+
+// Calendar days use the same UTC+8 date as the authoritative sign-in and spin.
+export function chasePeriods(at) {
+  const date = new Date(at + 8 * 3600000);
+  const day = date.toISOString().slice(0, 10);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return { day, week: date.toISOString().slice(0, 10) };
+}
+export function countChaseGame(wallet, at) {
+  const { day, week } = chasePeriods(at);
+  wallet.dailyCount = wallet.lastPlayed === day ? (wallet.dailyCount || 0) + 1 : 1;
+  wallet.weeklyCount = wallet.lastWeek === week ? (wallet.weeklyCount || 0) + 1 : 1;
+  wallet.lastPlayed = day;
+  wallet.lastWeek = week;
+}
+export function chaseTasks(wallet, at) {
+  const { day, week } = chasePeriods(at);
+  return [
+    {
+      id: 'day',
+      label: '今日出勤',
+      target: 1,
+      coins: 15,
+      progress: wallet.lastPlayed === day ? wallet.dailyCount : 0,
+      claimed: wallet.dayClaim >= day,
+      period: day,
+    },
+    {
+      id: 'week',
+      label: '每周追缉',
+      target: 5,
+      coins: 60,
+      progress: wallet.lastWeek === week ? wallet.weeklyCount : 0,
+      claimed: wallet.weekClaim >= week,
+      period: week,
+    },
+    ...CLUB_TASKS.map((t) => ({
+      ...t,
+      progress: wallet.games,
+      claimed: wallet.receipts.includes('task:' + t.id),
+    })),
+  ];
+}
+export function claimChaseTask(wallet, id, at) {
+  if (id !== 'day' && id !== 'week') return claimTask(wallet, id);
+  const task = chaseTasks(wallet, at).find((t) => t.id === id);
+  if (task.claimed) return '这项任务已经领取';
+  if (!(task.progress >= task.target)) return '还未达成任务';
+  wallet[id + 'Claim'] = task.period;
+  wallet.balance += task.coins;
   return '任务完成 · +' + task.coins + ' 金币';
 }
 

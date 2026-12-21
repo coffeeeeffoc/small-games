@@ -1,0 +1,176 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>晴港飞追 · 交互总图</title>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: #0a244a;
+    color: #f5fbff;
+    font: 16px/1.65 system-ui;
+  }
+  main {
+    margin: auto;
+    max-width: 1150px;
+    padding: 2em 1em;
+  }
+  section {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(276px, 1fr));
+    gap: 1.5em;
+  }
+  article {
+    min-width: 0;
+  }
+  button,
+  a {
+    background: #1b58a2;
+    display: inline-block;
+    margin: 0.18em;
+    color: white;
+    font: inherit;
+    border-radius: 16px;
+    padding: 0.42em 0.85em;
+    border: 0;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  button:hover,
+  a:hover,
+  button:focus,
+  article:target h2 {
+    color: #ffcd42;
+  }
+  h2 {
+    font-size: 1.1em;
+  }
+  figure {
+    margin: 0;
+    background: url(concept.jpg);
+    aspect-ratio: 345/762;
+    background-size: 305% 202%;
+    border-radius: 18px;
+    cursor: zoom-in;
+  }
+  p {
+    margin: 0.55em 0;
+    color: #bce7ff;
+  }
+  nav {
+    margin-bottom: 1em;
+  }
+  dialog {
+    background: #0a244a;
+    color: white;
+    border: 2px solid #61baff;
+    border-radius: 24px;
+    width: min(96vw, 430px);
+  }
+  dialog::backdrop {
+    background: #051531c9;
+  }
+  dialog figure {
+    max-height: 63vh;
+    margin: auto;
+    cursor: zoom-out;
+  }
+  #extra {
+    font-weight: bold;
+    margin-top: 1.5em;
+  }
+  strong {
+    color: #ffcb43;
+  }
+</style>
+<main>
+  <h1>小贼哪里跑 · 晴港飞追</h1>
+  <p>
+    竖屏动线与美术目标 · 概念图，示例人物、文案及数值以运行状态为准。点图放大，点目的页切换，按 Esc
+    收起。
+  </p>
+  <nav></nav>
+  <section></section>
+  <div id="extra"></div>
+</main>
+<dialog>
+  <div></div>
+  <button onclick="this.parentNode.close()">收起</button>
+</dialog>
+<script>
+  const screens = [
+    [
+      '首页',
+      '头像查看名片与战绩，金币跳转商店。点击开始追捕直接继续上一委托。',
+      '追捕 选关 商店 好友 任务 转盘 信箱 竞速 设置',
+    ],
+    ['追捕', '跟着金币换道。看清路障再上滑或下滑。点亮闪电后可冲刺。', '暂停 追捕成功 逃脱'],
+    ['选关', '翻街区，点已解锁的票根查看要求。未通关时保留上一关的最佳成绩。', '追捕 无尽 首页'],
+    ['商店', '选择主题、造型或转场。先预览再确认购买。取消回原商品。', '详情 背包 转盘 首页'],
+    ['好友', '切换在线玩家、好友、申请。从名片可申请、私聊和约战。', '名片 大厅 信箱 竞速 首页'],
+    ['追捕成功', '收回失物后查看时间与得分。无辅助的有效成绩由服务器回放。', '追捕 选关 排行 首页'],
+    ['暂停', '暂离自动暂停单机。回到原场景后手动继续。', '设置 保护 追捕 首页'],
+    ['逃脱', '指出是掉入沟壑、体力耗尽或追距不足。重试保留街区。', '追捕 选关 首页'],
+    ['保护', '包内有广告时才出现。完播得五秒普通保护，取消或失败不扣次数。', '暂停'],
+    ['无尽', '换街区看预览，旧纪录单独保留。', '追捕 首页'],
+    ['竞速', '人机练习和同机轮流挑战不影响线上积分。', '追捕 交接 匹配 房间 好友 首页'],
+    ['交接', '同一条路线轮流跑，第二人接手后再开始。', '追捕 竞速'],
+    ['匹配', '等待中可取消，配对成功倒数发车。', '联机 竞速'],
+    ['房间', '可设密码，按房号加入。邀请不含密码，双方准备才开局。', '邀请 联机 竞速'],
+    ['邀请', '接收方确认后加入。口令私下发送。过期、已满或密码错误返回房间列表。', '房间 信箱'],
+    ['联机', '设置不暂停比赛。断线同步原座与赛道。结算返回房间，支持再战。', '设置 恢复 房间 排行'],
+    ['恢复', '重连对账，房间失效则退出。', '联机 房间 首页'],
+    ['名片', '昵称可改，编号不变。对他人可申请、撤回、移除或私聊。', '好友 房间 信箱 首页'],
+    ['大厅', '公开聊天、表情、公开房邀请。', '房间 好友 首页'],
+    ['信箱', '私信和邀请分开。公告与补偿显示有效期，每份补偿领取一次。', '公告 邀请 好友 首页'],
+    ['公告', '核对补偿数额和期限。到账后刷新钱包，已领和过期不可重复领取。', '信箱'],
+    ['任务', '签到、日常、周常、成就。奖励领取后点余额查看可买商品。', '商店 首页'],
+    ['转盘', '看概率、免费数和费用。旋转停止后展示实际结果，查看历史。', '背包 首页'],
+    ['详情', '预览不花钱。试跑不入账。购买后去背包装备。', '试玩 商店 背包'],
+    ['试玩', '不记录成绩，不改变进度或余额。', '详情'],
+    ['背包', '换装、试播转场和还原，皮肤不改变碰撞。', '详情 商店 首页'],
+    ['排行', '按关卡切换分数与用时。对战显示积分、胜率及本人名次。', '选关 竞速 首页'],
+    [
+      '设置',
+      '独立切换配乐、音效、震动、按键、减弱动态。重看引导。按进入前页面原路返回。',
+      '开发工具 暂停 首页',
+    ],
+    ['开发工具', '只在开发模式提供。临时试装、调参和选关与正式数据隔离。', '设置'],
+  ];
+  const $ = (s) => document.querySelector(s),
+    dlg = $('dialog');
+  function openPage(i) {
+    const a = $('#p' + i);
+    dlg.firstElementChild.innerHTML = a.innerHTML;
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+  }
+  const button = (s) =>
+    '<button onclick="openPage(' + screens.findIndex((x) => x[0] === s) + ')">' + s + '</button>';
+  screens.forEach(([title, hint, links], i) => {
+    let a = document.createElement('article');
+    a.id = 'p' + i;
+    a.innerHTML =
+      (i < 6
+        ? '<figure style="background-position:' +
+          (i % 3) * 50 +
+          '% ' +
+          Math.floor(i / 3) * 100 +
+          "%\" onclick=\"document.querySelector('dialog').open?document.querySelector('dialog').close():openPage(" +
+          i +
+          ')"></figure>'
+        : '') +
+      '<h2>' +
+      String(i + 1).padStart(2, '0') +
+      '　' +
+      title +
+      '</h2><p>' +
+      hint +
+      '</p>' +
+      links.split(' ').map(button).join('');
+    $('section').append(a);
+    if (i < 6) $('nav').innerHTML += button(title);
+  });
+</script>

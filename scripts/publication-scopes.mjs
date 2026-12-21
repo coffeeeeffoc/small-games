@@ -3621,7 +3621,9 @@ export const adminControlDeploymentScopePaths = [
   'infra/admin-console/migrations/005-night-operations.sql',
   'infra/admin-console/migrations/006-skybound-control.sql',
   'infra/admin-console/migrations/007-my-orchard-control.sql',
+  'infra/admin-console/migrations/008-chase-thief-control.sql',
   'infra/migrations/026-orchard-bulletin.sql',
+  'infra/migrations/028-chase-thief-club.sql',
 ];
 export const adminDeploymentScopePaths = [
   ...adminControlDeploymentScopePaths,

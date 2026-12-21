@@ -455,13 +455,13 @@ class BackendContracts(unittest.TestCase):
                 sql = command.call_args.args[-1]
                 self.assertIn('BEGIN TRANSACTION READ ONLY', sql)
                 self.assertNotIn('CREATE', sql)
-        for version in (4, 5, 6, 7):
+        for version in (4, 5, 6, 7, 8):
             with patch.object(backend, 'inventory', return_value={'id': 'pg'}), patch.object(backend, 'command', return_value=json.dumps([version]).encode()):
                 self.assertEqual(backend.guard_control_schema(), version)
             authority = backend.authority_module()
             with patch.object(backend, 'guard_control_schema', return_value=version), patch.object(authority, 'require_images', return_value={}) as probe:
                 backend.require_authority({'runtime': 'image'})
-                probe.assert_called_once_with({'runtime': 'image'}, 'AUTHORITY_IMAGE_REQUIRED', control_catalog={4:4,5:4,6:5,7:6}[version], night_operations=version >= 5)
+                probe.assert_called_once_with({'runtime': 'image'}, 'AUTHORITY_IMAGE_REQUIRED', control_catalog={4:4,5:4,6:5,7:6,8:7}[version], night_operations=version >= 5)
 
     def test_existing_public_environment_must_already_match_before_mutation(self):
         selected = {'runtime': item('runtime')}

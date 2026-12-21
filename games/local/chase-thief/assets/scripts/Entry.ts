@@ -5,7 +5,9 @@ import { ChaseGame, loadAssets } from './ChaseGame.ts';
 class ChaseEntry extends cc.Component {
   controller: ChaseGame | null = null;
   async start() {
-    installMaterials();
+    const camera = this.node.getComponentInChildren(cc.Camera);
+    if (camera) camera.enabled = false;
+    installMaterials(false);
     const assets = await loadAssets(false);
     if (!cc.isValid(this.node)) return;
     this.controller = new ChaseGame(this.node.scene!, assets);
@@ -18,5 +20,5 @@ class ChaseEntry extends cc.Component {
     this.controller?.destroy();
   }
 }
-cc._decorator.ccclass('ChaseEntry')(ChaseEntry);
+cc._decorator.ccclass('Club')(ChaseEntry);
 export { ChaseEntry };

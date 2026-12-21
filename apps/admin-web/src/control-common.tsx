@@ -130,4 +130,5 @@ export const gameNames: Record<string, string> = {
   tetracube: '空间俄罗斯方块',
   'skybound-odyssey': '无界滑行',
   'my-orchard': '我的果园',
+  'chase-thief': '小贼哪里跑',
 };

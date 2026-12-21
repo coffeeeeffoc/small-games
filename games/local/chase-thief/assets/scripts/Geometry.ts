@@ -67,6 +67,14 @@ export class Batch {
     parent.addChild(node);
     // Cocos createMesh uses Uint16 indices. Split by triangle with local remapping.
     const source = this.data;
+    // A street block or a character joint normally fits a single 16-bit mesh.
+    // Keep the remap below for larger batches, avoid doubling every small one.
+    if (source.positions.length / 3 < 60000) {
+      const renderer = node.addComponent(cc.MeshRenderer);
+      renderer.setMaterial(mat, 0);
+      renderer.mesh = cc.utils.createMesh(source as any, undefined, { calculateBounds: true });
+      return node;
+    }
     let data: MeshData = { positions: [], normals: [], colors: [], uvs: [], indices: [] };
     let mapping = new Map<number, number>(),
       part = 0;

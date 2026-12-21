@@ -11,9 +11,31 @@ function play(game, label = '开始试玩', suffix = '') {
   link.href = game.path + suffix;
   return link;
 }
-function distance(district) {
-  const save = JSON.parse(localStorage.getItem('chase-thief.progress.v2') || 'null');
-  return Number(save?.best?.[district]?.distance) || 0;
+async function distances() {
+  const key = 'chase-thief.progress.v2';
+  // Read the same origin's current save on request only. Do not create an
+  // empty database for people who have never entered the game.
+  const raw = await new Promise((resolve) => {
+    const open = indexedDB.open('chase-thief-harbor');
+    open.onupgradeneeded = () => open.transaction.abort();
+    open.onerror = open.onblocked = () => resolve(null);
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const q = db.transaction('progress', 'readonly').objectStore('progress').get(key);
+        q.onsuccess = () => resolve(q.result);
+        q.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      } finally {
+        db.close();
+      }
+    };
+  }).catch(() => null);
+  const save = JSON.parse(raw || localStorage.getItem(key) || 'null');
+  return Object.fromEntries(
+    Object.keys(districts).map((id) => [id, Number(save?.best?.[id]?.distance) || 0]),
+  );
 }
 // Reading is opt-in and never opens a new save or writes to an existing one.
 async function card() {
@@ -54,9 +76,10 @@ async function invite(game, box, button) {
     let value;
     if (game.id === 'my-orchard') value = await card();
     else {
-      const district = Object.keys(districts).sort((a, b) => distance(b) - distance(a))[0];
-      if (!distance(district)) throw Error('先完成一场普通追逐，再返回这里发起挑战。');
-      value = district + ':' + distance(district);
+      const records = await distances();
+      const district = Object.keys(districts).sort((a, b) => records[b] - records[a])[0];
+      if (!records[district]) throw Error('先完成一场无尽追逐，再返回这里发起挑战。');
+      value = district + ':' + records[district];
     }
     const response = await fetch('/games-test/local/invite', {
       method: 'POST',
@@ -99,7 +122,7 @@ async function load() {
     if (!game.open) actions.append(el('strong', '维护中，暂不开放新局'));
     else {
       actions.append(play(game));
-      if (game.service === 'invite') {
+      if (game.service === 'invite' || game.id === 'chase-thief') {
         const orchard = game.id === 'my-orchard';
         const button = el('button', orchard ? '邀请串门' : '发起挑战'),
           status = el('span', '');
@@ -109,7 +132,7 @@ async function load() {
             'p',
             orchard
               ? '邀请仅分享本机果树、装扮、伙伴和光照的快照。'
-              : '分享本机最远距离，朋友可挑战同一街区。个人记录不计入公开排名。',
+              : '实时约战请进入游戏点「竞速」。也可以分享无尽模式的本机距离，挑战同一街区。',
           ),
         );
         actions.append(button, status);
@@ -144,11 +167,13 @@ async function load() {
     const [district, target] = value.split(':');
     invitation.append(
       el('h2', districts[district] + ' · 好友挑战 ' + target + ' 米'),
-      el('p', '进入后选择同一街区，跑完返回本页查看对比。'),
+      el('p', '进入后点「无尽」，选择同一街区，跑完返回本页查看对比。'),
     );
     const compare = el('button', '对比我的本机记录');
-    compare.onclick = () => {
-      const best = distance(district);
+    compare.onclick = async () => {
+      const best = await distances()
+        .then((data) => data[district])
+        .catch(() => 0);
       compare.textContent =
         best + ' 米 · ' + (best >= Number(target) ? '挑战达成' : '还差 ' + (target - best) + ' 米');
     };

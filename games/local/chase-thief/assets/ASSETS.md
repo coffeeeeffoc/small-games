@@ -1,5 +1,15 @@
 # 美术与声音来源
 
+## 晴港飞追 1.0.0
+
+海港主画面、标题、按钮图标、六种主题、角色与商店插画、街景纹理和渠道美术来自本次内置 ImageGen 创作。[分层用途、上架图标要求及提示词](../docs/design/harbor/art.md)单列。H5 的 `web-art/icon.webp` 与 `assets/resources/art/icon.png` 由同一张 224 × 224 图导出，解码 RGB 逐字节一致。重新导出后在 `scripts/pack-art.mjs` 更新 PNG 校验值。
+
+`Athlete.ts` 由截面、球体与扫掠几何构建追捕手、橙衣小贼和对手。身体、手脚、头部和背包按关节运动，每帧根据步幅、落地、滑铲、换道和胜负状态改变姿态。赛道由 `World.ts` 生成。场景道具继续使用下文的自制 Blender 导出。`scripts/pack-art.mjs` 留下道具，剔除旧版角色数据和已替代的立面图，微信和 Web 共用导出逻辑。
+
+`scripts/harbor-audio.mjs` 离线合成两段原创循环乐曲和十二个动作提示音。音乐与音效可独立关闭。重建时在游戏目录运行 `node scripts/harbor-audio.mjs`，需要 FFmpeg。没有运行时的 AI 生成、联网取图或在线音频依赖。
+
+## 历史版本
+
 2026-10-22，城市无尽追逐 0.2.0。
 
 Web 包从 `web-art/` 取 `icon.webp` 与 `facades.webp`，Creator 仍读原有 PNG。更新时用 FFmpeg 参数 `-c:v libwebp -lossless 1 -compression_level 6 -pix_fmt bgra` 转码，分别以 `-pix_fmt rgba -f hash -hash sha256 -` 核对解码像素，确认一致后在 `build.mjs` 更新源 PNG 的文件摘要。保留上架图标原件。

@@ -34,7 +34,7 @@ export async function compileCreator(id, target, appId) {
       'base',
       'gfx-webgl',
       'gfx-webgl2',
-      ...(id === 'my-orchard' ? ['3d', 'primitive'] : []),
+      ...(id === 'my-orchard' || id === 'chase-thief' ? ['3d', 'primitive'] : []),
       '2d',
       'ui',
       'tween',
@@ -141,7 +141,7 @@ export async function buildClub(id, target, options = {}) {
     project.setting ??= {};
     project.setting.urlCheck = !(
       !wx.configured &&
-      buildType === 'development' &&
+      (buildType === 'development' || (id === 'chase-thief' && buildType === 'test')) &&
       wx.apiUrl === localApi
     );
     project.projectname = id;
