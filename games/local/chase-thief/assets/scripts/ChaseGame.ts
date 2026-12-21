@@ -413,7 +413,10 @@ export class ChaseGame {
       return;
     }
     this.stack.push(this.page);
-    this.show(id, { id, tab: 0, index: 0, ...params });
+    // The selected case picks the initial chapter only. Browsing a locked
+    // chapter or returning from Help must not jump back to the selected case.
+    const tab = id === 'cases' ? Math.floor((this.selected - 1) / 6) : 0;
+    this.show(id, { id, tab, index: 0, ...params });
     this.play('turn', 0.3);
     preparePage(this);
   }
@@ -888,6 +891,7 @@ export class ChaseGame {
   afterStep() {
     const r = this.run;
     for (const e of drainEvents(r)) {
+      if (typeof e.obstacleId === 'string') this.world.struck = { id: e.obstacleId, at: e.elapsed };
       if (e.type === 'action') {
         const action = e.action as string;
         if (['jump', 'slide', 'dash'].includes(action)) this.play(action, 0.48);

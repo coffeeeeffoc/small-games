@@ -126,3 +126,29 @@ test('an expired live race ends immediately without creating an endless reconnec
   assert.equal(harbor.returning, null);
   assert.equal((await harbor.launch(1)).id, 'next');
 });
+
+test('browsing a locked district preserves the chapter and never changes the playable selection', async () => {
+  const { menuAction, preparePage } = await import('../assets/scripts/Menus.ts');
+  const g = {
+    screen: 'cases',
+    page: { id: 'cases', tab: 0 },
+    harbor: { online: false, unlocked: 5 },
+    selected: 4,
+    progress: { seen: ['cases'] },
+    say() {},
+    persist() {},
+  };
+  menuAction(g, 'tab:1');
+  assert.equal(g.page.tab, 1);
+  menuAction(g, 'case:8');
+  preparePage(g, true);
+  assert.equal(g.page.tab, 1);
+  assert.equal(g.selected, 4);
+  menuAction(g, 'tab:0');
+  assert.equal(g.selected, 4);
+  g.harbor.unlocked = 9;
+  menuAction(g, 'tab:1');
+  assert.equal(g.selected, 7);
+  menuAction(g, 'case:9');
+  assert.equal(g.selected, 9);
+});

@@ -84,7 +84,8 @@ async function wait(p, fn, timeout = 18000) {
     .toBe(true);
 }
 async function capture(p, name) {
-  await p.waitForTimeout(480);
+  // The finish pose and result panel animate in sequence for just over a second.
+  await p.waitForTimeout(name === 'clear' || name === 'winner' ? 1150 : 480);
   const s = await state(p);
   console.log(name, s.screen, s.online, s.balance, s.unlocked, s.room, s.syncMessage, s.toast);
   const buttons = s.controls;
@@ -238,6 +239,18 @@ async function checkCareer(a) {
   await wait(a, (s) => s.online && s.balance === balance);
   assert.equal((await state(a)).gear['主题'], 'lagoon');
   await tap(a, 'cases');
+  await tap(a, 'tab:1');
+  const previewing = (s) =>
+    s.screen === 'cases' &&
+    s.tab === 1 &&
+    s.selected === 1 &&
+    s.controls.some((c) => c.id === 'start' && c.disabled);
+  await wait(a, previewing);
+  await tap(a, 'show-help');
+  await tap(a, 'back');
+  await wait(a, previewing);
+  await capture(a, 'next-chapter');
+  await tap(a, 'tab:0');
   await tap(a, 'start');
   await play(a);
   await wait(a, (s) => s.unlocked === 2 && s.balance === balance + 10);

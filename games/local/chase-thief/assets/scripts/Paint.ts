@@ -474,6 +474,18 @@ export class Paint {
     const size = Math.max(0, Math.min(1, value)) * (w - 4);
     if (size > 0) this.box(x + 2, y + 1.8, size, h - 3.6, h / 2, this.grad(y, h, colors));
   }
+  // The shop reuses the same transform on its postcard, in local coordinates.
+  entrance(kind: string, direction: number, q: number, width: number, height: number) {
+    const c = this.c;
+    if (kind === 'slide') c.translate(direction * q * q * width * (92 / 390), 0);
+    else if (kind === 'zoom') {
+      const s = 1 - 0.14 * q * q + 0.034 * Math.sin(q * Math.PI);
+      c.translate(width / 2, height / 2);
+      c.scale(s, s);
+      c.translate(-width / 2, -height / 2);
+    } else if (kind === 'dissolve') c.globalAlpha *= 1 - Math.min(0.91, q);
+    else c.translate(0, direction * 13 * q * q);
+  }
   sparkle(x: number, y: number, r: number, tint = '#fffbd0') {
     this.path(
       [

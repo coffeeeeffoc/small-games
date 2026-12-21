@@ -110,11 +110,39 @@ test('lightning collects across lanes and smashes ordinary props, but leaves ope
     assert.equal(r.energy, 0);
     assert.equal(r.phase, type === 'gap' ? 'lost' : 'running');
     assert.equal(r.health, type === 'gap' ? 0 : 3);
-    if (type === 'crate') assert.ok(r.events.some((e) => e.type === 'smash'));
+    if (type === 'crate')
+      assert.ok(r.events.some((e) => e.type === 'smash' && e.obstacleId === 'single'));
   }
   for (const settings of [{ mode: 'race' }, { mode: 'campaign' }, { practice: true }]) {
     const r = createRun(settings);
     pauseRun(r);
     assert.equal(rewardProtection(r), false);
+  }
+});
+
+test('only the struck prop animates, including a final hit or a shield, outside replay state', () => {
+  for (const protectedRun of [false, true]) {
+    const r = createRun({ seed: 421 });
+    r.health = 1;
+    r.protection = protectedRun ? 1 : 0;
+    r.obstacles = [0, 1, 2].map((lane) => ({
+      id: 'row-' + lane,
+      type: 'crate',
+      lane,
+      at: 3,
+      wave: 0,
+      resolved: false,
+      offset: 0,
+    }));
+    advanceSteps(r, 18);
+    const strikes = r.events.filter((e) => e.obstacleId);
+    assert.equal(strikes.length, 1);
+    assert.equal(strikes[0].obstacleId, 'row-1');
+    assert.equal(strikes[0].type, protectedRun ? 'deflect' : 'collision');
+    assert.equal(r.phase, protectedRun ? 'running' : 'lost');
+    assert.equal(r.health, protectedRun ? 1 : 0);
+    const state = checkpoint(r);
+    r.events.length = 0;
+    assert.deepEqual(checkpoint(r), state);
   }
 });
