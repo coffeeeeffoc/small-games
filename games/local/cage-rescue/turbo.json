@@ -4,6 +4,8 @@
     "build": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/games/local/carrom-club/src/club-wallet.mjs",
+        "$TURBO_ROOT$/platforms/h5/publishing.js",
         "$TURBO_ROOT$/platforms/competition/client.js",
         "$TURBO_ROOT$/platforms/competition/game-services.js"
       ]

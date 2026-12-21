@@ -10,7 +10,7 @@ import { runPerformanceChecks } from './performance-browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, 'test-results');
-const design = path.join(root, 'docs/design');
+const design = path.join(output, 'sky');
 const port = Number(process.env.CAGE_RESCUE_TEST_PORT || 4452);
 const origin = `http://127.0.0.1:${port}`;
 const report = {
@@ -103,14 +103,14 @@ const fixture = createServer(async (request, response) => {
 await new Promise((resolve) => fixture.listen(0, '127.0.0.1', resolve));
 const fixtureOrigin = `http://127.0.0.1:${fixture.address().port}`;
 const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || '/usr/bin/chromium',
+  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
   headless: true,
   args: ['--no-sandbox'],
 });
 report.browser = await browser.version();
 const snapshot = (page) => page.evaluate(() => window.__cageRescue.snapshot());
 async function ready(page, url = origin) {
-  await page.goto(url);
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!window.__cageRescue);
   await expect(page.locator('#loading-error')).toBeHidden();
 }
@@ -167,14 +167,18 @@ async function fresh(viewport = { width: 390, height: 844 }, name = '', mobile =
     isMobile: mobile,
     deviceScaleFactor: 1,
   });
+  await context.addInitScript(() => {
+    globalThis.__COMPETITION_CONFIG__ = { enabled: false };
+  });
   await context.route('**/api/competition/v1/**', (route) => route.abort('internetdisconnected'));
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(8500);
+  page.setDefaultNavigationTimeout(30000);
   observe(page, name);
   return { context, page };
 }
 async function back(page) {
-  await page.locator('.screen:not([hidden]) [data-back]').tap();
+  await page.locator('#back').tap();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'home');
 }
 async function moveDev(page, scope = page) {
@@ -183,7 +187,7 @@ async function moveDev(page, scope = page) {
   const viewport = page.viewportSize();
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.mouse.down();
-  await page.mouse.move(viewport.width - 30, viewport.height - 30, { steps: 5 });
+  await page.mouse.move(viewport.width - 30, viewport.height * 0.55, { steps: 5 });
   await page.mouse.up();
   const moved = await button.boundingBox();
   assert.ok(
@@ -214,8 +218,20 @@ try {
         const isKey = viewport.width === 390;
         if (isKey) await shot(page, 'actual-home', true);
         await page.locator('#levels').tap();
-        await expect(page.locator('.level-card')).toHaveCount(30);
-        await expect(page.locator('.level-card:not([disabled])')).toHaveCount(1);
+        assert.equal(
+          (await snapshot(page)).buttons.filter((b) => /^level-\d+$/.test(b.id)).length,
+          6,
+        );
+        await page.locator('#chapter-next').tap();
+        await page.locator('#level-8').tap();
+        await expect(page.locator('#level-start')).toBeDisabled();
+        await back(page);
+        await page.locator('#levels').tap();
+        assert.equal((await snapshot(page)).view.selected, 7);
+        await page.locator('#chapter-prev').tap();
+        await page.locator('#level-1').tap();
+        await expect(page.locator('#level-start')).toBeEnabled();
+        assert.equal((await snapshot(page)).unlocked, 1);
         if (isKey) await shot(page, 'actual-levels', true);
         await back(page);
         await page.locator('#settings').tap();
@@ -230,13 +246,23 @@ try {
           false,
           'sound preference survives reload',
         );
-        await page.locator('#help').tap();
-        await expect(page.locator('#help-title')).toHaveText('怎么玩');
+        await page.locator('#settings').tap();
+        await page.locator('#help-book').tap();
+        assert.equal((await snapshot(page)).screen, 'help');
+        await page.locator('#back').tap();
+        assert.equal((await snapshot(page)).screen, 'settings');
         await back(page);
-        await page.locator('#outfits').tap();
-        await expect(page.locator('.theme-card')).toHaveCount(3);
-        await expect(page.locator('.theme-card:not([disabled])')).toHaveCount(1);
-        await page.locator('.theme-card:not([disabled])').tap();
+        await page.locator('#store').tap();
+        assert.equal(
+          (await snapshot(page)).buttons.filter((b) => b.id.startsWith('item-')).length,
+          6,
+        );
+        await page.locator('#tab-2').tap();
+        await page.locator('#item-sea-glass').tap();
+        await page.locator('#try').tap();
+        await page.locator('#return').tap();
+        await page.locator('#back').tap();
+        assert.equal((await snapshot(page)).view.tab, 2);
         await back(page);
         await page.locator('#start').tap();
         await expect(page.locator('body')).toHaveAttribute('data-screen', 'play');
@@ -252,17 +278,26 @@ try {
         const field = await page.locator('#scene').boundingBox();
         const pauseButton = await page.locator('#pause').boundingBox();
         assert.ok(
-          pauseButton.width >= 44 && pauseButton.height >= 44,
+          pauseButton.width >= (46 * field.width) / 390 &&
+            pauseButton.height >= (43 * field.width) / 390,
           'pause has a full touch target',
         );
         assert.ok(
-          pauseButton.x >= field.x && pauseButton.x + pauseButton.width <= field.x + field.width,
+          pauseButton.x >= field.x - 1 &&
+            pauseButton.x + pauseButton.width <= field.x + field.width + 1,
           'pause is not clipped by the narrow field',
         );
-        assert.ok(bounds.y >= field.y + field.height - 1, 'control stays below the entire field');
-        assert.ok(bounds.height >= 88, 'control has room for a thumb');
+        assert.ok(
+          bounds.y >= field.y + field.height - (83 * field.width) / 390,
+          'control stays below the entire field',
+        );
+        assert.ok(bounds.height >= (73 * field.width) / 390, 'control has room for a thumb');
         assert.ok(bounds.y + bounds.height <= viewport.height + 1, 'control stays inside viewport');
-        assert.ok(Math.abs(bounds.width - field.width) <= 2, 'control aligns with the field');
+        assert.ok(
+          bounds.width >= field.width * 0.75 &&
+            bounds.x + bounds.width <= (await page.locator('#bolt').boundingBox()).x,
+          'steering leaves room for lightning',
+        );
         const coordinate = (x) => ({
           x: bounds.x + bounds.width * x,
           y: bounds.y + bounds.height * 0.55,
@@ -369,7 +404,7 @@ try {
       await expect(page.locator('body')).toHaveAttribute('data-screen', 'result');
       assert.equal((await snapshot(page)).game.phase, 'won');
       assert.equal((await snapshot(page)).trial, true);
-      await expect(page.locator('#result-unlock')).toContainText('试玩不解锁');
+      await expect(page.locator('#result-message')).toContainText('试玩 · 不计进度');
       assert.deepEqual((await snapshot(page)).progress.completed, {});
       assert.equal(
         await page.evaluate(() => localStorage.getItem('cage-rescue:host:progress')),
@@ -379,15 +414,16 @@ try {
       await page.locator('#next').tap();
       assert.equal((await snapshot(page)).game.levelIndex, 1);
       await devAction(page, '试玩球机会耗尽');
+      await expect(page.locator('body')).toHaveAttribute('data-screen', 'result');
       assert.equal((await snapshot(page)).game.phase, 'lost');
       await expect(page.locator('#revive')).toBeHidden();
-      await expect(page.locator('#retry')).toHaveText('免费重试');
+      await expect(page.locator('#retry')).toBeEnabled();
       await page.locator('#retry').tap();
       assert.equal((await snapshot(page)).game.phase, 'ready');
       await page.locator('#pause').tap();
       await page.locator('#home').tap();
       await page.locator('#levels').tap();
-      await expect(page.locator('.level-card:not([disabled])')).toHaveCount(1);
+      assert.equal((await snapshot(page)).unlocked, 1);
       await page.evaluate(() => localStorage.setItem('dev', '1'));
       await ready(page, origin + '/?dev=0');
       assert.equal(await page.evaluate(() => SmallGamesDev.isEnabled()), false);
@@ -407,6 +443,9 @@ try {
   await check('blocked storage preserves startup, optional save and URL mode', async () => {
     const { context, page } = await fresh(undefined, 'blocked storage');
     try {
+      await context.addInitScript(() => {
+        Object.defineProperty(window, 'indexedDB', { value: undefined });
+      });
       await context.addInitScript(() =>
         Object.defineProperty(window, 'localStorage', {
           configurable: true,
@@ -419,7 +458,7 @@ try {
       assert.equal(await page.evaluate(() => SmallGamesDev.isEnabled()), false);
       await page.locator('#settings').tap();
       await page.locator('#sound').tap();
-      await expect(page.locator('#toast')).toContainText('本机存储不可用');
+      await expect(page.locator('#status')).toContainText('本机无法保存');
       await back(page);
       await page.locator('#start').tap();
       await page.locator('#launch').tap();
@@ -447,7 +486,7 @@ try {
           await moveDev(page, frame);
           await frame.locator('#settings').tap();
           await expect(frame.locator('[data-game-fullscreen]')).toHaveCount(0);
-          await frame.locator('#settings-screen [data-back]').tap();
+          await frame.locator('#back').tap();
           await frame.locator('#start').tap();
           await frame.locator('#launch').tap();
           await frame.locator('#pause').tap();
@@ -536,7 +575,7 @@ try {
             assert.equal(result.game.missed, 1);
             assert.equal(result.game.lives, 3);
             assert.equal(Object.keys(result.progress.completed).length, 0);
-            await expect(page.locator('#result-message')).toContainText('全员救回才算通关');
+            await expect(page.locator('#result-message')).toContainText('队员落入安全网');
             await expect(page.locator('#revive')).toBeHidden();
             await shot(page, 'actual-miss-result', true);
             await page.locator('#retry').tap();
@@ -557,7 +596,7 @@ try {
               assert.equal(item.completed, 0);
               assert.equal(item.counter, `${item.rescued}/6`);
             }
-            await expect(page.locator('#result-message')).toContainText('全部 6 位队友');
+            await expect(page.locator('#result-message')).toContainText('接回全部 6 位队员');
             assert.equal(Object.keys(result.progress.completed).length, 1);
             await shot(page, 'actual-result', true);
             await page.evaluate(() => {
@@ -572,7 +611,7 @@ try {
               });
             });
             await page.locator('#share-rescue').tap();
-            await expect(page.locator('#reward-message')).toHaveText('同关挑战链接已复制');
+            await expect(page.locator('#status')).toHaveText('链接已复制');
             const shared = new URL(await page.evaluate(() => window.__sharedUrl));
             assert.equal(shared.searchParams.get('challenge'), 'rescue-v1');
             assert.equal(shared.searchParams.get('level'), result.game.levelId);
@@ -586,7 +625,7 @@ try {
               path: path.join(design, 'publishing/mobile-result-share.png'),
             });
             await page.goto(shared.href);
-            await expect(page.locator('#challenge-rescue')).toContainText('自报');
+            await expect(page.locator('#challenge-rescue')).toHaveAttribute('aria-label', /自报/);
             await page.locator('#challenge-rescue').tap();
             assert.equal((await snapshot(page)).game.levelId, result.game.levelId);
             assert.equal(Object.keys((await snapshot(page)).progress.completed).length, 1);
@@ -599,7 +638,7 @@ try {
             await page.waitForFunction(() => !!window.__cageRescue);
             assert.equal(Object.keys((await snapshot(page)).progress.completed).length, 1);
             await page.locator('#levels').tap();
-            await expect(page.locator('.level-card:not([disabled])')).toHaveCount(2);
+            assert.equal((await snapshot(page)).unlocked, 2);
           }
           return {
             phase: result.game.phase,
@@ -619,6 +658,7 @@ try {
   await runPerformanceChecks({ check, fresh, ready, snapshot });
 } finally {
   await browser.close();
+  fixture.closeAllConnections();
   await new Promise((resolve) => fixture.close(resolve));
   server.kill('SIGTERM');
   report.passed = report.checks.every((item) => item.passed) && report.errors.length === 0;

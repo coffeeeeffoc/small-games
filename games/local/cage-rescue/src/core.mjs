@@ -2,7 +2,7 @@ import { LEVELS, VIEWPORT, createEndlessLevel } from './levels.mjs';
 
 export { LEVELS, VIEWPORT } from './levels.mjs';
 // Bump for ranked simulation/content/scoring changes; presentation changes keep this version.
-export const RANKED_RULE_VERSION = 'rescue-ranked-v2';
+export const RANKED_RULE_VERSION = 'rescue-ranked-v3';
 export const FIXED_STEP = 1 / 120;
 export const RULES = Object.freeze({
   left: 16,
@@ -50,6 +50,10 @@ function createState(level, levelIndex = -1) {
     rescued: 0,
     rescueCombo: 0,
     bestRescueCombo: 0,
+    score: 0,
+    perfect: 0,
+    energy: 35,
+    strikes: 0,
     wideUntil: 0,
     missed: 0,
     usedRevive: false,
@@ -92,7 +96,11 @@ export function createEndlessGame(seed = 0) {
 }
 
 function nextEndlessWave(state) {
-  const next = createState(createEndlessLevel(state.endlessWave + 1, state.seed));
+  const next = createState(
+    state.mode === 'rush'
+      ? rushLevel(state.endlessWave + 1, state.seed, state.raceMode)
+      : createEndlessLevel(state.endlessWave + 1, state.seed),
+  );
   const saved = Object.fromEntries(
     [
       'mode',
@@ -104,10 +112,18 @@ function nextEndlessWave(state) {
       'totalRescued',
       'rescueCombo',
       'bestRescueCombo',
+      'score',
+      'perfect',
+      'energy',
+      'strikes',
+      'raceTick',
+      'raceMode',
       'wideUntil',
       'events',
       '_accumulator',
-    ].map((key) => [key, state[key]]),
+    ]
+      .filter((key) => key in state)
+      .map((key) => [key, state[key]]),
   );
   const wave = state.endlessWave + 1;
   Object.assign(state, next, saved, { endlessWave: wave });
@@ -119,9 +135,9 @@ function setPhase(state, phase) {
   state.status = phase;
 }
 
-export function launchBall(state) {
+export function launchBall(state, aim) {
   if (state.phase !== 'ready' || state.lives <= 0 || state.ball.active) return false;
-  const angle = state.level.initialAngle || -0.38;
+  const angle = Number.isFinite(aim) ? clamp(aim, -1.02, 1.02) : state.level.initialAngle || -0.38;
   state.ball.active = true;
   state.ball.x = state.paddle.x;
   state.ball.y = state.paddle.y - state.ball.r - 1;
@@ -179,6 +195,10 @@ export function remainingRescuable(state) {
 
 function checkResult(state) {
   if (!isRunning(state)) return;
+  if (state.mode === 'rush') {
+    if (state.rescued + state.missed >= state.target) nextEndlessWave(state);
+    return;
+  }
   if (state.rescued >= state.target) {
     if (state.mode === 'endless') {
       nextEndlessWave(state);
@@ -212,6 +232,7 @@ function stopBalls(state) {
 
 function resetBall(state) {
   state.extraBalls = [];
+  delete state.ball.boltUntil;
   Object.assign(state.ball, {
     active: false,
     vx: 0,
@@ -312,6 +333,8 @@ function hitEntity(state, entity, kind, ball) {
     return;
   }
   entity.hp--;
+  state.score += kind === 'cage' ? 60 : 15;
+  charge(state, kind === 'cage' ? 19 : 9);
   event(state, 'hit', { kind, id: entity.id, x, y, hp: entity.hp, maxHp: entity.maxHp });
   if (entity.hp === 0) {
     event(state, 'break', { kind, id: entity.id, x, y });
@@ -393,7 +416,9 @@ function moveBall(state, b, dt) {
     if (Math.abs(b.vx) < 18) b.vx = (b.vx < 0 || (b.vx === 0 && previousX < 195) ? -1 : 1) * 18;
     b.vy = -Math.sqrt(state.level.ballSpeed ** 2 - b.vx ** 2);
     b.y = p.y - b.r - 0.01;
-    event(state, 'bounce', { x: b.x, y: b.y, offset });
+    const center = Math.abs(offset) <= 0.29;
+    charge(state, center ? 17 : 6);
+    event(state, 'bounce', { x: b.x, y: b.y, offset, center });
   }
   for (const [kind, entities] of [
     ['cage', state.cages],
@@ -405,7 +430,12 @@ function moveBall(state, b, dt) {
     for (const entity of entities) {
       const solid =
         kind === 'barrier' ? !entity.open : kind === 'device' ? entity.charges > 0 : entity.hp > 0;
-      if (solid && bounceRect(b, entity, previousX, previousY)) {
+      if (!solid) continue;
+      if (b.boltUntil > state.time && (kind === 'brick' || kind === 'cage') && touches(b, entity)) {
+        while (entity.hp > 0) hitEntity(state, entity, kind, b);
+        continue;
+      }
+      if (bounceRect(b, entity, previousX, previousY)) {
         hitEntity(state, entity, kind, b);
         hit = true;
         break;
@@ -428,7 +458,7 @@ function moveBalls(state, dt) {
   state.extraBalls = state.extraBalls.filter((ball) => ball.active);
   if (!state.ball.active && state.extraBalls.length) state.ball = state.extraBalls.shift();
   if (!state.ball.active) {
-    state.lives--;
+    if (state.mode !== 'rush') state.lives--;
     state.rescueCombo = 0;
     event(state, 'ball-lost', { x: state.ball.x, y: VIEWPORT.height, lives: state.lives });
     resetBall(state);
@@ -485,7 +515,20 @@ function movePeople(state, dt) {
         state.wideUntil = Math.max(state.wideUntil, state.realTime + 5);
         event(state, 'rescue-chain', { combo: state.rescueCombo, duration: 5 });
       }
-      event(state, 'rescue', { id: person.id, x: person.x, y: person.y, rescued: state.rescued });
+      const perfect = Math.abs(person.x - p.x) <= p.w * 0.19;
+      const points = 500 + (perfect ? 200 : 0) + Math.min(5, state.rescueCombo - 1) * 60;
+      if (perfect) state.perfect++;
+      state.score += points;
+      charge(state, perfect ? 46 : 25);
+      event(state, 'rescue', {
+        id: person.id,
+        x: person.x,
+        y: person.y,
+        rescued: state.rescued,
+        perfect,
+        points,
+        role: person.role,
+      });
       if (person.role === 'engineer') {
         state.wideUntil = Math.max(state.wideUntil, state.realTime + 8);
         event(state, 'engineer', { duration: 8, x: person.x, y: person.y });
@@ -561,4 +604,123 @@ export function stepGame(state, dt, input = {}) {
     checkResult(state);
   }
   return state;
+}
+
+function charge(state, amount) {
+  if (state.energy >= 100) return;
+  state.energy = Math.min(100, state.energy + amount);
+  if (state.energy === 100) event(state, 'charged');
+}
+function touches(ball, obj) {
+  return (
+    (ball.x - clamp(ball.x, obj.x, obj.x + obj.w)) ** 2 +
+      (ball.y - clamp(ball.y, obj.y, obj.y + obj.h)) ** 2 <=
+    ball.r ** 2
+  );
+}
+export function boltTarget(state) {
+  const x = state.paddle.x;
+  return state.cages
+    .filter((c) => c.hp > 0)
+    .sort((a, b) => Math.abs(a.x + a.w / 2 - x) - Math.abs(b.x + b.w / 2 - x) || b.y - a.y)[0];
+}
+
+// Recall even a plummeting ball. The steering decision belongs to the player;
+// the nearest column is highlighted before tapping. Steel still blocks the bolt.
+export function fireBolt(state) {
+  if (state.energy < 100 || state.phase !== 'playing' || !state.ball.active) return false;
+  const target = boltTarget(state);
+  if (!target) return false;
+  const b = state.ball;
+  event(state, 'bolt', { x: b.x, y: b.y, to: state.paddle.x });
+  b.x = state.paddle.x;
+  b.y = state.paddle.y - b.r - 1;
+  const dx = target.x + target.w / 2 - b.x,
+    dy = target.y + target.h / 2 - b.y;
+  const speed = state.level.ballSpeed;
+  b.vx = (dx * speed) / Math.hypot(dx, dy);
+  b.vy = (dy * speed) / Math.hypot(dx, dy);
+  b.boltUntil = state.time + 1.95;
+  state.energy = 0;
+  state.strikes++;
+  return true;
+}
+
+// Use the collision code itself to sample the first contact and exit direction.
+// This only runs when the ready paddle / aim changes.
+export function guidePath(state, aim) {
+  if (state.phase !== 'ready') return [];
+  const ghost = JSON.parse(JSON.stringify(state));
+  ghost.events = [];
+  launchBall(ghost, aim);
+  const b = ghost.ball;
+  const points = [{ x: b.x, y: b.y }];
+  let after = 0;
+  for (let i = 0; i < 365 && b.active; i++) {
+    ghost.events.length = 0;
+    moveBall(ghost, b, FIXED_STEP);
+    if (ghost.events.length) {
+      points.push({ x: b.x, y: b.y });
+      if (after) break;
+      after = 1;
+    }
+    if (after && ++after > 35) {
+      points.push({ x: b.x, y: b.y });
+      break;
+    }
+  }
+  return points;
+}
+
+export const RUSH_VERSION = 'sky-rescue-1';
+export const RUSH_TICKS = 7200;
+export const RUSH_COUNTDOWN = 3000;
+export const rushClock = (elapsed) =>
+  clamp(Math.floor((elapsed - RUSH_COUNTDOWN) * 0.12), 0, RUSH_TICKS);
+function rushLevel(wave, seed, mode) {
+  const group = mode === 'split' ? [8, 11, 17, 24] : [1, 2, 4, 5];
+  const level = createEndlessLevel(
+    group[(wave - 1 + ((seed >>> 0) % group.length)) % group.length],
+    seed ^ wave,
+  );
+  level.id = 'relay-' + wave;
+  level.ballSpeed = 401;
+  level.personSpeed = 106;
+  level.releaseGap = 1.05;
+  level.cages.forEach((c) => (c.hp = 1));
+  level.bricks.forEach((b) => (b.hp = 1));
+  return level;
+}
+export function newRush(seed, mode = 'sprint') {
+  if (!['sprint', 'split'].includes(mode)) throw new Error('Unknown race');
+  return Object.assign(createState(rushLevel(1, seed, mode)), {
+    seed,
+    mode: 'rush',
+    raceMode: mode,
+    raceTick: 0,
+    endlessWave: 1,
+    energy: 75,
+  });
+}
+export function rushStep(s, input = {}) {
+  if (s.raceTick >= RUSH_TICKS || s.withdrawn) return;
+  const ready = s.phase === 'ready';
+  if (ready) launchBall(s);
+  const fired = input.bolt && fireBolt(s);
+  const launchEvents = ready || fired ? s.events.slice(-(Number(ready) + Number(!!fired))) : null;
+  stepGame(s, FIXED_STEP, input);
+  if (launchEvents) s.events.unshift(...launchEvents);
+  s.raceTick++;
+  if (s.raceTick === RUSH_TICKS) {
+    setPhase(s, 'won');
+    stopBalls(s);
+  }
+}
+export function rushCompare(a, b) {
+  return (
+    Number(!!b.withdrawn) - Number(!!a.withdrawn) ||
+    a.score - b.score ||
+    a.totalRescued - b.totalRescued ||
+    a.perfect - b.perfect
+  );
 }

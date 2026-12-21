@@ -43,6 +43,7 @@ const mutation = z
       'unequip',
       'sign',
       'daily',
+      'weekly',
       'draw',
       'drawPaid',
       'claim',
@@ -93,6 +94,8 @@ export async function creditClubGame(
   if (!rows.length && !matchId) return;
   if (rows.length) wallet.balance += 10;
   wallet.games++;
+  if (game === 'cage-rescue')
+    (await rules).countRescueGame(wallet, new Date(at + 8 * 3600000).toISOString().slice(0, 10));
   if (game === 'chase-thief') (await rules).countChaseGame(wallet, at);
   if (game === 'tetracube')
     wallet.lastPlayed = new Date(at + 8 * 3600000).toISOString().slice(0, 10);
@@ -112,7 +115,8 @@ export async function assertCarromSticker(
     !(game === skyId
       ? (await sky()).owns(row.wallet, 'tea-stickers', at) &&
         (row.wallet as Wallet).equipped.表情 === 'tea-stickers'
-      : (await rules).ownsGood(row.wallet, 'tea-stickers', at, (await rules).gameGoods(game)))
+      : (game !== 'cage-rescue' || (row.wallet as Wallet).equipped.表情 === 'tea-stickers') &&
+        (await rules).ownsGood(row.wallet, 'tea-stickers', at, (await rules).gameGoods(game)))
   )
     throw new CompetitionError('STICKER_EXPIRED', 403);
 }
@@ -164,17 +168,19 @@ export function createCarromWallet(
                 : (await sky()).validOrder(cmd.action, cmd.id))
           : ['socket', 'forge', 'learn', 'reset', 'bonus'].includes(cmd.action)
             ? true
-            : cmd.action === 'daily'
-              ? game !== 'tetracube' || !!cmd.id
-              : ['sign', 'draw', 'drawPaid'].includes(cmd.action)
-                ? !!cmd.id
-                : cmd.action === 'claim'
-                  ? !cmd.id
-                  : cmd.action === 'task'
-                    ? game === 'carrom-club' ||
-                      (!(game === 'chase-thief' && ['day', 'week'].includes(cmd.id)) &&
-                        !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id))
-                    : !goods.some((g: { id: string }) => g.id === cmd.id)
+            : cmd.action === 'weekly'
+              ? game !== 'cage-rescue' || !!cmd.id
+              : cmd.action === 'daily'
+                ? (game !== 'tetracube' && game !== 'cage-rescue') || !!cmd.id
+                : ['sign', 'draw', 'drawPaid'].includes(cmd.action)
+                  ? !!cmd.id
+                  : cmd.action === 'claim'
+                    ? !cmd.id
+                    : cmd.action === 'task'
+                      ? game === 'carrom-club' ||
+                        (!(game === 'chase-thief' && ['day', 'week'].includes(cmd.id)) &&
+                          !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id))
+                      : !goods.some((g: { id: string }) => g.id === cmd.id)
       )
         throw new CompetitionError('INVALID_ITEM', 422);
       const key = JSON.stringify([cmd.action, cmd.id]);

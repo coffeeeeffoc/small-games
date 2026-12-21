@@ -106,6 +106,7 @@ export function createRuntimeService(
         'tower',
         'tetracube',
         'skybound',
+        'rescue',
         'chase',
         'cops',
         'letters',

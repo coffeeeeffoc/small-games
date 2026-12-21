@@ -9,14 +9,9 @@ export const clubGames = [
   'tetracube',
   'skybound-odyssey',
   'chase-thief',
-];
-export const previewGames = [
-  ...clubGames,
-  'tower-brake',
   'cage-rescue',
-  'night-overwatch',
-  'carding-car',
 ];
+export const previewGames = [...clubGames, 'tower-brake', 'night-overwatch', 'carding-car'];
 
 export const testApiRoutes = [
   ...clubGames.flatMap((id) => [`/games/${id}/club`, `/boards/${id}`]),

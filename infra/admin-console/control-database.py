@@ -650,6 +650,7 @@ RUNTIME_MIGRATIONS = {
     '024-tetracube-club.sql': '381f73770c25505f7f173a4a44c7a3b04c9771525ee8b11c03f4f506e0fd3d2f',
     '025-skybound-club.sql': 'f015630025de02598d9023282cb3dc712b30d83cf720a50ca4caa7b34aa89f2d',
     '026-orchard-bulletin.sql': '8647bc88df323765345377ad4b4e6c87bc618bde548c0e5fb3ee9ab46f95614e',
+    '027-cage-rescue-club.sql': '0575a8895ac764f80be134ee5effb2943d1a02b22f6db764b70a1b0134bf83da',
     '028-chase-thief-club.sql': '07c586783ef31a800a5094d8973922f6fc97d6c4f7cfe186ee04bec33fab9c52',
 }
 
@@ -737,7 +738,7 @@ def check_runtime_domain(pg):
     # the actual runtime/management role contract before allowing activation.
     require(psql(pg, """BEGIN READ ONLY;
 SELECT (SELECT count(*) FROM carrom_operations.game_bulletins WHERE game IN
- ('cops-robbers','cops-robbers-realtime','xiangqi-five','tetracube','skybound-odyssey','my-orchard','chase-thief'))=7
+ ('cops-robbers','cops-robbers-realtime','xiangqi-five','tetracube','skybound-odyssey','my-orchard','cage-rescue','chase-thief'))=8
  AND (SELECT count(*) FROM carrom_operations.bulletins WHERE singleton)=1
  AND has_table_privilege('runtime_app','carrom_operations.game_published','SELECT')
  AND NOT has_table_privilege('runtime_app','carrom_operations.game_bulletins','SELECT')

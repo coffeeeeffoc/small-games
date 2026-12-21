@@ -234,6 +234,7 @@ test('bootstrap and Runtime child environment use only owned credentials and req
       '024-tetracube-club.sql',
       '025-skybound-club.sql',
       '026-orchard-bulletin.sql',
+      '027-cage-rescue-club.sql',
       '028-chase-thief-club.sql',
       '001-admin-auth.sql',
       '002-control-center.sql',

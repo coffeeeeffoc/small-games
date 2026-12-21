@@ -496,6 +496,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
   assert.deepEqual([...visits], ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five']);
   for (const [name, id] of [
     ['无界滑行', 'skybound-odyssey'],
+    ['打破笼子接住人', 'cage-rescue'],
     ['小贼哪里跑', 'chase-thief'],
     ['我的果园', 'my-orchard'],
   ]) {

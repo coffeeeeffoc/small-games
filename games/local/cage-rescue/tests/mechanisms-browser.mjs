@@ -7,7 +7,7 @@ import { LEVELS } from '../src/levels.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const evidence = new URL('../test-results/mechanisms/', import.meta.url);
-const publishing = new URL('../publishing/', import.meta.url);
+const publishing = new URL('captures/', evidence);
 const port = 4478,
   origin = `http://127.0.0.1:${port}`;
 await mkdir(new URL('gameplay/screenshots/', publishing), { recursive: true });
@@ -24,7 +24,7 @@ await new Promise((resolve, reject) => {
   server.once('error', reject);
 });
 const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || '/usr/bin/chromium',
+  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
   args: ['--no-sandbox'],
 });
 const report = {
@@ -44,6 +44,15 @@ async function shot(page, name) {
   await page.screenshot({ path: fileURLToPath(file) });
   await copyFile(file, new URL(`gameplay/screenshots/${name}.png`, publishing));
   report.shots.push(name);
+}
+async function travel(page, index) {
+  await page.locator('#levels').tap();
+  const chapter = Math.floor(index / 6),
+    from = (await snap(page)).view.chapter;
+  for (let i = 0; i < Math.abs(from - chapter); i++)
+    await page.locator(chapter > from ? '#chapter-next' : '#chapter-prev').tap();
+  await page.locator('#level-' + (index + 1)).tap();
+  assert.equal((await snap(page)).view.selected, index);
 }
 async function startSteering(page, context) {
   const rect = await page.locator('#paddle-control').boundingBox();
@@ -108,6 +117,9 @@ try {
       size: { width: 390, height: 844 },
     },
   });
+  await context.addInitScript(() => {
+    globalThis.__COMPETITION_CONFIG__ = { enabled: false };
+  });
   await context.addInitScript(
     (ids) =>
       localStorage.setItem(
@@ -129,10 +141,9 @@ try {
   await page.goto(origin + '/?dev=0');
   await expect(page.locator('#levels')).toBeVisible();
   await shot(page, 'home-390');
-  await page.locator('#levels').tap();
-  await page.locator('[data-level="7"]').scrollIntoViewIfNeeded();
+  await travel(page, 7);
   await shot(page, 'levels-390');
-  await page.locator('[data-level="7"]').tap();
+  await page.locator('#level-start').tap();
   await expect(page.locator('#launch')).toBeEnabled();
   await shot(page, 'chamber-ready-390');
   await page.locator('#launch').tap();
@@ -153,7 +164,7 @@ try {
   await shot(page, 'multiball-pause-390');
   await page.locator('#resume').tap();
   stop = await startSteering(page, context);
-  await expect(page.locator('#result-screen')).toBeVisible({ timeout: 100000 });
+  await expect(page.locator('body[data-screen="result"]')).toBeVisible({ timeout: 100000 });
   const result = await snap(page);
   assert.equal(result.game.phase, 'won');
   assert.equal(result.game.rescued, 6);
@@ -174,6 +185,9 @@ try {
     hasTouch: true,
     isMobile: true,
     deviceScaleFactor: 1,
+  });
+  await checks.addInitScript(() => {
+    globalThis.__COMPETITION_CONFIG__ = { enabled: false };
   });
   await checks.addInitScript(
     (ids) =>
@@ -196,9 +210,8 @@ try {
     view.on('pageerror', (error) => report.errors.push(error.message));
     await view.clock.install();
     await view.goto(origin + '/?dev=0');
-    await view.locator('#levels').tap();
-    await view.locator(`[data-level="${index}"]`).scrollIntoViewIfNeeded();
-    await view.locator(`[data-level="${index}"]`).tap();
+    await travel(view, index);
+    await view.locator('#level-start').tap();
     await expect(view.locator('#launch')).toBeEnabled();
     await shot(view, `route-${index + 1}-390`);
     await view.locator('#launch').tap();
@@ -224,9 +237,8 @@ try {
   const small = await checks.newPage();
   await small.setViewportSize({ width: 320, height: 568 });
   await small.goto(origin + '/?dev=0');
-  await small.locator('#levels').tap();
-  await small.locator('[data-level="7"]').scrollIntoViewIfNeeded();
-  await small.locator('[data-level="7"]').tap();
+  await travel(small, 7);
+  await small.locator('#level-start').tap();
   await expect(small.locator('#launch')).toBeEnabled();
   await shot(small, 'chamber-ready-320');
   assert.ok((await small.locator('#pause').boundingBox()).width >= 44);

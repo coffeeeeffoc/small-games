@@ -16,6 +16,7 @@ export const h5BasicServiceGames = [
   'tetracube',
   'skybound-odyssey',
   'my-orchard',
+  'cage-rescue',
   'chase-thief',
 ];
 
@@ -62,7 +63,7 @@ export async function prepareGameServices(
     path.join(directory, 'game-service-config.js'),
     `globalThis.__COMPETITION_CONFIG__ = Object.freeze(${JSON.stringify(config)});\n`,
   );
-  if (['skybound-odyssey', 'my-orchard', 'chase-thief'].includes(game)) {
+  if (['skybound-odyssey', 'my-orchard', 'cage-rescue', 'chase-thief'].includes(game)) {
     // Each game imports the shared client itself with an IndexedDB
     // identity adapter. A second bootstrap would open a different guest.
     const entry = path.join(directory, 'index.html');

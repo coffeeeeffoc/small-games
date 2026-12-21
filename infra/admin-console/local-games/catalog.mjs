@@ -9,7 +9,7 @@ export const games = [
   ['carrom-club', '克朗棋', '会所 · 好友房', 'carrom'],
   ['tower-brake', '穿云落星', '竞速 · 匹配'],
   ['night-overwatch', '夜航守望', '双人对战 · 独立服', 'night'],
-  ['cage-rescue', '打破笼子接住人', '无尽排行榜'],
+  ['cage-rescue', '打破笼子接住人', '云海竞速 · 好友约战'],
   ['carding-car', '浪湾卡丁车', '实时排位', 'kart'],
   ['my-orchard', '我的果园', '在线邀请 · 快照串门', 'invite'],
   ['chase-thief', '小贼哪里跑', '晴港追捕 · 在线约战 · 好友距离挑战'],

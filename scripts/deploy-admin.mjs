@@ -452,6 +452,7 @@ const controlHelpers = {
   'migrations/024-tetracube-club.sql': 'infra/migrations/024-tetracube-club.sql',
   'migrations/025-skybound-club.sql': 'infra/migrations/025-skybound-club.sql',
   'migrations/026-orchard-bulletin.sql': 'infra/migrations/026-orchard-bulletin.sql',
+  'migrations/027-cage-rescue-club.sql': 'infra/migrations/027-cage-rescue-club.sql',
   'migrations/028-chase-thief-club.sql': 'infra/migrations/028-chase-thief-club.sql',
 };
 

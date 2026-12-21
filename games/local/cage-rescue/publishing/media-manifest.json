@@ -1,410 +1,214 @@
 {
-  "verified": "2026-10-26 (Asia/Shanghai)",
-  "ruleVersion": "rescue-ranked-v2",
-  "environment": "Windows, Node 24.21.0, Chromium 140.0.7339.186; desktop mobile touch emulation",
+  "version": "2.0.0",
+  "verified": "2026-12-22 (Asia/Shanghai)",
+  "ruleVersion": "rescue-ranked-v3",
+  "duel": "sky-rescue-1",
+  "environment": "Windows · Chromium 140 · emulated touch 390×844 at DPR 2 · real-time Canvas + Web Audio capture",
+  "hashConvention": "SHA-256 of binary bytes, LF for UTF-8 text",
   "sourceSha256": {
-    "index.html": "dc38396bbe429db17ac2e9635f6fe7c92b86b9dd3ae550e40349a07673202d70",
-    "src/audio.mjs": "57fe85fbc43bc7836ca905316d01b6175f6681113a2ca40b88a71721f0101dbf",
-    "src/core.mjs": "a2358e2c69ca213d9cecf91386b0c98c964af8a69c0f6276efbc21ac07c752ee",
-    "src/host.mjs": "aafa589b4f7b27b7ea3806f36d187713e81e7858522c1e551f4551b85aa3f08c",
-    "src/levels.mjs": "9d36456ce1ebf037a9dbc68dee81301f8c47f2dde096c467c8cc378eef89ca67",
-    "src/main.mjs": "3690950662ba205b5dbabbc378f302ca9155014b9de5f873cc04d07a881544d2",
-    "src/progress.mjs": "7c18dfb4e793a0d388db78b5561754caf94b5c766a95c58682bfc58ae9642b52",
-    "src/render.mjs": "34d82c2086f975596fca8e2b0edca35855e4b184aeadc51636bde069365adfbc",
-    "style.css": "111546bd9bb8e72bbecbca75886b9f3b29e6f706729a95e063ccc7bc6456ba94"
+    "src/app.mjs": "0cf12073705aefd1845756a9e1f620c17753212cb5202b21e151c9e23d987b77",
+    "src/archive.mjs": "095fce2e926908b3de1f6bcb5c93124227ab1ed8c9ba6c297ed078468191ac22",
+    "src/audio.mjs": "94f8436c207c55bf800bc553e522571cd27b8b8ea85fe93fbcc869c3623d92d2",
+    "src/club.mjs": "d6d6bd39720c539b055896b40e10b58a66cb80886ca31717684ee76e45065fcc",
+    "src/core.mjs": "e358502a7a0216292296566324d0d232f389287d0ac24901b64d8fb3b3a106df",
+    "src/effects.mjs": "99045d6ce389b480f89f847eca5d9be0d9e9131be0c0817d9a2e92ec52a9c49c",
+    "src/host.mjs": "1b02a5941a3b5c0ccfd2224308cda7bf9c51807cbd123a07825c6e59d236d012",
+    "src/levels.mjs": "d3fcb5bc8482890b36b7541e9791f4d2d4d7fc03b7d0b6ee83e0ea466454bef0",
+    "src/main.mjs": "d27e22120743dd65096b1849a4d407308965597b92779bee5c9a818594b7d1ea",
+    "src/pages.mjs": "136dd9f809b9bafdc04fa4f0f3a71084807c2f63579785954021b343231d1537",
+    "src/paint.mjs": "06c018de53a618157a8d375f4cd3799cee88ff3ab03842f4ff4b19634de81634",
+    "src/progress.mjs": "28535376d4e566992c87cc45da7d521f87806ddccf06e99668ffcc341b9893b1",
+    "src/race.mjs": "4a2c6160b216824965043a3ac3ab3791abc9c491f3228c9186db4a63557cd2fd",
+    "src/render.mjs": "7e6819708e92f420cc7da280f0ee85398a03a6852ab4c4353a355db3e770a413",
+    "src/shop.mjs": "b979929017310f1d5f03df9824bd6483f37cb2e0734201d125c7c171a2fa87f6",
+    "src/social-pages.mjs": "638300f1a9ea26481d589a22417b85ffa4ab020134c3612aafedb4276ec575a5",
+    "art/crew.png": "096e61d5e9dea7b2b6e87773ad2d86770267ed4dfaa6f0dafa93fe275dbaeb06",
+    "art/faces.png": "bd8bc21ccee18faf408a7cc3d21f0aff9f79a954df73f9e45de62e562676fbfa",
+    "art/fleet.png": "35182cfa5b4b34cd6ddf9694f045d547e94b7e9d65a9f753a9e0486cb5f92c0c",
+    "art/islands.jpg": "3e7170e18a5c7aa137c2fc185737a8abb8520fdbc2553f52ef6c6185a4d52532",
+    "art/parts.png": "7c98056e891bd5844e852b2f859aeb627fca93a13905a8e9e506c68150d0e3a0",
+    "art/pilot.png": "c6e9d6d287fd2d84bddc041d25fc1ead5d20dc06905c9d592ba9b252fd2329dd",
+    "art/port.jpg": "efb99f4f242c347cee5a14a9a12b75d84f1691ba233c374cf9fed0eadfba706c",
+    "art/sky.jpg": "6926b906502fbbdad6435d369cc5f059d90bae75776571cbb5233611fbb5f3bf",
+    "art/symbols.png": "bc2ada4926e999e06b2558f902aa1aa64e4b604ed8555f24173c63429b49936d",
+    "art/title.png": "4eefa932b5d8e8e2cf6fbba30a2146022a0784f31c57544501cfefc1c43cf0d7",
+    "art/vistas.jpg": "8b812906e225c35dfea79f947eace4b59f92cc08cb7528f906f5bf78a17c7362",
+    "art/vistas2.jpg": "c3e0c0c7943300720d00971721cde14fa1e438abc0e571d15b95d76a350765f2",
+    "sounds/bolt.mp3": "8998f28730bb6b6cb3175c7e3b5b766d8f61d510e4d7853e56edac460158b393",
+    "sounds/bounce.mp3": "fd52c0317a3a0738345fe89767a377e1c653e34f1d6737f526630619fe7a3c75",
+    "sounds/break.mp3": "076ea557a9cf952199d1d83ec55d323dd562d0760f00ff60d12274c64fc15d4f",
+    "sounds/center.mp3": "fd4a9ae28a33b195b3a4efc3cbce48a79645b2c15c120cfa4a2b8b523fa05999",
+    "sounds/charge.mp3": "b9af929c0d09e2db6e232b882f61aa2ae954980a55dd18b9e53cdbe5ce1ea372",
+    "sounds/chime.mp3": "dcb1500678199f06edf5f1cb8297a6d9f7671069450f63b68cc57559859dce7c",
+    "sounds/chute.mp3": "de5eb17350348ac5cccd820e8aef8232b5f4c428151116df75c6739e261fe00e",
+    "sounds/coin.mp3": "0f1344700de0d25669c06e973aac1de523e320d44878ed2584a72914b664fc53",
+    "sounds/drop.mp3": "33eec932fdc3198b11dad812d32494daff4ca9120c69ab97fb9ded92851552d5",
+    "sounds/flight.mp3": "695b599780b04f81e70eee4540e371e91eecac2b1df72e7c7b64fec658b25033",
+    "sounds/launch.mp3": "fcaf10fa5fb80872f5a233c194e328b453eafdeba208bd5598b54edd6b13c795",
+    "sounds/lose.mp3": "594440b0a7e03ad17d645bc06047e1516594ed2725583e6cfabc8de5fe9b1dec",
+    "sounds/metal.mp3": "6bb5e6de079118a8d36a0fb614d98c5f585516ae1e95d9e7caf5a33faba7c557",
+    "sounds/rescue1.mp3": "c28234877c798a887626aa447303bdb283e7fe69878b52dfbbe39828b4ed0d33",
+    "sounds/rescue2.mp3": "f0a0e15e2769b9ebaa0774ec6b33d69e79a7251eed2dddd4d866766fcc0162e8",
+    "sounds/rescue3.mp3": "3662e2ec8bfbeedcdd3d9c326f8bff231565356dc8b44bef3eff07dd6f6ed46a",
+    "sounds/rescue4.mp3": "5cbba4ec23932902d2fd3a0ecc20278e311f000c8d76289ad3004678a5649423",
+    "sounds/slow.mp3": "fc716262c9d6c5d217d268526ad80ba2fc6f142ee1610d2ff30759cd7dd0b5ea",
+    "sounds/spin.mp3": "f8c19e92a3406f00869325bd13d6c82be6472eb6e8b0204f2c9387306902f213",
+    "sounds/tap.mp3": "ba3c94b0fdd3eae4dba441cf6441cdb386391ad452f1b64dd99addc4a11f3ab2",
+    "sounds/wall.mp3": "f6745a746e830da60bd84d8bafe85f312f3cfef2068829f3fb6bdbfb413ef571",
+    "sounds/win.mp3": "9549becd423b8bed07ec5fd3da4b52c1490b20187e846baf0589045f8c34fa7e",
+    "sounds/wood.mp3": "1f99f613146c58a865d4c6f948b4a2a25ddbf3b18906222cca559bbc11a017fe",
+    "native/build.mjs": "11eab49d069360dc856576c2a490bfa3d0965fe0abd2379f7df3683121c5deed",
+    "native/main.mjs": "367eab09d0091474ba4acf17bebd88e4b394ea84bee161d2d863be9b7d2c185b",
+    "tools/capture.mjs": "e6fd99300c6fa686c5760441795473e33824ef5d10fd45cf937c8a87ac24cd8a",
+    "tools/score.mjs": "8ccc8f676f5d4a28d758ab2dfb284ed13b578bce9fb8188615e4bd9250cb0630",
+    "tools/trailer.mjs": "a30ffcf0449fc955b829f21d4498ee4d72f85b0b31de8c1f7ffc8bc928332e5c",
+    "tools/verify-media.mjs": "2042f70f1e9f1abd777b63afc4c2c356f036155af4e073dfaa85e1a7d82394ff",
+    "index.html": "89ae3e3ed55effb0fae11f96815e353084f124078d6fd1ad9f8e3d6dfc1dabbc",
+    "style.css": "b958071616edc3a14cbcd00e6b85a791a402e4b12a9f6378b2340c03677773b7",
+    "wallet.mjs": "ed6362b42df246f48d1ba53b72d8b298a2c03a649feaea580d3be5e49fc556d4",
+    "../carrom-club/src/club-wallet.mjs": "411e9fc4576b9b153f4ef96296007885e8b49ee2f0d288ea420d4019375c008d"
   },
   "media": [
     {
-      "path": "gameplay/screenshots/chamber-multiball-390.png",
-      "bytes": 196161,
-      "sha256": "fb3e9e91bc94d40c613ec8418b9182d683ee82200c79c72e0aa4673583b2ba79",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/chamber-ready-320.png",
-      "bytes": 137715,
-      "sha256": "052d9afc4eb539f0deb2ae1f1148da35c1d72c3755d37388a2a569512a983255",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 320,
-            "height": 568
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/chamber-ready-390.png",
-      "bytes": 198263,
-      "sha256": "ba4fb27efd3ad5c60c5dcd057fc9140e4a932af6df05d714a54b139308cebde5",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/chamber-result-390.png",
-      "bytes": 144751,
-      "sha256": "894d9cdbb76ed380e9d2e5cec1f449ff1191b6d46a737ffbfba0dd12267a7ff4",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/home-390.png",
-      "bytes": 188403,
-      "sha256": "8087b1ad9d9e53a435a0c3f80aacfad3bbaf990987dff32b5ffcaeaf2ec381b6",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/levels-390.png",
-      "bytes": 205631,
-      "sha256": "6c74a8db13dbd305393115525701c73117842500c9437585ba6f2b439b24f6d2",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/multiball-pause-390.png",
-      "bytes": 138879,
-      "sha256": "bc49e694572e0ef83ddc5e022d29d8fc274b88a77e76bb547a3b10c3fbe4999f",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-11-390.png",
-      "bytes": 188457,
-      "sha256": "1e635539eda26953f2d78df37fe5493eff79e7b6ef1fe43fd2e42a8cc164f3d9",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-11-triggered-390.png",
-      "bytes": 181553,
-      "sha256": "dddd85a1aa6d29b1fea9836ca7984cac5e6bf69155961a2b835f15fdcfb0476e",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-17-390.png",
-      "bytes": 202728,
-      "sha256": "c553b58c7c33da478f47e0deecbbffc5ec04f543ff63f2863ac2be7d4cdec85c",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-17-triggered-390.png",
-      "bytes": 202809,
-      "sha256": "57ef3ffa56a3cb78d1842609f92e2e69ca257a59f77a29679635543c677b9d4b",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-24-390.png",
-      "bytes": 198500,
-      "sha256": "7fba12f0cc7e7b45cd0027988b9130ee953fea6b2a0d743689bd3c2fa149d1c2",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-24-triggered-390.png",
-      "bytes": 189503,
-      "sha256": "990c6fc238660b2fdbca40027f2b609c4abbd486d4d2cf044ee8d7f0ace1484b",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-29-390.png",
-      "bytes": 198047,
-      "sha256": "50de39e63212722ecde152a65388edd4cf62073ebb6e825d7a441b7bd14f3d9d",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-29-triggered-390.png",
-      "bytes": 191077,
-      "sha256": "cd89324d67586e610af26dad9233a1d386010aeb1b51b9c313c605e693af4978",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-7-390.png",
-      "bytes": 193328,
-      "sha256": "684acc6c0b0254eeceac362871a4ffc380cce5247b07f84dd845a2eaec6149ff",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/screenshots/route-7-triggered-390.png",
-      "bytes": 184047,
-      "sha256": "d6b54968fc57c09254812a87657fcc701ba89e6c5547ef2800af8a5dd49baa57",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "gameplay/videos/chamber-real-time-390x844.mp4",
-      "bytes": 1137130,
-      "sha256": "1b3bfa164aa7658bbafddc73d9c82bf9c738d3e4a59aadf976d55f20ee70510f",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "h264",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {
-          "duration": "38.400000"
-        }
-      }
-    },
-    {
-      "path": "icon/cage-rescue-512.png",
-      "bytes": 34129,
-      "sha256": "b72cbaf8d759a337e4101461d756f99eebd9f0357b80384920d610cb70a5544d",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 512,
-            "height": 512
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "icon/cage-rescue-512.svg",
-      "bytes": 2087,
-      "sha256": "2c4c57af044531d32c5b14a77d725ab69329abe851e58bd06974f19ee513dd03"
-    },
-    {
-      "path": "promo/images/chamber-multiball-390x844.png",
-      "bytes": 196161,
-      "sha256": "fb3e9e91bc94d40c613ec8418b9182d683ee82200c79c72e0aa4673583b2ba79",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "png",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
-      }
-    },
-    {
-      "path": "promo/videos/chamber-preview-390x844.mp4",
-      "bytes": 763454,
-      "sha256": "c4053e854ba48bf40cc190126aae69a92c028a4e463648ef4bf51b95a47dd346",
-      "probe": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "codec_name": "h264",
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {
-          "duration": "24.000000"
-        }
-      }
-    },
-    {
       "path": "copy/introduction.md",
-      "bytes": 846,
-      "sha256": "eccc2779d0b66717e1a3cba77783ca9737222a1940fbd7fd611946da1347cf86",
-      "encoding": "UTF-8 with LF line endings, matching Git text blobs"
+      "bytes": 858,
+      "sha256": "a56eb490acb1f27811c4f00f56ee7850a68ed61a45fd1dfc36e254bc2610326b"
     },
     {
       "path": "copy/tagline.md",
-      "bytes": 79,
-      "sha256": "3caf58d871d2092204802ccab45efe79949a6577c4a308ef2d9f5a37feee4cbe",
-      "encoding": "UTF-8 with LF line endings, matching Git text blobs"
+      "bytes": 61,
+      "sha256": "84cba7da4fd7cb42759db2195427b7c157ccdb777f88a16f1b5d1a599d6de057"
     },
     {
       "path": "copy/developer-note.md",
-      "bytes": 711,
-      "sha256": "e8fc0b5b83c53a9b3b0f272e7e736c431e5977b0074bb3be08660b234e1391ce",
-      "encoding": "UTF-8 with LF line endings, matching Git text blobs"
+      "bytes": 697,
+      "sha256": "22386841fa6c8f6747137cda85720769513b8bd75570c34fa0cb93b5a2a8d0a8"
+    },
+    {
+      "path": "icon/sky-1024.png",
+      "bytes": 2726531,
+      "sha256": "0d86e3bc62ff99ab1ea70fdade2dc38b28437f9582a38b52e93b61b7f8bb6905",
+      "width": 1024,
+      "height": 1024,
+      "codec": "png"
+    },
+    {
+      "path": "promo/images/sky-1920x1080.jpg",
+      "bytes": 875707,
+      "sha256": "0805aaabe1923c52a04b89df9f0faec2a286f49cbd7ee76e2bb07a864ca6d880",
+      "width": 1920,
+      "height": 1080,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "promo/images/sky-1440x1440.jpg",
+      "bytes": 911127,
+      "sha256": "ef768cd144fbef33e7fc8027259c6ef920ad93eeedebbc84d0bcd8d5a68b9c52",
+      "width": 1440,
+      "height": 1440,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "promo/videos/sky-1920x1080.mp4",
+      "bytes": 10088710,
+      "sha256": "aa6d79d13ca89322200f4f1993b06b715fb504377d922a3b25f58361b736d4d7",
+      "width": 1920,
+      "height": 1080,
+      "codec": "h264",
+      "seconds": 23.6,
+      "audio": "aac",
+      "fps": 30
+    },
+    {
+      "path": "gameplay/screenshots/sky-01-bolt.jpg",
+      "bytes": 252388,
+      "sha256": "ff8d9f0d1dd5892c5b538a0604e65a35f7bf08f619c2e5039cfd24bd573c10b4",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/screenshots/sky-02-parachutes.jpg",
+      "bytes": 215616,
+      "sha256": "afd996e9479ff410d5d93830b84cd5daf176636e6867fe16e82fd79692d25778",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/screenshots/sky-03-rose.jpg",
+      "bytes": 240216,
+      "sha256": "2d6b402323481905a843a95645761d4a34579e0ed41ed41c2906d02fed607bc6",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/screenshots/sky-04-split.jpg",
+      "bytes": 273554,
+      "sha256": "42d9c5e8cfcd46cfc9d3a614430752fe16efa386ae33911daede4ef8a754b066",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/screenshots/sky-05-race.jpg",
+      "bytes": 222185,
+      "sha256": "3204eb9b29354dfbffe26bcb014f150a00036f111fa7201e6e73a282bbafb490",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/screenshots/sky-06-map.jpg",
+      "bytes": 752059,
+      "sha256": "59dbe91ef1567158b7f3caf8c703bf0e8b9e58d2909713debd4b4c83fd6e584c",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/screenshots/sky-07-hangar.jpg",
+      "bytes": 582107,
+      "sha256": "ab5af777d4321bcdc7a0905fe263c990d775a8f7b75e424dded4835cba2dc5cf",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/screenshots/sky-08-wheel.jpg",
+      "bytes": 482564,
+      "sha256": "07427f6b5c66100c973e8b6d02574348a08a7406df74e4be12d73fe8736dce08",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/screenshots/sky-09-rescued.jpg",
+      "bytes": 416877,
+      "sha256": "bcf467fa6e064da606d46ca2266728eebab42a427f6265644aa5eb18bbb47a85",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/screenshots/sky-10-home.jpg",
+      "bytes": 642529,
+      "sha256": "508133ba98bd3255570216483298d8895bbe35ac03a52902bbb242a40bdd6af4",
+      "width": 780,
+      "height": 1688,
+      "codec": "mjpeg"
+    },
+    {
+      "path": "gameplay/videos/sky-rescue-780x1688.mp4",
+      "bytes": 9940932,
+      "sha256": "d07c17bfc90281dc935f94499225142512b7ce2570f90e20677877fd8e37770d",
+      "width": 780,
+      "height": 1688,
+      "codec": "h264",
+      "seconds": 19.066667,
+      "audio": "aac",
+      "fps": 30
     }
-  ],
-  "notes": [
-    "Campaign selection uses an earned-progress fixture; recording uses pointer input only and real-time simulation.",
-    "Original game artwork is reused for screenshots; icon is an original SVG illustration.",
-    "H.264 videos decoded successfully with ffmpeg. No native SDK, physical phone, upload, review or release was performed.",
-    "2026-10-26: independent control strip below the field; updated 17 screenshots, promotional image and both MP4 videos. Real-time gameplay video is 38.4 seconds."
-  ],
-  "sourceHashEncoding": "UTF-8 with LF line endings, matching Git text blobs",
-  "copyVerified": "2026-10-27"
+  ]
 }

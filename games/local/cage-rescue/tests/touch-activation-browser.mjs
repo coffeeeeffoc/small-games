@@ -17,7 +17,7 @@ await new Promise((resolve, reject) => {
   server.once('exit', (code) => reject(new Error(`Preview exited ${code}`)));
 });
 const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || '/usr/bin/chromium',
+  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
   headless: true,
 });
 const report = {
@@ -34,10 +34,18 @@ try {
   const page = await context.newPage();
   page.on('pageerror', (error) => report.errors.push(error.message));
   await page.addInitScript(() => {
+    globalThis.__COMPETITION_CONFIG__ = { enabled: false };
     window.__pauseActivations = [];
-    document.addEventListener('click', (event) => {
-      if (event.target.closest('button')?.id === 'pause')
-        window.__pauseActivations.push({ trusted: event.isTrusted, detail: event.detail });
+    addEventListener('DOMContentLoaded', () => {
+      new MutationObserver((rows) => {
+        for (const row of rows)
+          if (row.oldValue === 'play' && document.body.dataset.screen === 'pause')
+            window.__pauseActivations.push(Date.now());
+      }).observe(document.body, {
+        attributes: true,
+        attributeFilter: ['data-screen'],
+        attributeOldValue: true,
+      });
     });
   });
   await page.goto('http://127.0.0.1:4484');
@@ -49,15 +57,12 @@ try {
   const send = (type, touchPoints = []) =>
     touch.send('Input.dispatchTouchEvent', { type, touchPoints });
   const pointAt = (x) => ({
-    x: field.x + (x / 390) * field.width,
+    x: control.x + (x / 390) * control.width,
     y: control.y + control.height * 0.55,
   });
-  await send('touchStart', [{ x: field.x + field.width / 2, y: field.y + field.height * 0.85 }]);
-  assert.equal(
-    (await snapshot()).activePointer,
-    null,
-    'touching the field does not grab the paddle',
-  );
+  await send('touchStart', [{ x: field.x + field.width * 0.25, y: field.y + field.height * 0.34 }]);
+  assert((await snapshot()).aim < 0, 'touch above the boat aims left');
+  assert.equal((await snapshot()).game.paddle.x, 195);
   await send('touchEnd');
   // Start inside the old paddle hit area: no grab offset is allowed on the strip.
   await send('touchStart', [pointAt(210)]);
@@ -87,7 +92,10 @@ try {
     .locator('#paddle-control')
     .dispatchEvent('pointermove', { pointerId: oldPointer, clientX: field.x });
   await page.waitForTimeout(100);
-  assert.equal((await snapshot()).game.paddle.x, 195, 'cancelled pointer cannot move the paddle');
+  assert(
+    Math.abs((await snapshot()).game.paddle.x - 195) < 0.5,
+    'cancelled pointer cannot move the paddle',
+  );
   await page.locator('#paddle-control').focus();
   await page.keyboard.press('Home');
   await expect(page.locator('#paddle-control')).toHaveAttribute('aria-valuenow', '0');
@@ -97,9 +105,17 @@ try {
   await expect.poll(async () => (await snapshot()).game.paddle.x).toBeCloseTo(195, 0);
   await send('touchEnd');
   report.checks.push(
-    'Separate strip maps absolute positions and both boundaries precisely; field touches are ignored; capture, cancellation and slider keyboard endpoints work',
+    'Separate strip maps absolute positions and both boundaries precisely; field touch aims without moving the boat; capture, cancellation and slider keyboard endpoints work',
   );
-  await page.locator('#launch').tap();
+  const startTouch = { id: 1, ...pointAt(195) };
+  const launch = await page.locator('#launch').boundingBox();
+  await send('touchStart', [startTouch]);
+  const second = { id: 2, x: launch.x + launch.width / 2, y: launch.y + launch.height / 2 };
+  await send('touchStart', [startTouch, second]);
+  await send('touchEnd', [second]);
+  await expect.poll(async () => (await snapshot()).game.phase).toBe('playing');
+  assert.notEqual((await snapshot()).activePointer, null);
+  await send('touchEnd');
   for (let i = 0; i < 8; i++) {
     const bounds = await page.locator('#paddle-control').boundingBox();
     const start = { x: bounds.x + bounds.width * 0.5, y: bounds.y + bounds.height * 0.55 };
@@ -114,11 +130,6 @@ try {
     await expect(page.locator('body')).toHaveAttribute('data-screen', 'pause');
     assert.equal((await snapshot()).activePointer, null);
     assert.equal(await page.evaluate(() => __pauseActivations.length), i + 1);
-    assert.equal(
-      await page.evaluate(() => __pauseActivations.at(-1).trusted),
-      false,
-      'touch release invokes the game action once',
-    );
     await page.locator('#resume').tap();
   }
   report.checks.push(

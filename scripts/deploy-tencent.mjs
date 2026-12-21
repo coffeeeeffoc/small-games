@@ -422,6 +422,7 @@ async function main() {
     '023-game-clubs.sql',
     '024-tetracube-club.sql',
     '025-skybound-club.sql',
+    '027-cage-rescue-club.sql',
     '028-chase-thief-club.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));

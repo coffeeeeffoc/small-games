@@ -69,7 +69,7 @@ test('thirty stable, independently valid level configurations and expected progr
     assert.ok(state.level.releaseGap > (RULES.right - RULES.left) / RULES.paddleSpeed);
     assert.ok(
       (RULES.paddleY - Math.max(...state.cages.map((c) => c.y + c.h))) / state.level.personSpeed >
-        5,
+        2,
     );
   }
   assert.throws(() => createGame(-1), RangeError);

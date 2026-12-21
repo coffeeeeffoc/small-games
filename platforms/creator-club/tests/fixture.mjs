@@ -18,6 +18,7 @@ import { rankedRules } from '../../../services/runtime-api/rules/ranked-games.mj
 import chase from '../../../services/runtime-api/rules/chase.mjs';
 import cops from '../../../services/runtime-api/rules/cops.mjs';
 import street from '../../../services/runtime-api/rules/realtime.mjs';
+import rescue from '../../../services/runtime-api/rules/rescue.mjs';
 import chess from '../../../services/runtime-api/rules/chess.mjs';
 import { repo, clubGames } from '../stage.mjs';
 
@@ -48,6 +49,7 @@ const scripts = [
   '024-tetracube-club',
   '025-skybound-club',
   '026-orchard-bulletin',
+  '027-cage-rescue-club',
   '028-chase-thief-club',
 ];
 const adminMigrations = [
@@ -188,7 +190,7 @@ export async function fixture() {
     );
     const store = createCompetitionStore(
       runtime.db,
-      new Map([cops, street, chess, chase].map((rule) => [rule.id, rule])),
+      new Map([cops, street, chess, rescue, chase].map((rule) => [rule.id, rule])),
     );
     const ranked = createRankedStore(
       runtime.db,
@@ -216,9 +218,15 @@ export async function fixture() {
       (e) => (e.cause || e).code === '42501',
     );
     const manage = async (id, i, coins = 80 + 10 * i) => {
-      assert(clubGames.includes(id) || id === chase.id);
+      assert(clubGames.includes(id) || id === rescue.id || id === chase.id);
       const now = Date.now();
-      const title = ['海湾小队集合', '港口夜巡通知', '竹林棋会开场', '晴港开航补给'][i];
+      const title = [
+        '海湾小队集合',
+        '港口夜巡通知',
+        '竹林棋会开场',
+        '云港补给已送达',
+        '晴港开航补给',
+      ][i];
       const item = {
         id: 'opening',
         enabled: true,
@@ -227,6 +235,7 @@ export async function fixture() {
           '海湾的钟声响了。试试让两名队员守住路口，第三名从侧面包抄。',
           '第一班夜巡从岔路口出发。安排两人守住出口，再派第三名队员追赶。',
           '今日棋谱是「十字路口」。先找两条线的交点，再留一辆车接应。',
+          '感谢参与云海竞速。领取金币补给后，请在商店查看新涂装。',
           '新的追捕委托已经送达。领取金币，换一套喜欢的装扮再出发吧！',
         ][i],
         startsAt: now - 10000,
@@ -251,7 +260,7 @@ export async function fixture() {
     };
     // Shift only the expiry of a purchased sticker pack in this throwaway database.
     const expire = async (id, player) => {
-      assert(clubGames.includes(id));
+      assert(clubGames.includes(id) || id === rescue.id);
       const expired = await runtime.db.execute(sql`update runtime.carrom_wallets
      set wallet=jsonb_set(wallet,'{expires,tea-stickers}','0',false)
      where game=${id} and player_id=${player} and (wallet->'expires'->>'tea-stickers')::bigint>${Date.now()} returning player_id`);

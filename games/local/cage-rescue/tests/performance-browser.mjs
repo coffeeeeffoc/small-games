@@ -21,7 +21,9 @@ async function instrument(page) {
       const original = CanvasRenderingContext2D.prototype[method];
       CanvasRenderingContext2D.prototype[method] = function (...args) {
         if (method.startsWith('create')) window.__paint.gradients++;
-        else if (this.canvas.id === 'scene') window.__paint.frames++;
+        else if (this.canvas.id === 'scene' && args[0]?.src?.endsWith('sky.jpg'))
+          window.__paint.frames++;
+        if (this.canvas.id === 'scene') window.__paint.calls = (window.__paint.calls || 0) + 1;
         return original.apply(this, args);
       };
     }
@@ -56,10 +58,10 @@ export async function runPerformanceChecks({ check, fresh, ready, snapshot }) {
       assert(frames >= 30, 'ready game continues to accept continuous movement');
       assert(
         gradients <= frames * 4,
-        'static scenery and cages do not recreate gradients each frame',
+        'static scenery and cages reuse gradients, a luminous ball may create its own',
       );
       await page.locator('#pause').tap();
-      await page.clock.runFor(250);
+      await page.clock.runFor(430);
       const paused = await paints(page);
       const time = (await snapshot(page)).game.realTime;
       await page.clock.runFor(3000);
@@ -97,13 +99,13 @@ export async function runPerformanceChecks({ check, fresh, ready, snapshot }) {
       );
       await page.locator('#pause').tap();
       await page.locator('#home').tap();
-      for (const menu of ['levels', 'help', 'settings', 'outfits']) {
+      for (const menu of ['levels', 'settings']) {
         await page.locator(`#${menu}`).tap();
-        await page.clock.runFor(250);
+        await page.clock.runFor(420);
         const idle = await paints(page);
         await page.clock.runFor(3000);
         assert.deepEqual(await paints(page), idle, `${menu} does not animate behind the menu`);
-        await page.locator('.screen:not([hidden]) [data-back]').tap();
+        await page.locator('#back').tap();
       }
       await page.locator('#start').tap();
       await page.clock.runFor(250);
@@ -113,7 +115,7 @@ export async function runPerformanceChecks({ check, fresh, ready, snapshot }) {
       assert.deepEqual(await paints(page), disposed, 'dispose stops all rendering');
       assert.equal(await page.evaluate(() => !!window.__cageRescue), false);
       assert(
-        await page.evaluate(() => window.__canvasRefs.some((ref) => ref.deref()?.width === 0)),
+        await page.evaluate(() => document.getElementById('scene').width === 0),
         'dispose releases the backing bitmap',
       );
       return {
@@ -177,7 +179,7 @@ export async function runPerformanceChecks({ check, fresh, ready, snapshot }) {
             console.log(
               `PASS ${mobile ? 'touch' : 'mouse'} campaign round ${round + 1}/12 (level ${result.game.levelIndex + 1})`,
             );
-            await page.clock.runFor(250);
+            await page.clock.runFor(5500);
             const settled = await paints(page);
             await page.clock.runFor(2000);
             assert.deepEqual(await paints(page), settled, 'result screen does not keep painting');
@@ -190,8 +192,8 @@ export async function runPerformanceChecks({ check, fresh, ready, snapshot }) {
             samples.push({ round: round + 1, heapBytes: usedSize, liveCanvases });
             if (round === 11) break;
             if (round === 5) {
-              await page.locator('#next')[mobile ? 'tap' : 'click']();
-              await page.locator('[data-level="0"]')[mobile ? 'tap' : 'click']();
+              for (const id of ['home', 'levels', 'chapter-prev', 'level-1', 'level-start'])
+                await page.locator('#' + id)[mobile ? 'tap' : 'click']();
             } else await page.locator('#next')[mobile ? 'tap' : 'click']();
           }
           assert.equal(Object.keys((await snapshot(page)).progress.completed).length, 6);
@@ -199,7 +201,7 @@ export async function runPerformanceChecks({ check, fresh, ready, snapshot }) {
             samples.at(-1).heapBytes < samples[5].heapBytes + 4 * 1024 * 1024,
             'second campaign does not accumulate game states or bitmaps',
           );
-          await page.locator('#result-home')[mobile ? 'tap' : 'click']();
+          await page.locator('#home')[mobile ? 'tap' : 'click']();
           await expect(page.locator('#start')).toBeVisible();
           return {
             rounds,

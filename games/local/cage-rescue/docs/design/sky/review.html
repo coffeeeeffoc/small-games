@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>云港救援队 · 分镜与实拍</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #edf7fa;
+      color: #173951;
+      font:
+        16px/1.65 'Microsoft YaHei',
+        sans-serif;
+    }
+    main {
+      max-width: 1120px;
+      padding: 16px 24px;
+      margin: auto;
+    }
+    header,
+    footer,
+    .buttons {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    header {
+      border-bottom: 1px solid #bdd9e1;
+      padding-bottom: 14px;
+    }
+    h1 {
+      font-size: 23px;
+      margin: 0;
+    }
+    a {
+      color: #145979;
+      text-underline-offset: 4px;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 245px 1fr;
+      align-items: start;
+      gap: 24px;
+      margin-top: 16px;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    button {
+      font: inherit;
+      background: #fff;
+      color: inherit;
+      border: 1px solid #bed6df;
+      border-radius: 12px;
+      cursor: pointer;
+      min-height: 43px;
+      font-size: 14px;
+    }
+    button[aria-current='true'] {
+      background: #175071;
+      color: #fff;
+      border-color: #175071;
+    }
+    button:hover {
+      border-color: #277ca2;
+    }
+    button:focus-visible,
+    a:focus-visible {
+      outline: 3px solid #da7118;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    figure {
+      margin: 0;
+    }
+    figcaption {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .frame {
+      width: 100%;
+      aspect-ratio: 390/844;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 6px 17px #14445a24;
+      background: #183b50;
+      display: flex;
+      align-items: center;
+    }
+    #design {
+      background-repeat: no-repeat;
+      width: 100%;
+    }
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    p {
+      font-size: 15px;
+      margin: 10px 0 16px;
+    }
+    h2 {
+      margin: 8px 0 0;
+      font-size: 21px;
+    }
+    small,
+    footer {
+      color: #385c72;
+      font-size: 13px;
+    }
+    .buttons {
+      margin: 18px 0;
+    }
+    .buttons button {
+      padding: 4px 14px;
+    }
+    footer {
+      border-top: 1px solid #bdd9e1;
+      margin-top: 16px;
+      padding: 10px 0;
+    }
+    @media (max-width: 840px) {
+      main {
+        padding: 14px;
+      }
+      article {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      aside,
+      section {
+        width: 100%;
+      }
+      nav {
+        display: flex;
+        overflow: auto;
+      }
+      nav button {
+        flex-shrink: 0;
+        padding: 0 11px;
+      }
+      .buttons {
+        margin: 7px 0;
+      }
+      section {
+        gap: 8px;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      h2 {
+        font-size: 17px;
+      }
+      p {
+        margin: 5px 0;
+      }
+      .frame {
+        border-radius: 6px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>云港救援队 · 分镜与实拍</h1>
+      <a href="atlas.html">交互总图</a>
+    </header>
+    <article>
+      <aside>
+        <nav aria-label="选择页面"></nav>
+        <div class="buttons">
+          <button id="prev">← 上页</button><span id="count"></span><button id="next">下页 →</button>
+        </div>
+        <h2></h2>
+        <p aria-live="polite"></p>
+        <small
+          >左右方向键翻页。对照框以 390 × 844
+          等比展示，左侧方形分镜保留原比例。点击右图查看原图。</small
+        >
+      </aside>
+      <section>
+        <figure>
+          <figcaption>设计分镜</figcaption>
+          <div class="frame"><div id="design" role="img"></div></div>
+        </figure>
+        <figure>
+          <figcaption>游戏实拍 · 浏览器触控模拟</figcaption>
+          <a class="frame" id="file"><img alt="" id="screen" width="390" height="844" /></a>
+        </figure>
+      </section>
+    </article>
+    <footer>
+      <span>云港救援队 2.0.0 · Windows Chromium · 2026-12-22</span
+      ><a href="validation.md">阅读验证说明</a>
+    </footer>
+  </main>
+  <script>
+    const pages = [
+      [
+        '首页',
+        'sky-10-home',
+        '保留飞行艇、红围巾和双翼主键的纵向关系。码头收进底栏，头像和余额按当前存档显示，保留转盘捷径。',
+      ],
+      [
+        '天空救援',
+        'sky-01-bolt',
+        '实拍第三关极光海湾的雷翼。场地会按关卡改变笼位，底部滑杆与能量键分开，闪电指向本次冲刺的锁。',
+      ],
+      [
+        '航线图',
+        'sky-06-map',
+        '每章六站，沿浮岛向上行进。底部用实际机关缩略图代替通用风景图，未通关显示锁。',
+      ],
+      [
+        '暂停',
+        'pause',
+        '保留当前球场并压暗。把重试、设置和主页分成三颗按钮，继续游戏仍是唯一主操作。',
+      ],
+      [
+        '全员归队',
+        'sky-09-rescued',
+        '庆祝队员、星星和下一关保持在同一纵轴。增列正中、连救、入账及是否计榜，展示真实过关数据。',
+      ],
+      [
+        '救援未完成',
+        'failure',
+        '队员在安全网中等候。漏人时只提供免费重试，缺球且渠道可用时才提供激励视频。',
+      ],
+      [
+        '机库商店',
+        'sky-07-hangar',
+        '默认展示可试驾的场景。保留两列大图卡和金币价格，六类商品分标签，附背包入口。',
+      ],
+      [
+        '幸运转盘',
+        'sky-08-wheel',
+        '八个奖位共用一个指针，奖品数量保持正向。抽奖和记录独立，概率页列实际权重。',
+      ],
+      [
+        '飞行任务',
+        'tasks',
+        '用签到账单和进度条显示本日目标。每日、每周和成长分开，未达成可直接去航线。',
+      ],
+      [
+        '云海竞速',
+        'versus',
+        '双人对峙图下方保留所有在线玩法。人机、同机、匹配、好友及房间大厅无需多次切换。',
+      ],
+      [
+        '好友与在线',
+        'friends',
+        '测试访客的空好友列表。可用编号或昵称查找，在线玩家及申请另列，避免用占位人物填空。',
+      ],
+      [
+        '信箱与公告',
+        'mail',
+        '隔离数据库投递的测试公告。私信、公告和礼包分开，补偿金额和是否领取在列表内可见。',
+      ],
+      [
+        '排行榜',
+        'leaders',
+        '本地接口样例用于检查长榜与分页。前三名有奖牌和名片，固定本人入口可定位成绩，实服空榜不补人。',
+      ],
+      [
+        '设置',
+        'settings',
+        '图标配合开关和短标签，独立控制音乐、音效、振动与动态。手册和引导重置都可以回到当前层。',
+      ],
+      [
+        '对战室',
+        'room',
+        '两名独立测试访客在私密房就座。房号可复制，口令不随邀请发送，双方准备后按服务器倒计时开局。',
+      ],
+    ];
+    const byId = (id) => document.getElementById(id);
+    const buttons = pages.map(([title], i) => {
+      const b = document.createElement('button');
+      b.textContent = title;
+      b.onclick = () => (location.hash = i);
+      document.querySelector('nav').append(b);
+      return b;
+    });
+    let i = 0;
+    const change = (d) => (location.hash = (i + d + pages.length) % pages.length);
+    function paint() {
+      const n = Number(location.hash.slice(1));
+      i = Number.isInteger(n) && pages[n] ? n : 0;
+      const [title, key, comment] = pages[i];
+      const file =
+        (key.startsWith('sky-') ? '../../../publishing/gameplay/screenshots/' : 'actual/') +
+        key +
+        '.jpg';
+      document.querySelector('h2').textContent = title;
+      document.querySelector('p').textContent = comment;
+      byId('count').textContent = i + 1 + ' / ' + pages.length;
+      buttons.forEach((b, j) => b.setAttribute('aria-current', String(j === i)));
+      const big = i < 3,
+        slot = big ? i : i - 3,
+        col = big ? 3 : 6;
+      const art = byId('design');
+      art.setAttribute('aria-label', title + ' · 设计分镜');
+      Object.assign(art.style, {
+        height: (big ? 92.42 : 46.21) + '%',
+        backgroundImage: 'url(' + (big ? 'concept' : 'pages') + '.jpg)',
+        backgroundSize: col * 100 + '% ' + (big ? 100 : 200) + '%',
+        backgroundPosition: ((slot % col) * 100) / (col - 1) + '% ' + (slot >= 6 ? 100 : 0) + '%',
+      });
+      byId('screen').alt = title + ' · 实拍';
+      byId('screen').src = file;
+      byId('file').href = file;
+      if (matchMedia('(max-width:840px)').matches) {
+        const nav = document.querySelector('nav');
+        nav.scrollLeft = buttons[i].offsetLeft - nav.offsetLeft - 20;
+      }
+    }
+    byId('prev').onclick = () => change(-1);
+    byId('next').onclick = () => change(1);
+    onhashchange = paint;
+    onkeydown = (e) => {
+      if (e.key === 'ArrowRight') change(1);
+      if (e.key === 'ArrowLeft') change(-1);
+    };
+    paint();
+  </script>
+</html>

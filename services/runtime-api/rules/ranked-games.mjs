@@ -72,7 +72,14 @@ export const rankedRules = [
     create: (board, seed, levelId) => create(board, seed, levelId, rescue, rescue.LEVELS),
     apply(state, frames) {
       for (const { input, ticks } of frames) {
-        inputFields(input, ['targetX', 'launch']);
+        inputFields(input, ['targetX', 'launch', 'aim', 'bolt']);
+        if (
+          input.aim !== undefined &&
+          (!input.launch || !Number.isFinite(input.aim) || Math.abs(input.aim) > 1.02)
+        )
+          throw new Error('Invalid aim');
+        if (input.bolt !== undefined && typeof input.bolt !== 'boolean')
+          throw new Error('Invalid bolt');
         if (
           input.targetX !== undefined &&
           (!Number.isFinite(input.targetX) || Math.abs(input.targetX) > 10000)
@@ -81,7 +88,9 @@ export const rankedRules = [
         if (input.launch !== undefined && typeof input.launch !== 'boolean')
           throw new Error('Invalid launch');
         if (!['ready', 'playing'].includes(state.game.phase)) throw new Error('Run ended');
-        if (input.launch && !rescue.launchBall(state.game)) throw new Error('Cannot launch');
+        if (input.launch && !rescue.launchBall(state.game, input.aim))
+          throw new Error('Cannot launch');
+        if (input.bolt && !rescue.fireBolt(state.game)) throw new Error('Cannot fire');
         if (input.targetX !== undefined) state.targetX = input.targetX;
         for (let tick = 0; tick < ticks; tick++) {
           if (!['ready', 'playing'].includes(state.game.phase)) throw new Error('Run ended');

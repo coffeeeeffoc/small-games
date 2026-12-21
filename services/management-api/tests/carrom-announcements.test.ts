@@ -83,6 +83,7 @@ it('publishes an optional grant through the authenticated announcement API only 
       'xiangqi-five',
       'tetracube',
       'skybound-odyssey',
+      'cage-rescue',
       'my-orchard',
       'chase-thief',
     ] as const) {
@@ -104,6 +105,7 @@ it('publishes an optional grant through the authenticated announcement API only 
       'xiangqi-five',
       'tetracube',
       'skybound-odyssey',
+      'cage-rescue',
       'my-orchard',
       'chase-thief',
     ] as const) {

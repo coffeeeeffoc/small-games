@@ -305,7 +305,7 @@ try {
   backend = await fixture();
   api = new URL(await backend.backend(new URL(origin).origin));
   assert.equal(api.hostname, '127.0.0.1');
-  await backend.manage('chase-thief', 3, 76);
+  await backend.manage('chase-thief', 4, 76);
   const a = await player(390, 844);
   await checkCareer(a);
   const b = await player(360, 640);
