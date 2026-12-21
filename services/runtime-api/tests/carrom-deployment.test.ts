@@ -66,6 +66,7 @@ it('packages an executable carrom rule with its engine and content, without ship
       'services/runtime-api/rules/tetracube-ranked.mjs',
       'services/runtime-api/rules/tetracube.mjs',
       'services/runtime-api/rules/skybound.mjs',
+      'services/runtime-api/rules/rescue.mjs',
       'services/runtime-api/rules/skybound-ranked.mjs',
       'games/local/tetracube/assets/scripts/core/session.js',
       'games/local/tetracube/assets/scripts/core/arena.js',
@@ -120,6 +121,12 @@ it('packages an executable carrom rule with its engine and content, without ship
     ))
       expect(item.create('endless', 123).game.mode).toBe('endless');
 
+    const rescueUrl = pathToFileURL(
+      path.join(destination, 'services/runtime-api/rules/rescue.mjs'),
+    ).href;
+    const { default: rescue } = await import(rescueUrl);
+    expect(rescue.id).toBe('cage-rescue');
+    expect(rescue.initial(123, 'split').lanes).toHaveLength(2);
     const carromDirectory = path.join(destination, 'games/local/carrom-club');
     expect((await readdir(carromDirectory)).sort()).toEqual(['package.json', 'src']);
     expect((await readdir(path.join(carromDirectory, 'src'))).sort()).toEqual([

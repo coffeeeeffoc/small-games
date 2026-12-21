@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>云港救援队 · 交互总图</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font:
+        16px/1.6 'Microsoft YaHei',
+        sans-serif;
+      color: #133352;
+      background: #e2f5f6;
+    }
+    main {
+      margin: auto;
+      padding: 24px;
+      max-width: 1100px;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 0 0 16px;
+    }
+    section {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    aside {
+      flex: 1;
+      min-width: 235px;
+    }
+    #screen {
+      width: min(390px, 100%);
+      aspect-ratio: 390/844;
+      background: center/cover url(../../../art/sky.jpg);
+      border-radius: 26px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 7px 18px #0a374c36;
+    }
+    #cel {
+      position: absolute;
+      width: 100%;
+      background: no-repeat;
+    }
+    button {
+      font: inherit;
+      font-weight: bold;
+      border: 1px solid #c1ae92;
+      border-radius: 16px;
+      background: #fff8e7;
+      padding: 8px 14px;
+      color: inherit;
+      cursor: pointer;
+      margin: 3px;
+    }
+    button:hover,
+    button.active {
+      background: #ffcb48;
+    }
+    #cel button {
+      position: absolute;
+      border: 2px dashed transparent;
+      background: transparent;
+      margin: 0;
+      padding: 0;
+    }
+    #cel button:hover,
+    #cel button:focus {
+      border-color: white;
+      background: #ffa82047;
+    }
+    #thumbs {
+      display: flex;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    img {
+      width: 100%;
+      display: block;
+      margin: 15px 0;
+      border-radius: 10px;
+    }
+    small {
+      color: #43596b;
+    }
+  </style>
+  <main>
+    <h1>云港救援队 · 交互总图</h1>
+    <section>
+      <div id="screen"><div id="cel"></div></div>
+      <aside>
+        <small>设计稿 · 可点击热区和下方入口，按 Esc 返回</small>
+        <h2></h2>
+        <p></p>
+        <div id="actions"></div>
+        <div id="thumbs"></div>
+        <p>
+          <small
+            >辅助页设计稿是插画与组件分镜。竖屏实现将按内容展开列表，改用真实昵称、数据、奖池和可用状态。左下第三张标题在生成图中误写为商店，按失败结算绘制。实际操作见测试记录。</small
+          >
+        </p>
+      </aside>
+    </section>
+    <img src="concept.jpg" alt="首页、场地与选关" /><img
+      src="pages.jpg"
+      alt="结算、社区和成长分镜"
+    />
+  </main>
+  <script>
+    const pages = [
+      [
+        '首页',
+        '点出发进入当前航线。头像改名，信件看邀请和公告，底栏保留五个常用入口。',
+        [1, 9, 1, 2, 12, 10, 6, 8, 11, 13, 7],
+      ],
+      [
+        '天空救援',
+        '横移艇身，点发射。中间接人蓄电，电满上划召回球，直冲目标。落网或机会耗尽重试。',
+        [3, 4, 5],
+      ],
+      ['航线图', '点站点预览实际阵型，再启程。未解锁站点给出上一关目标。', [1, 0]],
+      ['暂停', '继续恢复原局。设置完成后仍留在暂停页。', [1, 13, 0]],
+      ['全员归队', '用时与分数分别保留最佳值。下一关、重试、分享或选关。', [1, 2, 0, 12]],
+      ['未能归队', '失手复盘。球用尽才显示可选补球，取消保留结算。', [1, 2, 13, 0]],
+      ['机库商店', '主题、配色、飞行艇等可预览。确认购买后才扣金币，背包可恢复默认。', [8, 7, 0]],
+      ['幸运转盘', '先看奖池与中奖记录。每日免费一次，额外付费须确认。', [8, 6, 0]],
+      ['任务', '签到、日常、周常、成长。确认到账后才点亮领取标记。', [7, 6, 1, 0]],
+      ['竞速', '人机、同机换手、随机匹配和好友房。随机等待可取消，开赛自动发球。', [14, 10, 1, 0]],
+      [
+        '好友与在线',
+        '在线名片可私聊、加友、约战。处理申请，私密口令与邀请分开发。',
+        [11, 14, 9, 0],
+      ],
+      ['信箱与大厅', '大厅公开聊天，私信回复对应玩家。按游戏领取有效公告补偿。', [14, 10, 8, 0]],
+      ['排行榜', '查看本人、单关记录、无尽或对战榜单。点玩家看名片。', [10, 2, 9, 0]],
+      ['设置', '调音乐、音效、震动、操作、主题和转场。按来源返回，重看新手引导。', [6, 1, 0]],
+      [
+        '对战室',
+        '建房、密码、邀请、入座、准备。断线后校对服务器帧，结算返回再战。',
+        [10, 11, 1, 9, 0],
+      ],
+    ];
+    const el = (id) => document.getElementById(id),
+      button = (name, index, box) => {
+        const b = document.createElement('button');
+        b.title = name;
+        b.setAttribute('aria-label', name);
+        b.onclick = () => (location.hash = index);
+        if (box) {
+          const [x, y, w, h] = box;
+          Object.assign(b.style, { left: x + '%', top: y + '%', width: w + '%', height: h + '%' });
+        } else b.textContent = name;
+        return b;
+      };
+    function paint() {
+      const i = Number(location.hash.slice(1)) || 0,
+        p = pages[i] || pages[0],
+        big = i < 3,
+        slot = big ? i : i - 3,
+        c = big ? 3 : 6,
+        cel = el('cel');
+      document.querySelector('h2').textContent = p[0];
+      document.querySelector('p').textContent = p[1];
+      Object.assign(cel.style, {
+        height: (big ? 92.42 : 46.21) + '%',
+        top: (big ? 3.79 : 26.89) + '%',
+        backgroundImage: 'url(' + (big ? 'concept' : 'pages') + '.jpg)',
+        backgroundSize: c * 100 + '% ' + (big ? 100 : 200) + '%',
+        backgroundPosition: ((slot % c) * 100) / (c - 1) + '% ' + (slot >= 6 ? 100 : 0) + '%',
+      });
+      cel.replaceChildren();
+      el('actions').replaceChildren();
+      p[2].forEach((id, n) => {
+        const name = i === 0 && n === 2 ? '无尽模式' : pages[id][0];
+        el('actions').append(button(name, id));
+        const box =
+          i === 0
+            ? [
+                [15, 66, 70, 11],
+                [4, 78, 45, 8],
+                [51, 78, 45, 8],
+                [0, 87, 20, 12],
+                [20, 87, 20, 12],
+                [40, 87, 20, 12],
+                [60, 87, 20, 12],
+                [80, 87, 20, 12],
+                [73, 0, 13, 8],
+                [86, 0, 14, 8],
+                [38, 0, 29, 8],
+              ][n]
+            : i === 1 && n === 0
+              ? [89, 0, 11, 7]
+              : n === 0
+                ? [14, 61, 72, 37]
+                : null;
+        if (box) cel.append(button(name, id, box));
+      });
+      el('thumbs').replaceChildren(
+        ...pages.map(([name], k) => {
+          const b = button(name, k);
+          b.classList.toggle('active', k === i);
+          return b;
+        }),
+      );
+    }
+    onhashchange = paint;
+    onkeydown = (e) => {
+      if (e.key === 'Escape' && location.hash) history.back();
+    };
+    paint();
+  </script>
+</html>

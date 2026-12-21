@@ -172,6 +172,12 @@ const skyboundReviews = Object.freeze({
     group: 'skyServices',
   },
 });
+// The rescue migration only appends 027 to the three existing lists.
+const rescueServiceReviews = Object.freeze({
+  'scripts/competition.mjs': 'e321bbecb12221e97474d4cbf11cef332925b283669d5898561b4a14ea51c93d',
+  'scripts/platform.mjs': 'a14ee13a0ae35a25e01d559060fbe2b75e0ba8fb6b784d6cdd291c86178227db',
+  'scripts/deploy-tencent.mjs': '1b17ae10e8e4338b0a026fe5a83c4105f888b0852329c2e4c06241f915afc261',
+});
 const localPreviewReviews = Object.freeze({
   // Adjacent hashes are reviewed preview changes, in chronological order.
   'scripts/competition-gateway.mjs': [
@@ -187,6 +193,7 @@ const localPreviewReviews = Object.freeze({
     '5c9a28e6c5566ec4d2f52595d618251202e47e1f00beff1d906d59a93caba1de',
     '3ced437164e5f070b83b89d8b380858e071ffdea4b6a7a830f3ca29abe596cc7',
     '8105c3321f26386e669d1ef76016dac416be17064e1bcb0b02c879da153cce04',
+    '126d00624941893655f42bc9a5e7cf1b88a1354e400b0d799c5893a853c9dd4e',
   ],
   'scripts/carrom-local-backend.mjs': [
     'b650f41ba7d6cc606ce184d0920564d5183c8adca6d45bc6e74edb4b5cffb0ce',
@@ -195,6 +202,7 @@ const localPreviewReviews = Object.freeze({
   'scripts/club-preview.mjs': [
     'f763b14ae235b709c088428f1d3aef9af9917043b01345400a659e7e213fb4af',
     '47c601c2520f1722c331605160b2066cef598bc5839513fd82b20ac1ed5755bc',
+    '3f5f1be1538c95d95416c3e926014ca11318c14307dca4eafb9a26214edaefd6',
   ],
 });
 const pagesEntry = 'scripts/pages-creator-club.mjs';
@@ -215,13 +223,33 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
       : null;
   }
   if (projectFiles.has(file)) return readHead(file)?.trim() ? 'creator' : null;
+  // c292efed5 added a release-only MiniApp ID check to the club converter.
+  // Both the original addition and its reviewed amendment have the same callers.
+  if (
+    file === 'scripts/build-tap-club.mjs' &&
+    digest(readHead(file)) === 'c1232706f1889c20211fb4a345d4b5347605879dfbbc242940ce0a614cc5d54d'
+  ) {
+    return readBaseEntry?.(file) === '' || digest(readBase(file)) === reviews[file].after
+      ? 'tap'
+      : null;
+  }
+  if (
+    Object.hasOwn(rescueServiceReviews, file) &&
+    digest(readHead(file)) === rescueServiceReviews[file]
+  ) {
+    return digest(readBase(file)) === skyboundReviews[file].after ? 'rescueServices' : null;
+  }
   if (Object.hasOwn(localPreviewReviews, file)) {
     const reviewed = localPreviewReviews[file];
     const next = reviewed.indexOf(digest(readHead(file)));
     const before = digest(readBase(file));
     if (next > 0 && reviewed[next - 1] === before) return 'localPreview';
-    // The last successful dev build predates both the orchard and its diary.
-    if (file === 'infra/docker/carrom-preview.conf' && next === 3 && before === reviewed[1])
+    // CI still compares from 438ee87a, before the orchard, its diary and rescue.
+    if (
+      file === 'infra/docker/carrom-preview.conf' &&
+      [3, 4].includes(next) &&
+      before === reviewed[1]
+    )
       return 'localPreview';
   }
   const match =

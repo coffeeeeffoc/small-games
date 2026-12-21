@@ -487,10 +487,13 @@ export function createCompetitionStore(
     if (rule.duel) {
       const ids = room.players.map((p) => p.id).sort();
       if (room.players.every((p) => p.result?.eligible)) {
-        // Tetracube and Skybound use the same Shanghai day for both opponents' rewards
+        // These games use the same Shanghai day for both opponents' rewards
         // and their daily tasks. Other ladders keep their existing UTC reset.
         const day = Math.floor(
-          (settledAt + (['tetracube', 'skybound-odyssey'].includes(room.game) ? 8 * 3600000 : 0)) /
+          (settledAt +
+            (['tetracube', 'skybound-odyssey', 'cage-rescue'].includes(room.game)
+              ? 8 * 3600000
+              : 0)) /
             86400000,
         );
         const recorded = await tx.execute(
@@ -1341,7 +1344,9 @@ export function createCompetitionStore(
         previewRoom.game === 'night-overwatch' ||
         ruleFor(previewRoom.game, previewRoom.version).lobby;
       const policy =
-        operation !== 'leave' || lobby || previewRoom.game === 'skybound-odyssey'
+        operation !== 'leave' ||
+        lobby ||
+        ['skybound-odyssey', 'cage-rescue'].includes(previewRoom.game)
           ? await gamePolicy(control, tx, previewRoom.game)
           : undefined;
       if (

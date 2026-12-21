@@ -76,6 +76,7 @@ if (mode === 'stop') {
     '023-game-clubs.sql',
     '024-tetracube-club.sql',
     '025-skybound-club.sql',
+    '027-cage-rescue-club.sql',
   ]) {
     await psql(
       await readFile(new URL('../infra/migrations/' + file, import.meta.url)),

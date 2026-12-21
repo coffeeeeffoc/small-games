@@ -309,6 +309,35 @@ const profiles = {
       },
     ],
   },
+  'cage-rescue': {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: ['cage-rescue'],
+    buildType: 'test',
+    apiUrls: {
+      test: process.env.CAGE_RESCUE_API_URL || localApi,
+      ...(process.env.CAGE_RESCUE_PRODUCTION_API_URL
+        ? { production: process.env.CAGE_RESCUE_PRODUCTION_API_URL }
+        : {}),
+    },
+    ads: [false],
+    backend: [process.env.CAGE_RESCUE_OFFLINE !== '1'],
+    targets: [
+      {
+        platform: 'wechat',
+        type: 'minigame',
+        ads: 'configured',
+        appIds: { 'cage-rescue': process.env.CAGE_RESCUE_WECHAT_APP_ID || '' },
+        adUnits: { 'cage-rescue': process.env.CAGE_RESCUE_WECHAT_AD_UNIT_ID || '' },
+      },
+      {
+        platform: 'taptap',
+        type: 'h5',
+        ads: 'configured',
+        adUnits: { 'cage-rescue': process.env.CAGE_RESCUE_TAPTAP_H5_AD_UNIT_ID || '' },
+      },
+    ],
+  },
   'tower-brake': {
     version: 2,
     outputRoot: nightBuild.outputRoot,
@@ -341,7 +370,7 @@ const profiles = {
   },
   ...Object.fromEntries(clubGames.map((game) => [game, clubProfile([game])])),
   ...Object.fromEntries(
-    ['cage-rescue', 'carding-car', 'chase-thief'].map((game) => [
+    ['carding-car', 'chase-thief'].map((game) => [
       game,
       {
         version: 2,

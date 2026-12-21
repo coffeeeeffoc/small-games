@@ -1,9 +1,9 @@
 import { LEVELS } from './levels.mjs';
 
 export const THEMES = [
-  { id: 'rescue', title: '曙光小队', subtitle: '橙黄队服 · 救援塔', required: 0 },
-  { id: 'mint', title: '极光小队', subtitle: '薄荷队服 · 极光夜', required: 2 },
-  { id: 'rose', title: '星火小队', subtitle: '珊瑚队服 · 紫夜城', required: 4 },
+  { id: 'rescue', title: '晴空灯塔', subtitle: '晨光中的救援港', required: 0 },
+  { id: 'mint', title: '极光海湾', subtitle: '极光与雪山', required: 2 },
+  { id: 'rose', title: '樱花晚霞', subtitle: '夕阳与樱花', required: 4 },
 ];
 export function readProgress(data) {
   const result = { version: 1, completed: {}, sound: true, theme: 'rescue', endlessBest: 0 };

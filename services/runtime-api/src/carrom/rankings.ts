@@ -72,6 +72,9 @@ export async function recordRankedClear(
     const { run: flight } = state as { run: { points: number; d: number } };
     score = flight.points + Math.floor(flight.d);
     elapsed = result.secondary;
+  } else if (game === 'cage-rescue' && board === 'campaign') {
+    score = (state as { game: { score: number } }).game.score;
+    elapsed = result.secondary;
   } else if (game === 'tetracube' && board === 'campaign') {
     score = (state as { game: { score: number } }).game.score;
     elapsed = now() - run.createdAt;
@@ -121,13 +124,15 @@ export async function clubBoard(
   const sizes: Record<string, number> =
     game === 'skybound-odyssey'
       ? { campaign: 4 }
-      : game === 'tetracube'
-        ? { campaign: 18 }
-        : game === 'cops-robbers'
-          ? { campaign: 120, relay: 120, quick: 120 }
-          : game === 'xiangqi-five'
-            ? { tactics: 8 }
-            : { challenge: 100, quick: 3 };
+      : game === 'cage-rescue'
+        ? { campaign: 30 }
+        : game === 'tetracube'
+          ? { campaign: 18 }
+          : game === 'cops-robbers'
+            ? { campaign: 120, relay: 120, quick: 120 }
+            : game === 'xiangqi-five'
+              ? { tactics: 8 }
+              : { challenge: 100, quick: 3 };
   const duel = board === 'points' || board === 'win-rate';
   if (
     duel

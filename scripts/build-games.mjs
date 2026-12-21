@@ -68,6 +68,7 @@ const supportedTargets = new Map([
         'night-overwatch',
         'carrom-club',
         'tower-brake',
+        'cage-rescue',
         'tetracube',
         skybound,
         ...creatorGames,
@@ -398,6 +399,7 @@ function planSkybound(job, target, settings, config) {
 function planWechatJob(job, target, settings, config) {
   const { game, ads, backend, release } = job;
   const bundled =
+    game === 'cage-rescue' ||
     game === 'tetracube' ||
     game === 'tower-brake' ||
     game === 'carrom-club' ||
@@ -437,6 +439,7 @@ function planWechatJob(job, target, settings, config) {
         }
       : {}),
     appId: wechat.appId,
+    ...(game === 'cage-rescue' ? { configured: wechat.configured } : {}),
     apiUrl: wechat.apiUrl,
     adUnitId: wechat.adUnitId,
     ...(bundled
@@ -453,8 +456,13 @@ export function gameBuildPlan(config, cliBuildType) {
   return config.targets.flatMap((target) =>
     (target.games ?? config.games).flatMap((game) =>
       target.modes.map(([variantAds, backend]) => {
-        const ads = target.ads === 'configured' ? Boolean(target.adUnits[game]) : variantAds;
         const settings = gameBuildSettings(config, game, target, cliBuildType);
+        const ads =
+          game === 'cage-rescue' && settings.devMode
+            ? false
+            : target.ads === 'configured'
+              ? Boolean(target.adUnits[game])
+              : variantAds;
         const job = {
           game,
           platform: target.platform,
@@ -829,6 +837,7 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
   const variants = [];
   for (const job of jobs) {
     if (
+      job.game === 'cage-rescue' ||
       job.game === 'tetracube' ||
       job.game === 'tower-brake' ||
       job.game === 'carrom-club' ||
@@ -848,20 +857,22 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
         },
       };
       const result =
-        job.game === 'tetracube'
-          ? await (
-              await import('../games/local/tetracube/scripts/build.mjs')
-            ).buildTetracube('wechatgame', options)
-          : job.game === 'tower-brake'
+        job.game === 'cage-rescue'
+          ? await (await import('../games/local/cage-rescue/native/build.mjs')).buildRescue(job)
+          : job.game === 'tetracube'
             ? await (
-                await import('../games/local/tower-brake/scripts/build.mjs')
-              ).buildTower('wechatgame', options)
-            : creatorGames.includes(job.game)
-              ? await buildClub(job.game, 'wechatgame', {
-                  ...options,
-                  buildType: job.buildType || (job.release ? 'production' : 'test'),
-                })
-              : await buildCarrom('wechatgame', options);
+                await import('../games/local/tetracube/scripts/build.mjs')
+              ).buildTetracube('wechatgame', options)
+            : job.game === 'tower-brake'
+              ? await (
+                  await import('../games/local/tower-brake/scripts/build.mjs')
+                ).buildTower('wechatgame', options)
+              : creatorGames.includes(job.game)
+                ? await buildClub(job.game, 'wechatgame', {
+                    ...options,
+                    buildType: job.buildType || (job.release ? 'production' : 'test'),
+                  })
+                : await buildCarrom('wechatgame', options);
       const directory =
         job.game + (job.ads ? '-ads' : '-no-ads') + (job.backend ? '-online' : '-offline');
       await cp(result.directory, path.join(output, directory), {

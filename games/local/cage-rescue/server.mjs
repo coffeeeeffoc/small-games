@@ -15,6 +15,9 @@ const mime = {
   '.mjs': 'text/javascript',
   '.css': 'text/css',
   '.json': 'application/json',
+  '.jpg': 'image/jpeg',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
   '.png': 'image/png',
 };
 const server = createServer(async (request, response) => {
@@ -38,6 +41,8 @@ const server = createServer(async (request, response) => {
       response.end(request.method === 'HEAD' ? undefined : script);
       return;
     }
+    if (pathname === '/wallet.mjs' && !process.argv.includes('--dist'))
+      target = fileURLToPath(new URL('../carrom-club/src/club-wallet.mjs', import.meta.url));
     if (pathname === '/client.js' && !process.argv.includes('--dist'))
       target = fileURLToPath(new URL('../../../platforms/competition/client.js', import.meta.url));
     if (pathname === '/game-services.js' && !process.argv.includes('--dist'))

@@ -1393,9 +1393,13 @@ test('six H5 tools declare exact consumers and preserve fail-closed configuratio
                     'scripts/h5-game-services.mjs',
                     'platforms/competition/legacy-polyfills.js',
                   ].includes(file) &&
-                    ['carrom-club', 'tetracube', 'skybound-odyssey', 'my-orchard'].includes(
-                      g.id,
-                    )) ||
+                    [
+                      'carrom-club',
+                      'tetracube',
+                      'skybound-odyssey',
+                      'my-orchard',
+                      'cage-rescue',
+                    ].includes(g.id)) ||
                   (file === 'platforms/competition/game-bootstrap.js' && g.id === 'tetracube') ||
                   [
                     'platforms/h5/game-rewards.js',
@@ -7242,4 +7246,78 @@ test('Skybound club migrations, shared preview and replay preserve service and g
   );
   for (const file of rules)
     assert.deepEqual(scopes.get(file), ['games/local/skybound-odyssey', 'services/runtime-api']);
+});
+
+test('rescue service registrations and TapTap release preflight keep reviewed consumers', async () => {
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const tap = 'scripts/build-tap-club.mjs';
+  const files = [
+    tap,
+    'scripts/competition.mjs',
+    'scripts/platform.mjs',
+    'scripts/deploy-tencent.mjs',
+    'infra/docker/carrom-preview.conf',
+    'scripts/club-preview.mjs',
+  ];
+  const snapshot = new Map(
+    files.map((file) => [
+      file,
+      execFileSync('git', ['show', '120ebd249f77b77528e6d510afb2028814e6f5e8:' + file], {
+        encoding: 'utf8',
+      }),
+    ]),
+  );
+  const readBase = (file) => snapshot.get(file) ?? readHead(file);
+  const context = {
+    readBase,
+    readHead,
+    games,
+    packages,
+    changedPaths: files,
+    readBaseEntry: () => 'tracked',
+  };
+  const proxy = 'infra/docker/carrom-preview.conf';
+  const previous = execFileSync(
+    'git',
+    ['show', '438ee87a21a338d37ed07a938dfb5ff5bf869b14:' + proxy],
+    { encoding: 'utf8' },
+  );
+  const cumulative = (before) =>
+    reviewedSharedFileScopes({
+      ...context,
+      changedPaths: [proxy],
+      readBase: (file) => (file === proxy ? before : readBase(file)),
+    });
+  assert(cumulative(previous).get(proxy)?.includes('games/local/cage-rescue'));
+  assert(!cumulative(previous + '\n').has(proxy));
+  const scopes = reviewedSharedFileScopes(context);
+  for (const file of files) {
+    const selected = scopes.get(file);
+    assert(selected, file);
+    for (const consumer of [
+      'games/local/cops-robbers',
+      'games/local/cops-robbers-realtime',
+      'games/submodules/xiangqi-five',
+      ...(file === tap
+        ? ['apps/shell-minigame', 'platforms/taptap']
+        : [
+            'games/local/cage-rescue',
+            'services/runtime-api',
+            'services/management-api',
+            'apps/admin-web',
+          ]),
+    ])
+      assert(selected.includes(consumer), file + ' -> ' + consumer);
+    for (const side of ['readBase', 'readHead']) {
+      const mutated = {
+        ...context,
+        changedPaths: [file],
+        [side]: (name) => context[side](name) + (file === name ? '\nunreviewed' : ''),
+      };
+      assert(!reviewedSharedFileScopes(mutated).has(file), file + ' ' + side);
+    }
+  }
 });

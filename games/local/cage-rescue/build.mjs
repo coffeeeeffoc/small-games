@@ -7,15 +7,13 @@ if (errors.length) throw new Error(errors.join('\n'));
 const dist = new URL('./dist/', import.meta.url);
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
-for (const file of [
-  'index.html',
-  'style.css',
-  'dev-mode.js',
-  'leaderboard.mjs',
-  'src',
-]) {
+for (const file of ['index.html', 'style.css', 'dev-mode.js', 'art', 'sounds', 'src']) {
   await cp(new URL(file, import.meta.url), new URL(file, dist), { recursive: true });
 }
+await cp(
+  new URL('../carrom-club/src/club-wallet.mjs', import.meta.url),
+  new URL('wallet.mjs', dist),
+);
 console.log('Built 打破笼子接住人 → dist/');
 
 await cp(

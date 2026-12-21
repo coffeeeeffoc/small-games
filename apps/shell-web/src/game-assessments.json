@@ -913,19 +913,19 @@
       "opportunities": ["challenge", "share"],
       "schedule": "previous",
       "implementationStatus": "implemented",
-      "scheduleReason": "上轮已针对同一挡板接球与接人制造持续取舍，四人获救目标清楚落实触控、反馈或挑战改造；保留已改造记录，后续按真实试玩、渠道与发布验收结果继续迭代。",
-      "strengths": ["同一挡板接球与接人制造持续取舍，四人获救目标清楚"],
-      "weaknesses": ["球与队友同时到边缘可能造成无解感，六种阵形内容有限"],
+      "scheduleReason": "云港救援队已加入瞄准、雷翼和六人救援，覆盖 30 关、无尽与双人竞速。后续依据真机试玩与渠道验收迭代。",
+      "strengths": ["一艘救生艇同时接球与接人，瞄准和雷翼能改变救援顺序"],
+      "weaknesses": ["球和队员分处两端时，玩家需要在保球和保人间做取舍"],
       "improvements": [
-        "验证连救宽板后的六阵形难度与可达性，增加有变化的救援阵形，并以真人试玩确认接人与接球取舍。"
+        "在真机上观察玩家能否及时看清降落点、分裂球与雷翼状态，复核后段机关关卡的难度。"
       ],
       "evidence": [
         "games/local/cage-rescue/README.md",
-        "games/local/cage-rescue/docs/design/publishing/README.md",
-        "games/local/cage-rescue/docs/design/publishing/browser-report.json"
+        "games/local/cage-rescue/docs/design/sky/README.md",
+        "games/local/cage-rescue/publishing/STATUS.md"
       ],
       "delivered": [
-        "每两次连救获得5秒宽板奖励，漏接断连；最高连救结算与同关救援目标分享；可选补球接入公共模拟广告并保留宿主授权边界。"
+        "正中接人加分，每两次连救展翼 5 秒。支持人机、同机和联网竞速，联网版还可约战、冲榜、领取任务与公告补偿。激励广告按渠道构建配置开启。"
       ]
     },
     {

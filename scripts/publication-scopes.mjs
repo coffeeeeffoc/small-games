@@ -2525,7 +2525,7 @@ const skyboundRules = new Set(
     (name) => skyboundSource + '/src/' + name + '.mjs',
   ),
 );
-const extraClubGames = ['games/local/tetracube', skyboundSource];
+const extraClubGames = ['games/local/tetracube', 'games/local/cage-rescue', skyboundSource];
 const skyboundNative = [
   'apps/shell-minigame',
   'platforms/wechat',
@@ -3622,6 +3622,7 @@ export const adminControlDeploymentScopePaths = [
   'infra/admin-console/migrations/006-skybound-control.sql',
   'infra/admin-console/migrations/007-my-orchard-control.sql',
   'infra/migrations/026-orchard-bulletin.sql',
+  'infra/migrations/027-cage-rescue-club.sql',
 ];
 export const adminDeploymentScopePaths = [
   ...adminControlDeploymentScopePaths,
@@ -5150,11 +5151,7 @@ function creatorClubFileScopes({
       ...services,
       ...extraClubGames,
     ];
-    const extraPreviewGames = [
-      'games/local/cage-rescue',
-      'games/local/carding-car',
-      'games/local/my-orchard',
-    ];
+    const extraPreviewGames = ['games/local/carding-car', 'games/local/my-orchard'];
     const targets = {
       shell: [web],
       creator: [
@@ -5169,6 +5166,7 @@ function creatorClubFileScopes({
       services,
       proxy: [web, 'games/local/night-overwatch', ...services],
       skyServices: [...services, ...extraClubGames],
+      rescueServices: [...services, ...extraClubGames],
       skyProxy,
       localPreview: [...skyProxy, ...extraPreviewGames, 'services/kart-server'],
       presets: [
@@ -5186,7 +5184,7 @@ function creatorClubFileScopes({
     for (const [file, group] of files) {
       try {
         const consumers = [...trio, ...targets[group]];
-        if (['skyServices', 'skyProxy', 'localPreview'].includes(group)) {
+        if (['skyServices', 'rescueServices', 'skyProxy', 'localPreview'].includes(group)) {
           const registeredGames =
             group === 'localPreview' ? [...extraClubGames, ...extraPreviewGames] : extraClubGames;
           for (const source of registeredGames) {
@@ -6552,6 +6550,7 @@ export function reviewedSharedFileScopes({
           ...Object.values(rankedConsumers),
           ...extraClubGames.filter(
             (source) =>
+              !Object.values(rankedConsumers).includes(source) &&
               games.some((game) => game.source === source) &&
               packages.some((pkg) => pkg.dir === source),
           ),

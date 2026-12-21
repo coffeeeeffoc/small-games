@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, cp, mkdtemp } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
-import { preview } from 'vite';
+import { build, preview } from 'vite';
 import { steerWithPointer } from './pointer-play.mjs';
 
-// Run after building Shell with the cage-rescue artifact. No catalog-wide game build.
+// Only this game's freshly built dist is needed. Keep the shared Shell output untouched.
 const shell = fileURLToPath(new URL('../../../../apps/shell-web/', import.meta.url));
 const output = fileURLToPath(new URL('../test-results/shell-performance.json', import.meta.url));
-const manifest = JSON.parse(await readFile(`${shell}dist/.vite/manifest.json`, 'utf8'));
+const tmp = fileURLToPath(new URL('../outputs/', import.meta.url));
+await mkdir(tmp, { recursive: true });
+const outDir = await mkdtemp(tmp + 'shell-');
+await build({ root: shell, mode: 'pages', logLevel: 'error', publicDir: false, build: { outDir } });
+await cp(fileURLToPath(new URL('../dist/', import.meta.url)), outDir + '/games/cage-rescue', {
+  recursive: true,
+});
+const manifest = JSON.parse(await readFile(outDir + '/.vite/manifest.json', 'utf8'));
 const builtinChunks = Object.entries(manifest)
   .filter(
     ([source, chunk]) => /game-[^/]+\/src\/definition\.ts$/.test(source) && chunk.isDynamicEntry,
@@ -16,6 +23,7 @@ const builtinChunks = Object.entries(manifest)
   .map(([, chunk]) => chunk.file);
 const server = await preview({
   root: shell,
+  build: { outDir },
   base: '/small-games/',
   preview: { host: '127.0.0.1', port: 0 },
 });
@@ -31,7 +39,7 @@ const report = {
 let browser;
 try {
   browser = await chromium.launch({
-    executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || '/usr/bin/chromium',
+    executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
   });
   report.browser = await browser.version();
   for (const mobile of [false, true]) {
@@ -48,6 +56,7 @@ try {
       page.on('request', (request) => requests.push(request.url()));
       page.on('pageerror', (error) => report.errors.push(error.message));
       await page.addInitScript(() => {
+        globalThis.__COMPETITION_CONFIG__ = { enabled: false };
         window.__longTasks = [];
         new PerformanceObserver((list) =>
           window.__longTasks.push(...list.getEntries().map((entry) => entry.duration)),
@@ -89,7 +98,7 @@ try {
               await frame.locator('#launch')[mobile ? 'tap' : 'click']();
             }
           }
-          await frame.locator('#result-home')[mobile ? 'tap' : 'click']();
+          await frame.locator('#home')[mobile ? 'tap' : 'click']();
         } else {
           await page.waitForTimeout(150);
           await frame.locator('#pause')[mobile ? 'tap' : 'click']();

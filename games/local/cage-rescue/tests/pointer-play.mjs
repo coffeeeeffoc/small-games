@@ -1,3 +1,7 @@
+import { readFile } from 'node:fs/promises';
+const routeUrl =
+  'data:text/javascript;base64,' +
+  (await readFile(new URL('./route-player.mjs', import.meta.url))).toString('base64');
 // Observe the public snapshot and steer only through pointer input. No state edits.
 export async function steerWithPointer(
   page,
@@ -10,14 +14,25 @@ export async function steerWithPointer(
     contact = await context.newCDPSession(topPage);
     await contact.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
-      touchPoints: [{ id: 1, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height * (touch ? 0.55 : 0.85) }],
+      touchPoints: [
+        {
+          id: 1,
+          x: bounds.x + bounds.width / 2,
+          y: bounds.y + bounds.height * (touch ? 0.55 : 0.85),
+        },
+      ],
     });
   } else {
-    await topPage.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height * (touch ? 0.55 : 0.85));
+    await topPage.mouse.move(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height * (touch ? 0.55 : 0.85),
+    );
     await topPage.mouse.down();
   }
   await page.evaluate(
-    ({ lose, miss, touch }) => {
+    async ({ lose, miss, touch, routeUrl }) => {
+      const { createRoutePlayer } = await import(routeUrl);
+      const pick = createRoutePlayer();
       const pointerId = window.__cageRescue.snapshot().activePointer;
       const canvas = document.querySelector(touch ? '#paddle-control' : '#scene');
       const reflectX = (x) => {
@@ -41,7 +56,7 @@ export async function steerWithPointer(
             });
         }
         if (current.screen !== 'play') return;
-        if (state.phase === 'ready') document.querySelector('#launch').click();
+        if (state.phase === 'ready') document.querySelector('#launch')?.click();
         const ball = state.ball;
         const eta =
           ball.vy > 0 ? Math.max(0, (state.paddle.y - ball.r - ball.y) / ball.vy) : Infinity;
@@ -62,6 +77,7 @@ export async function steerWithPointer(
           if (personEta < 0.65 + travel && (eta > 0.48 || personEta < eta)) target = person.x;
         }
         if (lose) target = landing < 195 ? 350 : 40;
+        else if (!miss) target = pick(state).targetX;
         const rect = canvas.getBoundingClientRect();
         canvas.dispatchEvent(
           new PointerEvent('pointermove', {
@@ -77,7 +93,7 @@ export async function steerWithPointer(
       }
       requestAnimationFrame(steer);
     },
-    { lose, miss, touch },
+    { lose, miss, touch, routeUrl },
   );
   return async () => {
     // Cancel the original contact: synthetic steering did not update its CDP coordinates.

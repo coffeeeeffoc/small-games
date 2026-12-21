@@ -486,7 +486,10 @@ export async function buildH5Packages(
     const gameManifests = [];
     try {
       for (const [requestedAds, service] of modes) {
-        const ads = values.adsByGame?.[game] ?? requestedAds;
+        const ads =
+          game === 'cage-rescue' && settings?.buildType === 'development'
+            ? false
+            : (values.adsByGame?.[game] ?? requestedAds);
         const version =
           game === 'night-overwatch' ? await reserveNightVersion(gameRoot) : undefined;
         const name = `${game}${buildOnly ? '-taptap-h5' : ''}${settings ? '-' + settings.buildType : ''}-ads-${ads ? 'on' : 'off'}-service-${service ? 'on' : 'off'}`;
@@ -535,8 +538,11 @@ export async function buildH5Packages(
             return true;
           },
         });
-        // These newly supported packages have no backend variant yet; override compiled defaults too.
-        if (['tower-brake', 'cage-rescue', 'flick-arena', 'porcelain-puzzle'].includes(game)) {
+        // Force offline packages to override compiled service defaults, including in an embedded host.
+        if (
+          (!service && game === 'cage-rescue') ||
+          ['tower-brake', 'flick-arena', 'porcelain-puzzle'].includes(game)
+        ) {
           assert.equal(service, false);
           await writeFile(
             path.join(dist, 'offline-config.js'),

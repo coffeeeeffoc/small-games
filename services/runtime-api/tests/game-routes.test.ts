@@ -269,7 +269,7 @@ it('Night HTTP run requests are idempotent and resume accepts only an empty auth
 it('ranked HTTP creation rejects legacy, mismatched and missing versions with an update error', async () => {
   const headers = { authorization: 'Bearer ' + token };
   for (const [game, version] of [
-    ['cage-rescue', 'rescue-ranked-v2'],
+    ['cage-rescue', 'rescue-ranked-v3'],
     ['tower-brake', 'tower-ranked-v3'],
   ]) {
     const { app } = await setup(false, false, game);

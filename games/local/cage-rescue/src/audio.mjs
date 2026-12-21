@@ -1,62 +1,118 @@
-export function createAudio(enabled = true) {
-  let context;
-  const voices = new Set();
+// The soundtrack is streamed. Cache short effects after a user gesture.
+export function browserAudio() {
+  let audio,
+    unlocked = false,
+    wanted = false,
+    closed = false;
+  const theme = new Audio();
+  theme.preload = 'none';
+  theme.loop = true;
+  theme.src = './sounds/flight.mp3';
+  const cache = new Map();
+  const play = (id, chime = false) => {
+    if (!audio || closed) return;
+    if (chime && (id.startsWith('rescue') || id === 'center')) play('chime');
+    if (!cache.has(id)) {
+      const url = './sounds/' + id + '.mp3';
+      cache.set(
+        id,
+        fetch(url)
+          .then((r) => r.arrayBuffer())
+          .then((b) => audio.decodeAudioData(b))
+          .catch(() => null),
+      );
+    }
+    void cache.get(id).then((buffer) => {
+      if (!buffer || closed || audio.state !== 'running') return;
+      const source = audio.createBufferSource(),
+        gain = audio.createGain();
+      source.buffer = buffer;
+      source.connect(gain);
+      gain.connect(audio.destination);
+      gain.gain.value = id === 'wall' ? 0.36 : id === 'tap' ? 0.57 : 0.78;
+      source.start();
+    });
+  };
+  function sync() {
+    if (unlocked && wanted && !closed) {
+      if (theme.paused) void theme.play().catch(() => {});
+    } else theme.pause();
+  }
   return {
-    enable(value) {
-      enabled = value;
-      if (!value) this.suspend();
-    },
     unlock() {
-      if (!enabled) return;
-      try {
-        context ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)();
-        void context.resume().catch(() => {});
-      } catch {
-        /* Optional audio never blocks touch controls. */
-      }
-    },
-    play(type) {
-      if (!enabled || context?.state !== 'running') return;
-      const notes = {
-        bounce: [380],
-        brick: [620],
-        cage: [420, 630],
-        rescue: [660, 880],
-        miss: [190, 130],
-        win: [440, 554, 660, 880],
-      }[type] || [280];
-      notes.forEach((frequency, i) => {
-        const osc = context.createOscillator(),
-          gain = context.createGain(),
-          start = context.currentTime + i * 0.085;
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(frequency, start);
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(0.07, start + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
-        osc.connect(gain);
-        gain.connect(context.destination);
-        osc.start(start);
-        osc.stop(start + 0.18);
-        voices.add(osc);
-        osc.onended = () => {
-          voices.delete(osc);
-          osc.disconnect();
-          gain.disconnect();
-        };
-      });
-    },
-    suspend() {
-      for (const voice of voices) {
+      if (closed) return;
+      if (!unlocked) {
+        unlocked = true;
         try {
-          voice.stop();
+          audio = new (globalThis.AudioContext || globalThis.webkitAudioContext)();
         } catch {}
       }
-      if (context) void context.suspend().catch(() => {});
+      if (audio?.state === 'suspended') void audio.resume().catch(() => {});
+      sync();
     },
+    music(on, playing) {
+      wanted = on;
+      theme.volume = playing ? 0.32 : 0.24;
+      sync();
+    },
+    play,
     dispose() {
-      this.suspend();
-      if (context) void context.close().catch(() => {});
+      closed = true;
+      theme.pause();
+      theme.removeAttribute('src');
+      void audio?.close().catch(() => {});
+      cache.clear();
+    },
+  };
+}
+export function nativeAudio(wx, base) {
+  let music,
+    wanted = false,
+    active = false,
+    next = 0;
+  const voices = [];
+  function voice() {
+    const source = wx.createInnerAudioContext?.();
+    if (source) source.obeyMuteSwitch = true;
+    return source;
+  }
+  function sync() {
+    if (wanted && active) music?.play();
+    else music?.pause();
+  }
+  function play(id, chime = false) {
+    if (!active) return;
+    if (chime && (id.startsWith('rescue') || id === 'center')) play('chime');
+    const slot = next++ % 6;
+    const sound = (voices[slot] ??= voice());
+    if (!sound) return;
+    sound.stop();
+    sound.src = base + id + '.mp3';
+    sound.volume = id === 'wall' ? 0.36 : 0.78;
+    sound.play();
+  }
+  return {
+    unlock() {
+      if (active) return;
+      active = true;
+      sync();
+    },
+    music(on, playing) {
+      wanted = on;
+      if (!music && on) {
+        music = voice();
+        if (music) {
+          music.src = base + 'flight.mp3';
+          music.loop = true;
+        }
+      }
+      if (music) music.volume = playing ? 0.32 : 0.24;
+      sync();
+    },
+    play,
+    dispose() {
+      active = false;
+      for (const voice of [music, ...voices]) voice?.destroy();
     },
   };
 }

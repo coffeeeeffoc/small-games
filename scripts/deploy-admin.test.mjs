@@ -379,6 +379,7 @@ async function controlWorkspace(folder) {
     'infra/migrations/024-tetracube-club.sql',
     'infra/migrations/025-skybound-club.sql',
     'infra/migrations/026-orchard-bulletin.sql',
+    'infra/migrations/027-cage-rescue-club.sql',
     'infra/migrations/014-player-sessions.sql',
   ]) {
     await mkdir(path.dirname(path.join(workspace, name)), { recursive: true });
@@ -400,6 +401,7 @@ async function controlWorkspace(folder) {
       'infra/migrations/024-tetracube-club.sql',
       'infra/migrations/025-skybound-club.sql',
       'infra/migrations/026-orchard-bulletin.sql',
+      'infra/migrations/027-cage-rescue-club.sql',
     ]);
     await writeFile(
       path.join(workspace, name),

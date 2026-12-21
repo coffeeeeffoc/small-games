@@ -21,6 +21,7 @@ export const bulletinGames = {
   'my-orchard': '我的果园',
   tetracube: '空间俄罗斯方块',
   'skybound-odyssey': '无界滑行',
+  'cage-rescue': '打破笼子接住人',
   'carrom-club': '克朗棋',
   'cops-robbers': '围捕小队',
   'cops-robbers-realtime': '别跑！街区围捕',

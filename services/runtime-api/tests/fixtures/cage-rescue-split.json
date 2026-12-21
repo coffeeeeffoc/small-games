@@ -1,20 +1,722 @@
 {
-  "ruleVersion": "rescue-ranked-v2",
+  "ruleVersion": "rescue-ranked-v3",
   "levelId": "rescue-08",
-  "description": "Normal launch and paddle input; captured until the first split without editing simulation state.",
+  "description": "Launch and steer with the route player at 60 Hz until the first split.",
   "frames": [
     {
-      "ticks": 125,
       "input": {
-        "launch": true,
-        "targetX": 195
-      }
+        "targetX": 195,
+        "launch": true
+      },
+      "ticks": 2
     },
     {
-      "ticks": 294,
       "input": {
-        "targetX": 139.915
-      }
+        "targetX": 194.52717139401574
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 194.05434278803148
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 193.58151418204721
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 193.10868557606295
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 192.6358569700787
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 192.16302836409443
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 191.69019975811017
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 191.2173711521259
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 190.74454254614164
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 190.27171394015738
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 189.79888533417312
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 189.32605672818886
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 188.8532281222046
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 188.38039951622034
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 187.90757091023607
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 187.4347423042518
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 186.96191369826755
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 186.4890850922833
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 186.01625648629903
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 185.54342788031477
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 185.0705992743305
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 184.59777066834624
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 184.12494206236198
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 183.65211345637772
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 183.17928485039346
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 182.7064562444092
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 182.23362763842493
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 181.76079903244067
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 181.2879704264564
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 180.81514182047215
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 180.3423132144879
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 179.86948460850363
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 179.39665600251936
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 178.9238273965351
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 178.45099879055084
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 177.97817018456658
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 177.50534157858232
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 159.63208595086132
+      },
+      "ticks": 16
+    },
+    {
+      "input": {
+        "targetX": 159.63208595086144
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 139.83208595086143
+      },
+      "ticks": 56
+    },
+    {
+      "input": {
+        "targetX": 159.53785455118037
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 161.94205421547838
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 164.34625387977638
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 166.7504535440744
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 169.1546532083724
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 171.5588528726704
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 173.9630525369684
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 176.3672522012664
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 178.77145186556442
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 181.17565152986242
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 183.57985119416043
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 185.98405085845843
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 188.38825052275644
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 190.79245018705444
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 193.19664985135245
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 195.60084951565045
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 198.00504917994846
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 200.40924884424646
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 202.81344850854447
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 205.21764817284247
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 207.62184783714048
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 210.02604750143848
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 212.4302471657365
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 214.8344468300345
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 217.2386464943325
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 219.6428461586305
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 222.0470458229285
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 224.45124548722652
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 226.85544515152452
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 229.25964481582253
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 231.66384448012053
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 234.06804414441854
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 236.47224380871654
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 238.87644347301455
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 241.28064313731255
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 243.68484280161056
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 246.08904246590856
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 248.49324213020657
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 250.89744179450457
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 253.30164145880258
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 255.70584112310058
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 258.11004078739865
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 259.99
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 257.58580033570195
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 255.1816006714039
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 252.7774010071059
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 250.3732013428079
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 247.9690016785099
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 245.5648020142119
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 243.1606023499139
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 240.75640268561588
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 238.35220302131788
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 235.94800335701987
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 233.54380369272187
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 231.13960402842386
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 228.73540436412586
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 226.33120469982785
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 223.92700503552985
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 221.52280537123184
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 219.11860570693383
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 75.16797880223328
+      },
+      "ticks": 4
+    },
+    {
+      "input": {
+        "targetX": 75.16797880223339
+      },
+      "ticks": 8
+    },
+    {
+      "input": {
+        "targetX": 202.2892080568478
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 199.8850083925498
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 197.4808087282518
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 195.07660906395378
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 192.67240939965578
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 190.26820973535777
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 187.86401007105977
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 185.45981040676176
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 183.05561074246376
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 184.212099832149
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 186.616299496447
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 189.020499160745
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 191.424698825043
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 193.82889848934101
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 196.23309815363902
+      },
+      "ticks": 2
+    },
+    {
+      "input": {
+        "targetX": 198.63729781793703
+      },
+      "ticks": 2
     }
   ]
 }

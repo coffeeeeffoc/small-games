@@ -126,6 +126,38 @@ export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].in
 // probabilities use the same contract on the client and on the authoritative server.
 export function gameGoods(game) {
   if (game === 'carrom-club') return GOODS;
+  if (game === 'cage-rescue')
+    return [
+      ['harbour', '主题', '月光钟楼', 40, '漫天星光下，循着港城灯火返航。'],
+      ['sand', '主题', '金砂热气球', 45, '穿越沙丘，寻找橙色气球与绿洲。'],
+      ['lagoon', '主题', '秘境瀑布', 55, '穿过常青丛林，从遗迹升空。'],
+      ['festival', '主题', '千灯之夜', 55, '繁星与纸灯映亮山城。'],
+      ['frost', '主题', '冰晶城堡', 60, '雪山上的冰宫，银白色机翼。'],
+      ['harvest', '主题', '麦浪风车', 65, '迎着晚霞飞过云上农庄。'],
+      ['sea-glass', '主题色', '海盐青', 20, '按钮和标记换成海风的颜色。'],
+      ['sakura', '主题色', '山茶红', 20, '红围巾般的珊瑚色按钮和标记。'],
+      ['lilac', '主题色', '鸢尾紫', 25, '为按钮和标记铺上柔和花色。'],
+      ['jet', '皮肤', '蓝鲸号', 35, '深蓝色喷射艇，尾部留下白色气泡。'],
+      ['sparrow', '皮肤', '红雀号', 45, '红金羽翼与闪亮的尾焰。'],
+      ['glider', '皮肤', '萤火号', 50, '薄荷绿机身，翼尖发出萤光。'],
+      ['portrait', '头像', '银翼工程师', 15, '首页和个人档案换上蓝盔工程师。'],
+      ['medal', '头像', '急救先锋', 15, '首页和个人档案换上白盔医疗员。'],
+      ['laurel', '装饰', '金翼星章', 25, '个人头像佩戴双翼星章。'],
+      ['tea-stickers', '表情', '飞行手势', 20, '装备后可发「接招」「漂亮」两种表情。', 7],
+      ['bloom', '特效', '星星雨', 30, '破笼与接应时迸出更多金色星星。'],
+      ['ice-spark', '特效', '泡泡浪', 30, '蓝色泡泡随救援飞溅。'],
+      ['chime', '音效', '水晶风铃', 20, '击球与接应时响起清透和弦。'],
+      ['slide', '转场', '顺风', 15, '横向滑入，返回沿原路退回。'],
+      ['zoom', '转场', '起飞', 15, '视野轻轻靠近新页面。'],
+      ['dissolve', '转场', '穿云', 15, '云雾间渐渐显现新页面。'],
+    ].map(([id, slot, name, price, detail, days]) => ({
+      id,
+      slot,
+      name,
+      price,
+      detail,
+      ...(days ? { days } : {}),
+    }));
   if (game === 'tetracube')
     return [
       {
@@ -317,6 +349,18 @@ export const CLUB_TASKS = [
   { id: 'three', label: '完成三局', target: 3, coins: 40 },
   { id: 'ten', label: '完成十局', target: 10, coins: 80 },
 ];
+// Day strings come from the same Shanghai clock as the sign-in / draw ledger.
+export function rescueWeek(day) {
+  const monday = new Date(day + 'T00:00:00Z');
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  return monday.toISOString().slice(0, 10);
+}
+export function countRescueGame(wallet, day) {
+  wallet.lastPlayed = day;
+  const week = rescueWeek(day);
+  wallet.weekPlays = wallet.playWeek === week ? wallet.weekPlays + 1 : 1;
+  wallet.playWeek = week;
+}
 export function claimTask(wallet, id) {
   const task = CLUB_TASKS.find((t) => t.id === id);
   const key = 'task:' + id;
@@ -419,7 +463,16 @@ export function transact(
   catalog = GOODS,
 ) {
   const item = catalog.find((x) => x.id === value);
-  if (action === 'daily' && catalog.some((g) => g.id === 'pulse')) {
+  const rescue = catalog.some((g) => g.id === 'harbour');
+  if (action === 'weekly' && rescue) {
+    const week = rescueWeek(day);
+    if (wallet.playWeek !== week || !(wallet.weekPlays >= 5)) return '本周完成五次挑战或计分对战';
+    if (wallet.weekClaim === week) return '本周奖励已领取';
+    wallet.weekClaim = week;
+    wallet.balance += 60;
+    return '周常任务 · +60 金币';
+  }
+  if (action === 'daily' && (rescue || catalog.some((g) => g.id === 'pulse'))) {
     if (wallet.lastPlayed !== day) return '今天先完成一次挑战或计分对战';
     if (wallet.dailyClaim === day) return '今日奖励已领取';
     wallet.dailyClaim = day;
