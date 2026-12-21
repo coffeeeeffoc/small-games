@@ -4,6 +4,7 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { createStaticServer } from '../server.mjs';
+import { campaignSave } from './campaign-save.mjs';
 const output = new URL('../../../../outputs/chase-thief/browser/', import.meta.url);
 await mkdir(output, { recursive: true });
 const server = createStaticServer();
@@ -67,6 +68,39 @@ async function tap(p, id) {
 }
 async function screen(p, name) {
   await expect.poll(async () => (await state(p))?.screen).toBe(name);
+}
+async function resumeCases(page, clears) {
+  const records = await campaignSave(clears);
+  await page.evaluate(
+    (entries) =>
+      new Promise((resolve, reject) => {
+        const db = indexedDB.open('chase-thief-harbor');
+        db.onerror = () => reject(db.error);
+        db.onsuccess = () => {
+          const tx = db.result.transaction('progress', 'readwrite');
+          for (const [key, value] of entries)
+            tx.objectStore('progress').put(JSON.stringify(value), key);
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error);
+          db.result.close();
+        };
+      }),
+    [...records],
+  );
+  await page.reload();
+  await waitForReady(page);
+  assert.equal((await state(page)).unlocked, clears + 1);
+  await tap(page, 'cases');
+  await screen(page, 'cases');
+}
+async function checkChapter(page, tab, selected, disabled = false) {
+  await expect
+    .poll(async () => {
+      const s = await state(page);
+      const start = s.controls.find((c) => c.id === 'start');
+      return start && [s.screen, s.tab, s.selected, !!start.disabled];
+    })
+    .toEqual(['cases', tab, selected, disabled]);
 }
 async function shot(p, name) {
   await p.screenshot({ path: fileURLToPath(new URL(name + '.png', output)) });
@@ -179,6 +213,31 @@ try {
   assert.equal((await state(page)).best.market.distance, result.best.market.distance);
   report.checks.push(
     'normal touch menu/actions/pause/settings/resume/background/failure/retry/persist; dev API absent',
+  );
+  await resumeCases(page, 4);
+  await tap(page, 'case:4');
+  await checkChapter(page, 0, 4);
+  await tap(page, 'tab:1');
+  await checkChapter(page, 1, 4, true);
+  await tap(page, 'case:8');
+  await expect.poll(async () => (await state(page)).toast).toContain('先完成上一关');
+  await tap(page, 'show-help');
+  await screen(page, 'help');
+  await tap(page, 'back');
+  await checkChapter(page, 1, 4, true);
+  await tap(page, 'tab:0');
+  await checkChapter(page, 0, 4);
+  await resumeCases(page, 8);
+  await checkChapter(page, 1, 9);
+  await tap(page, 'tab:0');
+  await tap(page, 'case:4');
+  await checkChapter(page, 0, 4);
+  await tap(page, 'tab:1');
+  await checkChapter(page, 1, 7);
+  await tap(page, 'case:9');
+  await checkChapter(page, 1, 9);
+  report.checks.push(
+    'locked chapter preview, Help return, restored save and unlocked chapter selection',
   );
   await context.close();
 

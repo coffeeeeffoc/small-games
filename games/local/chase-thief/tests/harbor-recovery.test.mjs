@@ -5,6 +5,7 @@ import { Duel } from '../assets/scripts/Duel.ts';
 import { VERSION } from '../assets/scripts/core/cases.ts';
 import { createRun } from '../assets/scripts/core/simulation.ts';
 import { checkpoint } from '../assets/scripts/core/race.ts';
+import { campaignSave } from './campaign-save.mjs';
 
 const failure = (code) => Object.assign(new Error(code), { code });
 const reject = (code) => async () => {
@@ -127,28 +128,20 @@ test('an expired live race ends immediately without creating an endless reconnec
   assert.equal((await harbor.launch(1)).id, 'next');
 });
 
-test('browsing a locked district preserves the chapter and never changes the playable selection', async () => {
-  const { menuAction, preparePage } = await import('../assets/scripts/Menus.ts');
-  const g = {
-    screen: 'cases',
-    page: { id: 'cases', tab: 0 },
-    harbor: { online: false, unlocked: 5 },
-    selected: 4,
-    progress: { seen: ['cases'] },
-    say() {},
-    persist() {},
-  };
-  menuAction(g, 'tab:1');
-  assert.equal(g.page.tab, 1);
-  menuAction(g, 'case:8');
-  preparePage(g, true);
-  assert.equal(g.page.tab, 1);
-  assert.equal(g.selected, 4);
-  menuAction(g, 'tab:0');
-  assert.equal(g.selected, 4);
-  g.harbor.unlocked = 9;
-  menuAction(g, 'tab:1');
-  assert.equal(g.selected, 7);
-  menuAction(g, 'case:9');
-  assert.equal(g.selected, 9);
+test('a restored local campaign cannot unlock unconfirmed online chapters', async () => {
+  for (const [clears, unlocked] of [
+    [4, 5],
+    [8, 9],
+    [18, 18],
+  ]) {
+    const records = await campaignSave(clears);
+    const harbor = new Harbor({ read: (key) => records.get(key) }, () => {});
+    assert.equal(harbor.unlocked, unlocked);
+    harbor.online = true;
+    assert.equal(harbor.unlocked, 1);
+    harbor.confirmed = 6;
+    assert.equal(harbor.unlocked, 7);
+    harbor.online = false;
+    assert.equal(harbor.unlocked, unlocked);
+  }
 });
