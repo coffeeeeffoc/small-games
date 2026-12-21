@@ -45,9 +45,7 @@ function hub(p, j, s, w) {
     });
   });
   p.button('records', '航程手记', 132, 297, 196, () => j.go('records'), { icon: 13, small: true });
-  s.note = j.host.playerId
-    ? '云端旅历 · 奖励与装备随旅人编号保存'
-    : '本机旅历 · 通过第一道断崖后结算成长奖励';
+  s.note = j.host.playerId ? '云端旅历' : '本机旅历';
 }
 function portrait(p, s) {
   const labels = ['旅伴图鉴', '凌空', '欢庆', '惜别'];
@@ -106,22 +104,14 @@ function heroes(p, j, s, w) {
   }
   p.panel(361, 68, 460, 187, 0.89);
   p.label(h.name, 397, 105, 32, gold, 100, 'left');
-  p.label(h.role, 484, 106, 20, ink, 150, 'left');
-  p.label(
-    equipped ? '出战中' : own ? '已解锁' : '等级 ' + h.level + ' 解锁',
-    723,
-    104,
-    19,
-    light,
-    145,
-  );
+  if (!own) p.label('Lv.' + h.level + ' 解锁', 723, 104, 19, light, 145);
   p.rule(592, 130, 405);
   p.icon(h.icon, 409, 172, 71, true);
   p.label(
     h.skill +
-      '  ·  ' +
+      ' · ' +
       h.cost +
-      ' 能量  ·  ' +
+      ' 能量 · ' +
       Number((h.cd * (1 - stats.cooldown)).toFixed(1)) +
       ' 秒冷却',
     456,
@@ -140,7 +130,7 @@ function heroes(p, j, s, w) {
     own ? j.tx(h.id === 'fox' ? 'unequip' : 'equip', h.id === 'fox' ? current.id : h.id) : j.buy(h);
   p.button(
     'choose',
-    equipped ? '正在同行' : own ? '出战' : '提前解锁 · ' + h.price,
+    equipped ? '出战中' : own ? '出战' : '解锁 · ' + h.price,
     676,
     297,
     278,
@@ -152,7 +142,7 @@ function heroes(p, j, s, w) {
     stats.health +
     '　能量 ' +
     stats.energy +
-    '　起跳消耗 ' +
+    '　起跳耗能 ' +
     stats.jumpCost +
     '　' +
     statLabel('airTime', stats.airTime);
@@ -175,16 +165,13 @@ function gear(p, j, s, w) {
       () => (own ? j.tx(worn ? 'unequip' : 'equip', item.id) : j.buy(item)),
       { primary: !worn, size: 20 },
     );
-    if (worn) {
-      p.star(x + 90, 103, 9);
-      p.label('已穿戴', x + 80, 135, 16, light);
-    }
+    if (worn) p.star(x + 90, 103, 9, light);
   });
   p.button('attributes', '查看属性', 529, 33, 166, () => j.go('attributes'), {
     small: true,
     height: 42,
   });
-  s.note = '每次出发前穿戴，仅单人旅历生效。公平挑战、竞逐不使用这些加成。';
+  s.note = '仅单人旅历生效';
 }
 function attributesPage(p, j, s, w) {
   const hero = s.hero ?? heroFor(w).id;
@@ -316,7 +303,7 @@ function runes(p, j, s, w) {
     { disabled: n < 3 || s.rank === GRADES.length - 1, size: 20 },
   );
   p.label('已镶嵌 ' + w.sockets.length + ' / 3', 522, 33, 21, gold);
-  s.note = '同种符文只佩戴一枚　·　升阶需要 3 枚同名同阶碎片';
+  s.note = '同种限 1 枚 · 3 枚同名同阶碎片可升阶';
 }
 function talents(p, j, s, w) {
   s.node ??= 0;
@@ -400,10 +387,10 @@ function talents(p, j, s, w) {
     { primary: true, disabled: rank >= active.max },
   );
   s.note = !unlockedNode(w, active)
-    ? '前置星点 · ' + NODES[s.node - 1].name + ' 需要达到 1 级'
+    ? '需先点亮 ' + NODES[s.node - 1].name
     : points
-      ? '点亮或提升消耗 1 点，重置将返还所有天赋点。'
-      : '提升等级可获得天赋点，最多同时分配 24 点。';
+      ? '每次升级消耗 1 天赋点'
+      : '升级获得天赋点 · 上限 24';
 }
 function profile(p, j, s, w) {
   const hero = heroFor(w);
@@ -435,8 +422,7 @@ function profile(p, j, s, w) {
   p.button('attributes', '查看属性', 396, 279, 211, () => j.go('attributes'), { size: 20 });
   p.button('inventory', '更换装扮', 662, 279, 211, () => j.go('inventory'), { size: 20, icon: 1 });
   const next = HEROES.find((h) => level < h.level && !owns(w, h.id, j.now()));
-  s.note =
-    (next ? next.level + ' 级解锁 ' + next.name + '　·　' : '') + '每次升级获得金币和符文碎片';
+  s.note = next ? 'Lv.' + next.level + ' 解锁 ' + next.name : '';
 }
 function guide(p, j, s) {
   const chapters = [

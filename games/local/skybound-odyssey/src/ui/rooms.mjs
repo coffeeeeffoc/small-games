@@ -58,7 +58,7 @@ function rooms(p, j, s) {
   const i = j.paginate(p, Math.ceil(all.length / 2));
   if (!all.length) {
     p.icon(5, 210, 197, 102, true);
-    p.label('云舟尚未停靠，可以先建一间公开房。', 479, 195, 21, ink, 494);
+    p.label('暂无房间，可以创建公开房', 479, 195, 21, ink, 494);
   }
   for (const [k, r] of all.slice(i * 2, i * 2 + 2).entries()) {
     const y = 165 + k * 66;
@@ -77,7 +77,7 @@ function rooms(p, j, s) {
       { small: true, height: 43, disabled: !r.canJoin && !mine },
     );
   }
-  s.note = s.error || '只展示公开房间，带口令的房间请用房间码加入。';
+  s.note = s.error || '口令房需用房间码加入';
 }
 function create(p, j, s) {
   s.course ??= 0;
@@ -141,16 +141,16 @@ function create(p, j, s) {
     { primary: true },
   );
   s.note = s.private
-    ? '口令请私下告知对方，分享时只会发送房间码。'
-    : '公开房可在大厅找到，准备后由双方同时出发。';
+    ? '仅分享房间码，口令私下告知'
+    : '公开房可在大厅招募';
 }
 function invite(p, j, s) {
   const n = net(j);
   p.panel(109, 76, 626, 247, 0.9);
   p.icon(12, 197, 164, 116, true);
-  p.label('同行邀请', 467, 119, 26, gold);
-  p.label('房间码   ' + s.code, 467, 168, 25, ink, 390);
-  p.label('凭邀请加入 · 双方准备后启程', 467, 207, 20, light, 398);
+
+  p.label('房间码 ' + s.code, 467, 143, 25, gold, 390);
+  p.label('双方准备后启程', 467, 197, 20, light, 398);
   p.button(
     'join',
     '确认加入',
@@ -175,7 +175,7 @@ function invite(p, j, s) {
     },
     { primary: true },
   );
-  s.note = '口令只用于本次入房，不会出现在分享链接中。';
+  s.note = '分享链接不会附带口令';
 }
 export function askLeave(j) {
   const r = net(j)?.seat;
@@ -312,9 +312,9 @@ function room(p, j, s) {
     });
   if (waiting && queue)
     p.label(
-      '匹配成功自动开始　·　' +
+      '自动配对 · 剩余 ' +
         Math.max(0, Math.ceil((r.deadline - n.now()) / 1000)) +
-        ' 秒后结束等待',
+        ' 秒',
       539,
       297,
       21,
@@ -324,8 +324,8 @@ function room(p, j, s) {
   s.note =
     n.fault ||
     (!queue && r.rematch
-      ? '对方想再赛一程，点再赛进入新房。'
-      : '竞逐无法暂停。统一属性，先到终点者胜。');
+      ? '对手邀请再赛'
+      : '统一属性 · 竞逐无法暂停');
 }
 
 const boards = ['progress', 'level-score', 'level-time', 'points', 'win-rate', 'endless'];
@@ -395,7 +395,7 @@ function rankings(p, j, s) {
     ][s.board];
   if (!data?.entries?.length)
     p.label(
-      s.error || (!data ? '正在翻阅旅历…' : '榜上还没有经核验的记录'),
+      s.error || (!data ? '加载榜单…' : '暂无核验成绩'),
       422,
       199,
       22,
@@ -436,9 +436,9 @@ function rankings(p, j, s) {
     () => j.go('records', { index: ROUTES.findIndex((r) => r.id === course), fair: true }),
     { primary: true, size: 21 },
   );
-  s.note = data?.me
-    ? '我的排名　' + data.me.rank + '　·　' + value(data.me)
-    : '只收录核验通过的公平挑战与有效竞逐。';
+  s.note = data?.entries?.length > 4 && data.me
+    ? '我的排名 ' + data.me.rank + ' · ' + value(data.me)
+    : '';
 }
 export const roomsUI = {
   titles: {
@@ -449,13 +449,13 @@ export const roomsUI = {
     rankings: '排行榜',
   },
   hints: {
-    rooms: ['create', '可建公开房，或用口令邀请一位旅伴。'],
-    create: ['private', '选择口令房，只有知道口令的人才能加入。'],
-    invite: ['join', '确认后才会加入。私密房间还需向好友索取口令。'],
-    room: ['ready', '双方准备后自动出发，赛中不能暂停。'],
-    queue: ['leave', '配对后立即倒计时。等待时可点取消匹配。'],
-    rematch: ['rematch', '邀请原来的旅伴再赛一程，匹配局会重新配对。'],
-    rankings: ['board1', '点航线得分或用时，可再点顶部切换关卡。'],
+    rooms: ['create', '创建公开房或口令房'],
+    create: ['private', '口令房仅凭口令加入'],
+    invite: ['join', '确认加入，口令房需另填口令'],
+    room: ['ready', '双方准备后出发，赛中不能暂停'],
+    queue: ['leave', '配对后倒计时，等待时可取消'],
+    rematch: ['rematch', '再赛原房好友，匹配局重新配对'],
+    rankings: ['board1', '航线榜可切换关卡'],
   },
   rooms,
   create,

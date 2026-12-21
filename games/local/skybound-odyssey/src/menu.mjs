@@ -29,19 +29,19 @@ function tag(className, text = '') {
 }
 const lessons = [
   [
-    ['tilt', '倾斜转向', '点体感图标，自然横握手机。左右倾斜转向，前压加速，后仰减速。'],
-    ['drag', '滑动控速', '拖动或按住画面两侧转向。上滑加速，下滑减速。松开恢复巡航。'],
-    ['compass', '跨过云隙', '崖前双铃响，点起跳。键盘用方向键，空格跳，K 施技能，Esc 暂停。'],
+    ['tilt', '倾斜转向', '开启体感，横握左右倾斜。前压加速，后仰减速。'],
+    ['drag', '滑动控速', '拖动或按住两侧转向。上滑加速，下滑刹车。'],
+    ['compass', '跨过云隙', '双铃响起时起跳。键盘：方向键、空格跳、K 技能、Esc 暂停。'],
   ],
   [
-    ['compass', '连星追风', '每连收 6 颗星就会提速。擦过赤晶能加分，撞上会减速并中断连击。'],
-    ['wind', '借风展翼', '跳跃和加速消耗能量，松手恢复。小圆印施放英雄技能。'],
-    ['calm', '看清落点', '越界或掉入云隙会坠落，空中逆风也需起跳。红圈和晶壁要绕开。'],
+    ['compass', '连星追风', '连收六星提速。擦晶得分，碰撞断连击。'],
+    ['wind', '借风展翼', '跳跃、加速耗能，松手回能。小圆印施技能。'],
+    ['calm', '看清落点', '越界或坠落会失败。逆风起跳，绕开红圈与晶壁。'],
   ],
   [
-    ['map', '航线挑战', '依次完成三条挑战。避开赤晶，金门前收速至 90 km/h 以内再穿过。'],
-    ['retry', '再试一次', '受伤后四秒自动回血。护臂、头盔减伤，守护天使每程能救你一次。'],
-    ['film', '观赏与接管', '观赏会自动飞行。触摸或按方向键即可接管，这一程不记成绩。'],
+    ['map', '航线挑战', '依次解锁航线。金门前减速至 90 km/h 以内。'],
+    ['retry', '再次启程', '4 秒未受伤自动回血。护具减伤，天使每程复活一次。'],
+    ['film', '观赏与接管', '自动飞行，轻触或方向键接管，不记成绩。'],
   ],
 ];
 
@@ -102,7 +102,7 @@ export function interfaceFor(prefs, signal, trip, supplies) {
     home.setAttribute('aria-pressed', String(prefs.tilt));
     home.setAttribute('aria-label', prefs.tilt ? '关闭体感' : '开启体感');
     home.title = prefs.tilt ? '关闭体感' : '开启体感';
-    label(home.querySelector('.label'), prefs.tilt ? '体感已开' : '开启体感');
+    label(home.querySelector('.label'), prefs.tilt ? '体感开' : '体感关');
     $('calibrate').disabled = !prefs.tilt;
     $('game').dataset.reduced = String(reduced());
   }
@@ -131,7 +131,7 @@ export function interfaceFor(prefs, signal, trip, supplies) {
           : route.id === 'endless'
             ? '无限航程'
             : route.scenes.length + ' 境 · ' + route.scenes.length * LENGTH + ' m'
-        : '先过' + prereq.name;
+        : '先完成' + prereq.name;
       if (!free) detail.prepend(icon('lock'));
       ticket.append(title, detail);
       ticket.addEventListener('click', () =>
@@ -228,11 +228,13 @@ export function interfaceFor(prefs, signal, trip, supplies) {
   function hint(run, input) {
     if (run.practice) {
       $('tutorial').hidden = true;
+      $('game').dataset.guiding = 'false';
       return 0;
     }
     const tip = $('tutorial');
     const [mask, copy, done] = lesson(run, input, trip.seen, prefs.tilt) || [];
     tip.hidden = !copy;
+    $('game').dataset.guiding = String(!!copy);
     if (!copy) return 0;
     label(tip.firstElementChild, copy);
     if (tip.dataset.step !== String(mask)) {
@@ -329,7 +331,7 @@ export function interfaceFor(prefs, signal, trip, supplies) {
     for (const event of run.events) {
       if (run.watch) break;
       if (event.type === 'takeover') {
-        label($('mode'), '自由滑行 · 不记成绩');
+        label($('mode'), '接管 · 不记成绩');
         pop('已接管');
       }
       if (event.type === 'rush' && event.value <= 18) pop('追风 ×' + event.value);
@@ -392,7 +394,7 @@ export function interfaceFor(prefs, signal, trip, supplies) {
     for (const id of ['next', 'retry', 'reroll'])
       $(id).disabled = !!run.confirming || supplies.busy;
     $('result-screen').querySelector('[data-go=home]').disabled = supplies.busy;
-    if (run.offline) label($('gains'), '断线试滑不计成绩 · 再飞一次可重连');
+    if (run.offline) label($('gains'), '断线试滑不计成绩 · 重试重连');
     if (supplies.busy) label($('gains'), '正在等待播放结果…');
     if (run.confirming) label($('gains'), '正在核验航程…');
     else if (run.outstanding)
@@ -401,7 +403,7 @@ export function interfaceFor(prefs, signal, trip, supplies) {
     const sec = Math.floor(run.time);
     $('elapsed').replaceChildren(
       icon('time'),
-      '用时 ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'),
+        '用时 ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'),
     );
     $('count').replaceChildren(tag('spark'), '星光 ' + run.stars);
     $('travelled').replaceChildren(

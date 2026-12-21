@@ -24,6 +24,8 @@ export const ink = '#fff5de',
   light = '#8ff6ff',
   shadow = '#322032';
 export const TAU = Math.PI * 2;
+const headingFont = 'KaiTi,STKaiti,"Kaiti SC","Songti SC","Noto Serif CJK SC",SimSun,serif';
+export const bodyFont = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 // The hand-painted atlas has variable gutters, especially around the wing tips.
 const rows = [0, 308, 605, 893, 1246];
 const columns = [
@@ -146,11 +148,7 @@ export function painting(
   ) {
     c.save();
     c.textAlign = align;
-    c.font =
-      weight +
-      ' ' +
-      size +
-      'px KaiTi,STKaiti,"Kaiti SC","Songti SC","Noto Serif CJK SC",SimSun,serif';
+    c.font = weight + ' ' + size + 'px ' + (size >= 26 ? headingFont : bodyFont);
     c.fillStyle = color;
     if (color !== shadow) {
       shade('#07142d', 4);
@@ -163,7 +161,7 @@ export function painting(
     const parts = [];
     let row = '';
     c.save();
-    c.font = 'bold ' + size + 'px KaiTi,STKaiti,SimSun,serif';
+    c.font = 'bold ' + size + 'px ' + (size >= 26 ? headingFont : bodyFont);
     for (const ch of Array.from(String(value))) {
       if (ch === '\n' || (row && c.measureText(row + ch).width > w)) {
         parts.push(row);
@@ -286,8 +284,6 @@ export function painting(
     c.globalAlpha *= opacity;
     rect(x, y, w, h, r);
     paint(grad(x, y, x + w * 0.6, y + h, palette[0], palette[1], '#091634'), palette[2], 1.3);
-    rect(x + 4, y + 4, w - 8, h - 8, Math.max(1, r - 3));
-    paint(null, '#ffdf993f');
     c.restore();
   }
   function hit(id, title, x, y, w, h, act, disabled = false) {
@@ -354,18 +350,15 @@ export function painting(
     c.shadowBlur = 0;
     path(0);
     paint(null, disabled ? '#b1b2b8' : palette[2], 1.55);
-    path(3.2);
-    paint(null, goldFill ? '#ae622e' : '#fee0a559', 0.95);
-    const hasMark = mark !== undefined;
-    const ico = hasMark ? Math.min(72, h * 1.26, w * 0.33) : 0;
-    const ornament = w >= 166 && !detail;
-    const offset = hasMark ? ico * 0.42 : primary ? 0 : 0;
-    const textWidth = w - (primary ? 38 : 26) - (hasMark ? ico * 0.86 : 0) - (ornament ? 18 : 0);
-    if (hasMark) icon(mark, l + ico * 0.62 + 4, 0, ico, selected);
-    if (ornament) {
-      if (!hasMark) star(l + 22, 0, 5.5, goldFill ? '#a85824' : gold, false);
-      star(-l - 22, 0, 5.5, goldFill ? '#a85824' : gold, false);
+    if (goldFill) {
+      path(3.2);
+      paint(null, '#ae622e', 0.95);
     }
+    const hasMark = mark !== undefined;
+    const ico = hasMark ? Math.min(58, h * 0.98, w * 0.28) : 0;
+    const offset = hasMark ? (ico + 8) / 2 : 0;
+    const textWidth = w - (primary ? 38 : 26) - (hasMark ? ico + 8 : 0);
+    if (hasMark) icon(mark, l + ico / 2 + 12, 0, ico, selected);
     label(
       title,
       offset,

@@ -1,4 +1,4 @@
-import { gold, ink, light } from './painting.mjs';
+import { gold, ink, light, bodyFont } from './painting.mjs';
 import { canInvite } from './rooms.mjs';
 import { routeById } from '../content.mjs';
 
@@ -63,9 +63,9 @@ function people(p, j, s) {
     blank(
       p,
       {
-        online: '此刻只有你在云端',
-        friends: '点在线旅人的名片，结为好友',
-        incoming: '还没有收到好友申请',
+        online: '暂无其他在线旅人',
+        friends: '暂无好友，去在线名册添加',
+        incoming: '暂无好友申请',
         outgoing: '没有待回复的申请',
       }[s.tab],
       0,
@@ -88,7 +88,7 @@ function people(p, j, s) {
     );
   });
   s.note =
-    '在线 ' + box.onlineCount + ' 人　·　好友 ' + box.friends.length + ' 人　·　点名片可私信、邀请';
+    '在线 ' + box.onlineCount + ' · 好友 ' + box.friends.length;
 }
 async function compose(j, peer, sticker) {
   const text = sticker
@@ -158,7 +158,7 @@ function contact(p, j, s) {
         ? '等待对方回复'
         : incoming
           ? '想和你成为好友'
-          : '萍水相逢的旅伴',
+          : '陌生旅伴',
     287,
     192,
     20,
@@ -196,7 +196,7 @@ function contact(p, j, s) {
   else btn('stickers', '表情', 1, () => j.go('stickers', { peer: m }), { icon: 9 });
   btn('write', '写私信', 2, () => compose(j, m), { icon: 12 });
   btn('invite', '邀入房间', 3, () => invite(j, m));
-  s.note = '未成为好友时，只能给在线旅人发私信。';
+  s.note = '非好友仅在线时可私信';
 }
 function stickersPage(p, j, s) {
   const owned = j.style().表情 === 'tea-stickers';
@@ -210,14 +210,14 @@ function stickersPage(p, j, s) {
     });
   });
   s.note = owned
-    ? '点图案下方的名字发送给' + (s.peer ? s.peer.name : '大厅旅人')
-    : '请在集市购买表情，随后在行囊装备。';
+    ? '发送给 ' + (s.peer ? s.peer.name : '大厅')
+    : '表情需购买后装备';
 }
 function listMail(p, j, s, items, admin = false) {
   const n = club(j),
     i = j.paginate(p, Math.ceil(items.length / 2));
   if (!items.length)
-    blank(p, s.id === 'lobby' ? '还没有留言，寄出第一封信吧' : '暂无' + tags[s.tab], 12);
+    blank(p, s.id === 'lobby' ? '暂无留言' : '暂无' + tags[s.tab], 12);
   items.slice(i * 2, i * 2 + 2).forEach((m, k) => {
     const self = n.playerId === m.playerId;
     const title = admin
@@ -260,8 +260,8 @@ function lobby(p, j, s) {
   listMail(p, j, s, n.mail.publicMessages);
   s.note =
     canInvite(r) && !r.locked && r.visibility === 'public'
-      ? '点发布邀请，邀请在线旅人进入你的公开房。'
-      : '发言间隔 3 秒，勿公开个人资料与房间口令。';
+      ? '公开房可在此招募'
+      : '发言间隔 3 秒 · 勿公开个人资料或口令';
 }
 function inbox(p, j, s) {
   const n = club(j),
@@ -286,8 +286,8 @@ function inbox(p, j, s) {
     });
   s.note =
     s.tab === 'compensation'
-      ? '领取补偿前请留意截止时间，按北京时间计算。'
-      : '时间均为北京时间。红点标记未读来信。';
+      ? '留意补偿截止时间（北京时间）'
+      : '北京时间 · 红点为未读';
 }
 function message(p, j, s) {
   const { m } = s,
@@ -323,7 +323,7 @@ function message(p, j, s) {
     p.button('join', '查看邀请', 664, 297, 221, () => j.go('invite', { code: m.roomCode }), {
       primary: true,
     });
-  s.note = m.roomCode ? '邀请房间　' + m.roomCode : '互相尊重，一起守护云端的宁静。';
+  s.note = m.roomCode ? '房间码 ' + m.roomCode : '';
 }
 function bulletin(p, j, s) {
   const n = club(j),
@@ -337,7 +337,7 @@ function bulletin(p, j, s) {
   let row = '',
     lines = 0;
   p.c.save();
-  p.c.font = 'bold 19px KaiTi,STKaiti,SimSun,serif';
+  p.c.font = 'bold 19px ' + bodyFont;
   for (const ch of text) {
     if (ch === '\n' || (row && p.c.measureText(row + ch).width > 688)) {
       pages[pages.length - 1] += row + '\n';
@@ -381,13 +381,13 @@ export const society = {
     bulletin: '驿站公告',
   },
   hints: {
-    lobby: ['write', '写一条公开留言。点下面的邀请可查看房间。'],
-    people: ['incoming', '点申请可接受或婉拒新旅伴，已发出页可撤回。'],
-    contact: ['relation', '可在名片中添加或解除好友，也能发送私信。'],
-    stickers: ['hello', '在行囊装备表情后，点名字把心意送出去。'],
-    inbox: ['compensation', '切到补偿页领取限时奖励。红点标记新信和未领奖励。'],
-    message: ['reply', '回信只会发给对方，打开邀请后仍需确认。'],
-    bulletin: ['claim', '有补偿的公告可在截止前领取一次。'],
+    lobby: ['write', '公开留言，点邀请查看房间'],
+    people: ['incoming', '申请可接受或婉拒，已发出可撤回'],
+    contact: ['relation', '名片中管理好友、发送私信'],
+    stickers: ['hello', '装备表情后点名字发送'],
+    inbox: ['compensation', '补偿页领取限时奖励'],
+    message: ['reply', '回信仅对方可见，邀请需确认'],
+    bulletin: ['claim', '截止前可领取一次补偿'],
   },
   people,
   contact,

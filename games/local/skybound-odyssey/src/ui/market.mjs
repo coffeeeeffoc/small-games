@@ -79,7 +79,7 @@ function tasks(p, j, s, w) {
       { primary: complete && !claimed, disabled: claimed || !complete, small: true, height: 45 },
     );
   });
-  s.note = '北京时间每日、周一零点刷新，未领失效。旅途委托长期有效。';
+  s.note = '北京时间每日、周一零点刷新 · 未领失效，旅途长期有效';
 }
 function wheel(p, j, s, w, at) {
   const x = 227,
@@ -124,7 +124,7 @@ function wheel(p, j, s, w, at) {
   p.paint('#fff5b4', '#c37937', 2);
   c.restore();
   p.panel(437, 75, 359, 243, 0.89);
-  p.label('许下一颗心愿', 616, 111, 26, ink);
+  p.label('今日机会', 616, 111, 26, ink);
   p.rule(616, 142, 293);
   p.label(
     busy
@@ -138,7 +138,7 @@ function wheel(p, j, s, w, at) {
     gold,
     310,
   );
-  p.label('今日免费 ' + Number(free) + ' 次　金币 ' + left + ' 次', 616, 211, 18, light);
+  p.label('免费 ' + Number(free) + ' 次 · 金币 ' + left + ' 次', 616, 211, 18, light);
   const spin = async () => {
     const prev = w.recentDraws[0];
     const msg = await j.tx(free ? 'draw' : 'drawPaid');
@@ -164,7 +164,7 @@ function wheel(p, j, s, w, at) {
     { primary: true, disabled: busy || (!free && !left) },
   );
   p.button('odds', '图鉴与概率', 537, 33, 180, () => j.go('odds'), { height: 43, small: true });
-  s.note = '北京时间零点重置。之后每次 ' + SPIN_COST + ' 金币，最多 ' + MAX_PAID_SPINS + ' 次。';
+  s.note = '北京时间零点刷新 · 每次 ' + SPIN_COST + ' 金币，最多 ' + MAX_PAID_SPINS + ' 次';
 }
 function odds(p, j, s) {
   p.button('history', '抽取记录', 536, 33, 169, () => j.go('history'), { height: 43, small: true });
@@ -176,7 +176,7 @@ function odds(p, j, s) {
     p.label(item.name, x + 95, y, 21, ink, 185, 'left');
     p.label(item.percent + '%', x + 329, y, 22, light);
   });
-  s.note = '每次独立抽取，免费和金币次数的概率相同。碎片每份 1 枚。';
+  s.note = '独立抽取，免费与金币同概率 · 碎片每份 1 枚';
 }
 function history(p, j, s, w) {
   const page = j.paginate(p, Math.ceil(w.recentDraws.length / 6));
@@ -190,7 +190,7 @@ function history(p, j, s, w) {
     p.label(prize.name, x + 156, y, 20, gold, 151);
     p.label(item.day.slice(5) + '  ' + (item.paid ? '金币' : '免费'), x + 302, y, 17, ink, 145);
   });
-  s.note = '最近十二次星愿';
+  s.note = '';
 }
 
 const categories = [
@@ -347,7 +347,7 @@ function marketPage(p, j, s, w) {
   p.label(expiry || item.slot, 790, 163, 17, light, 118, 'right');
   p.wrap(
     bag && item.slot === '碎片'
-      ? '各阶共 ' + count(item) + ' 枚，去镶嵌可查看各阶数量和加成。'
+      ? '共 ' + count(item) + ' 枚 · 镶嵌页查看各阶加成'
       : item.detail,
     431,
     200,
@@ -400,12 +400,8 @@ function marketPage(p, j, s, w) {
     );
   }
   s.note = owned
-    ? worn
-      ? '已装备，恢复默认后仍在行囊中。'
-      : '已拥有，点击装备后下一程生效。'
-    : bag
-      ? '到期的装扮可以在这里重新购买。'
-      : '确认后才会扣除金币，装扮和护具需要手动装备。';
+    ? worn ? '' : '装备后下一程生效'
+    : bag ? '到期装扮可重新购买' : '';
 }
 function tune(p, j, s) {
   const { prefs, set } = j;
@@ -458,7 +454,7 @@ function tune(p, j, s) {
       size: 21,
     }),
   );
-  s.note = '切换操作侧将起跳和技能键移到另一边。';
+  s.note = '';
 }
 export const market = {
   tasks,

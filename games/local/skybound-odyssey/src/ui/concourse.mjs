@@ -67,12 +67,12 @@ function race(p, j, s) {
       { small: true, icon: 9, dot: net?.pending },
     );
   s.note = net?.returning
-    ? '请先恢复上次房间，断线时比赛仍会继续。'
+    ? '断线竞逐仍继续，请恢复房间'
     : net
-      ? '风影和同机竞逐不计入在线排名'
+      ? '风影、同机竞逐不计排名'
       : j.host.networkEnabled
-        ? '连接驿站使用云端旅历，本机旅历将独立保留。'
-        : '本机可挑战风影、双人轮流。在线服务需要联网渠道包。';
+        ? '连接云端，本机旅历独立保存'
+        : '本机支持风影与双人轮流';
 }
 function selectCourse(p, j, s) {
   s.course ??= 0;
@@ -109,8 +109,8 @@ function selectCourse(p, j, s) {
       );
     });
   else if (queue)
-    p.label('配对成功后自动出发，匹配时可取消。比赛中无法暂停。', 422, 201, 21, ink, 718);
-  else p.label('一号旅人先滑，交接后再由二号旅人挑战同一条航线。', 422, 201, 21, ink, 703);
+    p.label('匹配后自动出发，赛中无法暂停', 422, 201, 21, ink, 718);
+  else p.label('两位旅人依次挑战同一航线', 422, 201, 21, ink, 703);
   if (queue)
     p.button(
       'confirm',
@@ -139,24 +139,22 @@ function selectCourse(p, j, s) {
       () => j.host.race(COURSES[s.course], bot ? 'bot' : 'relay', s.level),
       { primary: true },
     );
-  s.note = queue
-    ? '匹配同航线、相同规则版本的另一位旅人。'
-    : bot
-      ? '松风适合入门，踏雪稳健，追星擅长高速穿门。'
-      : '轮到下一位时会停在交接页，点出发才开始计时。';
+  s.note = bot
+    ? '松风入门 · 踏雪稳健 · 追星高速'
+    : queue ? '' : '交接时暂停，点出发再计时';
 }
 function rules(p, j, s) {
   p.panel(80, 79, 684, 239, 0.93);
   [
-    '双方均使用赤狐，基础属性相同。装备、等级、符文和天赋不计入。',
-    '两人都抵达时用时短者胜。都未抵达时，比较滑行米数。',
-    '若仍相同，得分高者胜。两者都相同则平局。',
-    '好友房与随机匹配不能暂停。中途退出可能判负。',
+    '统一使用初始赤狐，无成长属性加成。',
+    '均抵达比用时，均未抵达比里程。',
+    '仍相同比得分，再相同则平局。',
+    '好友房、匹配不能暂停，退出可能判负。',
   ].forEach((line, i) => {
     p.star(119, 117 + 53 * i, 6);
     p.label(line, 141, 117 + 53 * i, 20, i === 0 ? gold : ink, 598, 'left');
   });
-  s.note = '本机风影和双人轮流仅供练习，不改变正式旅历。';
+  s.note = '风影与同机竞逐不计正式旅历';
 }
 function records(p, j, s, w) {
   s.index ??= 0;
@@ -189,17 +187,15 @@ function records(p, j, s, w) {
     ),
   );
   p.panel(65, 139, 714, 181, 0.89);
-  p.label(r.name, 129, 185, 26, gold, 206, 'left');
   p.label(
     r.id === 'endless'
-      ? '无限航程 · 挑战更远距离'
-      : '飞越 ' + r.scenes.length + ' 境 · 抵达 ' + r.scenes.length * LENGTH + ' m',
-    713,
+      ? '无限航程'
+      : r.scenes.length + ' 境 · ' + r.scenes.length * LENGTH + ' m',
+    422,
     185,
-    21,
-    ink,
+    27,
+    gold,
     372,
-    'right',
   );
   p.label(
     available
@@ -223,11 +219,7 @@ function records(p, j, s, w) {
     () => j.host.fly(r.id, !!s.fair),
     { primary: true, disabled: !available },
   );
-  s.note = s.fair
-    ? '公平挑战使用初始赤狐，核验的通关或无尽成绩可上榜。'
-    : j.host.club
-      ? '点顶部「使用配装」切换至公平挑战。'
-      : '邀请只包含游戏和航线，朋友仍需完成前置挑战。';
+  s.note = s.fair ? '初始赤狐 · 成绩核验后上榜' : '';
 }
 export const concourse = {
   ...society,
@@ -242,9 +234,9 @@ export const concourse = {
   hints: {
     ...society.hints,
     ...roomsUI.hints,
-    match: ['confirm', '选好航线，点开始匹配。配对成功后开始倒计时。'],
-    rival: ['start', '选择航线和风影难度，同场出发。'],
-    relay: ['start', '先由一号旅人出发，交接后挑战同一条航线。'],
+    match: ['confirm', '选择航线，匹配后倒计时'],
+    rival: ['start', '选择航线及风影难度'],
+    relay: ['start', '一号先出发，交接后同航线挑战'],
   },
   race,
   match: selectCourse,

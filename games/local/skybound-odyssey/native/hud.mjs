@@ -81,9 +81,8 @@ function home(p, a) {
   c.fillRect(xmin, ymin, W, H);
   p.picture('title', 33, 70, 360, 139, 0, 0, 1, 'contain');
   p.star(214, 63, 12);
-  p.label('S K Y B O U N D    O D Y S S E Y', 214, 220, 15, ink, 287);
-  p.rule(214, 238, 343);
-  p.button('play', '开始滑行', 214, 284, 292, () => a.launch(), {
+  p.rule(214, 224, 300);
+  p.button('play', '开始滑行', 214, 273, 292, () => a.launch(), {
     primary: true,
     height: 61,
     size: 29,
@@ -139,7 +138,7 @@ function controls(p, a) {
     disabled: !a.prefs.tilt,
   });
   p.button('help', '滑行指南', 686, 311, 223, () => a.open('guide'), { size: 20 });
-  p.label('横握设备，左右倾斜转向。可同时拖动控速。', 422, 371, 19, ink, 714);
+  if (a.prefs.tilt) p.label('横握倾斜转向，也可拖动控速', 422, 371, 17, ink, 714);
 }
 function ribbon(p, text, x, y, w = 200, color = ink, size = 18) {
   p.panel(x - w / 2, y - 17, w, 34, 0.79, 17);
@@ -216,10 +215,10 @@ function flight(p, a) {
     low: r.energy < h.cost,
     ready: r.cooldown ? 1 - r.cooldown / (h.cd * (1 - r.stats.cooldown)) : 0,
   });
-  if (r.cooldown) ribbon(p, '冷却 ' + Math.ceil(r.cooldown), heroX, 284, 83, gold, 15);
+  if (r.cooldown) ribbon(p, Math.ceil(r.cooldown) + ' 秒', heroX, 284, 72, gold, 15);
   if (a.help) {
     const x = left ? 681 : 163;
-    p.button('skip', a.help + ' · 跳过', x, 349, 294, a.skip, { small: true, height: 40 });
+    p.button('skip', a.help + ' · 跳过', x, 349, 248, a.skip, { small: true, height: 40 });
   } else {
     const tag = r.live
       ? r.race.notice || '同场竞逐'
@@ -323,10 +322,10 @@ function result(p, a) {
                   (g.levelUp ? '　升至 Lv.' + g.level : '') +
                   (r.ranked ? '　已上榜' : '')
                 : r.offline
-                  ? '断线试滑不计成绩 · 再飞一次可重连'
+                  ? '断线试滑不计成绩 · 重试重连'
                   : r.practice
                     ? '观赏与试玩不计入旅历'
-                    : '越过第一道断崖后可得成长奖励')),
+                    : '越过首个断崖后可得奖励')),
     422,
     227,
     20,

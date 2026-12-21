@@ -27,24 +27,24 @@ const captions = {
   ...concourse.titles,
 };
 const hints = {
-  hub: ['heroes', '点开英雄，选一位同行的旅伴。'],
-  heroes: ['trial', '点免费试玩体验旅伴技能，退出后仍回到这里。'],
-  guide: ['next', '翻页查看消耗与恢复、收集成长和公平竞逐。'],
-  gear: ['bracer', '护臂可以减少伤害，买入后记得点穿戴。'],
-  runes: ['socket', '点镶嵌就能生效。三枚同名同阶碎片可升一阶。'],
-  talents: ['learn', '点亮星点解锁右侧分支。三棵树可以自由搭配。'],
-  attributes: ['more', '切到扩展属性，看看佩戴符文带来的变化。'],
-  tasks: ['sign', '每日签到领金币，完成委托后记得点领取。'],
-  wheel: ['spin', '每天免费转一次。看图鉴可查概率和上限。'],
-  odds: ['history', '点记录，回顾最近十二次转盘奖励。'],
-  history: ['back', '免费和金币抽取的结果都会保留在这里。'],
-  shop: ['preview', '先试听或预览，购买后到行囊装备。'],
-  inventory: ['equip', '点装备让装扮生效，再点一次可恢复默认。'],
-  profile: ['rename', '点改名设置称呼，旅人编号始终不变。'],
-  tune: ['tint', '点色调切换描边。减少动态时会停用转场。'],
-  records: ['share', '分享航线让朋友来挑战，不会分享你的存档。'],
-  race: ['rival', '先和风影同场试滑。竞逐采用统一属性。'],
-  rules: ['back', '两人共用相同路线，优先比谁顺利抵达。'],
+  hub: ['heroes', '选择同行英雄'],
+  heroes: ['trial', '免费体验技能，退出回到此页'],
+  guide: ['next', '翻页查看更多规则'],
+  gear: ['bracer', '护臂减伤，购买后需穿戴'],
+  runes: ['socket', '镶嵌生效，3 枚同名同阶碎片可升阶'],
+  talents: ['learn', '点亮星点解锁分支'],
+  attributes: ['more', '查看扩展属性'],
+  tasks: ['sign', '签到领金币，委托达成后领取'],
+  wheel: ['spin', '每天免费转一次'],
+  odds: ['history', '查看最近十二次奖励'],
+  history: ['back', '记录含免费与付费抽取'],
+  shop: ['preview', '购买前可试听、预览'],
+  inventory: ['equip', '再点装备可恢复默认'],
+  profile: ['rename', '改名不会改变旅人编号'],
+  tune: ['tint', '切换控件色调，减弱动态时停用转场'],
+  records: ['share', '邀请朋友挑战同一航线'],
+  race: ['rival', '与风影练习公平竞逐'],
+  rules: ['back', '优先比较谁先抵达终点'],
   ...concourse.hints,
 };
 export function createJournal(host) {
@@ -291,7 +291,7 @@ export function createJournal(host) {
       time: at,
       reduced: prefs.reduced,
     });
-    const { xmin, ymin, W, H, button, label, icon, star } = p;
+    const { xmin, ymin, W, H, button, label, icon } = p;
     p.backdrop(
       s.id === 'talents' ? 'night' : theme || (s.id === 'race' ? 'dusk' : 'skyport'),
       s.id === 'hub' ? 0.02 : 0.15,
@@ -308,17 +308,7 @@ export function createJournal(host) {
       c.globalAlpha = 0.15 + 0.85 * f;
     }
     p.back(back);
-    const title = captions[s.id],
-      titleEnd = 87 + title.length * 32;
-    label(title, 85, 33, 32, ink, 256, 'left');
-    p.line(
-      titleEnd,
-      33,
-      titleEnd + 70,
-      33,
-      p.grad(titleEnd, 0, titleEnd + 70, 0, gold, '#ffefa800'),
-    );
-    star(titleEnd + 19, 33, 7);
+    label(captions[s.id], 85, 33, 29, ink, 256, 'left');
     if (s.id === 'hub') {
       button(
         'profile',
@@ -349,17 +339,22 @@ export function createJournal(host) {
     const tip = current[0];
     if (tip) p.glint(tip.control);
     const text = busy
-      ? '正在送出信笺…'
+      ? '处理中…'
       : spinning
         ? '星盘转动中…'
         : (flash?.message ?? tip?.text ?? s.note);
     if (text) {
       const guide = !busy && !spinning && !flash && tip;
-      const x = guide ? 354 : 422;
-      const width = guide ? 620 : Math.min(785, Math.max(280, Array.from(text).length * 20 + 76));
-      p.panel(x - width / 2, 342, width, 42, 0.83, 21);
-      label(text, x, 363, 19, flash ? light : ink, width - 35);
-      if (guide) button('skip', '跳过提示', 748, 363, 137, () => {}, { height: 42, small: true });
+      const width = Math.min(guide ? 610 : 782, Math.max(148, Array.from(text).length * 18 + 38));
+      const x = guide ? 355 : 422;
+      if (guide || busy || spinning || flash) p.panel(x - width / 2, 344, width, 38, 0.9, 19);
+      label(text, x, 363, 17, flash ? light : ink, width - 24);
+      if (guide)
+        button('skip', '跳过', x + width / 2 + 64, 363, 96, () => {}, {
+          height: 38,
+          small: true,
+          aria: '跳过提示',
+        });
     }
     c.restore();
     if (modal) {

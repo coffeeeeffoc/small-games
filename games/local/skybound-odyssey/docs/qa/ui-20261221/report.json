@@ -1,0 +1,54 @@
+{
+  "sha256": "31976d0917fc5cc431e721e839dd32c4c00263b1b09fc469612312645fdce57b",
+  "batch": "20261220T194704701Z-df43f7",
+  "apiUrl": "https://api.nenggongzhiren.cn/small-games/v1",
+  "environment": "Desktop Chromium with emulated touch; all external requests aborted",
+  "tests": [
+    {
+      "width": 844,
+      "height": 390,
+      "sha256": "31976d0917fc5cc431e721e839dd32c4c00263b1b09fc469612312645fdce57b",
+      "blockedExternalRequests": 1,
+      "blockedHosts": [
+        "https://api.nenggongzhiren.cn"
+      ],
+      "verified": [
+        "home",
+        "settings",
+        "routes",
+        "hub",
+        "heroes",
+        "gear",
+        "runes",
+        "race",
+        "play",
+        "pause",
+        "resume"
+      ],
+      "status": "pass"
+    },
+    {
+      "width": 568,
+      "height": 320,
+      "sha256": "31976d0917fc5cc431e721e839dd32c4c00263b1b09fc469612312645fdce57b",
+      "blockedExternalRequests": 1,
+      "blockedHosts": [
+        "https://api.nenggongzhiren.cn"
+      ],
+      "verified": [
+        "home",
+        "settings",
+        "routes",
+        "hub",
+        "heroes",
+        "gear",
+        "runes",
+        "race",
+        "play",
+        "pause",
+        "resume"
+      ],
+      "status": "pass"
+    }
+  ]
+}
