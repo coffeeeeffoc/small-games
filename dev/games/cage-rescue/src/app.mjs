@@ -362,7 +362,12 @@ export class RescueApp {
     this.earned = 0;
     this.resultNote = '';
     this.begin(endless ? createEndlessGame() : createGame(i));
-    if (this.recorder) {
+    // Play immediately if the gateway hasn't identified its rules yet.
+    if (this.recorder && this.club.checkingService) {
+      this.scoreStatus = 'unavailable';
+      return;
+    }
+    if (this.recorder && this.club.online) {
       this.starting = true;
       const match = await this.recorder.start({
         mode: endless ? 'endless' : 'campaign',

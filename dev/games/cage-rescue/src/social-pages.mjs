@@ -766,7 +766,7 @@ function versus(u, a) {
         ]
       : []),
   ];
-  if (r.blocked) {
+  if (p.online && r.blocked) {
     options.splice(r.blocksSolo ? 0 : 2, options.length, [
       8,
       '回到房间',

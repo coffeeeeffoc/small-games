@@ -103,6 +103,15 @@ export function identityCache(storage) {
   };
 }
 
+function readWallet(wallet) {
+  return wallet &&
+    Array.isArray(wallet.receipts) &&
+    Array.isArray(wallet.owned) &&
+    Number.isFinite(wallet.balance)
+    ? { ...newWallet(), ...wallet }
+    : newWallet();
+}
+
 export function flightLog(data, legacy, reduce) {
   const progress = readProgress(data?.progress || legacy);
   const settings = {
@@ -116,7 +125,6 @@ export function flightLog(data, legacy, reduce) {
   for (const k in settings)
     if (typeof data?.settings?.[k] === typeof settings[k]) settings[k] = data.settings[k];
   if (![0.75, 1, 1.3].includes(settings.sensitivity)) settings.sensitivity = 1;
-  const wallet = data?.wallet;
   return {
     progress,
     settings,
@@ -128,13 +136,8 @@ export function flightLog(data, legacy, reduce) {
     read: data?.read || [],
     room: data?.room || '',
     localWins: data?.localWins || 0,
-    wallet:
-      wallet &&
-      Array.isArray(wallet.receipts) &&
-      Array.isArray(wallet.owned) &&
-      Number.isFinite(wallet.balance)
-        ? { ...newWallet(), ...wallet }
-        : newWallet(),
+    wallet: readWallet(data?.wallet),
+    ...(data?.localWallet ? { localWallet: readWallet(data.localWallet) } : {}),
   };
 }
 export class Logbook {
