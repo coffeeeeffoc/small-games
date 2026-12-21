@@ -135,7 +135,21 @@ async function open(opts = options, link = url) {
   return p;
 }
 const value = (p, key) => p.locator('body').getAttribute('data-' + key);
-const wait = (p, key, v) => p.locator('body[data-' + key + '="' + v + '"]').waitFor();
+// SwiftShader can take over a second per 3D frame. Simulation steps are
+// capped at 94 ms, so only camera and pet animations get extra wall time.
+const motionTimeout =
+  process.platform === 'linux' ? { pet: 120_000, turning: 45_000, mode: 45_000 } : {};
+async function wait(p, key, v) {
+  try {
+    await p.locator('body[data-' + key + '="' + v + '"]').waitFor({ timeout: motionTimeout[key] });
+  } catch (error) {
+    console.error(
+      'State before timeout',
+      await p.evaluate(() => ({ ...document.body.dataset })).catch(() => null),
+    );
+    throw error;
+  }
+}
 const state = (p, v) => wait(p, 'screen', v);
 const still = (p) => wait(p, 'turning', 'false');
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -230,6 +244,13 @@ async function pinch(p) {
   await wait(p, 'mode', 'tree');
   assert(Number(await value(p, 'zoom')) > 2);
 }
+async function toggleMotion(p, reduced) {
+  await tap(p, 'settings');
+  await tap(p, 'reduced');
+  assert.equal(await p.locator('#reduced').getAttribute('aria-label'), reduced ? '开启' : '关闭');
+  await tap(p, 'resume');
+  await state(p, 'play');
+}
 async function harvest(p, offset = 0) {
   assert.equal(await p.locator('#auto-seek').count(), 0);
   for (let i = 0; i < 12; i++) {
@@ -288,6 +309,9 @@ async function check() {
   observe(stale);
   await stale.goto(url);
   await state(stale, 'home');
+  // Keep the original save loaded without animating a second WebGL scene.
+  await tap(stale, 'settings');
+  await state(stale, 'settings');
   await p.bringToFront();
   await p.mouse.move(193, 418);
   await p.mouse.wheel(0, -136);
@@ -397,6 +421,9 @@ async function check() {
   await shot(p, 'rotate');
   await tap(p, 'whole');
   await still(p);
+  // First crop uses animated seeks. Exercise reduced motion on the repeats.
+  // All 60 fruit still need a centered hit, a manual pick and a count check.
+  await toggleMotion(p, true);
   await harvest(p, 12);
   await tap(p, 'basket');
   await tap(p, 'sell');
@@ -410,6 +437,7 @@ async function check() {
     await tap(p, 'whole');
     await still(p);
     await harvest(p, 12 + 12 * round);
+    if (round === 3) await toggleMotion(p, false);
     await tap(p, 'basket');
     await tap(p, 'sell');
     await state(p, 'receipt');
@@ -510,6 +538,8 @@ async function check() {
   const link = await p.evaluate(() => window.invitation);
   assert.equal(new URL(link).origin, new URL(url).origin);
   await stale.bringToFront();
+  await tap(stale, 'resume');
+  await state(stale, 'home');
   await tap(stale, 'start');
   await tap(stale, 'light');
   await wait(stale, 'save', false);
@@ -518,6 +548,8 @@ async function check() {
   await tap(p, 'start');
   await wait(p, 'picked', 60);
   await wait(p, 'coins', 57);
+  await tap(p, 'settings');
+  await state(p, 'settings');
   const q = await open(options, link);
   await state(q, 'arrival');
   await shot(q, 'arrival');
@@ -531,6 +563,8 @@ async function check() {
   await visit(q);
   await q.context().close();
   await p.bringToFront();
+  await tap(p, 'resume');
+  await state(p, 'play');
   for (const [width, height] of [
     [320, 568],
     [430, 932],
