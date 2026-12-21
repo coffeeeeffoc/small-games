@@ -10,18 +10,18 @@ import { assertGameControl, gamePolicy, type CompetitionControl } from './contro
 // Game climate, not live observations. IDs are stable across catalogue releases.
 // Increment version on seed, algorithm, region or climate changes.
 export const orchardClimate = {
-  version: 1,
+  version: 2,
   algorithm: 1,
   seed: 81357,
   regions: [
-    { id: 0, name: '杭州', zone: 8, cold: 5, warm: 29, land: 0, wet: 65 },
-    { id: 1, name: '札幌', zone: 9, cold: -4, warm: 22, land: 1, wet: 54 },
-    { id: 2, name: '普罗旺斯', zone: 1, cold: 7, warm: 25, land: 2, wet: 31 },
-    { id: 3, name: '开罗', zone: 2, cold: 14, warm: 31, land: 3, wet: 7 },
-    { id: 4, name: '温哥华', zone: -8, cold: 4, warm: 19, land: 4, wet: 71 },
-    { id: 5, name: '悉尼', zone: 10, cold: 23, warm: 13, land: 5, wet: 49 },
-    { id: 6, name: '新加坡', zone: 8, cold: 27, warm: 29, land: 6, wet: 80 },
-    { id: 7, name: '京都', zone: 9, cold: 5, warm: 28, land: 7, wet: 56 },
+    { id: 0, name: '青竹湖畔', zone: 8, cold: 5, warm: 29, land: 0, wet: 65 },
+    { id: 1, name: '雪杉岭', zone: 9, cold: -4, warm: 22, land: 1, wet: 54 },
+    { id: 2, name: '紫香原', zone: 1, cold: 7, warm: 25, land: 2, wet: 31 },
+    { id: 3, name: '暖沙绿洲', zone: 2, cold: 14, warm: 31, land: 3, wet: 7 },
+    { id: 4, name: '松风湾', zone: -8, cold: 4, warm: 19, land: 4, wet: 71 },
+    { id: 5, name: '蓝花屿', zone: 10, cold: 23, warm: 13, land: 5, wet: 49 },
+    { id: 6, name: '翠雨林', zone: 8, cold: 27, warm: 29, land: 6, wet: 80 },
+    { id: 7, name: '绯枫溪', zone: 9, cold: 5, warm: 28, land: 7, wet: 56 },
   ],
 };
 // Public appearance only. Match the bounded postcard wire format in my-orchard/creator/Invite.

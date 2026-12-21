@@ -239,21 +239,46 @@ test('ad-only weather changes ignore cancellation, repeats and late completion',
 test('server refresh validates and persists the last compatible weather policy on network failure', async () => {
   const s = fresh();
   const g = new Game(s, { write: async () => true }, host);
-  const policy = { ...defaults, version: 2, seed: 50, regions: defaults.regions.slice(1) };
-  g.host = { ...host, network: async () => ({ policy, version: 2, time: Date.now() }) };
+  const policy = { ...defaults, version: 3, seed: 50, regions: defaults.regions.slice(1) };
+  g.host = { ...host, network: async () => ({ policy, version: 3, time: Date.now() }) };
   await g.syncClimate();
-  assert.equal(s.climate.policy.version, 2);
+  assert.equal(s.climate.policy.version, 3);
   for (const network of [
     async () => {
       throw Error('offline');
     },
-    async () => ({ version: 3, policy: { ...policy, version: 3, regions: [] }, time: Date.now() }),
+    async () => ({ version: 4, policy: { ...policy, version: 4, regions: [] }, time: Date.now() }),
   ]) {
     g.lastSync = -Infinity;
     g.host.network = network;
     await g.syncClimate();
     assert.deepEqual(restore(JSON.parse(JSON.stringify(s))).climate.policy, policy);
   }
+});
+test('legacy cached and server climate names use fictional regions without losing gardens', async () => {
+  const s = fresh(now);
+  s.coins = 2000;
+  const legacy = {
+    ...defaults,
+    version: 1,
+    regions: defaults.regions.map((r, i) => ({ ...r, name: ['杭州', '札幌', '普罗旺斯', '开罗', '温哥华', '悉尼', '新加坡', '京都'][i] })),
+  };
+  s.climate.policy = legacy;
+  assert(enterGarden(s, 0, 'visit'));
+  assert(enterGarden(s, 1, 'coins'));
+  const loaded = restore(JSON.parse(JSON.stringify(s)));
+  const expected = { ...defaults, version: 1 };
+  assert.deepEqual(loaded.climate.policy, expected);
+  assert.deepEqual(loaded.estates[0].climate.policy, expected);
+  assert.equal(loaded.climate.city, 1);
+  assert.equal(loaded.estates[0].climate.city, 0);
+  assert.equal(loaded.coins, s.coins);
+  assert(enterGarden(loaded, 0, 'visit'));
+  const g = new Game(loaded, { write: async () => true }, host);
+  g.host = { ...host, network: async () => ({ policy: legacy, version: 1, time: Date.now() }) };
+  await g.syncClimate();
+  assert.deepEqual(loaded.climate.policy, expected);
+  assert.equal(conditions(loaded).city.name, '青竹湖畔');
 });
 test('daytime with HUD and pointer hover never adds a glint on the fruit', () => {
   const s = fresh(now);

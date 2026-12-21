@@ -1,4 +1,4 @@
-import { validPolicy, changeRhythm, day } from './Climate';
+import { validPolicy, changeRhythm, day, fictionalPolicy } from './Climate';
 import { Planner } from './Planner';
 import {
   Save,
@@ -260,7 +260,7 @@ export class Game extends Board {
         skewBefore = state.skew;
       if (reply.policy) {
         if (!validPolicy(reply.policy) || reply.policy.version !== reply.version) return;
-        state.policy = reply.policy;
+        state.policy = fictionalPolicy(reply.policy);
         if (
           this.page === 'city' &&
           !state.policy.regions.some((r) => r.id === this.planner.previewCity)

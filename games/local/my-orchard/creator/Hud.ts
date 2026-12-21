@@ -74,7 +74,7 @@ function climateButton(g: Game) {
   ];
   g.text(sign + ' ' + title, mid, 82, 16, cream, 238, '#243829');
   g.text(displayTime(s) + '   ›', mid, 103, 13, '#fff7cc', 160, '#243829');
-  g.hit('world', '世界天气 ' + title, mid, 92, 210, 47, () => g.planner.world(g));
+  g.hit('world', '果园天气 ' + title, mid, 92, 210, 47, () => g.planner.world(g));
 }
 type Shortcut = [string, string, string, () => void];
 function shortcuts(g: Game) {

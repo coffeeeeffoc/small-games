@@ -300,7 +300,7 @@ export class Planner {
     else g.button('close-calendar', '知道了', 274, y + 467, 144, () => g.go(this.bookBack));
   }
   worldPage(g: Game) {
-    const y = g.panel('世界天气', 602, () => g.go(this.worldBack));
+    const y = g.panel('果园天气', 602, () => g.go(this.worldBack));
     const intro = this.worldBack === 'welcome',
       s = g.garden,
       c = s.climate;
@@ -319,7 +319,7 @@ export class Planner {
       c.until > localNow(s) && !intro
         ? '天气券剩余 ' +
             (c.until - localNow(s) >= 24 * hour ? '24 小时' : duration(c.until - localNow(s)))
-        : '模拟气候 · 按当地日期更新',
+        : '虚构地区 · 模拟天气每日更新',
       mid,
       y + 91,
       14,

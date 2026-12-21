@@ -27,7 +27,14 @@ export class SaveStore {
       this.canWrite = true;
       // Materialise an upgrade once. Reloading before the first interaction
       // should not restart the old orchard's fruit clock.
-      if (parsed && (parsed.version === 1 || !parsed.climate || !parsed.estates))
+      if (
+        parsed &&
+        (parsed.version === 1 ||
+          !parsed.climate ||
+          !parsed.estates ||
+          garden.climate.policy !== parsed.climate.policy ||
+          garden.estates.some((estate, i) => estate.climate.policy !== parsed.estates[i].climate.policy))
+      )
         await this.write(garden);
       return garden;
     } catch {

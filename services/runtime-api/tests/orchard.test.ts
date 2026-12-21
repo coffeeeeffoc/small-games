@@ -20,6 +20,17 @@ it('serves a versioned region catalogue and bounded regional cards', () => {
   expect(orchardAction.safeParse({ action: 'weather', version: -1 }).success).toBe(false);
   expect(orchardAction.safeParse({ action: 'weather', version: 0, seed: 1 }).success).toBe(false);
   expect(orchardClimate.regions.length).toBeGreaterThanOrEqual(8);
+  expect(orchardClimate.version).toBe(2);
+  expect(orchardClimate.regions.map((region) => region.name)).toEqual([
+    '青竹湖畔',
+    '雪杉岭',
+    '紫香原',
+    '暖沙绿洲',
+    '松风湾',
+    '蓝花屿',
+    '翠雨林',
+    '绯枫溪',
+  ]);
   const trees = Array.from({ length: 168 }, () => [0, 6]).flat();
   const regional = [170, 0, 0, 0, ...trees, ...Array(14).fill(0), 204, 228, 0, 0, 0, 0, 0, 0];
   const newer = [...regional];

@@ -1,24 +1,36 @@
 import type { Save } from './Orchard';
 import { uint } from './Crops';
 
-// Offline copy of the service's first catalogue. Region IDs are persistent.
+// Offline copy of the fictional region catalogue. Region IDs are persistent.
 export const defaults = {
-  version: 1,
+  version: 2,
   algorithm: 1,
   seed: 81357,
   regions: [
-    { id: 0, name: '杭州', zone: 8, cold: 5, warm: 29, land: 0, wet: 65 },
-    { id: 1, name: '札幌', zone: 9, cold: -4, warm: 22, land: 1, wet: 54 },
-    { id: 2, name: '普罗旺斯', zone: 1, cold: 7, warm: 25, land: 2, wet: 31 },
-    { id: 3, name: '开罗', zone: 2, cold: 14, warm: 31, land: 3, wet: 7 },
-    { id: 4, name: '温哥华', zone: -8, cold: 4, warm: 19, land: 4, wet: 71 },
-    { id: 5, name: '悉尼', zone: 10, cold: 23, warm: 13, land: 5, wet: 49 },
-    { id: 6, name: '新加坡', zone: 8, cold: 27, warm: 29, land: 6, wet: 80 },
-    { id: 7, name: '京都', zone: 9, cold: 5, warm: 28, land: 7, wet: 56 },
+    { id: 0, name: '青竹湖畔', zone: 8, cold: 5, warm: 29, land: 0, wet: 65 },
+    { id: 1, name: '雪杉岭', zone: 9, cold: -4, warm: 22, land: 1, wet: 54 },
+    { id: 2, name: '紫香原', zone: 1, cold: 7, warm: 25, land: 2, wet: 31 },
+    { id: 3, name: '暖沙绿洲', zone: 2, cold: 14, warm: 31, land: 3, wet: 7 },
+    { id: 4, name: '松风湾', zone: -8, cold: 4, warm: 19, land: 4, wet: 71 },
+    { id: 5, name: '蓝花屿', zone: 10, cold: 23, warm: 13, land: 5, wet: 49 },
+    { id: 6, name: '翠雨林', zone: 8, cold: 27, warm: 29, land: 6, wet: 80 },
+    { id: 7, name: '绯枫溪', zone: 9, cold: 5, warm: 28, land: 7, wet: 56 },
   ],
 };
 export type Policy = typeof defaults;
 export type Region = Policy['regions'][number];
+// Names belong to the fictional game world. Older save slots and weather
+// servers can still supply the previous catalogue without changing region IDs.
+export function fictionalPolicy(policy: Policy): Policy {
+  const extra = ['九', '十', '十一', '十二', '十三', '十四', '十五'];
+  const regions = policy.regions.map((region) => {
+    const name = defaults.regions[region.id]?.name ?? `第${extra[region.id - 8]}园区`;
+    return name === region.name ? region : { ...region, name };
+  });
+  return regions.every((region, i) => region === policy.regions[i])
+    ? policy
+    : { ...policy, regions };
+}
 export const hour = 3600000,
   day = hour * 24;
 export const rhythmCost = 45;

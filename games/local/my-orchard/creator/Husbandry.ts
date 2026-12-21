@@ -6,7 +6,7 @@ import { hour } from './Climate';
 const water = [
   ['红白锦鲤', 0xfffaf0, 0xeb4723],
   ['黄金锦鲤', 0xe9ae2d, 0xffdc68],
-  ['大正三色', 0xfff3da, 0xd84c1c],
+  ['三色锦鲤', 0xfff3da, 0xd84c1c],
   ['墨龙睛', 0x302d35, 0x615658],
   ['红帽金鱼', 0xe1e2d7, 0xf04323],
   ['草鱼', 0x657650, 0x9ea673],

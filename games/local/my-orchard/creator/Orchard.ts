@@ -1,5 +1,5 @@
 import { newStock, validStock } from './Husbandry';
-import { blankClimate, validClimate, timeOfDay, hour, relocate } from './Climate';
+import { blankClimate, validClimate, timeOfDay, hour, relocate, fictionalPolicy } from './Climate';
 import { rewards, validRewards, monday } from './Rewards';
 import { blankCollection, validCollection } from './Collection';
 import { validBulletinLedger } from './BulletinReceipt';
@@ -28,16 +28,16 @@ import {
 
 export const breeds = [
   '橘猫',
-  '暹罗猫',
-  '英国短毛猫',
-  '孟加拉猫',
+  '重点色猫',
+  '蓝灰短毛猫',
+  '豹纹短毛猫',
   '柯基',
   '金毛寻回犬',
   '边境牧羊犬',
   '哈士奇',
-  '中华田园猫',
+  '田园花猫',
   '三花猫',
-  '中华田园犬',
+  '田园犬',
 ];
 export const petNames = [
   '橘子',
@@ -59,13 +59,13 @@ export const petId = (n: number) => (n >= 22 ? n - 14 : n - 8);
 export const companionItem = (n: number) => (n >= 8 && n < 16) || (n >= 22 && n < 25);
 export const models = [
   'orange-tabby',
-  'siamese',
-  'british-shorthair',
-  'bengal',
+  'colorpoint',
+  'blue-gray-shorthair',
+  'spotted-shorthair',
   'corgi',
   'golden-retriever',
   'border-collie',
-  'siberian-husky',
+  'husky',
 ];
 export const outfits = ['小园丁', '草莓兔', '橘猫帽', '星夜魔法师'];
 export const fertilizers = ['有机肥', '花果肥'];
@@ -390,7 +390,14 @@ export function restore(raw: unknown, now = Date.now()): Save {
         if (id >= 125 && id <= 138 && id !== c.layout[18]) upgraded.climate.tickets[id - 125] = 1;
       if (c.layout[18]) upgraded.climate.until = now + 24 * hour;
     }
-    if (valid(upgraded)) return upgraded;
+    if (valid(upgraded)) {
+      upgraded.climate = { ...upgraded.climate, policy: fictionalPolicy(upgraded.climate.policy) };
+      upgraded.estates = upgraded.estates.map((estate) => ({
+        ...estate,
+        climate: { ...estate.climate, policy: fictionalPolicy(estate.climate.policy) },
+      }));
+      return upgraded;
+    }
     throw Error('Unrecognized orchard');
   }
   if (

@@ -1284,7 +1284,10 @@ try {
     const forecast = forecasts.get(a) ?? (await a.waitForResponse((r) => forecasts.get(a) === r));
     const climate = await forecast.json();
     assert.equal(climate.policy.version, climate.version);
-    assert(climate.policy.regions.some((r) => r.name === '杭州'));
+    assert(climate.policy.regions.some((r) => r.id === 0));
+    await tap(a, 'world');
+    assert.match(await a.locator('#city-0').getAttribute('aria-label'), /青竹湖畔/);
+    await tap(a, 'close');
     await cloudDiary(a);
     const endpoint = '**/games/my-orchard';
     let interrupted = 0;
