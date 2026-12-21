@@ -4286,6 +4286,7 @@ test('shared game services select only their proven game consumers and fail clos
   assert.deepEqual(plan.browser_ids, [
     'cage-rescue',
     'carding-car',
+    'chase-thief',
     'cops-robbers',
     'cops-robbers-realtime',
     'letters-words2',
@@ -4300,6 +4301,7 @@ test('shared game services select only their proven game consumers and fail clos
   assert.deepEqual(plan.developer_mode_ids, ['cage-rescue', 'tower-brake']);
   assert.deepEqual(plan.publishing_browser_ids, [
     'cage-rescue',
+    'chase-thief',
     'cops-robbers',
     'cops-robbers-realtime',
     'tower-brake',
@@ -4364,7 +4366,7 @@ test('shared game services select only their proven game consumers and fail clos
   }
 });
 
-test('shared identity client proves all sixteen consumers and native composition never loses any', async () => {
+test('shared identity client proves all seventeen consumers and native composition never loses any', async () => {
   const { competitionIdentityConsumers, competitionIdentityFileScope } = await import(
     './publication-scopes.mjs'
   );
@@ -4383,7 +4385,7 @@ test('shared identity client proves all sixteen consumers and native composition
     readHead: read,
   };
   const expected = Object.values(competitionIdentityConsumers);
-  assert.equal(expected.length, 16);
+  assert.equal(expected.length, 17);
   assert.deepEqual(competitionIdentityFileScope(context), expected);
   const history = '95b1ca8121698c2ef38ffae2ef4f2c309cd06a7c';
   const treeEntries = (head) =>
@@ -4406,7 +4408,7 @@ test('shared identity client proves all sixteen consumers and native composition
   };
   assert.deepEqual(
     competitionIdentityFileScope(replay),
-    expected.filter((p) => p !== 'games/local/my-orchard'),
+    expected.filter((p) => !['games/local/my-orchard', 'games/local/chase-thief'].includes(p)),
   );
   for (const changed of [
     { mirror: 'platforms/competition/client.js' },
@@ -4429,7 +4431,7 @@ test('shared identity client proves all sixteen consumers and native composition
   for (const trees of [first, second])
     assert.deepEqual(
       competitionIdentityFileScope({ ...night, readHeadEntry: (file) => trees.get(file) }),
-      expected.filter((p) => p !== 'games/local/my-orchard'),
+      expected.filter((p) => !['games/local/my-orchard', 'games/local/chase-thief'].includes(p)),
     );
   for (const changed of [
     { baseCommit: history },
@@ -4468,6 +4470,17 @@ test('shared identity client proves all sixteen consumers and native composition
     assert.equal(nineNativeFileScopes({ ...context, ...variant }).size, 0);
   }
   for (const [file, changed] of [
+    [
+      'games/local/chase-thief/build.mjs',
+      read('games/local/chase-thief/build.mjs').replace(
+        'platforms/competition/client.js',
+        'platforms/competition/missing.js',
+      ),
+    ],
+    [
+      'games/local/chase-thief/turbo.json',
+      read('games/local/chase-thief/turbo.json').replace('club-wallet.mjs', 'other.mjs'),
+    ],
     [
       'games/local/my-orchard/build.mjs',
       read('games/local/my-orchard/build.mjs').replace(
@@ -7342,6 +7355,25 @@ test('chase-thief gameplay, gateway and replay changes select their registered c
     'scripts/platform.mjs',
   ];
   const chase = 'games/local/chase-thief';
+  const wallet = 'games/local/carrom-club/src/club-wallet.mjs';
+  const walletScopes = reviewedSharedFileScopes({
+    games,
+    packages,
+    changedPaths: [wallet],
+    readBase: readHead,
+    readHead,
+  });
+  for (const consumer of [
+    chase,
+    'services/runtime-api',
+    'games/local/cage-rescue',
+    'games/local/carrom-club',
+    'games/local/tetracube',
+    'games/local/cops-robbers',
+    'games/local/cops-robbers-realtime',
+    'games/submodules/xiangqi-five',
+  ])
+    assert(walletScopes.get(wallet)?.includes(consumer), consumer);
   const core = ['cases', 'route', 'race', 'simulation'].map(
     (name) => chase + '/assets/scripts/core/' + name + '.ts',
   );

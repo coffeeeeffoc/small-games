@@ -130,7 +130,7 @@ const REPOSITORY_IMPORTS = new Set([
   'games/local/cage-rescue/native/main.mjs -> platforms/dev-tools/session.mjs',
   'games/local/cage-rescue/wallet.mjs -> games/local/carrom-club/src/club-wallet.mjs',
   'games/local/cage-rescue/tests/operations-browser.mjs -> platforms/creator-club/tests/fixture.mjs',
-  'games/local/chase-thief/tests/harbor-browser.mjs -> platforms/creator-club/tests/fixture.mjs',
+  'games/local/chase-thief/scripts/duel-preview.mjs -> platforms/creator-club/tests/fixture.mjs',
   'games/local/chase-thief/scripts/prepare-creator.mjs -> platforms/creator-club/stage.mjs',
   'games/local/chase-thief/assets/scripts/Harbor.ts -> games/local/carrom-club/src/club-wallet.mjs',
   'games/local/chase-thief/assets/scripts/Harbor.ts -> platforms/competition/game-services.js',

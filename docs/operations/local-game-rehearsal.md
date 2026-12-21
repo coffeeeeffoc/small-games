@@ -37,6 +37,12 @@ H5 预设通过 `SMALL_GAMES_BUILD_PROFILE` 选择，运行 `pnpm build:games --
 
 独立 Web 使用相应游戏的 `build` 命令。`COMPETITION_PUBLIC_API_URL` 设为当前隧道下的 `/games-test/api/competition/v1`，夜航使用独立测试库的 `/api/competition/v1`。卡丁车在实际 Creator 构建时设置 `KART_SERVER_URL` 为同一隧道的 `wss://…/kart`。需要应用新地址时使用真实构建，避免沿用包含旧地址的预构建文件。部署时核对页面、构建配置、访客会话及各游戏业务请求。[统一构建指南](game-builds.md)
 
+### 小贼哪里跑的联网演练
+
+选择 `SMALL_GAMES_BUILD_PROFILE=chase-thief`，不设 `CHASE_THIEF_OFFLINE`，核对 `build.json` 中的 `serviceEnabled`、`apiUrl` 与本次隧道一致。需要改地址时用 `CHASE_THIEF_API_URL` 重建。将 TapTap H5 ZIP 中 `dist/` 的**内容**放在上述游戏的挂载点。单独的 Web 开发构建默认使用本机档案。
+
+共享数据库需要运行库迁移 `028-chase-thief-club.sql`，启用了控制策略的环境还需后管迁移 `008-chase-thief-control.sql`。初始策略为关闭。通过后管核对游戏状态与允许来源，按测试环境授权发布后再验。用两部设备以不同访客进入游戏。第一人在「好友」的在线列表或好友列表中打开对方名片并发起约战，第二人从信箱中的邀请加入。同样可从「竞速」进入公开房或随机匹配。两边都操作并成功越障，核对双方抵达时间、积分及再战。可在隔离环境向测试身份发放一条限时补偿，刷新后核对只能领取一次。看到本机成绩或大厅旧的距离挑战均不能证明在线竞速已连通。
+
 ## 本地管理控制
 
 在同一浏览器打开[试玩维护](http://127.0.0.1:5182/games?local)，用共享后管账号登录。外部浏览器和内联浏览器各自持有会话。若登录后回到欢迎页，点「试玩维护」。列表来自[统一登记表](../../infra/admin-console/local-games/catalog.mjs)。`control.read` 可查每款的入口、制品指纹、服务探活、打开次数和最近 20 次变更。次数按允许的入口 GET 累计，包含重复打开。入口指纹只涵盖入口页和存在的配置、清单等文件。服务探活不代表各渠道均已放行。

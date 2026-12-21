@@ -41,6 +41,8 @@ export class World {
   thief: Runner;
   thiefLaneVisual = 1;
   rivalOffset = 0;
+  playerStop = 0;
+  rivalStop = 0;
   origin = 0;
   seed = 0;
   departure = '';
@@ -162,6 +164,7 @@ export class World {
     this.cameraReady = false;
     this.thiefLaneVisual = 1;
     this.rivalOffset = 0;
+    this.playerStop = this.rivalStop = 0;
   }
   chunk(index: number, run: Run) {
     const parent = new cc.Node('Street ' + index);
@@ -898,6 +901,7 @@ export class World {
     reducedMotion = false,
     rival?: Run | null,
     finish = -1,
+    verdict = 0,
   ) {
     if (home && !reducedMotion) this.homeTime += dt;
     if (run.seed !== this.seed || run.departure !== this.departure) this.reset(run);
@@ -965,26 +969,32 @@ export class World {
         this.objects.delete(id);
       }
     const p = lanePosition(run.s, run.laneVisual, run.seed, run.departure);
+    // The simulation stops at the timing line. Ease out of the final
+    // jump/slide visually while waiting for both racers' confirmed times.
+    const racing = run.mode === 'race';
+    const stopped = (r?: Run | null) => r && (r.phase === 'won' || r.phase === 'lost');
+    this.playerStop = racing && stopped(run) ? this.playerStop + dt : 0;
+    this.rivalStop = racing && stopped(rival) ? this.rivalStop + dt : 0;
+    const settle = (age: number) => Math.max(0, 1 - age * age * 16);
+    const moving = settle(this.playerStop);
+    const airborne = run.jumpHeight * moving;
+    const finishPose = racing && !verdict ? -1 : finish;
     this.backdrop.setPosition(p.x + 35, p.y - 3, run.s + 136);
     this.playerShadow.setPosition(p.x, p.y + 0.037, p.z - 0.06);
-    this.playerShadow.setScale(
-      0.42 / (1 + run.jumpHeight * 0.26),
-      1,
-      0.47 / (1 + run.jumpHeight * 0.32),
-    );
+    this.playerShadow.setScale(0.42 / (1 + airborne * 0.26), 1, 0.47 / (1 + airborne * 0.32));
     const lean = run.laneVisual - run.lane;
     const impact = reducedMotion ? 0 : Math.max(0, 1 - (run.elapsed - run.lastHit) * 3.6);
-    this.player.root.setPosition(p.x, p.y + run.jumpHeight, p.z);
+    this.player.root.setPosition(p.x, p.y + airborne, p.z);
     this.player.root.setRotationFromEuler(0, p.heading * radians + 13 * lean, 0);
-    this.player.pose(run.stride, run.action, {
-      time: run.elapsed,
-      jump: run.jumpHeight,
-      slide: run.actionRemaining,
-      lean,
-      dash: run.dash,
-      impact,
-      end: finish,
-      win: run.phase === 'won',
+    this.player.pose(run.stride, moving ? run.action : 'idle', {
+      time: run.elapsed + this.playerStop,
+      jump: airborne,
+      slide: run.actionRemaining * moving,
+      lean: lean * moving,
+      dash: run.dash * moving,
+      impact: impact * moving,
+      end: finishPose,
+      win: racing ? verdict > 0 : run.phase === 'won',
     });
     this.thief.root.active = this.thiefShadow.active = run.mode !== 'race' || !!rival;
     if (rival) {
@@ -1001,17 +1011,18 @@ export class World {
       const q = lanePosition(rival.s, rival.laneVisual, run.seed, run.departure);
       q.x -= Math.cos(q.heading) * this.rivalOffset;
       q.z += Math.sin(q.heading) * this.rivalOffset;
-      this.thief.root.setPosition(q.x, q.y + rival.jumpHeight, q.z);
+      const otherMotion = settle(this.rivalStop);
+      this.thief.root.setPosition(q.x, q.y + rival.jumpHeight * otherMotion, q.z);
       this.thiefShadow.setPosition(q.x, q.y + 0.036, q.z);
       this.thief.root.setRotationFromEuler(0, q.heading * radians, 0);
-      this.thief.pose(rival.stride + 0.37, rival.action, {
-        time: rival.elapsed,
-        jump: rival.jumpHeight,
-        slide: rival.actionRemaining,
-        lean: rival.laneVisual - rival.lane,
-        dash: rival.dash,
-        end: finish,
-        win: rival.phase === 'won',
+      this.thief.pose(rival.stride + 0.37, otherMotion ? rival.action : 'idle', {
+        time: rival.elapsed + this.rivalStop,
+        jump: rival.jumpHeight * otherMotion,
+        slide: rival.actionRemaining * otherMotion,
+        lean: (rival.laneVisual - rival.lane) * otherMotion,
+        dash: rival.dash * otherMotion,
+        end: finishPose,
+        win: verdict < 0,
       });
     } else if (run.mode !== 'race') {
       const ts = run.s + Math.max(0.74, run.thiefDistance),
@@ -1074,7 +1085,7 @@ export class World {
     const sway = reducedMotion ? 0 : Math.sin(run.stride * 2) * 0.029;
     const focus = finish >= 0 && !reducedMotion ? Math.min(1, finish * 2.6) : 0;
     const jolt = impact * Math.sin((run.elapsed - run.lastHit) * 84);
-    const leap = run.jumpHeight * 0.24;
+    const leap = airborne * 0.24;
     const desired = new cc.Vec3(
       back.x + Math.cos(back.heading) * follow + 0.19 * jolt + focus * 1.58,
       back.y + 3.02 + sway + leap + jolt * 0.13 - focus * 0.88,

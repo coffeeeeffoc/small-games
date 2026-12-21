@@ -36,6 +36,9 @@ const friendly: Record<string, string> = {
   IDENTITY_CHANGED: '身份已切换，请重新进入游戏',
   RULE_VERSION_CHANGED: '请更新游戏版本后再连接',
   ROOM_NOT_FOUND: '房间已关闭',
+  INVITATION_NOT_FOUND: '房间已关闭，可重新开房',
+  INVITATION_EXPIRED: '邀请已过期',
+  GAME_CANCELLED: '本局已取消，请重新开始',
   ROOM_FULL: '房间已满',
   NOT_A_MEMBER: '已离开这间房',
   MATCH_CLOSED: '这场比赛已结束',
@@ -59,6 +62,20 @@ const friendly: Record<string, string> = {
   RUN_CLOSED: '本次记录已关闭',
   STORAGE_UNAVAILABLE: '无法保存，请检查设备空间',
 };
+// A cancelled/retired seat will never be restored by retrying. Transient
+// network errors and temporarily disabled service must keep their receipt.
+export function retiredRoom(error: any) {
+  return [
+    'GAME_CANCELLED',
+    'INVITATION_NOT_FOUND',
+    'INVITATION_EXPIRED',
+    'WRONG_GAME',
+    'NOT_A_MEMBER',
+    'ROOM_NOT_FOUND',
+    'ROOM_NOT_AVAILABLE',
+    'RULE_VERSION_CHANGED',
+  ].includes(error?.code);
+}
 export function reason(error: any) {
   return (
     friendly[error?.code] ||
@@ -468,6 +485,7 @@ export class Harbor {
       if (
         [
           'RUN_CLOSED',
+          'GAME_CANCELLED',
           'RUN_FINISHED',
           'RUN_EXPIRED',
           'RUN_NOT_FOUND',
@@ -475,7 +493,7 @@ export class Harbor {
           'ILLEGAL_ACTION',
         ].includes(e.code)
       ) {
-        this.syncMessage = '记录未通过，请重试本关';
+        this.syncMessage = e.code === 'GAME_CANCELLED' ? reason(e) : '记录未通过，请重试本关';
         await this.finishReceipt(job);
       }
       throw e;
@@ -483,9 +501,12 @@ export class Harbor {
   }
   async finishReceipt(job: any) {
     if (this.pending !== job) return;
-    await this.storage.write(this.key('clear'), null);
-    this.pending = null;
-    this.api.discardRun(job.id);
+    try {
+      await this.storage.write(this.key('clear'), null);
+    } finally {
+      if (this.pending === job) this.pending = null;
+      this.api.discardRun(job.id);
+    }
   }
   async list() {
     this.guard();
@@ -496,8 +517,9 @@ export class Harbor {
   }
   async adopt(r: any) {
     this.guard();
-    if (r.game !== gameId || r.version !== VERSION || r.players[r.you]?.id !== this.owner)
-      throw Error('无法进入，请更新游戏并检查身份');
+    if (r.game !== gameId || r.version !== VERSION)
+      throw Object.assign(Error(), { code: 'RULE_VERSION_CHANGED' });
+    if (r.players[r.you]?.id !== this.owner) throw Object.assign(Error(), { code: 'NOT_A_MEMBER' });
     const changed = r.code !== this.room?.code;
     this.room = r;
     this.fault = '';
@@ -554,15 +576,9 @@ export class Harbor {
     } catch (e) {
       if (
         ['match', 'recover', 'ready', 'leave'].includes(op) &&
-        [
-          'MATCH_CLOSED',
-          'NOT_A_MEMBER',
-          'ROOM_NOT_FOUND',
-          'ROOM_NOT_AVAILABLE',
-          'RULE_VERSION_CHANGED',
-        ].includes(e.code)
+        (retiredRoom(e) || e?.code === 'MATCH_CLOSED')
       ) {
-        if (e.code) await this.forget();
+        await this.forget();
       }
       throw e;
     } finally {
@@ -581,10 +597,19 @@ export class Harbor {
     this.guard();
     if (this.changing || this.room?.code !== code) return;
     const n = this.roomSerial;
-    const room = body
-      ? await this.api.roomAction({ code, operation: 'actions', body })
-      : await this.api.getRoom({ code });
-    if (n === this.roomSerial && !this.closed) return this.adopt(room);
+    try {
+      const room = body
+        ? await this.api.roomAction({ code, operation: 'actions', body })
+        : await this.api.getRoom({ code });
+      if (n === this.roomSerial && !this.closed) return await this.adopt(room);
+    } catch (e) {
+      if (n !== this.roomSerial || this.closed) return;
+      if (retiredRoom(e)) {
+        this.fault = reason(e);
+        await this.forget();
+      }
+      throw e;
+    }
   }
   tick(menu: boolean) {
     if (!this.online || this.closed) return;
@@ -606,7 +631,6 @@ export class Harbor {
       this.sync(this.room.code)
         .catch((e) => {
           this.fault = reason(e);
-          if (['ROOM_NOT_FOUND', 'NOT_A_MEMBER'].includes(e.code)) void this.forget();
         })
         .finally(() => {
           this.polling = false;

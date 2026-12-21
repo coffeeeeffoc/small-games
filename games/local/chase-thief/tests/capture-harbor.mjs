@@ -64,6 +64,27 @@ const keys = {
   slide: 'ArrowDown',
   dash: 'x',
 };
+const touch =
+  process.env.CHASE_FILM_TOUCH === '1' ? await page.context().newCDPSession(page) : null;
+const directions = { left: [-84, 0], right: [84, 0], jump: [0, -100], slide: [0, 100] };
+async function input(s, key) {
+  if (!touch) return page.keyboard.press(keys[key]);
+  if (key === 'dash') {
+    const b = s.controls.find((control) => control.id === 'dash');
+    assert(b);
+    return page.touchscreen.tap(
+      (360 * (b.x + b.w / 2)) / s.width,
+      (640 * (b.y + b.h / 2)) / s.height,
+    );
+  }
+  const [dx, dy] = directions[key];
+  for (const [type, touchPoints] of [
+    ['touchStart', [{ x: 180, y: 400, id: 1 }]],
+    ['touchMove', [{ x: 180 + dx, y: 400 + dy, id: 1 }]],
+    ['touchEnd', []],
+  ])
+    await touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+}
 function plan(s) {
   const r = createRun({ mode: s.mode, level: s.level, departure: s.departure, seed: s.seed }),
     moves = [];
@@ -124,10 +145,10 @@ async function steer(max = 70000) {
       if (current.energy < 100) charging = false;
       else if (!charging && current.dash <= 0) {
         charging = true;
-        await page.keyboard.press('x');
+        await input(current, 'dash');
       }
-      while (moves.length && moves[0][0] <= current.distance + 0.16)
-        await page.keyboard.press(keys[moves.shift()[1]]);
+      while (moves.length && moves[0][0] <= current.distance + (touch ? 0.82 : 0.16))
+        await input(current, moves.shift()[1]);
     }
     await page.waitForTimeout(12);
   }
@@ -192,6 +213,7 @@ try {
   await page.waitForFunction(() => globalThis.__chase?.snapshot().ready);
   console.log(
     'H5',
+    touch ? 'touch' : 'keyboard',
     browser.version(),
     await page.evaluate(() => {
       const gl = document.createElement('canvas').getContext('webgl2');

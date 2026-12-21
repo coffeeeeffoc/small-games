@@ -469,13 +469,12 @@ export class ChaseGame {
     level = 1,
     practice = false,
     seed = Math.floor(Math.random() * 0x7fffffff) + 1,
+    departure = this.progress.selected,
   ) {
     this.cancelReward();
     this.origin ??= { page: this.page, stack: this.stack?.slice() || [] };
     this.stack = [];
-    this.run =
-      this.duel?.run ||
-      createRun({ seed, departure: this.progress.selected, practice, mode, level });
+    this.run = this.duel?.run || createRun({ seed, departure, practice, mode, level });
     this.lastFrame = 0;
     this.finishTime = -1;
     this.toast = '';
@@ -556,8 +555,10 @@ export class ChaseGame {
       this.firstInputs = [];
     }
     const seed = this.first?.seed || Math.floor(Math.random() * 0x7fffffff) + 1;
-    this.rival = kind === 'handoff' && !second ? null : createRun({ mode: 'race', seed });
-    this.begin('race', 1, false, seed);
+    const departure = this.first?.departure ?? this.progress.selected;
+    this.rival =
+      kind === 'handoff' && !second ? null : createRun({ mode: 'race', seed, departure });
+    this.begin('race', 1, false, seed, departure);
   }
   onlineRace() {
     if (this.harbor.room?.status !== 'playing' || this.duel || this.origin) return;
@@ -1015,6 +1016,7 @@ export class ChaseGame {
         this.progress.reducedMotion,
         this.rival,
         this.finishTime < 0 ? -1 : this.ambient - this.finishTime,
+        this.verdict,
       );
     this.hud.draw(this);
     if (host.document?.body?.dataset) {
@@ -1057,6 +1059,7 @@ export class ChaseGame {
       countdown: this.countdown,
       verdict: this.verdict,
       rated: this.duel?.result?.rated,
+      ratingNote: this.duel?.result?.reason,
       verified: !this.harbor.pending && !this.harbor.verifying,
       syncMessage: this.harbor.syncMessage,
       lock: this.lock,

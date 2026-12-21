@@ -1,24 +1,22 @@
 // Two fresh guest profiles, no development tools and no injected game state.
 // A disposable database exercises the actual Management and Runtime roles.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
-import { createStaticServer } from '../server.mjs';
-import { fixture } from '../../../../platforms/creator-club/tests/fixture.mjs';
+import { startDuelPreview } from '../scripts/duel-preview.mjs';
+import { act, advanceSteps, createRun } from '../assets/scripts/core/simulation.ts';
+import { pilot } from '../assets/scripts/core/race.ts';
 
-const server = createStaticServer();
-server.listen(0, '127.0.0.1');
-await once(server, 'listening');
-const origin = 'http://127.0.0.1:' + server.address().port + '/?dev=0';
 const out = new URL('../outputs/harbor-ui/', import.meta.url);
 await mkdir(out, { recursive: true });
+const fullDuel = process.env.CHASE_FULL_DUEL === '1';
 const browser = await chromium.launch({
   headless: true,
+  ...(fullDuel ? { channel: 'chromium' } : {}),
   args: [
     '--no-sandbox',
-    '--enable-unsafe-swiftshader',
+    ...(fullDuel ? ['--enable-gpu', '--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader']),
     '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding',
   ],
@@ -67,15 +65,7 @@ async function player(width, height) {
     }
     if (path.endsWith('/sessions/guest')) p.guest = (await r.json()).playerId;
   });
-  await p.addInitScript((apiUrl) => {
-    globalThis.__COMPETITION_CONFIG__ = {
-      game: 'chase-thief',
-      competitionEnabled: true,
-      platform: 'h5',
-      apiUrl,
-    };
-  }, api.href);
-  await p.goto(origin);
+  await p.goto(backend.urls[pages.length - 1]);
   await wait(p, (s) => s.online && s.connected);
   assert.ok(p.guest);
   assert.equal(await p.evaluate(() => typeof globalThis.__chaseDev), 'undefined');
@@ -151,6 +141,41 @@ async function play(p) {
   const s = await state(p);
   assert.equal(s.phase, 'won', s.reason);
   assert.ok(s.bursts >= 1 && !s.practice && !s.rewardProtectionUsed);
+}
+// Extended desktop pass: two real players finish the same live rematch.
+async function finishRace(page, skill) {
+  const { seed } = await state(page);
+  const sim = createRun({ seed, mode: 'race' });
+  const inputs = [];
+  const keys = {
+    left: 'ArrowLeft',
+    right: 'ArrowRight',
+    jump: 'ArrowUp',
+    slide: 'ArrowDown',
+    dash: 'x',
+  };
+  while (sim.phase === 'running' && sim.ticks < 3600) {
+    for (const k of pilot(sim, skill))
+      if (act(sim, k) && k !== 'dash') inputs.push([sim.s, keys[k]]);
+    advanceSteps(sim, 1);
+  }
+  const deadline = Date.now() + 58000;
+  let charging = false;
+  while (Date.now() < deadline) {
+    const s = await state(page);
+    if (s.screen === 'result') return s;
+    if (s.phase === 'running' && s.countdown === 0) {
+      if (s.energy < 100) charging = false;
+      if (!charging && s.energy >= 100 && s.dash <= 0) {
+        await page.keyboard.press('x');
+        charging = true;
+      }
+      while (inputs.length && inputs[0][0] <= s.distance + 0.3)
+        await page.keyboard.press(inputs.shift()[1]);
+    }
+    await page.waitForTimeout(12);
+  }
+  throw Error('Live rematch did not settle');
 }
 async function checkCareer(a) {
   await capture(a, 'home');
@@ -292,6 +317,45 @@ async function checkRace(a, b) {
   await tap(b, 'rematch');
   await wait(a, (s) => s.room === 'waiting');
   await wait(b, (s) => s.room === 'waiting');
+  if (fullDuel) {
+    await tap(a, 'ready');
+    await tap(b, 'ready');
+    await Promise.all(
+      [a, b].map((p) =>
+        wait(p, (s) => s.room === 'playing' && s.mode === 'race' && s.distance > 0),
+      ),
+    );
+    const [left, right] = await Promise.all([finishRace(a, 2), finishRace(b, 1)]);
+    console.log(
+      'Live rematch',
+      [left, right].map(({ seed, distance, health, reason, verdict, rated, bursts, rival }) => ({
+        seed,
+        distance,
+        health,
+        reason,
+        verdict,
+        rated,
+        bursts,
+        rival,
+      })),
+    );
+    assert.equal(left.seed, right.seed);
+    // The same pair can race again, but can only score once per Shanghai day.
+    for (const player of [left, right]) {
+      assert.equal(player.rated, false);
+      assert.match(player.ratingNote, /同一对玩家今天已计分/);
+    }
+    assert.equal(left.verdict + right.verdict, 0);
+    assert(Math.max(left.distance, right.distance) >= 620);
+    assert(Math.abs(left.distance - right.rival) < 1 && Math.abs(right.distance - left.rival) < 1);
+    await a.waitForTimeout(1000);
+    await capture(a, 'full-race');
+    await capture(b, 'full-race-peer');
+    await tap(a, 'rematch');
+    await tap(b, 'rematch');
+    await wait(a, (s) => s.room === 'waiting');
+    await wait(b, (s) => s.room === 'waiting');
+  }
   await tap(a, 'leave');
   await tap(a, 'confirm');
   await wait(a, (s) => !s.room);
@@ -302,10 +366,10 @@ async function checkRace(a, b) {
   await capture(a, 'points');
 }
 try {
-  backend = await fixture();
-  api = new URL(await backend.backend(new URL(origin).origin));
+  backend = await startDuelPreview();
+  api = backend.api;
   assert.equal(api.hostname, '127.0.0.1');
-  await backend.manage('chase-thief', 4, 76);
+  assert.notEqual(backend.urls[0], backend.urls[1]);
   const a = await player(390, 844);
   await checkCareer(a);
   const b = await player(360, 640);
@@ -336,7 +400,5 @@ try {
   throw e;
 } finally {
   await browser.close();
-  server.closeAllConnections();
-  server.close();
   await backend?.close();
 }

@@ -979,6 +979,7 @@ export const competitionConsumers = {
 };
 export const competitionIdentityConsumers = Object.freeze({
   'my-orchard': 'games/local/my-orchard',
+  'chase-thief': 'games/local/chase-thief',
   ...competitionConsumers,
   'carding-car': 'games/local/carding-car',
   'carrom-club': 'games/local/carrom-club',
@@ -2444,7 +2445,7 @@ export function competitionIdentityFileScope({
           )))) &&
     readHeadEntry('games/local/my-orchard') === '';
   const consumers = Object.entries(competitionIdentityConsumers).filter(
-    ([id]) => !beforeOrchard || id !== 'my-orchard',
+    ([id]) => !beforeOrchard || !['my-orchard', 'chase-thief'].includes(id),
   );
   for (const [id, source] of consumers) {
     assert.equal(games.filter((game) => game.id === id).length, 1);
@@ -2472,6 +2473,7 @@ export function competitionIdentityFileScope({
         '../../../platforms/competition/client.js',
       ),
     );
+  if (!beforeOrchard) assertChaseBundle(readHead);
   assertGameServiceCopies(readHead);
   return consumers.map(([, source]) => source);
 }
@@ -2545,6 +2547,30 @@ function assertChaseSource(games, packages) {
   assert.equal(pkg.length, 1);
   assert.equal(pkg[0].name, '@coffeeeeffoc/chase-thief');
   assert.equal(pkg[0].scripts?.build, 'node build.mjs');
+}
+const clubWallet = carromSource + '/src/club-wallet.mjs';
+function assertChaseBundle(readHead) {
+  const build = readHead(chaseSource + '/build.mjs');
+  const config = JSON.parse(readHead(chaseSource + '/turbo.json'));
+  const dependencies = [
+    [clubWallet, 'wallet.js'],
+    ['platforms/competition/client.js', 'client.js'],
+    ['platforms/competition/game-services.js', 'services.js'],
+  ];
+  const shared = literalDeclaration(build, 'shared');
+  assert.deepEqual(config.extends, ['//']);
+  const inputs = config.tasks.build.inputs;
+  assert(inputs.includes('$TURBO_DEFAULT$') && inputs.length === new Set(inputs).size);
+  for (const [source, output] of dependencies) {
+    const path =
+      source === clubWallet
+        ? '../../../carrom-club/src/club-wallet.mjs'
+        : '../../../../../' + source;
+    assert.equal(shared[path], output);
+    assert(inputs.includes('$TURBO_ROOT$/' + source));
+  }
+  assert(build.includes('for (const [from, to] of Object.entries(shared))'));
+  assert(build.includes("new URL('game/' + to, output)"));
 }
 const skyboundNative = [
   'apps/shell-minigame',
@@ -5314,6 +5340,24 @@ export function reviewedSharedFileScopes({
   });
   for (const file of changedPaths) {
     try {
+      if (file === clubWallet) {
+        assertChaseSource(games, packages);
+        assertChaseBundle(readHead);
+        const consumers = [
+          carromSource,
+          chaseSource,
+          'games/local/cage-rescue',
+          'games/local/tetracube',
+          ...competitionServiceIds.map((id) => competitionConsumers[id]),
+        ];
+        for (const dir of consumers)
+          assert.equal(games.filter((game) => game.source === dir).length, 1);
+        consumers.push('services/runtime-api');
+        for (const dir of consumers)
+          assert.equal(packages.filter((pkg) => pkg.dir === dir).length, 1);
+        scopes.set(file, consumers);
+        continue;
+      }
       if (chaseRules.has(file)) {
         assertChaseSource(games, packages);
         assert(packages.some((p) => p.dir === 'services/runtime-api'));
@@ -6586,6 +6630,7 @@ export function reviewedSharedFileScopes({
       ) {
         assertRankedConsumers(games, packages, readHead);
         assertGameServiceCopies(readHead);
+        if (games.some((game) => game.source === chaseSource)) assertChaseBundle(readHead);
         if (file === 'scripts/competition-gateway.mjs')
           assert(
             rankedGatewayFileScope(readBase(file), readHead(file)) ||

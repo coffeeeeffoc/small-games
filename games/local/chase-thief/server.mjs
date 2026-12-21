@@ -41,7 +41,7 @@ export function assetFor(requestUrl) {
     : null;
 }
 
-export function createStaticServer({ dist = false } = {}) {
+export function createStaticServer({ dist = false, duel = null } = {}) {
   const root = new URL('./dist/', import.meta.url);
   return createServer(async (request, response) => {
     const fail = (status, message) => {
@@ -61,7 +61,29 @@ export function createStaticServer({ dist = false } = {}) {
     }
     if (!asset) return fail(404, 'Not found');
     try {
-      const content = await readFile(new URL(asset, root));
+      let content = await readFile(new URL(asset, root));
+      // Only the explicit, loopback-only two-player preview supplies this option.
+      // Build outputs, the normal dev server and URL parameters never enable it.
+      if (asset === 'index.html' && duel) {
+        if (!/^http:\/\/127\.0\.0\.1:\d+\/api\/competition\/v1$/.test(duel.apiUrl))
+          return fail(503, 'Waiting for the isolated game service');
+        const config = {
+          game: 'chase-thief',
+          competitionEnabled: true,
+          platform: 'h5',
+          apiUrl: duel.apiUrl,
+        };
+        content = Buffer.from(
+          content
+            .toString()
+            .replace(
+              '<head>',
+              '<head><script>globalThis.__COMPETITION_CONFIG__ = ' +
+                JSON.stringify(config) +
+                '</script>',
+            ),
+        );
+      }
       response.writeHead(200, {
         'Content-Type': types[asset.slice(asset.lastIndexOf('.'))] || 'text/plain; charset=utf-8',
         'Content-Length': content.length,

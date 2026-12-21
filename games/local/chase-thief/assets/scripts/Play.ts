@@ -121,7 +121,7 @@ function routeCue(p: Paint, g: ChaseGame) {
       p.icon(8, x + 2 - 10 * d, y, 25);
       p.text(high ? '+5' : '+1', x + 27 - 10 * d, y, 17, '#fff28c');
     }
-    return '';
+    return null;
   }
   if (next && next.wave < 3 && (r.mode !== 'campaign' || r.level === 1) && r.hint) return r.hint;
   if (!next || seconds > 1.5) return '';
@@ -243,7 +243,9 @@ export function drawPlay(p: Paint, g: ChaseGame) {
   }
   const cue =
     !g.page.exit && !g.countdown && !g.duel?.message && r.phase === 'running' ? routeCue(p, g) : '';
-  const warning = g.duel?.message || (r.phase !== 'running' ? '等待对手完成比赛' : cue || g.toast);
+  const warning =
+    g.duel?.message ||
+    (r.phase !== 'running' ? '等待对手完成比赛' : cue === null ? '' : cue || g.toast);
   if (warning && !g.page.exit && !g.countdown) {
     const y = h * 0.28;
     const w = Math.max(129, Math.min(340, warning.length * 18 + 42));
@@ -255,9 +257,7 @@ export function drawPlay(p: Paint, g: ChaseGame) {
       ? g.feedback.find((e) => e.type === 'combo' && g.ambient - e.time < 0.28)
       : null;
     const pop = recent ? Math.sin(((g.ambient - recent.time) / 0.28) * Math.PI) : 0;
-    const y =
-      Math.max(160, p.h * 0.266) +
-      (r.forkChoice === -1 && sampleRoute(r.s + r.speed * 0.7, r.seed, r.departure).fork ? 58 : 0);
+    const y = Math.max(168, p.h * 0.266) + (cue === null || warning.length > 9 ? 58 : 0);
     p.outlined('×' + r.combo, 338, y, 26 + 8 * pop, 78, r.combo >= 6 ? '#ffba34' : '#fff483');
     p.outlined('连击', 338, y + 23 + pop * 3, 14, 58);
   }
@@ -370,7 +370,8 @@ export function drawResult(p: Paint, g: ChaseGame) {
           : '追逐结束';
   const height = p.h;
   const y = height - Math.min(399, Math.max(335, height * 0.5));
-  p.image('panels', won ? 0 : 1, -15, 0, 420, y + 37, 0, true, won ? 0.53 : 0.44, 0.22);
+  const scene = vs ? (won ? 4 : 3) : won ? 0 : 1;
+  p.image('panels', scene, -15, 0, 420, y + 37, 0, true, vs ? 0.5 : won ? 0.53 : 0.44, 0.22);
   p.box(0, 0, 390, 123, 0, p.grad(0, 123, ['rgba(2,78,155,.7)', 'rgba(5,53,116,0)']));
   p.roundButton('home', '返回首页', 'home', 38, 38, 46);
   p.roundButton('board', '排行榜', 2, 351, 38, 46);

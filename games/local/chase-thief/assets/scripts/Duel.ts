@@ -11,6 +11,7 @@ import {
 import type { Frame } from './core/race.ts';
 import type { Action, Run } from './core/simulation.ts';
 import type { Harbor } from './Harbor.ts';
+import { reason, retiredRoom } from './Harbor.ts';
 
 // 预演立即响应的本地输入。回执包含权威物理帧和动作序号，重新演算尚未到达的边沿。
 // 对方模型的屏幕位置只用于显示，结算、追平和断线推进均由服务端时钟决定。
@@ -110,6 +111,12 @@ export class Duel {
     this.sending = true;
     this.last = Date.now();
     const room = this.harbor.room;
+    if (!room || room.code !== this.code) {
+      this.stopped = this.done = true;
+      this.sending = false;
+      this.message = this.harbor.fault || '竞速房已关闭';
+      return;
+    }
     let body: any;
     if (this.queue.length && !this.uncertain && room.state.lanes[this.seat].phase === 'running') {
       const frames: Frame[] = [];
@@ -125,7 +132,12 @@ export class Duel {
     try {
       const snapshot = await this.harbor.sync(this.code, body);
       this.receive(snapshot, Date.now() - this.last);
-    } catch {
+    } catch (e) {
+      if (retiredRoom(e) || !this.harbor.room) {
+        this.stopped = this.done = true;
+        this.message = reason(e);
+        return;
+      }
       this.uncertain = true;
       if (Date.now() - this.synced > 1300) this.message = '网络波动 · 正在追赶';
     } finally {

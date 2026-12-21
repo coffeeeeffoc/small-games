@@ -132,7 +132,7 @@ function race(p: Paint, g: ChaseGame) {
   p.button('create', '开房', 33, a + 96, 96, 46, 'blue', 'plus', 16);
   p.button('friends', '约战好友', 142, a + 96, 114, 46, 'blue', 3, 15);
   p.button('by-code', '房间码', 269, a + 96, 86, 46, 'blue', null, 16);
-  plain(p, '双方都操作且至少一人越障，比赛才计分', p.h - 51, 13);
+  plain(p, '同一对手每天只计首场有效对局', p.h - 51, 13);
 }
 function rooms(p: Paint, g: ChaseGame) {
   heading(p, g, '房间大厅', 12, '公开房可直接加入 · 口令房通过房间码进入', true);

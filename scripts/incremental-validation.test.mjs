@@ -1140,7 +1140,9 @@ test('shared competition protocol modules select all actual H5 consumers and nat
     const fileScopes = nineNativeFileScopes(context);
     const result = incrementalPlan({ ...context, fileScopes, readSource });
     assert.deepEqual(result.browser_ids, [
-      ...(file.endsWith('client.js') ? ['cage-rescue', 'carding-car', 'carrom-club'] : []),
+      ...(file.endsWith('client.js')
+        ? ['cage-rescue', 'carding-car', 'carrom-club', 'chase-thief']
+        : []),
       'cops-robbers',
       'cops-robbers-realtime',
       ...(file.endsWith('client.js') ? ['flick-arena'] : []),

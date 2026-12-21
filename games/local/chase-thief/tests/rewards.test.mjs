@@ -5,6 +5,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { active } from '../assets/scripts/Harbor.ts';
 import * as simulation from '../assets/scripts/core/simulation.ts';
 import * as progress from '../assets/scripts/core/progress.ts';
+import { pilot, compare } from '../assets/scripts/core/race.ts';
 import * as route from '../assets/scripts/core/route.ts';
 const compile = async (file, name, bindings) => {
   const source = stripTypeScriptTypes(
@@ -48,6 +49,8 @@ async function harness(port) {
     ...simulation,
     ...progress,
     ...route,
+    pilot,
+    compare,
     active,
     globalThis: environment,
     cc,
@@ -335,4 +338,42 @@ test('pause menu only offers protection for eligible runs, handles pending and s
   state.run = simulation.createRun();
   render();
   assert.ok(!visible('reward-protection'));
+});
+
+test('coach and pass-and-play copy the selected district as well as the race seed', async () => {
+  const { c } = await harness();
+  c.harbor = { gear: {} };
+  c.world.dress = () => {};
+  c.show = (name) => {
+    c.screen = name;
+  };
+  for (const district of ['old-town', 'market', 'alley']) {
+    c.progress.selected = district;
+    c.localRace('coach');
+    assert.equal(c.rival.departure, district);
+    assert.equal(c.run.departure, district);
+    assert.equal(c.rival.seed, c.run.seed);
+    c.localRace('handoff');
+    c.countdown = 0;
+    const history = [];
+    for (let i = 0; i < 480; i++) {
+      for (const k of pilot(c.run)) c.action(k);
+      c.step(1 / 60);
+      const { s, lane, health, jumpHeight, action, score } = c.run;
+      history.push({ s, lane, health, jumpHeight, action, score });
+    }
+    c.first = c.run;
+    c.progress.selected = district === 'alley' ? 'market' : 'alley';
+    c.localRace('handoff', true);
+    c.countdown = 0;
+    assert.equal(c.rival.departure, district);
+    assert.equal(c.run.departure, district);
+    assert.equal(c.run.seed, c.first.seed);
+    for (const expected of history) {
+      for (const k of pilot(c.run)) c.action(k);
+      c.step(1 / 60);
+      const { s, lane, health, jumpHeight, action, score } = c.rival;
+      assert.deepEqual({ s, lane, health, jumpHeight, action, score }, expected);
+    }
+  }
 });
