@@ -41,6 +41,7 @@ export class World {
   thief: Runner;
   thiefLaneVisual = 1;
   rivalOffset = 0;
+  struck: { id: string; at: number } | null = null;
   playerStop = 0;
   rivalStop = 0;
   origin = 0;
@@ -164,6 +165,7 @@ export class World {
     this.cameraReady = false;
     this.thiefLaneVisual = 1;
     this.rivalOffset = 0;
+    this.struck = null;
     this.playerStop = this.rivalStop = 0;
   }
   chunk(index: number, run: Run) {
@@ -914,6 +916,10 @@ export class World {
         disposeMeshNode(n);
         this.chunks.delete(i);
       }
+    const stopped = (r?: Run | null) => r && (r.phase === 'won' || r.phase === 'lost');
+    this.playerStop = stopped(run) ? this.playerStop + dt : 0;
+    this.rivalStop = stopped(rival) ? this.rivalStop + dt : 0;
+    const poseTime = run.elapsed + this.playerStop;
     const active = new Set<string>();
     for (const o of visibleObstacles(run)) {
       if (o.type === 'gap') continue; // Trenches belong to the cut road mesh and share its lifetime.
@@ -928,7 +934,23 @@ export class World {
         run.departure,
       );
       const n = this.object(o.id, o.type, p.district, o.wave % 2);
-      if (o.fullWidth) n.setScale((p.laneWidth + 0.08) / (o.type === 'beam' ? 2.3 : 1.9), 1, 1);
+      // A struck prop tips away before it passes between the player and
+      // the camera. Events are transient and absent from race checkpoints.
+      const width = o.fullWidth ? (p.laneWidth + 0.08) / (o.type === 'beam' ? 2.3 : 1.9) : 1;
+      if (this.struck?.id === o.id && run.s >= o.at) {
+        const q = reducedMotion ? 1 : Math.min(1, Math.max(0, (poseTime - this.struck.at) / 0.21));
+        n.active = q < 1;
+        if (n.active) {
+          const size = 1 - q * q;
+          const side = o.wave % 2 ? 1 : -1;
+          n.setScale(width * size, size, size);
+          n.setPosition(at.x + side * q * 0.72, at.y + q * (2.1 - 2.1 * q), at.z + 0.75 + 2 * q);
+          n.setRotationFromEuler(24 + 95 * q, at.heading * radians, side * 31 * q);
+        }
+        continue;
+      }
+      n.active = true;
+      n.setScale(width, 1, 1);
       n.setPosition(at.x, at.y, at.z);
       n.setRotationFromEuler(0, at.heading * radians, 0);
       if (o.type === 'barrel') {
@@ -972,9 +994,6 @@ export class World {
     // The simulation stops at the timing line. Ease out of the final
     // jump/slide visually while waiting for both racers' confirmed times.
     const racing = run.mode === 'race';
-    const stopped = (r?: Run | null) => r && (r.phase === 'won' || r.phase === 'lost');
-    this.playerStop = racing && stopped(run) ? this.playerStop + dt : 0;
-    this.rivalStop = racing && stopped(rival) ? this.rivalStop + dt : 0;
     const settle = (age: number) => Math.max(0, 1 - age * age * 16);
     const moving = settle(this.playerStop);
     const airborne = run.jumpHeight * moving;
@@ -983,11 +1002,11 @@ export class World {
     this.playerShadow.setPosition(p.x, p.y + 0.037, p.z - 0.06);
     this.playerShadow.setScale(0.42 / (1 + airborne * 0.26), 1, 0.47 / (1 + airborne * 0.32));
     const lean = run.laneVisual - run.lane;
-    const impact = reducedMotion ? 0 : Math.max(0, 1 - (run.elapsed - run.lastHit) * 3.6);
+    const impact = reducedMotion ? 0 : Math.max(0, 1 - (poseTime - run.lastHit) * 3.6);
     this.player.root.setPosition(p.x, p.y + airborne, p.z);
     this.player.root.setRotationFromEuler(0, p.heading * radians + 13 * lean, 0);
     this.player.pose(run.stride, moving ? run.action : 'idle', {
-      time: run.elapsed + this.playerStop,
+      time: poseTime,
       jump: airborne,
       slide: run.actionRemaining * moving,
       lean: lean * moving,
@@ -1084,7 +1103,7 @@ export class World {
     const ahead = sampleRoute(run.s + 10, run.seed, run.departure);
     const sway = reducedMotion ? 0 : Math.sin(run.stride * 2) * 0.029;
     const focus = finish >= 0 && !reducedMotion ? Math.min(1, finish * 2.6) : 0;
-    const jolt = impact * Math.sin((run.elapsed - run.lastHit) * 84);
+    const jolt = impact * Math.sin((poseTime - run.lastHit) * 84);
     const leap = airborne * 0.24;
     const desired = new cc.Vec3(
       back.x + Math.cos(back.heading) * follow + 0.19 * jolt + focus * 1.58,

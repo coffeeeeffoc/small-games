@@ -234,6 +234,27 @@ test('completed protection stays paused through blur/visibility and suppresses n
   assert.equal(c.resultNewRecord, false);
   assert.deepEqual(c.progress.best, {});
 });
+test('reward countdown uses gameplay time and cannot restart after an ordinary hit', async () => {
+  const port = deferred();
+  const { c } = await harness(port);
+  c.run.elapsed = 12;
+  c.run.lastHit = 11.9;
+  c.run.protection = 1.4;
+  const pending = c.requestProtection();
+  port.finish('completed');
+  await pending;
+  assert.equal(c.rewardRemaining, 5);
+  simulation.updateRun(c.run, 3);
+  assert.equal(c.rewardRemaining, 5);
+  c.command('resume');
+  simulation.updateRun(c.run, 0.25);
+  assert.ok(Math.abs(c.rewardRemaining - 4.75) < 0.02);
+  c.run.elapsed = 17.1;
+  c.run.protection = 1.5;
+  assert.equal(c.rewardRemaining, 0);
+  c.start();
+  assert.equal(c.rewardRemaining, 0);
+});
 test('failed, dismissed, unavailable and thrown offers keep normal resume available', async () => {
   for (const port of [
     undefined,
@@ -325,9 +346,14 @@ test('pause menu only offers protection for eligible runs, handles pending and s
   assert.ok(!visible('reward-protection'));
   state.rewardPending = false;
   state.run.rewardProtectionUsed = true;
-  state.rewardMessage = '保护已就绪';
+  state.rewardRemaining = 4.21;
   render();
-  assert.ok(notes.includes('保护已就绪'));
+  assert.ok(notes.includes('保护剩余 4.3 秒'));
+  assert.ok(notes.includes('辅助局不计纪录'));
+  assert.ok(!visible('reward-protection'));
+  state.rewardRemaining = 0;
+  render();
+  assert.ok(notes.includes('本局保护已结束'));
   assert.ok(!visible('reward-protection'));
   for (const options of [{ mode: 'race' }, { mode: 'campaign' }, { practice: true }]) {
     state.run = simulation.createRun(options);

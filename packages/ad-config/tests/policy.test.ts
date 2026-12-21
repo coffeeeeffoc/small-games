@@ -1,8 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { evaluateAdOffer, resolveAdPolicy } from '@coffeeeeffoc/ad-config';
 
 describe('ad policy', () => {
+  it('validates every layer when a mini-game host returns a non-callable Function', async () => {
+    // Exercise a fresh schema before another call can cache a generated parser.
+    vi.resetModules();
+    const { evaluateAdOffer: offer } = await import('@coffeeeeffoc/ad-config');
+    const stub = new Proxy(globalThis.Function, { construct: () => ({}) });
+    vi.stubGlobal('Function', stub);
+    try {
+      expect(offer({}, 'chase-thief:protection', [], 100).allowed).toBe(true);
+      expect(offer({ platform: { enabled: false } }, 'reward', [], 100).reason).toBe('disabled');
+      expect(() => offer({ game: { cooldownMs: -1 } }, 'reward', [], 100)).toThrow(/cooldownMs/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('applies platform, Shell, Game, and Reward Opportunity precedence', () => {
     expect(
       resolveAdPolicy(
