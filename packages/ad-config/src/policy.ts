@@ -33,12 +33,15 @@ const defaults: Required<AdPolicy> = {
 
 /** Resolves policy with platform > Shell > Game > Reward Opportunity precedence. */
 export function resolveAdPolicy(layers: AdConfigLayers, opportunityId: string): Required<AdPolicy> {
+  // WeChat can accept Zod's Function probe but return a non-callable generated parser.
+  // Keep schema validation local to the offer without changing global Zod settings.
+  const parse = (layer?: AdPolicy) => adPolicySchema.parse(layer ?? {}, { jitless: true });
   return {
     ...defaults,
-    ...adPolicySchema.parse(layers.opportunities?.[opportunityId] ?? {}),
-    ...adPolicySchema.parse(layers.game ?? {}),
-    ...adPolicySchema.parse(layers.shell ?? {}),
-    ...adPolicySchema.parse(layers.platform ?? {}),
+    ...parse(layers.opportunities?.[opportunityId]),
+    ...parse(layers.game),
+    ...parse(layers.shell),
+    ...parse(layers.platform),
   };
 }
 

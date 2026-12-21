@@ -20,6 +20,12 @@
 
 这些端口均以 `completed / dismissed / unavailable / failed` 表示结果，只有严格 `completed` 才结算一次。`kind: 'rewarded'` 表示广告种类，不是成功状态。游戏层必须处理取消、失败、实例退出和过期局面，避免迟到结果落入下一局；接口名字相似不代表可交换请求参数。
 
+### 微信小游戏的广告策略校验
+
+微信开发者工具中，按钮可见但点击后没有调用 `wx.createRewardedVideoAd` 时，先检查 `AdvertisingPort.offer` 在进入平台 SDK 前是否抛错。《小贼哪里跑》测试副本在 Zod 4.1.5 生成的对象解析器中出现 `TypeError: s is not a function`。已用返回不可调用对象的 `Function` 构造器复现。
+
+[策略解析](../../packages/ad-config/src/policy.ts)对四层配置逐次传入 `{ jitless: true }`，保留原校验、覆盖顺序和频率限制。保留[回归用例](../../packages/ad-config/tests/policy.test.ts)，检查默认、停用和非法配置。开发者工具的模拟回调可验证是否调用 SDK 和是否发奖。正式广告仍需使用对应应用和广告位在真机上验证。
+
 ### 平台扩展与实际支持（2026-10-22 核对）
 
 Creator 广告桥已有 `taptap → tap`、`wechat → wx`、`douyin → tt`、`bilibili → bl` 的显式选择，使用共享 `createAdRuntime` 与 native provider，不创建第二个 Canvas、输入或生命周期。**当前自动构建注入仅核实归途站 TapTap Creator 目标**：`apps/shell-minigame/scripts/taptap-targets.mjs` 的 `nativeRewards` 声明，经 `taptap-login.mjs` 的 `--prepare-login` 阶段生成 bundle 并安装。归途站 `build:wechat`／`build:douyin` 生成工程，不等于这些工程已接入该广告桥；其他游戏／平台同样需要各自接线和制品验证。
