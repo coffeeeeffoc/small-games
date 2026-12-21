@@ -1396,6 +1396,7 @@ test('six H5 tools declare exact consumers and preserve fail-closed configuratio
                     [
                       'carrom-club',
                       'tetracube',
+                      'chase-thief',
                       'skybound-odyssey',
                       'my-orchard',
                       'cage-rescue',
@@ -4282,6 +4283,38 @@ test('shared game services select only their proven game consumers and fail clos
   };
   const scopes = reviewedSharedFileScopes(context);
   for (const file of files) assert(scopes.has(file), file);
+  const serviceFile = files[0];
+  const chase = 'games/local/chase-thief';
+  const h5 = 'scripts/h5-game-services.mjs';
+  const chaseFiles = [chase + '/build.mjs', chase + '/package.json', h5];
+  const serviceScope = (sources) =>
+    reviewedSharedFileScopes({
+      ...context,
+      changedPaths: [serviceFile],
+      readHead: (file) => sources.get(file) ?? read(file),
+    }).get(serviceFile);
+  assert(scopes.get(serviceFile).includes(chase));
+  for (const ref of [
+    '0f95d5ab192213c146600b8af77e3ea5d2a1db7a',
+    '4f5b4c541940a4427d2d470c05e3b859cbb1c3ff',
+  ]) {
+    const standalone = new Map(
+      chaseFiles.map((file) => [
+        file,
+        execFileSync('git', ['show', ref + ':' + file], { encoding: 'utf8' }),
+      ]),
+    );
+    assert.deepEqual(
+      serviceScope(standalone),
+      scopes.get(serviceFile).filter((s) => s !== chase),
+    );
+    for (const file of chaseFiles.slice(0, 2)) {
+      const drift = new Map(standalone).set(file, standalone.get(file) + '\n// unexpected');
+      assert.equal(serviceScope(drift), undefined, file);
+    }
+    assert.equal(serviceScope(new Map(standalone).set(h5, read(h5))), undefined);
+    assert.equal(serviceScope(new Map([[h5, standalone.get(h5)]])), undefined);
+  }
   const plan = incrementalPlan({ ...context, fileScopes: scopes, readSource: read });
   assert.deepEqual(plan.browser_ids, [
     'cage-rescue',

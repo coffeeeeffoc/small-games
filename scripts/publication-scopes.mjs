@@ -2572,6 +2572,36 @@ function assertChaseBundle(readHead) {
   assert(build.includes('for (const [from, to] of Object.entries(shared))'));
   assert(build.includes("new URL('game/' + to, output)"));
 }
+// Night history replays its own files against today's catalog. Before the
+// harbor release, Chase built a standalone game and had no Turbo service
+// inputs. Only the reviewed standalone builders and package qualify.
+function clubServiceConsumers(games, readHead) {
+  if (!games.some((game) => game.source === chaseSource)) return extraClubGames;
+  const registered = literalDeclaration(
+    readHead('scripts/h5-game-services.mjs'),
+    'h5BasicServiceGames',
+  );
+  assert(Array.isArray(registered));
+  if (registered.includes('chase-thief')) {
+    assertChaseBundle(readHead);
+    return currentClubGames;
+  }
+  const digest = (file) =>
+    createHash('sha256')
+      .update(readHead(chaseSource + '/' + file).replaceAll('\r\n', '\n'))
+      .digest('hex');
+  assert.equal(
+    digest('package.json'),
+    'b1c01b54cd1dfc2f44d763d1f8a35d8b13d8dee88089ef3e9a0b93733e82f73d',
+  );
+  assert(
+    [
+      'd1c4a909df0c6c03d9eda05442776413ed5b3304bcd471f0a4af00876230761f',
+      'd4617f1514c5b3035666518db5bfde3e4d5d3e8d2f37b7768675ba7cb5d792db',
+    ].includes(digest('build.mjs')),
+  );
+  return extraClubGames;
+}
 const skyboundNative = [
   'apps/shell-minigame',
   'platforms/wechat',
@@ -6505,7 +6535,7 @@ export function reviewedSharedFileScopes({
             const extra = file.endsWith('game-bootstrap.js')
               ? extraClubGames.slice(0, 1)
               : [carromSource, ...currentClubGames, 'games/local/my-orchard'];
-            serviceSources.push(...extra.filter((source) => h5Sources.includes(source)));
+            serviceSources.push(...h5Sources.filter((source) => extra.includes(source)));
           }
           const sharedConsumer = [
             'platforms/h5/game-rewards.js',
@@ -6630,7 +6660,7 @@ export function reviewedSharedFileScopes({
       ) {
         assertRankedConsumers(games, packages, readHead);
         assertGameServiceCopies(readHead);
-        if (games.some((game) => game.source === chaseSource)) assertChaseBundle(readHead);
+        const clubConsumers = clubServiceConsumers(games, readHead);
         if (file === 'scripts/competition-gateway.mjs')
           assert(
             rankedGatewayFileScope(readBase(file), readHead(file)) ||
@@ -6640,7 +6670,7 @@ export function reviewedSharedFileScopes({
         if (gateway) assert(packages.some((pkg) => pkg.dir === 'apps/shell-web'));
         scopes.set(file, [
           ...Object.values(rankedConsumers),
-          ...currentClubGames.filter(
+          ...clubConsumers.filter(
             (source) =>
               !Object.values(rankedConsumers).includes(source) &&
               games.some((game) => game.source === source) &&
