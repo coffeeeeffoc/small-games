@@ -127,6 +127,7 @@ export class ChaseGame {
   rewardPending = false;
   rewardPort      = null;
   rewardMessage = '';
+  rewardUntil = 0;
   activeTouch                = null;
   startPoint      = null;
   pressed      = null;
@@ -413,7 +414,10 @@ export class ChaseGame {
       return;
     }
     this.stack.push(this.page);
-    this.show(id, { id, tab: 0, index: 0, ...params });
+    // The selected case picks the initial chapter only. Browsing a locked
+    // chapter or returning from Help must not jump back to the selected case.
+    const tab = id === 'cases' ? Math.floor((this.selected - 1) / 6) : 0;
+    this.show(id, { id, tab, index: 0, ...params });
     this.play('turn', 0.3);
     preparePage(this);
   }
@@ -484,6 +488,7 @@ export class ChaseGame {
     this.queued = [];
     this.feedback = [];
     this.rewardMessage = '';
+    this.rewardUntil = 0;
     this.resultNewRecord = false;
     this.verdict = 0;
     if (this.harbor) this.harbor.syncMessage = '';
@@ -656,6 +661,13 @@ export class ChaseGame {
     this.rewardPending = false;
     port?.cancel?.();
   }
+  get rewardRemaining() {
+    // Normal hit invulnerability reuses run.protection after the rewarded window.
+    const r = this.run;
+    return r.rewardProtectionUsed
+      ? Math.max(0, Math.min(r.protection, this.rewardUntil - r.elapsed))
+      : 0;
+  }
   async requestProtection() {
     const run = this.run,
       port = host.SmallGamesRewardAds;
@@ -685,12 +697,13 @@ export class ChaseGame {
       return;
     this.rewardPending = false;
     this.rewardPort = null;
-    this.rewardMessage =
-      status === 'completed' && rewardProtection(run)
-        ? '保护已就绪 · 继续后计时，不计纪录'
-        : status === 'dismissed'
-          ? '已取消 · 未获得保护'
-          : '未获得保护 · 可继续游玩';
+    if (status === 'completed' && rewardProtection(run)) {
+      this.rewardUntil = run.elapsed + run.protection;
+      this.rewardMessage = '';
+    } else {
+      this.rewardMessage =
+        status === 'dismissed' ? '已取消 · 未获得保护' : '未获得保护 · 可继续游玩';
+    }
   }
 
   pause() {
@@ -888,6 +901,7 @@ export class ChaseGame {
   afterStep() {
     const r = this.run;
     for (const e of drainEvents(r)) {
+      if (typeof e.obstacleId === 'string') this.world.struck = { id: e.obstacleId, at: e.elapsed };
       if (e.type === 'action') {
         const action = e.action          ;
         if (['jump', 'slide', 'dash'].includes(action)) this.play(action, 0.48);
@@ -1076,6 +1090,7 @@ export class ChaseGame {
       combo: r.combo,
       practice: r.practice,
       rewardProtectionUsed: r.rewardProtectionUsed,
+      rewardRemaining: this.rewardRemaining,
       rewardPending: this.rewardPending,
       seed: r.seed,
       departure: r.departure,

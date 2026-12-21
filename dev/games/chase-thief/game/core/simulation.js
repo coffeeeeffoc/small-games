@@ -241,7 +241,7 @@ function gain(run     , points        , close        ) {
   if (previous < 100 && run.energy === 100) emit(run, 'charged');
   if (run.mode === 'campaign') run.lead = Math.max(0, run.lead - close);
 }
-function hit(run     , type        ) {
+function hit(run     , type        , obstacleId         ) {
   if (run.invincible) {
     run.practice = true;
     return;
@@ -252,10 +252,13 @@ function hit(run     , type        ) {
     return;
   }
   if (run.dash > 0) {
-    emit(run, 'smash', { obstacle: type });
+    emit(run, 'smash', { obstacle: type, obstacleId });
     return;
   }
-  if (run.protection > 0) return;
+  if (run.protection > 0) {
+    if (obstacleId) emit(run, 'deflect', { obstacle: type, obstacleId });
+    return;
+  }
   run.lastHit = run.elapsed;
   run.energy = Math.max(0, run.energy - 25);
   if (run.mode === 'campaign') run.lead += 2.5;
@@ -264,7 +267,7 @@ function hit(run     , type        ) {
   run.combo = 0;
   run.protection = RULES.collisionProtection;
   run.slowRemaining = RULES.slowDuration;
-  emit(run, 'collision', { obstacle: type, health: run.health });
+  emit(run, 'collision', { obstacle: type, obstacleId, health: run.health });
   if (run.health <= 0) lose(run, type === 'island' ? '撞到了岔路中央的花坛' : '连续碰撞，体力耗尽');
 }
 function tick(run     ) {
@@ -344,7 +347,7 @@ function tick(run     ) {
         run.actionRemaining < RULES.slideDuration - 0.025 &&
         run.actionRemaining > 0.025);
     // Check the entire open trench, including switching into it or landing before its far lip.
-    if (touched && !avoids && before < o.at + halfLength) hit(run, o.type);
+    if (touched && !avoids && before < o.at + halfLength) hit(run, o.type, o.id);
     if (run.phase !== 'running') break;
     if (run.s < o.at + halfLength) continue;
     o.resolved = true;

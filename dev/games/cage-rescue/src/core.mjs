@@ -138,6 +138,7 @@ function setPhase(state, phase) {
 export function launchBall(state, aim) {
   if (state.phase !== 'ready' || state.lives <= 0 || state.ball.active) return false;
   const angle = Number.isFinite(aim) ? clamp(aim, -1.02, 1.02) : state.level.initialAngle || -0.38;
+  if (state.revivePrep) state.revivePrep = false;
   state.ball.active = true;
   state.ball.x = state.paddle.x;
   state.ball.y = state.paddle.y - state.ball.r - 1;
@@ -165,10 +166,12 @@ export function setPaused(state, paused = true) {
 
 export function canRevive(state) {
   return (
-    state.mode !== 'endless' &&
+    state.mode === 'campaign' &&
     state.phase === 'lost' &&
     state.lossReason === 'no-lives' &&
     !state.usedRevive &&
+    // A chute below the deck is already unreachable, even before it hits the safety net.
+    !state.people.some((p) => p.status === 'falling' && p.y + p.r > state.paddle.y) &&
     state.rescued + remainingRescuable(state) >= state.target
   );
 }
@@ -177,6 +180,7 @@ export function canRevive(state) {
 export function reviveGame(state) {
   if (!canRevive(state)) return false;
   state.usedRevive = true;
+  state.revivePrep = state.people.some((p) => p.status === 'falling' || p.status === 'waiting');
   state.lives = 1;
   state.lossReason = null;
   state._accumulator = 0;
@@ -583,7 +587,7 @@ export function stepGame(state, dt, input = {}) {
     : state.paddle.x;
   while (state._accumulator + 1e-9 >= FIXED_STEP && isRunning(state)) {
     state._accumulator -= FIXED_STEP;
-    state.realTime += FIXED_STEP;
+    if (!state.revivePrep) state.realTime += FIXED_STEP;
     state.paddle.w = state.level.paddleWidth * (state.realTime < state.wideUntil ? 1.3 : 1);
     const boundedTarget = clamp(
       targetX,
@@ -596,6 +600,11 @@ export function stepGame(state, dt, input = {}) {
       -RULES.paddleSpeed * FIXED_STEP,
       RULES.paddleSpeed * FIXED_STEP,
     );
+    // Only a rewarded return holds the wind and parachutes until the player launches.
+    if (state.revivePrep) {
+      resetBall(state);
+      continue;
+    }
     updateSlowMotion(state);
     const simulationDt = FIXED_STEP * state.timeScale;
     state.time += simulationDt;

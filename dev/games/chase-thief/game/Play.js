@@ -38,18 +38,16 @@ function burst(p       , g           ) {
     }
     c.restore();
   }
-  if (r.protection > 0) {
-    const granted = r.rewardProtectionUsed && r.elapsed - r.lastHit > 1.7;
-    if (granted) {
-      c.save();
-      c.strokeStyle = '#93ffff';
-      c.globalAlpha = 0.65;
-      c.lineWidth = 3;
-      c.beginPath();
-      c.arc(195, h * 0.69, 93, 0, tau);
-      c.stroke();
-      c.restore();
-    }
+  if (g.rewardRemaining > 0) {
+    c.save();
+    c.strokeStyle = '#93ffff';
+    c.globalAlpha = 0.78;
+    c.lineWidth = 3;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(195, h * 0.69, 93, -Math.PI / 2, -Math.PI / 2 + tau * (g.rewardRemaining / 5));
+    c.stroke();
+    c.restore();
   }
   for (const e of g.feedback) {
     const t = g.ambient - e.time;
@@ -301,7 +299,12 @@ export function drawPlay(p       , g           ) {
     p.text('左右换道  ·  上滑跳  ·  下滑铲', 143, h - 47, 15, light, 223);
   }
   if (r.practice || r.rewardProtectionUsed) {
-    const msg = r.rewardProtectionUsed ? '辅助局 · 不计纪录' : '试玩 · 不计成绩';
+    const msg =
+      g.rewardRemaining > 0
+        ? '保护 ' + Math.ceil(g.rewardRemaining) + ' 秒 · 不计纪录'
+        : r.rewardProtectionUsed
+          ? '辅助局 · 不计纪录'
+          : '试玩 · 不计成绩';
     p.outlined(msg, 119, h - (manual ? 119 : 94), 15, 196, '#ffea83');
   }
 }
@@ -321,7 +324,17 @@ export function drawPause(p       , g           ) {
   p.button('resume', '继续追捕', 56, y + 115, 278, 55, 'gold', 'play', 22);
   p.button('retry', '重试', 55, y + 195, 130, 49, 'blue', 'refresh', 17);
   p.button('settings', '设置', 204, y + 195, 130, 49, 'blue', 7, 17);
-  if (canOffer || g.rewardPending) {
+  if (r.rewardProtectionUsed) {
+    const left = g.rewardRemaining;
+    plain(
+      p,
+      left > 0 ? '保护剩余 ' + (Math.ceil(left * 10) / 10).toFixed(1) + ' 秒' : '本局保护已结束',
+      y + 278,
+      19,
+    );
+    plain(p, left > 0 ? '继续后计时 · 沟壑仍要跳' : '本局已领取过保护', y + 310, 14);
+    plain(p, '辅助局不计纪录', y + 338, 14);
+  } else if (canOffer || g.rewardPending) {
     const id = g.rewardPending ? 'reward-cancel' : 'reward-protection';
     p.button(
       id,

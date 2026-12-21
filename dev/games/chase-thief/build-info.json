@@ -16,7 +16,7 @@
     ],
     [
       "ChaseGame.ts",
-      "68edfc37efaa9cb5116dcddf70bba98c7dfc7949381b056d3db57e3ee4bb8508"
+      "a2c51075f726b413a16bbc0426e2f9b80b1533cc903a998d6176ff17ebda2a22"
     ],
     [
       "Clubhouse.ts",
@@ -36,11 +36,11 @@
     ],
     [
       "Hud.ts",
-      "b2174e60d77012ce654ecc12dd323177e440e5070f7e6cd51fed8b73f5a4f21d"
+      "2df4af8ffec2ddff47634cdbec4f7116099d04b401e2b22ea5ce1fefeaa86fc7"
     ],
     [
       "Market.ts",
-      "b6d8fcdca3437e069b8db9805f83443521e6d2171c4cbd1c5b9eca7554c94176"
+      "d6845cb42fb0266dbcbd1ed6f60db9dd669f39e6de8d742495e44895ed856bf1"
     ],
     [
       "Materials.ts",
@@ -48,7 +48,7 @@
     ],
     [
       "Menus.ts",
-      "acf6222819278debbbf90c66ffdd8fc8a485a160644c3bd838de423efd29aea0"
+      "95e87a1af6747c53b62d26d91efa37d4f1f79e3124b8d06a251f7faf0d8666e6"
     ],
     [
       "Pages.ts",
@@ -56,11 +56,11 @@
     ],
     [
       "Paint.ts",
-      "75725db9240e35687d1a02b12ff0bd6d4caafdeb4783137b1c1e8ee122078047"
+      "7c9855562a6e16e3fc26506b67ce12438714c7b56fc157c09e9388d478812b4d"
     ],
     [
       "Play.ts",
-      "fde3ded7405881303774c3c1754c77dd2cbc0c527a275e2b0874159cbb22c2c3"
+      "f4209f3eb2521d6f0c7f7639057be011a8fbf997fe8d8c4c04658b25f7eca2b7"
     ],
     [
       "UiMaterials.ts",
@@ -72,7 +72,7 @@
     ],
     [
       "World.ts",
-      "d7b27e28dedeb66064a34899164e2af1bab9baf50fd838e3f3219de02dd66fc4"
+      "5aadbe9ca547917b4d594d890c80639fc025ad0125e09836fea2d5778a55e387"
     ],
     [
       "core/cases.ts",
@@ -92,7 +92,7 @@
     ],
     [
       "core/simulation.ts",
-      "6a5cca3291969776dc471c77c005b3deb76000d2fc51bea0afee2617c826a2b9"
+      "8b33245ee7181ffc76d7acdfea2f580b2c755cdd82072c5c99f1689aa347cb12"
     ],
     [
       "../../../carrom-club/src/club-wallet.mjs",
@@ -107,7 +107,7 @@
       "b69c367aeab586bbf3105d8f9d8c7ff5a427074559702815015763290608fc95"
     ]
   ],
-  "artifactSha256": "0d685507b9b0fb42b08c9559a526e9aa4004f4fe5a690ee57c418ece8a068b8a",
+  "artifactSha256": "4873fc864286edcfa2ffcfd372e0da220824c29ff32e6fd0d2eed19dbd41a5a1",
   "runtimeFiles": [
     {
       "path": "art/charge.wav",
@@ -251,8 +251,8 @@
     },
     {
       "path": "game/ChaseGame.js",
-      "bytes": 34127,
-      "sha256": "a6a0b2c1443a32f45e9cbb5596264a84254657e17870c2fa733d1db21f0dba46"
+      "bytes": 34827,
+      "sha256": "c16d3cb8537aef774c8ad51fff42cd0f992f118c3b9440c5e419deb6cbcacb2c"
     },
     {
       "path": "game/client.js",
@@ -286,8 +286,8 @@
     },
     {
       "path": "game/core/simulation.js",
-      "bytes": 14645,
-      "sha256": "24f852b38ddb9a5fbdddf06ac924fea32ca404d5b13b7aaff13f1285dda73312"
+      "bytes": 14780,
+      "sha256": "d52c8fb6bb8f3cb9f25d3fbb0badc6af941c2897a433dbb056e253e4f1b82967"
     },
     {
       "path": "game/Duel.js",
@@ -306,13 +306,13 @@
     },
     {
       "path": "game/Hud.js",
-      "bytes": 8798,
-      "sha256": "f01108bd706a974aca57508e271b3740a00c9888173d247a8ad1bd99ebb76482"
+      "bytes": 8425,
+      "sha256": "8ebf8decf35d181c02a092d3ca6a80246de8c058330fa5ddf90338f4c53189da"
     },
     {
       "path": "game/Market.js",
-      "bytes": 10939,
-      "sha256": "0640ca17b4530e94e4717b9e6a4619a8d5034e43c03a579693efc55ba2d212c2"
+      "bytes": 13796,
+      "sha256": "9407a5c320e02465c3278a3273ae73cf08259992c55488030c5ac4aca9eedbe5"
     },
     {
       "path": "game/Materials.js",
@@ -321,8 +321,8 @@
     },
     {
       "path": "game/Menus.js",
-      "bytes": 14535,
-      "sha256": "2ed9f8f87283cde1f14e1b2d700b5db9f0b182d011663aa75cbc55cbb6c9ca91"
+      "bytes": 14455,
+      "sha256": "1cd8ddc41996122c23c89dc0662aa5610d6f49d8a42e1e1e05dcb327e944571e"
     },
     {
       "path": "game/Pages.js",
@@ -331,13 +331,13 @@
     },
     {
       "path": "game/Paint.js",
-      "bytes": 14105,
-      "sha256": "94858a082928cbb4ec397505ca37217e47ad1eaea4498f81d3155f553fa7a349"
+      "bytes": 14710,
+      "sha256": "2e9481e6fdd471c17ddeb224623123cb1068cfad2df75f1f98157997f10f926f"
     },
     {
       "path": "game/Play.js",
-      "bytes": 17265,
-      "sha256": "fca21e15ba02c2e7bde48cb42e941c7b987299efca17be3045dc0c33af3cce32"
+      "bytes": 17759,
+      "sha256": "d6afcdd812842ae4d176419c766586e343358be9241253475346619ecaedb2e1"
     },
     {
       "path": "game/services.js",
@@ -361,8 +361,8 @@
     },
     {
       "path": "game/World.js",
-      "bytes": 41613,
-      "sha256": "798f9aca7ac22b4410eaaec2ae790e8082e6a15b52d1bc5dcaca016e68d05e65"
+      "bytes": 42443,
+      "sha256": "491f0a2ef8e867f6b8f11c87a02a07424e7245fdaf64e7d80457c4902cad2ae2"
     },
     {
       "path": "index.html",

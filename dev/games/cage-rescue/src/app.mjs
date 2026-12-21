@@ -515,11 +515,12 @@ export class RescueApp {
     this.rewardBusy = false;
     if (!this.canAdvertise || !reviveGame(this.game)) return;
     this.recorder?.invalidate('practice');
+    this.targetX = this.game.paddle.x;
     this.ending = 0;
     this.stack.pop();
     this.accum = 0;
     this.toScreen(true);
-    this.toast('已补一球 · 本局不入榜');
+    this.toast(this.game.revivePrep ? '先移艇再发球 · 本局不入榜' : '已补一球 · 本局不入榜');
     this.sound('charge');
   }
 

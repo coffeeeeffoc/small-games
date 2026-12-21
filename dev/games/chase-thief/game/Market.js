@@ -4,7 +4,89 @@ import { heading, empty, plain, tabs, pager } from './Widgets.js';
 import { sale, shopTabs } from './Menus.js';
 import { goods, outfits, themes } from './Harbor.js';
 
-const slotIcon = { 装饰: 11, 头像: 3, 特效: 10, 转场: 12, 音效: 15, 表情: 6, 主题色: 11 };
+const slotIcon = { 装饰: 11, 头像: 3, 音效: 15, 表情: 6, 主题色: 11 };
+// Special effects and transitions need a visual signature even at list size.
+// Use the actual street and character art as the moving part of the preview.
+function effectCard(p       , item     , x        , y        , w        , h        , big         ) {
+  const c = p.c,
+    size = Math.min(w, h) * 0.01;
+  c.save();
+  p.round(x, y, w, h, 14);
+  c.clip();
+  const ice = item.id === 'ice-spark';
+  const scene = item.slot === '转场';
+  const isSlide = item.id === 'slide',
+    isZoom = item.id === 'zoom';
+  const colors = scene
+    ? isSlide
+      ? ['#1db4f3ed', '#17368cfa']
+      : isZoom
+        ? ['#ffab54e8', '#e54c49fa']
+        : ['#4fa7f8ed', '#beecff']
+    : ice
+      ? ['#28258eef', '#188cf5fd']
+      : ['#e65422e8', '#ffbf3afd'];
+  p.box(x, y, w, h, 14, p.grad(y, h, colors));
+  c.translate(x + w / 2, y + h / 2);
+  c.scale(size, size);
+  const t = big ? p.t : 0;
+  if (scene) {
+    const pass = big && p.motion ? t % 3.6 : 1;
+    // Slow the sample down so the motion is legible on a small card.
+    const q = Math.max(0, 1 - (pass % 1.8) / 0.62);
+    if (isSlide) {
+      for (let j = 0; j < 3; j++)
+        p.path([-47, 14 * j - 15, -28 + j * 4, 14 * j - 15], '#a2eeff', 4);
+    } else if (isZoom) {
+      for (let i = 0; i < 3; i++)
+        for (const side of [-1, 1])
+          p.path(
+            [side * (22 + i * 8), -31 + i * 8, side * (27 + i * 9), -37 + i * 8],
+            '#fff2a6',
+            3,
+          );
+    } else {
+      p.circle(28, -25, 16, '#ffe274', '#fff8b6', 3);
+    }
+    c.save();
+    c.translate(-37, -30);
+    p.entrance(item.id, pass < 1.8 ? 1 : -1, q, 74, 60);
+    c.rotate(isSlide ? -0.09 : isZoom ? 0.07 : -0.04);
+    p.box(0, 0, 74, 60, 8, '#fff9de', '#153c7866', 1);
+    p.image('panels', isSlide ? 1 : isZoom ? 0 : 3, 3, 3, 68, 54, 6);
+    c.restore();
+    if (isSlide || isZoom) {
+      p.circle(22, 24, 17, isSlide ? '#087ae0' : '#f77c18', '#fffdde', 2);
+      p.glyph(isSlide ? 'fast' : 'jump', 22, 24, 27);
+    } else
+      for (const [cx, cy, r] of [
+        [-34, 31, 10],
+        [-21, 26, 14],
+        [-8, 33, 8],
+        [18, 35, 9],
+        [32, 29, 14],
+        [45, 33, 9],
+      ])
+        p.circle(cx, cy, r, '#fffefa');
+  } else {
+    const tint = ice ? '#90ffff' : '#fff582';
+    if (ice) {
+      for (let j = 0; j < 2; j++)
+        p.circle(0, 0, 29 + ((t * 15 + j * 9) % 18), '#32bdff24', tint, 2.6 - j);
+    }
+    for (let j = 0; j < 10; j++) {
+      const a = (j * Math.PI) / 5 + t * 0.7;
+      const r = 39 + 3 * Math.cos(5 * a);
+      const dx = Math.cos(a),
+        dy = Math.sin(a);
+      if (!ice) p.path([dx * 22, dy * 22, dx * (r - 5), dy * (r - 5)], tint, 2.8);
+      p.sparkle(dx * r, dy * r, 4.7 + Math.sin(j + 4 * t) * 1.7, j % 2 ? '#fffef5' : tint);
+    }
+    p.icon(ice ? 10 : 11, 0, 0, 57 + Math.sin(5 * t) * 3);
+  }
+  c.restore();
+}
+
 function art(
   p       ,
   item     ,
@@ -19,6 +101,10 @@ function art(
   const outfit = outfits.indexOf(item.id);
   p.image('streets', i >= 0 ? i : theme, x, y, w, h, 14);
   if (i >= 0) return;
+  if (item.slot === '特效' || item.slot === '转场') {
+    effectCard(p, item, x, y, w, h, big);
+    return;
+  }
   p.box(
     x,
     y,
@@ -47,14 +133,14 @@ function art(
     return;
   }
   p.icon(slotIcon[item.slot] || 14, x + w / 2, y + h / 2, Math.min(h * 0.95, w * 0.89, 104));
-  if (item.slot === '特效' || item.slot === '主题色')
+  if (item.slot === '主题色')
     for (let j = 0; j < 9; j++) {
       const a = (j * 6.28) / 9 + p.t * 0.55;
       p.sparkle(
         x + w / 2 + Math.cos(a) * w * 0.36,
         y + h / 2 + Math.sin(a) * h * 0.36,
         4 + Math.sin(j + p.t * 2) * 2,
-        item.id === 'ice-spark' ? '#9bf6ff' : '#ffea4e',
+        '#ffea4e',
       );
     }
 }

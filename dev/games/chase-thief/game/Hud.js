@@ -205,15 +205,7 @@ export class Hud {
     c.scale(this.k, this.k);
     if (menu && motion) {
       const q = Math.max(0, 1 - (result ? age - 0.52 : age) / 0.22);
-      const kind = gear['转场'];
-      if (kind === 'slide') c.translate(g.direction * q * q * 92, 0);
-      else if (kind === 'zoom') {
-        const s = 1 - 0.14 * q * q + 0.034 * Math.sin(q * Math.PI);
-        c.translate(195, p.h / 2);
-        c.scale(s, s);
-        c.translate(-195, -p.h / 2);
-      } else if (kind === 'dissolve') c.globalAlpha *= 1 - Math.min(0.91, q);
-      else c.translate(0, g.direction * 13 * q * q);
+      p.entrance(gear['转场'], g.direction, q, 390, p.h);
     }
     if (playing) drawPlay(p, g);
     else if (paused) drawPause(p, g);

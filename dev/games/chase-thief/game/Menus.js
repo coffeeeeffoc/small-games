@@ -38,7 +38,6 @@ export function preparePage(g           , returning = false) {
   const h = g.harbor,
     p = g.page;
   if (tips[p.id] && !g.progress.seen.includes(p.id)) g.guide = tips[p.id];
-  if (!returning && p.id === 'cases') p.tab = Math.floor((g.selected - 1) / 6);
   if (p.id === 'board') p.level ??= g.selected;
   if (!h.online || (returning && p.loaded)) return;
   if (
