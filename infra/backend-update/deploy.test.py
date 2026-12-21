@@ -447,8 +447,8 @@ class BackendContracts(unittest.TestCase):
             self.assertEqual(caught.exception.probeProcessId, 1234)
             self.assertEqual(caught.exception.originalCode, 'UNEXPECTED_FAILURE')
 
-    def test_control_schema_distinguishes_four_five_and_six_with_read_only_query(self):
-        for output in [b'[]', b'[1]', b'[2]', b'[3]', b'[8]', b'[4,4]', b'[4.0]', b'[true]', b'null', b'PRIVATE_CANARY']:
+    def test_control_schema_distinguishes_four_through_eight_with_read_only_query(self):
+        for output in [b'[]', b'[1]', b'[2]', b'[3]', b'[9]', b'[4,4]', b'[4.0]', b'[true]', b'null', b'PRIVATE_CANARY']:
             with patch.object(backend, 'inventory', return_value={'id': 'pg'}), patch.object(backend, 'command', return_value=output) as command:
                 with self.assertRaisesRegex(backend.Stopped, '^AUTHORITY_FALLBACK_REQUIRED$'):
                     backend.guard_control_schema()

@@ -891,7 +891,8 @@ export class ChaseGame {
         const action = e.action as string;
         if (['jump', 'slide', 'dash'].includes(action)) this.play(action, 0.48);
         if (action === 'dash') {
-          this.say('冲刺！', 0.6);
+          this.toast = '';
+          this.toastTime = 0;
           this.effect('dash');
         }
       } else if (e.type === 'pickup') {
@@ -913,7 +914,6 @@ export class ChaseGame {
         this.play('hit', 0.28);
       } else if (e.type === 'clear' && r.combo > 1) {
         this.effect('combo');
-        this.say('漂亮！  ×' + r.combo, 0.85);
       } else if (e.type === 'fork-clear') this.say('穿过街口 · 追回失物', 1.45);
     }
     if (!this.duel && this.screen === 'running' && r.phase !== 'running') {

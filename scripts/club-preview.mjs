@@ -18,6 +18,8 @@ export const testApiRoutes = [
   '/games/tower-brake/rooms',
   '/games/cage-rescue',
   '/games/cage-rescue/leaderboards/campaign',
+  '/games/chase-thief',
+  '/games/chase-thief/leaderboards/versus',
   '/games/carding-car',
   '/boards/carding-car',
 ];

@@ -2525,7 +2525,27 @@ const skyboundRules = new Set(
     (name) => skyboundSource + '/src/' + name + '.mjs',
   ),
 );
+const chaseSource = 'games/local/chase-thief';
+const chaseRules = new Set(
+  ['cases', 'simulation', 'race', 'route'].map(
+    (name) => chaseSource + '/assets/scripts/core/' + name + '.ts',
+  ),
+);
 const extraClubGames = ['games/local/tetracube', 'games/local/cage-rescue', skyboundSource];
+const currentClubGames = [...extraClubGames, chaseSource];
+function assertChaseSource(games, packages) {
+  const bindings = games.filter((game) => game.id === 'chase-thief' || game.source === chaseSource);
+  assert.equal(bindings.length, 1);
+  assert(
+    bindings[0].id === 'chase-thief' &&
+      bindings[0].source === chaseSource &&
+      bindings[0].output === 'dist',
+  );
+  const pkg = packages.filter((pkg) => pkg.dir === chaseSource);
+  assert.equal(pkg.length, 1);
+  assert.equal(pkg[0].name, '@coffeeeeffoc/chase-thief');
+  assert.equal(pkg[0].scripts?.build, 'node build.mjs');
+}
 const skyboundNative = [
   'apps/shell-minigame',
   'platforms/wechat',
@@ -5169,6 +5189,8 @@ function creatorClubFileScopes({
       proxy: [web, 'games/local/night-overwatch', ...services],
       skyServices: [...services, ...extraClubGames],
       rescueServices: [...services, ...extraClubGames],
+      chaseServices: [...services, ...currentClubGames],
+      chasePreview: [...skyProxy, chaseSource, ...extraPreviewGames, 'services/kart-server'],
       skyProxy,
       localPreview: [...skyProxy, ...extraPreviewGames, 'services/kart-server'],
       presets: [
@@ -5186,9 +5208,26 @@ function creatorClubFileScopes({
     for (const [file, group] of files) {
       try {
         const consumers = [...trio, ...targets[group]];
-        if (['skyServices', 'rescueServices', 'skyProxy', 'localPreview'].includes(group)) {
+        const chase = group === 'chaseServices' || group === 'chasePreview';
+        const chaseCreator = group === 'creator' && readHead(stage).includes("'chase-thief'");
+        if (chase || chaseCreator) {
+          assertChaseSource(games, packages);
+          assert(
+            literalDeclaration(
+              readHead('scripts/h5-game-services.mjs'),
+              'h5BasicServiceGames',
+            ).includes('chase-thief'),
+          );
+          if (chaseCreator) consumers.push(chaseSource, 'games/local/my-orchard');
+        }
+        if (
+          chase ||
+          ['skyServices', 'rescueServices', 'skyProxy', 'localPreview'].includes(group)
+        ) {
           const registeredGames =
-            group === 'localPreview' ? [...extraClubGames, ...extraPreviewGames] : extraClubGames;
+            group === 'localPreview' || group === 'chasePreview'
+              ? [...extraClubGames, ...extraPreviewGames]
+              : extraClubGames;
           for (const source of registeredGames) {
             const id = source.split('/').at(-1);
             const registered = games.filter((g) => g.source === source || g.id === id);
@@ -5275,6 +5314,12 @@ export function reviewedSharedFileScopes({
   });
   for (const file of changedPaths) {
     try {
+      if (chaseRules.has(file)) {
+        assertChaseSource(games, packages);
+        assert(packages.some((p) => p.dir === 'services/runtime-api'));
+        scopes.set(file, [chaseSource, 'services/runtime-api']);
+        continue;
+      }
       if (skyboundRules.has(file)) {
         assert(packages.some((p) => p.dir === 'services/runtime-api'));
         assert(games.some((g) => g.id === 'skybound-odyssey' && g.source === skyboundSource));
@@ -6415,7 +6460,7 @@ export function reviewedSharedFileScopes({
           ) {
             const extra = file.endsWith('game-bootstrap.js')
               ? extraClubGames.slice(0, 1)
-              : [carromSource, ...extraClubGames, 'games/local/my-orchard'];
+              : [carromSource, ...currentClubGames, 'games/local/my-orchard'];
             serviceSources.push(...extra.filter((source) => h5Sources.includes(source)));
           }
           const sharedConsumer = [
@@ -6550,7 +6595,7 @@ export function reviewedSharedFileScopes({
         if (gateway) assert(packages.some((pkg) => pkg.dir === 'apps/shell-web'));
         scopes.set(file, [
           ...Object.values(rankedConsumers),
-          ...extraClubGames.filter(
+          ...currentClubGames.filter(
             (source) =>
               !Object.values(rankedConsumers).includes(source) &&
               games.some((game) => game.source === source) &&
@@ -6765,7 +6810,7 @@ export function reviewedSharedFileScopes({
           ...(['scripts/deployment-bundle.mjs', 'scripts/deployment-bundle.test.mjs'].includes(file)
             ? [
                 ...competitionServiceIds.map((id) => competitionConsumers[id]),
-                ...extraClubGames.filter((source) => games.some((g) => g.source === source)),
+                ...currentClubGames.filter((source) => games.some((g) => g.source === source)),
                 ...sixH5Sources.filter(
                   (source) =>
                     !source.endsWith('/homebound-station') && !source.endsWith('/travel-bund'),

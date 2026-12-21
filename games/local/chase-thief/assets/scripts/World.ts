@@ -40,6 +40,7 @@ export class World {
   player: Runner;
   thief: Runner;
   thiefLaneVisual = 1;
+  rivalOffset = 0;
   origin = 0;
   seed = 0;
   departure = '';
@@ -160,6 +161,7 @@ export class World {
     this.departure = run.departure;
     this.cameraReady = false;
     this.thiefLaneVisual = 1;
+    this.rivalOffset = 0;
   }
   chunk(index: number, run: Run) {
     const parent = new cc.Node('Street ' + index);
@@ -638,6 +640,41 @@ export class World {
           solids.box(q[0], p.y + h, q[2], 5, 0.35, 5, rgb('#875039'), yaw);
       }
     }
+    if (run.mode === 'race' && run.limit >= start && run.limit < start + 40) {
+      const end = sampleRoute(run.limit, run.seed, run.departure);
+      const tile = end.width / 18;
+      const post = (x: number, h: number, w: number, height: number, d: number, color: string) => {
+        const q = point(run.limit, x, h);
+        solids.box(q[0], q[1], q[2], w, height, d, rgb(color), end.heading);
+      };
+      for (const side of [-1, 1]) {
+        const x = side * (end.width / 2 + 0.12);
+        post(x, 2.9, 0.24, 5.8, 0.24, '#0789a6');
+        post(x, 0.36, 0.4, 0.72, 0.4, '#ffaf12');
+        post(x, 5.85, 0.38, 0.38, 0.38, '#ffd547');
+        post(x + side * 0.51, 5.37, 0.87, 0.52, 0.09, '#ffae08');
+      }
+      post(0, 4.13, end.width, 0.14, 0.16, '#ffaf10');
+      post(0, 4.27 + tile * 2, end.width, 0.14, 0.16, '#19c8c4');
+      for (let i = 0; i < 18; i++) {
+        for (let row = 0; row < 2; row++) {
+          const color = (i + row) % 2 ? '#133b61' : '#fffdea';
+          const x = (i - 9) * tile;
+          const at = run.limit + (row - 1) * tile;
+          post(x + tile / 2, 4.2 + (row + 0.5) * tile, tile, tile, 0.12, color);
+          solids.quad(
+            [
+              point(at, x, 0.04),
+              point(at, x + tile, 0.04),
+              point(at + tile, x + tile, 0.04),
+              point(at + tile, x, 0.04),
+            ],
+            rgb(color),
+            [0, 1, 0],
+          );
+        }
+      }
+    }
     road.node('Paved road', parent, this.road);
     solids.node('Architecture and props', parent, this.solid);
     facades.node('Shop facades', parent, this.facade);
@@ -876,6 +913,8 @@ export class World {
     const active = new Set<string>();
     for (const o of visibleObstacles(run)) {
       if (o.type === 'gap') continue; // Trenches belong to the cut road mesh and share its lifetime.
+      // Once the player has cleared a beam, keep its back face out of the follow camera.
+      if (o.type === 'beam' && o.at < run.s - 1.35) continue;
       active.add(o.id);
       const p = sampleRoute(o.at, run.seed, run.departure);
       const at = lanePosition(
@@ -949,16 +988,19 @@ export class World {
     });
     this.thief.root.active = this.thiefShadow.active = run.mode !== 'race' || !!rival;
     if (rival) {
-      const apart =
-        Math.max(0, 1 - Math.abs(rival.s - run.s) * 0.4) *
-        Math.max(0, 1 - Math.abs(rival.laneVisual - run.laneVisual) * 2);
-      const side = rival.laneVisual > 1 ? -1 : 1;
-      const q = lanePosition(
-        rival.s,
-        rival.laneVisual + apart * side * 0.32,
-        run.seed,
-        run.departure,
-      );
+      // Ease the other runner toward the open shoulder when shoulder to
+      // shoulder. This is a visual offset in metres, never a lane change.
+      const gap = Math.abs(rival.s - run.s);
+      const along = Math.min(1, Math.max(0, (5 - gap) / 3));
+      const laneDelta = rival.laneVisual - run.laneVisual;
+      const separation = Math.max(0, 1 - Math.abs(laneDelta) / 0.48);
+      const side = rival.lane > 1 ? -1 : rival.lane < 1 ? 1 : Math.sign(this.rivalOffset) || 1;
+      const offset = side * 1.07 * along * separation;
+      this.rivalOffset +=
+        (offset - this.rivalOffset) * (this.cameraReady ? 1 - Math.exp(-dt * 19) : 1);
+      const q = lanePosition(rival.s, rival.laneVisual, run.seed, run.departure);
+      q.x -= Math.cos(q.heading) * this.rivalOffset;
+      q.z += Math.sin(q.heading) * this.rivalOffset;
       this.thief.root.setPosition(q.x, q.y + rival.jumpHeight, q.z);
       this.thiefShadow.setPosition(q.x, q.y + 0.036, q.z);
       this.thief.root.setRotationFromEuler(0, q.heading * radians, 0);

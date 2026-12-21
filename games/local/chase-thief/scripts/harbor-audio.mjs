@@ -79,6 +79,7 @@ function save(file, gain = 1) {
   execFileSync(
     'ffmpeg',
     [
+      '-hide_banner',
       '-loglevel',
       'error',
       '-y',
@@ -103,7 +104,7 @@ function cue(name, s, make) {
 }
 cue('step', 0.088, () => {
   sweep(0, 0.06, 150, 61, 0.45);
-  air(0, 0.064, 1.6, 0.62);
+  air(0, 0.064, 1.14, 0.46);
 });
 cue('coin', 0.2, () => {
   note(0, 88, 0.16, 0.41);
@@ -121,8 +122,9 @@ cue('jump', 0.27, () => {
 });
 cue('slide', 0.32, () => {
   sweep(0, 0.23, 280, 88, 0.14);
-  air(0, 0.3, 2.2, 0.48);
-  air(0.1, 0.18, 0.8, 0.8);
+  air(0, 0.3, 1.35, 0.28);
+  air(0.1, 0.18, 0.44, 0.47);
+  note(0.13, 69, 0.18, 0.2, 'guitar');
 });
 cue('hit', 0.32, () => {
   sweep(0, 0.24, 200, 38, 0.78);
@@ -134,7 +136,7 @@ cue('click', 0.116, () => {
   note(0.022, 84, 0.09, 0.21);
 });
 cue('dash', 0.63, () => {
-  air(0, 0.62, 2.3, 0.56);
+  air(0, 0.62, 1.74, 0.41);
   sweep(0.02, 0.32, 101, 431, 0.21);
   [69, 76, 81, 88].forEach((n, i) => note(i * 0.055, n, 0.24, 0.26, 'brass'));
 });
@@ -195,10 +197,10 @@ function score(name, speed, fast) {
           (t) => Math.sin(tau * (49 * t + 2.6 * (1 - Math.exp(-33 * t)))) * Math.exp(-17 * t),
         );
       if (count % 2) {
-        air(a, 0.16, fast ? 2.2 : 1.35, 0.85);
+        air(a, 0.16, fast ? 1.44 : 1.03, 0.66);
         sweep(a, 0.075, 210, 145, 0.15);
       }
-      if (fast) air(a + beat * 0.5, 0.085, 0.61, 1);
+      if (fast) air(a + beat * 0.5, 0.085, 0.52, 0.74);
       if (fast && count === 3) air(a + beat * 0.75, 0.07, 0.57, 1);
       if (count % 2 === 0 || fast) note(a, root + (count === 2 ? 7 : 0), beat * 0.81, 0.35, 'bass');
       if (count % 2 === 0 || fast)

@@ -205,6 +205,20 @@ const localPreviewReviews = Object.freeze({
     '3f5f1be1538c95d95416c3e926014ca11318c14307dca4eafb9a26214edaefd6',
   ],
 });
+// Reviewed chase-thief additions: the 028 migration, its replay inputs, and
+// the test routes. CI and Pages may start before the rescue/diary rollouts.
+const chaseReviews = Object.freeze({
+  'scripts/competition.mjs': '07acb4253a65314728158a3df77fade148003e5691ffd51c32b03a7ae512493b',
+  'scripts/platform.mjs': '2a8e39dc51b3984496908ed69fe8e451cbfb6a6f7d62f8cf2c76de29b4516f22',
+  'scripts/deploy-tencent.mjs': '1839876f6192a340af546560f7f2f385494082d0dd922dffad28f2b597e0b5de',
+  'infra/docker/carrom-preview.conf':
+    '47e2dcad03e5f24ffb1e32bbfe880d11aec9844fce79ebe464a7e68706b0446d',
+  'scripts/club-preview.mjs': '195f3e3fd035344a0e52cf605aaa3a2112992c4a39df3a9506291c90cf474d7e',
+  'scripts/competition-gateway.mjs':
+    '72ed1d6b86548a02842353e470102b9bc12c0f9372831ddac6873f602b4af27a',
+  'scripts/competition-gateway.test.mjs':
+    'cf0784b1d4d2707eedda83de08e7c714e2e263d9128081fb6f8786ac5fd9649b',
+});
 const pagesEntry = 'scripts/pages-creator-club.mjs';
 export const isClubInput = (file) =>
   file === pagesEntry ||
@@ -232,6 +246,21 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
     return readBaseEntry?.(file) === '' || digest(readBase(file)) === reviews[file].after
       ? 'tap'
       : null;
+  }
+  if (Object.hasOwn(chaseReviews, file) && digest(readHead(file)) === chaseReviews[file]) {
+    const base = digest(readBase(file));
+    if (Object.hasOwn(rescueServiceReviews, file))
+      return [skyboundReviews[file].after, rescueServiceReviews[file]].includes(base)
+        ? 'chaseServices'
+        : null;
+    const index = localPreviewReviews[file].indexOf(base);
+    const reviewed =
+      file === 'infra/docker/carrom-preview.conf'
+        ? [1, 3, 4]
+        : file === 'scripts/club-preview.mjs'
+          ? [1, 2]
+          : [0, 1];
+    return reviewed.includes(index) ? 'chasePreview' : null;
   }
   if (
     Object.hasOwn(rescueServiceReviews, file) &&

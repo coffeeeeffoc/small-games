@@ -106,7 +106,7 @@ class ControlContracts(unittest.TestCase):
                     value['cspContractSha256'] = files['admin-csp-contract.json']
                     (release / 'manifest.json').write_text(json.dumps(value))
                     with self.assertRaisesRegex(control.Stopped, 'CSP_CONTRACT'): control.manifest_from(release, False, True)
-                for version in (1, 8, True):
+                for version in (1, 9, True):
                     value['controlSchemaVersion'] = version
                     (release / 'manifest.json').write_text(json.dumps(value))
                     with self.assertRaisesRegex(control.Stopped, 'RELEASE_MANIFEST'): control.manifest_from(release, True)
@@ -127,6 +127,10 @@ class ControlContracts(unittest.TestCase):
             authority.reset_mock()
             control.restore_before_migration(release, state, explicit_not_committed=True)
             authority.assert_called_once_with({name: state['inventory'][name]['image'] for name in control.SERVICES}, control_catalog=5, night_operations=True)
+            state['initialFloor'] = floor.return_value = 'schema7'
+            authority.reset_mock()
+            control.restore_before_migration(release, state, explicit_not_committed=True)
+            authority.assert_called_once_with({name: state['inventory'][name]['image'] for name in control.SERVICES}, control_catalog=6, night_operations=True)
             state['initialFloor'] = 'schema4'
             for actual_floor, activated, proven in [('schema8', False, True), ('schema5', False, True), ('schema4', True, True), ('schema4', False, False)]:
                 floor.return_value = actual_floor
