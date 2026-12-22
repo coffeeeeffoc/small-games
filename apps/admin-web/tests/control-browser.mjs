@@ -122,7 +122,7 @@ export async function controlBrowserChecks(browser, baseURL, evidence, diagnosti
       await page.getByText('草稿已保存，尚未发布', { exact: true }).waitFor();
       assert.equal(fixture.writes.at(-1).body.snapshot.games['cops-robbers'], 'draining');
       assert.equal(fixture.writes.at(-1).body.scope, 'games');
-      assert.equal(Object.keys(fixture.writes.at(-1).body.snapshot.games).length, 16);
+      assert.equal(Object.keys(fixture.writes.at(-1).body.snapshot.games).length, 17);
       assert.equal(fixture.writes.at(-1).body.snapshot.games['my-orchard'], 'enabled');
       assert.equal(fixture.writes.at(-1).body.snapshot.games['skybound-odyssey'], 'disabled');
       assert.equal(fixture.writes.at(-1).body.snapshot.games['night-overwatch'], 'enabled');

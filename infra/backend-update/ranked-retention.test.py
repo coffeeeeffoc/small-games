@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 spec = importlib.util.spec_from_file_location('retention', Path(__file__).with_name('ranked-retention.py'))
 retention = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(retention)
-RULES = {'cage-rescue':'rescue-ranked-v2','tower-brake':'tower-ranked-v2','night-overwatch':'night-input-replay-v12','tetracube':'tetracube-20261031-1','skybound-odyssey':'skybound-2','chase-thief':'harbor-1'}
+RULES = {'cage-rescue':'rescue-ranked-v2','tower-brake':'tower-ranked-v2','night-overwatch':'night-input-replay-v12','tetracube':'tetracube-20261031-1','skybound-odyssey':'skybound-2','chase-thief':'harbor-1','travel-bund':'bund-photo-v1'}
 CONTRACT = {'version':1,'maxAgeMs':86400000,'rules':RULES}
 POSTGRES = '--postgres' in sys.argv
 DOCKER = shutil.which('docker.exe') or 'docker'
@@ -57,6 +57,7 @@ class Contracts(unittest.TestCase):
         advanced = dict(RULES, **{'night-overwatch': 'night-input-replay-v13'})
         self.assertIn("THEN 'night-input-replay-v13'", retention.selection_sql(advanced))
         self.assertIn("THEN 'harbor-1'", retention.selection_sql(advanced))
+        self.assertIn("THEN 'bund-photo-v1'", retention.selection_sql(advanced))
         self.assertIn("<>'night-input-replay-v13'", retention.compact_sql(item(), advanced))
         invalid = [dict(RULES, unknown='v1'), {key:value for key,value in RULES.items() if key != 'tetracube'},
                    dict(RULES, **{'night-overwatch': "x';DELETE FROM x;--"}),

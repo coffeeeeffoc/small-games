@@ -12,7 +12,13 @@ export const editableSnapshot = (snapshot: Snapshot, catalog?: string[]): Snapsh
   // Older management servers reject unknown keys even for a public-only draft.
   // Fill missing switches only when that server actually supports the game.
   const games = { ...snapshot.games };
-  for (const id of ['night-overwatch', 'tetracube', 'skybound-odyssey', 'chase-thief']) {
+  for (const id of [
+    'night-overwatch',
+    'tetracube',
+    'skybound-odyssey',
+    'chase-thief',
+    'travel-bund',
+  ]) {
     if (!catalog || catalog.includes(id)) games[id] ??= 'disabled';
   }
   if (!catalog || catalog.includes('my-orchard')) games['my-orchard'] ??= 'enabled';

@@ -1351,9 +1351,9 @@ test('unified package tools keep their H5 consumers and reject unknown siblings'
     assert.equal(selected.competition_service_checks, true);
     if (file === 'scripts/competition-service-config.mjs') {
       assert.equal(selected.six_h5_checks, true);
-      for (const id of sixH5Ids.filter((id) => id !== 'travel-bund' && id !== 'homebound-station'))
+      for (const id of sixH5Ids.filter((id) => id !== 'homebound-station'))
         assert(selected.browser_ids.includes(id), `service config consumer: ${id}`);
-      assert(!selected.browser_ids.includes('travel-bund'));
+      assert(selected.browser_ids.includes('travel-bund'));
     }
     for (const id of ids) assert(selected.browser_ids.includes(id), id);
     if (['scripts/build-games.mjs', 'game-build.local.mjs'].includes(file))
@@ -4327,6 +4327,7 @@ test('shared game services select only their proven game consumers and fail clos
     'skybound-odyssey',
     'tetracube',
     'tower-brake',
+    'travel-bund',
     'vibeJam-myself-history-guess',
     'wulong-city',
     'xiangqi-five',
@@ -4399,7 +4400,7 @@ test('shared game services select only their proven game consumers and fail clos
   }
 });
 
-test('shared identity client proves all seventeen consumers and native composition never loses any', async () => {
+test('shared identity client proves all eighteen consumers and native composition never loses any', async () => {
   const { competitionIdentityConsumers, competitionIdentityFileScope } = await import(
     './publication-scopes.mjs'
   );
@@ -4418,7 +4419,7 @@ test('shared identity client proves all seventeen consumers and native compositi
     readHead: read,
   };
   const expected = Object.values(competitionIdentityConsumers);
-  assert.equal(expected.length, 17);
+  assert.equal(expected.length, 18);
   assert.deepEqual(competitionIdentityFileScope(context), expected);
   const history = '95b1ca8121698c2ef38ffae2ef4f2c309cd06a7c';
   const treeEntries = (head) =>
@@ -4441,7 +4442,12 @@ test('shared identity client proves all seventeen consumers and native compositi
   };
   assert.deepEqual(
     competitionIdentityFileScope(replay),
-    expected.filter((p) => !['games/local/my-orchard', 'games/local/chase-thief'].includes(p)),
+    expected.filter(
+      (p) =>
+        !['games/local/travel-bund', 'games/local/my-orchard', 'games/local/chase-thief'].includes(
+          p,
+        ),
+    ),
   );
   for (const changed of [
     { mirror: 'platforms/competition/client.js' },
@@ -4464,7 +4470,14 @@ test('shared identity client proves all seventeen consumers and native compositi
   for (const trees of [first, second])
     assert.deepEqual(
       competitionIdentityFileScope({ ...night, readHeadEntry: (file) => trees.get(file) }),
-      expected.filter((p) => !['games/local/my-orchard', 'games/local/chase-thief'].includes(p)),
+      expected.filter(
+        (p) =>
+          ![
+            'games/local/travel-bund',
+            'games/local/my-orchard',
+            'games/local/chase-thief',
+          ].includes(p),
+      ),
     );
   for (const changed of [
     { baseCommit: history },
@@ -7466,4 +7479,51 @@ test('chase-thief gameplay, gateway and replay changes select their registered c
       if (!file.endsWith('.test.mjs')) assert(!missing.has(file), file);
     }
   }
+});
+
+test('Bund service inputs keep the pinned preview and replay consumers, with extra bytes rejected', async () => {
+  const { clubInputGroup } = await import('./creator-club-scope.mjs');
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const pinned = [
+    'scripts/competition.mjs',
+    'scripts/platform.mjs',
+    'scripts/deploy-tencent.mjs',
+    'infra/docker/carrom-preview.conf',
+    'scripts/club-preview.mjs',
+    'scripts/competition-gateway.mjs',
+    'scripts/competition-gateway.test.mjs',
+  ];
+  const before = new Map(
+    pinned.map((path) => [
+      path,
+      execFileSync('git', ['show', 'a039a02b7fc2d101cc32d170d1dd00d6dd14c6cc:' + path], {
+        encoding: 'utf8',
+      }),
+    ]),
+  );
+  const readBase = (file) => before.get(file) ?? readHead(file);
+  const source = 'games/local/travel-bund',
+    trail = source + '/src/night/trail.mjs',
+    wallet = 'games/local/carrom-club/src/club-wallet.mjs';
+  const context = { games, packages, readBase, readHead, changedPaths: [...pinned, trail, wallet] };
+  const scopes = reviewedSharedFileScopes(context);
+  for (const file of context.changedPaths) {
+    const selected = scopes.get(file);
+    assert(selected?.includes(source) && selected.includes('services/runtime-api'), file);
+    if (!pinned.includes(file)) continue;
+    assert.equal(
+      clubInputGroup(file, context),
+      pinned.indexOf(file) < 3 ? 'bundServices' : 'bundPreview',
+    );
+    for (const side of ['readBase', 'readHead']) {
+      const edited = { ...context, [side]: (k) => context[side](k) + '\n// changed' };
+      assert.equal(clubInputGroup(file, edited), null);
+    }
+  }
+  const removed = { ...context, games: games.filter((g) => g.id !== 'travel-bund') };
+  assert(!reviewedSharedFileScopes(removed).has(trail));
+  assert.deepEqual(scopes.get(trail), [source, 'services/runtime-api']);
 });

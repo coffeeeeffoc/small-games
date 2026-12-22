@@ -8,7 +8,7 @@ import { h5AdConfig, additionalH5Games, prepareH5Ads } from './h5-ad-config.mjs'
 import { parseGameBuildConfig, gameBuildPlan } from './build-games.mjs';
 import { compilerEnvironment, writeH5Zip, h5ExpandedBudgetBytes } from './h5-taptap-build.mjs';
 import { inventory, zipInventory } from '../apps/shell-minigame/scripts/taptap-package.mjs';
-test('six H5 games permit optional IDs, isolate slots and reject unsupported travel backend', () => {
+test('six H5 games permit optional IDs, isolate slots and support the Bund service', () => {
   const cfg = parseGameBuildConfig({ ...preset, ads: [false, true] });
   assert.equal(gameBuildPlan(cfg).length, 12);
   for (const game of additionalH5Games) {
@@ -24,19 +24,17 @@ test('six H5 games permit optional IDs, isolate slots and reject unsupported tra
       h5AdConfig(game, { env: { H5_ADS_ENABLED: '0', [key]: 'only-this-game' } }).adsEnabled,
       false,
     );
-    if (game === 'travel-bund')
-      assert.throws(
-        () =>
-          gameBuildPlan(
-            parseGameBuildConfig({
-              ...preset,
-              games: [game],
-              backend: [true],
-              apiUrl: 'https://api.example.com',
-            }),
-          ),
-        /UNSUPPORTED/,
-      );
+    if (game === 'travel-bund') {
+      const config = parseGameBuildConfig({
+        ...preset,
+        games: [game],
+        backend: [true],
+        apiUrl: 'https://api.example.com',
+      });
+      const jobs = gameBuildPlan(config);
+      assert.equal(jobs[0].backend, true);
+      assert.equal(config.apiUrl, 'https://api.example.com');
+    }
   }
 });
 

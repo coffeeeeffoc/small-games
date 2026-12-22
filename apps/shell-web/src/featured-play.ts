@@ -51,7 +51,7 @@ export const featuredPlay: Readonly<Record<string, FeaturedPlay>> = {
     ],
   },
   'travel-bund': {
-    hook: '沿着三站路线找地标，收集足迹，留下旅行明信片。',
+    hook: '按线索拍下外滩夜景，和街头乐手合奏，集邮戳看烟花。',
     choices: [
       { label: '建筑寻迹', search: 'route=architecture' },
       { label: '桥畔寻迹', search: 'route=bridges' },

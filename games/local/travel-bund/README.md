@@ -1,4 +1,22 @@
-# 江风入境 · 外滩漫游
+# 外滩漫游 · 遗落的底片
+
+本轮改版以黄浦江西岸为可走动的主线。用取景器完成十二卷线索，拍下夜航游船和白鸥，跟四位旅人解谜，也可以约朋友拍同一组地标。地理方向参考实景，路程、天际线与建筑形态经艺术化处理，不用于导航。
+
+- [设计总图与交互](docs/design/night-walk/README.md) · [上架资产](publishing/STATUS.md)
+- H5 入口 `src/night/web.mjs`，微信小游戏入口 `native/wechat.mjs`，共用 `src/night` 下的 WebGL 场景、拍摄规则、操作与菜单。声音从 `scripts/score.mjs` 生成。两端均不再加载旧城市模型或远程解码器。
+- 开发运行 `pnpm --dir games/local/travel-bund dev`，独立页不配置服务时提供本机存档。双端联机测试包在仓库根目录使用 PowerShell 运行 `$env:SMALL_GAMES_BUILD_PROFILE='travel-bund'` 后执行 `pnpm build:games`。固定输出位于本游戏 `outputs/platform-packages/`。
+- 桌面拖动或点击鼠标环顾，WASD 行走，滚轮变焦，空格快门，E 对话，M 打开自由漫游地图。触屏左手摇杆，右手滑动与双指变焦。设置可切换精度和引导。
+
+### 试玩和复验
+
+- 从「开始寻景」找双球塔，听到合焦音再按快门。自由漫游里把准星停在建筑上，按「读故事」看九处地标的辨认方法。找齐四位旅人拿到邮戳，或拍完十二卷，可以在江面看烟花。相册保留最近十二张设备照片和重访机位。
+- 十二张场景图在进入前统一就绪。转身和步行不再获取模型或纹理。远处建筑采用投影，近处街道、栏杆、行人和水面由 WebGL 绘制。详见[设计与实测](docs/design/night-walk/README.md#实测记录)。
+- 游戏目录依次执行 `pnpm test`、`pnpm build`、`pnpm test:browser` 与 `pnpm test:performance`。联机自测使用[本地演练环境](../../../docs/operations/local-game-rehearsal.md)，确认发布测试包到本地演练服务并在本地后管启用本游戏，将 `GAME_URL` 设为该隧道下的 `/games-test/play/travel-bund/` 完整 HTTPS 地址。执行 `pnpm test:linked` 验证双人，`node tests/linked.mjs campaign` 验证十二卷。两项会写入新的测试访客与成绩。
+- 微信开发者工具导入 `outputs/platform-packages/wechat-minigame/game/`，TapTap H5 使用 `outputs/platform-packages/taptap-h5/game.zip`。当前默认测试包走本地服务，不开启激励广告。微信未设置专用 AppID 时使用游客模式。
+
+## 旧版记录 · 江风入境
+
+以下保留原模型、原生渠道兼容工具和历史验收记录。旧包与新双端入口分开维护，原文中的主入口、请求数量和操作以当时版本为准。
 
 2026-10-06 移动端适配：首页、漫游与菜单统一横屏，竖持手机或关闭自动旋转时自动旋转完整游戏界面。点击进入或首页路线时由该手势请求全屏；方向锁定或全屏不可用时仍可继续游览。游览设置提供全屏/退出全屏，继续漫游保留所选全屏状态。短横屏设置采用两列、固定页头和底部操作，地图、小摊与手记可触屏滚动；方向和窗口切换清除旧手势，保留场景、位置与收藏。设计和浏览器记录见 [移动端适配](docs/design/mobile-2026-10-06/README.md)。`pnpm --filter @coffeeeeffoc/travel-bund test:mobile` 检查横屏兜底、真实全屏、拒绝降级、前后台和嵌入入口。
 

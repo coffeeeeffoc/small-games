@@ -1,0 +1,166 @@
+html,
+body,
+main {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #061316;
+  color: #ffe1ab;
+  font-family: 'Microsoft YaHei', sans-serif;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+main {
+  position: fixed;
+  inset: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+canvas,
+nav,
+dialog,
+.settings-footer {
+  box-sizing: border-box;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  outline: none;
+  padding: 0;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+}
+nav,
+dialog,
+.settings-footer {
+  pointer-events: none;
+}
+nav button,
+dialog button {
+  appearance: none;
+  position: absolute;
+  pointer-events: auto;
+  color: transparent;
+  overflow: hidden;
+  border: 0;
+  outline: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+button:disabled {
+  cursor: default;
+}
+nav button:focus-visible,
+dialog button:focus-visible {
+  outline: 2px solid #fef4db;
+  outline-offset: -3px;
+}
+nav button:enabled:hover,
+dialog button:enabled:hover {
+  background: #fff5d90d;
+}
+#caption {
+  position: absolute;
+  left: -100%;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+#loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 49% 110%, #76462e 0%, #163138 37%, #07151c 80%);
+}
+#loading strong,
+form label {
+  font:
+    700 32px SimSun,
+    'Songti SC',
+    serif;
+  letter-spacing: 0.14em;
+}
+#loading span {
+  font-size: 14px;
+  color: #eec992;
+}
+progress {
+  width: 218px;
+  height: 5px;
+  accent-color: #f0bd71;
+}
+form:not([hidden]) {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(74%, 420px);
+  box-shadow: 0 0 0 200vmax #030d12cb;
+  padding: 26px;
+  background: #0a191dfc;
+  border: 1px solid #f7ce87;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+form label {
+  font-size: 20px;
+}
+form input,
+form label {
+  grid-column: span 2;
+}
+form input {
+  user-select: text;
+  -webkit-user-select: text;
+  padding: 12px;
+  outline: 0;
+  color: #ffedc8;
+  background: #193234;
+  border: 1px solid #dfc387a6;
+  font-size: 16px;
+}
+form button,
+#loading button {
+  font-size: 16px;
+  line-height: 40px;
+  background: #f0be76;
+  border: 1px solid #e8bc74;
+  color: #09191b;
+}
+form button[type='reset'] {
+  background: transparent;
+  color: #fff4dc;
+}
+@media (orientation: portrait) {
+  main {
+    inset: auto;
+    left: 0;
+    top: 0;
+    width: 100vh;
+    height: 100vw;
+    transform-origin: 0 0;
+    transform: translateX(100vw) rotate(90deg);
+  }
+}
+@supports (height: 100dvh) {
+  @media (orientation: portrait) {
+    main {
+      width: 100dvh;
+      height: 100dvw;
+      transform: translateX(100dvw) rotate(90deg);
+    }
+  }
+}

@@ -1213,3 +1213,63 @@ test('cage rescue separates each ad slot, guest package, development and release
     ),
   );
 });
+
+test('bund photo hunt separates each ad slot, guest package, development and release settings', () => {
+  const profile = (env = {}) => {
+    const setup = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        "import selected from './game-build.local.mjs'; console.log(JSON.stringify(selected))",
+      ],
+      {
+        cwd: fileURLToPath(new URL('../', import.meta.url)),
+        encoding: 'utf8',
+        windowsHide: true,
+        env: {
+          SMALL_GAMES_BUILD_PROFILE: 'travel-bund',
+          TRAVEL_BUND_API_URL: 'https://preview.example/v1',
+          ...env,
+        },
+      },
+    );
+    assert.equal(setup.status, 0, setup.stderr);
+    return parseGameBuildConfig(JSON.parse(setup.stdout));
+  };
+  const clean = profile();
+  const jobs = gameBuildPlan(clean);
+  assert.deepEqual(
+    jobs.map((j) => [j.game, j.platform, j.type, j.buildType, j.effectiveAdsEnabled, j.backend]),
+    [
+      ['travel-bund', 'wechat', 'minigame', 'test', false, true],
+      ['travel-bund', 'taptap', 'h5', 'test', false, true],
+    ],
+  );
+  assert.equal(jobs[0].configured, false);
+  const wx = {
+    TRAVEL_BUND_WECHAT_APP_ID: 'wx0123456789abcdef',
+    TRAVEL_BUND_WECHAT_AD_UNIT_ID: 'adunit-abcdef1234',
+  };
+  const tap = { TRAVEL_BUND_TAPTAP_H5_AD_UNIT_ID: 'tap-bund-fixture' };
+  const enabled = (config, type) => gameBuildPlan(config, type).map((j) => j.effectiveAdsEnabled);
+  assert.deepEqual(enabled(profile(wx)), [true, false]);
+  assert.deepEqual(enabled(profile(tap)), [false, true]);
+  assert.deepEqual(enabled(profile({ ...wx, ...tap }), 'development'), [false, false]);
+  assert(
+    gameBuildPlan(profile({ TRAVEL_BUND_OFFLINE: '1' })).every((j) => !j.backend && !j.apiUrl),
+  );
+  assert.throws(() => gameBuildPlan(clean, 'production'), /BUILD_API_URL_REQUIRED/);
+  const live = { TRAVEL_BUND_PRODUCTION_API_URL: 'https://prod.example/v1' };
+  assert.throws(() => gameBuildPlan(profile(live), 'production'), /WeChat release requires/);
+  const release = gameBuildPlan(profile({ ...wx, ...tap, ...live }), 'production');
+  assert(release[0].configured && release[0].release);
+  assert(
+    release.every(
+      (j) =>
+        j.buildType === 'production' &&
+        j.effectiveAdsEnabled &&
+        j.apiUrl === live.TRAVEL_BUND_PRODUCTION_API_URL,
+    ),
+  );
+});

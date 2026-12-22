@@ -23,6 +23,7 @@ const batch = z
           'tetracube',
           'skybound-odyssey',
           'chase-thief',
+          'travel-bund',
         ]),
       })
       .strict(),

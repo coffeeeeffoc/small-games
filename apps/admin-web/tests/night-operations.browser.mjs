@@ -498,6 +498,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     ['无界滑行', 'skybound-odyssey'],
     ['打破笼子接住人', 'cage-rescue'],
     ['小贼哪里跑', 'chase-thief'],
+    ['外滩漫游', 'travel-bund'],
     ['我的果园', 'my-orchard'],
   ]) {
     await tap(page.locator('.ant-select').filter({ has: page.locator('#bulletin-game') }));

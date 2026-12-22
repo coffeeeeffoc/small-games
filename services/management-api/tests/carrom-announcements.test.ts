@@ -86,6 +86,7 @@ it('publishes an optional grant through the authenticated announcement API only 
       'cage-rescue',
       'my-orchard',
       'chase-thief',
+      'travel-bund',
     ] as const) {
       const scoped = (path: string, expectedVersion: number, entries?: typeof announcements) =>
         f.app.inject({
@@ -108,6 +109,7 @@ it('publishes an optional grant through the authenticated announcement API only 
       'cage-rescue',
       'my-orchard',
       'chase-thief',
+      'travel-bund',
     ] as const) {
       const result = await memory.service.carromBulletins(memory.session, game);
       expect(result.published).toEqual([{ ...entry, compensation, title: game }]);

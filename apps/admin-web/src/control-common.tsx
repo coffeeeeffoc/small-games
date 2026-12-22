@@ -131,4 +131,5 @@ export const gameNames: Record<string, string> = {
   'skybound-odyssey': '无界滑行',
   'my-orchard': '我的果园',
   'chase-thief': '小贼哪里跑',
+  'travel-bund': '外滩漫游',
 };

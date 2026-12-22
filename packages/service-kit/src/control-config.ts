@@ -20,6 +20,7 @@ export const CONTROL_GAME_IDS = [
   'skybound-odyssey',
   'my-orchard',
   'chase-thief',
+  'travel-bund',
 ] as const;
 export type ControlGameId = (typeof CONTROL_GAME_IDS)[number];
 export const controlStateSchema = z.enum(['enabled', 'draining', 'disabled']);
@@ -59,21 +60,38 @@ export type ControlSnapshot = z.infer<typeof controlSnapshotSchema>;
 export const storedControlSnapshotSchema = z.union([
   controlSnapshotSchema,
   controlSnapshotSchema.extend({
-    games: z.object(gameShape).omit({ 'chase-thief': true }).strict(),
+    games: z.object(gameShape).omit({ 'travel-bund': true }).strict(),
   }),
   controlSnapshotSchema.extend({
-    games: z.object(gameShape).omit({ 'my-orchard': true, 'chase-thief': true }).strict(),
+    games: z.object(gameShape).omit({ 'chase-thief': true, 'travel-bund': true }).strict(),
   }),
   controlSnapshotSchema.extend({
     games: z
       .object(gameShape)
-      .omit({ 'skybound-odyssey': true, 'my-orchard': true, 'chase-thief': true })
+      .omit({ 'my-orchard': true, 'chase-thief': true, 'travel-bund': true })
       .strict(),
   }),
   controlSnapshotSchema.extend({
     games: z
       .object(gameShape)
-      .omit({ 'skybound-odyssey': true, tetracube: true, 'my-orchard': true, 'chase-thief': true })
+      .omit({
+        'skybound-odyssey': true,
+        'my-orchard': true,
+        'chase-thief': true,
+        'travel-bund': true,
+      })
+      .strict(),
+  }),
+  controlSnapshotSchema.extend({
+    games: z
+      .object(gameShape)
+      .omit({
+        'skybound-odyssey': true,
+        tetracube: true,
+        'my-orchard': true,
+        'chase-thief': true,
+        'travel-bund': true,
+      })
       .strict(),
   }),
   controlSnapshotSchema.extend({
@@ -85,6 +103,7 @@ export const storedControlSnapshotSchema = z.union([
         'skybound-odyssey': true,
         'my-orchard': true,
         'chase-thief': true,
+        'travel-bund': true,
       })
       .strict(),
   }),
@@ -98,6 +117,7 @@ export function normalizeControlSnapshot(value: unknown): ControlSnapshot {
     'skybound-odyssey': 'disabled' as const,
     'my-orchard': 'enabled' as const,
     'chase-thief': 'disabled' as const,
+    'travel-bund': 'disabled' as const,
     ...parsed.games,
   };
   return {

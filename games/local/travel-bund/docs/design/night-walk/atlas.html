@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>外滩漫游 · 交互总图</title>
+  <style>
+    body {
+      background: #071619;
+      color: #ffe3b9;
+      max-width: 1100px;
+      margin: auto;
+      padding: 12px;
+      font: 17px/1.6 system-ui;
+    }
+    h1 {
+      font: 32px serif;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #ae8656;
+      background: #102225;
+      cursor: pointer;
+      padding: 6px 12px;
+      margin: 3px;
+    }
+    #image {
+      width: 100%;
+      aspect-ratio: 2;
+      background: url(concept.webp) 0 0/300% 300%;
+      position: relative;
+    }
+    #image.all {
+      background-size: 100%;
+    }
+    #image button {
+      width: 33.333%;
+      height: 33.333%;
+      background: none;
+      position: absolute;
+      margin: 0;
+      border: none;
+    }
+    #image button:hover {
+      outline: 2px solid orange;
+    }
+  </style>
+  <h1>外滩漫游 · 交互总图</h1>
+  <p>设计稿，数值和文字仅供排版参考。点图进入单页，用下方操作演练流程。</p>
+  <div id="image"></div>
+  <h2></h2>
+  <p id="tip"></p>
+  <nav></nav>
+  <script>
+    const views = [
+      [
+        '首页',
+        '点开始寻景。未看完的引导可跳过，齿轮里可以再看。',
+        { 开始寻景: 1, 自由漫游: 2, 手记: 5, 摄影社: 6, 旅行箱: 7, 设置: 4 },
+      ],
+      [
+        '选卷',
+        '左右翻卷，点相片开拍。锁定时注明前置卷，开发试玩不记成绩。',
+        { 出发: 2, 切换路线: 1, 未解锁: 1, 返回: 0 },
+      ],
+      [
+        '寻景',
+        '左手摇杆，右手划屏。寻找球形灯。合焦后按圆形快门。',
+        { 拍中: 5, 拍偏: 2, 线索: 3, 走向钟楼: 3, 暂停: 4, 底片用尽: 5 },
+      ],
+      [
+        '变焦和互动',
+        '双指或滚轮变焦。靠近人物时可互动。提示和补片只用于单人。',
+        { 合焦: 5, 取消提示: 2, 暂停: 4 },
+      ],
+      [
+        '设置与暂停',
+        '单人暂停，联机继续倒计时。调整声音、震动、操作和画质。',
+        { 继续: 2, 重看引导: 2, 回到首页: 0 },
+      ],
+      [
+        '显影和收藏',
+        '点照片查看拍摄结果和地标信息。失败时显示原因。',
+        { 下一卷: 2, 重拍: 2, 选卷: 1, 首页: 0 },
+      ],
+      [
+        '摄影社',
+        '点名片改名；在线名册加好友、私聊；大厅发布约战；信箱回复和领取。房号和密码分别分享。',
+        { 名片好友: 6, 消息信箱: 6, 建房: 8, 匹配: 8, 断线返房: 8, 排名: 8, 首页: 0 },
+      ],
+      [
+        '旅行箱',
+        '任务签到或转盘获金币。预览后确认购买，在背包装备或还原。',
+        { 任务: 7, 中奖记录: 7, 预览: 7, 购买确认: 7, 背包: 7, 首页: 0 },
+      ],
+      [
+        '双人挑战',
+        '同机交替、与电脑挑战或联网比赛。双方准备后开赛。等待时可取消，私密房另告口令。',
+        { 加入确认: 8, 对局: 3, 再战: 8, 取消或退出: 6, 首页: 0 },
+      ],
+    ];
+    const screen = document.querySelector('#image'),
+      nav = document.querySelector('nav');
+    function button(label, id) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.onclick = () => (location.hash = id);
+      return b;
+    }
+    function paint() {
+      const n = Number(location.hash.slice(1)),
+        v = location.hash && views[n];
+      screen.replaceChildren();
+      nav.replaceChildren();
+      screen.className = v ? '' : 'all';
+      document.querySelector('h2').textContent = v ? v[0] : '';
+      document.querySelector('#tip').textContent = v ? v[1] : '';
+      if (v) {
+        screen.style.backgroundPosition = (n % 3) * 50 + '% ' + Math.floor(n / 3) * 50 + '%';
+        for (const [label, to] of Object.entries(v[2])) nav.append(button(label, to));
+        nav.append(button('总图', ''));
+      } else
+        views.forEach(([name], i) => {
+          const b = button('', i);
+          b.setAttribute('aria-label', name);
+          b.style.left = ((i % 3) * 100) / 3 + '%';
+          b.style.top = (Math.floor(i / 3) * 100) / 3 + '%';
+          screen.append(b);
+          nav.append(button(name, i));
+        });
+    }
+    onhashchange = paint;
+    paint();
+  </script>
+</html>

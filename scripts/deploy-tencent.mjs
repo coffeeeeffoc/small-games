@@ -262,6 +262,7 @@ export async function prepareBackend(destination, workspace = root) {
     'games/local/skybound-odyssey/src/progression.mjs',
     'games/local/skybound-odyssey/src/protocol.mjs',
     'games/local/skybound-odyssey/src/race.mjs',
+    'games/local/travel-bund/src/night/trail.mjs',
     'games/local/chase-thief/assets/scripts/core/cases.ts',
     'games/local/chase-thief/assets/scripts/core/simulation.ts',
     'games/local/chase-thief/assets/scripts/core/race.ts',
@@ -424,6 +425,7 @@ async function main() {
     '025-skybound-club.sql',
     '027-cage-rescue-club.sql',
     '028-chase-thief-club.sql',
+    '029-travel-bund-club.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));
   await writeFile(

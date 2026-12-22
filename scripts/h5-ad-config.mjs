@@ -91,8 +91,9 @@ export async function prepareH5Ads(game, directory, options = {}) {
   // Older packages use this flag to suppress a second, built-in client.
   // These games use the injected service exclusively, even when no ad is configured.
   const offline =
-    !['skybound-odyssey', 'my-orchard', 'cage-rescue', 'chase-thief'].includes(game) ||
-    (options.env ?? process.env).COMPETITION_SERVICE_ENABLED !== '1';
+    !['skybound-odyssey', 'my-orchard', 'cage-rescue', 'chase-thief', 'travel-bund'].includes(
+      game,
+    ) || (options.env ?? process.env).COMPETITION_SERVICE_ENABLED !== '1';
   await writeFile(
     path.join(directory, 'platform-config.js'),
     `globalThis.SmallGamesPublishingConfig ??= Object.freeze(${JSON.stringify(config)});\n${additionalH5Games.includes(game) ? `globalThis.SmallGamesH5Package = Object.freeze(${JSON.stringify({ game, offline })});\n` : ''}`,

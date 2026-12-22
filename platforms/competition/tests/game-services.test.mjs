@@ -1972,6 +1972,30 @@ test('switching accounts rejects old runs and rooms before sending any mutation'
   assert.equal(f.calls.length, count);
 });
 
+test('Bund separates single roll and duel versions and pins new requests to the active photographer', async (t) => {
+  const gameId = 'travel-bund';
+  const user = (id) => JSON.stringify(credential(id, Date.now() + 900000, gameId));
+  const f = authFixture(t, { initial: user('a') });
+  const api = createGameServices({
+    gameId,
+    ruleVersion: 'v1',
+    multiplayerVersion: 'bund-race-v1',
+    sessionOwner: () => 'a',
+  });
+  await api.startRun({ mode: 'campaign', levelId: '1', playerId: 'a' });
+  assert.equal(f.calls.at(-1).body.version, 'v1');
+  await api.match({ mode: 'sprint', recover: true });
+  assert.deepEqual(f.calls.at(-1).body, { mode: 'sprint', version: 'bund-race-v1', recover: true });
+  f.setStorage(user('b'));
+  const n = f.calls.length;
+  await assert.rejects(api.listRooms(), { code: 'IDENTITY_CHANGED' });
+  await assert.rejects(api.createRoom(), { code: 'IDENTITY_CHANGED' });
+  await assert.rejects(api.startRun({ mode: 'campaign', levelId: '1', playerId: 'a' }), {
+    code: 'IDENTITY_CHANGED',
+  });
+  assert.equal(f.calls.length, n);
+});
+
 test('match retries retain the queue owner and a matched room can be cancelled', async (t) => {
   const f = authFixture(t),
     api = createGameServices({ gameId: 'tower-brake' });

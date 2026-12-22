@@ -99,7 +99,13 @@ export function ConfigWorkspace({
       games: Object.fromEntries(
         nextCatalog.games.map((id) => [
           id,
-          ['night-overwatch', 'tetracube', 'skybound-odyssey', 'chase-thief'].includes(id)
+          [
+            'night-overwatch',
+            'tetracube',
+            'skybound-odyssey',
+            'chase-thief',
+            'travel-bund',
+          ].includes(id)
             ? 'disabled'
             : 'enabled',
         ]),

@@ -59,7 +59,7 @@ export function createRankedStore(
         );
         run.killEpoch = policy?.killEpoch ?? 0;
         const rule = retainedRule(rules, run.game, run.version, release?.ranked)!;
-        if (run.game === 'chase-thief') {
+        if (run.game === 'chase-thief' || run.game === 'travel-bund') {
           const { level } = (run.state as { run: { level: number } }).run;
           if (level > 1) {
             const unlocked = await tx.execute(

@@ -491,7 +491,13 @@ export function createCompetitionStore(
         // and their daily tasks. Other ladders keep their existing UTC reset.
         const day = Math.floor(
           (settledAt +
-            (['tetracube', 'skybound-odyssey', 'cage-rescue', 'chase-thief'].includes(room.game)
+            ([
+              'tetracube',
+              'skybound-odyssey',
+              'cage-rescue',
+              'chase-thief',
+              'travel-bund',
+            ].includes(room.game)
               ? 8 * 3600000
               : 0)) /
             86400000,
@@ -701,7 +707,7 @@ export function createCompetitionStore(
           ? publishedNightRelease(release, policy?.nightOperations)
           : release;
       const rule = clientRule(game, buildId, currentRelease);
-      if (game === 'skybound-odyssey' || game === 'chase-thief') {
+      if (game === 'skybound-odyssey' || game === 'chase-thief' || game === 'travel-bund') {
         if (queue?.version !== rule.version) throw new CompetitionError('RULE_VERSION_CHANGED');
         if (!rule.modes?.some((m) => m.id === queue.mode))
           throw new CompetitionError('INVALID_MODE', 422);
@@ -1346,7 +1352,7 @@ export function createCompetitionStore(
       const policy =
         operation !== 'leave' ||
         lobby ||
-        ['skybound-odyssey', 'cage-rescue', 'chase-thief'].includes(previewRoom.game)
+        ['skybound-odyssey', 'cage-rescue', 'chase-thief', 'travel-bund'].includes(previewRoom.game)
           ? await gamePolicy(control, tx, previewRoom.game)
           : undefined;
       if (

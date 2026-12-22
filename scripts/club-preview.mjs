@@ -9,6 +9,7 @@ export const clubGames = [
   'tetracube',
   'skybound-odyssey',
   'chase-thief',
+  'travel-bund',
   'cage-rescue',
 ];
 export const previewGames = [...clubGames, 'tower-brake', 'night-overwatch', 'carding-car'];

@@ -46,6 +46,16 @@ for (const game of catalog) {
   await access(new URL('index.html', source));
   const gameDir = new URL(`${game.id}/`, destination);
   await cp(source, gameDir, { recursive: true });
+  // Existing native clients still resolve their pinned remote assets here.
+  // They are not part of the new Web/WeChat game's dist or its loading path.
+  if (game.id === 'travel-bund') {
+    for (const name of ['life', 'world']) {
+      await cp(new URL(`assets/bund/runtime/${name}/`, workspace), new URL(`${name}/`, gameDir), {
+        recursive: true,
+        filter: (file) => !/\.[^/\\]+$/.test(file) || /(?:\.glb|[/\\]world\.json)$/.test(file),
+      });
+    }
+  }
   if (game.id === 'carrom-club' && process.argv.includes('--local')) {
     await writeFile(
       new URL('competition-client.js', gameDir),

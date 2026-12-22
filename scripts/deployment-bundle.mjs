@@ -30,6 +30,7 @@ const sources = {
     'games/local/skybound-odyssey/src/progression.mjs',
     'games/local/skybound-odyssey/src/protocol.mjs',
     'games/local/skybound-odyssey/src/race.mjs',
+    'games/local/travel-bund/src/night/trail.mjs',
     'games/local/chase-thief/assets/scripts/core/cases.ts',
     'games/local/chase-thief/assets/scripts/core/simulation.ts',
     'games/local/chase-thief/assets/scripts/core/race.ts',

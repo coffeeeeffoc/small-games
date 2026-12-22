@@ -14,7 +14,14 @@ const updateRequired = (code) =>
     'NIGHT_RELEASE_UNAVAILABLE',
   ].includes(code);
 
-export function createGameServices({ gameId, ruleVersion, storage: suppliedStorage, onRequest }) {
+export function createGameServices({
+  gameId,
+  ruleVersion,
+  multiplayerVersion = ruleVersion,
+  storage: suppliedStorage,
+  onRequest,
+  sessionOwner,
+}) {
   if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,79}$/.test(gameId)) throw failure('INVALID_GAME');
   const config = { ...globalThis.__COMPETITION_CONFIG__, game: gameId };
   if (globalThis.__COMPETITION_CONFIG__?.game && globalThis.__COMPETITION_CONFIG__.game !== gameId)
@@ -91,6 +98,8 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
   }
   async function request(url, body, credential) {
     credential ||= await auth.current();
+    const expected = sessionOwner?.();
+    if (expected && credential.playerId !== expected) throw failure('IDENTITY_CHANGED');
     if (storage?.refresh) await storage.refresh();
     auth.assertCurrent(credential);
     const data = await transport(url, body, credential).catch((error) => {
@@ -255,10 +264,10 @@ export function createGameServices({ gameId, ruleVersion, storage: suppliedStora
       const credential = matchOwner ? await auth.forOwner(matchOwner) : await auth.current();
       matchOwner = { ...credential };
       const queue =
-        gameId === 'skybound-odyssey' || gameId === 'chase-thief'
+        gameId === 'skybound-odyssey' || gameId === 'chase-thief' || gameId === 'travel-bund'
           ? {
               mode: options?.mode,
-              version: ruleVersion,
+              version: multiplayerVersion,
               ...(options?.recover ? { recover: true } : {}),
             }
           : {};

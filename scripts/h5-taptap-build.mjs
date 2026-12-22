@@ -487,7 +487,7 @@ export async function buildH5Packages(
     try {
       for (const [requestedAds, service] of modes) {
         const ads =
-          game === 'cage-rescue' && settings?.buildType === 'development'
+          ['cage-rescue', 'travel-bund'].includes(game) && settings?.buildType === 'development'
             ? false
             : (values.adsByGame?.[game] ?? requestedAds);
         const version =
@@ -540,7 +540,7 @@ export async function buildH5Packages(
         });
         // Force offline packages to override compiled service defaults, including in an embedded host.
         if (
-          (!service && game === 'cage-rescue') ||
+          (!service && ['cage-rescue', 'travel-bund'].includes(game)) ||
           ['tower-brake', 'flick-arena', 'porcelain-puzzle'].includes(game)
         ) {
           assert.equal(service, false);

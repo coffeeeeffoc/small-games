@@ -219,6 +219,20 @@ const chaseReviews = Object.freeze({
   'scripts/competition-gateway.test.mjs':
     'cf0784b1d4d2707eedda83de08e7c714e2e263d9128081fb6f8786ac5fd9649b',
 });
+// The Bund adds 029, its replay rules and rehearsal routes. Keep both
+// endpoints exact, including the earlier reviewed cumulative CI baselines.
+const bundReviews = Object.freeze({
+  'scripts/competition.mjs': 'fb2a46a8e5bf91a1c84ca809ad2ef94d0bb7ccc7b0269d8a516d90e16b214d72',
+  'scripts/platform.mjs': 'ff2edb693d30f4d018c26788a77fe06326fae113255a707744f201c1fdfff0e9',
+  'scripts/deploy-tencent.mjs': '1cd9496ef584537a2e009e914f2962e286709ebc228d0fc06a8c7ed234132dba',
+  'infra/docker/carrom-preview.conf':
+    '512d51ec09cb190f75fe77e0e52aec07894beef209934bf6543472c942f8bd03',
+  'scripts/club-preview.mjs': '7c609e953ea75ded239600e34624da77412087b876b03f01a33cdc49e78d1a54',
+  'scripts/competition-gateway.mjs':
+    '99c7b5fdba88436289305f9c64b62b2257f1f4ab6efe691107ad1778abf27f5c',
+  'scripts/competition-gateway.test.mjs':
+    '40d07ce345d19ce09e5f2d8ce8e5be73bd1ce2bfdca8b5874c7dc31daeb7ed81',
+});
 const pagesEntry = 'scripts/pages-creator-club.mjs';
 export const isClubInput = (file) =>
   file === pagesEntry ||
@@ -247,11 +261,18 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
       ? 'tap'
       : null;
   }
-  if (Object.hasOwn(chaseReviews, file) && digest(readHead(file)) === chaseReviews[file]) {
+  const bund = Object.hasOwn(bundReviews, file) && digest(readHead(file)) === bundReviews[file];
+  if (
+    bund ||
+    (Object.hasOwn(chaseReviews, file) && digest(readHead(file)) === chaseReviews[file])
+  ) {
     const base = digest(readBase(file));
+    const addition = bund && base === chaseReviews[file];
     if (Object.hasOwn(rescueServiceReviews, file))
-      return [skyboundReviews[file].after, rescueServiceReviews[file]].includes(base)
-        ? 'chaseServices'
+      return addition || [skyboundReviews[file].after, rescueServiceReviews[file]].includes(base)
+        ? bund
+          ? 'bundServices'
+          : 'chaseServices'
         : null;
     const index = localPreviewReviews[file].indexOf(base);
     const reviewed =
@@ -260,7 +281,7 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
         : file === 'scripts/club-preview.mjs'
           ? [1, 2]
           : [0, 1];
-    return reviewed.includes(index) ? 'chasePreview' : null;
+    return addition || reviewed.includes(index) ? (bund ? 'bundPreview' : 'chasePreview') : null;
   }
   if (
     Object.hasOwn(rescueServiceReviews, file) &&

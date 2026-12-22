@@ -352,6 +352,7 @@ test('runtime bundle includes multiplayer carrom physics and level data without 
       'games/local/skybound-odyssey/src/progression.mjs',
       'games/local/skybound-odyssey/src/protocol.mjs',
       'games/local/skybound-odyssey/src/race.mjs',
+      'games/local/travel-bund/src/night/trail.mjs',
       'games/local/chase-thief/assets/scripts/core/cases.ts',
       'games/local/chase-thief/assets/scripts/core/simulation.ts',
       'games/local/chase-thief/assets/scripts/core/route.ts',
@@ -422,6 +423,7 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'games/local/skybound-odyssey/src/progression.mjs',
       'games/local/skybound-odyssey/src/protocol.mjs',
       'games/local/skybound-odyssey/src/race.mjs',
+      'games/local/travel-bund/src/night/trail.mjs',
       'games/local/chase-thief/assets/scripts/core/cases.ts',
       'games/local/chase-thief/assets/scripts/core/simulation.ts',
       'games/local/chase-thief/assets/scripts/core/route.ts',
@@ -465,6 +467,7 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'services/runtime-api/rules/tetracube.mjs',
       'services/runtime-api/rules/skybound.mjs',
       'services/runtime-api/rules/skybound-ranked.mjs',
+      'services/runtime-api/rules/bund.mjs',
       'services/runtime-api/rules/chase.mjs',
       'games/local/cage-rescue/src/core.mjs',
       'games/local/cage-rescue/src/levels.mjs',
@@ -480,6 +483,7 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'games/local/skybound-odyssey/src/progression.mjs',
       'games/local/skybound-odyssey/src/protocol.mjs',
       'games/local/skybound-odyssey/src/race.mjs',
+      'games/local/travel-bund/src/night/trail.mjs',
       'games/local/chase-thief/assets/scripts/core/cases.ts',
       'games/local/chase-thief/assets/scripts/core/simulation.ts',
       'games/local/chase-thief/assets/scripts/core/route.ts',
@@ -515,6 +519,7 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
         'tetracube',
         'skybound-odyssey',
         'chase-thief',
+        'travel-bund',
         'cops-robbers',
         'xiangqi-five',
       ],
@@ -523,6 +528,8 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       const game = rankedRules.find((item) => item.id === id);
       for (const board of game.boards) assert(game.create(board.id, 7, '1').position);
     }
+    const photo = rankedRules.find((item) => item.id === 'travel-bund');
+    assert.equal(photo.create('campaign', 7, '1').run.def.goals[0], 'pearl');
     const pursuit = rankedRules.find((item) => item.id === 'chase-thief');
     const run = pursuit.create('campaign', 7, 'port-1');
     pursuit.apply(run, [{ ticks: 120, input: { actions: [] } }]);

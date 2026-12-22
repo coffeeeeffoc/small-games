@@ -96,7 +96,7 @@ export async function creditClubGame(
   wallet.games++;
   if (game === 'cage-rescue')
     (await rules).countRescueGame(wallet, new Date(at + 8 * 3600000).toISOString().slice(0, 10));
-  if (game === 'chase-thief') (await rules).countChaseGame(wallet, at);
+  if (game === 'chase-thief' || game === 'travel-bund') (await rules).countChaseGame(wallet, at);
   if (game === 'tetracube')
     wallet.lastPlayed = new Date(at + 8 * 3600000).toISOString().slice(0, 10);
   await save(tx, playerId, wallet, game);
@@ -178,7 +178,10 @@ export function createCarromWallet(
                     ? !cmd.id
                     : cmd.action === 'task'
                       ? game === 'carrom-club' ||
-                        (!(game === 'chase-thief' && ['day', 'week'].includes(cmd.id)) &&
+                        (!(
+                          (game === 'chase-thief' || game === 'travel-bund') &&
+                          ['day', 'week'].includes(cmd.id)
+                        ) &&
                           !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id))
                       : !goods.some((g: { id: string }) => g.id === cmd.id)
       )
@@ -213,7 +216,7 @@ export function createCarromWallet(
                   () => randomInt(0x100000000) / 0x100000000,
                 )
             : cmd.action === 'task'
-              ? game === 'chase-thief'
+              ? game === 'chase-thief' || game === 'travel-bund'
                 ? claimChaseTask(wallet, cmd.id, at)
                 : claimTask(wallet, cmd.id)
               : transact(

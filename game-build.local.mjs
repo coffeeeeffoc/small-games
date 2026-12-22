@@ -339,6 +339,35 @@ const profiles = {
       },
     ],
   },
+  'travel-bund': {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: ['travel-bund'],
+    buildType: 'test',
+    apiUrls: {
+      test: process.env.TRAVEL_BUND_API_URL || localApi,
+      ...(process.env.TRAVEL_BUND_PRODUCTION_API_URL
+        ? { production: process.env.TRAVEL_BUND_PRODUCTION_API_URL }
+        : {}),
+    },
+    ads: [false],
+    backend: [process.env.TRAVEL_BUND_OFFLINE !== '1'],
+    targets: [
+      {
+        platform: 'wechat',
+        type: 'minigame',
+        ads: 'configured',
+        appIds: { 'travel-bund': process.env.TRAVEL_BUND_WECHAT_APP_ID || '' },
+        adUnits: { 'travel-bund': process.env.TRAVEL_BUND_WECHAT_AD_UNIT_ID || '' },
+      },
+      {
+        platform: 'taptap',
+        type: 'h5',
+        ads: 'configured',
+        adUnits: { 'travel-bund': process.env.TRAVEL_BUND_TAPTAP_H5_AD_UNIT_ID || '' },
+      },
+    ],
+  },
   'cage-rescue': {
     version: 2,
     outputRoot: nightBuild.outputRoot,

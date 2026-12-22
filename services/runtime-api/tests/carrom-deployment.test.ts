@@ -68,6 +68,8 @@ it('packages an executable carrom rule with its engine and content, without ship
       'services/runtime-api/rules/skybound.mjs',
       'services/runtime-api/rules/rescue.mjs',
       'services/runtime-api/rules/chase.mjs',
+      'services/runtime-api/rules/bund.mjs',
+      'games/local/travel-bund/src/night/trail.mjs',
       'games/local/chase-thief/assets/scripts/core/cases.ts',
       'games/local/chase-thief/assets/scripts/core/simulation.ts',
       'games/local/chase-thief/assets/scripts/core/route.ts',
@@ -119,6 +121,7 @@ it('packages an executable carrom rule with its engine and content, without ship
       'tetracube',
       'skybound-odyssey',
       'chase-thief',
+      'travel-bund',
       'cops-robbers',
       'xiangqi-five',
     ]);
@@ -133,6 +136,12 @@ it('packages an executable carrom rule with its engine and content, without ship
     const { default: sprint, chaseRanked } = await import(chaseUrl);
     expect(sprint.initial(123).lanes).toHaveLength(2);
     expect(chaseRanked.create('campaign', 123, 'port-18').run.level).toBe(18);
+    const bundUrl = pathToFileURL(
+      path.join(destination, 'services/runtime-api/rules/bund.mjs'),
+    ).href;
+    const { default: race, bundRanked } = await import(bundUrl);
+    expect(race.initial(123, 'sprint').lanes).toHaveLength(2);
+    expect(bundRanked.create('campaign', 123, '12').run.level).toBe(12);
     const rescueUrl = pathToFileURL(
       path.join(destination, 'services/runtime-api/rules/rescue.mjs'),
     ).href;

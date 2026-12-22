@@ -978,6 +978,7 @@ export const competitionConsumers = {
   'xiangqi-five': 'games/submodules/xiangqi-five',
 };
 export const competitionIdentityConsumers = Object.freeze({
+  'travel-bund': 'games/local/travel-bund',
   'my-orchard': 'games/local/my-orchard',
   'chase-thief': 'games/local/chase-thief',
   ...competitionConsumers,
@@ -2445,7 +2446,7 @@ export function competitionIdentityFileScope({
           )))) &&
     readHeadEntry('games/local/my-orchard') === '';
   const consumers = Object.entries(competitionIdentityConsumers).filter(
-    ([id]) => !beforeOrchard || !['my-orchard', 'chase-thief'].includes(id),
+    ([id]) => !beforeOrchard || !['my-orchard', 'chase-thief', 'travel-bund'].includes(id),
   );
   for (const [id, source] of consumers) {
     assert.equal(games.filter((game) => game.id === id).length, 1);
@@ -2473,7 +2474,10 @@ export function competitionIdentityFileScope({
         '../../../platforms/competition/client.js',
       ),
     );
-  if (!beforeOrchard) assertChaseBundle(readHead);
+  if (!beforeOrchard) {
+    assertChaseBundle(readHead);
+    assertBundSource(games, packages, readHead);
+  }
   assertGameServiceCopies(readHead);
   return consumers.map(([, source]) => source);
 }
@@ -2549,6 +2553,38 @@ function assertChaseSource(games, packages) {
   assert.equal(pkg[0].scripts?.build, 'node build.mjs');
 }
 const clubWallet = carromSource + '/src/club-wallet.mjs';
+const bundSource = 'games/local/travel-bund';
+function assertBundSource(games, packages, readHead) {
+  const rows = games.filter((game) => game.id === 'travel-bund' || game.source === bundSource);
+  assert.equal(rows.length, 1);
+  assert(
+    rows[0].id === 'travel-bund' && rows[0].source === bundSource && rows[0].output === 'dist',
+  );
+  const pkg = packages.filter((p) => p.dir === bundSource);
+  assert.equal(pkg.length, 1);
+  assert.equal(pkg[0].name, '@coffeeeeffoc/travel-bund');
+  const club = readHead(bundSource + '/src/night/club.mjs');
+  assert(importsModule(club, '../../../carrom-club/src/club-wallet.mjs'));
+  assert(importsModule(club, '../../../../../platforms/competition/game-services.js'));
+  const config = JSON.parse(readHead(bundSource + '/turbo.json'));
+  for (const input of [
+    clubWallet,
+    'platforms/competition/client.js',
+    'platforms/competition/game-services.js',
+  ])
+    assert(config.tasks.build.inputs.includes('$TURBO_ROOT$/' + input));
+  assert(
+    importsModule(
+      readHead('services/runtime-api/rules/bund.mjs'),
+      '../../../games/local/travel-bund/src/night/trail.mjs',
+    ),
+  );
+  assert(
+    literalDeclaration(readHead('scripts/h5-game-services.mjs'), 'h5BasicServiceGames').includes(
+      'travel-bund',
+    ),
+  );
+}
 function assertChaseBundle(readHead) {
   const build = readHead(chaseSource + '/build.mjs');
   const config = JSON.parse(readHead(chaseSource + '/turbo.json'));
@@ -3698,9 +3734,11 @@ export const adminControlDeploymentScopePaths = [
   'infra/admin-console/migrations/006-skybound-control.sql',
   'infra/admin-console/migrations/007-my-orchard-control.sql',
   'infra/admin-console/migrations/008-chase-thief-control.sql',
+  'infra/admin-console/migrations/009-travel-bund-control.sql',
   'infra/migrations/026-orchard-bulletin.sql',
   'infra/migrations/027-cage-rescue-club.sql',
   'infra/migrations/028-chase-thief-club.sql',
+  'infra/migrations/029-travel-bund-club.sql',
 ];
 export const adminDeploymentScopePaths = [
   ...adminControlDeploymentScopePaths,
@@ -5245,6 +5283,14 @@ function creatorClubFileScopes({
       proxy: [web, 'games/local/night-overwatch', ...services],
       skyServices: [...services, ...extraClubGames],
       rescueServices: [...services, ...extraClubGames],
+      bundServices: [...services, ...currentClubGames, bundSource],
+      bundPreview: [
+        ...skyProxy,
+        chaseSource,
+        bundSource,
+        ...extraPreviewGames,
+        'services/kart-server',
+      ],
       chaseServices: [...services, ...currentClubGames],
       chasePreview: [...skyProxy, chaseSource, ...extraPreviewGames, 'services/kart-server'],
       skyProxy,
@@ -5264,7 +5310,9 @@ function creatorClubFileScopes({
     for (const [file, group] of files) {
       try {
         const consumers = [...trio, ...targets[group]];
-        const chase = group === 'chaseServices' || group === 'chasePreview';
+        const bund = group === 'bundServices' || group === 'bundPreview';
+        if (bund) assertBundSource(games, packages, readHead);
+        const chase = bund || group === 'chaseServices' || group === 'chasePreview';
         const chaseCreator = group === 'creator' && readHead(stage).includes("'chase-thief'");
         if (chase || chaseCreator) {
           assertChaseSource(games, packages);
@@ -5281,7 +5329,7 @@ function creatorClubFileScopes({
           ['skyServices', 'rescueServices', 'skyProxy', 'localPreview'].includes(group)
         ) {
           const registeredGames =
-            group === 'localPreview' || group === 'chasePreview'
+            group === 'localPreview' || group === 'chasePreview' || group === 'bundPreview'
               ? [...extraClubGames, ...extraPreviewGames]
               : extraClubGames;
           for (const source of registeredGames) {
@@ -5370,12 +5418,20 @@ export function reviewedSharedFileScopes({
   });
   for (const file of changedPaths) {
     try {
+      if (file === bundSource + '/src/night/trail.mjs') {
+        assertBundSource(games, packages, readHead);
+        assert(packages.some((p) => p.dir === 'services/runtime-api'));
+        scopes.set(file, [bundSource, 'services/runtime-api']);
+        continue;
+      }
       if (file === clubWallet) {
+        assertBundSource(games, packages, readHead);
         assertChaseSource(games, packages);
         assertChaseBundle(readHead);
         const consumers = [
           carromSource,
           chaseSource,
+          bundSource,
           'games/local/cage-rescue',
           'games/local/tetracube',
           ...competitionServiceIds.map((id) => competitionConsumers[id]),
@@ -6618,12 +6674,7 @@ export function reviewedSharedFileScopes({
         }
         if (file === 'scripts/competition-service-config.mjs') {
           assertSixH5(games, packages, readHead);
-          sources.push(
-            ...sixH5Sources.filter(
-              (source) =>
-                !source.endsWith('/travel-bund') && !source.endsWith('/homebound-station'),
-            ),
-          );
+          sources.push(...sixH5Sources.filter((source) => !source.endsWith('/homebound-station')));
         }
         if (gateway) {
           assertRankedConsumers(games, packages, readHead);
@@ -6676,9 +6727,7 @@ export function reviewedSharedFileScopes({
               games.some((game) => game.source === source) &&
               packages.some((pkg) => pkg.dir === source),
           ),
-          ...sixH5Sources.filter(
-            (source) => !source.endsWith('/travel-bund') && !source.endsWith('/homebound-station'),
-          ),
+          ...sixH5Sources.filter((source) => !source.endsWith('/homebound-station')),
           ...(gateway ? ['services/runtime-api', 'apps/shell-web'] : []),
         ]);
         continue;
@@ -6886,10 +6935,7 @@ export function reviewedSharedFileScopes({
             ? [
                 ...competitionServiceIds.map((id) => competitionConsumers[id]),
                 ...currentClubGames.filter((source) => games.some((g) => g.source === source)),
-                ...sixH5Sources.filter(
-                  (source) =>
-                    !source.endsWith('/homebound-station') && !source.endsWith('/travel-bund'),
-                ),
+                ...sixH5Sources.filter((source) => !source.endsWith('/homebound-station')),
                 'apps/shell-web',
               ]
             : []),

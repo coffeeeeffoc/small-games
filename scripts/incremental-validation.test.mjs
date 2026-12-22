@@ -1149,7 +1149,7 @@ test('shared competition protocol modules select all actual H5 consumers and nat
       'letters-words2',
       ...(file.endsWith('client.js') ? ['my-orchard', 'night-overwatch'] : []),
       ...(file.endsWith('client.js')
-        ? ['place-and-clear', 'skybound-odyssey', 'tetracube', 'tower-brake']
+        ? ['place-and-clear', 'skybound-odyssey', 'tetracube', 'tower-brake', 'travel-bund']
         : []),
       'vibeJam-myself-history-guess',
       ...(file.endsWith('client.js') ? ['wulong-city'] : []),
