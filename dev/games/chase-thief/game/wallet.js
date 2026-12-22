@@ -126,6 +126,22 @@ export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].in
 // probabilities use the same contract on the client and on the authoritative server.
 export function gameGoods(game) {
   if (game === 'carrom-club') return GOODS;
+  if (game === 'travel-bund')
+    return [
+      ['amber', '主题', '琥珀晚霞', 30, '窗光、江面和相机按钮染成暖铜色。'],
+      ['silver', '主题', '银盐蓝调', 40, '低饱和冷调胶片，配银蓝色相机。'],
+      ['jade', '主题色', '翡翠', 20, '取景标线与菜单主色换成薄荷绿。'],
+      ['rose', '主题色', '玫瑰', 20, '取景标线与菜单主色换成胭脂红。'],
+      ['range', '皮肤', '旁轴取景框', 25, '取景框改为圆形测距仪。'],
+      ['camera', '头像', '红衣摄影师', 15, '摄影师的头像显示在个人资料中。'],
+      ['jazz', '头像', '街头乐手', 15, '乐手的头像显示在个人资料中。'],
+      ['stamp', '装饰', '老邮戳', 25, '头像旁加盖一枚金色邮戳。'],
+      ['tea-stickers', '表情', '同行暗号', 20, '七天内可以使用摄影社的专属表情。', 7],
+      ['glints', '特效', '碎金', 25, '合焦拍摄成功后，取景框洒出金色光点。'],
+      ['bell', '音效', '江海关', 20, '合焦成功时响起钟声。'],
+      ['iris', '转场', '光圈', 15, '切换画面时光圈开启。'],
+      ['fade', '转场', '冲印', 15, '切换画面时照片从暗房中渐显。'],
+    ].map(([id,slot,name,price,detail,days])=>({id,slot,name,price,detail,...(days?{days}:{})}));
   if (game === 'cage-rescue')
     return [
       ['harbour', '主题', '月光钟楼', 40, '漫天星光下，循着港城灯火返航。'],
