@@ -260,7 +260,7 @@
 			return result;
 		};
 	})();
-	globalThis.__installCompetition = (options, nativeSdk) => {
+	globalThis.__installCompetition = (options, nativeSdk, sessionStore) => {
 		const root = globalThis;
 		const config = options || root.__COMPETITION_CONFIG__ || {};
 		if (root.__competition) {
@@ -330,7 +330,7 @@
 		}
 		let auth, storage;
 		try {
-			storage = sdk || root.localStorage;
+			storage = sdk || (sessionStore === void 0 ? root.localStorage : sessionStore);
 		} catch {}
 		const errors = {
 			LOGIN_REQUIRED: "联网身份暂不可用，请稍后重试。",
@@ -416,6 +416,7 @@
 			storage,
 			request: (path, body, owner) => send(path, body === void 0 ? {} : { body: JSON.stringify(body) }, owner)
 		});
+		if (storage?.compareAndSet) auth.saved();
 		const localized = (error) => {
 			if (errors[error.code]) error.message = errors[error.code];
 			throw error;

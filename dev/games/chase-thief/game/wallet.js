@@ -142,6 +142,101 @@ export function gameGoods(game) {
       ['iris', '转场', '光圈', 15, '切换画面时光圈开启。'],
       ['fade', '转场', '冲印', 15, '切换画面时照片从暗房中渐显。'],
     ].map(([id,slot,name,price,detail,days])=>({id,slot,name,price,detail,...(days?{days}:{})}));
+  if (game === 'courtyard-chess') {
+    const pieces = [
+      '河滩石子',
+      '折枝',
+      '土坷垃',
+      '枣木',
+      '青瓷',
+      '岫玉',
+      '大理石',
+      '玻璃球',
+      '塑料扣',
+      '核桃仁',
+      '珍珠',
+      '青金石',
+      '琥珀',
+      '毛栗子',
+      '梧桐叶',
+      '小铜钱',
+    ];
+    // Index zero is always available. Removing a skin brings back the river stones.
+    return [
+      ...pieces.slice(1).map((name, i) => ({
+        id: 'piece-' + (i + 1),
+        slot: '皮肤',
+        name,
+        price: i < 2 ? 10 : 20 + 5 * (i % 5),
+        detail: '把双方的棋子换成' + name + '，青、朱两色标记阵营。',
+      })),
+      ...['院里小伙伴', '雪地小队', '秋游小队'].map((name, i) => ({
+        id: 'cast-' + i,
+        slot: '皮肤',
+        name,
+        price: 30 + i * 10,
+        detail: '随棋种换角色，狼羊、炮兵、猫鱼、蚂蚁和小牛都会换装。',
+      })),
+      ...['榉木格', '青玉台', '黑板报'].map((name, i) => ({
+        id: 'board-' + i,
+        slot: '棋盘',
+        name,
+        price: 15 + i * 10,
+        detail: '只换棋盘，保留这套家规的走线和交点。',
+      })),
+      {
+        id: 'dusk',
+        slot: '主题',
+        name: '萤火小院',
+        price: 35,
+        detail: '换上夏夜院落与蓝绿色的萤光。',
+      },
+      {
+        id: 'dawn',
+        slot: '主题',
+        name: '金秋放学',
+        price: 35,
+        detail: '树梢洒下金光，落叶缓缓飘过棋桌。',
+      },
+      {
+        id: 'willow',
+        slot: '主题',
+        name: '溪边柳荫',
+        price: 30,
+        detail: '绿柳、石桥、小白鸭，树荫下一起下棋。',
+      },
+      {
+        id: 'snow',
+        slot: '主题',
+        name: '雪后暖灯',
+        price: 35,
+        detail: '老屋挂起灯笼，在积雪中守住阵脚。',
+      },
+      {
+        id: 'peach',
+        slot: '主题',
+        name: '桃花校门',
+        price: 30,
+        detail: '放学铃响，先在校门口下一盘。',
+      },
+      ...['眼镜同桌', '小棒球队', '橘猫', '大黄', '小白兔', '小青蛙'].map((name, i) => ({
+        id: 'face-' + (i === 0 ? 7 : i + 10),
+        slot: '头像',
+        name,
+        price: 15,
+        detail: '在棋摊上换一个新头像。',
+      })),
+      {
+        id: 'chime',
+        slot: '音效',
+        name: '瓷碗叮咚',
+        price: 15,
+        detail: '落子时响起清脆的瓷器敲击声。',
+      },
+      ...gameGoods('cops-robbers').filter((item) => !['主题', '皮肤', '头像'].includes(item.slot)),
+      { id: 'portrait', slot: '头像', name: '小棋手', price: 15, detail: '换上小棋手头像。' },
+    ];
+  }
   if (game === 'cage-rescue')
     return [
       ['harbour', '主题', '月光钟楼', 40, '漫天星光下，循着港城灯火返航。'],
@@ -502,21 +597,21 @@ export function claimTask(wallet, id) {
 }
 
 // Calendar days use the same UTC+8 date as the authoritative sign-in and spin.
-export function chasePeriods(at) {
+export function clubPeriods(at) {
   const date = new Date(at + 8 * 3600000);
   const day = date.toISOString().slice(0, 10);
   date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   return { day, week: date.toISOString().slice(0, 10) };
 }
-export function countChaseGame(wallet, at) {
-  const { day, week } = chasePeriods(at);
+export function countClubPlay(wallet, at) {
+  const { day, week } = clubPeriods(at);
   wallet.dailyCount = wallet.lastPlayed === day ? (wallet.dailyCount || 0) + 1 : 1;
   wallet.weeklyCount = wallet.lastWeek === week ? (wallet.weeklyCount || 0) + 1 : 1;
   wallet.lastPlayed = day;
   wallet.lastWeek = week;
 }
-export function chaseTasks(wallet, at) {
-  const { day, week } = chasePeriods(at);
+export function clubTasks(wallet, at, weeklyLabel = '本周对局') {
+  const { day, week } = clubPeriods(at);
   return [
     {
       id: 'day',
@@ -529,7 +624,7 @@ export function chaseTasks(wallet, at) {
     },
     {
       id: 'week',
-      label: '每周追缉',
+      label: weeklyLabel,
       target: 5,
       coins: 60,
       progress: wallet.lastWeek === week ? wallet.weeklyCount : 0,
@@ -543,15 +638,21 @@ export function chaseTasks(wallet, at) {
     })),
   ];
 }
-export function claimChaseTask(wallet, id, at) {
+export function claimClubTask(wallet, id, at) {
   if (id !== 'day' && id !== 'week') return claimTask(wallet, id);
-  const task = chaseTasks(wallet, at).find((t) => t.id === id);
+  const task = clubTasks(wallet, at).find((t) => t.id === id);
   if (task.claimed) return '这项任务已经领取';
   if (!(task.progress >= task.target)) return '还未达成任务';
   wallet[id + 'Claim'] = task.period;
   wallet.balance += task.coins;
   return '任务完成 · +' + task.coins + ' 金币';
 }
+
+// Compatibility for existing Harbor builds.
+export const chasePeriods = clubPeriods;
+export const countChaseGame = countClubPlay;
+export const claimChaseTask = claimClubTask;
+export const chaseTasks = (wallet, at) => clubTasks(wallet, at, '每周追缉');
 
 export function ownsGood(wallet, id, now = Date.now(), catalog = GOODS) {
   const good = catalog.find((item) => item.id === id);

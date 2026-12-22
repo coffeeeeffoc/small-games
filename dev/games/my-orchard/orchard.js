@@ -354,7 +354,7 @@
 })();
 
 // Browser and native clients use the same server-issued identity and protocol.
-globalThis.__installCompetition = (options, nativeSdk) => {
+globalThis.__installCompetition = (options, nativeSdk, sessionStore) => {
   const root = globalThis;
   const config = options || root.__COMPETITION_CONFIG__ || {};
   if (root.__competition) {
@@ -437,7 +437,7 @@ globalThis.__installCompetition = (options, nativeSdk) => {
   }
   let auth, storage;
   try {
-    storage = sdk || root.localStorage;
+    storage = sdk || (sessionStore === undefined ? root.localStorage : sessionStore);
   } catch {}
   const errors = {
     LOGIN_REQUIRED: '联网身份暂不可用，请稍后重试。',
@@ -525,6 +525,8 @@ globalThis.__installCompetition = (options, nativeSdk) => {
     request: (path, body, owner) =>
       send(path, body === undefined ? {} : { body: JSON.stringify(body) }, owner),
   });
+  // Prime the authority-scoped key before the first asynchronous refresh.
+  if (storage?.compareAndSet) auth.saved();
   const localized = (error) => {
     if (errors[error.code]) error.message = errors[error.code];
     throw error;
