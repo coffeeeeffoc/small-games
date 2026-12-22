@@ -6,6 +6,8 @@
 
 五款游戏的广告＋统一基础服务使用 `infra/builds/five-taptap-h5.mjs`，通过 `pnpm build:games --config infra/builds/five-taptap-h5.mjs` 构建。AppID、广告位和注意事项见 [TapTap 广告指南](taptap-rewarded-ads.md)。
 
+2026-12-22 已核实克朗棋、空间俄罗斯方块、无界滑行、我的果园、小贼哪里跑、打破笼子接住人的激励视频广告位。选择 `SMALL_GAMES_BUILD_PROFILE=taptap-h5-rewards`，运行 `pnpm build:games --target taptap-h5`，一次生成六个启用激励广告、连接正式服务、关闭开发模式的生产 ZIP。单款既有开发与测试配置继续独立使用；广告位见下方广告指南。
+
 ```sh
 pnpm build:games --dry-run
 pnpm build:games

@@ -57,9 +57,9 @@ const nightBuild = {
         'flick-arena': '',
         'ball-roguelite': '',
         'bullet-garden': '1054324', // User-entered; App 1000882, portrait; MCP check pending.
-        'chase-thief': '1054324', // User-entered; App 1003107, portrait; MCP check pending.
+        'chase-thief': '1054324', // MCP verified 2026-12-22; App 1003107, portrait.
         'moss-garden': '1054324', // MCP verified 2026-10-27; App 1000893, portrait.
-        'cage-rescue': '1054324', // User-entered; App 1000885, portrait; MCP check pending.
+        'cage-rescue': '1054324', // MCP verified 2026-12-22; App 1000885, portrait.
         'ashfall-front': '1054323', // User-entered; App 1000862, landscape; MCP check pending.
       },
       tapServices: {
@@ -461,6 +461,38 @@ const profiles = {
   },
 };
 export const carromBuild = profiles['carrom-club'];
+// 2026-12-22：逐款通过 TapTap MCP 核实 H5 激励视频广告位。
+profiles['taptap-h5-rewards'] = {
+  version: 2,
+  outputRoot: nightBuild.outputRoot,
+  games: [
+    'carrom-club',
+    'tetracube',
+    'skybound-odyssey',
+    'my-orchard',
+    'chase-thief',
+    'cage-rescue',
+  ],
+  buildType: 'production',
+  apiUrls: { production: 'https://api.nenggongzhiren.cn/small-games/v1' },
+  ads: [true],
+  backend: [true],
+  targets: [
+    {
+      platform: 'taptap',
+      type: 'h5',
+      adUnits: {
+        'carrom-club': '1065042', // App 1191890
+        tetracube: '1065042', // App 1191893
+        'skybound-odyssey': '1065044', // App 1188194
+        'my-orchard': '1065042', // App 1182956
+        'chase-thief': '1054324', // App 1003107
+        'cage-rescue': '1054324', // App 1000885
+      },
+    },
+  ],
+  gameOverrides: carromBuild.gameOverrides,
+};
 const selected = process.env.SMALL_GAMES_BUILD_PROFILE || 'my-orchard';
 if (!Object.hasOwn(profiles, selected)) throw Error('未知打包配置 ' + selected);
 export default profiles[selected];
