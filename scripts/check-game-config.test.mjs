@@ -177,6 +177,7 @@ test('all Cocos consumers download every source-verified artifact and pass them 
     'game-castle-cannon': 'CASTLE_CANNON_PREBUILT_DIR',
     'ashfall-front': 'ASHFALL_FRONT_PREBUILT_DIR',
     'vibeJam-myself-nullrange': 'NULLRANGE_PREBUILT_DIR',
+    'courtyard-chess': 'COURTYARD_CHESS_PREBUILT_DIR',
     'carrom-club': 'CARROM_CLUB_PREBUILT_DIR',
   };
   const producer = await read('.github/workflows/carding-car.yml');

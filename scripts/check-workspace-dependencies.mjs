@@ -46,6 +46,7 @@ const REPOSITORY_IMPORTS = new Set([
   'games/local/courtyard-chess/tests/community.mjs -> platforms/creator-club/tests/phone.mjs',
   'games/local/courtyard-chess/tests/community.mjs -> platforms/creator-club/tests/fixture.mjs',
   'games/local/courtyard-chess/tests/community.mjs -> platforms/creator-club/tests/serve.mjs',
+  'games/local/courtyard-chess/tests/duels.mjs -> platforms/creator-club/tests/fixture.mjs',
   'games/local/cops-robbers/creator/Game.ts -> platforms/creator-club/src/Club',
   'games/local/cops-robbers/creator/Game.ts -> platforms/creator-club/src/Host',
   'games/local/cops-robbers/creator/Game.ts -> platforms/creator-club/src/Layout',
