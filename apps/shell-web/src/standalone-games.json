@@ -21,6 +21,13 @@
     "output": "dist"
   },
   {
+    "id": "courtyard-chess",
+    "source": "games/local/courtyard-chess",
+    "title": "童年石子棋",
+    "description": "捡两把石子，拿树枝划几道线。狼羊棋、大炮小炮、憋葫芦儿等十四种老游戏，选个家规和伙伴再下一盘。",
+    "output": "dist"
+  },
+  {
     "id": "carrom-club",
     "source": "games/local/carrom-club",
     "title": "克朗棋 · Carrom Club",

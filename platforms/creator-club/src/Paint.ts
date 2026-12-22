@@ -22,6 +22,22 @@ export type Press = Point & {
   drag?: (p: Point, end: boolean, grab: Point) => void;
 };
 const palettes = {
+  yard: {
+    ink: '#512B19',
+    edge: '#63361D',
+    panel: '#FFE9BC',
+    card: '#FFF7DF',
+    soft: '#F5DEAF',
+    sub: '#794C2B',
+    hot: '#FFC445',
+    depth: '#BD531E',
+    action: '#53270F',
+    accent: '#12786D',
+    accentInk: '#FFFBDE',
+    line: '#D3A365',
+    bad: '#AF3420',
+    dim: '#341E168A',
+  },
   patrol: {
     ink: '#102E59',
     edge: '#123868',
@@ -99,6 +115,41 @@ export function palette(style: Style, accent: string, theme: string): Skin {
       accentInk: '#FFF9EA',
       bad: '#983623',
     });
+  if (style === 'yard') {
+    if (theme === 'willow')
+      Object.assign(result, {
+        panel: '#D8EFC8',
+        card: '#FFFFDC',
+        soft: '#BCDFBE',
+        line: '#93BF8E',
+        ink: '#174231',
+        sub: '#375D42',
+        edge: '#365539',
+        accent: '#19715C',
+      });
+    if (theme === 'snow')
+      Object.assign(result, {
+        panel: '#DCEDFF',
+        card: '#F5FBFF',
+        soft: '#C7DFF8',
+        line: '#94B2CC',
+        ink: '#173857',
+        sub: '#405679',
+        edge: '#335C81',
+        accent: '#3875AB',
+      });
+    if (theme === 'peach')
+      Object.assign(result, {
+        panel: '#FFE2D4',
+        card: '#FFF6E9',
+        soft: '#FFD0B9',
+        line: '#E89C88',
+        ink: '#662C37',
+        sub: '#873E41',
+        edge: '#853F36',
+        accent: '#B53859',
+      });
+  }
   if (accent === 'sea-glass')
     Object.assign(result, {
       hot: '#48EDC6',
@@ -364,6 +415,32 @@ export class Paint {
       });
       this.frames[key] = frame;
     };
+    if (this.style === 'yard') {
+      if (id === 'hero') {
+        tile('sky', 0, 0, 1, 0.068);
+        tile('story', 0, 0.068, 1, 0.704);
+        tile('ground', 0, 0.704, 1, 1);
+        return;
+      }
+      if (id === 'scenes') {
+        ['willow', 'snow', 'peach'].forEach((name, i) => {
+          tile(name, i / 3 + 0.002, 0, (i + 1) / 3 - 0.002, 1);
+          tile(name + '-card', i / 3 + 0.002, 0.016, (i + 1) / 3 - 0.002, 0.32);
+        });
+        return;
+      }
+      if (['actors', 'mates', 'friends', 'pieces', 'sprites', 'emote', 'boards'].includes(id)) {
+        const cols = id === 'boards' ? 2 : 4;
+        for (let i = 0; i < cols * cols; i++) {
+          const x = (i % cols) / cols,
+            y = Math.floor(i / cols) / cols;
+          const key = id === 'emote' ? 16 + i : id === 'sprites' ? i : id + i;
+          const trim = id === 'boards' ? 0.006 : 0;
+          tile(key, x + trim, y + trim, x + 1 / cols - trim, y + 1 / cols - trim);
+        }
+        return;
+      }
+    }
     if (id === 'hero' || id === 'alternate') {
       const { x, y } = this.posterGrid(id);
       for (let i = 0; i < 9; i++) {
@@ -434,7 +511,9 @@ export class Paint {
     }
   }
   scene(theme: string) {
-    return (theme === 'dusk' || theme === 'dawn') && this.frames[theme] ? theme : 'scene';
+    return ['dusk', 'dawn', 'willow', 'snow', 'peach'].includes(theme) && this.frames[theme]
+      ? theme
+      : 'scene';
   }
   image(key: string | number, x: number, y: number, w: number, h = w, tint = '#FFFFFF', angle = 0) {
     const sf = this.frames[key];

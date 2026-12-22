@@ -30,6 +30,7 @@ const immersiveGame = (id) =>
     'ashfall-front',
     'vibeJam-myself-nullrange',
     'carrom-club',
+    'courtyard-chess',
     'place-and-clear',
     'cage-rescue',
     'chase-thief',
@@ -190,6 +191,13 @@ try {
         await expect.poll(async () => (await view()).page).toBe('home');
         await expect(page.locator('.standalone-page nav')).toBeVisible();
         await expect(page.getByRole('link', { name: '独立打开' })).toHaveCount(0);
+      } else if (game.id === 'courtyard-chess') {
+        await expect(page.locator('.standalone-page nav')).toBeHidden();
+        const { courtyardInput } = await import('./game-checks/courtyard-chess.mjs');
+        const controls = courtyardInput(frame);
+        await controls.tap('返回首页');
+        await expect.poll(async () => (await controls.state()).screen).toBe('home');
+        await expect(page.locator('.standalone-page nav')).toBeVisible();
       } else if (game.id === 'carrom-club') {
         await expect(page.locator('.standalone-page nav')).toBeHidden();
         const { carromInput } = await import('./game-checks/carrom-club.mjs');

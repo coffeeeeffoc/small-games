@@ -1,0 +1,89 @@
+import { randomInt } from 'node:crypto';
+import {
+  variants,
+  version,
+  drawMode,
+  secondsFor,
+} from '../../../games/local/courtyard-chess/rules/catalog.mjs';
+import { create, play, DRAW } from '../../../games/local/courtyard-chess/rules/game.mjs';
+import { submitHand } from '../../../games/local/courtyard-chess/rules/special.mjs';
+
+const durationMs = 8 * 60 * 60 * 1000;
+export default {
+  id: 'courtyard-chess',
+  title: '童年石子棋',
+  version,
+  durationMs,
+  duel: true,
+  pollMs: 750,
+  description: '先抽棋种，再抽家规。胜三分、和一分，双方每天首场有效对局计分。上刀山由电脑补东家。',
+  modes: variants.map((r) => ({ id: r.id, title: r.title + ' · ' + r.label })),
+  pickMatchMode: () => drawMode(randomInt),
+  turnClock: {
+    revealMs: 2500,
+    tutorialMs: 3800,
+    warnMs: 5000,
+    graceMs: 32000,
+    expires(state) {
+      return state.until;
+    },
+    expire(state, offline) {
+      if (state.winner !== -1) return;
+      const lost =
+        offline ?? (state.family === 'hill' ? [0, 1].filter((i) => !state.hands[i]) : [state.turn]);
+      state.winner = lost.length === 1 ? 1 - lost[0] : DRAW;
+      state.reason = offline ? '掉线超时' : lost.length === 2 ? '双方未亮手' : '思考超时';
+      state.forfeit = true;
+    },
+  },
+  initial(_seed, mode) {
+    return { ...create(mode), until: secondsFor(mode) * 1000 };
+  },
+  view(state, seat) {
+    const { positions, hands, ...publicState } = state;
+    return {
+      ...structuredClone(publicState),
+      hands: hands.map((n, i) => (i === seat ? n : n ? -1 : 0)),
+    };
+  },
+  action(state, input, elapsed, seat) {
+    if (
+      ![0, 1].includes(seat) ||
+      elapsed < 0 ||
+      elapsed >= state.until ||
+      state.winner !== -1 ||
+      !input ||
+      input.ply !== state.ply
+    )
+      throw new Error('Turn closed');
+    const next = structuredClone(state);
+    const { ply, ...move } = input;
+    if (state.family === 'hill') {
+      if (Object.keys(move).length !== 1) throw new Error('Invalid choice');
+      submitHand(next, seat, move.hand);
+      if (next.hands[0] && next.hands[1]) submitHand(next, 2, randomInt(1, 4));
+    } else {
+      if (seat !== state.turn) throw new Error('Wrong seat');
+      play(next, move, randomInt);
+    }
+    if (state.serial !== next.serial) next.until = elapsed + secondsFor(state.mode) * 1000;
+    return next;
+  },
+  withdraw(state, _elapsed, seat) {
+    if (state.winner !== -1) return false;
+    state.winner = 1 - seat;
+    state.forfeit = true;
+    state.reason = '认输离场';
+    return true;
+  },
+  result(state, seat) {
+    const finished = state.winner !== -1;
+    const tie = state.winner === DRAW || state.winner === 2;
+    return {
+      finished,
+      eligible: finished && (!state.forfeit || state.serial >= 6),
+      score: tie ? 1 : state.winner === seat ? 3 : 0,
+      secondary: 0,
+    };
+  },
+};

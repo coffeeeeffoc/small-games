@@ -1316,6 +1316,7 @@ test('unified package tools keep their H5 consumers and reject unknown siblings'
   const ids = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'];
   const games = [
     ...ids.map((id) => ({ id, source: competitionConsumers[id] })),
+    { id: 'courtyard-chess', source: 'games/local/courtyard-chess' },
     ...sixH5Ids.map((id) => ({ id, source: `games/local/${id}` })),
     ...rewardH5Fixture,
   ];
@@ -4400,7 +4401,7 @@ test('shared game services select only their proven game consumers and fail clos
   }
 });
 
-test('shared identity client proves all eighteen consumers and native composition never loses any', async () => {
+test('shared identity client proves all nineteen consumers and native composition never loses any', async () => {
   const { competitionIdentityConsumers, competitionIdentityFileScope } = await import(
     './publication-scopes.mjs'
   );
@@ -4419,7 +4420,7 @@ test('shared identity client proves all eighteen consumers and native compositio
     readHead: read,
   };
   const expected = Object.values(competitionIdentityConsumers);
-  assert.equal(expected.length, 18);
+  assert.equal(expected.length, 19);
   assert.deepEqual(competitionIdentityFileScope(context), expected);
   const history = '95b1ca8121698c2ef38ffae2ef4f2c309cd06a7c';
   const treeEntries = (head) =>
@@ -4444,9 +4445,12 @@ test('shared identity client proves all eighteen consumers and native compositio
     competitionIdentityFileScope(replay),
     expected.filter(
       (p) =>
-        !['games/local/travel-bund', 'games/local/my-orchard', 'games/local/chase-thief'].includes(
-          p,
-        ),
+        ![
+          'games/local/my-orchard',
+          'games/local/chase-thief',
+          'games/local/courtyard-chess',
+          'games/local/travel-bund',
+        ].includes(p),
     ),
   );
   for (const changed of [
@@ -4473,9 +4477,10 @@ test('shared identity client proves all eighteen consumers and native compositio
       expected.filter(
         (p) =>
           ![
-            'games/local/travel-bund',
             'games/local/my-orchard',
             'games/local/chase-thief',
+            'games/local/courtyard-chess',
+            'games/local/travel-bund',
           ].includes(p),
       ),
     );
@@ -6863,13 +6868,14 @@ test('Nullrange lock migration replaces only its actual Three/Vite importer with
   );
 });
 
-test('build-type producer reaches all 31 H5 consumers and rejects missing identities or wiring', () => {
+test('build-type producer reaches all 32 H5 consumers and rejects missing identities or wiring', () => {
   const file = 'scripts/h5-build-type.mjs';
   const games = [
     ...['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].map((id) => ({
       id,
       source: competitionConsumers[id],
     })),
+    { id: 'courtyard-chess', source: 'games/local/courtyard-chess' },
     ...sixH5Ids.map((id) => ({ id, source: `games/local/${id}` })),
     ...rewardH5Fixture,
   ];
@@ -6878,7 +6884,7 @@ test('build-type producer reaches all 31 H5 consumers and rejects missing identi
   const context = { changedPaths: [file], games, packages, readHead, readSource: readHead };
   const fileScopes = reviewedSharedFileScopes(context),
     sources = games.map((game) => game.source);
-  assert.equal(sources.length, 31);
+  assert.equal(sources.length, 32);
   assert.deepEqual(fileScopes.get(file), sources);
   const plan = incrementalPlan({ ...context, fileScopes });
   assert.equal(plan.h5_build_type_checks, true);
@@ -7516,7 +7522,11 @@ test('Bund service inputs keep the pinned preview and replay consumers, with ext
     if (!pinned.includes(file)) continue;
     assert.equal(
       clubInputGroup(file, context),
-      pinned.indexOf(file) < 3 ? 'bundServices' : 'bundPreview',
+      pinned.indexOf(file) < 3
+        ? 'courtyardServices'
+        : pinned.indexOf(file) < 5
+          ? 'courtyardPreview'
+          : 'bundPreview',
     );
     for (const side of ['readBase', 'readHead']) {
       const edited = { ...context, [side]: (k) => context[side](k) + '\n// changed' };
@@ -7526,4 +7536,126 @@ test('Bund service inputs keep the pinned preview and replay consumers, with ext
   const removed = { ...context, games: games.filter((g) => g.id !== 'travel-bund') };
   assert(!reviewedSharedFileScopes(removed).has(trail));
   assert.deepEqual(scopes.get(trail), [source, 'services/runtime-api']);
+});
+
+test('courtyard registration validates its Creator consumer and rejects workflow or registry drift', async () => {
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = (file) =>
+    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const files = [
+    ...['ci', 'mobile', 'pages-validate', 'carding-car'].map(
+      (name) => '.github/workflows/' + name + '.yml',
+    ),
+    'turbo.json',
+    'scripts/reuse-cocos-artifacts.mjs',
+  ];
+  const base = 'a039a02b7fc2d101cc32d170d1dd00d6dd14c6cc';
+  const preset = 'infra/builds/courtyard-chess.mjs';
+  const source = 'games/local/courtyard-chess';
+  const readBase = (file) => execFileSync('git', ['show', base + ':' + file], { encoding: 'utf8' });
+  const context = {
+    games,
+    packages,
+    readBase,
+    readHead,
+    readBaseEntry: (file) => (file === preset ? '' : 'present'),
+    changedPaths: [...files, preset],
+  };
+  const scopes = reviewedSharedFileScopes(context);
+  for (const file of files) assert.deepEqual(scopes.get(file), [source], file);
+  assert.deepEqual(scopes.get(preset), [source, 'platforms/wechat', 'platforms/taptap']);
+  for (const file of context.changedPaths) {
+    const forged = (name) =>
+      name !== file
+        ? readHead(name)
+        : name.endsWith('.yml')
+          ? readHead(name).replace('actions/download-artifact@v8', 'actions/download-artifact@v5')
+          : name === 'turbo.json'
+            ? readHead(name).replace('"cache": false', '"cache": true')
+            : readHead(name) + '\nunknown();';
+    assert.notEqual(forged(file), readHead(file), file);
+    assert(
+      !reviewedSharedFileScopes({ ...context, changedPaths: [file], readHead: forged }).has(file),
+      file,
+    );
+  }
+  const adapter = 'scripts/competition-service-config.test.mjs';
+  const historic = reviewedSharedFileScopes({
+    ...context,
+    changedPaths: [adapter],
+    readHead: readBase,
+  });
+  assert(historic.has(adapter) && !historic.get(adapter).includes(source));
+  const withoutAdapter = reviewedSharedFileScopes({
+    ...context,
+    changedPaths: [adapter],
+    readHead: (file) => (file === 'scripts/h5-ad-config.mjs' ? readBase(file) : readHead(file)),
+  });
+  assert(!withoutAdapter.has(adapter));
+  for (const missing of [
+    { games: games.filter((g) => g.source !== source) },
+    { packages: packages.filter((pkg) => pkg.dir !== source) },
+  ]) {
+    const input = 'platforms/creator-club/build.mjs',
+      advertising = 'scripts/h5-ad-config.mjs';
+    const incomplete = reviewedSharedFileScopes({
+      ...context,
+      ...missing,
+      changedPaths: [preset, input, advertising],
+    });
+    for (const file of [preset, input, advertising]) assert(!incomplete.has(file), file);
+  }
+});
+
+test('courtyard deployments select real consumers and reject changes outside the approved migrations', async () => {
+  const { clubInputGroup } = await import('./creator-club-scope.mjs');
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = (file) =>
+    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const base = 'a039a02b7fc2d101cc32d170d1dd00d6dd14c6cc';
+  const sql = [
+    'infra/migrations/030-courtyard-chess-club.sql',
+    'infra/admin-console/migrations/010-courtyard-chess-control.sql',
+  ];
+  const changedPaths = [
+    'scripts/club-preview.mjs',
+    'infra/docker/carrom-preview.conf',
+    'scripts/competition.mjs',
+    'scripts/platform.mjs',
+    'scripts/deploy-tencent.mjs',
+    ...sql,
+  ];
+  const readBase = (file) => execFileSync('git', ['show', base + ':' + file], { encoding: 'utf8' });
+  const context = {
+    readBase,
+    readHead,
+    games,
+    packages,
+    changedPaths,
+    readBaseEntry: (f) => (sql.includes(f) ? '' : 'existing'),
+  };
+  const scopes = reviewedSharedFileScopes(context);
+  for (const file of changedPaths) {
+    for (const source of [
+      'games/local/courtyard-chess',
+      'games/local/travel-bund',
+      'games/local/carrom-club',
+      'services/runtime-api',
+      'services/management-api',
+      'apps/admin-web',
+    ])
+      assert(scopes.get(file)?.includes(source), file + ' -> ' + source);
+    assert.equal(
+      clubInputGroup(file, { ...context, readHead: (f) => readHead(f) + '\nextra' }),
+      null,
+    );
+    const extra = sql.includes(file)
+      ? { readBaseEntry: () => 'existing' }
+      : { readBase: (f) => readBase(f) + '\nextra' };
+    assert.equal(clubInputGroup(file, { ...context, ...extra }), null);
+  }
 });

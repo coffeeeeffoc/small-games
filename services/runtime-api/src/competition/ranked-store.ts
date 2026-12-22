@@ -59,11 +59,18 @@ export function createRankedStore(
         );
         run.killEpoch = policy?.killEpoch ?? 0;
         const rule = retainedRule(rules, run.game, run.version, release?.ranked)!;
-        if (run.game === 'chase-thief' || run.game === 'travel-bund') {
-          const { level } = (run.state as { run: { level: number } }).run;
+        if (
+          run.game === 'chase-thief' ||
+          run.game === 'travel-bund' ||
+          run.game === 'courtyard-chess'
+        ) {
+          const puzzles = run.game === 'courtyard-chess';
+          const level = puzzles
+            ? (run.state as { number: number }).number
+            : (run.state as { run: { level: number } }).run.level;
           if (level > 1) {
             const unlocked = await tx.execute(
-              sql`select 1 from runtime.club_clears where game=${run.game} and player_id=${run.playerId} and mode='campaign' and level=${level - 1}`,
+              sql`select 1 from runtime.club_clears where game=${run.game} and player_id=${run.playerId} and mode=${puzzles ? 'tactics' : 'campaign'} and level=${level - 1}`,
             );
             if (!unlocked.length) throw new CompetitionError('LEVEL_LOCKED', 422);
           }

@@ -357,6 +357,11 @@ test('runtime bundle includes multiplayer carrom physics and level data without 
       'games/local/chase-thief/assets/scripts/core/simulation.ts',
       'games/local/chase-thief/assets/scripts/core/route.ts',
       'games/local/chase-thief/assets/scripts/core/race.ts',
+      'games/local/courtyard-chess/rules/boards.mjs',
+      'games/local/courtyard-chess/rules/catalog.mjs',
+      'games/local/courtyard-chess/rules/game.mjs',
+      'games/local/courtyard-chess/rules/special.mjs',
+      'games/local/courtyard-chess/rules/problems.mjs',
       'games/local/night-overwatch/assets/scripts/core/Duel.ts',
       'games/local/night-overwatch/assets/scripts/core/Replay.ts',
       'games/local/night-overwatch/assets/scripts/core/Simulation.ts',
@@ -428,6 +433,11 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'games/local/chase-thief/assets/scripts/core/simulation.ts',
       'games/local/chase-thief/assets/scripts/core/route.ts',
       'games/local/chase-thief/assets/scripts/core/race.ts',
+      'games/local/courtyard-chess/rules/boards.mjs',
+      'games/local/courtyard-chess/rules/catalog.mjs',
+      'games/local/courtyard-chess/rules/game.mjs',
+      'games/local/courtyard-chess/rules/special.mjs',
+      'games/local/courtyard-chess/rules/problems.mjs',
       'games/local/night-overwatch/assets/scripts/core/Duel.ts',
       'games/local/night-overwatch/assets/scripts/core/Replay.ts',
       'games/local/night-overwatch/assets/scripts/core/Simulation.ts',
@@ -469,6 +479,7 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'services/runtime-api/rules/skybound-ranked.mjs',
       'services/runtime-api/rules/bund.mjs',
       'services/runtime-api/rules/chase.mjs',
+      'services/runtime-api/rules/courtyard.mjs',
       'games/local/cage-rescue/src/core.mjs',
       'games/local/cage-rescue/src/levels.mjs',
       'games/local/tower-brake/engine.mjs',
@@ -488,6 +499,11 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'games/local/chase-thief/assets/scripts/core/simulation.ts',
       'games/local/chase-thief/assets/scripts/core/route.ts',
       'games/local/chase-thief/assets/scripts/core/race.ts',
+      'games/local/courtyard-chess/rules/boards.mjs',
+      'games/local/courtyard-chess/rules/catalog.mjs',
+      'games/local/courtyard-chess/rules/game.mjs',
+      'games/local/courtyard-chess/rules/special.mjs',
+      'games/local/courtyard-chess/rules/problems.mjs',
       'games/local/night-overwatch/assets/scripts/core/Duel.ts',
       'games/local/night-overwatch/assets/scripts/core/Replay.ts',
       'games/local/night-overwatch/assets/scripts/core/Simulation.ts',
@@ -522,9 +538,10 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
         'travel-bund',
         'cops-robbers',
         'xiangqi-five',
+        'courtyard-chess',
       ],
     );
-    for (const id of ['cops-robbers', 'xiangqi-five']) {
+    for (const id of ['cops-robbers', 'xiangqi-five', 'courtyard-chess']) {
       const game = rankedRules.find((item) => item.id === id);
       for (const board of game.boards) assert(game.create(board.id, 7, '1').position);
     }

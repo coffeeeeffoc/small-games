@@ -751,6 +751,20 @@ export function nineNativeFileScopes({
             ),
           );
           assert(host.includes('<script src="./dev-mode.js"></script>'));
+        } else if (pkg.dir === 'games/local/courtyard-chess') {
+          assert.equal(build, 'node scripts/build.mjs web-mobile');
+          assert.deepEqual(custom, { runtime: 'dev-mode.js', buildSource: 'scripts/build.mjs' });
+          const producer = readHead(pkg.dir + '/' + custom.buildSource);
+          assert(producer.includes("'../../../../platforms/creator-club/build.mjs'"));
+          assert(producer.includes('await installWeb(out, game,'));
+          assert(producer.includes("await readFile(path.join(root, 'dev-mode.js'))"));
+          const host = readHead('platforms/creator-club/build.mjs');
+          assert(
+            host.includes(
+              "await cp(path.join(repo, 'platforms/h5/dev-mode.js'), path.join(directory, 'dev-mode.js'))",
+            ),
+          );
+          assert(host.includes('<script src="./dev-mode.js"></script>'));
         } else assert.equal(custom, undefined);
         let entry;
         if (!generated) {

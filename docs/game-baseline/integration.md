@@ -37,6 +37,14 @@
 
 **B2 公告与补偿示例。** 依照[配置中心](../admin-console/control-center.md#克朗棋与三款-creator-游戏的公告和补偿)选定游戏，保存带金币补偿的草稿，确认玩家不可见，再发布并在信箱领取。新三款管理入口为 `/api/control/game-announcements/<game>`。Runtime 从已发布投影复核有效期和金额，锁定钱包后以 `bulletin:<公告ID>` 记领，并用 `runtime.carrom_wallet_receipts` 保存分游戏、玩家、请求的回执。重进信箱可见已领取，改金额再发布不会追加，补发新建公告。核对发布审计、玩家领取标记和交易结果，不能把发布日志当作逐人领取明细。按登录区间或指定玩家投递多种附件可参考[夜航运营](../admin-console/control-center.md#夜航公告补偿与游戏版本)，这部分需另做适配。
 
+## 混合匹配和限时回合
+
+[规则端口](../../services/runtime-api/src/competition/types.ts)提供可选的 `pickMatchMode` 和 `turnClock`。混合队列由服务端抽取模式与变体，只在首次配对时决定并保存。定向房间用房主选择的合法规则，重试、刷新和断线恢复读取原值。客户端显示的名称、局内示例和服务端允许的操作使用同一规则目录，明确不对称角色和第三方的分配方式。
+
+- 在房间锁内先检查旧截止时间，再接纳心跳或走子。开局亮相、教学、思考、掉线提示和恢复窗口分别配置。只有完整换手才更新思考截止时间。强制连跳、取子和同步暗选要说明是否共享本手时间。同步暗选在全部提交前隐藏他人的值，连重发回执也要按座位过滤。
+- [对局时钟](../../services/runtime-api/src/competition/turn-clock.ts)给出下次需要检查的时刻。请求和无人操作的后台清理都能触发同一结算。客户端按服务器时间计算倒计时，掉线只提示和重试，不能自行判胜或发奖。再来一局先清理旧房的输入和延迟响应。可参考[双浏览器验收](../../games/local/courtyard-chess/tests/community.mjs)。
+- 本地联调用独立的测试配置和实际 HTTPS 入口检查身份、排队、邀请、恢复、超时和补偿。仅向公网转发游戏静态资源及允许的玩家接口，管理服务保留本地访问边界。对已有游戏保留原有的时钟和匹配方式。
+
 ## 构建与广告
 
 把每款游戏的公开配置集中在根 [game-build.local.mjs](../../game-build.local.mjs)。新游戏参照 `clubChannels`、`clubProfile` 和 `profiles`，逐游戏、逐渠道登记目标、包类型、服务地址、联网开关、公开 AppID、广告位与输出。同步核对[打包器的实际支持名单](../../scripts/build-games.mjs)、[H5 广告注入](../../scripts/h5-ad-config.mjs)、[Creator 构建](../../platforms/creator-club/build.mjs)和[增量消费者](../../scripts/creator-club-scope.mjs)。仅在配置中多写一个 ID 不会自动生成宿主适配。登录密钥和后台凭证留在服务端。

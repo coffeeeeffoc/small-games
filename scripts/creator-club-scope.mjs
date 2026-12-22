@@ -233,8 +233,26 @@ const bundReviews = Object.freeze({
   'scripts/competition-gateway.test.mjs':
     '40d07ce345d19ce09e5f2d8ce8e5be73bd1ce2bfdca8b5874c7dc31daeb7ed81',
 });
+// Courtyard Chess expands the club proxy and the two migration lists.
+// Each cumulative baseline below must also pass its historical proof.
+const courtyardMigrations = Object.freeze({
+  'infra/migrations/030-courtyard-chess-club.sql':
+    '958766680172424a6a99c151222f5f2e73fec325ef0ee380a624dd0c4611f47d',
+  'infra/admin-console/migrations/010-courtyard-chess-control.sql':
+    '2b0dcd71784d2e96748ed60caccca7017ac0b0768e7e3aab85adcb49e4958a80',
+});
+const courtyardRevisions = Object.freeze({
+  'scripts/competition.mjs': 'ae3ef90293803ce9833cdf3b984cd481455b39c87220f32722f25029669e53ae',
+  'scripts/platform.mjs': 'e785631e8e3cf8bdc9187becfc881de4529c0ce0c48cca2034682a8a66f3b5ea',
+  'scripts/deploy-tencent.mjs': 'b44fbe897c39c8428bbbcd783405164d832864fff28d11e3abd1501189316df8',
+  'infra/docker/carrom-preview.conf':
+    'fb8e67ed5a1d7a2be9f650800f08d31229fe055d4f2186a7257c2bd1ffe1ce0e',
+  'scripts/club-preview.mjs': '712cfd401e15b6e2c5e3d2ba7711fdff9e9a5fac1bd56bc5fbbde3ea01efca0d',
+});
 const pagesEntry = 'scripts/pages-creator-club.mjs';
 export const isClubInput = (file) =>
+  Object.hasOwn(courtyardMigrations, file) ||
+  Object.hasOwn(courtyardRevisions, file) ||
   file === pagesEntry ||
   projectFiles.has(file) ||
   Object.hasOwn(reviews, file) ||
@@ -242,6 +260,31 @@ export const isClubInput = (file) =>
   Object.hasOwn(localPreviewReviews, file);
 const digest = (text) => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
 export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
+  if (Object.hasOwn(courtyardMigrations, file)) {
+    return readBaseEntry?.(file) === '' && digest(readHead(file)) === courtyardMigrations[file]
+      ? 'courtyardServices'
+      : null;
+  }
+  if (
+    Object.hasOwn(courtyardRevisions, file) &&
+    digest(readHead(file)) === courtyardRevisions[file]
+  ) {
+    const base = digest(readBase(file));
+    if (Object.hasOwn(rescueServiceReviews, file))
+      return [
+        bundReviews[file],
+        chaseReviews[file],
+        skyboundReviews[file].after,
+        rescueServiceReviews[file],
+      ].includes(base)
+        ? 'courtyardServices'
+        : null;
+    const index = localPreviewReviews[file].indexOf(base);
+    const previous = file === 'infra/docker/carrom-preview.conf' ? [1, 3, 4] : [1, 2];
+    return base === bundReviews[file] || base === chaseReviews[file] || previous.includes(index)
+      ? 'courtyardPreview'
+      : null;
+  }
   if (file === pagesEntry) {
     const source = readHead(file);
     return source?.includes("from '../platforms/creator-club/stage.mjs'") &&

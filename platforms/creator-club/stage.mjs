@@ -8,7 +8,8 @@ import { createSounds } from './sounds.mjs';
 export const repo = fileURLToPath(new URL('../../', import.meta.url));
 export const shared = path.join(repo, 'platforms/creator-club');
 export const clubGames = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'];
-export const creatorGames = [...clubGames, 'my-orchard'];
+export const creatorClubAdapters = [...clubGames, 'courtyard-chess'];
+export const creatorGames = [...creatorClubAdapters, 'my-orchard'];
 export const wechatCreatorGames = [...creatorGames, 'chase-thief'];
 export const localApi = 'https://nas.hc2a5c9f0.nyat.app:29549/games-test/api/competition/v1';
 export function gameRoot(id) {
@@ -65,7 +66,12 @@ export async function stageProject(id, target) {
       await cp(path.join(root, 'creator', name), path.join(scripts, name));
     return { stage, game, root };
   }
-  if (!chase) await createSounds(resources, id);
+  if (id === 'courtyard-chess') {
+    const { courtyardSounds } = await import(
+      '../../games/local/courtyard-chess/scripts/sounds.mjs'
+    );
+    await courtyardSounds(resources);
+  } else if (!chase) await createSounds(resources, id);
   const roots = new Map([
     [path.join(repo, 'platforms/competition'), 'shared/competition'],
     [path.join(shared, 'src'), ''],

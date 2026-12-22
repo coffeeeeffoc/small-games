@@ -54,6 +54,7 @@ function GameBulletinEditor({
         <label htmlFor="bulletin-game">目标游戏</label>
         <Select
           id="bulletin-game"
+          virtual={false}
           value={game}
           style={{ minWidth: 160 }}
           disabled={changed || op.busy}

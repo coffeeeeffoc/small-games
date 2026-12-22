@@ -31,9 +31,14 @@ export function fixture() {
     games: Object.fromEntries(
       CONTROL_GAME_IDS.map((id) => [
         id,
-        ['night-overwatch', 'tetracube', 'skybound-odyssey', 'chase-thief', 'travel-bund'].includes(
-          id,
-        )
+        [
+          'night-overwatch',
+          'tetracube',
+          'skybound-odyssey',
+          'chase-thief',
+          'travel-bund',
+          'courtyard-chess',
+        ].includes(id)
           ? 'disabled'
           : 'enabled',
       ]),

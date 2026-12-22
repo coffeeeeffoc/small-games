@@ -16,6 +16,16 @@ export type Rule = {
   durationMs: number;
   description?: string;
   duel?: boolean;
+  /** Optional shared-clock two-seat games. Expiry is measured from startedAt. */
+  pickMatchMode?(): string;
+  turnClock?: {
+    revealMs: number;
+    tutorialMs: number;
+    warnMs: number;
+    graceMs: number;
+    expires(state: unknown): number;
+    expire(state: unknown, offlineSeats?: number[]): void;
+  };
   lobby?: boolean;
   noTimeLimit?: boolean;
   takeover?(state: unknown, seat: number): unknown;
@@ -84,6 +94,7 @@ export type Room = {
   players: Member[];
   createdAt: number;
   startedAt?: number;
+  wakeAt?: number;
   deadline: number;
   results?: unknown;
   rematch?: string;

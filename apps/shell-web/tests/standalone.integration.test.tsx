@@ -67,6 +67,7 @@ it.each(games)('opens standalone Game $id and removes its frame on exit', async 
       id === 'place-and-clear' ||
       id === 'cage-rescue' ||
       id === 'chase-thief' ||
+      id === 'courtyard-chess' ||
       id === 'merge-front' ||
       id === 'tetracube' ||
       id === 'tower-brake' ||

@@ -24,7 +24,9 @@ export class Attempt {
         .api('/runs/cops-robbers-realtime/start' + this.query, {})
         .catch(() => null);
     } else {
-      const version = net.id === 'xiangqi-five' ? 'five-puzzles-v1' : 'patrol-puzzles-v1';
+      const version =
+        net.c.g.puzzleVersion ??
+        (net.id === 'xiangqi-five' ? 'five-puzzles-v1' : 'patrol-puzzles-v1');
       this.started = net
         .call('/runs', { board: mode, levelId: String(level), version })
         .catch(() => null);

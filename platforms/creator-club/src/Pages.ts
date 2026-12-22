@@ -199,7 +199,7 @@ function levels(c: Club) {
         v.image(14, cx + 14, cy - 2, Math.min(24, w * 0.35, h * 0.58));
       } else v.text(level, cx, cy - (stars ? 9 : 2), 22, active ? t.action : t.ink, w - 6, true);
       if (stars) {
-        const count = v.ink ? 2 : 3;
+        const count = v.ink || v.style === 'yard' ? 2 : 3;
         for (let j = 0; j < count; j++)
           v.image(
             12,
@@ -225,7 +225,7 @@ function settings(c: Club) {
   const wide = v.wide,
     room = b.h - 38;
   const keys = ['sound', 'vibrate', 'reduced', 'highContrast'] as const;
-  const titles = ['音效', '触感反馈', '减弱动态', '高对比度'];
+  const titles = [v.style === 'yard' ? '总声音' : '音效', '触感反馈', '减弱动态', '高对比度'];
   const toggles = wide
     ? area(b.x, b.y, b.w * 0.41, Math.min(286, room))
     : area(b.x, b.y, b.w, Math.min(room * 0.48, 298));
@@ -273,7 +273,19 @@ function settings(c: Club) {
     ? area(b.x + b.w * 0.43, b.y, b.w * 0.57, toggles.h)
     : area(b.x, toggles.bottom + 12, b.w, room - toggles.h - 12);
   const choices: Action[] = [];
-  for (const slot of ['主题', '主题色', '转场', '皮肤', '特效']) {
+  if (v.style === 'yard') {
+    choices.push([
+      '音乐 · ' + (c.data.options.music === false ? '关' : '开'),
+      () => {
+        c.data.options.music = c.data.options.music === false;
+        c.save.write();
+        c.refresh();
+      },
+    ]);
+  }
+  for (const slot of v.style === 'yard'
+    ? ['主题', '棋盘', '皮肤', '特效']
+    : ['主题', '主题色', '转场', '皮肤', '特效']) {
     const good = c.net.goods.find((item) => item.id === c.equip[slot]);
     choices.push([
       slot + ' · ' + (good?.name || '默认'),
@@ -408,15 +420,29 @@ function dev(c: Club) {
   );
 }
 function help(c: Club) {
-  const b = header(c, '玩法说明', 12, [
-    c.net.active ? '回到对局' : c.origin === 'pause' ? '继续游戏' : '开始游戏',
-    () => {
-      if (c.net.active) c.go(c.online ? 'play' : 'room');
-      else if (c.origin === 'pause') c.go('play');
-      else c.g.primary();
-    },
-    'hot',
-  ]);
+  const b = header(
+    c,
+    '玩法说明',
+    12,
+    c.v.style === 'yard' && c.origin === 'home'
+      ? [
+          '重开引导',
+          () => {
+            c.data.helpSeen = {};
+            c.save.write();
+            c.toast('下次进入各页时显示引导');
+          },
+        ]
+      : [
+          c.net.active ? '回到对局' : c.origin === 'pause' ? '继续游戏' : '开始游戏',
+          () => {
+            if (c.net.active) c.go(c.online ? 'play' : 'room');
+            else if (c.origin === 'pause') c.go('play');
+            else c.g.primary();
+          },
+          'hot',
+        ],
+  );
   const v = c.v;
   list(
     c,
@@ -566,6 +592,10 @@ function finish(c: Club) {
 export function render(c: Club) {
   const v = c.v,
     page = c.page;
+  if (c.g.renderPage?.()) {
+    overlays(c);
+    return;
+  }
   if (page === 'home') home(c);
   else if (['play', 'celebrate', 'result', 'pause', 'emotes'].includes(page)) {
     if (v.frames.scene) screen(c);
@@ -642,5 +672,6 @@ export function render(c: Club) {
         social(c);
     }
   }
+  c.g.showHints?.();
   overlays(c);
 }

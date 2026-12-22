@@ -50,7 +50,7 @@ it('retains only the selected Game public parameters', () => {
   ).toBe(`${river}?route=bridges&renderDetail=original`);
 });
 
-it.each(['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube'])(
+it.each(['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube', 'courtyard-chess'])(
   'retains only an unambiguous public invitation for %s',
   (id) => {
     const query = 'room=0051ABCDEF89';

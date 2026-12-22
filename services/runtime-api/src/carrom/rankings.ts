@@ -81,7 +81,7 @@ export async function recordRankedClear(
   } else if (game === 'tetracube' && board === 'campaign') {
     score = (state as { game: { score: number } }).game.score;
     elapsed = now() - run.createdAt;
-  } else if (game === 'cops-robbers' || game === 'xiangqi-five') {
+  } else if (game === 'cops-robbers' || game === 'xiangqi-five' || game === 'courtyard-chess') {
     score = Math.max(1, 1000 - 10 * result.secondary);
     elapsed = now() - run.createdAt;
   } else return;
@@ -137,7 +137,9 @@ export async function clubBoard(
               ? { campaign: 120, relay: 120, quick: 120 }
               : game === 'xiangqi-five'
                 ? { tactics: 8 }
-                : { challenge: 100, quick: 3 };
+                : game === 'courtyard-chess'
+                  ? { tactics: 16 }
+                  : { challenge: 100, quick: 3 };
   const duel = board === 'points' || board === 'win-rate';
   if (
     duel

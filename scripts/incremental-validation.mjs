@@ -469,7 +469,7 @@ export function incrementalPlan({
           fileScopes.get(file).includes('games/local/cops-robbers-realtime')) ||
         file === 'services/runtime-api/rules/club-challenges.mjs' ||
         file === 'games/submodules/xiangqi-five' ||
-        ['cops-robbers', 'cops-robbers-realtime'].some((id) =>
+        ['cops-robbers', 'cops-robbers-realtime', 'courtyard-chess'].some((id) =>
           file.startsWith('games/local/' + id + '/creator/'),
         ),
     ),

@@ -67,6 +67,12 @@ it('packages an executable carrom rule with its engine and content, without ship
       'services/runtime-api/rules/tetracube.mjs',
       'services/runtime-api/rules/skybound.mjs',
       'services/runtime-api/rules/rescue.mjs',
+      'services/runtime-api/rules/courtyard.mjs',
+      'games/local/courtyard-chess/rules/boards.mjs',
+      'games/local/courtyard-chess/rules/catalog.mjs',
+      'games/local/courtyard-chess/rules/game.mjs',
+      'games/local/courtyard-chess/rules/special.mjs',
+      'games/local/courtyard-chess/rules/problems.mjs',
       'services/runtime-api/rules/chase.mjs',
       'services/runtime-api/rules/bund.mjs',
       'games/local/travel-bund/src/night/trail.mjs',
@@ -124,6 +130,7 @@ it('packages an executable carrom rule with its engine and content, without ship
       'travel-bund',
       'cops-robbers',
       'xiangqi-five',
+      'courtyard-chess',
     ]);
     for (const item of rankedRules.filter((rule: { id: string }) =>
       ['cage-rescue', 'tower-brake'].includes(rule.id),

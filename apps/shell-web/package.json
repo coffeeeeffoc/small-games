@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@coffeeeeffoc/carrom-club": "workspace:*",
+    "@coffeeeeffoc/courtyard-chess": "workspace:*",
     "@coffeeeeffoc/chase-thief": "workspace:*",
     "@coffeeeeffoc/game-moss-garden": "workspace:*",
     "@coffeeeeffoc/ball-roguelite": "workspace:*",

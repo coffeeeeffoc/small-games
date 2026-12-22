@@ -20,6 +20,12 @@ Optional, separately approved competition HTTPS ingress uses the exact `competit
 
 三款 Creator 联机版从 `platforms/creator-club` 装配。公共场景或功能文件改动在 `scripts/creator-club-scope.mjs` 显式登记，核对 `clubGames`、服务与 H5 广告注册表和实际构建导入，再选择两款围捕及象五子棋。共享打包器仍检查完整的 H5 消费列表，数据库迁移同时选择克朗棋、Runtime、Management 和管理端。聚合站本机别名只接受已审阅的 Vite 配置与原锁文件，其他依赖变更仍需单独证明。增量工具执行 Creator 配置、广告桥、TapTap 原生转换入口以及关卡回放契约。工具测试不会启动本地微信开发者工具或连接个人隧道，真实构建和操作记录按 [Creator 验证说明](../../platforms/creator-club/README.md) 单独留存。
 
+## Creator 共享对局与打包入口
+
+童年石子棋使用 Creator 共用房间、联机客户端、广告桥和 TapTap H5 配置。原三款对局的旧入口与验收矩阵仍按原范围检查。共享打包器按两个广告游戏列表合并后的实际消费者选择，构建类型检查覆盖 32 款游戏。客户端身份检查同时校验两份镜像，开发模式检查追踪独立构建脚本到共享的 Web 入口和脚本复制。
+
+接入新的 Creator 制品时，增量检查逐项对照已有游戏的上传、下载、复用、校验、缓存变量及构建矩阵。移除新增接线后，原有工作流的任务、步骤、权限与条件必须保持一致。游戏缺失、目录重复、构建方式改变或附带其他命令均需单独界定影响。
+
 ## 按需运行本地候选校验
 
 普通 `git push` 的 `pre-push` 仅提示手动命令，不自动执行长时校验。`core.hooksPath` 与 `pre-commit` 格式检查保留；Git 的非快进保护和远端接收检查仍生效。需要完整增量校验时，先提交并同步远端，再运行 `pnpm validate:candidate --base <远端准确SHA> --head <候选准确SHA>`。原始 `pnpm validate:push` stdin 协议及 `pnpm push:no-verify` 兼容入口继续保留。

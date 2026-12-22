@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Room transactions and settlement share lock ordering; keep them visible in one store. */
+import { syncTurnClock } from './turn-clock.js';
 import { publishedNightRelease, retainedRule, type NightRelease } from './night-release.js';
 import {
   createHash,
@@ -243,7 +244,7 @@ export function createCompetitionStore(
         : release;
     const rule = clientRule(game, options.buildId, currentRelease);
     assertGameControl(policy, policy?.killEpoch, true);
-    if (rule.lobby) await lockMatch(executor, game);
+    if (rule.lobby || rule.turnClock) await lockMatch(executor, game);
     await assertResourceAuth(executor, auth, game, now());
     if (options.mode && !rule.modes?.some((mode) => mode.id === options.mode))
       throw new CompetitionError('INVALID_MODE', 422);
@@ -254,6 +255,8 @@ export function createCompetitionStore(
       (!rule.roles || ![...rule.roles, 'random'].includes(options.initiative))
     )
       throw new CompetitionError('INVALID_ROLE', 422);
+    if (rule.turnClock && (await activeRoom(executor, game, playerId, policy?.killEpoch ?? 0)))
+      throw new CompetitionError('ACTIVE_ROOM');
     if (rule.lobby) {
       await lockMatch(executor, game);
       const own = await activeRoom(executor, game, playerId);
@@ -377,7 +380,11 @@ export function createCompetitionStore(
       game: room.game,
       version: room.version,
       status: room.status,
-      mode: room.mode,
+      mode:
+        room.quickMatch && room.status === 'waiting' && rule?.pickMatchMode ? undefined : room.mode,
+      ...(rule?.turnClock && room.startedAt
+        ? { tutorialAt: room.startedAt - rule.turnClock.tutorialMs }
+        : {}),
       ...(room.quickMatch ? { quickMatch: true } : {}),
       ...(room.passwordHash ? { locked: true } : {}),
       capacity: rule?.roomSize?.(room.mode) ?? 2,
@@ -497,6 +504,7 @@ export function createCompetitionStore(
               'cage-rescue',
               'chase-thief',
               'travel-bund',
+              'courtyard-chess',
             ].includes(room.game)
               ? 8 * 3600000
               : 0)) /
@@ -554,7 +562,13 @@ export function createCompetitionStore(
     if (room.game === 'night-overwatch')
       for (const member of room.players) assertStart(room, currentRelease, member.buildId);
     room.status = 'playing';
-    room.startedAt = now() + (rule.lobby ? 1200 : 0);
+    room.startedAt =
+      now() +
+      (rule.turnClock
+        ? rule.turnClock.tutorialMs + (room.quickMatch ? rule.turnClock.revealMs : 0)
+        : rule.lobby
+          ? 1200
+          : 0);
     room.deadline = rule.noTimeLimit ? Number.MAX_SAFE_INTEGER : room.startedAt + rule.durationMs;
     room.firstRole =
       room.initiative === 'random' ? rule.roles?.[randomInt(rule.roles.length)] : room.initiative;
@@ -577,7 +591,7 @@ export function createCompetitionStore(
       room.loadouts = room.players.map((p) => snapshots.get(p.id)!);
     }
     for (const player of room.players) {
-      if (rule.lobby) {
+      if (rule.lobby || rule.turnClock) {
         player.seenAt = room.startedAt;
         player.disconnected = false;
         delete player.reconnectUntil;
@@ -587,16 +601,28 @@ export function createCompetitionStore(
         player.state = rule.configure(player.state, room.loadouts);
       player.before = rule.unrated ? null : (await ranking(boardOf(rule), player.id, tx)).me;
     }
+    if (rule.turnClock) syncTurnClock(room, rule.turnClock, now());
+  }
+  async function updateClock(tx: Tx, room: Room, rule: Rule, heartbeat?: string) {
+    if (!rule.turnClock || room.status !== 'playing') return false;
+    const expired = syncTurnClock(room, rule.turnClock, now(), heartbeat);
+    if (expired) await finish(room, tx, true);
+    if (expired || heartbeat === undefined)
+      await tx.execute(
+        sql`update runtime.competition_rooms set data=${json(room)}::jsonb where code=${room.code}`,
+      );
+    return expired;
   }
   async function lockMatch(tx: Database | Tx, game: string) {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended('competition-match:' || ${game},0))`,
     );
   }
-  async function activeRoom(tx: Database | Tx, game: string, playerId: string) {
+  async function activeRoom(tx: Database | Tx, game: string, playerId: string, epoch?: number) {
     const rows = await tx.execute(sql`select data from runtime.competition_rooms
       where data->>'game'=${game} and data->>'status' in ('waiting','playing') and expires_at>${now()}
       ${game === 'night-overwatch' ? sql`` : sql`and data->>'version'=${ruleFor(game).version}`}
+      ${epoch === undefined ? sql`` : sql`and coalesce((data->>'killEpoch')::bigint,0)=${epoch}`}
       and exists(select 1 from jsonb_array_elements(data->'players') p where p->>'id'=${playerId} and coalesce((p->>'takenOver')::boolean,false)=false)
       order by data->>'createdAt' desc limit 1 for update`);
     return rows[0]?.data as Room | undefined;
@@ -727,7 +753,17 @@ export function createCompetitionStore(
           order by (data->'players' @> ${json([{ id: playerId }])}::jsonb) desc,
             (data->>'createdAt')::bigint,code limit 1 for update`);
         let ticket = hit?.data as Room | undefined;
-        if (ticket?.players.some((p) => p.id === playerId)) return view(ticket, playerId, tx);
+        if (ticket?.players.some((p) => p.id === playerId)) {
+          if (rule.turnClock && ticket.status === 'playing') {
+            await updateClock(tx, ticket, rule, playerId);
+            await tx.execute(
+              sql`update runtime.competition_rooms set data=${json(ticket)}::jsonb where code=${ticket.code}`,
+            );
+          }
+          return view(ticket, playerId, tx);
+        }
+        if (rule.turnClock && (await activeRoom(tx, game, playerId, policy?.killEpoch ?? 0)))
+          throw new CompetitionError('ACTIVE_ROOM');
         // A dropped response may only reclaim the caller's existing ticket.
         // Never create a queue or pair them with another player on recovery.
         if (queue?.recover) throw new CompetitionError('ROOM_NOT_FOUND', 404);
@@ -739,6 +775,12 @@ export function createCompetitionStore(
             state: null,
             seq: 0,
           });
+          if (rule.pickMatchMode) {
+            ticket.mode = rule.pickMatchMode();
+            if (!rule.modes?.some((m) => m.id === ticket!.mode))
+              throw new CompetitionError('INVALID_MODE', 422);
+            if (randomInt(2)) ticket.players.reverse();
+          }
           await start(ticket, tx);
         } else {
           ticket = await create(
@@ -1352,11 +1394,13 @@ export function createCompetitionStore(
       const policy =
         operation !== 'leave' ||
         lobby ||
+        ruleFor(previewRoom.game, previewRoom.version).turnClock ||
         ['skybound-odyssey', 'cage-rescue', 'chase-thief', 'travel-bund'].includes(previewRoom.game)
           ? await gamePolicy(control, tx, previewRoom.game)
           : undefined;
       if (
         lobby ||
+        rules.get(previewRoom.game)?.turnClock ||
         previewRoom.quickMatch ||
         previewRoom.mode === 'match' ||
         previewRoom.mode === 'bot'
@@ -1441,6 +1485,13 @@ export function createCompetitionStore(
       }
       if (room.version !== rule.version) throw new CompetitionError('RULE_VERSION_CHANGED');
       if (rule.lobby) return lobbyAction(room, playerId, operation, input, tx, policy);
+      const heartbeat =
+        !!rule.turnClock &&
+        !invalid &&
+        room.status === 'playing' &&
+        room.players.some((p) => p.id === playerId);
+      if (heartbeat && (await updateClock(tx, room, rule, playerId)))
+        return view(room, playerId, tx);
       if (operation === 'leave') {
         const seat = room.players.findIndex((p) => p.id === playerId);
         if (seat < 0) throw new CompetitionError('NOT_A_MEMBER', 403);
@@ -1467,6 +1518,11 @@ export function createCompetitionStore(
         if (receipts[0]) {
           if (receipts[0].action_hash !== hash(json(input.action)))
             throw new CompetitionError('SEQUENCE_CONFLICT');
+          // A retry acknowledges the old move but still renews the live seat.
+          if (heartbeat)
+            await tx.execute(
+              sql`update runtime.competition_rooms set data=${json(room)}::jsonb where code=${code}`,
+            );
           return view(room, playerId, tx);
         }
       }
@@ -1503,6 +1559,8 @@ export function createCompetitionStore(
       if (room.quickMatch && !['leave', 'get', 'actions'].includes(operation))
         throw new CompetitionError('MATCH_QUEUE_ONLY');
       if (operation === 'join' && !member) {
+        if (rule.turnClock && (await activeRoom(tx, room.game, playerId, policy?.killEpoch ?? 0)))
+          throw new CompetitionError('ACTIVE_ROOM');
         await password(room, input.password);
         if (room.rematchMembers && !room.rematchMembers.includes(playerId))
           throw new CompetitionError('NOT_A_MEMBER', 403);
@@ -1573,6 +1631,8 @@ export function createCompetitionStore(
             throw new CompetitionError('ILLEGAL_ACTION', 422);
           }
           member.seq = input.seq;
+          if (rule.turnClock && !rule.result(owner.state, seat).finished)
+            syncTurnClock(room, rule.turnClock, now(), playerId);
           await tx.execute(
             sql`insert into runtime.competition_actions values(${code},${playerId},${input.seq},${actionHash},${now()})`,
           );
@@ -1726,6 +1786,20 @@ export function createCompetitionStore(
         ]),
       );
       for (const rule of sweepRules.values()) {
+        if (rule.turnClock) {
+          await db.transaction(async (tx) => {
+            const policy = await gamePolicy(control, tx, rule.id);
+            if (policy?.state === 'disabled') return;
+            await lockMatch(tx, rule.id);
+            const due = await tx.execute(sql`select data from runtime.competition_rooms
+              where data->>'game'=${rule.id} and data->>'version'=${rule.version}
+              and data->>'status'='playing'
+              and coalesce((data->>'killEpoch')::bigint,0)=${policy?.killEpoch ?? 0}
+              and (data->>'wakeAt')::bigint<=${now()}
+              order by (data->>'wakeAt')::bigint,code limit 32 for update skip locked`);
+            for (const row of due) await updateClock(tx, row.data as Room, rule);
+          });
+        }
         if (!rule.lobby) continue;
         await db.transaction(async (tx) => {
           const policy = await gamePolicy(control, tx, rule.id);

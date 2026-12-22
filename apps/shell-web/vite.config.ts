@@ -12,10 +12,11 @@ export default defineConfig(({ mode }) => ({
           port: 49373,
           strictPort: true,
           proxy: {
-            '^/games/(?:cops-robbers(?:-realtime)?|xiangqi-five|tetracube|skybound-odyssey)/': {
-              target: 'http://127.0.0.1:43003',
-              rewrite: (pathname) => pathname.replace('/games/', '/games-test/play/'),
-            },
+            '^/games/(?:cops-robbers(?:-realtime)?|xiangqi-five|courtyard-chess|tetracube|skybound-odyssey)/':
+              {
+                target: 'http://127.0.0.1:43003',
+                rewrite: (pathname) => pathname.replace('/games/', '/games-test/play/'),
+              },
           },
         }
       : undefined,

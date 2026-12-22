@@ -42,6 +42,7 @@ if (mode === 'stop') {
     '027-cage-rescue-club.sql',
     '028-chase-thief-club.sql',
     '029-travel-bund-club.sql',
+    '030-courtyard-chess-club.sql',
   ])
     await run(
       'docker',

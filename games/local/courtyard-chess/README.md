@@ -1,0 +1,34 @@
+# 童年石子棋
+
+放学后找两把石子，在院子里划个棋盘。这里收录 14 种民间棋和 31 套家规。选一种跟电脑下，和身边的朋友轮着玩，或者约朋友开房。随机匹配先抽棋种再抽家规，只匹配真人。上刀山在本地可三人传机，联机由两名玩家和电脑东家同局。
+
+[交互图与棋种依据](docs/design/README.md) · [实跑对照](docs/design/qa/README.md) · [上架资料](publishing/STATUS.md)
+
+## 走一局
+
+点棋子再点亮点，也可拖动到目标。散窑点己方小洞，上刀山选攥在手里的颗数。右上角的小书会演示当前规则，可反复播放。每手 18 到 40 秒，同一手中的强制连跳、取子不会重置时钟。局内打开小书或菜单可暂停本机练习。联机时服务器继续计时，关闭程序也不暂停。掉线提示和重连保留期以服务器为准，走子超时和离线超时取更早者。结束后只能查看结果或重新匹配。
+
+残局共 16 关，每关在一手之内制胜，提示辅助不进服务器榜。看过的提示在同一局面可以再看。棋子与背景均无属性，试穿不扣金币。卸下皮肤即可换回河石。练习存档与联机身份在 H5 使用 IndexedDB，微信使用平台存储。开发试用不写入正式进度。
+
+## 工程
+
+- `rules/` 定义棋图、合法着法、局面、判胜、残局和示范。Creator 客户端和 [Runtime 适配器](../../../services/runtime-api/rules/courtyard.mjs)使用同一套规则。服务器持有抽签、暗手、回合截止时间和结算。
+- `creator/` 是 [Creator 社区工程](../../../platforms/creator-club/README.md)的游戏适配器。桌面和手机共用一套点按、拖动与绘制流程。用 `scripts/sounds.mjs` 生成音效。横屏自动分栏，微信包默认竖屏。
+- 在仓库根目录使用 Node 24 和 pnpm，构建需要 Creator 3.8.8。独立 Web 和大厅常规构建离线可玩。独立地址为 `/games/courtyard-chess/index.html`，本地开发入口支持 `?dev=1`。
+
+```powershell
+pnpm --dir games/local/courtyard-chess test
+pnpm --dir games/local/courtyard-chess typecheck
+pnpm --dir games/local/courtyard-chess build
+pnpm --dir games/local/courtyard-chess preview
+```
+
+`node games/local/courtyard-chess/tests/browser.mjs` 在 Web 产物上用触控和鼠标做交互检查。`node platforms/creator-club/tests/host.browser.mjs courtyard-chess` 仅在临时副本模拟广告、平台榜、云档和正式版关闭调试。`node games/local/courtyard-chess/tests/community.mjs` 需要已构建的 Runtime、Management 和 Docker，使用隔离的 PostgreSQL 与两个浏览器会话。同样环境下运行 `node games/local/courtyard-chess/tests/duels.mjs` 可让两个临时访客按 31 套家规依次下完整局，核对双方结果、暗选、连续动作和重复提交。
+
+## 联网测试包
+
+```powershell
+node scripts/build-games.mjs --config infra/builds/courtyard-chess.mjs --build-type test
+```
+
+目标为 `outputs/platform-packages/wechat-minigame/game/` 和 `outputs/platform-packages/taptap-h5/game.zip`。联网测试地址、维护页和升级顺序见[本地联机演练](../../../docs/operations/local-game-rehearsal.md)。微信游客工程只用于联调。广告、应用身份和测试域名见[构建配置](../../../docs/operations/game-builds.md)。不要拿测试包发布。

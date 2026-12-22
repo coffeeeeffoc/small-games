@@ -37,6 +37,12 @@ H5 预设通过 `SMALL_GAMES_BUILD_PROFILE` 选择，运行 `pnpm build:games --
 
 独立 Web 使用相应游戏的 `build` 命令。`COMPETITION_PUBLIC_API_URL` 设为当前隧道下的 `/games-test/api/competition/v1`，夜航使用独立测试库的 `/api/competition/v1`。卡丁车在实际 Creator 构建时设置 `KART_SERVER_URL` 为同一隧道的 `wss://…/kart`。需要应用新地址时使用真实构建，避免沿用包含旧地址的预构建文件。部署时核对页面、构建配置、访客会话及各游戏业务请求。[统一构建指南](game-builds.md)
 
+### 童年石子棋的联网演练
+
+在原有清单上新增 [童年石子棋](../../games/local/courtyard-chess/README.md)。按[构建说明](game-builds.md)生成两个测试包。将联网 H5 的 `dist/` 内容放到 `.scratch/carrom-selftest/play/courtyard-chess/`，对应 `/games-test/play/courtyard-chess/`。保留原有数据库和已发布策略，应用本游戏的公告迁移和控制目录迁移。策略初始关闭，限本地用管理服务只开启该游戏并重新检查允许来源。
+
+用两个独立访客先后匹配。核对等待、双方亮相、规则与阵营、入局教学和右上角小书。走一手后让当前走子方断网约 6 秒，双方都应看到掉线提示，联网后棋局不变。再次断开，超过本手时限或 32 秒保留期后不得再落子。检查双方结果及继续匹配。约战还需核对私信、密码房和分享链接不带口令。微信游客测试工程可用 `node platforms/creator-club/tests/wechat.mjs courtyard-chess` 在临时副本验证。
+
 ### 小贼哪里跑的联网演练
 
 选择 `SMALL_GAMES_BUILD_PROFILE=chase-thief`，不设 `CHASE_THIEF_OFFLINE`，核对 `build.json` 中的 `serviceEnabled`、`apiUrl` 与本次隧道一致。需要改地址时用 `CHASE_THIEF_API_URL` 重建。将 TapTap H5 ZIP 中 `dist/` 的**内容**放在上述游戏的挂载点。单独的 Web 开发构建默认使用本机档案。

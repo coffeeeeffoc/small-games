@@ -21,6 +21,7 @@ export const CONTROL_GAME_IDS = [
   'my-orchard',
   'chase-thief',
   'travel-bund',
+  'courtyard-chess',
 ] as const;
 export type ControlGameId = (typeof CONTROL_GAME_IDS)[number];
 export const controlStateSchema = z.enum(['enabled', 'draining', 'disabled']);
@@ -56,58 +57,24 @@ export const controlSnapshotSchema = z
   })
   .strict();
 export type ControlSnapshot = z.infer<typeof controlSnapshotSchema>;
-// Historical catalogs are exact; Tetracube cannot precede Night Overwatch.
-export const storedControlSnapshotSchema = z.union([
-  controlSnapshotSchema,
-  controlSnapshotSchema.extend({
-    games: z.object(gameShape).omit({ 'travel-bund': true }).strict(),
-  }),
-  controlSnapshotSchema.extend({
-    games: z.object(gameShape).omit({ 'chase-thief': true, 'travel-bund': true }).strict(),
-  }),
-  controlSnapshotSchema.extend({
-    games: z
-      .object(gameShape)
-      .omit({ 'my-orchard': true, 'chase-thief': true, 'travel-bund': true })
-      .strict(),
-  }),
-  controlSnapshotSchema.extend({
-    games: z
-      .object(gameShape)
-      .omit({
-        'skybound-odyssey': true,
-        'my-orchard': true,
-        'chase-thief': true,
-        'travel-bund': true,
-      })
-      .strict(),
-  }),
-  controlSnapshotSchema.extend({
-    games: z
-      .object(gameShape)
-      .omit({
-        'skybound-odyssey': true,
-        tetracube: true,
-        'my-orchard': true,
-        'chase-thief': true,
-        'travel-bund': true,
-      })
-      .strict(),
-  }),
-  controlSnapshotSchema.extend({
-    games: z
-      .object(gameShape)
-      .omit({
-        'night-overwatch': true,
-        tetracube: true,
-        'skybound-odyssey': true,
-        'my-orchard': true,
-        'chase-thief': true,
-        'travel-bund': true,
-      })
-      .strict(),
-  }),
-]);
+// Catalogs are append-only. Accept only complete historical prefixes and
+// preserve the exact keys used to calculate each published snapshot's digest.
+const firstCatalogSize = CONTROL_GAME_IDS.indexOf('night-overwatch');
+export const storedControlSnapshotSchema = controlSnapshotSchema.extend({
+  games: z
+    .object(gameShape)
+    .partial()
+    .strict()
+    .refine((games) => {
+      const size = Object.keys(games).length;
+      return (
+        size >= firstCatalogSize &&
+        CONTROL_GAME_IDS.every((id, index) =>
+          index < size ? games[id] !== undefined : !Object.hasOwn(games, id),
+        )
+      );
+    }, 'Incomplete historical game catalog'),
+});
 export type StoredControlSnapshot = z.infer<typeof storedControlSnapshotSchema>;
 export function normalizeControlSnapshot(value: unknown): ControlSnapshot {
   const parsed = storedControlSnapshotSchema.parse(value);
@@ -118,6 +85,7 @@ export function normalizeControlSnapshot(value: unknown): ControlSnapshot {
     'my-orchard': 'enabled' as const,
     'chase-thief': 'disabled' as const,
     'travel-bund': 'disabled' as const,
+    'courtyard-chess': 'disabled' as const,
     ...parsed.games,
   };
   return {

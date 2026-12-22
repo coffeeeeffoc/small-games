@@ -1,12 +1,15 @@
-# 围捕小队、街区围捕与象五子棋
+# 围捕小队、街区围捕、象五子棋与童年石子棋
 
-三款游戏共用 Cocos Creator 3.8.8 的 `Club.scene`、触摸输入、图像池、声音、生命周期、社区、背包与渠道适配。各自的 `creator/Game.ts` 负责玩法，棋盘与道路分别由 `Board.ts`、`Roads.ts` 绘制。`stage.mjs` 只取当前游戏实际引用的规则和素材，在 `.scratch/creator-club/<game>/<target>` 生成独立工程。编辑源文件后由根构建命令重新生成。旧静态 Web 仍支持已有页面与开发脚本。
+四款适配器共用 Cocos Creator 3.8.8 的 `Club.scene`、触摸输入、图像池、声音、生命周期、社区、背包与渠道适配。各自的 `creator/Game.ts` 负责玩法，棋盘与道路分别由 `Board.ts`、`Roads.ts` 绘制。`stage.mjs` 只取当前游戏实际引用的规则和素材，在 `.scratch/creator-club/<game>/<target>` 生成独立工程。编辑源文件后由根构建命令重新生成。旧静态 Web 仍支持已有页面与开发脚本。
 
 | 游戏                                                               | 交互设计与实机尺寸预览                                                                                                                                                 | 素材                                                                     |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | [围捕小队](../../games/local/cops-robbers/creator/)                | [海滨小镇](../../games/local/cops-robbers/docs/design/creator/README.md) · [操作图集](../../games/local/cops-robbers/docs/design/creator/atlas.html)                   | [上架清单](../../games/local/cops-robbers/publishing/STATUS.md)          |
 | [别跑！街区围捕](../../games/local/cops-robbers-realtime/creator/) | [霓虹港口](../../games/local/cops-robbers-realtime/docs/design/creator/README.md) · [操作图集](../../games/local/cops-robbers-realtime/docs/design/creator/atlas.html) | [上架清单](../../games/local/cops-robbers-realtime/publishing/STATUS.md) |
 | [象五子棋](../../games/submodules/xiangqi-five/creator/)           | [竹林对弈](../../games/submodules/xiangqi-five/docs/design/creator/README.md) · [操作图集](../../games/submodules/xiangqi-five/docs/design/creator/atlas.html)         | [上架清单](../../games/submodules/xiangqi-five/publishing/STATUS.md)     |
+| [童年石子棋](../../games/local/courtyard-chess/creator/)           | [院落棋摊](../../games/local/courtyard-chess/docs/design/README.md) · [操作图集](../../games/local/courtyard-chess/docs/design/atlas.html)                             | [上架清单](../../games/local/courtyard-chess/publishing/STATUS.md)       |
+
+`clubGames` 是原有三款游戏的兼容预设，`creatorClubAdapters` 包含第四款适配器。童年石子棋按[单独的构建与验收说明](../../games/local/courtyard-chess/README.md)装配。其棋盘与棋子由 `Stones.ts` 绘制，房间规则和回合时钟由 Runtime 校验，H5 在线身份与练习存档均走 IndexedDB。下面三款的历史命令与专用测试不变。
 
 ## 本地联机
 

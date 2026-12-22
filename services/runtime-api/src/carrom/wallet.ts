@@ -58,6 +58,8 @@ const mutation = z
   })
   .strict();
 
+const hasCalendarTasks = (game: ClubGame) =>
+  game === 'chase-thief' || game === 'travel-bund' || game === 'courtyard-chess';
 async function lockedWallet(tx: Tx, id: string, game: ClubGame): Promise<Wallet> {
   const initial = game === skyId ? (await sky()).freshWallet() : (await rules).newWallet();
   await tx.execute(sql`insert into runtime.carrom_wallets(game,player_id,wallet) values(${game},${id},${JSON.stringify(initial)}::jsonb)
@@ -96,7 +98,7 @@ export async function creditClubGame(
   wallet.games++;
   if (game === 'cage-rescue')
     (await rules).countRescueGame(wallet, new Date(at + 8 * 3600000).toISOString().slice(0, 10));
-  if (game === 'chase-thief' || game === 'travel-bund') (await rules).countChaseGame(wallet, at);
+  if (hasCalendarTasks(game)) (await rules).countClubPlay(wallet, at);
   if (game === 'tetracube')
     wallet.lastPlayed = new Date(at + 8 * 3600000).toISOString().slice(0, 10);
   await save(tx, playerId, wallet, game);
@@ -157,7 +159,7 @@ export function createCarromWallet(
       if (game === skyId) (await sky()).refreshPeriods(wallet, at);
       if (input === undefined) return { wallet, serverNow: at };
       const cmd = mutation.parse(input);
-      const { gameGoods, transact, CLUB_TASKS, claimTask, claimChaseTask } = await rules;
+      const { gameGoods, transact, CLUB_TASKS, claimTask, claimClubTask } = await rules;
       const goods = game === skyId ? [] : gameGoods(game);
       if (
         game === skyId
@@ -178,10 +180,7 @@ export function createCarromWallet(
                     ? !cmd.id
                     : cmd.action === 'task'
                       ? game === 'carrom-club' ||
-                        (!(
-                          (game === 'chase-thief' || game === 'travel-bund') &&
-                          ['day', 'week'].includes(cmd.id)
-                        ) &&
+                        (!(hasCalendarTasks(game) && ['day', 'week'].includes(cmd.id)) &&
                           !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id))
                       : !goods.some((g: { id: string }) => g.id === cmd.id)
       )
@@ -216,8 +215,8 @@ export function createCarromWallet(
                   () => randomInt(0x100000000) / 0x100000000,
                 )
             : cmd.action === 'task'
-              ? game === 'chase-thief' || game === 'travel-bund'
-                ? claimChaseTask(wallet, cmd.id, at)
+              ? hasCalendarTasks(game)
+                ? claimClubTask(wallet, cmd.id, at)
                 : claimTask(wallet, cmd.id)
               : transact(
                   wallet,

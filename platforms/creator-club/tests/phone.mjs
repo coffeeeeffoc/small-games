@@ -3,7 +3,7 @@ import { chromium } from '@playwright/test';
 import path from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { clubGames, repo, localApi } from '../stage.mjs';
+import { clubGames, creatorClubAdapters, repo, localApi } from '../stage.mjs';
 export { chromium };
 export const preview = 'http://127.0.0.1:43003/games-test/play/';
 export const tunnel = new URL('/games-test/play/', localApi).href;
@@ -25,7 +25,7 @@ export async function eventually(predicate, description = 'game condition', time
   throw Error('Timed out waiting for ' + description);
 }
 export async function phone(browser, id, options = {}) {
-  assert(clubGames.includes(id));
+  assert(creatorClubAdapters.includes(id));
   const viewport = options.viewport ?? profile(id);
   const context = await browser.newContext({
     viewport,
@@ -90,7 +90,7 @@ export async function phone(browser, id, options = {}) {
     );
     assert.equal(s.id, id);
     assert.equal(s.engine, 'Creator');
-    assert.equal(s.art, id === 'cops-robbers' ? 70 : 61);
+    assert.equal(s.art, id === 'courtyard-chess' ? 134 : id === 'cops-robbers' ? 70 : 61);
     assert.equal(s.saveFailed, false);
     if (!options.offline)
       assert.equal(
@@ -134,7 +134,7 @@ export async function phone(browser, id, options = {}) {
   };
   const point = async (index, ms) => {
     const s = await state(),
-      p = s.game.points[index];
+      p = (s.game.points ?? s.game.nodes)[index];
     await tapAt(p.x, p.y, s, ms);
   };
   const fill = async (text, secret = false) => {

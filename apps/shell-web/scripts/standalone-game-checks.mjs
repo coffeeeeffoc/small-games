@@ -104,6 +104,10 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
     const { assertAshfallGameplay } = await import('./game-checks/ashfall-front.mjs');
     return assertAshfallGameplay(frame, mobile);
   }
+  if (id === 'courtyard-chess') {
+    const { assertCourtyardGameplay } = await import('./game-checks/courtyard-chess.mjs');
+    return assertCourtyardGameplay(frame, mobile);
+  }
   if (id === 'carrom-club') {
     const { assertCarromGameplay } = await import('./game-checks/carrom-club.mjs');
     return assertCarromGameplay(frame, mobile);

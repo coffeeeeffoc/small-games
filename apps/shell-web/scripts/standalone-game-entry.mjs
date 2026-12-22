@@ -7,6 +7,7 @@ export const markers = {
   'porcelain-puzzle': 'body[data-screen="home"]',
   'ashfall-front': '#GameCanvas',
   'carrom-club': '#GameCanvas',
+  'courtyard-chess': '#GameCanvas',
   'place-and-clear': '#GameCanvas',
   'cage-rescue': '#start',
   'flick-arena': '#start',
@@ -76,6 +77,7 @@ export const homeControls = {
 // Explicit compatibility list: these existing assertions still own their setup flow.
 export const legacyEntryIds = [
   'carrom-club',
+  'courtyard-chess',
   'ashfall-front',
   'vibeJam-myself-nullrange',
   'castle-cannon',

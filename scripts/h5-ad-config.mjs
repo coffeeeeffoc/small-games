@@ -1,7 +1,12 @@
 import { readFile, writeFile, copyFile } from 'node:fs/promises';
 import path from 'node:path';
 
-export const h5AdGames = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'];
+export const h5AdGames = [
+  'cops-robbers',
+  'cops-robbers-realtime',
+  'xiangqi-five',
+  'courtyard-chess',
+];
 export const publishingInterstitialGames = [
   'ember-bounce',
   'fold-the-world',

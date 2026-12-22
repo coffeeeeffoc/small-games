@@ -1145,7 +1145,7 @@ test('shared competition protocol modules select all actual H5 consumers and nat
         : []),
       'cops-robbers',
       'cops-robbers-realtime',
-      ...(file.endsWith('client.js') ? ['flick-arena'] : []),
+      ...(file.endsWith('client.js') ? ['courtyard-chess', 'flick-arena'] : []),
       'letters-words2',
       ...(file.endsWith('client.js') ? ['my-orchard', 'night-overwatch'] : []),
       ...(file.endsWith('client.js')
@@ -1467,7 +1467,7 @@ test('Tap services retain their H5 consumers including Night identity without re
     readFileSync(path.join(root, 'apps/shell-web/src/standalone-games.json')),
   );
   const read = (file) => readFileSync(path.join(root, file), 'utf8');
-  const expected = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'];
+  const expected = ['cops-robbers', 'cops-robbers-realtime', 'courtyard-chess', 'xiangqi-five'];
   for (const file of [...tapServiceSharedScopePaths, 'scripts/taptap-services-config.mjs']) {
     const context = {
       changedPaths: [file],
@@ -1587,7 +1587,7 @@ test('CI phase and baseline helpers are exact validation-tool paths; unknown sib
     assert.throws(() => plan([file]), /Incremental scope undefined/);
 });
 
-test('Creator club scopes verify all three clients, channel tools and isolated storage', async () => {
+test('Creator club scopes verify all four clients, channel tools and isolated storage', async () => {
   const { readFileSync } = await import('node:fs');
   const { workspacePackages } = await import('./validation-plan.mjs');
   const root = fileURLToPath(new URL('../', import.meta.url));
@@ -1616,6 +1616,7 @@ test('Creator club scopes verify all three clients, channel tools and isolated s
       'games/submodules/xiangqi-five',
     ])
       assert(fileScopes.get(file)?.includes(source), file + ' -> ' + source);
+  assert(fileScopes.get(view).includes('games/local/courtyard-chess'));
   const entry = 'scripts/pages-creator-club.mjs';
   const pages = { ...context, changedPaths: [entry] };
   const pageScopes = reviewedSharedFileScopes(pages);

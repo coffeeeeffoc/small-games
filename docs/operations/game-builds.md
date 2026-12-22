@@ -80,6 +80,12 @@ pnpm build:games --target taptap-minigame
 
 构建不会上传平台。测试隧道的开发 H5 会更新本地预览副本。联调、回放、开发者工具与素材验收见[三款游戏运行说明](../../platforms/creator-club/README.md)。
 
+## 童年石子棋
+
+运行 `node scripts/build-games.mjs --config infra/builds/courtyard-chess.mjs --build-type test`，或设置 `SMALL_GAMES_BUILD_PROFILE=courtyard-chess`。目标为微信小游戏和 TapTap H5。未设置 `COURTYARD_CHESS_WECHAT_APP_ID` 时只生成游客预览，只有使用本地 SakuraFrp 约定地址的未配置微信测试和开发包会关闭开发工具域名校验。生产构建需另行配置正式身份和服务。
+
+与其他社区游戏共用 `CLUB_GAMES_API_URL` 测试地址、`CLUB_GAMES_PRODUCTION_API_URL` 生产地址和 `CLUB_GAMES_OFFLINE=1` 离线开关。微信、TapTap H5 分别读取 `COURTYARD_CHESS_WECHAT_AD_UNIT_ID` 和 `COURTYARD_CHESS_TAPTAP_AD_UNIT_ID`，无配置时走无广告版本，不复用其他游戏的广告位。只有人机或残局的额外提示使用激励。布局和提示详见[游戏说明](../../games/local/courtyard-chess/README.md)。
+
 ## 六款游戏一键 TapTap H5
 
 ```powershell

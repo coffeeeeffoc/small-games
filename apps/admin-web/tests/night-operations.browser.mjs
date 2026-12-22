@@ -444,9 +444,12 @@ export async function checkCarromAnnouncements(page, width, evidence) {
   await deadline.fill('');
   assert(await dialog.getByRole('button', { name: '确定新增' }).isDisabled());
   const until = new Date(Date.now() + 86400000);
-  await deadline.fill(
-    new Date(until.getTime() - until.getTimezoneOffset() * 60000).toISOString().slice(0, 19),
-  );
+  // Chromium normalizes a datetime-local value ending in zero seconds to HH:mm.
+  const localDeadline = new Date(until.getTime() - until.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 19)
+    .replace(/:00$/, '');
+  await deadline.fill(localDeadline);
   await dialog.getByText(/领取 47 金币/).waitFor();
   await dialog.getByLabel('领取截止时间').blur();
   await page.waitForFunction(
@@ -499,6 +502,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     ['打破笼子接住人', 'cage-rescue'],
     ['小贼哪里跑', 'chase-thief'],
     ['外滩漫游', 'travel-bund'],
+    ['童年石子棋', 'courtyard-chess'],
     ['我的果园', 'my-orchard'],
   ]) {
     await tap(page.locator('.ant-select').filter({ has: page.locator('#bulletin-game') }));
@@ -509,9 +513,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     await dialog.getByLabel('消息正文').fill('感谢耐心等待。');
     await tap(checkbox);
     await amount.fill('59');
-    await deadline.fill(
-      new Date(until.getTime() - until.getTimezoneOffset() * 60000).toISOString().slice(0, 19),
-    );
+    await deadline.fill(localDeadline);
     await click('确定新增');
     await dialog.waitFor({ state: 'hidden' });
     await click('上线 ' + name + '维护补偿');

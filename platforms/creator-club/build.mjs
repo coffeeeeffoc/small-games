@@ -102,7 +102,7 @@ export async function installWeb(directory, game, env, buildType) {
     local: buildType !== 'production' && env.COMPETITION_LOCAL_BACKEND === '1',
     identityMode: 'persistent',
   });
-  await prepareBuildType(directory, buildType);
+  if (buildType !== undefined) await prepareBuildType(directory, buildType);
   await save(path.join(directory, 'build-info.json'), {
     game: id,
     version: game.version,
@@ -141,7 +141,8 @@ export async function buildClub(id, target, options = {}) {
     project.setting ??= {};
     project.setting.urlCheck = !(
       !wx.configured &&
-      (buildType === 'development' || (id === 'chase-thief' && buildType === 'test')) &&
+      (buildType === 'development' ||
+        (['chase-thief', 'courtyard-chess'].includes(id) && buildType === 'test')) &&
       wx.apiUrl === localApi
     );
     project.projectname = id;

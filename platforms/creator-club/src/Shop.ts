@@ -3,6 +3,7 @@ import { area, cards, caption, header, list, pager, row, Action } from './Layout
 import { palette, clamp } from './Paint';
 import {
   CLUB_TASKS,
+  clubTasks,
   wheelPrizes,
   SPIN_COST,
   MAX_PAID_SPINS,
@@ -26,8 +27,9 @@ const items = {
   zoom: 12,
   dissolve: 12,
 };
-const types = ['全部', '主题', '主题色', '皮肤', '头像', '装饰', '转场', '表情', '特效'];
+const defaultTypes = ['全部', '主题', '主题色', '皮肤', '头像', '装饰', '转场', '表情', '特效'];
 function preview(c: Club, good: any, x: number, y: number, size: number) {
+  if (c.g.previewGood?.(good, x, y, size)) return;
   const v = c.v,
     t = v.t;
   if (good.slot === '主题') {
@@ -234,6 +236,8 @@ export function drawShop(c: Club) {
             8,
           ];
     const actions: Action[] = [activate];
+    if (c.g.previewBoard && ['棋盘', '皮肤'].includes(item.slot))
+      actions.unshift(['上盘试试', () => c.g.previewBoard(item), 'accent', 3]);
     if (item.slot === '主题')
       actions.unshift([
         '预览场景',
@@ -258,6 +262,12 @@ export function drawShop(c: Club) {
         () => c.previewEffect(item.id, b.x + w / 2, b.y + h * 0.44, size * 0.58),
         'quiet',
       ]);
+    if (item.slot === '音效')
+      actions.unshift([
+        '试听',
+        () => (c.data.sound ? c.sound(item.id) : c.toast('请先在设置中打开音效')),
+        'quiet',
+      ]);
     if (item.slot === '表情' && owned && !c.trial)
       actions.unshift(['去聊天', () => c.open('chat'), 'quiet']);
     row(v, detail, detail.bottom - 52, actions, 52);
@@ -268,6 +278,9 @@ export function drawShop(c: Club) {
     () => c.open(bag ? 'shop' : 'bag'),
     'accent',
   ]);
+  const types = c.g.calendarTasks
+    ? ['全部', '皮肤', '棋盘', '主题', '主题色', '音效', '头像', '装饰', '转场', '表情', '特效']
+    : defaultTypes;
   const group = types.includes(c.tab) ? c.tab : '全部';
   const goods = n.goods.filter(
     (item) => (!bag || n.owns(item.id) || c.trial) && (group === '全部' || item.slot === group),
@@ -358,7 +371,10 @@ export function drawTasks(c: Club) {
   v.image(8, b.x + 22, b.y + 21, 41);
   v.text(n.balance + ' 金币', b.x + 52, b.y + 20, 21, t.ink, b.w - 60, true, 'left');
   const sign = n.wallet.lastSign >= n.day;
-  const tasks = [{ id: 'sign', label: '每日签到', coins: 30, target: 1 }, ...CLUB_TASKS];
+  const tasks = [
+    { id: 'sign', label: '每日签到', coins: 30, target: 1 },
+    ...(c.g.calendarTasks ? clubTasks(n.wallet, n.now) : CLUB_TASKS),
+  ];
   const bonus = b.h > 410;
   const b2 = area(b.x, b.y + 51, b.w, bonus ? Math.min(343, b.h - 115) : b.h - 51);
   list(
@@ -368,8 +384,8 @@ export function drawTasks(c: Club) {
     '任务准备中',
     (item, r) => {
       const daily = item.id === 'sign',
-        done = daily ? sign : n.wallet.receipts.includes('task:' + item.id);
-      const num = daily ? (sign ? 1 : 0) : Math.min(n.wallet.games, item.target);
+        done = daily ? sign : (item.claimed ?? n.wallet.receipts.includes('task:' + item.id));
+      const num = daily ? (sign ? 1 : 0) : Math.min(item.progress ?? n.wallet.games, item.target);
       const cy = r.y + r.h / 2;
       v.image(daily ? 25 : 24, r.x + 25, cy, 39);
       v.text(item.label, r.x + 52, cy - 11, 16, t.ink, r.w - 150, true, 'left');

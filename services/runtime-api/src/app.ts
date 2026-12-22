@@ -114,6 +114,7 @@ export function createRuntimeService(
         'realtime',
         'history',
         'chess',
+        'courtyard',
         'carrom',
         'flick',
         'night',

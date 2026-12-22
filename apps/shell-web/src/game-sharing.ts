@@ -117,6 +117,10 @@ const challengeProtocols: Readonly<Record<string, ChallengeProtocol>> = {
     },
     required: ['challenge', 'level', 'faces'],
   },
+  'courtyard-chess': {
+    fields: { mode: oneOf('tactics'), level: integer(16, 1) },
+    required: ['mode', 'level'],
+  },
   tetracube: {
     fields: { level: integer(18, 1) },
     required: ['level'],
@@ -231,8 +235,10 @@ export function publicGameQuery(gameId: string, search: string): string {
       return 'game=' + gameId + '&route=' + route;
     return '';
   }
+  const dualEntry = gameId === 'tetracube' || gameId === 'courtyard-chess';
+  if (gameId === 'courtyard-chess' && incoming.has('room') && incoming.has('mode')) return '';
   if (
-    gameId === 'tetracube' &&
+    dualEntry &&
     ((incoming.has('room') && incoming.has('level')) ||
       (incoming.has('game') &&
         (incoming.getAll('game').length !== 1 || incoming.get('game') !== gameId)))
@@ -241,11 +247,9 @@ export function publicGameQuery(gameId: string, search: string): string {
   const towerInvite = gameId === 'tower-brake' && incoming.has('towerRoom');
   if (towerInvite && ['challenge', 'level', 'targetScore', 'room'].some((key) => incoming.has(key)))
     return '';
-  if (
-    towerInvite ||
-    (['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube'].includes(gameId) &&
-      incoming.has('room'))
-  ) {
+  const roomsEnabled =
+    dualEntry || ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].includes(gameId);
+  if (towerInvite || (roomsEnabled && incoming.has('room'))) {
     const roomKey = towerInvite ? 'towerRoom' : 'room';
     const rooms = incoming.getAll(roomKey),
       games = incoming.getAll('game');

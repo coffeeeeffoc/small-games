@@ -98,6 +98,7 @@ export function createCompetitionControl(
                   'skybound-odyssey',
                   'chase-thief',
                   'travel-bund',
+                  'courtyard-chess',
                 ].includes(p.gameId)
                   ? 'disabled'
                   : 'enabled'),

@@ -24,6 +24,7 @@ export const bulletinGames = {
   'cage-rescue': '打破笼子接住人',
   'chase-thief': '小贼哪里跑',
   'travel-bund': '外滩漫游',
+  'courtyard-chess': '童年石子棋',
   'carrom-club': '克朗棋',
   'cops-robbers': '围捕小队',
   'cops-robbers-realtime': '别跑！街区围捕',

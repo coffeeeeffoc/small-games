@@ -17,7 +17,7 @@ const heldIds: string[] = [];
 
 it('covers every registered and on-disk Game once and includes the resumed city chase', () => {
   const ids = [...builtInGameRegistry, ...standalone].map((g) => g.id).sort();
-  expect(ids).toHaveLength(41);
+  expect(ids).toHaveLength(42);
   expect(assessmentData.games.map((g) => g.id).sort()).toEqual(ids);
   expect(Object.keys(assessments).sort()).toEqual(ids);
   expect(new Set(ids).size).toBe(ids.length);
@@ -53,27 +53,27 @@ it('covers every registered and on-disk Game once and includes the resumed city 
   expect(assessments['travel-bund'].disposition).toBe('potential');
 });
 
-it('exhaustively partitions 41 games into 7 previous, 17 current, 17 later and 0 held with the latest user decisions', () => {
+it('exhaustively partitions 42 games into 7 previous, 18 current, 17 later and 0 held with the latest user decisions', () => {
   const games = Object.values(assessments);
   const scheduled = rolloutGroups.flatMap(([tab]) => {
     const matches = games.filter((game) => matchesAssessment(game, { ...emptyFilters(), tab }));
-    expect(matches).toHaveLength({ previous: 7, current: 17, later: 17, hold: 0 }[tab]);
+    expect(matches).toHaveLength({ previous: 7, current: 18, later: 17, hold: 0 }[tab]);
     return matches.map((game) => game.id);
   });
   expect(scheduled.sort()).toEqual(games.map((game) => game.id).sort());
-  expect(new Set(scheduled).size).toBe(41);
+  expect(new Set(scheduled).size).toBe(42);
   expect(
     games.filter((game) =>
       matchesAssessment(game, { ...emptyFilters(), potential: ['potential'] }),
     ),
-  ).toHaveLength(41);
+  ).toHaveLength(42);
   expect(
     games
       .filter((game) => game.schedule === 'current')
       .map((game) => game.id)
       .sort(),
   ).toEqual(
-    'my-orchard skybound-odyssey chase-thief merge-front ashfall-front tiny-signals letters-words2 wulong-city surprise-kept homebound-station waterline-station rescue-team tianxia-chalu out-of-frame fold-the-world two-sided-box tetracube'
+    'my-orchard skybound-odyssey chase-thief courtyard-chess merge-front ashfall-front tiny-signals letters-words2 wulong-city surprise-kept homebound-station waterline-station rescue-team tianxia-chalu out-of-frame fold-the-world two-sided-box tetracube'
       .split(' ')
       .sort(),
   );

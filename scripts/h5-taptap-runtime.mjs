@@ -42,6 +42,7 @@ export const fixtureMigrations = Object.freeze([
   'infra/migrations/027-cage-rescue-club.sql',
   'infra/migrations/028-chase-thief-club.sql',
   'infra/migrations/029-travel-bund-club.sql',
+  'infra/migrations/030-courtyard-chess-club.sql',
   'infra/admin-console/migrations/001-admin-auth.sql',
   'infra/admin-console/migrations/002-control-center.sql',
   'infra/admin-console/migrations/003-night-overwatch-control.sql',
@@ -51,6 +52,7 @@ export const fixtureMigrations = Object.freeze([
   'infra/admin-console/migrations/007-my-orchard-control.sql',
   'infra/admin-console/migrations/008-chase-thief-control.sql',
   'infra/admin-console/migrations/009-travel-bund-control.sql',
+  'infra/admin-console/migrations/010-courtyard-chess-control.sql',
 ]);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export function ownedNames(runId) {

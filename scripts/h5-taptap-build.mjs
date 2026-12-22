@@ -34,7 +34,7 @@ import {
 import { inventory, zipInventory, digest } from '../apps/shell-minigame/scripts/taptap-package.mjs';
 
 import { buildClub } from '../platforms/creator-club/build.mjs';
-import { clubGames } from '../platforms/creator-club/stage.mjs';
+import { creatorClubAdapters } from '../platforms/creator-club/stage.mjs';
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export function gameSourceDirectory(game) {
   return game === 'xiangqi-five'
@@ -510,7 +510,7 @@ export async function buildH5Packages(
           });
         const buildOutput = await cleanGeneratedOutput(gameRoot);
         if (compile) await compile({ game, gameRoot, buildOutput, env: buildEnv });
-        else if (clubGames.includes(game)) {
+        else if (creatorClubAdapters.includes(game)) {
           assert.equal(
             workspace,
             await realpath(root),

@@ -19,6 +19,7 @@ import chase from '../../../services/runtime-api/rules/chase.mjs';
 import cops from '../../../services/runtime-api/rules/cops.mjs';
 import street from '../../../services/runtime-api/rules/realtime.mjs';
 import rescue from '../../../services/runtime-api/rules/rescue.mjs';
+import courtyard from '../../../services/runtime-api/rules/courtyard.mjs';
 import chess from '../../../services/runtime-api/rules/chess.mjs';
 import { repo, clubGames } from '../stage.mjs';
 
@@ -51,6 +52,8 @@ const scripts = [
   '026-orchard-bulletin',
   '027-cage-rescue-club',
   '028-chase-thief-club',
+  '029-travel-bund-club',
+  '030-courtyard-chess-club',
 ];
 const adminMigrations = [
   '002-control-center',
@@ -60,6 +63,8 @@ const adminMigrations = [
   '006-skybound-control',
   '007-my-orchard-control',
   '008-chase-thief-control',
+  '009-travel-bund-control',
+  '010-courtyard-chess-control',
 ];
 const password = () => randomBytes(28).toString('hex');
 export async function fixture() {
@@ -190,7 +195,7 @@ export async function fixture() {
     );
     const store = createCompetitionStore(
       runtime.db,
-      new Map([cops, street, chess, rescue, chase].map((rule) => [rule.id, rule])),
+      new Map([cops, street, chess, rescue, chase, courtyard].map((rule) => [rule.id, rule])),
     );
     const ranked = createRankedStore(
       runtime.db,
@@ -218,7 +223,7 @@ export async function fixture() {
       (e) => (e.cause || e).code === '42501',
     );
     const manage = async (id, i, coins = 80 + 10 * i) => {
-      assert(clubGames.includes(id) || id === rescue.id || id === chase.id);
+      assert(clubGames.includes(id) || id === rescue.id || id === chase.id || id === courtyard.id);
       const now = Date.now();
       const title = [
         '海湾小队集合',
@@ -226,6 +231,7 @@ export async function fixture() {
         '竹林棋会开场',
         '云港补给已送达',
         '晴港开航补给',
+        '院子里开棋啦',
       ][i];
       const item = {
         id: 'opening',
@@ -237,6 +243,7 @@ export async function fixture() {
           '今日棋谱是「十字路口」。先找两条线的交点，再留一辆车接应。',
           '感谢参与云海竞速。领取金币补给后，请在商店查看新涂装。',
           '新的追捕委托已经送达。领取金币，换一套喜欢的装扮再出发吧！',
+          '领取开局的金币，试试小羊和小狼棋子。',
         ][i],
         startsAt: now - 10000,
         endsAt: now + 7200000,

@@ -70,6 +70,7 @@ it.each([
   'place-and-clear',
   'cage-rescue',
   'chase-thief',
+  'courtyard-chess',
   'merge-front',
   'tetracube',
   'castle-cannon',

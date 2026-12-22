@@ -11,7 +11,7 @@ export function h5ServiceConfig(game, { env = process.env, local = false, identi
   if (
     identityMode !== undefined &&
     (identityMode !== 'persistent' ||
-      !['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].includes(game))
+      !['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'courtyard-chess'].includes(game))
   )
     throw new Error('Unknown managed identity mode');
   const tapServices = tapServicesConfig(game, env);
@@ -196,7 +196,7 @@ export async function reconfigureH5Service(filename, env, local = false) {
   );
   if (!match) return false;
   const { game, identityMode } = JSON.parse(match[1]);
-  if (!['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].includes(game))
+  if (!['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'courtyard-chess'].includes(game))
     throw new Error('Unknown managed service game');
   await prepareH5Service(game, path.dirname(filename), { env, local, identityMode });
   await prepareH5Ads(game, path.dirname(filename), { env });

@@ -83,6 +83,11 @@ const bundMigration = await readFile(
   'utf8',
 );
 receipt.bundMigrationSha256 = createHash('sha256').update(bundMigration).digest('hex');
+const courtyardMigration = await readFile(
+  new URL('../infra/admin-console/migrations/010-courtyard-chess-control.sql', import.meta.url),
+  'utf8',
+);
+receipt.courtyardMigrationSha256 = createHash('sha256').update(courtyardMigration).digest('hex');
 const helperMigration = execFileSync(
   process.platform === 'win32' ? 'python' : 'python3',
   [
@@ -395,6 +400,7 @@ try {
             'my-orchard',
             'chase-thief',
             'travel-bund',
+            'courtyard-chess',
           ].includes(id),
       ).map((id) => [id, 'enabled']),
     ),
@@ -516,8 +522,8 @@ try {
     'select jsonb_agg(p order by game_id)::text from game_control.current_policy p',
   );
   rejectUnknownNightSchema(psql, bundMigration, checked);
-  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
-  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  psql(bundMigration);
+  psql(bundMigration);
   rejectUnknownNightSchema(psql, bundMigration, checked);
   assert.equal(psql('select version from game_control.schema_version'), '9');
   assert.equal(psql('select count(*) from game_control.current_policy'), '17');
@@ -533,8 +539,31 @@ try {
     ),
     'disabled:0:1',
   );
+  await managementHealth(503);
+  step('v9-to-v10-courtyard-chess-control');
+  const oldCourtyardPolicies = psql(
+    'select jsonb_agg(p order by game_id)::text from game_control.current_policy p',
+  );
+  rejectUnknownNightSchema(psql, courtyardMigration, checked);
+  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  psql('BEGIN;\n' + helperMigration + '\nCOMMIT;');
+  rejectUnknownNightSchema(psql, courtyardMigration, checked);
+  assert.equal(psql('select version from game_control.schema_version'), '10');
+  assert.equal(psql('select count(*) from game_control.current_policy'), '18');
+  assert.equal(
+    psql(
+      "select jsonb_agg(p order by game_id)::text from game_control.current_policy p where game_id<>'courtyard-chess'",
+    ),
+    oldCourtyardPolicies,
+  );
+  assert.equal(
+    psql(
+      "select state||':'||kill_epoch||':'||revision from game_control.current_policy where game_id='courtyard-chess'",
+    ),
+    'disabled:0:1',
+  );
   await managementHealth(200);
-  checked('control-enabled-management-health-rejects-schema2-3-4-5-6-7-8-and-accepts-schema9');
+  checked('control-enabled-management-health-rejects-schema2-3-4-5-6-7-8-9-and-accepts-schema10');
   assert.equal(history(), preserved);
   assert.equal(sentinel(), beforeSentinel);
   assert.equal(
@@ -545,7 +574,7 @@ try {
   );
   assert.equal((await service.state(active)).digest, legacyDigest);
   checked(
-    'v2-to-v3-to-v4-to-v5-to-v6-to-v7-to-v8-to-v9-idempotent-preserves-published-history-digest-policies-and-ACL',
+    'v2-to-v3-to-v4-to-v5-to-v6-to-v7-to-v8-to-v9-to-v10-idempotent-preserves-published-history-digest-policies-and-ACL',
   );
   step('CAS-publish-rollback-and-kill-epoch');
   const snapshot = {
@@ -680,7 +709,7 @@ try {
     url: `postgres://runtime_app:${runtimePassword}@127.0.0.1:${guard()}/control_test`,
     checked,
   });
-  psql(bundMigration);
+  psql(courtyardMigration);
   assert.equal((await service.state(active)).digest, state.digest);
   step('observation-and-restart-persistence');
   assert.equal(state.status, 'desired');
@@ -701,7 +730,7 @@ try {
   assert.equal((await restarted.state(active)).version, state.version);
   assert.equal((await restarted.members(active)).filter((member) => member.active).length, 1);
   assert.equal(sentinel(), beforeSentinel);
-  psql(bundMigration);
+  psql(courtyardMigration);
   assert.deepEqual(
     (await restarted.state(active)).snapshot.nightOperations,
     state.snapshot.nightOperations,

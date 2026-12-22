@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-const games = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'];
+const games = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'courtyard-chess'];
 export const tapServicesVariable = (game) =>
   `TAPTAP_${game.toUpperCase().replaceAll('-', '_')}_SERVICES`;
 export function validateTapServices(value) {

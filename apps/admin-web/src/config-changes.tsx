@@ -18,6 +18,7 @@ export const editableSnapshot = (snapshot: Snapshot, catalog?: string[]): Snapsh
     'skybound-odyssey',
     'chase-thief',
     'travel-bund',
+    'courtyard-chess',
   ]) {
     if (!catalog || catalog.includes(id)) games[id] ??= 'disabled';
   }

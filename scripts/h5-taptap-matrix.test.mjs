@@ -634,6 +634,7 @@ test('explicit profiles require twelve local QA variants and only three online-a
     'ball-roguelite': 'portrait',
     'flick-arena': 'portrait',
     'chase-thief': 'portrait',
+    'courtyard-chess': 'portrait',
     'moss-garden': 'portrait',
     'cage-rescue': 'portrait',
     'cops-robbers': 'portrait',

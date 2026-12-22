@@ -28,6 +28,7 @@ export const games = [
   'my-orchard',
   'chase-thief',
   'travel-bund',
+  'courtyard-chess',
 ];
 const uuid = (value) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
 const clone = (value) => structuredClone(value);
@@ -38,9 +39,14 @@ export async function installControlFixture(page, granted = permissions) {
     games: Object.fromEntries(
       games.map((id) => [
         id,
-        ['night-overwatch', 'tetracube', 'skybound-odyssey', 'chase-thief', 'travel-bund'].includes(
-          id,
-        )
+        [
+          'night-overwatch',
+          'tetracube',
+          'skybound-odyssey',
+          'chase-thief',
+          'travel-bund',
+          'courtyard-chess',
+        ].includes(id)
           ? 'disabled'
           : 'enabled',
       ]),

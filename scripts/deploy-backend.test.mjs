@@ -262,6 +262,16 @@ test('backend receipt accepts only finite source and image evidence, without fak
   const schema7 = structuredClone(schema6);
   schema7.imageCapabilities.runtime.controlCatalog = 6;
   assert.deepEqual(backendReceipt(JSON.stringify(schema7), ['runtime']), schema7);
+  for (const controlCatalog of [7, 8, 9]) {
+    const next = structuredClone(schema7);
+    next.imageCapabilities.runtime.controlCatalog = controlCatalog;
+    assert.deepEqual(backendReceipt(JSON.stringify(next), ['runtime']), next);
+    delete next.imageCapabilities.runtime.nightOperations;
+    assert.throws(() => backendReceipt(JSON.stringify(next), ['runtime']));
+  }
+  const unknown = structuredClone(schema7);
+  unknown.imageCapabilities.runtime.controlCatalog = 10;
+  assert.throws(() => backendReceipt(JSON.stringify(unknown), ['runtime']));
   for (const invalid of [0, 2, true, '1', null]) {
     schema5.imageCapabilities.runtime.nightOperations = invalid;
     assert.throws(() => backendReceipt(JSON.stringify(schema5), ['runtime']));

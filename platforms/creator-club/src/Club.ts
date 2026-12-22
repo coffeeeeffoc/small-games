@@ -33,6 +33,17 @@ type Question = {
 @ccclass('Club')
 export class Club extends Component {
   g: Game & {
+    art?: string[];
+    sounds?: string[];
+    multiplayerVersion?: string;
+    puzzleVersion?: string;
+    calendarTasks?: boolean;
+    pageTick?(dt: number): void;
+    renderPage?(): boolean;
+    showHints?(): void;
+    previewBoard?(item: any): void;
+    previewGood?(item: any, x: number, y: number, size: number): boolean;
+    invitePlayer?(id: string): void;
     tickResult?(dt: number): boolean;
     drawResultActor?(x: number, y: number, size: number): void;
   };
@@ -158,7 +169,7 @@ export class Club extends Component {
     this.g = new Game(this);
     this.v = new Paint(this.node, this.g.style);
     this.v.resize(sdk, true);
-    this.audio = new Sound(this.node);
+    this.audio = new Sound(this.node, this.g.sounds);
     this.save = new Save(this.g.id);
     this.net = new Online(this);
     this.tap = new Tap(this);
@@ -187,7 +198,15 @@ export class Club extends Component {
     this.loadError = false;
     this.v.hits = [];
     this.refresh();
-    const files = ['hero', 'alternate', 'scene', 'sprites', 'emote', 'themes', 'paper'];
+    const files = this.g.art?.slice() ?? [
+      'hero',
+      'alternate',
+      'scene',
+      'sprites',
+      'emote',
+      'themes',
+      'paper',
+    ];
     if (this.v.style === 'patrol') files.push('reactions');
     await Promise.all(
       files
@@ -268,6 +287,7 @@ export class Club extends Component {
   }
   private hide() {
     this.hidden = true;
+    this.audio?.loop('');
     this.cancel();
     if (!this.ready) return;
     if (this.page === 'play' && !this.online && !this.rewarding) this.pause();
@@ -351,10 +371,13 @@ export class Club extends Component {
     this.effects = [{ effect, x, y, radius, good: true, large: true, age: 0 }];
     this.refresh();
   }
+  vibrateMove() {
+    if (this.data.vibrate && !this.hidden) sdk?.vibrateShort?.({ type: 'light', fail: () => {} });
+  }
   pulse(x: number, y: number, good = false) {
     this.sound(good ? 'good' : 'move');
     if (this.motion) this.effects.push({ x, y, age: 0, good });
-    if (good && this.data.vibrate) sdk?.vibrateShort?.({ type: 'light', fail: () => {} });
+    if (good) this.vibrateMove();
     this.refresh();
   }
   toast(message: string) {
@@ -520,9 +543,11 @@ export class Club extends Component {
         return;
       }
       this.confirm(
-        '离开对局',
-        '联机进度由服务器继续计时。确定离开？',
-        '退出房间',
+        this.g.multiplayerVersion && this.online ? '认输离场' : '离开对局',
+        this.g.multiplayerVersion && this.online
+          ? '认输后这局立即结束，无法恢复。'
+          : '联机进度由服务器继续计时。确定离开？',
+        this.g.multiplayerVersion && this.online ? '确认认输' : '退出房间',
         () => void this.net.operation('leave'),
       );
       return;
@@ -541,7 +566,7 @@ export class Club extends Component {
     // challenge pays coins. Replays can still complete the ten-game task.
     if (!this.net.enabled && !this.trial && won && this.completedOffline !== this.alive) {
       this.completedOffline = this.alive;
-      this.net.wallet.games++;
+      this.net.countOfflineWin();
       this.save.write();
     }
     if (this.trial) result.record = '开发试用 · 不存档、不计分';
@@ -599,6 +624,7 @@ export class Club extends Component {
     dt = Math.min(dt, 0.15);
     if (this.v.resize(sdk)) this.cancel();
     this.net.tick();
+    this.g.pageTick?.(dt);
     if (!this.frozen) this.g.tick(dt);
     else if (this.page === 'celebrate' && this.g.tickResult?.(dt)) this.showResult();
     else if (this.page === 'result' && this.motion) this.g.tickResult?.(dt);

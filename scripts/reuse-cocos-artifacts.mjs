@@ -16,6 +16,7 @@ export const games = [
   'game-castle-cannon',
   'ashfall-front',
   'vibeJam-myself-nullrange',
+  'courtyard-chess',
   'carrom-club',
 ];
 const creator = '3.8.8';

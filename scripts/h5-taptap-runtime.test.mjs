@@ -237,6 +237,7 @@ test('bootstrap and Runtime child environment use only owned credentials and req
       '027-cage-rescue-club.sql',
       '028-chase-thief-club.sql',
       '029-travel-bund-club.sql',
+      '030-courtyard-chess-club.sql',
       '001-admin-auth.sql',
       '002-control-center.sql',
       '003-night-overwatch-control.sql',
@@ -246,6 +247,7 @@ test('bootstrap and Runtime child environment use only owned credentials and req
       '007-my-orchard-control.sql',
       '008-chase-thief-control.sql',
       '009-travel-bund-control.sql',
+      '010-courtyard-chess-control.sql',
     ],
   );
   const env = runtimeEnvironment(

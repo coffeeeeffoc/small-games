@@ -372,6 +372,7 @@ async function controlWorkspace(folder) {
     'infra/admin-console/migrations/007-my-orchard-control.sql',
     'infra/admin-console/migrations/008-chase-thief-control.sql',
     'infra/admin-console/migrations/009-travel-bund-control.sql',
+    'infra/admin-console/migrations/010-courtyard-chess-control.sql',
     'infra/migrations/006-cloud-saves.sql',
     'infra/migrations/019-carrom-club.sql',
     'infra/migrations/020-carrom-community.sql',
@@ -384,6 +385,7 @@ async function controlWorkspace(folder) {
     'infra/migrations/027-cage-rescue-club.sql',
     'infra/migrations/028-chase-thief-club.sql',
     'infra/migrations/029-travel-bund-club.sql',
+    'infra/migrations/030-courtyard-chess-club.sql',
     'infra/migrations/014-player-sessions.sql',
   ]) {
     await mkdir(path.dirname(path.join(workspace, name)), { recursive: true });
@@ -398,6 +400,7 @@ async function controlWorkspace(folder) {
       'infra/admin-console/migrations/007-my-orchard-control.sql',
       'infra/admin-console/migrations/008-chase-thief-control.sql',
       'infra/admin-console/migrations/009-travel-bund-control.sql',
+      'infra/admin-console/migrations/010-courtyard-chess-control.sql',
       'infra/migrations/006-cloud-saves.sql',
       'infra/migrations/019-carrom-club.sql',
       'infra/migrations/020-carrom-community.sql',
@@ -410,6 +413,7 @@ async function controlWorkspace(folder) {
       'infra/migrations/027-cage-rescue-club.sql',
       'infra/migrations/028-chase-thief-club.sql',
       'infra/migrations/029-travel-bund-club.sql',
+      'infra/migrations/030-courtyard-chess-club.sql',
     ]);
     await writeFile(
       path.join(workspace, name),
@@ -445,7 +449,7 @@ test('v2 public bundles bind 002, CSP and exactly three selected backend command
     );
     assert.deepEqual(selected, [controlServices]);
     assert.deepEqual(await readControlBundle(directory), manifest);
-    assert.equal(manifest.controlSchemaVersion, 9);
+    assert.equal(manifest.controlSchemaVersion, 10);
     assert(!Object.keys(manifest.files).some((name) => /001|bootstrap|management\.env/.test(name)));
     const dockerfile = await readFile(path.join(directory, 'Dockerfile'), 'utf8');
     assert.match(dockerfile, /runtime-api.*kart-server.*management-api/);
@@ -654,7 +658,7 @@ test('control receipt requires complete typed evidence and distinguishes runner 
     controlContract: {
       version: 1,
       schema: 'game_control',
-      schemaVersion: 9,
+      schemaVersion: 10,
       projectionSha256: 'd'.repeat(64),
       metadataSha256: 'e'.repeat(64),
     },
@@ -787,7 +791,7 @@ for (const operation of ['recover', 'repair-absent', 'repair-present']) {
         controlContract: {
           version: 1,
           schema: 'game_control',
-          schemaVersion: 9,
+          schemaVersion: 10,
           projectionSha256: 'd'.repeat(64),
           metadataSha256: 'e'.repeat(64),
         },

@@ -14,6 +14,7 @@ export const h5Orientations = Object.freeze({
   'ball-roguelite': 'portrait',
   'flick-arena': 'portrait',
   'chase-thief': 'portrait',
+  'courtyard-chess': 'portrait',
   'moss-garden': 'portrait',
   'cage-rescue': 'portrait',
   'cops-robbers': 'portrait',

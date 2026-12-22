@@ -4,6 +4,8 @@ import {
   gameGoods,
   transact,
   claimTask,
+  claimClubTask,
+  countClubPlay,
   ownsGood,
   equippedGoods,
 } from '../../../games/local/carrom-club/src/club-wallet.mjs';
@@ -101,7 +103,11 @@ export class Online {
       return;
     }
     try {
-      host.__installCompetition(config, sdk);
+      host.__installCompetition(
+        config,
+        sdk,
+        this.c.g.multiplayerVersion ? this.c.save.identity() : undefined,
+      );
       this.client = host.__competition;
       this.invite = shareCode(this.id);
       void this.refresh(true);
@@ -129,6 +135,10 @@ export class Online {
   }
   get day() {
     return new Date(this.now + 8 * 3600000).toISOString().slice(0, 10);
+  }
+  countOfflineWin() {
+    this.wallet.games++;
+    if (this.c.g.calendarTasks) countClubPlay(this.wallet, this.now);
   }
   get equipped() {
     return equippedGoods(this.wallet, this.now, this.goods);
@@ -163,6 +173,7 @@ export class Online {
       if (
         !info.version ||
         info.game !== this.id ||
+        (this.c.g.multiplayerVersion && info.version !== this.c.g.multiplayerVersion) ||
         (this.c.v.ink && info.version !== 'xiangqi9x10-duel-v1')
       )
         throw Object.assign(Error('联机规则已更新，请刷新游戏'), { code: 'RULE_VERSION_CHANGED' });
@@ -173,7 +184,9 @@ export class Online {
       roomRequest &&
       (data.game !== this.id ||
         data.version !== this.ruleVersion ||
-        (!this.c.v.ink && !['pursuer', 'runner'].every((role) => data.roles?.includes(role))))
+        (!this.c.v.ink &&
+          !this.c.g.multiplayerVersion &&
+          !['pursuer', 'runner'].every((role) => data.roles?.includes(role))))
     ) {
       this.ruleVersion = '';
       throw Object.assign(Error('联机规则已更新，请刷新游戏'), { code: 'RULE_VERSION_CHANGED' });
@@ -334,7 +347,9 @@ export class Online {
           old = this.wallet.lastPrize;
         message =
           action === 'task'
-            ? claimTask(this.wallet, id)
+            ? this.c.g.calendarTasks
+              ? claimClubTask(this.wallet, id, this.now)
+              : claimTask(this.wallet, id)
             : transact(this.wallet, action, id, this.day, Math.random, Date.now(), this.goods);
         if (old !== this.wallet.lastPrize) prize = this.wallet.lastPrize;
         if (!(await this.c.save.write())) {
@@ -482,6 +497,8 @@ export class Online {
     if (this.c.closed || room.game !== this.id || room.players[room.you]?.id !== this.owner) return;
     const old = this.room;
     this.room = room;
+    if (this.c.g.multiplayerVersion && Number.isFinite(room.serverNow))
+      this.clock = room.serverNow - Date.now();
     this.available = true;
     this.roomAt = Date.now() + Math.max(180, room.pollMs || 1000);
     if (old?.code !== room.code || old.status !== room.status) {
@@ -527,6 +544,8 @@ export class Online {
   }
   openRoom(config: any = {}, recipientId?: string) {
     if (!this.require()) return;
+    if (recipientId && !config.mode && !this.active && this.c.g.invitePlayer)
+      return this.c.g.invitePlayer(recipientId);
     if (this.active) {
       if (recipientId && this.room.status === 'waiting' && !this.room.quickMatch)
         this.send('一起对战吧', recipientId, this.room.code);
@@ -586,8 +605,29 @@ export class Online {
     });
   }
   match() {
-    if (!this.require()) return;
+    if (!this.require() || this.working) return;
+    if (this.c.g.multiplayerVersion && this.recover && !this.active) return this.resume();
     if (this.active) return this.c.go(this.room.status === 'playing' ? 'play' : 'room');
+    if (this.c.g.multiplayerVersion) {
+      this.room = null;
+      this.c.go('matching');
+      return this.enter(async () => {
+        const since = Date.now();
+        try {
+          const found = await this.call('/match', {});
+          // Even the second arrival gets a perceptible wait before the reveal.
+          const delay = Math.min(
+            560 - (Date.now() - since),
+            found.tutorialAt ? found.tutorialAt - this.now - 900 : 560,
+          );
+          if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+          this.accept(found);
+        } catch (e) {
+          this.c.go('home');
+          throw e;
+        }
+      });
+    }
     return this.enter(async () => this.accept(await this.call('/match', {})));
   }
   async operation(name: string, body: any = {}) {
@@ -599,6 +639,10 @@ export class Online {
       const data = await this.call('/rooms/' + room.code + '/' + name, body);
       if (token !== this.epoch || this.c.closed) return;
       if (name === 'leave') {
+        if (this.c.g.multiplayerVersion && data.status === 'finished') {
+          this.accept(data);
+          return;
+        }
         this.closeRoom();
         return;
       }
@@ -616,6 +660,7 @@ export class Online {
     }
   }
   closeRoom() {
+    const quick = this.room?.quickMatch && this.c.g.multiplayerVersion;
     this.epoch++;
     this.room = null;
     this.lastEmote = '';
@@ -626,7 +671,7 @@ export class Online {
     this.c.history = [];
     this.c.origin = 'home';
     this.listAt = 0;
-    this.c.go('rooms');
+    this.c.go(quick ? 'home' : 'rooms');
   }
   action(action: unknown) {
     if (this.room?.status === 'playing' && !this.roomBusy)

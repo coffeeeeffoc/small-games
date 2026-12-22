@@ -41,6 +41,7 @@ test('reuse waits for all successful producer gates, not downstream CI', () => {
     'game-castle-cannon',
     'ashfall-front',
     'vibeJam-myself-nullrange',
+    'courtyard-chess',
     'carrom-club',
   ]);
   assert.equal(inspectProducer(run, jobs, expected), 'ready');
@@ -149,7 +150,7 @@ test('CI is the sole producer direction and fallback retains original gates', as
   const verify = producer.jobs.reuse.steps.find((step) => step.id === 'verify');
   assert.equal(
     verify.if,
-    "steps.kart.outcome == 'success' && steps.night.outcome == 'success' && steps.tianxia.outcome == 'success' && steps.homebound.outcome == 'success' && steps.merge.outcome == 'success' && steps.garden.outcome == 'success' && steps.tower.outcome == 'success' && steps.tetra.outcome == 'success' && steps.three.outcome == 'success' && steps.castle.outcome == 'success' && steps.ashfall.outcome == 'success' && steps.nullrange.outcome == 'success' && steps.carrom.outcome == 'success'",
+    "steps.kart.outcome == 'success' && steps.night.outcome == 'success' && steps.tianxia.outcome == 'success' && steps.homebound.outcome == 'success' && steps.merge.outcome == 'success' && steps.garden.outcome == 'success' && steps.tower.outcome == 'success' && steps.tetra.outcome == 'success' && steps.three.outcome == 'success' && steps.castle.outcome == 'success' && steps.ashfall.outcome == 'success' && steps.nullrange.outcome == 'success' && steps.carrom.outcome == 'success' && steps.courtyard.outcome == 'success'",
   );
   for (const game of games) {
     const transfers = producer.jobs.reuse.steps.filter(
@@ -217,6 +218,7 @@ test('reuse verifies and republishes every Creator game before skipping the prod
         'game-castle-cannon': 'castle',
         'ashfall-front': 'ashfall',
         'vibeJam-myself-nullrange': 'nullrange',
+        'courtyard-chess': 'courtyard',
         'carrom-club': 'carrom',
       }[game],
     );

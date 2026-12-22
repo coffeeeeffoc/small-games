@@ -35,6 +35,7 @@ export function StandaloneGame({
     id === 'ashfall-front' ||
     id === 'vibeJam-myself-nullrange' ||
     id === 'carrom-club' ||
+    id === 'courtyard-chess' ||
     id === 'place-and-clear' ||
     id === 'cage-rescue' ||
     id === 'chase-thief' ||
@@ -119,7 +120,11 @@ export function StandaloneGame({
       <iframe
         ref={frame}
         onLoad={() => {
-          if (['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].includes(id)) {
+          if (
+            ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'courtyard-chess'].includes(
+              id,
+            )
+          ) {
             const meta = frame.current?.contentDocument?.querySelector<HTMLMetaElement>(
               'meta[name="creator-club"]',
             );

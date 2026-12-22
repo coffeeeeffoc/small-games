@@ -979,6 +979,7 @@ export const competitionConsumers = {
 };
 export const competitionIdentityConsumers = Object.freeze({
   'travel-bund': 'games/local/travel-bund',
+  'courtyard-chess': 'games/local/courtyard-chess',
   'my-orchard': 'games/local/my-orchard',
   'chase-thief': 'games/local/chase-thief',
   ...competitionConsumers,
@@ -1073,6 +1074,32 @@ export const h5AcceptanceScopePaths = Object.freeze([
   'scripts/h5-taptap-trace.test.mjs',
 ]);
 const competitionServiceIds = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'];
+const courtyardSource = 'games/local/courtyard-chess';
+// The old competition builder still owns three adapters. Creator-only games
+// also consume the H5 service, advertising bridge and TapTap configuration.
+function creatorAdapterSources(ids, games, packages, readHead) {
+  const courtyard = games.filter(
+    (game) => game.id === 'courtyard-chess' || game.source === courtyardSource,
+  );
+  const dirs = competitionServiceIds.map((id) => competitionConsumers[id]);
+  // Historical Pages comparisons load the working tree catalog, but the
+  // adapter must match the catalog in the actual commit being compared.
+  if (courtyard.length && !ids.includes('courtyard-chess')) {
+    const catalog = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+    assert(!catalog.some((g) => g.id === 'courtyard-chess' || g.source === courtyardSource));
+    assert.deepEqual(ids, competitionServiceIds);
+    return dirs;
+  }
+  if (courtyard.length || ids.includes('courtyard-chess')) {
+    assert.deepEqual(ids, [...competitionServiceIds, 'courtyard-chess']);
+    assert.equal(courtyard.length, 1);
+    assert.equal(courtyard[0].id, 'courtyard-chess');
+    assert.equal(courtyard[0].source, courtyardSource);
+    assert.equal(packages.filter((pkg) => pkg.dir === courtyardSource).length, 1);
+    dirs.push(courtyardSource);
+  } else assert.deepEqual(ids, competitionServiceIds);
+  return dirs;
+}
 export const sixH5Ids = [
   'carding-car',
   'vibeJam-myself-history-guess',
@@ -2446,7 +2473,9 @@ export function competitionIdentityFileScope({
           )))) &&
     readHeadEntry('games/local/my-orchard') === '';
   const consumers = Object.entries(competitionIdentityConsumers).filter(
-    ([id]) => !beforeOrchard || !['my-orchard', 'chase-thief', 'travel-bund'].includes(id),
+    ([id]) =>
+      !beforeOrchard ||
+      !['my-orchard', 'chase-thief', 'travel-bund', 'courtyard-chess'].includes(id),
   );
   for (const [id, source] of consumers) {
     assert.equal(games.filter((game) => game.id === id).length, 1);
@@ -4852,6 +4881,25 @@ export function ashfallCreatorWiringOnly(file, before, after) {
     assert.equal(strip(after), strip(before));
     return true;
   }
+  return creatorWorkflowOnly(file, before, after, {
+    game: 'ashfall-front',
+    variable,
+    stepId: 'ashfall',
+    templateGame: 'game-castle-cannon',
+    templateId: 'castle',
+    templateVariable: 'CASTLE_CANNON_PREBUILT_DIR',
+  });
+}
+
+// Every existing job, permission and verification command must survive the
+// removal of the new Creator artifact. Only copies of a reviewed producer
+// and consumer are accepted.
+function creatorWorkflowOnly(
+  file,
+  before,
+  after,
+  { game, variable, stepId, templateGame, templateId, templateVariable, expectedAdditions },
+) {
   if (
     !['ci', 'pages-validate', 'mobile', 'carding-car'].some(
       (name) => file === '.github/workflows/' + name + '.yml',
@@ -4867,29 +4915,31 @@ export function ashfallCreatorWiringOnly(file, before, after) {
   const clone = (value) =>
     JSON.parse(
       JSON.stringify(value)
-        .replaceAll('game-castle-cannon', 'ashfall-front')
-        .replace('"id":"castle"', '"id":"ashfall"'),
+        .replaceAll(templateGame, game)
+        .replace('"id":"' + templateId + '"', '"id":"' + stepId + '"'),
     );
   let additions = 0;
   for (const [id, job] of Object.entries(current.jobs)) {
     const prior = old.jobs[id];
     assert(prior);
     if (job.env?.[variable]) {
-      assert.equal(job.env[variable], clone(prior.env.CASTLE_CANNON_PREBUILT_DIR));
+      assert.equal(job.env[variable], clone(prior.env[templateVariable]));
       delete job.env[variable];
       additions++;
     }
-    if (job.strategy?.matrix?.game?.includes('ashfall-front')) {
-      assert.deepEqual(job.strategy.matrix.game, [...prior.strategy.matrix.game, 'ashfall-front']);
-      job.strategy.matrix.game.pop();
+    if (job.strategy?.matrix?.game?.includes(game)) {
+      const matrix = job.strategy.matrix.game;
+      assert(!prior.strategy.matrix.game.includes(game));
+      matrix.splice(matrix.indexOf(game), 1);
+      assert.deepEqual(matrix, prior.strategy.matrix.game);
       additions++;
     }
     if (!job.steps) continue;
     job.steps = job.steps.filter((step) => {
-      if (step.with?.name !== 'ashfall-front-${{ github.sha }}') return true;
+      if (step.with?.name !== game + '-${{ github.sha }}') return true;
       const template = prior.steps.find(
         (item) =>
-          item.uses === step.uses && item.with?.name === 'game-castle-cannon-${{ github.sha }}',
+          item.uses === step.uses && item.with?.name === templateGame + '-${{ github.sha }}',
       );
       assert(template);
       assert.deepEqual(step, clone(template));
@@ -4901,24 +4951,71 @@ export function ashfallCreatorWiringOnly(file, before, after) {
         previous = prior.steps[i];
       assert(previous);
       if (step.env?.[variable]) {
-        assert.equal(step.env[variable], clone(previous.env.CASTLE_CANNON_PREBUILT_DIR));
+        assert.equal(step.env[variable], clone(previous.env[templateVariable]));
         delete step.env[variable];
         additions++;
       }
-      if (step.id === 'verify' && step.if?.includes('steps.ashfall.outcome')) {
-        assert.equal(step.if, previous.if + " && steps.ashfall.outcome == 'success'");
+      if (step.id === 'verify' && step.if?.includes('steps.' + stepId + '.outcome')) {
+        assert.equal(step.if, previous.if + ' && steps.' + stepId + ".outcome == 'success'");
         step.if = previous.if;
         const line =
-          'node scripts/reuse-cocos-artifacts.mjs verify ashfall-front .scratch/ci-cocos/ashfall-front\n';
+          'node scripts/reuse-cocos-artifacts.mjs verify ' +
+          game +
+          ' .scratch/ci-cocos/' +
+          game +
+          '\n';
         assert.equal(step.run.split(line).length, 2);
         step.run = step.run.replace(line, '');
         additions++;
       }
     }
   }
-  assert(additions > 0);
+  if (expectedAdditions) assert.equal(additions, expectedAdditions[file.split('/').pop()]);
+  else assert(additions > 0);
   assert.deepEqual(current, old);
   return true;
+}
+
+export function courtyardCreatorWiringOnly(file, before, after) {
+  const game = 'courtyard-chess',
+    variable = 'COURTYARD_CHESS_PREBUILT_DIR';
+  if (file === 'turbo.json') {
+    const old = JSON.parse(before),
+      current = JSON.parse(after);
+    const task = '@coffeeeeffoc/courtyard-chess#build';
+    assert(!old.tasks[task] && !old.globalPassThroughEnv.includes(variable));
+    assert.deepEqual(current.tasks[task], {
+      dependsOn: ['^build'],
+      cache: false,
+      outputs: ['dist/**'],
+      env: ['COCOS_CREATOR', variable],
+      inputs: ['$TURBO_DEFAULT$', '$TURBO_ROOT$/games/local/courtyard-chess/.prebuilt/**'],
+    });
+    delete current.tasks[task];
+    assert.equal(current.globalPassThroughEnv.pop(), variable);
+    assert.deepEqual(current, old);
+    return true;
+  }
+  if (file === 'scripts/reuse-cocos-artifacts.mjs') {
+    const anchor = "  'carrom-club',\n";
+    assert.equal(before.split(anchor).length, 2);
+    assert(!literalDeclaration(before, 'games').includes(game));
+    return before.replace(anchor, "  'courtyard-chess',\n" + anchor) === after;
+  }
+  return creatorWorkflowOnly(file, before, after, {
+    game,
+    variable,
+    stepId: 'courtyard',
+    templateGame: 'carrom-club',
+    templateId: 'carrom',
+    templateVariable: 'CARROM_CLUB_PREBUILT_DIR',
+    expectedAdditions: {
+      'ci.yml': 2,
+      'pages-validate.yml': 4,
+      'mobile.yml': 4,
+      'carding-car.yml': 5,
+    },
+  });
 }
 
 // Porcelain wiring adds dispatch IDs, portrait metadata and public ad environment names.
@@ -5233,10 +5330,26 @@ function creatorClubFileScopes({
     const stage = 'platforms/creator-club/stage.mjs';
     for (const [file, name] of [
       [stage, 'clubGames'],
-      ['scripts/h5-ad-config.mjs', 'h5AdGames'],
       ['scripts/competition-service-config.mjs', 'serviceGames'],
     ]) {
       assert.deepEqual(literalDeclaration(readHead(file), name), competitionServiceIds);
+    }
+    const adapters = creatorAdapterSources(
+      literalDeclaration(readHead('scripts/h5-ad-config.mjs'), 'h5AdGames'),
+      games,
+      packages,
+      readHead,
+    );
+    if (adapters.includes(courtyardSource)) {
+      assert(
+        readHead(stage).includes(
+          "export const creatorClubAdapters = [...clubGames, 'courtyard-chess'];",
+        ),
+      );
+      assert(
+        importsModule(readHead(courtyardSource + '/scripts/build.mjs'), '../../../../' + stage),
+      );
+      assert.equal(packages.find((pkg) => pkg.dir === courtyardSource).creator?.version, '3.8.8');
     }
     for (const file of ['scripts/build-games.mjs', 'scripts/h5-taptap-build.mjs']) {
       const source = readHead(file);
@@ -5291,6 +5404,15 @@ function creatorClubFileScopes({
         ...extraPreviewGames,
         'services/kart-server',
       ],
+      courtyardServices: [...services, ...currentClubGames, bundSource, courtyardSource],
+      courtyardPreview: [
+        ...skyProxy,
+        chaseSource,
+        bundSource,
+        courtyardSource,
+        ...extraPreviewGames,
+        'services/kart-server',
+      ],
       chaseServices: [...services, ...currentClubGames],
       chasePreview: [...skyProxy, chaseSource, ...extraPreviewGames, 'services/kart-server'],
       skyProxy,
@@ -5309,10 +5431,15 @@ function creatorClubFileScopes({
     let h5;
     for (const [file, group] of files) {
       try {
-        const consumers = [...trio, ...targets[group]];
+        const consumers = [
+          ...(['creator', 'h5', 'builder'].includes(group) ? adapters : trio),
+          ...targets[group],
+        ];
+        const courtyard = group === 'courtyardServices' || group === 'courtyardPreview';
+        if (courtyard) assert(adapters.includes(courtyardSource));
         const bund = group === 'bundServices' || group === 'bundPreview';
-        if (bund) assertBundSource(games, packages, readHead);
-        const chase = bund || group === 'chaseServices' || group === 'chasePreview';
+        if (bund || courtyard) assertBundSource(games, packages, readHead);
+        const chase = bund || courtyard || group === 'chaseServices' || group === 'chasePreview';
         const chaseCreator = group === 'creator' && readHead(stage).includes("'chase-thief'");
         if (chase || chaseCreator) {
           assertChaseSource(games, packages);
@@ -5329,7 +5456,10 @@ function creatorClubFileScopes({
           ['skyServices', 'rescueServices', 'skyProxy', 'localPreview'].includes(group)
         ) {
           const registeredGames =
-            group === 'localPreview' || group === 'chasePreview' || group === 'bundPreview'
+            group === 'localPreview' ||
+            group === 'chasePreview' ||
+            group === 'courtyardPreview' ||
+            group === 'bundPreview'
               ? [...extraClubGames, ...extraPreviewGames]
               : extraClubGames;
           for (const source of registeredGames) {
@@ -5424,6 +5554,51 @@ export function reviewedSharedFileScopes({
         scopes.set(file, [bundSource, 'services/runtime-api']);
         continue;
       }
+      if (
+        file === 'infra/builds/courtyard-chess.mjs' ||
+        file === 'turbo.json' ||
+        file === 'scripts/reuse-cocos-artifacts.mjs' ||
+        file.startsWith('.github/workflows/')
+      ) {
+        try {
+          if (file === 'infra/builds/courtyard-chess.mjs') {
+            assert.equal(treeContext.readBaseEntry?.(file), '');
+            assert.equal(
+              readHead(file).trim(),
+              "export { courtyardBuild as default } from '../../game-build.local.mjs';",
+            );
+            assert(
+              readHead('game-build.local.mjs').includes(
+                "export const courtyardBuild = profiles['courtyard-chess'];",
+              ),
+            );
+          } else assert(courtyardCreatorWiringOnly(file, readBase(file), readHead(file)));
+          const entries = games.filter(
+            (g) => g.source === courtyardSource || g.id === 'courtyard-chess',
+          );
+          const targets = packages.filter(
+            (pkg) => pkg.dir === courtyardSource || pkg.name === '@coffeeeeffoc/courtyard-chess',
+          );
+          assert.equal(entries.length, 1);
+          assert.equal(entries[0].id, 'courtyard-chess');
+          assert.equal(entries[0].source, courtyardSource);
+          assert.equal(entries[0].output, 'dist');
+          assert.equal(targets.length, 1);
+          assert.equal(targets[0].dir, courtyardSource);
+          assert.equal(targets[0].name, '@coffeeeeffoc/courtyard-chess');
+          assert.equal(targets[0].creator?.version, '3.8.8');
+          assert.equal(targets[0].scripts?.build, 'node scripts/build.mjs web-mobile');
+          scopes.set(
+            file,
+            file.startsWith('infra/builds/')
+              ? [courtyardSource, 'platforms/wechat', 'platforms/taptap']
+              : [courtyardSource],
+          );
+          continue;
+        } catch {
+          // Other deltas require their own consumer proof.
+        }
+      }
       if (file === clubWallet) {
         assertBundSource(games, packages, readHead);
         assertChaseSource(games, packages);
@@ -5435,6 +5610,7 @@ export function reviewedSharedFileScopes({
           'games/local/cage-rescue',
           'games/local/tetracube',
           ...competitionServiceIds.map((id) => competitionConsumers[id]),
+          ...(games.some((g) => g.source === courtyardSource) ? [courtyardSource] : []),
         ];
         for (const dir of consumers)
           assert.equal(games.filter((game) => game.source === dir).length, 1);
@@ -6038,11 +6214,12 @@ export function reviewedSharedFileScopes({
         }
       }
       if (tapServiceSharedScopePaths.includes(file) || file === tapServiceConfigScopePath) {
-        assert.deepEqual(
+        const consumers = creatorAdapterSources(
           literalDeclaration(readHead(tapServiceConfigScopePath), 'games'),
-          competitionServiceIds,
+          games,
+          packages,
+          readHead,
         );
-        const consumers = competitionServiceIds.map((id) => competitionConsumers[id]);
         for (const [index, id] of competitionServiceIds.entries()) {
           assert.equal(games.filter((game) => game.id === id).length, 1);
           assert.equal(games.filter((game) => game.source === consumers[index]).length, 1);
@@ -6533,19 +6710,18 @@ export function reviewedSharedFileScopes({
           );`;
         assert.equal(producer.split(injection).length, 2);
         ifStatementAt(program, producer.indexOf(injection));
-        assert.deepEqual(
+        const adapters = creatorAdapterSources(
           literalDeclaration(readHead('scripts/h5-ad-config.mjs'), 'h5AdGames'),
-          competitionServiceIds,
+          games,
+          packages,
+          readHead,
         );
         assert.deepEqual(
           literalDeclaration(readHead('scripts/competition-service-config.mjs'), 'serviceGames'),
           competitionServiceIds,
         );
-        const sources = [
-          ...competitionServiceIds.map((id) => competitionConsumers[id]),
-          ...assertSixH5(games, packages, readHead),
-        ];
-        assert.equal(sources.length, 31);
+        const sources = [...adapters, ...assertSixH5(games, packages, readHead)];
+        assert.equal(sources.length, adapters.length + 28);
         assert.equal(new Set(sources).size, sources.length);
         for (const source of sources) {
           const entries = games.filter((game) => game.source === source);
@@ -6629,9 +6805,11 @@ export function reviewedSharedFileScopes({
           literalDeclaration(readHead('scripts/competition-service-config.mjs'), 'serviceGames'),
           competitionServiceIds,
         );
-        assert.deepEqual(
+        const adapters = creatorAdapterSources(
           literalDeclaration(readHead('scripts/h5-ad-config.mjs'), 'h5AdGames'),
-          competitionServiceIds,
+          games,
+          packages,
+          readHead,
         );
         for (const id of competitionServiceIds) {
           assert.equal(
@@ -6654,7 +6832,9 @@ export function reviewedSharedFileScopes({
             ? [competitionConsumers['xiangqi-five']]
             : native
               ? Object.values(competitionConsumers)
-              : competitionServiceIds.map((id) => competitionConsumers[id]);
+              : competitionServiceScopePaths.includes(file)
+                ? adapters
+                : competitionServiceIds.map((id) => competitionConsumers[id]);
         const gateway = ['scripts/deploy-tencent.mjs', 'scripts/competition-gateway.mjs'].includes(
           file,
         );

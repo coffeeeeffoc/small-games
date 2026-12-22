@@ -14,16 +14,19 @@
 
 ## 父仓库直接管理的 Game
 
-| 源码目录（相对 games/local） | Game                | workspace 包名              | 装载方式 |
-| ---------------------------- | ------------------- | --------------------------- | -------- |
-| tianxia-chalu                | 夺城令              | @coffeeeeffoc/tianxia-chalu | iframe   |
-| cops-robbers                 | 围捕小队            | cops-robbers                | iframe   |
-| cops-robbers-realtime        | 别跑！街区围捕      | cops-robbers-realtime       | iframe   |
-| letters-words2               | 词屿 · 字母叠叠乐   | ciyu-word-tiles             | iframe   |
-| merge-front                  | 神机合阵            | @small-games/merge-front    | iframe   |
-| travel-bund                  | 江风入境 · 外滩漫游 | @coffeeeeffoc/travel-bund   | iframe   |
-| vibeJam-myself-history-guess | 此时 · 此地         | here-and-then               | iframe   |
-| vibeJam-myself-nullrange     | 零域 · NULL RANGE   | null-range-mobile-cn        | iframe   |
+| 源码目录（相对 games/local） | Game                | workspace 包名                | 装载方式 |
+| ---------------------------- | ------------------- | ----------------------------- | -------- |
+| courtyard-chess              | 童年石子棋          | @coffeeeeffoc/courtyard-chess | iframe   |
+| tianxia-chalu                | 夺城令              | @coffeeeeffoc/tianxia-chalu   | iframe   |
+| cops-robbers                 | 围捕小队            | cops-robbers                  | iframe   |
+| cops-robbers-realtime        | 别跑！街区围捕      | cops-robbers-realtime         | iframe   |
+| letters-words2               | 词屿 · 字母叠叠乐   | ciyu-word-tiles               | iframe   |
+| merge-front                  | 神机合阵            | @small-games/merge-front      | iframe   |
+| travel-bund                  | 江风入境 · 外滩漫游 | @coffeeeeffoc/travel-bund     | iframe   |
+| vibeJam-myself-history-guess | 此时 · 此地         | here-and-then                 | iframe   |
+| vibeJam-myself-nullrange     | 零域 · NULL RANGE   | null-range-mobile-cn          | iframe   |
+
+《童年石子棋》位于 `games/local/courtyard-chess`，独立入口为 `/games/courtyard-chess/index.html`，使用沉浸式 iframe 装载。Creator 3.8.8 工程通过共享社区适配器装配，桌面与移动端复用同一套玩法。普通静态包支持本机练习和同机对弈，联网包另按[渠道配置](operations/game-builds.md)构建。构建复用 `COURTYARD_CHESS_PREBUILT_DIR` 时同时核对规则、素材、公共工程及类型声明。见[本游戏说明](../games/local/courtyard-chess/README.md)。
 
 《夺城令》由两个子应用组成：`games/local/tianxia-chalu` 提供移动端 H5 游戏，`services/tianxia-server` 提供独立对局后端。游戏以适合单拇指点击岔路的竖屏地图为主，通过 iframe 装载，独立地址为 `/games/tianxia-chalu/index.html`。核心规则和关卡配置独立维护，后端复用游戏公开导出的规则；离线游玩不依赖服务器。开发与验证见 [游戏 README](../games/local/tianxia-chalu/README.md) 和 [后端 README](../services/tianxia-server/README.md)。
 

@@ -51,7 +51,9 @@
   }
   async function tap(id) {
     const find = (s) =>
-      id[0] === '@' ? s.game.points[Number(id.slice(1))] : s.hits.find((h) => h.id === id);
+      id[0] === '@'
+        ? (s.game.points || s.game.nodes)[Number(id.slice(1))]
+        : s.hits.find((h) => h.id === id);
     const info = wx.getSystemInfoSync();
     const s = await until(find, id),
       p = find(s);
@@ -70,17 +72,30 @@
   }
   async function test() {
     await request({ type: 'start' });
-    const ready = await until((s) => s.ready && s.online && s.dev && !s.hidden, 'boot', 43500);
+    const ready = await until(
+      (s) => s.ready && s.online && (s.id === 'courtyard-chess' ? !s.dev : s.dev) && !s.hidden,
+      'boot',
+      43500,
+    );
     await capture('home');
+    const yard = ready.id === 'courtyard-chess';
     await tap('设置');
+    if (yard && get().hits.some((h) => h.id === '跳过引导')) await tap('跳过引导');
     await capture('settings');
     await tap('返回');
-    await tap('关卡挑战');
-    if (ready.id !== 'xiangqi-five') await tap('试炼');
+    await tap(yard ? '残局挑战' : '关卡挑战');
+    if (!yard && ready.id !== 'xiangqi-five') await tap('试炼');
     await capture('levels');
     await tap('关卡1');
+    if (yard) {
+      await tap('收起教学');
+      await until((s) => s.game.input, 'first puzzle');
+    }
     await capture('challenge');
-    if (ready.id === 'cops-robbers') {
+    if (yard) {
+      await tap('@5');
+      await tap('@1');
+    } else if (ready.id === 'cops-robbers') {
       await tap('地图-1');
       await tap('地图-4');
       await tap('地图-3');
@@ -100,7 +115,10 @@
     );
     await wait(700);
     await capture('result');
-    await tap('返回首页');
+    if (yard) {
+      await tap('返回');
+      await tap('返回');
+    } else await tap('返回首页');
     for (const item of [
       ['对局大厅', 'rooms'],
       ['商城', 'shop'],
@@ -125,6 +143,7 @@
     await capture('joined');
     await tap('准备');
     await until((s) => s.screen === 'play' && s.roomState === 'playing', 'playing');
+    if (yard) await until((s) => s.game.tutorial === 0, 'teaching');
     await capture('play');
     await tap('表情');
     await tap('你好');
@@ -134,6 +153,14 @@
       14000,
     );
     await capture('reply');
+    if (yard) {
+      const state = await until((s) => s.game.ply === 1 && s.game.input, 'web move');
+      const move = state.game.legal[0];
+      await tap('@' + move.from);
+      await tap('@' + move.to);
+      await until((s) => s.game.ply === 2, 'reply move');
+      await capture('moved');
+    }
     await request({ type: 'done' });
   }
   setTimeout(() => {

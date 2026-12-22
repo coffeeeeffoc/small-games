@@ -161,6 +161,42 @@ async function video(p, i) {
   }
   await p.steps('暂停', '返回首页');
 }
+async function courtyardVideo(p) {
+  await p.steps('人机对战', '跳过引导', 'wolf', '开始下棋', '收起教学');
+  await p.until((s) => s.game.input, 'turn');
+  await p.steps('提示', '提示');
+  const first = (await p.state()).game.advice;
+  assert(first && first.from >= 0);
+  assert.equal(await p.page.evaluate(() => window.__hostTest.video), 0);
+  await p.point(first.to);
+  await p.until((s) => s.game.ply >= 2 && s.game.input, 'reply');
+  await p.tap('视频提示');
+  await p.tap('取消');
+  assert.equal(await p.page.evaluate(() => window.__hostTest.video), 0);
+  let count = 0;
+  for (const result of [null, false, 'error', true]) {
+    await p.tap('视频提示');
+    await p.until(said('观看视频'), 'ad consent');
+    await p.tap('确认');
+    const frozen = await p.until(said('等待激励视频'), 'playback');
+    assert.equal(frozen.hits.length, 0);
+    await delay(320);
+    assert.equal((await p.state()).game.remaining, frozen.game.remaining);
+    assert.equal(await p.page.evaluate(() => window.__hostTest.video), ++count);
+    await p.page.evaluate((value) => window.__finishFixture(value), result);
+    const state = await p.until(
+      (s) => s.game.input && !said('等待激励视频')(s),
+      'post-video input',
+    );
+    assert.equal(!!state.game.advice, result === true);
+  }
+  await p.tap('提示');
+  assert((await p.state()).game.advice);
+  await p.steps('悔棋', '提示');
+  assert.deepEqual((await p.state()).game.advice, first);
+  assert.equal(await p.page.evaluate(() => window.__hostTest.video), count);
+  await p.steps('暂停', '返回首页');
+}
 async function cloud(p, id) {
   await p.steps('个人资料', 'TapTap 小站');
   await p.screen('tap');
@@ -195,7 +231,8 @@ async function run(browser, id, server) {
     const initial = await p.state();
     assert.equal(initial.dev, false);
     assert.equal(initial.ads, true);
-    await video(p, clubGames.indexOf(id));
+    if (id === 'courtyard-chess') await courtyardVideo(p);
+    else await video(p, clubGames.indexOf(id));
     await cloud(p, id);
     assert.deepEqual(p.errors, []);
     assert.equal(p.actions.length, 0);

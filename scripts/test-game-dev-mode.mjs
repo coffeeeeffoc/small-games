@@ -140,6 +140,7 @@ try {
           game.id === 'ashfall-front' ||
           game.id === 'vibeJam-myself-nullrange' ||
           game.id === 'carrom-club' ||
+          game.id === 'courtyard-chess' ||
           game.id === 'place-and-clear' ||
           game.id === 'cage-rescue' ||
           game.id === 'chase-thief' ||

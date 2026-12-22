@@ -14,6 +14,12 @@ import {
 } from '../../../games/submodules/xiangqi-five/challenges.js';
 import { move } from '../../../games/submodules/xiangqi-five/game.js';
 
+import {
+  puzzles,
+  puzzleVersion,
+  challenge,
+  challengeMove,
+} from '../../../games/local/courtyard-chess/rules/problems.mjs';
 const maps = { campaign: levels, quick: quickTrials, relay: relayLevels };
 const board = (id, title) => ({
   id,
@@ -128,6 +134,30 @@ export const chessChallenges = {
       const status = challengeOutcome(state.id, pos);
       state.done = status !== 'playing';
       state.solved = status === 'solved';
+    }
+    return state;
+  },
+  result,
+};
+
+export const courtyardChallenges = {
+  id: 'courtyard-chess',
+  title: '童年石子棋',
+  version: puzzleVersion,
+  boards: [board('tactics', '一步破局')],
+  create(mode, _seed, levelId) {
+    if (mode !== 'tactics') throw new Error('Unknown mode');
+    const number = index(levelId, puzzles);
+    return { number, position: challenge(number), done: false, solved: false, turns: 0 };
+  },
+  apply(state, frames) {
+    for (const { ticks, input } of frames) {
+      if (ticks !== 0 || state.done) throw new Error('Invalid turn');
+      const actor = state.position.turn;
+      challengeMove(state.position, input);
+      state.turns++;
+      state.done = state.position.winner !== -1;
+      state.solved = state.position.winner === actor;
     }
     return state;
   },

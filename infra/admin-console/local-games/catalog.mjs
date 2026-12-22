@@ -13,6 +13,7 @@ export const games = [
   ['carding-car', '浪湾卡丁车', '实时排位', 'kart'],
   ['my-orchard', '我的果园', '在线邀请 · 快照串门', 'invite'],
   ['travel-bund', '外滩漫游', '胶卷寻景 · 同卷竞拍'],
+  ['courtyard-chess', '童年石子棋', '十四种童年棋 · 随机家规 · 好友约战'],
   ['chase-thief', '小贼哪里跑', '晴港追捕 · 在线约战 · 好友距离挑战'],
 ].map(([id, title, feature, service = 'runtime']) => ({
   id,

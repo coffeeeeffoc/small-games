@@ -24,6 +24,7 @@ const batch = z
           'skybound-odyssey',
           'chase-thief',
           'travel-bund',
+          'courtyard-chess',
         ]),
       })
       .strict(),

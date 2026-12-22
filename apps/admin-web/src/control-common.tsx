@@ -132,4 +132,5 @@ export const gameNames: Record<string, string> = {
   'my-orchard': '我的果园',
   'chase-thief': '小贼哪里跑',
   'travel-bund': '外滩漫游',
+  'courtyard-chess': '童年石子棋',
 };

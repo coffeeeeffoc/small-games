@@ -39,7 +39,12 @@ export function screen(c: Club, home = false) {
         v.dot(x, y, i % 2 ? 2 : 1.4, '#FFF4AC');
         v.line(x - 4, y, x + 4, y, '#FFFCE0', 0.8);
         v.line(x, y - 5, x, y + 5, '#FFFCE0', 0.8);
-      } else v.path([x - 6, y + 5, x - 3, y - 3, x + 8, y - 6, x + 5, y + 2], '#FFAD3CBB');
+      } else if (theme === 'snow') v.dot(x, y, 2.3, '#FFFFFFD9');
+      else
+        v.path(
+          [x - 6, y + 5, x - 3, y - 3, x + 8, y - 6, x + 5, y + 2],
+          theme === 'peach' ? '#FFABB7DC' : theme === 'willow' ? '#AECC4ACC' : '#FFAD3CBB',
+        );
     }
   }
 }
@@ -56,7 +61,20 @@ export function badge(
 }
 export function avatar(c: Club, x: number, y: number, size: number) {
   const v = c.v;
-  badge(v, x, y, size, c.equip['头像'] === 'portrait' ? 1 : 0, true);
+  if (v.style === 'yard') {
+    v.dot(x, y, size * 0.49, v.t.hot, v.t.edge, 2);
+    const face = c.equip['头像'];
+    v.image(
+      face?.startsWith('face-')
+        ? 'mates' + face.slice(5)
+        : face === 'portrait'
+          ? 'friends10'
+          : 'friends11',
+      x,
+      y,
+      size,
+    );
+  } else badge(v, x, y, size, c.equip['头像'] === 'portrait' ? 1 : 0, true);
   if (c.equip['装饰'] === 'laurel')
     v.image(15, x + 0.22 * size, y - size * 0.39, size * 0.54, size * 0.54, '#FFFFFF', -11);
 }
@@ -328,7 +346,7 @@ export function overlays(c: Club) {
     c.toastText ||
     (c.net.working || c.tap.busy
       ? '正在连接…'
-      : c.online && !c.net.available
+      : c.online && !c.net.available && !(c.g.multiplayerVersion && c.page === 'play')
         ? '连接中断 · 正在恢复'
         : c.net.emoteText);
   if (note) {

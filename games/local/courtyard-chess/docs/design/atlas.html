@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>童年石子棋 · 交互设计</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 2vw;
+      background: #352820;
+      color: #fff0c8;
+      font: bold 16px system-ui;
+      text-align: center;
+    }
+    nav {
+      margin: auto;
+      max-width: 960px;
+    }
+    a {
+      color: inherit;
+      display: inline-block;
+      padding: 8px;
+      text-decoration: none;
+    }
+    main {
+      margin: 10px auto 20px;
+      position: relative;
+      width: min(95vw, 390px);
+      aspect-ratio: 390/844;
+      overflow: hidden;
+      background: url(../../creator/art/scene.jpg) center/100% 100%;
+      container-type: inline-size;
+      color: #5a301c;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 3%;
+      gap: 2%;
+      border-radius: 10px;
+    }
+    header,
+    footer,
+    .row,
+    button,
+    .panel,
+    aside {
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      gap: 2cqw;
+    }
+    .panel,
+    button,
+    aside,
+    footer {
+      background: #ffefc9;
+      border: 0.6cqw solid #67381d;
+      border-radius: 5cqw;
+      box-shadow:
+        0 1cqw #602d1b,
+        inset 0 1cqw #ffffff54;
+      color: inherit;
+      font: inherit;
+      font-size: 4cqw;
+      min-height: 12cqw;
+      cursor: pointer;
+      padding: 1.5cqw;
+    }
+    button {
+      flex: 1;
+    }
+    button:hover {
+      filter: brightness(1.08);
+    }
+    button:active {
+      translate: 0 1cqw;
+    }
+    .hot {
+      background: #ffc145;
+      font-size: 5cqw;
+      min-height: 15cqw;
+    }
+    .cool {
+      background: #118479;
+      color: #fffaf0;
+    }
+    i {
+      display: inline-block;
+      flex: none;
+      background-size: 400%;
+      width: 9cqw;
+      height: 9cqw;
+    }
+    header h2 {
+      background: #fff1d6;
+      border-radius: 5cqw;
+      line-height: 11cqw;
+    }
+    header button {
+      flex: auto;
+    }
+    .panel {
+      flex: 1;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3cqw;
+      padding: 4cqw;
+    }
+    .panel button,
+    .row {
+      width: 100%;
+      flex: none;
+    }
+    h2 {
+      font-size: 6cqw;
+      margin: 2cqw;
+    }
+    p {
+      font-size: 4cqw;
+      line-height: 1.65;
+    }
+    footer {
+      padding: 1cqw;
+      gap: 0;
+    }
+    footer button {
+      font-size: 3.8cqw;
+      flex-direction: column;
+      background: none;
+      border: 0;
+      box-shadow: none;
+    }
+    footer i {
+      width: 12cqw;
+      height: 12cqw;
+    }
+    .board {
+      border-radius: 3cqw;
+      aspect-ratio: 1;
+      width: 100%;
+      background: url(../../creator/art/boards.jpg) right bottom/200%;
+      padding: 12%;
+      box-shadow: 0 1.5cqw #79361c;
+      cursor: pointer;
+    }
+    .grid {
+      height: 100%;
+      background:
+        linear-gradient(#733a17 2px, transparent 2px),
+        linear-gradient(90deg, #733a17 2px, transparent 2px);
+      background-size: 25% 25%;
+      border-bottom: 2px solid;
+      border-right: 2px solid;
+      position: relative;
+    }
+    .grid i {
+      position: absolute;
+      translate: -50% -50%;
+      width: 14cqw;
+      height: 14cqw;
+    }
+    aside {
+      position: absolute;
+      inset: 29% 6% auto;
+      min-height: 37%;
+      padding: 4cqw;
+      flex-direction: column;
+      box-shadow: 0 0 0 300cqw #32180077;
+    }
+  </style>
+  <h1>童年石子棋</h1>
+  交互总图 · 设计稿
+  <main></main>
+  <nav></nav>
+  <script>
+    const flow = {
+      首页: ['人机对战', '随机匹配', '关卡挑战', '对局大厅'],
+      人机对战: ['狼羊棋', '大炮小炮', '双炮围城', '憋茅坑儿', '更多棋种', '同机轮玩', '返回'],
+      更多棋种: [
+        '憋葫芦儿',
+        '上刀山',
+        '成龙成方',
+        '小猫钓鱼',
+        '摆四龙',
+        '蚂蚁搬家',
+        '牛角尖',
+        '仨子儿棋',
+        '四步钉',
+        '散窑',
+        '返回',
+      ],
+      选规则: ['三狼十五羊', '双狼二十四羊', '连跳版', '换先手', '换难度', '开始下棋', '返回'],
+      随机匹配: ['匹配成功', '取消匹配'],
+      匹配成功: ['入场教学'],
+      入场教学: ['收起'],
+      棋局: ['规则示例', '暂停', '表情', '短暂掉线', '结算'],
+      规则示例: ['回到棋局'],
+      暂停: ['回到棋局', '设置', '退出'],
+      短暂掉线: ['恢复原座', '思考超时'],
+      结算: ['继续匹配', '返回'],
+      关卡挑战: ['一手成龙', '夹吃练习', '返回'],
+      设置: ['音效', '音乐', '震动', '减弱动态', '重看引导', '返回'],
+      对局大厅: ['建房', '输入房号', '随机匹配', '消息大厅', '返回'],
+      建房: ['选规则', '设置密码', '好友房', '返回'],
+      好友房: ['分享邀请', '双方准备', '退出'],
+      分享邀请: ['入房确认', '返回'],
+      入房确认: ['好友房', '返回'],
+      好友: ['在线玩家', '好友申请', '我的好友', '返回'],
+      名片: ['私信', '加好友', '约战', '返回'],
+      消息大厅: ['发送表情', '公开约战', '返回'],
+      信箱: ['公告', '补偿', '私信', '邀请', '返回'],
+      补偿: ['领取一次', '返回'],
+      任务: ['签到', '每日', '每周', '成长', '返回'],
+      排行: ['最高通关', '单关得分', '单关速通', '对战积分', '胜率', '返回'],
+      商城: ['小溪石', '青花瓷', '翡翠盘', '卡通', '主题', '返回'],
+      商品预览: ['购买', '返回'],
+      背包: ['装备', '卸下', '返回'],
+      转盘: ['每日免费', '奖池概率', '加转确认', '中奖记录', '返回'],
+      个人资料: ['昵称', '战绩', '任务', '返回'],
+      提示: ['观看后提示', '放弃'],
+      开发工具: ['试玩', '退出'],
+    };
+    const icons = {
+      好友: 5,
+      排行: 6,
+      商城: 7,
+      背包: 13,
+      转盘: 11,
+      个人资料: 0,
+      任务: 24,
+      设置: 10,
+      对局大厅: 4,
+      随机匹配: 23,
+      信箱: 9,
+      规则示例: 26,
+      关卡挑战: 2,
+      表情: 22,
+      暂停: 16,
+    };
+    const main = document.querySelector('main');
+    const goto = {
+      收起: '棋局',
+      开始下棋: '入场教学',
+      继续匹配: '随机匹配',
+      取消匹配: '首页',
+      回到棋局: '棋局',
+      思考超时: '结算',
+      恢复原座: '棋局',
+      约战: '建房',
+      双方准备: '入场教学',
+      在线玩家: '名片',
+      我的好友: '名片',
+      购买: '背包',
+      一手成龙: '棋局',
+      夹吃练习: '棋局',
+      同机轮玩: '选规则',
+      退出: '首页',
+      邀请: '入房确认',
+    };
+    const icon = (k, src = k < 16 ? 'sprites' : 'emote') =>
+      '<i style="background-image:url(../../creator/art/' +
+      src +
+      '.png);background-position:' +
+      ((k % 4) * 100) / 3 +
+      '% ' +
+      (Math.floor((k % 16) / 4) * 100) / 3 +
+      '%"></i>';
+    const btn = (s, c = '', label = s) =>
+      '<button class="' +
+      c +
+      '" title="' +
+      s +
+      '" onclick="go(this.title)">' +
+      (s in icons ? icon(icons[s]) : '') +
+      label +
+      '</button>';
+    function go(s) {
+      if (s === '返回') return history.back();
+      const p = page();
+      location.hash =
+        goto[s] || (flow[s] ? s : p === '商城' ? '商品预览' : /人机|更多/.test(p) ? '选规则' : p);
+    }
+    const page = () => decodeURIComponent(location.hash.slice(1)) || '首页';
+    function draw() {
+      let p = page(),
+        a = flow[p] || flow.首页;
+      main.style.backgroundImage =
+        'url(../../creator/art/' + (p === '首页' ? 'hero' : 'scene') + '.jpg)';
+      let player =
+        btn('个人资料', '', '小石头') +
+        btn('任务', '', '120') +
+        btn('信箱', '', '') +
+        btn('设置', '', '');
+      let board =
+        '<header>' +
+        btn('暂停', '', '') +
+        btn('狼羊棋', '', '三狼十五羊') +
+        btn('规则示例', '', '') +
+        '</header><aside style="position:static;box-shadow:none;min-height:12%;flex-direction:row">' +
+        icon(0) +
+        ' 阿杏 · 羊群 15</aside><div class="board" onclick="go(\'结算\')"><div class="grid">' +
+        Array.from(
+          { length: 18 },
+          (_, i) =>
+            '<i style="left:' +
+            (i < 15 ? (i % 5) * 25 : (i - 15) * 50) +
+            '%;top:' +
+            (i < 15 ? Math.floor(i / 5) * 25 : 100) +
+            '%;background-image:url(../../creator/art/pieces.png);background-position:' +
+            (i < 15 ? 66.667 : 0) +
+            '% ' +
+            (i < 15 ? 33.333 : 0) +
+            '%"></i>',
+        ).join('') +
+        '</div></div><footer>' +
+        icon(1) +
+        '小石头 · 狼群　30 秒</footer><div class="row">' +
+        btn('提示') +
+        btn('表情') +
+        btn('短暂掉线') +
+        '</div>';
+      if (p === '首页')
+        main.innerHTML =
+          '<header>' +
+          player +
+          '</header><div style="flex:1"></div><div class="row">' +
+          btn(a[0], 'hot') +
+          btn(a[1], 'cool') +
+          '</div><div class="row">' +
+          btn(a[2]) +
+          btn(a[3]) +
+          '</div><footer>' +
+          ['好友', '排行', '商城', '背包', '转盘'].map((s) => btn(s)).join('') +
+          '</footer>';
+      else if (['棋局', '暂停', '入场教学', '规则示例', '短暂掉线', '结算', '提示'].includes(p))
+        main.innerHTML =
+          board +
+          (p === '棋局'
+            ? ''
+            : '<aside><h2>' +
+              p +
+              '</h2>' +
+              (p === '结算'
+                ? icon(18) + '羊群被吃到两只'
+                : p === '短暂掉线'
+                  ? '正在重连 · 余 18 秒'
+                  : /规则|教学/.test(p)
+                    ? '<p>狼跳过相邻的羊，落在空位。<br>羊围住所有狼就赢。</p><div>' +
+                      icon(0, 'actors') +
+                      icon(1, 'actors') +
+                      ' → ○</div>'
+                    : '') +
+              '<div class="row">' +
+              a.map((s) => btn(s)).join('') +
+              '</div></aside>');
+      else
+        main.innerHTML =
+          '<header>' +
+          btn('返回', '', '‹') +
+          '<h2 style="width:64%">' +
+          p +
+          '</h2>' +
+          btn('设置', '', '') +
+          '</header><div class="panel">' +
+          (p === '匹配成功'
+            ? '<h2>狼羊棋</h2>三狼十五羊　·　30 秒'
+            : p === '随机匹配'
+              ? '正在寻找棋友 …'
+              : p === '商品预览'
+                ? icon(4, 'pieces') + '青花瓷 · 永久 · 60 金币'
+                : p === '转盘'
+                  ? icon(11)
+                  : p === '商城'
+                    ? '<div>' + [0, 4, 5, 7, 10].map((i) => icon(i, 'pieces')).join('') + '</div>'
+                    : '') +
+          a.map((s, i) => btn(s, i === 0 ? 'hot' : '')).join('') +
+          '</div>';
+    }
+    document.querySelector('nav').innerHTML = Object.keys(flow)
+      .map((n) => '<a href="#' + n + '">' + n + '</a>')
+      .join('');
+    onhashchange = draw;
+    draw();
+  </script>
+</html>

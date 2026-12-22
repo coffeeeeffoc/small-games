@@ -267,6 +267,11 @@ export async function prepareBackend(destination, workspace = root) {
     'games/local/chase-thief/assets/scripts/core/simulation.ts',
     'games/local/chase-thief/assets/scripts/core/race.ts',
     'games/local/chase-thief/assets/scripts/core/route.ts',
+    'games/local/courtyard-chess/rules/boards.mjs',
+    'games/local/courtyard-chess/rules/catalog.mjs',
+    'games/local/courtyard-chess/rules/game.mjs',
+    'games/local/courtyard-chess/rules/special.mjs',
+    'games/local/courtyard-chess/rules/problems.mjs',
     'games/local/night-overwatch/assets/scripts/core/Duel.ts',
     'games/local/night-overwatch/assets/scripts/core/Replay.ts',
     'games/local/night-overwatch/assets/scripts/core/Progression.ts',
@@ -426,6 +431,7 @@ async function main() {
     '027-cage-rescue-club.sql',
     '028-chase-thief-club.sql',
     '029-travel-bund-club.sql',
+    '030-courtyard-chess-club.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));
   await writeFile(

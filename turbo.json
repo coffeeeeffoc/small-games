@@ -32,7 +32,8 @@
     "CASTLE_CANNON_PREBUILT_DIR",
     "ASHFALL_FRONT_PREBUILT_DIR",
     "CARROM_CLUB_PREBUILT_DIR",
-    "NULLRANGE_PREBUILT_DIR"
+    "NULLRANGE_PREBUILT_DIR",
+    "COURTYARD_CHESS_PREBUILT_DIR"
   ],
   "tasks": {
     "dev": {
@@ -218,6 +219,13 @@
       "outputs": ["dist/**"],
       "env": ["COCOS_CREATOR", "TOWER_BRAKE_PREBUILT_DIR", "COMPETITION_PUBLIC_API_URL"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/local/tower-brake/.prebuilt/**"]
+    },
+    "@coffeeeeffoc/courtyard-chess#build": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "outputs": ["dist/**"],
+      "env": ["COCOS_CREATOR", "COURTYARD_CHESS_PREBUILT_DIR"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/local/courtyard-chess/.prebuilt/**"]
     },
     "@coffeeeeffoc/carrom-club#build": {
       "dependsOn": ["^build"],

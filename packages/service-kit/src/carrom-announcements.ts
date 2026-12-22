@@ -10,6 +10,7 @@ export const sharedClubGames = [
   'cage-rescue',
   'chase-thief',
   'travel-bund',
+  'courtyard-chess',
 ] as const;
 export const clubGameSchema = z.enum(['carrom-club', ...sharedClubGames]);
 export type ClubGame = z.infer<typeof clubGameSchema>;

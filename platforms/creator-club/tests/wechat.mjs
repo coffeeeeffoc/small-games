@@ -43,10 +43,18 @@ const hostCommand = (folder, port, close = false) =>
     );
   });
 async function run(id) {
-  const src = path.join(gameRoot(id), 'build/wechatgame');
+  const yard = id === 'courtyard-chess';
+  const src = path.join(
+    gameRoot(id),
+    yard ? 'outputs/platform-packages/wechat-minigame/game' : 'build/wechatgame',
+  );
   const manifest = await json(path.join(src, 'wechat-manifest.json'));
   assert.equal(manifest.game, id);
-  assert(!manifest.configured && manifest.previewOnly && manifest.buildType === 'development');
+  assert(
+    !manifest.configured &&
+      manifest.previewOnly &&
+      manifest.buildType === (yard ? 'test' : 'development'),
+  );
   assert(manifest.serviceEnabled && !manifest.adsEnabled);
   assert((await readFile(path.join(src, 'club-host.js'), 'utf8')).includes(localApi));
   const project = await json(path.join(src, 'project.config.json'));
@@ -56,7 +64,7 @@ async function run(id) {
   const dir = path.join(repo, 'outputs/creator-club', id, 'simulator');
   await mkdir(dir, { recursive: true });
   const peer = await phone(browser, id, { label: 'simulator', url: tunnel + id + '/' });
-  const port = 9478 + clubGames.indexOf(id);
+  const port = 9478 + (yard ? clubGames.length : clubGames.indexOf(id));
   const key = randomBytes(16).toString('hex');
   const stages = new Set();
   let room,
@@ -79,7 +87,7 @@ async function run(id) {
         assert(/^[a-z]{2,14}$/.test(name) && typeof jpeg === 'string');
         const bytes = Buffer.from(jpeg, 'base64');
         assert(bytes.length > 2500 && bytes[0] === 255 && bytes[1] === 216);
-        assert.equal(art, id === 'cops-robbers' ? 70 : 61);
+        assert.equal(art, yard ? 134 : id === 'cops-robbers' ? 70 : 61);
         assert(online && !saveFailed && !ads);
         if (name === 'result') assert(verified);
         await writeFile(path.join(dir, 'wx-' + name + '.jpg'), bytes);
@@ -113,7 +121,9 @@ async function run(id) {
     );
     await peer.enter();
     assert(peer.id);
-    await peer.steps('个人资料', '改昵称');
+    await peer.tap('个人资料');
+    if (yard) await peer.tap('跳过引导');
+    await peer.tap('改昵称');
     await peer.fill('云帆');
     await peer.until((s) => s.text.includes('云帆'), 'peer name');
     command = hostCommand(folder, port);
@@ -151,7 +161,19 @@ async function run(id) {
     );
     await peer.capture('web-received');
     await peer.steps('表情', '你好');
+    if (yard) {
+      const s = await peer.until((s) => s.game.input, 'web first turn');
+      const move = s.game.legal[0];
+      await peer.point(move.from);
+      await peer.point(move.to);
+      await peer.until((s) => s.game.ply === 2, 'moves exchanged', 20000);
+    }
     await until(() => done, 'greeting received by simulator', 19000);
+    if (yard) {
+      await peer.steps('暂停', '退出房间', '确认');
+      await peer.screen('result');
+      assert(stages.has('moved'));
+    }
     for (const key of [
       'home',
       'settings',

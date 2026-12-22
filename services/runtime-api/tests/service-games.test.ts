@@ -3,13 +3,14 @@ import { CONTROL_GAME_IDS } from '@coffeeeeffoc/service-kit';
 import { guestSessionSchema } from '../src/competition/identity-store.js';
 import { IDENTITY_GAME_IDS } from '../src/competition/service-games.js';
 
-it('night, skybound, tetracube, orchard, chase and bund are controlled while wulong remains identity-only', () => {
-  expect(CONTROL_GAME_IDS).toHaveLength(17);
-  expect(IDENTITY_GAME_IDS).toHaveLength(18);
+it('night, skybound, tetracube, orchard, chase, bund and courtyard are controlled while wulong remains identity-only', () => {
+  expect(CONTROL_GAME_IDS).toHaveLength(18);
+  expect(IDENTITY_GAME_IDS).toHaveLength(19);
   for (const game of [
     'my-orchard',
     'chase-thief',
     'travel-bund',
+    'courtyard-chess',
     'wulong-city',
     'night-overwatch',
     'tetracube',

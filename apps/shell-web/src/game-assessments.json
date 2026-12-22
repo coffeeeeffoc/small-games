@@ -50,6 +50,30 @@
       "delivered": ["十境穿越、滑板展翼与冲浪、体感及触控、观赏接管、三条航线挑战和无尽模式"]
     },
     {
+      "id": "courtyard-chess",
+      "title": "童年石子棋",
+      "source": "games/local/courtyard-chess",
+      "disposition": "potential",
+      "potential": ["fun", "potential"],
+      "platforms": ["mobile", "web"],
+      "primaryPlatform": "mobile",
+      "orientation": "portrait",
+      "genres": ["puzzle", "competitive"],
+      "opportunities": ["versus", "challenge", "share"],
+      "schedule": "current",
+      "implementationStatus": "implemented",
+      "scheduleReason": "已整合民间棋种、人机、同机和联机对局。保留不同地区的家规供选择。",
+      "strengths": ["手画棋路和石子再现院落棋摊", "局内动图按真实走法生成"],
+      "weaknesses": ["各地家规有差异，初次上手需要示例"],
+      "improvements": ["继续收集各地摆法和走法，验证微信真机与弱网实战"],
+      "evidence": ["games/local/courtyard-chess/README.md"],
+      "delivered": [
+        "十四种棋和三十一套家规",
+        "人机、同机轮玩、随机匹配与好友房",
+        "局内图解、残局、排行和装扮"
+      ]
+    },
+    {
       "id": "carrom-club",
       "title": "克朗棋 · Carrom Club",
       "source": "games/local/carrom-club",

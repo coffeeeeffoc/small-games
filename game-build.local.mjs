@@ -136,6 +136,12 @@ const clubChannels = {
     tapNativeAd: process.env.COPS_ROBBERS_REALTIME_TAPTAP_NATIVE_AD_UNIT_ID || '',
     tapLogin: process.env.COPS_ROBBERS_REALTIME_TAPTAP_LOGIN === '1',
   },
+  'courtyard-chess': {
+    wechatApp: process.env.COURTYARD_CHESS_WECHAT_APP_ID || '',
+    wechatAd: process.env.COURTYARD_CHESS_WECHAT_AD_UNIT_ID || '',
+    tapAd: process.env.COURTYARD_CHESS_TAPTAP_AD_UNIT_ID || '',
+    tapLogin: false,
+  },
   'xiangqi-five': {
     wechatApp: process.env.XIANGQI_FIVE_WECHAT_APP_ID || '',
     wechatAd: process.env.XIANGQI_FIVE_WECHAT_AD_UNIT_ID || '',
@@ -179,7 +185,7 @@ function clubProfile(games) {
         adUnits: map((c) => c.wechatAd),
       },
       // TapTap 原生小游戏使用本机的官方插件，独立于 H5。
-      ...(process.env.CLUB_GAMES_TAPTAP_NATIVE === '1'
+      ...(!games.includes('courtyard-chess') && process.env.CLUB_GAMES_TAPTAP_NATIVE === '1'
         ? [
             {
               platform: 'taptap',
@@ -427,6 +433,7 @@ const profiles = {
       },
     ],
   },
+  'courtyard-chess': clubProfile(['courtyard-chess']),
   ...Object.fromEntries(clubGames.map((game) => [game, clubProfile([game])])),
   ...Object.fromEntries(
     ['carding-car'].map((game) => [
@@ -489,6 +496,7 @@ const profiles = {
     },
   },
 };
+export const courtyardBuild = profiles['courtyard-chess'];
 export const carromBuild = profiles['carrom-club'];
 // 2026-12-22：逐款通过 TapTap MCP 核实 H5 激励视频广告位。
 profiles['taptap-h5-rewards'] = {

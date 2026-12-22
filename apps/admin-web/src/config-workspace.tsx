@@ -105,6 +105,7 @@ export function ConfigWorkspace({
             'skybound-odyssey',
             'chase-thief',
             'travel-bund',
+            'courtyard-chess',
           ].includes(id)
             ? 'disabled'
             : 'enabled',

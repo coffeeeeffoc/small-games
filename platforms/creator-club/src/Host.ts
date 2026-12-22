@@ -168,6 +168,43 @@ export class Save {
     await this.pending;
     return !this.failed;
   }
+  // The shared identity client reads synchronously after refresh. Persist its
+  // session under a separate IndexedDB key and reject a stale tab's rotation.
+  identity() {
+    if (!this.db) return null;
+    let name = '',
+      value: string | null = null;
+    const transact = (change?: { expected: string | null; next: string | null }) =>
+      new Promise<boolean>((resolve, reject) => {
+        const tx = this.db.transaction('save', change ? 'readwrite' : 'readonly'),
+          table = tx.objectStore('save'),
+          read = table.get(name);
+        let latest: string | null = null,
+          accepted = false;
+        read.onsuccess = () => {
+          latest = read.result ?? null;
+          if (change && latest === change.expected) {
+            latest = change.next;
+            table.put(latest, name);
+            accepted = true;
+          }
+        };
+        tx.oncomplete = () => {
+          value = latest;
+          resolve(accepted);
+        };
+        tx.onabort = tx.onerror = () => reject(tx.error);
+      });
+    return {
+      getItem: (key: string) => {
+        name = key;
+        return value;
+      },
+      refresh: () => transact(),
+      compareAndSet: (key: string, expected: string | null, next: string | null) =>
+        key === name ? transact({ expected, next }) : Promise.resolve(false),
+    };
+  }
   close() {
     this.pending.then(() => this.db?.close());
   }
@@ -176,12 +213,25 @@ export class Save {
 export class Sound {
   private player: AudioSource;
   private clips: Record<string, AudioClip> = {};
-  constructor(parent: Node) {
+  private track = '';
+  constructor(parent: Node, extra: string[] = []) {
     this.player = parent.addComponent(AudioSource);
-    for (const key of ['tap', 'move', 'win', 'fail', 'good', 'coin'])
+    for (const key of ['tap', 'move', 'win', 'fail', 'good', 'coin', ...extra])
       resources.load(key, AudioClip, (e, a) => {
         if (!e && a) this.clips[key] = a;
       });
+  }
+  loop(name: string) {
+    if (!this.player.isValid || name === this.track) return;
+    const clip = this.clips[name];
+    if (name && !clip) return;
+    if (this.track) this.player.stop();
+    this.track = name;
+    if (!name) return;
+    this.player.clip = clip;
+    this.player.loop = true;
+    this.player.volume = 0.32;
+    this.player.play();
   }
   play(key: string) {
     const clip = this.clips[key];
