@@ -1,0 +1,327 @@
+{
+  "date": "2026-12-21",
+  "title": "空间俄罗斯方块",
+  "gameId": "tetracube",
+  "version": "3.0.0",
+  "platform": "TapTap H5",
+  "stage": "2026-12-22 · H5 已绑定，版本待提审",
+  "build": {
+    "batch": "20261221T145617926Z-2a0c55",
+    "sourceSHA": "8d8868cdabaaa0b80451b619df37ab0a8dca3ca7",
+    "sourceDirty": true,
+    "buildType": "production",
+    "devMode": false,
+    "serviceEnabled": true,
+    "apiUrl": "https://api.nenggongzhiren.cn/small-games/v1",
+    "effectiveAdsEnabled": false,
+    "entry": "dist/index.html",
+    "orientation": "portrait",
+    "bytes": 5936481,
+    "sha256": "758d6d27f3a529eb6689e050184344e3f82d54e67eb526f27dd7172604ec3cf2",
+    "sourceHash": "64fba67254f773ee59f089f4db05ffb1b913c04d8ed6ef3e50d04a42463b62cc",
+    "fileCount": 69,
+    "crcAndFileHashesVerified": true,
+    "filename": "H5生产包/game.zip",
+    "testsPassed": 164,
+    "deviceVerified": false,
+    "onlineMultiplayerVerified": true
+  },
+  "source": {
+    "capture": "Windows Chrome 159 触控模拟，按键与拖动操作生产包，隔离外部请求。截图、竖版实录均来自未改包的游戏。",
+    "trailer": "核心镜头为实玩剪辑，保留游戏音效，另加本次合成的器乐配乐。多人镜头为人机对局。36.5–39 秒的任务及装扮补镜在浏览器内临时关闭联网服务。交付 ZIP 未改变。",
+    "art": "复用星环版图标和两种比例的宣传图，来源见 docs/design/orbit/art.md。"
+  },
+  "trailerTimeline": [
+    {
+      "fromSeconds": 0,
+      "untilSeconds": 3,
+      "scene": "长条竖放",
+      "core": true
+    },
+    {
+      "fromSeconds": 3,
+      "untilSeconds": 8,
+      "scene": "转向微调",
+      "core": true
+    },
+    {
+      "fromSeconds": 8,
+      "untilSeconds": 15,
+      "scene": "绕舱连续消层",
+      "core": true
+    },
+    {
+      "fromSeconds": 15,
+      "untilSeconds": 20.5,
+      "scene": "经典堆叠、暂存、翻舱",
+      "core": true
+    },
+    {
+      "fromSeconds": 20.5,
+      "untilSeconds": 25,
+      "scene": "同题竞速与表情",
+      "core": true
+    },
+    {
+      "fromSeconds": 25,
+      "untilSeconds": 29,
+      "scene": "双人合拍",
+      "core": true
+    },
+    {
+      "fromSeconds": 29,
+      "untilSeconds": 33,
+      "scene": "星环接力",
+      "core": true
+    },
+    {
+      "fromSeconds": 33,
+      "untilSeconds": 39,
+      "scene": "对战入口、教学、任务与装扮",
+      "core": false
+    },
+    {
+      "fromSeconds": 39,
+      "untilSeconds": 43.5,
+      "scene": "第 16 关对位与结算",
+      "core": true
+    },
+    {
+      "fromSeconds": 43.5,
+      "untilSeconds": 45.5,
+      "scene": "片尾",
+      "core": false
+    }
+  ],
+  "coreSegmentSeconds": 37.5,
+  "assets": [
+    {
+      "slot": "一句话推荐语",
+      "path": "copy/taptap/tagline.md",
+      "deliveryPath": "文案/一句话推荐语.txt",
+      "bytes": 40,
+      "sha256": "104a83ca0540450f82629b395ce2a1a0ce939b7a8dce88030812fe713b40767f",
+      "characters": 13
+    },
+    {
+      "slot": "游戏简介",
+      "path": "copy/taptap/introduction.md",
+      "deliveryPath": "文案/游戏简介.txt",
+      "bytes": 885,
+      "sha256": "def5fda3c9a93376d7d9197deba3b4285d9f1258c794e6dea682601b00b6e503",
+      "characters": 310
+    },
+    {
+      "slot": "开发者的话",
+      "path": "copy/taptap/developer-note.md",
+      "deliveryPath": "文案/开发者的话.txt",
+      "bytes": 500,
+      "sha256": "472ee64afd754ca4f4bb2c1bbd688091ac68f82170f7fa7faa800be9cb717396",
+      "characters": 169
+    },
+    {
+      "slot": "版本说明",
+      "path": "copy/taptap/changelog.md",
+      "deliveryPath": "文案/版本说明.txt",
+      "bytes": 241,
+      "sha256": "ba2bff95532afe8263cc6f57a6bb3584877a93485d6bf3b7f4845b18ba818696",
+      "characters": 90
+    },
+    {
+      "slot": "审核操作路径",
+      "path": "copy/taptap/review.md",
+      "deliveryPath": "文案/审核操作路径.txt",
+      "bytes": 435,
+      "sha256": "ef63dec069c1dc05b6f4c23e57025c290b64488300fc2314b074ee2dc277fc2c",
+      "characters": 146
+    },
+    {
+      "slot": "基本信息",
+      "path": "copy/taptap/fields.md",
+      "deliveryPath": "文案/填报单.md",
+      "bytes": 1594,
+      "sha256": "c3474859d1a58cc442797c1bdaf017968a33ae8db8ccd0bbe837e19b113f0709",
+      "deliverySha256": "4fca68c49307fcf0e8285d1c9e859d3ab247f48b7bb3047cd9776b7ceb5df83e",
+      "deliveryBytes": 1626
+    },
+    {
+      "slot": "图标",
+      "path": "icon/taptap/orbit-1024.png",
+      "deliveryPath": "图标.png",
+      "bytes": 1178875,
+      "sha256": "90eddf821c660a92ca3a4ed504c84475331e4acff254605426aaae4eacb0757b",
+      "width": 1024,
+      "height": 1024,
+      "format": "PNG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "横图",
+      "path": "promo/images/taptap/orbit-landscape-1920x1080.jpg",
+      "deliveryPath": "横版宣传图.jpg",
+      "bytes": 495557,
+      "sha256": "40881f4cd572c74c0e5ec44a43d67fa14b111016cb1eb111f796c02d1e779701",
+      "width": 1920,
+      "height": 1080,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "方图",
+      "path": "promo/images/taptap/orbit-square-1440x1440.jpg",
+      "deliveryPath": "方版宣传图.jpg",
+      "bytes": 573450,
+      "sha256": "868e1c75488905df2feb74eecd7f634cc5592f3ea1971430af10dda56ef4d475",
+      "width": 1440,
+      "height": 1440,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/01-fold.jpg",
+      "deliveryPath": "游戏截图/01-fold.jpg",
+      "bytes": 212033,
+      "sha256": "6079ca73b214509a389ea93e1b1ea1a11da4749d758650ec77e335a52719223a",
+      "width": 720,
+      "height": 1280,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/02-orbit.jpg",
+      "deliveryPath": "游戏截图/02-orbit.jpg",
+      "bytes": 213984,
+      "sha256": "46f123a1eaeaa25bbc07813aae00279c543ffe1a8ea2bdc44e4e7a79f62d0ca7",
+      "width": 720,
+      "height": 1280,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/03-emote.jpg",
+      "deliveryPath": "游戏截图/03-emote.jpg",
+      "bytes": 210178,
+      "sha256": "de1a30efb21d0e6e2c5a5ae710816601cc3ccd494ccf531c4217838c29af0948",
+      "width": 720,
+      "height": 1280,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/04-together.jpg",
+      "deliveryPath": "游戏截图/04-together.jpg",
+      "bytes": 202905,
+      "sha256": "0bd8701d5d09b0fa11c8fd3e34ed54198f46464814f3c3f885d1da6bebfab236",
+      "width": 720,
+      "height": 1280,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/05-relay.jpg",
+      "deliveryPath": "游戏截图/05-relay.jpg",
+      "bytes": 196983,
+      "sha256": "5c9235bda6a578fa9ba6c175bf5a440fdc4b276544a3783c762b8cd6f1a7475f",
+      "width": 720,
+      "height": 1280,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/06-combo.jpg",
+      "deliveryPath": "游戏截图/06-combo.jpg",
+      "bytes": 215343,
+      "sha256": "3330aa29c85341e1c40f3f3d0b91ea0c354dbf7b25f7c192aa460d11ea92e428",
+      "width": 720,
+      "height": 1280,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/07-star.jpg",
+      "deliveryPath": "游戏截图/07-star.jpg",
+      "bytes": 218349,
+      "sha256": "8bc7c18af4eb360e329aa4228991a1cf229bb2aab25b5dd6e6bfdd6c032be57a",
+      "width": 720,
+      "height": 1280,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "宣传片",
+      "path": "promo/videos/taptap/orbit-20261221-1080p.mp4",
+      "deliveryPath": "宣传片.mp4",
+      "bytes": 16168046,
+      "sha256": "ab0cf7578735c52eff6f9cc72c2ecffe1b9d9dfdbdfa39fb44ac56b4a6e171f2",
+      "width": 1920,
+      "height": 1080,
+      "format": "MP4",
+      "video": "H.264",
+      "color": "yuv420p",
+      "audio": "AAC",
+      "sampleRateHz": 48000,
+      "channels": 2,
+      "fps": 30,
+      "durationSeconds": 45.5,
+      "decodedFrames": 1365,
+      "decodedWithoutErrors": true,
+      "chromePlayback": {
+        "ended": true,
+        "elapsed": 45.647,
+        "dropped": 0
+      }
+    },
+    {
+      "slot": "连续实录",
+      "path": "gameplay/videos/taptap/layer-master-720x1280.mp4",
+      "deliveryPath": "连续实录.mp4",
+      "bytes": 4845435,
+      "sha256": "8e985b4932afc857f3b563d8381684065ee82e5eaa8851a35872fa33b7369231",
+      "width": 720,
+      "height": 1280,
+      "format": "MP4",
+      "video": "H.264",
+      "color": "yuv420p",
+      "audio": "AAC",
+      "sampleRateHz": 48000,
+      "channels": 2,
+      "fps": 30,
+      "durationSeconds": 25.966667,
+      "decodedFrames": 779,
+      "decodedWithoutErrors": true,
+      "chromePlayback": {
+        "ended": true,
+        "elapsed": 26.092,
+        "dropped": 0
+      }
+    }
+  ],
+  "release": {
+    "appId": 1191893,
+    "url": "https://developer.taptap.cn/v3/492506/app/1191893/store/update",
+    "version": "V-20261221",
+    "packageId": 348227,
+    "h5Version": 920720,
+    "platformSettings": "网页游戏 / 需要联网服务，H5 包体 348227，版本号 920720，竖屏。Android 和 iOS 均选「正式上线」，设置为过审后立即发布。",
+    "status": "待提审",
+    "qualifications": "游戏内未接入生成式 AI，适龄分级选 12 周岁以上，以上两项已提交。隐私用途已在页面填写，保存时要求提供反馈联系方式，尚未提交隐私配置和游戏版本。",
+    "productionTest": "2026-12-22 在 Windows Chrome 使用两个独立访客环境，以 https://ma-h5-al.tapimg.com 模拟静态资源来源。逐文件对照生产 ZIP，直接请求 https://api.nenggongzhiren.cn/small-games/v1，未模拟后端。双人合拍密码房首次不带密码入房按预期返回 403，填写正确密码后入房成功。双端同题，交替负责移动和旋转，共有 22 次操作请求成功，连续五轮双方确认落下。两端每轮星数相同，最终均为五星胜利。"
+  }
+}

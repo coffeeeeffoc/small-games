@@ -1,11 +1,54 @@
-# 空间俄罗斯方块 · 星环版上架资料
+# 空间俄罗斯方块上架资料
+
+## 2026-12-22 · TapTap H5 激励视频生产包
+
+- TapTap MCP 复核应用 `1191893`，竖屏，激励广告已生效，H5 广告位 `1065042`。复用侧翻及复活奖励入口。
+- 生产构建批次 `20261222T034108285Z-3e018e`，[生产 ZIP](../outputs/platform-packages/taptap-h5/game.zip)，5,938,720 B，SHA-256 `2df15ffc8699bcc136b71b3b78114331e4ebb0f68c9dccb8a3797a1627b336b3`。广告开启、开发模式锁定关闭、正式 HTTPS API `https://api.nenggongzhiren.cn/small-games/v1`。
+- 164 项游戏规则测试及公共广告 31 项通过。逐项核对 ZIP 的 69 个文件，Chrome 加载实际生产包，模拟 TapTap SDK 确认广告位、取消／失败／完播状态与重复完成保护。真实宿主播放及奖励待验。既有八类上架素材沿用下方当前版本。
+- 本轮构建前查询显示原版本审核中，新包待开发者后台上传、提审。
+
+## 2026-12-22 · TapTap H5 初次填报记录（当时待提审）· 3.0.0
+
+以下为原生产包首次填报时的状态与素材记录，后续审核状态见上节。
+
+- **游戏与阶段**　tetracube · 空间俄罗斯方块，Cocos Creator 3.8.8，竖屏。基本闭环成立。已在上海能工智人科技有限公司新建 [TapTap 应用 1191893](https://developer.taptap.cn/v3/492506/app/1191893/store/update)，平台版本 `V-20261221`。H5 生产包已绑定，版本「待提审」，尚未确认上线。
+- **闭环实测**　从首页逐关完成 18 关并获三星，另验证经典堆叠、同题竞速、双人合拍和星环接力。多人画面采用人机对局。构建批次期间运行 pnpm --dir games/local/tetracube test，164 项通过。构建命令本身只打包。
+- **填报入口**　[基本信息](copy/taptap/fields.md) · [版本说明](copy/taptap/changelog.md) · [审核操作路径](copy/taptap/review.md) · [文件散列、分镜与播放记录](taptap-20261221.json)。本节为本次选用版本，下方历史批次保留原始证据。
+- **后台复核**　2026-12-22 回读版本页「已自动保存」。已填写名称、益智分类、简介、首页推荐语、开发者的话。已选用图标 `image-1580693`、横方宣传图 2 张、游戏截图 7 张、首页推荐宣传片 `video-6306134` 和游戏实机录屏 `video-6306138`。视频均已选入草稿，未核验转码后在客户端的完整播放。
+- **包体与发布**　网页游戏 / 需要联网服务，H5 包体 348227，版本号 920720，竖屏。Android 和 iOS 均选「正式上线」，设置为过审后立即发布。版本页已自动保存，隐私表单另行保存。平台提示当前无版号，正式上线将以试玩形式提供并标注「测试」。游戏内未接入生成式 AI，适龄分级选 12 周岁以上，以上两项已提交。隐私用途已在页面填写，保存时要求提供反馈联系方式，尚未提交隐私配置和游戏版本。
+
+### 本次上传文件
+
+| 类别 | 状态 | 选用文件与 2026-12-21 核验结果 |
+| --- | --- | --- |
+| 游戏简介 | 已提供 | [游戏简介](copy/taptap/introduction.md)，310 字符。按当前规则和实玩路径核对。 |
+| 一句话推荐语 | 已提供 | [转个角度，刚好填满一整层！](copy/taptap/tagline.md) |
+| 开发者的话 | 已提供 | [开发者的话](copy/taptap/developer-note.md)，169 字符。独立可粘贴文案。 |
+| 游戏图标 | 已提供 | [星环猫与彩块](icon/taptap/orbit-1024.png)，项目原图，1024×1024 RGB PNG，满幅无预切圆角、无透明。 |
+| 宣传图 | 已提供 | [横图](promo/images/taptap/orbit-landscape-1920x1080.jpg) 1920×1080、[方图](promo/images/taptap/orbit-square-1440x1440.jpg) 1440×1440。JPEG，成组复看，画面仅保留游戏标题。 |
+| 宣传片 | 已提供 | [横版剪辑](promo/videos/taptap/orbit-20261221-1080p.mp4)，1920×1080，45.5 秒，16,168,046 字节，核心玩法段约 37.5 秒。 |
+| 游戏截图 | 已提供 | [01 立体缺口](gameplay/screenshots/taptap/20261221/01-fold.jpg)、[02 绕舱](gameplay/screenshots/taptap/20261221/02-orbit.jpg)、[03 竞速表情](gameplay/screenshots/taptap/20261221/03-emote.jpg)、[04 合拍](gameplay/screenshots/taptap/20261221/04-together.jpg)、[05 接力](gameplay/screenshots/taptap/20261221/05-relay.jpg)、[06 连消](gameplay/screenshots/taptap/20261221/06-combo.jpg)、[07 落点](gameplay/screenshots/taptap/20261221/07-star.jpg)。共 7 张 720×1280 竖屏 JPEG，按序上传。每张是完整实玩画面。 |
+| 游戏实机录屏 | 已提供 | [第 18 关连续消三层至三星结算](gameplay/videos/taptap/layer-master-720x1280.mp4)，720×1280，25.97 秒，4,845,435 字节。开场即为游戏操作，原声连续录制，无额外字幕、旁白或设备界面。 |
+
+### 生产包与验证范围
+
+- 当时的固定包为 ../outputs/platform-packages/taptap-h5/game.zip，批次 20261221T145617926Z-2a0c55，入口 dist/index.html，5,936,481 字节。固定路径现已更新为上节的激励视频生产包。已按当时的 build.json 核对 ZIP 的 CRC、69 个文件的长度、SHA-256 和录制用解包目录。仅上传对应游戏的 game.zip。
+- 包 SHA-256 `758d6d27f3a529eb6689e050184344e3f82d54e67eb526f27dd7172604ec3cf2`。基准提交 `8d8868cdabaaa0b80451b619df37ab0a8dca3ca7`，源码指纹 `64fba67254f773ee59f089f4db05ffb1b913c04d8ed6ef3e50d04a42463b62cc`。构建器记录 sourceDirty=true，按本批次源码指纹和包散列识别，不能仅靠提交号重现。
+- 生产模式，关闭开发入口，未配置广告位，广告关闭。2026-12-22 在 Windows Chrome 使用两个独立访客环境，以 https://ma-h5-al.tapimg.com 模拟静态资源来源。逐文件对照生产 ZIP，直接请求 https://api.nenggongzhiren.cn/small-games/v1，未模拟后端。双人合拍密码房首次不带密码入房按预期返回 403，填写正确密码后入房成功。双端同题，交替负责移动和旋转，共有 22 次操作请求成功，连续五轮双方确认落下。两端每轮星数相同，最终均为五星胜利。本地核验记录在仓库的 `outputs/tap-review-20261221/` 中，见 `tetracube-net.json`、`tetra-live-0.png` 和 `tetra-live-1.png`。未实测 TapTap 真机容器、随机匹配、排行榜和断线恢复。
+- 录制于 Windows Chrome 159 触控模拟，隔离外部请求，非手机或 TapTap 原生录像。核心镜头为实玩剪辑，保留游戏音效，另加本次合成的器乐配乐。多人镜头为人机对局。36.5–39 秒的任务及装扮补镜在浏览器内临时关闭联网服务。交付 ZIP 未改变。竖放长条起手，接微调、绕舱消层、经典翻舱、竞速、合拍和接力。33–39 秒扫过玩法、教学、任务和装扮，再回到第 16 关。
+- 复用星环版图标及双封面，原图与处理见[美术来源](../docs/design/orbit/art.md)。用 Pillow 解码图像、检查尺寸与颜色通道，逐图目检，所有交付图片均低于 2 MB。视频均为 MP4、H.264 yuv420p、30 fps、AAC 48 kHz 双声道。用 ffprobe 计帧、FFmpeg 完整解码无报错，Chrome 实时播放至结束，复看分镜和音轨。
+- 线下核对依据为 [TapTap 小游戏宣发物料指引](https://developer.taptap.cn/minigameapidoc/quick-start/guide/game-publish/material/)及[商店游戏物料要求](https://developer.taptap.cn/docs/store/release/publish/material/)。具体栏目、版本号及首页推荐素材选项以目标应用上传页面为准。
+
+<!-- taptap-20261221-end -->
+
+## 2026-12-15 · 星环版历史批次
 
 - 游戏 `tetracube`，3.0.0，Cocos Creator 3.8.8。2026-12-15 核对。
 - 对应源码为本地工作区，构建指纹 `6235a1a5c767a3fc470a00b41d173f4e30b05a56efa7bb10478bf401ef3f2c60`。[制品与验收数据](../docs/design/orbit/actual/verification.json) 区分基准提交、工作区改动和双端包。
 - 闭环已成立。实测从首页选关、三轴转向、补齐缺口到结算和下一关，完成全部 18 关。已跑通同题竞速、双人合拍和四人接力。[测试范围与画面](../docs/design/orbit/verification.md)
 - 本批整理了 TapTap H5 素材与微信小游戏预览包，未上传、未提审、未发布。以下只选用星环版文件。
 
-## 必需资料
+### 2026-12-15 素材
 
 | 类别 | 状态 | 本轮文件 | 规格及核对 |
 | --- | --- | --- | --- |
@@ -18,7 +61,7 @@
 | 游戏内截图 | 已提供 | [挑战 14](gameplay/screenshots/taptap/orbit-01-fold-720x1280.png)、[挥手](gameplay/screenshots/taptap/orbit-02-wave-720x1280.png)、[合拍](gameplay/screenshots/taptap/orbit-03-together-720x1280.png)、[接棒](gameplay/screenshots/taptap/orbit-04-pass-720x1280.png)、[竞速连消](gameplay/screenshots/taptap/orbit-05-race-720x1280.png)、[观察落点](gameplay/screenshots/taptap/orbit-06-orbit-720x1280.png) | 6 张 720×1280 PNG，9∶16，每张小于 4 MB。独立竖屏游玩原图，2–5 为人机对局 |
 | 游戏内视频 | 已提供 | [第 18 关](gameplay/videos/taptap/orbit-gameplay-720x1280.mp4) | 720×1280，9∶16，26.37 秒。连续游戏实录，绕看、俯视、三轴转向、微调、落下和结算。保留游戏原声，无外加文字、触点或旁白 |
 
-## 本次检查记录
+### 2026-12-15 检查记录
 
 - **运行环境**　Windows 上的 Chromium 159.0.8154.58，离线 Creator WebGL 构建。逻辑画布 360×640 和 640×360，设备像素比 2，真实计时与模拟触控。[采集脚本](../tests/orbit-media.mjs) 读取游戏状态后点按实际界面，未注入关卡完成或账户资产。渠道联机、微信开发者工具另有验证，宣传视频和截图均为浏览器画面。
 - **美术来源**　[图标原画](icon/tetracube.png)、横版及方版插画由内置 imagegen 生成。[创作说明与提示词](../docs/design/orbit/art.md) 记录设计意图。图标从 1254×1254 缩小，横图从 1672×941、方图从 1254×1254 用 Lanczos 放大到交付规格。实拍画面独立保留。

@@ -1,4 +1,43 @@
-# 克朗棋会所上架资料
+# 克朗棋上架资料
+
+## 2026-12-22 · TapTap H5 激励视频生产包
+
+- TapTap MCP 复核应用 `1191890`，竖屏，激励广告已生效，H5 广告位 `1065042`。复用球路提示和结算金币奖励入口。
+- 生产构建批次 `20261222T034108285Z-3e018e`，[生产 ZIP](../outputs/platform-packages/taptap-h5/game.zip)，4,292,551 B，SHA-256 `29c521f683af27b6456ccf86f971caaa5142a1b4f6c636596dfad2218f13f1c2`。广告开启、开发模式锁定关闭、正式 HTTPS API `https://api.nenggongzhiren.cn/small-games/v1`。
+- 103 项游戏规则测试及公共广告 31 项通过。逐项核对 ZIP 的 80 个文件，Chrome 加载实际生产包首页，模拟 TapTap SDK 确认广告位、取消／失败／完播状态与重复完成保护。真实宿主播放和奖励待验。既有八类上架素材沿用下方当前版本。
+- 本轮构建前查询显示原版本审核中。MCP H5 上传对该应用报「该游戏不是关卡类型」，新包尚未通过开发者后台上传或提审。
+
+## 2026-12-22 · TapTap H5 审核中 · 1.1.0
+
+- **游戏与阶段**　carrom-club · 克朗棋，Cocos Creator 3.8.8，竖屏。基本闭环成立。已在上海能工智人科技有限公司新建 [TapTap 应用 1191890](https://developer.taptap.cn/v3/492506/app/1191890/store/update)，平台版本 `V-20261221`。H5 生产包已绑定，版本「审核中」，尚未确认上线。
+- **闭环实测**　从首页进入第一关，一杆进袋拿到三星。另验证经典开球两颗白子入袋、练习桌三杆清台和无尽四连进。构建批次期间运行 pnpm --dir games/local/carrom-club test，103 项通过。构建命令本身只打包。
+- **填报入口**　[基本信息](copy/taptap/fields.md) · [版本说明](copy/taptap/changelog.md) · [审核操作路径](copy/taptap/review.md) · [文件散列、分镜与播放记录](taptap-20261221.json)。本节为本次选用版本，下方历史批次保留原始证据。
+- **后台复核**　2026-12-22 回读版本页「已自动保存」。已填写名称、桌面和棋类分类、简介、首页推荐语、开发者的话。已选用图标 `image-1580657`、横方宣传图 2 张、游戏截图 7 张、首页推荐宣传片 `video-6306100` 和游戏实机录屏 `video-6306103`。视频均已选入草稿，未核验转码后在客户端的完整播放。
+- **包体与发布**　网页游戏 / 需要联网服务，H5 包体 348110，版本号 920503，竖屏。Android 和 iOS 均选「正式上线」，设置为过审后立即发布。确认页已复核包体、屏幕方向及双端状态，提交后版本页显示「审核中」和「撤销审核」。平台提示当前无版号，正式上线将以试玩形式提供并标注「测试」。AI 接入声明、适龄分级和隐私政策与隐私检测三项均已在审核中，未重复提交。后台隐私进度只读弹窗的托管栏显示「未配置」，未核实已交声明的具体选项。
+
+### 本次上传文件
+
+| 类别 | 状态 | 选用文件与 2026-12-21 核验结果 |
+| --- | --- | --- |
+| 游戏简介 | 已提供 | [游戏简介](copy/taptap/introduction.md)，297 字符。按当前规则和实玩路径核对。 |
+| 一句话推荐语 | 已提供 | [开局这一杆，能让两颗白子一起进袋吗？](copy/taptap/tagline.md) |
+| 开发者的话 | 已提供 | [开发者的话](copy/taptap/developer-note.md)，149 字符。独立可粘贴文案。 |
+| 游戏图标 | 已提供 | [棋手弹子](icon/红后-1024.png)，项目原图，1024×1024 RGB PNG，满幅无预切圆角、无透明。 |
+| 宣传图 | 已提供 | [横图](promo/images/taptap/carrom-1920x1080.jpg) 1920×1080、[方图](promo/images/taptap/carrom-1440x1440.jpg) 1440×1440。JPEG，成组复看，画面仅保留游戏标题。 |
+| 宣传片 | 已提供 | [横版剪辑](promo/videos/taptap/carrom-20261221-1080p.mp4)，1920×1080，37 秒，9,720,409 字节，核心玩法段约 29 秒。 |
+| 游戏截图 | 已提供 | [01 开球](gameplay/screenshots/taptap/20261221/01-break.jpg)、[02 四人抢色](gameplay/screenshots/taptap/20261221/02-four-players.jpg)、[03 磁极](gameplay/screenshots/taptap/20261221/03-magnets.jpg)、[04 连进](gameplay/screenshots/taptap/20261221/04-streak.jpg)、[05 冰封](gameplay/screenshots/taptap/20261221/05-ice.jpg)、[06 双进](gameplay/screenshots/taptap/20261221/06-double-pocket.jpg)、[07 练习](gameplay/screenshots/taptap/20261221/07-practice.jpg)。共 7 张 1080×1920 竖屏 JPEG，按序上传。每张是完整实玩画面。 |
+| 游戏实机录屏 | 已提供 | [无尽球房四连进](gameplay/videos/taptap/four-in-a-row-1080x1920.mp4)，1080×1920，21.13 秒，3,143,587 字节。开场即为游戏操作，原声连续录制，无额外字幕、旁白或设备界面。 |
+
+### 生产包与验证范围
+
+- 当时的固定包为 ../outputs/platform-packages/taptap-h5/game.zip，批次 20261221T145413507Z-a849d2，入口 dist/index.html，4,290,084 字节。固定路径现已更新为上节的激励视频生产包。已按当时的 build.json 核对 ZIP 的 CRC、80 个文件的长度、SHA-256 和录制用解包目录。仅上传对应游戏的 game.zip。
+- 包 SHA-256 `a693bb70cd469cf6db4b510e5e22309c4a988b2f6f8b7d9d4eac087675336969`。基准提交 `8d8868cdabaaa0b80451b619df37ab0a8dca3ca7`，源码指纹 `c6737079a95a6bb10486fe8ddc6e26ac73a1f4445d48e03d81b1f77c71fdca8c`。工作区干净。
+- 生产模式，关闭开发入口，未配置广告位，广告关闭。2026-12-22 在 Windows Chrome 使用两个独立访客环境，以 https://ma-h5-al.tapimg.com 模拟静态资源来源。逐文件对照生产 ZIP，直接请求 https://api.nenggongzhiren.cn/small-games/v1，未模拟后端。密码房创建、凭房号和密码入座、双端准备、房主开局、表情收发及出杆全部成功。两端首杆结束时的 19 颗棋子坐标、入袋状态、出杆数和下一回合一致。两名访客均已退房。本地核验记录在仓库的 `outputs/tap-review-20261221/` 中，见 `carrom-club-net.json`、`carrom-live-0.png` 和 `carrom-live-1.png`。未实测 TapTap 真机容器、随机匹配、排行榜和断线恢复。
+- 录制于 Windows Chrome 159 触控模拟，隔离外部请求，非手机或 TapTap 原生录像。核心镜头为实玩剪辑，保留游戏音效，另加本次合成的器乐配乐。7–9 秒的选关及结算补镜在浏览器内临时关闭联网服务。交付 ZIP 未改变。开球双进起手，接限杆挑战、三杆清台、磁极、冰层、四人彩色桌。26–30 秒扫过玩法和装扮，回到无尽连进再收片。
+- 使用内置 imagegen 分别将原有两张棋桌插画的招牌改为「克朗棋」。横版 1672×941、方版 1254×1254 用 Lanczos 重采样到交付尺寸。清单保留原图、成图路径和两条完整提示词。用 Pillow 解码图像、检查尺寸与颜色通道，逐图目检，所有交付图片均低于 2 MB。视频均为 MP4、H.264 yuv420p、30 fps、AAC 48 kHz 双声道。用 ffprobe 计帧、FFmpeg 完整解码无报错，Chrome 实时播放至结束，复看分镜和音轨。
+- 线下核对依据为 [TapTap 小游戏宣发物料指引](https://developer.taptap.cn/minigameapidoc/quick-start/guide/game-publish/material/)及[商店游戏物料要求](https://developer.taptap.cn/docs/store/release/publish/material/)。具体栏目、版本号及首页推荐素材选项以目标应用上传页面为准。
+
+<!-- taptap-20261221-end -->
 
 ## 2026-12-14 设置直切与开发试玩 · 1.1.0
 
@@ -79,7 +118,7 @@
 
 克朗棋 1.1.0 的本地开发批次 `20261208T165233121Z-38f3ae` 已生成联网、无广告的 TapTap H5 和微信测试号工程。两名浏览器玩家经 SakuraFrp 连接本地 Docker，完成建房、凭房号入座、准备、开局和换手。浏览器已验证拖拽、撤杆、贴库瞄准和横竖屏结算；微信开发者工具已显示经典单打棋桌，真机手感待验。[验收记录](../docs/design/creator-validation/README.md#2026-12-09-拖动方向与帧间隔)
 
-## 当前素材清单
+## 2026-12-12 历史素材清单
 
 | 资料 | 状态 | 文件与验证 |
 | --- | --- | --- |

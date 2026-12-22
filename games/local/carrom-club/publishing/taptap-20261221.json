@@ -1,0 +1,344 @@
+{
+  "date": "2026-12-21",
+  "title": "克朗棋",
+  "gameId": "carrom-club",
+  "version": "1.1.0",
+  "platform": "TapTap H5",
+  "stage": "2026-12-22 · H5 已绑定，版本审核中",
+  "build": {
+    "batch": "20261221T145413507Z-a849d2",
+    "sourceSHA": "8d8868cdabaaa0b80451b619df37ab0a8dca3ca7",
+    "sourceDirty": false,
+    "buildType": "production",
+    "devMode": false,
+    "serviceEnabled": true,
+    "apiUrl": "https://api.nenggongzhiren.cn/small-games/v1",
+    "effectiveAdsEnabled": false,
+    "entry": "dist/index.html",
+    "orientation": "portrait",
+    "bytes": 4290084,
+    "sha256": "a693bb70cd469cf6db4b510e5e22309c4a988b2f6f8b7d9d4eac087675336969",
+    "sourceHash": "c6737079a95a6bb10486fe8ddc6e26ac73a1f4445d48e03d81b1f77c71fdca8c",
+    "fileCount": 80,
+    "crcAndFileHashesVerified": true,
+    "filename": "H5生产包/game.zip",
+    "testsPassed": 103,
+    "deviceVerified": false,
+    "onlineMultiplayerVerified": true
+  },
+  "source": {
+    "capture": "Windows Chrome 159 触控模拟，按键与拖动操作生产包，隔离外部请求。截图、竖版实录均来自未改包的游戏。",
+    "trailer": "核心镜头为实玩剪辑，保留游戏音效，另加本次合成的器乐配乐。7–9 秒的选关及结算补镜在浏览器内临时关闭联网服务。交付 ZIP 未改变。",
+    "art": "复用项目图标，使用内置 imagegen 分别修改项目原有两幅棋桌插画的标题，再以 Lanczos 重采样至交付尺寸。",
+    "coverEdits": [
+      {
+        "original": "promo/images/棋桌-1920x1080.jpg",
+        "result": "promo/images/taptap/carrom-1920x1080.jpg",
+        "prompt": "只修改所附16:9 横向游戏宣传图上方木质招牌的标题。把“克朗棋会所”改成准确的三个简体汉字“克朗棋”，删掉“会所”，仅“克朗棋”三个字均匀放大居中，招牌可相应略收窄。保留王冠、麦穗、彩带和三色小棋子，保持原有金色立体书法字形。画面里绝无其他文字、应用图标、水印。保留原图的棋手、帽子、手指弹出象牙白击球子的动作、四角带袋木质棋盘、花园、照明、构图与色彩，清晰锐利，满幅宽屏 16:9。"
+      },
+      {
+        "original": "promo/images/棋桌-1440x1440.jpg",
+        "result": "promo/images/taptap/carrom-1440x1440.jpg",
+        "prompt": "只修改所附1:1 正方形游戏宣传图上方木质招牌的标题。把“克朗棋会所”改成准确的三个简体汉字“克朗棋”，删掉“会所”，仅“克朗棋”三个字均匀放大居中，招牌可相应略收窄。保留王冠、麦穗、彩带和三色小棋子，保持原有金色立体书法字形。画面里绝无其他文字、应用图标、水印。保留原图的棋手、帽子、手指弹出象牙白击球子的动作、四角带袋木质棋盘、花园、照明、构图与色彩，清晰锐利，满幅正方形 1:1。"
+      }
+    ]
+  },
+  "trailerTimeline": [
+    {
+      "fromSeconds": 0,
+      "untilSeconds": 4,
+      "scene": "开球双进",
+      "core": true
+    },
+    {
+      "fromSeconds": 4,
+      "untilSeconds": 7,
+      "scene": "轻轻一击",
+      "core": true
+    },
+    {
+      "fromSeconds": 7,
+      "untilSeconds": 9,
+      "scene": "选关与三星结算",
+      "core": false
+    },
+    {
+      "fromSeconds": 9,
+      "untilSeconds": 15.5,
+      "scene": "练习桌三杆清台",
+      "core": true
+    },
+    {
+      "fromSeconds": 15.5,
+      "untilSeconds": 19,
+      "scene": "两极引力",
+      "core": true
+    },
+    {
+      "fromSeconds": 19,
+      "untilSeconds": 22.5,
+      "scene": "冰封棋阵",
+      "core": true
+    },
+    {
+      "fromSeconds": 22.5,
+      "untilSeconds": 26,
+      "scene": "四人各抢一色",
+      "core": true
+    },
+    {
+      "fromSeconds": 26,
+      "untilSeconds": 30,
+      "scene": "桌规、机关和主题",
+      "core": false
+    },
+    {
+      "fromSeconds": 30,
+      "untilSeconds": 35,
+      "scene": "无尽连进",
+      "core": true
+    },
+    {
+      "fromSeconds": 35,
+      "untilSeconds": 37,
+      "scene": "片尾",
+      "core": false
+    }
+  ],
+  "coreSegmentSeconds": 29.0,
+  "assets": [
+    {
+      "slot": "一句话推荐语",
+      "path": "copy/taptap/tagline.md",
+      "deliveryPath": "文案/一句话推荐语.txt",
+      "bytes": 55,
+      "sha256": "f58d215a9ba636aeb5a8d8546f72d2579fa1e846c40b54301d0689f6450b28ef",
+      "characters": 18
+    },
+    {
+      "slot": "游戏简介",
+      "path": "copy/taptap/introduction.md",
+      "deliveryPath": "文案/游戏简介.txt",
+      "bytes": 870,
+      "sha256": "15892aecf125a99d3913d0b99e5192f86966b0f2f071a9c83f76e9a2579049de",
+      "characters": 297
+    },
+    {
+      "slot": "开发者的话",
+      "path": "copy/taptap/developer-note.md",
+      "deliveryPath": "文案/开发者的话.txt",
+      "bytes": 440,
+      "sha256": "e7e80d32948a681b1bb548d6033569d8ade5651c22a1bdfd74ef3b82be30a464",
+      "characters": 149
+    },
+    {
+      "slot": "版本说明",
+      "path": "copy/taptap/changelog.md",
+      "deliveryPath": "文案/版本说明.txt",
+      "bytes": 215,
+      "sha256": "3de482c4212f2dea5ff3767ca1c681e3af9038c19ea559499ee98f132aa38ed1",
+      "characters": 82
+    },
+    {
+      "slot": "审核操作路径",
+      "path": "copy/taptap/review.md",
+      "deliveryPath": "文案/审核操作路径.txt",
+      "bytes": 423,
+      "sha256": "52d98263281ea4bf71fc921bc32b8cf425d28ff94c0af0dd29730721ea9dd4de",
+      "characters": 142
+    },
+    {
+      "slot": "基本信息",
+      "path": "copy/taptap/fields.md",
+      "deliveryPath": "文案/填报单.md",
+      "bytes": 1557,
+      "sha256": "63f7ce20da4c722ad1a0a1aa9bfd782beffca36eb5bc67eff42b77dff3f1bc4e",
+      "deliverySha256": "467731fd31bcd797d789aee79ac55e9b948c0c33a2977f8d4396f4499c2bfb19",
+      "deliveryBytes": 1589
+    },
+    {
+      "slot": "图标",
+      "path": "icon/红后-1024.png",
+      "deliveryPath": "图标.png",
+      "bytes": 1617211,
+      "sha256": "a1ff0d273626470025151c4661e6850dd99518eb47838fbe9c32c623caecf8b5",
+      "width": 1024,
+      "height": 1024,
+      "format": "PNG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "横图",
+      "path": "promo/images/taptap/carrom-1920x1080.jpg",
+      "deliveryPath": "横版宣传图.jpg",
+      "bytes": 736919,
+      "sha256": "28063f25d679673c88a968ee27977f735a885e5fc30be7752081ab6e44af7757",
+      "width": 1920,
+      "height": 1080,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "方图",
+      "path": "promo/images/taptap/carrom-1440x1440.jpg",
+      "deliveryPath": "方版宣传图.jpg",
+      "bytes": 583241,
+      "sha256": "2e0290fd5c7017b52a3acfc6e7547a4fc3ab336ed71a1ad8816d8beb6f4f2b7e",
+      "width": 1440,
+      "height": 1440,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/01-break.jpg",
+      "deliveryPath": "游戏截图/01-break.jpg",
+      "bytes": 365329,
+      "sha256": "78d6eec70a5f1033fcb5fd44e27317c7bab97f41375ed87e5e4d6ee889110d14",
+      "width": 1080,
+      "height": 1920,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/02-four-players.jpg",
+      "deliveryPath": "游戏截图/02-four-players.jpg",
+      "bytes": 375688,
+      "sha256": "8ddc62a23aec7ebe7b9242f6714c7e49f3dad6bf706d1c2777294da0e3a1dd8b",
+      "width": 1080,
+      "height": 1920,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/03-magnets.jpg",
+      "deliveryPath": "游戏截图/03-magnets.jpg",
+      "bytes": 367779,
+      "sha256": "a38dbd1e505c9e44ead6a89dc4c1335e2cdd62b29da8be042dfb89a3314a0231",
+      "width": 1080,
+      "height": 1920,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/04-streak.jpg",
+      "deliveryPath": "游戏截图/04-streak.jpg",
+      "bytes": 360765,
+      "sha256": "81d9b005beab58a95c3bfafc0007e1da0b30cea3fb520771cac09c13886aa9d2",
+      "width": 1080,
+      "height": 1920,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/05-ice.jpg",
+      "deliveryPath": "游戏截图/05-ice.jpg",
+      "bytes": 362836,
+      "sha256": "8f2a15bc432985c2c0686bac0ea3016a0cd5700413abff0de53e22a7e9ad1151",
+      "width": 1080,
+      "height": 1920,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/06-double-pocket.jpg",
+      "deliveryPath": "游戏截图/06-double-pocket.jpg",
+      "bytes": 370049,
+      "sha256": "239842c875e14f7d80a996f78661539862870cd4eb47a2c681c2d373d18d26cc",
+      "width": 1080,
+      "height": 1920,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "截图",
+      "path": "gameplay/screenshots/taptap/20261221/07-practice.jpg",
+      "deliveryPath": "游戏截图/07-practice.jpg",
+      "bytes": 359093,
+      "sha256": "693131cf862999971ffe6b983a3dead2a08666da76bc7d83a579114615a1cee5",
+      "width": 1080,
+      "height": 1920,
+      "format": "JPEG",
+      "color": "RGB",
+      "opaque": true
+    },
+    {
+      "slot": "宣传片",
+      "path": "promo/videos/taptap/carrom-20261221-1080p.mp4",
+      "deliveryPath": "宣传片.mp4",
+      "bytes": 9720409,
+      "sha256": "92228fa0f962006b31b1091eff660829d38584030a71520910b8eb8010a9592e",
+      "width": 1920,
+      "height": 1080,
+      "format": "MP4",
+      "video": "H.264",
+      "color": "yuv420p",
+      "audio": "AAC",
+      "sampleRateHz": 48000,
+      "channels": 2,
+      "fps": 30,
+      "durationSeconds": 37.0,
+      "decodedFrames": 1110,
+      "decodedWithoutErrors": true,
+      "chromePlayback": {
+        "ended": true,
+        "elapsed": 37.291,
+        "dropped": 3
+      },
+      "chromeRepeatPlayback": {
+        "ended": true,
+        "elapsed": 37.388,
+        "dropped": 2
+      }
+    },
+    {
+      "slot": "连续实录",
+      "path": "gameplay/videos/taptap/four-in-a-row-1080x1920.mp4",
+      "deliveryPath": "连续实录.mp4",
+      "bytes": 3143587,
+      "sha256": "3c81ba2524a8681349fbce497210d49776956ae672d1800db45d28199fc8ddff",
+      "width": 1080,
+      "height": 1920,
+      "format": "MP4",
+      "video": "H.264",
+      "color": "yuv420p",
+      "audio": "AAC",
+      "sampleRateHz": 48000,
+      "channels": 2,
+      "fps": 30,
+      "durationSeconds": 21.133333,
+      "decodedFrames": 634,
+      "decodedWithoutErrors": true,
+      "chromePlayback": {
+        "ended": true,
+        "elapsed": 21.261,
+        "dropped": 0
+      }
+    }
+  ],
+  "release": {
+    "appId": 1191890,
+    "url": "https://developer.taptap.cn/v3/492506/app/1191890/store/update",
+    "version": "V-20261221",
+    "packageId": 348110,
+    "h5Version": 920503,
+    "platformSettings": "网页游戏 / 需要联网服务，H5 包体 348110，版本号 920503，竖屏。Android 和 iOS 均选「正式上线」，设置为过审后立即发布。",
+    "status": "审核中",
+    "qualifications": "AI 接入声明、适龄分级和隐私政策与隐私检测三项均已在审核中，未重复提交。后台隐私进度只读弹窗的托管栏显示「未配置」，未核实已交声明的具体选项。",
+    "productionTest": "2026-12-22 在 Windows Chrome 使用两个独立访客环境，以 https://ma-h5-al.tapimg.com 模拟静态资源来源。逐文件对照生产 ZIP，直接请求 https://api.nenggongzhiren.cn/small-games/v1，未模拟后端。密码房创建、凭房号和密码入座、双端准备、房主开局、表情收发及出杆全部成功。两端首杆结束时的 19 颗棋子坐标、入袋状态、出杆数和下一回合一致。两名访客均已退房。"
+  }
+}
