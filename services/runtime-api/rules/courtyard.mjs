@@ -40,7 +40,8 @@ export default {
     return { ...create(mode), until: secondsFor(mode) * 1000 };
   },
   view(state, seat) {
-    const { positions, hands, ...publicState } = state;
+    const { hands, ...publicState } = state;
+    delete publicState.positions;
     return {
       ...structuredClone(publicState),
       hands: hands.map((n, i) => (i === seat ? n : n ? -1 : 0)),
@@ -57,7 +58,8 @@ export default {
     )
       throw new Error('Turn closed');
     const next = structuredClone(state);
-    const { ply, ...move } = input;
+    const move = { ...input };
+    delete move.ply;
     if (state.family === 'hill') {
       if (Object.keys(move).length !== 1) throw new Error('Invalid choice');
       submitHand(next, seat, move.hand);

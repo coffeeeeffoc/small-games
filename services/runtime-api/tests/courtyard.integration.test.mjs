@@ -13,7 +13,10 @@ import { solution } from '../../../games/local/courtyard-chess/rules/problems.mj
 const game = duel.id;
 it('keeps turn authority, hidden hands and an absolute deadline through retries and multi-actions', () => {
   const start = duel.initial(0, 'hill-peak');
-  const one = duel.action(start, { ply: 0, hand: 2 }, 2000, 0);
+  const input = Object.freeze({ ply: 0, hand: 2 });
+  const one = duel.action(start, input, 2000, 0);
+  expect(duel.view(one, 1)).not.toHaveProperty('positions');
+  expect(one.positions).toEqual([]);
   expect(one.until).toBe(start.until);
   expect(duel.view(one, 1).hands).toEqual([-1, 0, 0]);
   expect(duel.view(one, 0).hands).toEqual([2, 0, 0]);
