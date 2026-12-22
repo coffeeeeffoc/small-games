@@ -33,6 +33,10 @@ const report = {
   recordings: {},
 };
 const snap = (p) => p.evaluate(() => globalThis.__tetracube?.snapshot());
+// pauseAt takes an absolute timestamp. Leave room for a slow renderer to process
+// the command before the target time, then start the input under test.
+const pauseFrameClock = async (p) =>
+  p.clock.pauseAt(new Date(await p.evaluate(() => Date.now() + 2000)));
 const phase = (p, s) =>
   p.waitForFunction((s) => globalThis.__tetracube?.snapshot().screen === s, s);
 const idle = (p) => p.waitForFunction(() => !globalThis.__tetracube?.snapshot().animating);
@@ -120,7 +124,7 @@ async function dragScene(p, context, mobile, dx, dy, cancel = false, duringAnima
   if (duringAnimation)
     assert(observedDuringAnimation, 'camera rotates while physical animation is still running');
   // Wait for actual geometry to be drawn; camera state alone is insufficient.
-  if (duringAnimation) await p.clock.runFor(32);
+  if (!realClockPages.has(p)) await p.clock.runFor(32);
   else
     await p.evaluate(
       () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))),
@@ -301,7 +305,11 @@ try {
         await fits(p);
         await capture(p, 'settings-' + width);
         await press(p, 'back', mobile);
+        // Advance the drawer and rotation checks from one simulation origin. A running
+        // clock can coalesce frames on slow renderers or add a fall during the last turn.
+        await pauseFrameClock(p);
         await press(p, 'start', mobile);
+        await p.clock.runFor(300);
         await phase(p, 'playing');
         await fits(p);
         await capture(p, 'play-' + width);
@@ -349,7 +357,6 @@ try {
         await press(p, 'view-iso', mobile);
         await press(p, 'view-open', mobile);
         const before = await snap(p);
-        await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now() + 50)));
         await press(p, 'rotate-XY-plus', mobile);
         await p.clock.runFor(80);
         assert.notDeepEqual(
@@ -563,7 +570,7 @@ try {
         assert.equal((await snap(p)).game.placed, beforeDrop + 1);
         // Keep the real engine's animation clock within its first frames while dispatching
         // real input. Slow software WebGL must not turn this into an after-animation test.
-        await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now() + 100)));
+        await pauseFrameClock(p);
         await press(p, 'invert', mobile);
         await p.clock.runFor(16);
         const flipping = await snap(p);
