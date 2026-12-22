@@ -23,7 +23,7 @@ pnpm --dir games/local/courtyard-chess build
 pnpm --dir games/local/courtyard-chess preview
 ```
 
-`node games/local/courtyard-chess/tests/browser.mjs` 在 Web 产物上用触控和鼠标做交互检查。`node platforms/creator-club/tests/host.browser.mjs courtyard-chess` 仅在临时副本模拟广告、平台榜、云档和正式版关闭调试。`node games/local/courtyard-chess/tests/community.mjs` 需要已构建的 Runtime、Management 和 Docker，使用隔离的 PostgreSQL 与两个浏览器会话。同样环境下运行 `node games/local/courtyard-chess/tests/duels.mjs` 可让两个临时访客按 31 套家规依次下完整局，核对双方结果、暗选、连续动作和重复提交。
+`node games/local/courtyard-chess/tests/browser.mjs` 在 Web 产物上用触控和鼠标做交互检查。`node platforms/creator-club/tests/host.browser.mjs courtyard-chess` 仅在临时副本模拟广告、平台榜、云档和正式版关闭调试。`node games/local/courtyard-chess/tests/community.mjs` 需要已构建的 Runtime、Management 和 Docker，使用隔离的 PostgreSQL 与两个浏览器会话。追加 `--wait-for-timeout` 可实测单人排队 90 秒后重新匹配并取消。同样环境下运行 `node games/local/courtyard-chess/tests/duels.mjs` 可让两个临时访客按 31 套家规依次下完整局，核对双方结果、暗选、连续动作和重复提交。
 
 ## 联网测试包
 

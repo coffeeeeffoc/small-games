@@ -100,6 +100,7 @@ try {
   for (const p of parties) await p.tap('继续匹配');
   for (const p of parties)
     await p.until((s) => s.game.reveal && s.text.includes('匹配成功！'), 'matched');
+  await a.capture('matched');
   const firstDraw = await a.state();
   const secondDraw = await b.state();
   assert.notEqual(firstDraw.room, code);
@@ -112,7 +113,22 @@ try {
   await a.screen('result');
   await b.screen('result');
   await a.tap('继续匹配');
-  await a.until((s) => s.roomState === 'waiting', 'new queue');
+  const queued = await a.until((s) => s.roomState === 'waiting', 'new queue');
+  if (process.argv.includes('--wait-for-timeout')) {
+    await a.capture('waiting');
+    // Intentionally allow the real 90-second server deadline to pass.
+    const expired = await a.until(
+      (s) => s.roomState === 'expired' && has(s, '继续匹配'),
+      'queue expired',
+      105000,
+    );
+    assert(!has(expired, '取消匹配') && !expired.text.includes('正在寻找棋友'));
+    await a.capture('queue-expired');
+    await a.tap('继续匹配');
+    const retry = await a.until((s) => s.roomState === 'waiting', 'fresh ticket');
+    assert.notEqual(retry.room, queued.room);
+    console.log('COURTYARD_QUEUE_RETRY_OK');
+  }
   await a.steps('取消匹配');
   await a.screen('home');
   await b.tap('返回');

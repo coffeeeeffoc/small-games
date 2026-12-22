@@ -20,12 +20,14 @@ export function meeting(g: Game) {
   const pair = !!room?.state && room.status === 'playing';
   const quick = !!room?.quickMatch || c.page === 'matching';
   const tall = h >= 540;
-  if (!quick && (!room || room.status !== 'waiting')) {
-    const b = drawer(c, '房间已关闭', 368, 214);
-    v.text('换个对手，再来一局吧。', b.cx, b.y + 34, 16, t.sub, b.w);
+  // The quick-match flag survives expiry. Only a live ticket can keep searching.
+  if (room ? !n.active : !quick) {
+    const b = drawer(c, quick ? '暂时没找到棋友' : '房间已关闭', 368, 214);
+    const tip = quick ? '本轮匹配已结束，可以再找一次。' : '换个对手，再来一局吧。';
+    v.text(tip, b.cx, b.y + 34, 16, t.sub, b.w);
     row(v, b, b.bottom - 49, [
       ['返回', () => c.home()],
-      ['对局大厅', () => n.closeRoom(), 'hot'],
+      quick ? ['继续匹配', () => n.match(), 'hot'] : ['对局大厅', () => n.closeRoom(), 'hot'],
     ]);
     return;
   }
