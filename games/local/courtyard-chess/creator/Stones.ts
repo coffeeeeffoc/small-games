@@ -487,8 +487,7 @@ export function position(
         const src = nearest(grab),
           dest = nearest(p);
         if (src >= 0 && g.moves.some((m) => m.from === src)) {
-          g.selected = src;
-          c.refresh();
+          g.drag(src, end);
           if (end && dest >= 0 && dest !== src) g.tap(dest);
         }
       },

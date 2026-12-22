@@ -66,6 +66,7 @@ export class Match {
   assisted = false;
   undoList: any[] = [];
   moveTime = 1;
+  private beforeDrag?: { selected: number; advice: { from: number; to: number } | null };
   private aiWait = 0;
   private lastTick = -1;
   private lastAlarm = 0;
@@ -144,6 +145,7 @@ export class Match {
     this.curtain = false;
     this.details = false;
     this.assisted = false;
+    this.beforeDrag = undefined;
     this.selected = -1;
     this.advice = null;
     this.moveTime = 1;
@@ -244,10 +246,6 @@ export class Match {
     this.state = null;
     this.reset();
   }
-  cancel() {
-    this.advice = null;
-    this.selected = this.state?.chain[this.state.chain.length - 1] ?? -1;
-  }
   online(room: any, start: boolean) {
     if (!room.state) return;
     if (start || this.lastRoom !== room.code) {
@@ -271,6 +269,7 @@ export class Match {
   }
   private animateMove() {
     this.lastState = null;
+    this.beforeDrag = undefined;
     this.selected = -1;
     this.advice = null;
     this.moveTime = 0;
@@ -284,6 +283,23 @@ export class Match {
     this.aiWait = s.verse ? 0.39 : s.take || s.chain.length ? 0.56 : 0.8 + Math.random() * 0.36;
     c.refresh();
   }
+  // Resize and navigation cancel a gesture, not a completed selection or hint.
+  cancel() {
+    if (!this.beforeDrag) return;
+    this.selected = this.beforeDrag.selected;
+    this.advice = this.beforeDrag.advice;
+    this.beforeDrag = undefined;
+  }
+  drag(index: number, end: boolean) {
+    if (end) this.beforeDrag = undefined;
+    else this.beforeDrag ??= { selected: this.selected, advice: this.advice };
+    this.select(index);
+  }
+  private select(index: number) {
+    this.selected = index;
+    if (this.advice?.from !== index) this.advice = null;
+    this.c.refresh();
+  }
   tap(index: number) {
     if (!this.input) return;
     const s = this.state;
@@ -292,11 +308,10 @@ export class Match {
     );
     if (action) this.act(command(action));
     else if (this.moves.some((m) => m.from === index)) {
-      this.selected = this.selected === index && !s.chain.length ? -1 : index;
-      if (this.advice?.from !== this.selected) this.advice = null;
-      this.c.refresh();
+      this.select(this.selected === index && !s.chain.length ? -1 : index);
     } else {
-      this.cancel();
+      this.advice = null;
+      this.select(s.chain[s.chain.length - 1] ?? -1);
       this.c.toast(
         s.take
           ? '点选带圈的对方棋子'

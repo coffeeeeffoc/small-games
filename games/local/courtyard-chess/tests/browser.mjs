@@ -54,6 +54,24 @@ try {
   assert.equal((await p.state()).game.remaining, remaining);
   await p.steps('回到棋局', '提示');
   assert(has(await p.state(), '提示'));
+  const hint = (await p.state()).game.advice;
+  assert(hint && hint.from >= 0);
+  await p.page.setViewportSize({ width: 844, height: 390 });
+  await p.until((s) => s.w > s.h, 'landscape');
+  const retained = async () => {
+    const current = (await p.state()).game;
+    assert.deepEqual(current.board, initial.game.board);
+    assert.equal(current.selected, hint.from);
+    assert.deepEqual(current.advice, hint);
+  };
+  await retained();
+  await p.steps('暂停', '设置', '返回', '继续游戏');
+  await retained();
+  await p.tap('规则示例');
+  await p.page.setViewportSize({ width: 390, height: 844 });
+  await p.until((s) => s.w < s.h && s.game.details, 'portrait with rule book open');
+  await p.tap('回到棋局');
+  await retained();
   const { from, to } = initial.game.legal[0];
   const s = await p.state(),
     node = s.game.nodes;
@@ -61,6 +79,20 @@ try {
     ((node[i].x + s.left) * 390) / s.screenW,
     ((node[i].y + s.top) * 844) / s.screenH,
   ];
+  const other = initial.game.legal.find((m) => m.from !== hint.from);
+  await p.page.mouse.move(...xy(other.from));
+  await p.page.mouse.down();
+  await p.page.mouse.move(...xy(other.to), { steps: 5 });
+  await p.until((s) => s.game.selected === other.from, 'second stone follows the drag');
+  await p.page.setViewportSize({ width: 844, height: 390 });
+  await p.until((s) => s.w > s.h, 'interrupted drag');
+  await p.page.mouse.up();
+  await retained();
+  await p.page.setViewportSize({ width: 390, height: 844 });
+  await p.until((s) => s.w < s.h, 'restore portrait');
+  await p.point(hint.from);
+  assert.equal((await p.state()).game.selected, -1);
+  assert.equal((await p.state()).game.advice, null);
   await p.page.mouse.move(...xy(from));
   await p.page.mouse.down();
   await p.page.mouse.move(...xy(to), { steps: 6 });
