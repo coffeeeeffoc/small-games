@@ -137,6 +137,7 @@ export interface ControlTransaction {
     expected: number,
     draft?: CarromAnnouncement[],
     game?: BulletinGame,
+    published?: CarromAnnouncement[],
   ): Promise<boolean>;
   members(): Promise<ControlMember[]>;
   roles(): Promise<ControlRole[]>;

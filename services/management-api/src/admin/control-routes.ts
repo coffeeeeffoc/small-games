@@ -8,6 +8,7 @@ import {
 } from '@coffeeeeffoc/service-kit';
 import type { AdminSession } from './store.js';
 import type { ControlService } from './control-service.js';
+import { linkedDraft, linkedPublish } from './grouped-bulletins.js';
 import {
   emailSchema,
   permissionSchema,
@@ -47,13 +48,28 @@ export async function registerControlRoutes(
                 .strict()
                 .parse(request.params).game;
         };
+        // The explicit grouped view reuses an authenticated, allow-listed route.
+        // Reject every other query, including game overrides on the legacy route.
+        const linked = (request: FastifyRequest) =>
+          endpoint === '/carrom-announcements' &&
+          z
+            .object({ view: z.literal('linked') })
+            .strict()
+            .safeParse(request.query).success;
         routes.get(endpoint, (request) =>
-          control.carromBulletins(session(request), scope(request)),
+          linked(request)
+            ? control.linkedAnnouncements(session(request))
+            : control.carromBulletins(session(request), scope(request)),
         );
         const bulletinRevision = z
           .object({ expectedVersion: versionSchema, reason: reasonSchema })
           .strict();
         routes.post(endpoint + '/draft', { bodyLimit: 262144 }, (request) => {
+          if (linked(request))
+            return control.writeLinkedAnnouncement(
+              session(request),
+              linkedDraft.parse(request.body),
+            );
           const { expectedVersion, reason, announcements } = bulletinRevision
             .extend({
               announcements: carromAnnouncementsSchema,
@@ -69,6 +85,11 @@ export async function registerControlRoutes(
           );
         });
         routes.post(endpoint + '/publish', (request) => {
+          if (linked(request))
+            return control.writeLinkedAnnouncement(
+              session(request),
+              linkedPublish.parse(request.body),
+            );
           const { expectedVersion, reason } = bulletinRevision.parse(request.body);
           return control.writeCarromBulletins(
             session(request),

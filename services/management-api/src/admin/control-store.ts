@@ -45,9 +45,13 @@ export function createControlStore(db: Database): ControlStore {
               published: row.published as CarromBulletins['published'],
             };
           },
-          async writeCarromBulletins(expected, draft, game = 'carrom-club') {
+          async writeCarromBulletins(expected, draft, game = 'carrom-club', published) {
             const edit =
-              draft === undefined ? sql`published=draft` : sql`draft=${json(draft)}::jsonb`;
+              published !== undefined
+                ? sql`published=${json(published)}::jsonb`
+                : draft === undefined
+                  ? sql`published=draft`
+                  : sql`draft=${json(draft)}::jsonb`;
             const rows = await tx.execute(
               game === 'carrom-club'
                 ? sql`update carrom_operations.bulletins set ${edit},revision=revision+1

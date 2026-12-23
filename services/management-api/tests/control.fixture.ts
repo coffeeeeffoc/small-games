@@ -57,10 +57,11 @@ export function memoryControlStore() {
               draft.bulletins[game] ?? { revision: 0, published: [], draft: [] },
             );
           },
-          async writeCarromBulletins(expected, announcements, game = 'carrom-club') {
+          async writeCarromBulletins(expected, announcements, game = 'carrom-club', published) {
             const current = (draft.bulletins[game] ??= { revision: 0, published: [], draft: [] });
             if (current.revision !== expected) return false;
-            if (announcements === undefined) current.published = structuredClone(current.draft);
+            if (announcements === undefined)
+              current.published = structuredClone(published ?? current.draft);
             else current.draft = structuredClone(announcements);
             current.revision++;
             return true;
