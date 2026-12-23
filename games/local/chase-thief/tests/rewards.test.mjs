@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
-import { active } from '../assets/scripts/Harbor.ts';
-import { preparePage } from '../assets/scripts/Menus.ts';
+import { active, reason } from '../assets/scripts/Harbor.ts';
 import * as simulation from '../assets/scripts/core/simulation.ts';
 import * as progress from '../assets/scripts/core/progress.ts';
 import { pilot, compare } from '../assets/scripts/core/race.ts';
@@ -19,6 +18,9 @@ const compile = async (file, name, bindings) => {
     ...Object.values(bindings),
   );
 };
+// Menus references the Cocos controller by type. Load its real page logic in the same Node harness.
+const preparePage = await compile('../assets/scripts/Menus.ts', 'preparePage', { reason });
+
 async function harness(port) {
   const events = new Map(),
     listeners = new Map(),
