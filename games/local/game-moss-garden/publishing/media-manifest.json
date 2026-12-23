@@ -91,7 +91,7 @@
     "capture": "../scripts/capture-moon.mjs",
     "encode": "../scripts/finish-moon.mjs",
     "trailer": "Key art and separate recordings of the tutorial, daily puzzle, pace race and level 1000 invitation. Game soundtrack from Sound.",
-    "actual": "Two uninterrupted levels captured from the game canvas with game audio."
+    "actual": "Single uninterrupted level 1000 from the production H5 invitation. Seven rabbits placed and nineteen exclusion strokes on the same 8x8 board, no transitions, no result page. Original game audio."
   },
   "files": {
     "icon/moon-1024.png": {
@@ -174,16 +174,16 @@
         "pixelFormat": "rgb24"
       }
     },
-    "gameplay/videos/two-meadows-720x1280.mp4": {
-      "bytes": 2766269,
-      "sha256": "e05a0e04eccdc81250b5db8a55823440b80c3dd97ddb5a1e0fbb4ae5af3c9fd4",
+    "gameplay/videos/single-board-720x1280.mp4": {
+      "bytes": 3624034,
+      "sha256": "f9811f4636d0b236cea21102939489eb4d9deb1eb9aa9b9a787be52d8dcb4eec",
       "media": {
         "format": "h264",
         "width": 720,
         "height": 1280,
         "pixelFormat": "yuv420p",
         "audio": "aac",
-        "seconds": 20.242,
+        "seconds": 41.967,
         "fps": "30/1"
       }
     },

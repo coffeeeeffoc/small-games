@@ -132,10 +132,59 @@ await withPreview(async (browser, url) => {
       await session.detach();
     }
   };
+  // A new board or the result view ends the platform's continuous gameplay interval.
+  // This separate recording stays on the 8×8 invitation from first to last frame.
+  await enter('?level=moss-1000');
+  await tap('home:start', 520);
+  await at('play');
+  const answer = await solution();
+  const sequence = [
+    [42, [40, 47], [2, 58], [33, 35], [49, 51]],
+    [32, [0, 56], [33, 39], [24, 25]],
+    [3, [0, 7], [11, 59], [10, 12]],
+    [13, [8, 15], [5, 61], [20, 22]],
+    [23, [16, 22], [7, 63]],
+    [28, [24, 31], [4, 60]],
+    [57, [56, 63], [1, 49]],
+  ];
+  const timeline = [];
+  const stamp = async (action) => {
+    await at('play');
+    await expect(page.locator('#scene')).toHaveAttribute('aria-label', /^第 1000 关/);
+    timeline.push({ ms: Date.now() - startMs, action });
+  };
+  const startMs = Date.now();
+  await start();
+  await delay(520);
+  for (const [cell, ...lines] of sequence) {
+    assert.ok(answer.includes(cell));
+    await tap('cell:' + cell, 1170);
+    await expect(hit('cell:' + cell)).toHaveAttribute('aria-pressed', 'true');
+    await stamp('place ' + cell);
+    await tap('play:mark', 440);
+    for (const [a, b] of lines) {
+      await line(a, b);
+      await delay(765);
+      await stamp('exclude ' + a + '-' + b);
+    }
+    await tap('play:seed', 560);
+  }
+  assert.equal(await page.locator('[aria-pressed="true"][data-hit-id^="cell:"]').count(), 7);
+  await stamp('one rabbit remaining');
+  await stop('single-board');
+  assert.ok(timeline.at(-1).ms >= 30000);
+  assert.deepEqual(errors, []);
+  await writeFile(
+    folder + '/single-board.json',
+    JSON.stringify({ browser: browser.version(), level: 1000, timeline, errors }, null, 2),
+  );
+  if (process.argv.includes('--gameplay-only')) {
+    await context.close();
+    return;
+  }
   await enter();
   await tap('home:start', 300);
   await at('play');
-  await start();
   await delay(850);
   await tap('cell:14', 1300);
   await tap('play:mark', 560);
@@ -161,7 +210,6 @@ await withPreview(async (browser, url) => {
   await tap('cell:13', 1200);
   await tap('cell:2', 1650);
   await at('result');
-  await stop('run');
   await tap('result:home', 320);
   await tap('home:help', 250);
   await tap('help:study', 320);

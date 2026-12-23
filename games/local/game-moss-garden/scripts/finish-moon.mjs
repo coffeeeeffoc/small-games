@@ -6,7 +6,6 @@ const source = 'outputs/moon/footage/';
 const assets = 'assets/moon/';
 const cover = 'publishing/promo/images/meadow-1920x1080.jpg';
 const font = resolve(process.env.MOON_FONT || 'C:/Windows/Fonts/msyhbd.ttc').replaceAll('\\', '/');
-if (!existsSync(font)) throw Error('Set MOON_FONT to a Chinese bold font file.');
 const encode = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p'];
 const sound = ['-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart'];
 const ff = (...args) => {
@@ -35,11 +34,12 @@ function duration(file) {
   if (!Number.isFinite(t) || t < 1) throw Error('Audio duration not available.');
   return t;
 }
-const movie = source + 'run.webm';
+const movie = source + 'single-board.webm';
 const length = duration(movie);
-if (length < 15) throw Error('The uninterrupted run is too short');
+if (length < 30) throw Error('The uninterrupted run is too short');
+const gameplayOnly = process.argv.includes('--gameplay-only');
 for (const file of readdirSync(source))
-  if (file.endsWith('-720x1280.png'))
+  if (!gameplayOnly && file.endsWith('-720x1280.png'))
     copyFileSync(source + file, 'publishing/gameplay/screenshots/' + file);
 ff(
   '-i',
@@ -49,16 +49,18 @@ ff(
   '-map',
   '0:a:0',
   '-vf',
-  'fps=30:start_time=0,tpad=stop_mode=clone:stop_duration=2,scale=iw:ih:in_range=full:out_range=tv,format=yuv420p',
+  'fps=30:start_time=0,scale=iw:ih:in_range=full:out_range=tv,format=yuv420p',
   '-af',
   'aresample=async=1:first_pts=0,afade=t=in:d=0.12,afade=t=out:st=' + (length - 0.42) + ':d=0.42',
   ...encode,
   ...sound,
   '-t',
   String(length),
-  'publishing/gameplay/videos/two-meadows-720x1280.mp4',
+  'publishing/gameplay/videos/single-board-720x1280.mp4',
 );
+if (gameplayOnly) process.exit(0);
 
+if (!existsSync(font)) throw Error('Set MOON_FONT to a Chinese bold font file.');
 const fmt = 'format=yuv420p,setsar=1,settb=AVTB';
 const still = (path) => ['-loop', '1', '-framerate', '30', '-i', path];
 const boards = [
