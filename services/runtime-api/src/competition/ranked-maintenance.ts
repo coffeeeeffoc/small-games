@@ -5,31 +5,24 @@ import { openDatabase, openControlDatabase } from '@coffeeeeffoc/service-kit';
 import { z } from 'zod';
 import { sql } from 'drizzle-orm';
 import { createRankedStore } from './ranked-store.js';
+import { rankedRunDeadline } from './ranked-runs.js';
 import type { RankedRule, RankedRun } from './ranked-types.js';
 import { createCompetitionControl } from './control.js';
 import type { CompetitionControl } from './control.js';
 import { readCompetitionCors } from '../config.js';
 
-const batch = z
-  .array(
-    z
-      .object({
-        id: z.uuid(),
-        playerId: z.uuid(),
-        game: z.enum([
-          'cage-rescue',
-          'tower-brake',
-          'night-overwatch',
-          'tetracube',
-          'skybound-odyssey',
-          'chase-thief',
-          'travel-bund',
-          'courtyard-chess',
-        ]),
-      })
-      .strict(),
-  )
-  .max(100);
+const batch = (registry: Map<string, RankedRule>) =>
+  z
+    .array(
+      z
+        .object({
+          id: z.uuid(),
+          playerId: z.uuid(),
+          game: z.enum([...registry.keys()]),
+        })
+        .strict(),
+    )
+    .max(100);
 
 async function rules() {
   const module = (await import(new URL('../../rules/ranked-games.mjs', import.meta.url).href)) as {
@@ -40,17 +33,8 @@ async function rules() {
   return new Map(module.rankedRules.map((rule) => [rule.id, rule]));
 }
 
-export async function retentionContract() {
-  return {
-    version: 1,
-    maxAgeMs: 86400000,
-    rules: Object.fromEntries([...(await rules())].map(([id, rule]) => [id, rule.version])),
-  };
-}
-
-export async function retireRankedRuns(input: unknown) {
-  const selected = batch.parse(input),
-    registry = await rules();
+async function maintenanceRules() {
+  const registry = await rules();
   const duel = (await import(new URL('../../rules/night.mjs', import.meta.url).href)) as {
     default: Rule;
   };
@@ -59,6 +43,28 @@ export async function retireRankedRuns(input: unknown) {
     duel.default,
     process.env,
   );
+  return { registry, release };
+}
+
+export async function retentionContract() {
+  const { registry, release } = await maintenanceRules();
+  return {
+    version: 2,
+    maxAgeMs: 86400000,
+    // Exclude unsupported versions before pagination. They must never consume
+    // the whole hourly budget or be mistaken for obsolete, disposable runs.
+    rules: Object.fromEntries(
+      [...registry].map(([id, rule]) => [
+        id,
+        id === 'night-overwatch' ? [...release.ranked.keys()] : [rule.version],
+      ]),
+    ),
+  };
+}
+
+export async function retireRankedRuns(input: unknown) {
+  const { registry, release } = await maintenanceRules();
+  const selected = batch(registry).parse(input);
   const url = z.url().parse(process.env.RUNTIME_DATABASE_URL);
   const database = openDatabase(url, 'runtime');
   let control: CompetitionControl | undefined;
@@ -86,13 +92,22 @@ export async function retireRankedRuns(input: unknown) {
           sql`select data from runtime.competition_matches where id=${`ranked-run:${item.id}`}`,
         )
       )[0]?.data as RankedRun | undefined;
-      const rule = row ? retainedRule(registry, item.game, row.version, release.ranked) : undefined;
-      // Unknown historical boards are retained before invoking any asset invalidation.
       if (
         !row ||
-        !rule ||
+        row.kind !== 'ranked-run-v1' ||
+        row.id !== item.id ||
         row.game !== item.game ||
         row.playerId !== item.playerId ||
+        typeof row.version !== 'string' ||
+        typeof row.boardKey !== 'string'
+      )
+        continue;
+      const deadline = rankedRunDeadline(row);
+      if (deadline <= 0 || deadline > Date.now()) continue;
+      const rule = retainedRule(registry, item.game, row.version, release.ranked);
+      // Unknown historical boards are retained before invoking any asset invalidation.
+      if (
+        !rule ||
         !rule.boards.some((board) => board.id === row.board) ||
         !new Set([
           rule.boardKey?.(row.board),
@@ -103,13 +118,7 @@ export async function retireRankedRuns(input: unknown) {
         continue;
       try {
         const result = await store.retireExpired(item.playerId, item.game, item.id);
-        if (
-          result.status === 'finished' &&
-          (result.expiresAt <= Date.now() ||
-            (item.game !== 'night-overwatch' &&
-              result.version !== registry.get(item.game)?.version))
-        )
-          ready.push(item.id);
+        if (result.status === 'finished' && result.expiresAt <= Date.now()) ready.push(item.id);
       } catch (error) {
         if (['RUN_NOT_FOUND', 'WRONG_GAME'].includes((error as { code?: string }).code ?? ''))
           continue;
@@ -124,14 +133,16 @@ export async function retireRankedRuns(input: unknown) {
         try {
           const confirmed = await store.retireExpired(item.playerId, item.game, item.id);
           if (confirmed.status !== 'finished') throw Error('RETENTION_NOT_RETIRED');
-          if (
-            confirmed.expiresAt <= Date.now() ||
-            (item.game !== 'night-overwatch' &&
-              confirmed.version !== registry.get(item.game)?.version)
-          )
-            ready.push(item.id);
+          if (confirmed.expiresAt <= Date.now()) ready.push(item.id);
         } catch (confirmation) {
-          if ((confirmation as { code?: string }).code !== 'WRONG_GAME') throw confirmation;
+          // A disabled game without a refundable loadout can still be active.
+          // Leave it untouched and continue checking the rest of the batch.
+          if (
+            !['WRONG_GAME', 'GAME_DISABLED', 'GAME_CANCELLED'].includes(
+              (confirmation as { code?: string }).code ?? '',
+            )
+          )
+            throw confirmation;
         }
       }
     }

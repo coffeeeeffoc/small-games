@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { openDatabase } from '@coffeeeeffoc/service-kit';
+import { sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { registerCompetition } from '../src/competition/routes.js';
 import { createCompetitionStore } from '../src/competition/store.js';
@@ -116,6 +117,10 @@ it.skipIf(!url)(
         b = await guest(),
         c = await guest();
       const call = (p, d, s) => fetch(p, a.token, d, s);
+      const compact = (id) =>
+        db.db.execute(sql`update runtime.competition_matches
+          set data=data || jsonb_build_object('state', null, 'retainedAt', ${at}::bigint)
+          where id=${'ranked-run:' + id} and data->>'status'='finished'`);
       const tx = (action, id = '', requestId = randomUUID(), s = 200) =>
         call('/club/wallet', { action, id, requestId }, s);
       expect((await call('/club')).me.id).toBe(a.playerId);
@@ -140,6 +145,10 @@ it.skipIf(!url)(
       await fetch(stop + '/cancel', b.token, {}, 403);
       await call(stop + '/cancel', {});
       expect(await call(stop)).toMatchObject({ status: 'finished', settlement: null });
+      await compact(aborted.id);
+      expect(await call(stop + '/cancel', {})).toMatchObject({ status: 'finished' });
+      expect(await call(stop)).not.toHaveProperty('stats');
+      await fetch(stop, b.token, undefined, 403);
       expect((await call('/club/wallet')).wallet.games).toBe(0);
       for (const assisted of [true, false]) {
         const start = await call('/runs', {
@@ -172,6 +181,11 @@ it.skipIf(!url)(
         expect(end.assisted).toBe(assisted);
         expect(end.accepted).toBe(!assisted);
         expect(end.gain.first).toBe(assisted);
+        expect(await call(base + '/finish', { seq })).toEqual(end);
+        await compact(start.id);
+        const past = await call(base);
+        expect(past).toMatchObject({ status: 'finished', settlement: end });
+        expect(past).not.toHaveProperty('stats');
         expect(await call(base + '/finish', { seq })).toEqual(end);
         const board = await call('/club/rankings?board=level-score&mode=campaign&level=1');
         if (assisted) expect(board.me).toBeFalsy();

@@ -1,5 +1,6 @@
 """Finite owner contracts; --postgres explicitly opts into a labelled local fixture."""
 import contextlib
+import fcntl
 import importlib.util
 import json
 import os
@@ -16,8 +17,15 @@ from concurrent.futures import ThreadPoolExecutor
 spec = importlib.util.spec_from_file_location('retention', Path(__file__).with_name('ranked-retention.py'))
 retention = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(retention)
-RULES = {'cage-rescue':'rescue-ranked-v2','tower-brake':'tower-ranked-v2','night-overwatch':'night-input-replay-v12','tetracube':'tetracube-20261031-1','skybound-odyssey':'skybound-2','chase-thief':'harbor-1','travel-bund':'bund-photo-v1','courtyard-chess':'yard-puzzles-v1'}
-CONTRACT = {'version':1,'maxAgeMs':86400000,'rules':RULES}
+RULES = {
+    'cage-rescue': ['rescue-ranked-v2'], 'tower-brake': ['tower-ranked-v2'],
+    'night-overwatch': ['night-input-replay-v12', 'night-input-replay-v11'],
+    'tetracube': ['tetracube-20261031-1'], 'skybound-odyssey': ['skybound-2'],
+    'chase-thief': ['harbor-1'], 'travel-bund': ['bund-photo-v1'],
+    'cops-robbers': ['patrol-puzzles-v1'], 'xiangqi-five': ['five-puzzles-v1'],
+    'courtyard-chess': ['yard-puzzles-v1'],
+}
+CONTRACT = {'version':2,'maxAgeMs':86400000,'rules':RULES}
 POSTGRES = '--postgres' in sys.argv
 DOCKER = shutil.which('docker.exe') or 'docker'
 if POSTGRES:
@@ -54,15 +62,15 @@ class Contracts(unittest.TestCase):
             db.assert_not_called()
 
     def test_live_rule_versions_are_dynamic_but_games_and_sql_values_are_strict(self):
-        advanced = dict(RULES, **{'night-overwatch': 'night-input-replay-v13'})
-        self.assertIn("THEN 'night-input-replay-v13'", retention.selection_sql(advanced))
-        self.assertIn("THEN 'harbor-1'", retention.selection_sql(advanced))
-        self.assertIn("THEN 'yard-puzzles-v1'", retention.selection_sql(advanced))
-        self.assertIn("THEN 'bund-photo-v1'", retention.selection_sql(advanced))
-        self.assertIn("<>'night-input-replay-v13'", retention.compact_sql(item(), advanced))
-        invalid = [dict(RULES, unknown='v1'), {key:value for key,value in RULES.items() if key != 'tetracube'},
-                   dict(RULES, **{'night-overwatch': "x';DELETE FROM x;--"}),
-                   dict(RULES, **{'night-overwatch': ''}), dict(RULES, **{'night-overwatch': None})]
+        advanced = dict(RULES, **{'night-overwatch': ['night-input-replay-v13', 'night-input-replay-v12']})
+        selection = retention.selection_sql(advanced)
+        for game, versions in advanced.items():
+            for version in versions:
+                self.assertIn("'" + version + "'", selection)
+                self.assertIn("'" + version + "'", retention.compact_sql(dict(item(), game=game), advanced))
+        invalid = [dict(RULES, unknown=['v1']), {key:value for key,value in RULES.items() if key != 'tetracube'}]
+        invalid.extend(dict(RULES, **{'night-overwatch': value}) for value in (
+            'v1', ["x';DELETE FROM x;--"], [], [''], None, [None], ['v1','v1'], list(map(str, range(17)))))
         for rules in invalid:
             with patch.object(retention, 'container', return_value={'id':'a'*64}), patch.object(retention, 'runtime', return_value=dict(CONTRACT, rules=rules)), patch.object(retention, 'psql') as db:
                 with self.assertRaisesRegex(RuntimeError, 'RETENTION_CONTRACT'):
@@ -80,7 +88,7 @@ class Contracts(unittest.TestCase):
     def test_same_deployment_lock_is_nonblocking(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(retention, 'ROOT', Path(directory)), patch.object(retention, 'sweep') as sweep:
             with (Path(directory)/'deploy.lock').open('a') as held:
-                retention.fcntl.flock(held, retention.fcntl.LOCK_EX | retention.fcntl.LOCK_NB)
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 self.assertTrue(retention.main()['maintenanceBusy'])
                 sweep.assert_not_called()
             retention.main()
@@ -151,29 +159,46 @@ class PostgresContracts(unittest.TestCase):
         self.sql("UPDATE runtime.competition_matches SET data=jsonb_set(data,'{status}','\"active\"') WHERE id='"+root+"';")
         self.assertEqual(json.loads(self.sql(retention.compact_sql(row, RULES))), {'runs':0,'actions':0})
 
-    def test_old_rules_are_selected_before_expiry_but_valid_future_runs_are_preserved(self):
-        old, current = item(), item()
+    def test_only_expired_supported_versions_are_processed_even_with_unknown_backlog(self):
+        previous, current = RULES['night-overwatch'][1], RULES['night-overwatch'][0]
         now = int(self.sql('SELECT (extract(epoch from now())*1000)::bigint;'))
-        for row, version in [(old,'night-input-replay-v8'),(current,RULES['night-overwatch'])]:
+        self.sql("""INSERT INTO runtime.competition_matches
+            SELECT 'ranked-run:'||id, 'night:retention-test', jsonb_build_object(
+              'id',id,'kind','ranked-run-v1','game','night-overwatch','version','unsupported',
+              'status','finished','seq',0,'createdAt',1,'expiresAt',2,'state',true),1
+            FROM (SELECT '00000000'||substr(gen_random_uuid()::text,9) id FROM generate_series(1,1001)) q;""")
+        cases = [(item(), version, expired) for version in (current, previous, 'unknown')
+                 for expired in (True, False)]
+        for row, version, expired in cases:
             data = dict(row, kind='ranked-run-v1',version=version,status='finished',seq=0,createdAt=now,
-                        expiresAt=now+86400000,state={'large':'checkpoint'})
+                        expiresAt=now-1 if expired else now+86400000,state={'large':'checkpoint'})
             self.sql("INSERT INTO runtime.competition_matches VALUES ('ranked-run:"+row['id']+"','night:retention-test','"+json.dumps(data)+"'::jsonb,1);")
         selected = json.loads(self.sql(retention.selection_sql(RULES)))
-        self.assertIn(old['id'], [row['id'] for row in selected])
-        self.assertNotIn(current['id'], [row['id'] for row in selected])
-        self.assertEqual(json.loads(self.sql(retention.compact_sql(old,RULES))), {'runs':1,'actions':0})
-        self.assertEqual(json.loads(self.sql(retention.compact_sql(current,RULES))), {'runs':0,'actions':0})
+        for row, version, expired in cases:
+            eligible = expired and version in RULES['night-overwatch']
+            self.assertEqual(row['id'] in [s['id'] for s in selected], eligible)
+            self.assertEqual(json.loads(self.sql(retention.compact_sql(row,RULES))), {'runs':int(eligible),'actions':0})
+
+    def test_missing_or_invalid_deadlines_never_compact_or_block_valid_rows(self):
+        for deadline in [None, 0, -1, 'never', 1.25, 10**30, 86400001]:
+            row = item()
+            data = dict(row, kind='ranked-run-v1', version=RULES[row['game']][0], status='finished',
+                        seq=0, createdAt=1, expiresAt=deadline, state={'large':'checkpoint'})
+            self.sql("INSERT INTO runtime.competition_matches VALUES ('ranked-run:"+row['id']+"','night:retention-test','"+json.dumps(data)+"'::jsonb,1);")
+            selected = json.loads(self.sql(retention.selection_sql(RULES)))
+            self.assertEqual(row['id'] in [s['id'] for s in selected], deadline == 86400001)
+            self.assertEqual(json.loads(self.sql(retention.compact_sql(row, RULES)))['runs'], int(deadline == 86400001))
 
     def test_unknown_sequences_are_preserved_and_deletion_uses_primary_key(self):
         for sequence in ('2', -1, 1.5, 1000000):
             row = item()
-            data = dict(row, kind='ranked-run-v1',version=RULES['night-overwatch'],status='finished',
+            data = dict(row, kind='ranked-run-v1',version=RULES['night-overwatch'][0],status='finished',
                         seq=sequence,createdAt=1,expiresAt=86400001,state={'large':'checkpoint'})
             self.sql("INSERT INTO runtime.competition_matches VALUES ('ranked-run:"+row['id']+"','night:retention-test','"+json.dumps(data)+"'::jsonb,1);")
             self.assertEqual(json.loads(self.sql(retention.compact_sql(row,RULES))), {'runs':0,'actions':0})
             self.assertNotIn(row['id'], [value['id'] for value in json.loads(self.sql(retention.selection_sql(RULES)))])
         row = item()
-        data = dict(row, kind='ranked-run-v1',version=RULES['night-overwatch'],status='finished',
+        data = dict(row, kind='ranked-run-v1',version=RULES['night-overwatch'][0],status='finished',
                     seq=2,createdAt=1,expiresAt=86400001,state={'large':'checkpoint'})
         self.sql("INSERT INTO runtime.competition_matches VALUES ('ranked-run:"+row['id']+"','night:retention-test','"+json.dumps(data)+"'::jsonb,1);")
         prefix = 'retention-plan:'+row['id']+':'

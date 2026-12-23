@@ -1,5 +1,4 @@
 """Hourly bounded ranked checkpoint retention. Import is inert; no credentials are read."""
-import fcntl
 import json
 from pathlib import Path
 import re
@@ -10,9 +9,18 @@ ROOT = Path('/opt/small-games')
 BATCH = 100
 MAX_BATCHES = 10
 UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-GAMES = ('cage-rescue', 'tower-brake', 'night-overwatch', 'tetracube', 'skybound-odyssey', 'chase-thief', 'travel-bund', 'courtyard-chess')
+GAMES = (
+    'cage-rescue', 'tower-brake', 'night-overwatch', 'tetracube', 'skybound-odyssey',
+    'chase-thief', 'travel-bund', 'cops-robbers', 'xiangqi-five', 'courtyard-chess',
+)
 MODULE = 'file:///app/services/runtime-api/dist/competition/ranked-maintenance.js'
 STOP_REQUESTED = False
+# Guard both casts. A malformed deadline must leave the run untouched without
+# blocking the rest of the page, even if PostgreSQL reorders the filters.
+EXPIRED = """CASE WHEN jsonb_typeof(data->'createdAt')='number' AND jsonb_typeof(data->'expiresAt')='number'
+ AND data->>'createdAt' ~ '^[1-9][0-9]{0,14}$' AND data->>'expiresAt' ~ '^[1-9][0-9]{0,14}$'
+ THEN least((data->>'expiresAt')::bigint,(data->>'createdAt')::bigint+86400000)<=(extract(epoch from now())*1000)::bigint
+ ELSE false END"""
 
 
 def require(condition):
@@ -21,10 +29,24 @@ def require(condition):
 
 
 def checked_rules(value):
-    require(isinstance(value, dict) and set(value) == set(GAMES)
-            and all(isinstance(version, str) and re.fullmatch(r'[A-Za-z0-9._:-]{1,100}', version)
-                    for version in value.values()))
+    require(isinstance(value, dict) and set(value) == set(GAMES))
+    for versions in value.values():
+        require(isinstance(versions, list) and 1 <= len(versions) <= 16
+                and all(isinstance(v, str) and re.fullmatch(r'[A-Za-z0-9._:-]{1,100}', v) for v in versions)
+                and len(set(versions)) == len(versions))
     return value
+
+
+def checked_contract(contract):
+    require(isinstance(contract, dict) and set(contract) == {'version', 'maxAgeMs', 'rules'}
+            and type(contract['version']) is int and contract['version'] == 2
+            and type(contract['maxAgeMs']) is int and contract['maxAgeMs'] == 86400000)
+    return checked_rules(contract['rules'])
+
+
+def sql_versions(versions):
+    # Only called with the bounded ASCII versions from checked_rules.
+    return ','.join("'" + version + "'" for version in versions)
 
 
 def command(*args, input=None):
@@ -68,21 +90,21 @@ def runtime(runtime_id, selected=None):
 def selection_sql(rules, after=''):
     checked_rules(rules)
     require(after == '' or re.fullmatch('ranked-run:' + UUID, after))
-    games = ','.join("'" + game + "'" for game in GAMES)
-    versions = 'CASE data->>\'game\' ' + ' '.join("WHEN '"+game+"' THEN '"+version+"'" for game,version in rules.items()) + ' END'
+    versions = ' '.join("WHEN '" + game + "' THEN data->>'version' IN (" + sql_versions(rules[game]) + ")"
+                        for game in GAMES)
     return """BEGIN READ ONLY;
 SET LOCAL statement_timeout='15s';
 SELECT coalesce(json_agg(json_build_object('id',data->>'id','game',data->>'game','playerId',data->>'playerId') ORDER BY id),'[]') FROM (
  SELECT id,data FROM runtime.competition_matches r
- WHERE id>'__AFTER__' AND id='ranked-run:'||(data->>'id') AND id ~ '^ranked-run:__UUID__$'
- AND data->>'kind'='ranked-run-v1' AND data->>'game' IN (__GAMES__)
+ WHERE id>'__AFTER__' AND id ~ '^ranked-run:__UUID__$' AND id='ranked-run:'||(data->>'id')
+ AND data->>'kind'='ranked-run-v1'
+ AND CASE data->>'game' __VERSIONS__ ELSE false END
  AND data->>'status' IN ('active','finished')
  AND jsonb_typeof(data->'seq')='number' AND data->>'seq' ~ '^(0|[1-9][0-9]{0,5})$'
- AND (least((data->>'expiresAt')::bigint,(data->>'createdAt')::bigint+86400000)<=(extract(epoch from now())*1000)::bigint
-      OR data->>'version'<>__VERSIONS__)
+ AND __EXPIRED__
  AND (data->'state' IS DISTINCT FROM 'null'::jsonb OR NOT (data ? 'retainedAt'))
  ORDER BY id LIMIT 100) selected;
-COMMIT;""".replace('__AFTER__', after).replace('__UUID__', UUID).replace('__GAMES__', games).replace('__VERSIONS__', versions)
+COMMIT;""".replace('__EXPIRED__', EXPIRED).replace('__AFTER__', after).replace('__UUID__', UUID).replace('__VERSIONS__', versions)
 
 
 def compact_sql(item, rules):
@@ -98,8 +120,8 @@ WITH target AS (
  WHERE id='ranked-run:__ID__' AND data->>'id'='__ID__' AND data->>'playerId'='__OWNER__'
  AND data->>'game'='__GAME__' AND data->>'kind'='ranked-run-v1' AND data->>'status'='finished'
  AND jsonb_typeof(data->'seq')='number' AND data->>'seq' ~ '^(0|[1-9][0-9]{0,5})$'
- AND (least((data->>'expiresAt')::bigint,(data->>'createdAt')::bigint+86400000)<=(extract(epoch from now())*1000)::bigint
-      OR data->>'version'<>'__VERSION__')
+ AND data->>'version' IN (__VERSIONS__)
+ AND __EXPIRED__
  FOR UPDATE
 ), removed AS (
  DELETE FROM runtime.competition_matches a USING target r
@@ -112,16 +134,12 @@ WITH target AS (
  || jsonb_build_object('retainedAt',coalesce((r.data->>'retainedAt')::bigint,(extract(epoch from now())*1000)::bigint))
  FROM target t WHERE r.id=t.id RETURNING r.id
 ) SELECT json_build_object('runs',(SELECT count(*) FROM compacted),'actions',(SELECT count(*) FROM removed));
-COMMIT;""".replace('__ID__', item['id']).replace('__OWNER__', item['playerId']).replace('__GAME__', item['game']).replace('__VERSION__', rules[item['game']])
+COMMIT;""".replace('__EXPIRED__', EXPIRED).replace('__ID__', item['id']).replace('__OWNER__', item['playerId']).replace('__GAME__', item['game']).replace('__VERSIONS__', sql_versions(rules[item['game']]))
 
 
 def sweep():
     pg, live = container('postgres'), container('runtime')
-    contract = runtime(live['id'])
-    require(isinstance(contract, dict) and set(contract) == {'version', 'maxAgeMs', 'rules'}
-            and type(contract['version']) is int and contract['version'] == 1
-            and type(contract['maxAgeMs']) is int and contract['maxAgeMs'] == 86400000)
-    rules = checked_rules(contract['rules'])
+    rules = checked_contract(runtime(live['id']))
     totals = {'runs': 0, 'actions': 0, 'skipped': 0}
     after = ''
     for _ in range(MAX_BATCHES):
@@ -154,6 +172,7 @@ def sweep():
 
 
 def main():
+    import fcntl
     lock = ROOT / 'deploy.lock'
     require(not lock.is_symlink())
     with lock.open('a') as handle:

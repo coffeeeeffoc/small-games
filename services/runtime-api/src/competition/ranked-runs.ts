@@ -19,7 +19,8 @@ export function rankedRunDeadline(run: Pick<RankedRun, 'createdAt' | 'expiresAt'
 }
 const view = (run: RankedRun): RunView => ({
   ...(run.loadout ? { loadout: run.loadout } : {}),
-  ...(run.game === 'skybound-odyssey'
+  // Retained terminal runs keep their settlement but no longer have a replay.
+  ...(run.game === 'skybound-odyssey' && run.state != null
     ? { stats: (run.state as { run: { stats: Record<string, unknown> } }).run.stats }
     : {}),
   id: run.id,
