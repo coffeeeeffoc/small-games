@@ -1,11 +1,11 @@
 # 一行一只兔上架资料
 
 - 游戏为 `moss-garden`，原名《苔光花园》。TapTap 开发者 492506，应用 1000893。
-- 更新于 2026-12-24，版本 2.0.0。录制包 SHA-256 为 `ea666c0c4b6fe21bf18e639b97e5a0b38fc0c3ce3cc02bd4993d84e7b5586418`，解压后各文件指纹见[媒体清单](media-manifest.json)。
+- 更新于 2026-12-24，版本 2.0.0。送审包 SHA-256 为 `ea666c0c4b6fe21bf18e639b97e5a0b38fc0c3ce3cc02bd4993d84e7b5586418`，解压后各文件指纹见[媒体清单](media-manifest.json)。
 - 目标为 TapTap H5 竖屏生产包。已有微信、抖音、B 站和快手预览链路，本次未提交这些渠道。
 - 基本闭环已成立。进入闯关、安放小兔、连划排除、撤回、结算、下一关与重试可用，详见[验收记录](../docs/design/moon/validation.md)。
-- 当前上架阶段为本地生产包与媒体核验完成。后台核实为待提审，旧包不作为本次交付。
-- 下一步是在[版本发布页](https://developer.taptap.cn/v3/492506/app/1000893/store/update)替换资料和包体，提审时选择审核通过后立即发布。
+- 2026-12-24 03:51（北京时间）智能预审通过，[版本日志](https://developer.taptap.cn/v3/492506/app/1000893/store/version-records)记录「发布游戏，提交审核」。提交后刷新[版本发布页](https://developer.taptap.cn/v3/492506/app/1000893/store/update)，显示「审核中」「过审后立即发布」，可撤销审核。
+- 下一步等待平台正式审核，过审后核验商店展示与真机广告。提审时适龄 8+ 与游戏内未接入生成式 AI 服务的声明均在审核中。
 
 ## 必需资料
 
@@ -20,10 +20,18 @@
 | 游戏内截图   | 已提供 | 依次为[连划排除](gameplay/screenshots/01-meadow-720x1280.png)、[每日题](gameplay/screenshots/02-daily-720x1280.png)、[竞速](gameplay/screenshots/03-race-720x1280.png)、[千关挑战](gameplay/screenshots/04-challenge-720x1280.png)、[过关](gameplay/screenshots/05-complete-720x1280.png)，720×1280 PNG | 2.0.0，2026-12-24，生产包浏览器触屏实跑，五张同画幅，单张小于 4 MB                      |
 | 游戏内视频   | 已提供 | [连续两局](gameplay/videos/two-meadows-720x1280.mp4)，H.264 / AAC，720×1280，20.242 秒                                                                                                                                                                                                                  | 2.0.0，2026-12-24，从棋盘开始，连续操作，录入游戏原声，无旁白字幕和设备框，全片播放复核 |
 
+## TapTap 提交核对
+
+- 版本发布页在原应用内更新名称、推荐语、简介和开发者的话，类型为益智。平台只读的版本名沿用 `V-20261025`，实际包为本次构建的 2.0.0。
+- [H5 包体库](https://developer.taptap.cn/v3/492506/app/1000893/store/packages/h5)显示最新版 `951258`，包体 ID `362882`，上传于北京时间 2026-12-24 03:44:23。选择竖屏，文件 `game.zip`，1,423,816 字节。提交确认页和包设置的小游戏广告开关均开启。旧版 `369490` 已归入历史。
+- 已保存图标 `1660544`，横版与方版宣传图 `1660511`、`1660552`，五张竖屏截图，横版宣传片 `6325239` 和竖屏录屏 `6325236`。选定竖屏包后补填了方版宣传图。
+- [生产源提交](https://github.com/coffeeeeffoc/small-games/commit/94822d1712ad9665d922fb376ce868b55011a442) 相对 `3257663ccd8ee6574674a9097166cee8746fa81a`，构建批次 `20261223T193021245Z-db0728`，`sourceDirty=false`。干净工作区的 ZIP 与录制包 SHA-256 完全一致，校验全部 20 个运行文件、10 份发布媒体和本地引用。仅做改动相关增量验证，未执行本地全量 `validate:candidate`。
+- 网页游戏，Android 和 iOS，保留无版号试玩的测试标识。最终常规发布页未显示创意工坊内容授权协议，未另行签署。进度在本机保存，本次没有业务服务端变更或服务器部署。
+
 ## 渠道和素材证据
 
 录制以 360×640、DPR 2 的 Chromium 触屏模拟运行解压后的生产站点，未注入测试存档、调试命令或广告替身。录制方式见[采集脚本](../scripts/capture-moon.mjs)和[视频制作脚本](../scripts/finish-moon.mjs)。两支影片均通过 ffprobe、完整解码、Chrome 播放与画面抽查。图标及封面为插画，详见[素材来源](../docs/design/moon/art.md)。本次未使用手机真机采集。
 
-`SMALL_GAMES_BUILD_PROFILE=moss-garden` 只生成本游戏的生产 H5，关闭开发模式和业务服务，按已登记的竖屏激励位 1054324 构建。2026-10-27 该应用的 [MCP 核实记录](../../../../docs/operations/taptap-rewarded-ads.md#五款应用核对与-mcp-阻塞2026-10-27) 保留。2026-12-24 Chrome 查看此应用的广告变现已开通、激励计划已签约。此次 MCP 会话缺少认证，网页未显示广告位编号。模拟 Tap 回调检查通过，仍需在真实 TapTap 宿主核验广告填充、完播和中途关闭。
+`SMALL_GAMES_BUILD_PROFILE=moss-garden` 只生成本游戏的生产 H5，关闭开发模式和业务服务，按已登记的竖屏激励位 1054324 构建。2026-10-27 该应用的 [MCP 核实记录](../../../../docs/operations/taptap-rewarded-ads.md#五款应用核对与-mcp-阻塞2026-10-27) 保留。2026-12-24 Chrome 复核此应用的[广告变现](https://developer.taptap.cn/v3/492506/app/1000893/operation/ad-monetization)已开通且准备已完成、[激励计划](https://developer.taptap.cn/v3/492506/app/1000893/operation/incentive-plan)已签约。此次 MCP 会话缺少认证，网页未显示广告位编号。模拟 Tap 回调检查通过，仍需在真实 TapTap 宿主核验广告填充、完播和中途关闭。
 
 旧版图标、390×844 媒体及首轮发布证据仅用于追溯。[1.0.0 上架状态与历史撤审记录](https://github.com/coffeeeeffoc/small-games/blob/c53ac4f496c5ae907f8fc56997e5efc80df060f7/games/local/game-moss-garden/publishing/STATUS.md)不代表本次版本状态。
