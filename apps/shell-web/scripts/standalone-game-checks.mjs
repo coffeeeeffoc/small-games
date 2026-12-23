@@ -727,8 +727,11 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
     expect((await state()).services.length).toBe(0);
   } else if (id === 'out-of-frame') {
     const snapshot = () => frame.locator('body').evaluate(() => globalThis.__outOfFrameSnapshot());
-    const restart = frame.locator(mobile ? '#touch-restart' : '#restart');
-    const undo = frame.locator(mobile ? '#touch-undo' : '#undo');
+    // Touchscreen desktops show the compact controls but still use mouse and keyboard input.
+    const compact =
+      mobile || (await frame.locator('html').getAttribute('data-touch-landscape')) === 'true';
+    const restart = frame.locator(compact ? '#touch-restart' : '#restart');
+    const undo = frame.locator(compact ? '#touch-undo' : '#undo');
     await click(frame.locator('#start-button'));
     const beforeMove = await snapshot();
     await holdControl('#move-right', 'ArrowRight', () =>
