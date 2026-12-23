@@ -237,4 +237,43 @@ with tempfile.TemporaryDirectory() as directory:
         assert not shared.exists()
         assert (site / "dev/games/one" / vendor / "cc.js").read_bytes() == runtime["cc.js"]
 
+# Native clients read the production model paths. Only the new dev Web
+# scene can omit its extra copies, even when a different branch publishes.
+with tempfile.TemporaryDirectory() as directory:
+    source, state, site = (pathlib.Path(directory) / name for name in ("build", "state", "site"))
+    game = pathlib.Path("games/travel-bund")
+    models = ("world/world.json", "world/city.glb", "life/street-life.glb")
+    assets = ("index.html", "assets/index.js", "roll/visitors.jpg", "city-data.json", "world/credits.txt")
+    for name in (*models, *assets):
+        path = source / game / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"published")
+    (source / "index.html").write_bytes(b"shell")
+    for branch in ("main", "dev", "test"):
+        prepare(source, state, site, branch, "a" * 40)
+    for name in models:
+        assert not (site / "dev" / game / name).exists()
+        for root in (source, site, site / "test", state / "main", state / "test", state / "dev"):
+            assert (root / game / name).read_bytes() == b"published"
+    for name in assets:
+        assert (site / "dev" / game / name).read_bytes() == b"published"
+    with zipfile.ZipFile(site / "mobile/web.zip") as archive:
+        for name in models:
+            assert archive.read((game / name).as_posix()) == b"published"
+
+    for path, value in (
+        (state / "main" / game / "world/city.glb", b"different"),
+        (state / "main" / game / "life/street-life.glb", None),
+        (source / game / "assets/index.js", b'fetch("world/world.json")'),
+        (source / game / "roll/visitors.jpg", None),
+    ):
+        if value is None:
+            path.unlink()
+        else:
+            path.write_bytes(value)
+        prepare(source, state, site, "dev", "b" * 40)
+        for name in models:
+            assert (site / "dev" / game / name).read_bytes() == b"published"
+        path.write_bytes(b"published")
+
 print("Pages bootstrap, isolation, deployment revision, live verification, native bundle and size checks passed")

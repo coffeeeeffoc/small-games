@@ -124,6 +124,37 @@ def share_dev_web_runtime(dev):
     print(f"Pages dev: {len(copies)} games share the ESM engine ({digest})")
 
 
+def omit_dev_bund_native_mirror(site):
+    # prepare-standalone-games copies these old models for native previews.
+    # Their asset base is /games/travel-bund/, even for a dev Web build.
+    production = site / "games/travel-bund"
+    preview = site / "dev/games/travel-bund"
+    required = (
+        "index.html", "roll/visitors.jpg", "city-data.json",
+        "world/world.json", "life/street-life.glb",
+    )
+    if not all((preview / name).is_file() for name in required) or (preview / "draco").exists():
+        return
+    scripts = [p for p in files(preview) if p.suffix in (".js", ".mjs")]
+    if not scripts or any(
+        re.search(rb"\.glb\b|world\.json|\b(?:world|life)/", file.read_bytes(), re.I)
+        for file in [preview / "index.html", *scripts]
+    ):
+        return
+
+    # Keep the whole set if the production copy is missing or different.
+    # Only the assembled preview is trimmed. Saved branch builds stay complete.
+    models = [preview / "world/world.json", preview / "life/street-life.glb"]
+    models.extend((preview / "world").glob("*.glb"))
+    for model in models:
+        original = production / model.relative_to(preview)
+        if not model.is_file() or not original.is_file() or model.read_bytes() != original.read_bytes():
+            return
+    for model in models:
+        model.unlink()
+    print(f"Pages dev: omitted {len(models)} duplicate travel-bund native files")
+
+
 def prepare(source, state, site, branch, sha):
     if branch not in BRANCHES or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise ValueError("Expected main/dev/test and a full commit SHA")
@@ -171,6 +202,7 @@ def prepare(source, state, site, branch, sha):
             shutil.copytree(state / name, site / name, ignore=unpublished_art)
     share_dev_engines(site / "dev")
     share_dev_web_runtime(site / "dev")
+    omit_dev_bund_native_mirror(site)
     size = sum(p.stat().st_size for p in files(site))
     if size > MAX_SITE_BYTES:
         raise ValueError(f"Combined Pages site exceeds 1 GiB: {size} bytes")
