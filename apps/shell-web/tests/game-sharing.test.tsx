@@ -41,13 +41,10 @@ it('retains only the selected Game public parameters', () => {
   ).toBe(`${cops}?mode=challenge&level=4&rule=relay`);
   expect(gameShareUrl('unknown', entry, `${entry}?daily=2026-10-01`)).toBe(entry);
   const river = entry.replace('letters-words2', 'travel-bund');
-  expect(
-    gameShareUrl(
-      'travel-bund',
-      river,
-      `${river}?route=bridges&renderDetail=original&token=private`,
-    ),
-  ).toBe(`${river}?route=bridges&renderDetail=original`);
+  for (const query of ['route=bridges&renderDetail=original', 'route=shopping']) {
+    const link = `${river}?${query}`;
+    expect(gameShareUrl('travel-bund', river, `${link}&token=private`)).toBe(link);
+  }
 });
 
 it.each(['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five', 'tetracube', 'courtyard-chess'])(
