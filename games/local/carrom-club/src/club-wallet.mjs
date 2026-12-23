@@ -175,7 +175,7 @@ export function gameGoods(game) {
         slot: '皮肤',
         name,
         price: 30 + i * 10,
-        detail: '玩狼羊棋就变成狼和羊，玩小猫钓鱼就变成猫和鱼。',
+        detail: '狼羊棋用狼和羊，小猫钓鱼用猫和鱼。',
       })),
       ...['榉木格', '青玉台', '黑板报'].map((name, i) => ({
         id: 'board-' + i,

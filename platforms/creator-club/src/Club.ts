@@ -716,6 +716,7 @@ export class Club extends Component {
           panel: '#FFFDEE',
           soft: '#C7E4ED',
           sub: '#173554',
+          bad: '#8F251C',
           accent: '#005453',
           accentInk: '#FFFFFF',
           hot: '#FFCE22',
