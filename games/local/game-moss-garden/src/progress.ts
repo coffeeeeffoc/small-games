@@ -1,3 +1,4 @@
+import { newMeadow, readMeadow, type Meadow } from './meadow.ts';
 import { getLevel, getLevelIndex, LEVELS } from './content.ts';
 import type { Level } from './content.ts';
 import { restorePuzzle, safeCount } from './rules.ts';
@@ -8,12 +9,20 @@ export type Save = {
   version: 1;
   completed: Record<string, Completion>;
   active: { levelId: string; puzzle: PuzzleState; elapsedMs: number } | null;
+  meadow: Meadow;
   sound: boolean;
   vibration: boolean;
 };
 
 export function createSave(): Save {
-  return { version: 1, completed: {}, active: null, sound: true, vibration: true };
+  return {
+    version: 1,
+    completed: {},
+    active: null,
+    meadow: newMeadow(),
+    sound: true,
+    vibration: true,
+  };
 }
 
 function safeTime(value: unknown): number {
@@ -63,6 +72,7 @@ export function parseSave(raw: unknown): Save {
       };
     }
   }
+  save.meadow = readMeadow(value.meadow, save.completed);
   if (value.active && typeof value.active === 'object') {
     const active = value.active as Record<string, unknown>;
     const level = typeof active.levelId === 'string' ? getLevel(active.levelId) : undefined;

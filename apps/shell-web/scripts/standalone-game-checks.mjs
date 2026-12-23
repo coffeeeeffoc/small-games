@@ -317,7 +317,7 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
   } else if (id === 'chase-thief') {
     await assertChaseGameplay(frame, mobile);
   } else if (id === 'moss-garden') {
-    const seed = frame.getByRole('button', { name: '花圃 第1行 第1列', exact: true });
+    const seed = frame.getByRole('button', { name: '草场 第1行 第1列', exact: true });
     await expect(seed).toBeVisible();
     await expect(seed).toHaveAttribute('aria-pressed', 'false');
     await click(seed);
@@ -325,8 +325,8 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
     await click(seed);
     await expect(seed).toHaveAttribute('aria-pressed', 'false');
     await click(frame.getByRole('button', { name: '玩法手册', exact: true }));
-    await expect(frame.getByRole('button', { name: '返回花园', exact: true })).toBeVisible();
-    await click(frame.getByRole('button', { name: '返回花园', exact: true }));
+    await expect(frame.getByRole('button', { name: '返回草场', exact: true })).toBeVisible();
+    await click(frame.getByRole('button', { name: '返回草场', exact: true }));
     await expect(seed).toBeVisible();
     await expect(seed).toHaveAttribute('aria-pressed', 'false');
   } else if (id === 'ball-roguelite') {

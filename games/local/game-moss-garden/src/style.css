@@ -1,7 +1,7 @@
 :root {
-  font-family: Georgia, 'Songti SC', serif;
-  background: #e6e9de;
-  color: #264a3d;
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  background: #06142c;
+  color: #fff5df;
 }
 * {
   box-sizing: border-box;
@@ -14,10 +14,27 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+#loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  background: #06142c;
+  pointer-events: none;
+}
+#loading img {
+  width: 94px;
+  border-radius: 26px;
+}
+#garden[data-page] #loading {
+  display: none;
+}
 #garden {
-  position: relative;
-  width: 100%;
-  height: 100dvh;
+  position: absolute;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   overflow: hidden;
   touch-action: none;
 }
@@ -74,8 +91,8 @@ body {
 #load-error button {
   padding: 15px;
   font: inherit;
-  color: #fff;
-  background: #264a3d;
+  color: #482711;
+  background: #ffdf8e;
   border: none;
   border-radius: 12px;
 }

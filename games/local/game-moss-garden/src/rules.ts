@@ -23,13 +23,18 @@ function validIndex(level: Level, index: number): boolean {
   return Number.isInteger(index) && index >= 0 && index < level.size * level.size;
 }
 
-function conflict(level: Level, placed: number[], index: number): string {
+export function blockedBy(level: Level, index: number, other: number): string {
   const { size, regions } = level;
+  if (Math.floor(other / size) === Math.floor(index / size)) return '这一行已有小兔。';
+  if (other % size === index % size) return '这一列已有小兔。';
+  if (regions[other] === regions[index]) return '这块草场已有小兔。';
+  if (touching(size, other, index)) return '小兔不能相邻，斜角也要留空。';
+  return '';
+}
+function conflict(level: Level, placed: number[], index: number) {
   for (const other of placed) {
-    if (Math.floor(other / size) === Math.floor(index / size)) return '这一行已有光种。';
-    if (other % size === index % size) return '这一列已有光种。';
-    if (regions[other] === regions[index]) return '这个花圃已有光种。';
-    if (touching(size, other, index)) return '光种不能相邻，斜角也要留空。';
+    const reason = blockedBy(level, index, other);
+    if (reason) return reason;
   }
   return '';
 }
@@ -53,7 +58,7 @@ function commit(level: Level, state: PuzzleState, next: PuzzleSnapshot, message 
     excluded: [...next.excluded].sort((a, b) => a - b),
     history: [...state.history.slice(-(HISTORY_LIMIT - 1)), snapshot(state)],
     completed,
-    message: completed ? '花圃亮起来了！' : message,
+    message: completed ? '小兔都到家啦！' : message,
   };
 }
 
@@ -76,7 +81,7 @@ export function placeSeed(level: Level, state: PuzzleState, index: number): Puzz
       level,
       state,
       { placed: state.placed.filter((cell) => cell !== index), excluded: state.excluded },
-      '已取回光种。',
+      '已取回小兔。',
     );
   }
   const reason = conflict(level, state.placed, index);
@@ -89,13 +94,24 @@ export function placeSeed(level: Level, state: PuzzleState, index: number): Puzz
 
 export function toggleExclusion(level: Level, state: PuzzleState, index: number): PuzzleState {
   if (state.completed || !validIndex(level, index)) return state;
-  if (state.placed.includes(index)) return { ...state, message: '这格已有光种，先轻点取回。' };
+  if (state.placed.includes(index)) return { ...state, message: '这格已有小兔，先轻点取回。' };
   return commit(level, state, {
     placed: state.placed,
     excluded: state.excluded.includes(index)
       ? state.excluded.filter((cell) => cell !== index)
       : [...state.excluded, index],
   });
+}
+
+/** A sweep is one undoable gesture. Previously marked cells stay marked. */
+export function markPath(level: Level, state: PuzzleState, cells: Set<number>): PuzzleState {
+  if (state.completed || !cells.size) return state;
+  if (cells.size === 1) return toggleExclusion(level, state, [...cells][0]);
+  const excluded = new Set(state.excluded);
+  for (const index of cells)
+    if (validIndex(level, index) && !state.placed.includes(index)) excluded.add(index);
+  if (excluded.size === state.excluded.length) return state;
+  return commit(level, state, { placed: state.placed, excluded: [...excluded] });
 }
 
 export function undo(level: Level, state: PuzzleState): PuzzleState {
@@ -163,7 +179,7 @@ function forcedTarget(
       value === region && available(index) ? [index] : [],
     );
     if (cells.length === 1 && solution.includes(cells[0]))
-      return { index: cells[0], message: '这个花圃只剩这一格可以种。' };
+      return { index: cells[0], message: '这块草场只剩这一格能放兔。' };
   }
   for (let row = 0; row < level.size; row++) {
     if (state.placed.some((index) => Math.floor(index / level.size) === row)) continue;
@@ -172,7 +188,7 @@ function forcedTarget(
       (_, column) => row * level.size + column,
     ).filter(available);
     if (cells.length === 1 && solution.includes(cells[0]))
-      return { index: cells[0], message: '这一行只剩这一格可以种。' };
+      return { index: cells[0], message: '这一行只剩这一格能放兔。' };
   }
   for (let column = 0; column < level.size; column++) {
     if (state.placed.some((index) => index % level.size === column)) continue;
@@ -180,25 +196,25 @@ function forcedTarget(
       available,
     );
     if (cells.length === 1 && solution.includes(cells[0]))
-      return { index: cells[0], message: '这一列只剩这一格可以种。' };
+      return { index: cells[0], message: '这一列只剩这一格能放兔。' };
   }
   return {
     index: solution.find((index) => !state.placed.includes(index))!,
-    message: '试着把光种种在这格，再观察同行、同列和四周。',
+    message: '这格可以放兔。再看看同行、同列和四周。',
   };
 }
 
 export function hint(level: Level, state: PuzzleState): PuzzleState {
   if (state.completed) return state;
   const solution = solve(level, 1)[0];
-  if (!solution) return { ...state, message: '这块花圃暂时无法求解。' };
+  if (!solution) return { ...state, message: '这块草场暂时无法求解。' };
   const wrong = state.placed.find((index) => !solution.includes(index));
   if (wrong !== undefined) {
     const next = commit(
       level,
       state,
       { placed: state.placed.filter((index) => index !== wrong), excluded: state.excluded },
-      '这颗光种会挡住后续位置，已帮你取回。',
+      '这只小兔挡住了后续位置，已取回。',
     );
     return { ...next, hints: state.hints + 1 };
   }
@@ -317,6 +333,6 @@ export function restorePuzzle(level: Level, raw: unknown): PuzzleState {
     mistakes: safeCount(value.mistakes),
     hints: safeCount(value.hints),
     completed,
-    message: completed ? '花圃亮起来了！' : '',
+    message: completed ? '小兔都到家啦！' : '',
   };
 }

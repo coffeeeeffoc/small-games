@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>一行一只兔 · 交互设计稿</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Microsoft Yahei', sans-serif;
+      margin: 0;
+      background: #030e24;
+      color: #ffefd0;
+      text-align: center;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    nav {
+      max-width: 1080px;
+      margin: 20px auto;
+    }
+    a {
+      color: #ffe29a;
+      text-decoration: none;
+    }
+    nav a {
+      display: inline-block;
+      padding: 7px 12px;
+    }
+    main {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding: 20px 10px;
+    }
+    article {
+      width: 390px;
+      height: 844px;
+      color: #fff8e1;
+      flex: none;
+      overflow: hidden;
+      position: relative;
+      background: #082347 url(../../../assets/moon/night.webp) center/100% 100%;
+      border-radius: 24px;
+      box-shadow: 0 10px 26px #0008;
+    }
+    .home {
+      background-image: url(../../../assets/moon/meadow.webp);
+    }
+    header,
+    .row,
+    .bar,
+    .tabs,
+    .board,
+    .l,
+    .entry,
+    .big,
+    .shelf {
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      gap: 9px;
+    }
+    header {
+      position: absolute;
+      top: 25px;
+      left: 18px;
+      right: 18px;
+      justify-content: space-between;
+      font-size: 24px;
+      font-weight: 900;
+      text-shadow: 0 3px 4px #00102c;
+    }
+    header a,
+    .pile,
+    .button,
+    .card,
+    .panel,
+    .tile,
+    .bar {
+      background: linear-gradient(#1e4775, #10294f);
+      border: 1.5px solid #739cb6;
+      box-shadow:
+        0 4px #031637,
+        inset 0 2px #fff2;
+      border-radius: 20px;
+    }
+    header a {
+      height: 47px;
+      min-width: 47px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #fff2cd;
+    }
+    i {
+      display: inline-block;
+      background: url(../../../assets/moon/tools.png);
+      background-size: 400%;
+      vertical-align: middle;
+      flex: none;
+    }
+    i.b {
+      background-image: url(../../../assets/moon/rabbits.png);
+      background-size: 300%;
+    }
+    .logo {
+      position: absolute;
+      width: 330px;
+      top: 82px;
+      left: 30px;
+    }
+    .lower {
+      position: absolute;
+      top: 550px;
+      width: 100%;
+      padding: 0 18px;
+    }
+    .button,
+    .tile {
+      color: #fff7e8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      gap: 6px;
+      min-height: 50px;
+      padding: 5px 14px;
+      margin: 6px auto;
+      font-size: 16px;
+    }
+    .gold,
+    .tile.gold {
+      background: linear-gradient(#fff2a9, #ffb430);
+      color: #602e17;
+      border: 2px solid #fff0a7;
+      box-shadow:
+        0 4px #b75a1d,
+        0 8px #031534aa,
+        inset 0 2px #fff6;
+    }
+    .big {
+      min-width: 264px;
+      min-height: 62px;
+      font-size: 22px;
+      border-radius: 34px;
+    }
+    .row {
+      margin: 9px auto;
+    }
+    .row .button {
+      padding: 6px;
+      font-size: 15px;
+      flex: 1;
+    }
+    .bar {
+      margin: 16px auto;
+      padding: 10px 6px;
+      border-radius: 26px;
+      background: #0a2246e8;
+    }
+    .bar a,
+    .tools a {
+      font-size: 14px;
+      flex: 1;
+      color: #fff4cf;
+      font-weight: bold;
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+    }
+    .pile {
+      padding: 6px 14px;
+      font-size: 16px;
+    }
+    .inner {
+      margin: 154px auto 0;
+      width: 342px;
+    }
+    .inner h2 {
+      margin: 15px auto 18px;
+      color: #ffdc81;
+    }
+    .panel {
+      padding: 18px 12px;
+      margin-top: 15px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 24px auto;
+    }
+    .tile {
+      flex-direction: column;
+      height: 106px;
+      margin: 0;
+      padding: 8px;
+      font-size: 22px;
+      border-radius: 22px;
+    }
+    small {
+      font-size: 13px;
+      color: #c7e1ec;
+      font-weight: normal;
+    }
+    .gold small {
+      color: #642e18;
+    }
+    .entry {
+      padding: 12px;
+      margin: 10px 0;
+      min-height: 75px;
+      justify-content: space-between;
+      text-align: left;
+      color: #fff6d8;
+      font-weight: bold;
+      line-height: 1.6;
+    }
+    .entry strong {
+      color: #ffdc87;
+    }
+    .entry span {
+      flex: 1;
+    }
+    .entry i {
+      width: 48px;
+      height: 48px;
+    }
+    .board {
+      width: 344px;
+      height: 344px;
+      margin: 18px auto;
+      background: #412e36;
+      border: 6px solid #b27142;
+      box-shadow:
+        0 0 0 3px #ffd999,
+        0 8px 0 3px #572f24,
+        0 16px 28px #0006;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 0;
+      overflow: hidden;
+      border-radius: 16px;
+    }
+    .board a {
+      height: 100%;
+      background: var(--c);
+      display: grid;
+      align-items: center;
+      justify-items: center;
+      color: #464a67;
+      font-size: 32px;
+      font-weight: 900;
+      border: 1px solid #55484542;
+      box-shadow: inset 1px 2px 3px #ffffff82;
+    }
+    .hud {
+      margin-top: 108px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 25px;
+    }
+    .goals {
+      margin-top: 44px;
+      font-size: 15px;
+      color: #fff8dd;
+    }
+    .note {
+      margin: 24px auto 16px;
+      width: 344px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 15px;
+      text-align: left;
+      color: #ffeaad;
+    }
+    .tools {
+      width: 350px;
+      padding: 15px 8px;
+      margin-inline: auto;
+    }
+    .shade {
+      position: absolute;
+      inset: 0;
+      background: #040f2dbb;
+      display: grid;
+      place-items: center;
+    }
+    .shade .panel {
+      width: 320px;
+      padding: 25px;
+    }
+    .shade a {
+      display: flex;
+      margin: 14px auto;
+      width: 90%;
+    }
+    .shade h2 {
+      color: #ffe399;
+    }
+    .shade p {
+      line-height: 1.8;
+    }
+    div.wheel {
+      margin: 12px auto 20px;
+      background: repeating-conic-gradient(
+        #d95653 0 45deg,
+        #ffc961 45deg 90deg,
+        #198e96 90deg 135deg,
+        #7c64b2 135deg 180deg
+      );
+      width: 236px;
+      height: 236px;
+      border: 8px solid #f9cc73;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+    article:target {
+      box-shadow: 0 0 0 4px #ffc358;
+    }
+    article a:active {
+      transform: translateY(2px);
+    }
+    #one {
+      position: relative;
+      z-index: 2;
+      background: #1d466a;
+      color: white;
+      padding: 8px;
+      border: none;
+      border-radius: 15px;
+    }
+    body.single article:not(:target) {
+      display: none;
+    }
+    body.single article {
+      box-shadow: none;
+    }
+    body.single nav {
+      display: none;
+    }
+    @media (max-width: 420px) {
+      main {
+        padding: 0;
+      }
+      article {
+        zoom: calc(100vw / 390px);
+      }
+    }
+  </style>
+  <h1>一行一只兔 · 月夜牧场</h1>
+  <p>设计稿，点击画面中的操作跳转。余额、日期和社交内容均为示意。</p>
+  <button id="one">单页 / 总图</button>
+  <nav></nav>
+  <main></main>
+  <script>
+    const icon = (n, size = 40, b = false) => {
+      let count = b ? 3 : 4;
+      return (
+        '<i class="' +
+        (b ? 'b' : '') +
+        '" style="width:' +
+        size +
+        'px;height:' +
+        size +
+        'px;background-position:' +
+        ((n % count) * 100) / (count - 1) +
+        '% ' +
+        (Math.floor(n / count) * 100) / (count - 1) +
+        '%"></i>'
+      );
+    };
+    const bunny = (n = 0, s = 48) => icon(n, s, true);
+    const a = (id, html, cls = '') => '<a class="' + cls + '" href="#' + id + '">' + html + '</a>';
+    const btn = (id, text, gold = false, big = false) =>
+      a(id, text, 'button ' + (gold ? 'gold ' : '') + (big ? 'big' : ''));
+    const header = (title, back = 'home', extra = '') =>
+      '<header>' + a(back, '‹') + title + (extra || a('help', icon(1, 32))) + '</header>';
+    const pile = (t) => '<span class="pile">' + t + '</span>';
+    const bar = (list) =>
+      '<div class="bar">' + list.map(([id, n, t]) => a(id, icon(n, 38) + t)).join('') + '</div>';
+    const add = (id, title, main) => {
+      document.querySelector('nav').innerHTML += a(id, title);
+      document.querySelector('main').innerHTML +=
+        '<article id="' + id + '" class="' + id + '">' + main + '</article>';
+    };
+    const row = (...buttons) => '<div class="row">' + buttons.join('') + '</div>';
+    add(
+      'home',
+      '首页',
+      '<header>' +
+        a('profile', bunny(0, 46)) +
+        a('tasks', pile(icon(0, 24) + '  80')) +
+        a('help', icon(1, 32)) +
+        a('settings', icon(15, 32)) +
+        '</header><img class="logo" src="../../../assets/moon/title.png"><div class="lower">' +
+        btn('play', '开始第 1 关　›', true, true) +
+        row(
+          btn('levels', icon(2, 32) + '选关'),
+          btn('daily', icon(4, 32) + '每日题'),
+          btn('race', icon(10, 32) + '竞速'),
+        ) +
+        bar([
+          ['tasks', 5, '任务'],
+          ['wheel', 6, '转盘'],
+          ['shop', 7, '小铺'],
+          ['bag', 9, '装扮'],
+          ['profile', 8, '足迹'],
+        ]) +
+        '</div>',
+    );
+    add(
+      'levels',
+      '关卡册',
+      header('关卡册') +
+        '<div class="inner"><h2>第 1 章 · 露珠初醒</h2>第 1–6 关　·　4 × 4<div class="grid">' +
+        Array.from({ length: 6 }, (_, i) =>
+          a(
+            i < 2 ? 'play' : 'levels',
+            '第 ' +
+              (i + 1) +
+              ' 关<small>' +
+              (i === 0 ? '已通过 · 00:28' : i === 1 ? '继续' : '尚未解锁') +
+              '</small>',
+            'tile ' + (i === 1 ? 'gold' : ''),
+          ),
+        ).join('') +
+        '</div>' +
+        row(btn('levels', '上一章'), btn('levels', '1 / 167'), btn('levels', '下一章')) +
+        btn('play', '继续第 2 关', true, true) +
+        '</div>',
+    );
+    const land = [0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 1, 2, 2, 3, 1],
+      colors = ['#93dfc6', '#ffac92', '#c2b1ef', '#ffdd85'];
+    const board = (done) =>
+      '<div class="board">' +
+      land
+        .map(
+          (n, i) =>
+            '<a href="#result" style="--c:' +
+            colors[n] +
+            ';' +
+            (i % 4 && land[i - 1] !== n ? 'border-left:3px solid #2d3253;' : '') +
+            (i > 3 && land[i - 4] !== n ? 'border-top:3px solid #2d3253;' : '') +
+            '">' +
+            ((done ? [1, 7, 8, 14] : [7, 14]).includes(i)
+              ? bunny(done ? 6 : 0, 72)
+              : !done && [10, 11, 15].includes(i)
+                ? '×'
+                : '') +
+            '</a>',
+        )
+        .join('') +
+      '</div>';
+    const play =
+      header(
+        '第 1 关',
+        'help',
+        a('pause', '<b style="width:16px;height:19px;border-inline:5px solid #ffeaba"></b>'),
+      ) +
+      '<div class="hud">' +
+      pile(bunny(0, 27) + ' 小兔 2 / 4') +
+      pile(icon(3, 23) + ' 00:16') +
+      '</div><div class="goals">每行、每列、每块草场只住一只兔</div>' +
+      board(false) +
+      '<div class="note">' +
+      bunny(7, 52) +
+      '小兔之间要隔开，斜角也算相邻。</div>' +
+      bar([
+        ['play', 0, '放兔'],
+        ['play', 14, '排除'],
+        ['play', 13, '撤回'],
+        ['hint', 12, '提示'],
+      ]);
+    add('play', '落子与排除', play);
+    const modal = (id, title, description, choices, b = 8, base = play) =>
+      add(
+        id,
+        title,
+        base +
+          '<div class="shade"><div class="panel">' +
+          bunny(b, 84) +
+          '<h2>' +
+          title +
+          '</h2><p>' +
+          description +
+          '</p>' +
+          choices.map(([key, t], i) => btn(key, t, i === 0)).join('') +
+          '</div></div>',
+      );
+    modal('pause', '休息一下', '第 1 关　·　00:16', [
+      ['play', '继续游戏'],
+      ['play', '重新开始'],
+      ['settings', '设置'],
+      ['levels', '关卡册'],
+      ['home', '回到首页'],
+    ]);
+    modal(
+      'hint',
+      '再帮我一步',
+      '完整观看一次视频，帮你放好一只兔，或取回一只放错的兔。',
+      [
+        ['play', '观看视频获得提示'],
+        ['play', '继续自己想'],
+      ],
+      7,
+    );
+    modal('conflict', '这行已经有兔子了', '两只兔不能住在同一行。', [['play', '换一格试试']], 7);
+    add(
+      'result',
+      '通关',
+      header('第 1 关 · 已通关', 'home', a('levels', icon(2, 34))) +
+        '<div class="hud">' +
+        pile(icon(0, 20) + ' +12 星光') +
+        pile('00:28') +
+        '</div><div class="goals">小兔全到家啦！　零失误　零提示</div>' +
+        board(true) +
+        '<br>' +
+        btn('play', '挑战第 2 关', true, true) +
+        row(btn('play', '重试'), btn('invite', '分享同题'), btn('levels', '选关')) +
+        btn('replay', '本局复盘'),
+    );
+    add(
+      'replay',
+      '本局复盘',
+      header('本局复盘', 'result') +
+        '<div class="hud">' +
+        pile('第 3 步 / 4') +
+        pile('第 1 关') +
+        '</div><div class="goals">圆点标出当前不能放兔的位置</div>' +
+        board(false) +
+        '<div class="note">' +
+        bunny(0, 54) +
+        '第 3 行第 1 列放下一只兔</div>' +
+        row(btn('replay', '上一步'), btn('replay', '下一步'), btn('result', '返回结算', true)),
+    );
+    function list(id, name, sub, rows, foot, back = 'home', lead = '') {
+      add(
+        id,
+        name,
+        header(name, back) +
+          '<div class="inner"><h2>' +
+          sub +
+          '</h2>' +
+          lead +
+          rows
+            .map(([num, title, note, go, action]) =>
+              a(
+                go,
+                (typeof num === 'string' ? bunny(+num) : icon(num)) +
+                  '<span>' +
+                  title +
+                  '<br><small>' +
+                  note +
+                  '</small></span><strong>' +
+                  action +
+                  '</strong>',
+                'entry card',
+              ),
+            )
+            .join('') +
+          foot +
+          '</div>',
+      );
+    }
+    list(
+      'profile',
+      '我的足迹',
+      '星月牧人',
+      [
+        ['0', '我的名片', '点头像换装', 'bag', '去装扮'],
+        [2, '旅程 · 16 / 1000', '翻开关卡册查看每关纪录', 'levels', '关卡册'],
+        [8, '完美解谜 · 8', '零失误且不使用提示', 'badges', '勋章册'],
+        [4, '每日解题 · 3', '今天的谜题已完成', 'daily', '重玩'],
+        [10, '陪练胜场 · 1', '同题限时挑战', 'race', '比一局'],
+      ],
+      btn('home', '回到首页', true),
+    );
+    list(
+      'daily',
+      '每日一题',
+      '月光信笺',
+      [
+        [4, '今日草场 · 5 × 5', '北京时间零点换题', 'play', '+25'],
+        [12, '独立推理', '不使用提示，不覆盖闯关进度', 'help', '看规则'],
+      ],
+      btn('play', '开始今日谜题', true, true),
+      'home',
+      bunny(0, 130),
+    );
+    list(
+      'race',
+      '月下竞速',
+      '和谁比一比？',
+      [
+        [3, '兔子陪练', '赶在陪练完成前解出棋盘', 'choose', '选择速度'],
+        [10, '同机双人', '轮流解同一题，用时短的赢', 'handoff', '开始'],
+        [11, '好友同题', '通关后分享挑战链接', 'levels', '选关'],
+      ],
+      btn('home', '返回'),
+      'home',
+      bunny(1, 105),
+    );
+    list(
+      'choose',
+      '陪练速度',
+      '解题时不能用提示',
+      [
+        ['1', '慢慢想', '4 × 4', 'play', '90 秒'],
+        ['2', '快一步', '5 × 5', 'play', '75 秒'],
+        ['4', '追月亮', '6 × 6', 'play', '60 秒'],
+      ],
+      btn('race', '返回'),
+      'race',
+    );
+    modal(
+      'handoff',
+      '交给第二位玩家',
+      '接过手机再点开始。同样的题，独立计时。',
+      [
+        ['play', '我准备好了'],
+        ['race', '结束竞速'],
+      ],
+      0,
+      '',
+    );
+    modal(
+      'lost',
+      '时间到',
+      '还差一只兔。先看看单格草场。',
+      [
+        ['play', '再来一局'],
+        ['race', '换个难度'],
+        ['home', '回到首页'],
+      ],
+      7,
+      '',
+    );
+    modal(
+      'invite',
+      '同关挑战',
+      '朋友打开链接后独立解题，成绩和进度分开。',
+      [
+        ['play', '接受挑战'],
+        ['home', '稍后再说'],
+      ],
+      0,
+      '',
+    );
+    list(
+      'tasks',
+      '星光任务',
+      '每天回来领星光',
+      [
+        [4, '今日签到', '每日零点刷新', 'tasks', '+30'],
+        [3, '今日解题', '完成 1 局 · 0/1', 'play', '+15'],
+        [5, '本周挑战', '完成 5 局 · 2/5', 'play', '+60'],
+        [8, '初露锋芒', '通过 10 关 · 5/10', 'levels', '+80'],
+      ],
+      '<p>周一零点更新，未领取的周期奖励不保留</p>' + btn('wheel', '幸运转盘', true),
+    );
+    list(
+      'wheel',
+      '幸运转盘',
+      '每日免费一次',
+      [[1, '中奖记录', '最近 8 次', 'history', '查看']],
+      btn('wheel', '免费转一次', true, true),
+      'home',
+      '<div class="wheel">' + icon(0, 72) + '</div><p>奖池与概率　·　零点刷新</p>',
+    );
+    list(
+      'history',
+      '中奖记录',
+      '最近 8 次',
+      [[0, '星光 +20', '今日 · 免费', 'wheel', '已到账']],
+      btn('wheel', '回到转盘', true),
+      'wheel',
+    );
+    for (const [id, title] of [
+      ['shop', '星光小铺'],
+      ['bag', '我的装扮'],
+    ])
+      list(
+        id,
+        title,
+        '兔子　　草场　　夜色',
+        [
+          ['1', '奶茶垂耳', '永久 · 试穿不扣星光', 'preview', id === 'shop' ? '60 星光' : '装备'],
+          ['2', '黑糖团子', '默认外观随时可恢复', 'preview', '预览'],
+          ['3', '桃花雪', '纯外观，不改变规则', 'preview', '预览'],
+        ],
+        btn(id === 'shop' ? 'bag' : 'shop', id === 'shop' ? '查看已拥有' : '去小铺', true),
+        'home',
+        bunny(0, 108),
+      );
+    modal(
+      'preview',
+      '奶茶垂耳',
+      '永久外观　·　60 星光',
+      [
+        ['buy', '购买'],
+        ['shop', '返回小铺'],
+      ],
+      1,
+      '',
+    );
+    modal(
+      'buy',
+      '确认兑换',
+      '花 60 星光永久拥有奶茶垂耳？',
+      [
+        ['bag', '确认购买'],
+        ['shop', '取消'],
+      ],
+      1,
+      '',
+    );
+    list(
+      'badges',
+      '勋章册',
+      '牧场纪念章',
+      [
+        [2, '第一步', '通过首关', 'levels', '已点亮'],
+        [8, '独立思考', '零提示完成十关', 'levels', '5/10'],
+        [10, '追风兔', '赢下一场陪练', 'race', '去挑战'],
+      ],
+      btn('profile', '返回足迹'),
+      'profile',
+    );
+    list(
+      'settings',
+      '设置',
+      '声音与操作',
+      [
+        [1, '背景音乐', '点击开关', 'settings', '开'],
+        [3, '操作音效', '落子、标记与过关', 'settings', '开'],
+        [15, '轻震反馈', '跟随设备支持情况', 'settings', '开'],
+        [0, '减少动态', '关闭弹跳与星芒', 'settings', '关'],
+        [12, '新手指引', '重看不会清除存档', 'help', '重看'],
+        [0, '配色与转场', '不改变棋盘区域色', 'style', '试播'],
+      ],
+      btn('home', '返回', true),
+    );
+    list(
+      'help',
+      '玩法手册',
+      '每只兔都有自己的位置',
+      [
+        ['0', '点格放兔，再点取回', '每行、每列、每片颜色各一只', 'study', '带练'],
+        [14, '斜角也要隔开', '切换排除，划过格子做记号', 'play', '试试'],
+        [13, '撤回上一步', '错误位置可以随时调整', 'play', '试试'],
+        [12, '遇到难题', '主线每局第一次提示免费', 'hint', '提示'],
+      ],
+      btn('play', '回到草场', true),
+    );
+    add(
+      'study',
+      '四步带练',
+      header('四步带练', 'help') +
+        '<div class="hud">' +
+        pile('第 2 步 / 4') +
+        pile('不消耗提示') +
+        '</div><div class="goals">红色草场只剩一个位置</div>' +
+        board(false) +
+        '<div class="note">' +
+        bunny(0, 54) +
+        '右下两格都紧挨着兔子。试试上面那格。</div>' +
+        row(btn('study', '重新练习'), btn('help', '返回手册', true)),
+    );
+    list(
+      'style',
+      '配色与转场',
+      '控件跟随场景换色',
+      [
+        [0, '跟随场景', '也可固定夜蓝、葡萄、松绿', 'style', '已选'],
+        [2, '柔光', '轻轻淡入下一页', 'style', '试播'],
+        [5, '星帘', '星星划过屏幕', 'style', '试播'],
+        [13, '无转场', '不播放切页动画', 'style', '关闭'],
+      ],
+      btn('settings', '返回设置', true),
+      'settings',
+    );
+    document.querySelector('#one').onclick = () => {
+      if (!location.hash) location.hash = 'home';
+      document.body.classList.toggle('single');
+    };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') document.body.classList.remove('single');
+    });
+  </script>
+</html>

@@ -223,6 +223,7 @@ const REPOSITORY_IMPORTS = new Set([
   'platforms/taptap/tests/tap-multiplayer.test.mjs -> games/local/cops-robbers-realtime/src/tap-multiplayer.js',
   'platforms/taptap/tests/tap-multiplayer.test.mjs -> games/submodules/xiangqi-five/tap-multiplayer.js',
   // These standalone H5 entries are bundled by Vite; rules/native entries stay host-only.
+  'games/local/game-moss-garden/src/meadow.ts -> games/local/carrom-club/src/club-wallet.mjs',
   'games/local/game-moss-garden/src/web.ts -> platforms/h5/publishing.js',
   'games/local/fold-the-world/src/main.ts -> platforms/h5/publishing.js',
   'games/local/homebound-station/src/main.ts -> platforms/h5/publishing.js',

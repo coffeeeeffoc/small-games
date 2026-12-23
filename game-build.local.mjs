@@ -530,6 +530,27 @@ profiles['taptap-h5-rewards'] = {
   ],
   gameOverrides: carromBuild.gameOverrides,
 };
+// 一行一只兔沿用已核实的竖屏 H5 广告位。本机存档和同题分享无需业务服务器。
+profiles['moss-garden'] = {
+  version: 2,
+  outputRoot: nightBuild.outputRoot,
+  games: ['moss-garden'],
+  buildType: 'production',
+  ads: [true],
+  backend: [false],
+  targets: [
+    {
+      platform: 'taptap',
+      type: 'h5',
+      adUnits: {
+        'moss-garden': nightBuild.targets.find(
+          (target) => target.platform === 'taptap' && target.type === 'h5',
+        ).adUnits['moss-garden'],
+      },
+    },
+  ],
+};
+
 const selected = process.env.SMALL_GAMES_BUILD_PROFILE || 'my-orchard';
 if (!Object.hasOwn(profiles, selected)) throw Error('未知打包配置 ' + selected);
 export default profiles[selected];

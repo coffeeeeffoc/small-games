@@ -78,7 +78,7 @@ test('same row, column, and flower plot are rejected with useful feedback and do
   for (const [cell, reason] of [
     [2, /行/],
     [5, /列/],
-    [4, /花圃/],
+    [4, /草场/],
   ] as const) {
     const next = placeSeed(level, original, cell);
     assert.deepEqual(next.placed, [1]);
@@ -129,7 +129,7 @@ test('placements, removal, exclusion, and undo form a reversible sequence withou
 test('the first hint demonstrates the single-cell flower plot; hints never make an unsolvable placement', () => {
   const first = hint(level, createPuzzle(level));
   assert.deepEqual(first.placed, [14]);
-  assert.match(first.message, /花圃只剩/);
+  assert.match(first.message, /草场只剩/);
   assert.equal(first.hints, 1);
   assert.equal(undo(level, first).hints, 1);
   for (const item of LEVELS) {

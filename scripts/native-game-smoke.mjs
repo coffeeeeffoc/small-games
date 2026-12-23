@@ -25,7 +25,7 @@ export async function verifyNativeArtifact({
   assert.ok(standalone, 'Only independent native artifacts are supported');
   const games = [
     ['flick-arena', '弹指擂台'],
-    ['moss-garden', '苔光花园'],
+    ['moss-garden', '一行一只兔'],
     ['wulong-city', '乌龙城'],
     ['place-and-clear', '摆消乐'],
   ];
@@ -40,7 +40,7 @@ export async function verifyNativeArtifact({
     const assets = {
       'place-and-clear': 'assets',
       'flick-arena': 'audio',
-      'moss-garden': 'moss-garden-audio',
+      'moss-garden': 'moon',
       'wulong-city': 'assets',
     };
     assert.deepEqual(
@@ -190,7 +190,10 @@ export async function verifyNativeArtifact({
           playing: false,
           play() {
             const bytes = readFileSync(localPath(this.src));
-            assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+            if (this.src.endsWith('.mp3')) {
+              assert.equal(bytes.toString('ascii', 0, 3), 'ID3');
+              assert.ok(bytes.length > 1024, 'Missing packaged MPEG frames');
+            } else assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
             this.playing = true;
           },
           stop() {
@@ -346,7 +349,8 @@ export async function verifyNativeArtifact({
       );
     }
     if (standalone) await entry.ready;
-    const ready = gameId === 'place-and-clear' ? '继续闯关' : title;
+    const ready =
+      gameId === 'place-and-clear' ? '继续闯关' : gameId === 'moss-garden' ? '开始第 1 关' : title;
     for (let index = 0; index < 50 && !rendered.includes(ready); index++)
       await new Promise(setImmediate);
     assert.ok(rendered.includes(ready), `${gameId} Artifact must launch without a DOM`);
@@ -653,22 +657,36 @@ export async function verifyNativeArtifact({
         tap(position.x, position.y);
       };
       const expectSeeds = (count) =>
-        assert.ok(rendered.includes(`光种 ${count} / 4`), 'Expected seed count: ' + count);
+        assert.ok(rendered.includes(`小兔 ${count} / 4`), 'Expected seed count: ' + count);
+      assert.ok(
+        drawnImages.some((image) => image.src.endsWith('moon/title.png')),
+        'Local title art must render',
+      );
       click('开始第 1 关');
+      assert.ok(
+        drawnImages.some((image) => image.src.endsWith('moon/tiles.webp')),
+        'Grass atlas must render',
+      );
       expectSeeds(0);
       // The native SDK and Canvas share the same 390 × 844 portrait coordinates.
-      tap(72, 261);
+      tap(72, 302);
       expectSeeds(1);
       assert.ok(
-        audio.some((sound) => sound.playing),
-        'Seed placement must play packaged audio',
+        audio.some((sound) => sound.playing && sound.src.endsWith('moon/pop.mp3')),
+        'Rabbit placement must play packaged audio',
       );
-      tap(72, 261);
+      tap(72, 302);
       expectSeeds(0);
-      click('玩法手册');
-      assert.ok(rendered.includes('返回花园'), 'Help must have a return path');
-      click('返回花园');
+      tap(42, 51);
+      assert.ok(rendered.includes('返回草场'), 'Help must have a return path');
+      click('返回草场');
       expectSeeds(0);
+      click('提示');
+      expectSeeds(1);
+      assert.ok(
+        !rendered.includes('视频提示'),
+        'Unconfigured previews have no rewarded video entry',
+      );
       for (const hide of hidden) hide();
       assert.ok(
         audio.every((sound) => !sound.playing),

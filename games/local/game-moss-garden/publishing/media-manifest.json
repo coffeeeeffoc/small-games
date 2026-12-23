@@ -1,136 +1,204 @@
 {
-  "date": "2026-10-26",
-  "environment": "Chromium touch emulation 390x844; actual local build; no ad fixture",
-  "sourceHash": null,
+  "game": "moss-garden",
+  "title": "一行一只兔",
+  "version": "2.0.0",
+  "date": "2026-12-24",
+  "environment": "Chromium 159.0.8154.113 touch emulation, 360x640 DPR 2; extracted production H5 on loopback, no game state injection or SDK shim in the recordings",
+  "source": {
+    "runtime": [
+      {
+        "path": "assets/index-BnG2XG0w.css",
+        "sha256": "e01460227260a4e326bd31eb8e3650ae3731c9f0571341bb34fe1e5389d06907"
+      },
+      {
+        "path": "assets/index-pqSJy0_T.js",
+        "sha256": "1e0f77111da7fb7648d8c96800b2a6fd0e1e919b99060567b1d764a9f5ab034d"
+      },
+      {
+        "path": "build-type.js",
+        "sha256": "6edb79141b0007604f8a9aab12b199a057e53e10e7f4c4b826e75d5603522e2b"
+      },
+      {
+        "path": "game-rewards.js",
+        "sha256": "4435215fba8e3ebaf7fd4fed87cb487b4fb342f451edf27829c2ad8569e37b3e"
+      },
+      {
+        "path": "index.html",
+        "sha256": "7b888622131cc36d02627977b35f99e1af7899151fc7b94e72d32dd4c0a95a7d"
+      },
+      {
+        "path": "interstitial.js",
+        "sha256": "ace918c25059b6afe80d4872f8e4600062c8e2ee0227f47d04e63d545be10bc9"
+      },
+      {
+        "path": "moon/icon.png",
+        "sha256": "123c70ba2a5d98b839373f54a88f604be8af54a0037af3f7a2c44c1834fdbdac"
+      },
+      {
+        "path": "moon/meadow.mp3",
+        "sha256": "1669335012751c80f762cacaf4c71f6280f4e36553011ecba6abc21533f0fc87"
+      },
+      {
+        "path": "moon/meadow.webp",
+        "sha256": "defb88ac525584d82080ccd682fafe46d928d7b3273781c3116e9e5796d870d4"
+      },
+      {
+        "path": "moon/night.webp",
+        "sha256": "139d6c0993a77153b3dbd57fae48589e02a1a3b30495d2cdb29dca57b32883c8"
+      },
+      {
+        "path": "moon/pencil.mp3",
+        "sha256": "9c1f3458dc6a81116bf58b4b1ee418eef10efd1629538126732d8278b2076cf7"
+      },
+      {
+        "path": "moon/pop.mp3",
+        "sha256": "9eeeb1e81edd10deb70445cfb8a71804ab7b117d10eac6283362cee397bbd92c"
+      },
+      {
+        "path": "moon/rabbits.png",
+        "sha256": "f2e7520a1802fff795cf7eb88cc7fb3995cdc634750d6ee1d52b39d3159141ca"
+      },
+      {
+        "path": "moon/scenes.webp",
+        "sha256": "82447204e660b2d7c11a88194c552f8b5b2ec5e771d99f1f3481fcef33ea61c9"
+      },
+      {
+        "path": "moon/stars.mp3",
+        "sha256": "ad338a0346cb92e5320e5285a3294ebe12bd3972f6eb282030425634830f3bdd"
+      },
+      {
+        "path": "moon/tiles.webp",
+        "sha256": "ee4aa8778e708b247249fb27b97200d20ba1e164606aab480586ea460819ecf9"
+      },
+      {
+        "path": "moon/title.png",
+        "sha256": "876b37ed30e972ac8717d27c9a2046edeb96c142e9694e8d0a0caabbd91e1242"
+      },
+      {
+        "path": "moon/tools.png",
+        "sha256": "9c28b072bfcc3db0593151133501e2b2565e561706647078b19a5591d3c59a51"
+      },
+      {
+        "path": "platform-ads.js",
+        "sha256": "2bb32dcac730da5102a03d59bd4b8a408bf8fe9f7a5569f6a9fbcbac8e6f399e"
+      },
+      {
+        "path": "platform-config.js",
+        "sha256": "47b99c8b3a5c14d38e3b11ae17f0573bc90f70da06cfe9b95b884416d09166b7"
+      }
+    ],
+    "art": "../docs/design/moon/art.md",
+    "capture": "../scripts/capture-moon.mjs",
+    "encode": "../scripts/finish-moon.mjs",
+    "trailer": "Key art and separate recordings of the tutorial, daily puzzle, pace race and level 1000 invitation. Game soundtrack from Sound.",
+    "actual": "Two uninterrupted levels captured from the game canvas with game audio."
+  },
   "files": {
-    "icon/moss-garden-completed-1024.png": {
-      "bytes": 832921,
-      "sha256": "e20a14f2f60a01a075bd0552c01db44598f4af9203b4a6107cceebb774c49c64",
-      "date": "2026-10-26",
+    "icon/moon-1024.png": {
+      "bytes": 2685759,
+      "sha256": "9362f1322f7db00d5a49135a3a0fdf9f5e6e2c6f444749109eb9f615cd02f956",
       "media": {
         "format": "png",
         "width": 1024,
         "height": 1024,
         "pixelFormat": "rgb24"
-      },
-      "source": {
-        "path": "../docs/design/expansion-2026-10-21/actual/bloom-result-390.png",
-        "sha256": "004029fc21c1277fc2a9bf70cdddf3ee05aa2da88e2907220ac9d82028b729f2",
-        "commit": "8afef9e0f64b6b48d3a1f9836b44c419550a2183",
-        "level": "moss-01",
-        "method": "Built-in imagegen edit of completed-level reference; FFmpeg Lanczos resize from 1254x1254 to 1024x1024. Derived icon, not an unedited gameplay screenshot.",
-        "prompt": "Edit the attached screenshot of the real completed first level of 苔光花园 (Moss Garden) into a clean square app icon, 1024x1024 PNG, opaque background. Extract the completed flower puzzle board as the central subject; preserve the exact 4x4 board geometry, region colors, region boundary lines, and four cream-white flowers with golden centers at row 1 col 2, row 2 col 4, row 3 col 1, row 4 col 3. Keep the flat, softly textured botanical illustration style from the screenshot. The green region consists of row1 all four cells, row2 col1-3, row3 col3; dusty pink region row2-4 col4; blue region rows3-4 col1-2; lavender region row4 col3. Dark forest green thick rounded-square outer border and region boundaries, thin muted grid lines. Scale board up to occupy about 80% of the square, perfectly centered. Warm ivory solid background all the way to four square corners. Retain only a small sage leafy sprig at top-left and bottom-right behind the board as in the real game. Remove all text, letters A B C D, digits, UI, buttons, indicators, timers and all other content. Do not add any new objects, extra flowers, invented game imagery, gradients, 3D, glow, titles, logo text or watermark. Keep the exact board completion arrangement from the image; this is a game icon derived from a completed task, not a new garden scene."
       }
     },
-    "gameplay/screenshots/home-390x844.png": {
-      "bytes": 116216,
-      "sha256": "7825dbe92d1ca939868a4b8638da67f02f883a28ee26eb48a083c0ab472cc5d9",
+    "promo/images/meadow-1920x1080.jpg": {
+      "bytes": 704261,
+      "sha256": "5b780dc0ac7df2e87e34312fb35a5183cc0b05d67dc67d7f24a873c28433754e",
       "media": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
+        "format": "mjpeg",
+        "width": 1920,
+        "height": 1080,
+        "pixelFormat": "yuvj420p"
       }
     },
-    "gameplay/screenshots/play-390x844.png": {
-      "bytes": 28948,
-      "sha256": "643c6de0dbad2d96b027e9960b89c9085d81f7ae19786ea794dcbd2a8d3ffe8b",
+    "promo/images/meadow-1440.jpg": {
+      "bytes": 738438,
+      "sha256": "8468fe75e730335341f82e70ebf18ecdb0499d79991a1e7fb491adf751f7dc11",
       "media": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
+        "format": "mjpeg",
+        "width": 1440,
+        "height": 1440,
+        "pixelFormat": "yuvj420p"
       }
     },
-    "gameplay/screenshots/result-390x844.png": {
-      "bytes": 64600,
-      "sha256": "0e8750acd1011478681e82c54db5c67b1d3cd7b65f49839e3a4135b5476acf7d",
+    "gameplay/screenshots/01-meadow-720x1280.png": {
+      "bytes": 851273,
+      "sha256": "fd56d316fdb48c17d6ce64bd204ac1849b04bbe709911bfa012c4da468cb8ef9",
       "media": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
+        "format": "png",
+        "width": 720,
+        "height": 1280,
+        "pixelFormat": "rgb24"
       }
     },
-    "gameplay/videos/actual-play-390x844.webm": {
-      "bytes": 336228,
-      "sha256": "c33c80ce7926e08ff5aca157f7cb3ecf1f1dd0644206acde7b9ddbdaf8f5ba3d",
+    "gameplay/screenshots/02-daily-720x1280.png": {
+      "bytes": 1056279,
+      "sha256": "dcae33116d8cd6c7124a4dcbf7f7b46bf836cc32391467f6694198cdd5a2481d",
       "media": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {
-          "duration": "13.000000"
-        }
+        "format": "png",
+        "width": 720,
+        "height": 1280,
+        "pixelFormat": "rgb24"
       }
     },
-    "promo/images/gameplay-390x844.png": {
-      "bytes": 28948,
-      "sha256": "643c6de0dbad2d96b027e9960b89c9085d81f7ae19786ea794dcbd2a8d3ffe8b",
+    "gameplay/screenshots/03-race-720x1280.png": {
+      "bytes": 803371,
+      "sha256": "8ccd4daa7f7070b6702e5cf504123069a89c6dc770c739c846c9531076f9dff2",
       "media": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {}
+        "format": "png",
+        "width": 720,
+        "height": 1280,
+        "pixelFormat": "rgb24"
       }
     },
-    "promo/videos/gameplay-cut-390x844.mp4": {
-      "bytes": 73362,
-      "sha256": "80c32f7b1f3846e4de0cee858d5b559d19512ce15019021effc4a73f77cd6eb6",
+    "gameplay/screenshots/04-challenge-720x1280.png": {
+      "bytes": 786979,
+      "sha256": "292d333792b154743c68951cea4b5e2e61292a959a41cc8fb71e5c15f08a085e",
       "media": {
-        "programs": [],
-        "stream_groups": [],
-        "streams": [
-          {
-            "width": 390,
-            "height": 844
-          }
-        ],
-        "format": {
-          "duration": "8.000000"
-        }
+        "format": "png",
+        "width": 720,
+        "height": 1280,
+        "pixelFormat": "rgb24"
       }
     },
-    "copy/introduction.md": {
-      "bytes": 186,
-      "sha256": "c80ac9e7e0eaff4567292a44dc67b7c30589d6fc732b96b00acc947437cce62c",
-      "encoding": "UTF-8 with LF line endings, matching Git text blobs"
+    "gameplay/screenshots/05-complete-720x1280.png": {
+      "bytes": 856786,
+      "sha256": "57083beed382d6d9fc0d3d8ccf8efc65029be6cd5019d6af43bcd6eb2dc480da",
+      "media": {
+        "format": "png",
+        "width": 720,
+        "height": 1280,
+        "pixelFormat": "rgb24"
+      }
     },
-    "copy/tagline.md": {
-      "bytes": 40,
-      "sha256": "7c13b7a8f29e054a07b55318c7edf439da223a888ddfc296e2b9a0cc70fa7812",
-      "encoding": "UTF-8 with LF line endings, matching Git text blobs"
+    "gameplay/videos/two-meadows-720x1280.mp4": {
+      "bytes": 2766269,
+      "sha256": "e05a0e04eccdc81250b5db8a55823440b80c3dd97ddb5a1e0fbb4ae5af3c9fd4",
+      "media": {
+        "format": "h264",
+        "width": 720,
+        "height": 1280,
+        "pixelFormat": "yuv420p",
+        "audio": "aac",
+        "seconds": 20.242,
+        "fps": "30/1"
+      }
     },
-    "copy/developer-note.md": {
-      "bytes": 172,
-      "sha256": "34acf256bc0df0390eeb801315118958309f67bba701492977d2a7e50c388c1f",
-      "encoding": "UTF-8 with LF line endings, matching Git text blobs"
+    "promo/videos/moon-trailer-1280x720.mp4": {
+      "bytes": 5695905,
+      "sha256": "0be79f7b44b14f242bff40616bececca9b1783a218052b2d81289c8bc788845b",
+      "media": {
+        "format": "h264",
+        "width": 1280,
+        "height": 720,
+        "pixelFormat": "yuvj420p",
+        "audio": "aac",
+        "seconds": 35.7,
+        "fps": "30/1"
+      }
     }
-  },
-  "copyVerified": "2026-10-27"
+  }
 }

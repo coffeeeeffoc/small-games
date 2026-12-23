@@ -59,7 +59,7 @@ it('filters both catalog views and keeps the search when returning from a game',
     expect(titles()).toEqual(['浪湾卡丁车']);
     expect(container.querySelector('.catalog-list')).not.toBeNull();
     await search('games/local/game-moss');
-    expect(titles()).toEqual(['苔光花园']);
+    expect(titles()).toEqual(['一行一只兔']);
     for (const query of ['双线连招', '两步连招']) {
       await search(query);
       expect(titles()).toEqual(['象五子棋']);

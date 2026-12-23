@@ -14,7 +14,7 @@
 | 克朗棋 · Carrom Club     | `carrom-club`                  | [carrom-club](../games/local/carrom-club/)                                   | 回拉指尖，听见落袋。在木质棋盘上摆位、瞄准、击球，与阿洛切磋一局，或挑战六关手感练习。                                       |
 | 穿云落星                 | `tower-brake`                  | [tower-brake](../games/local/tower-brake/)                                   | 转动青玉轨道，让小球从星际落入云海。30 关与无尽下落，护盾、侧风和缓降逐步登场，连穿三层补回刹车。                            |
 | 小贼哪里跑               | `chase-thief`                  | [chase-thief](../games/local/chase-thief/)                                   | 穿过老城街巷追赶小贼，跳跃、滑铲、换道躲障碍，收集掉落物并挑战无尽追逐纪录。                                                 |
-| 苔光花园                 | `moss-garden`                  | [game-moss-garden](../games/local/game-moss-garden/)                         | 在彩色花圃中安放光种，每行、每列和每片花圃各一颗，彼此不能相邻。三十关原创竖屏逻辑谜题。                                     |
+| 一行一只兔               | `moss-garden`                  | [game-moss-garden](../games/local/game-moss-garden/)                         | 每行、每列、每块同色草场各放一只兔，斜角也不能挨着。1000 关逻辑解谜、每日一题和同机双人竞速。                                |
 | 星轨弹珠                 | `ball-roguelite`               | [ball-roguelite](../games/local/ball-roguelite/)                             | 拖动瞄准，松手弹射。组合穿透、爆裂、闪电与暴击，击穿六片星域的砖阵，或挑战无尽星空。                                         |
 | 熔光弹珠                 | `ember-bounce`                 | [ember-bounce](../games/local/ember-bounce/)                                 | 拖动瞄准一束熔光弹珠，借墙面连锁反弹击碎熔晶，收集更多弹珠与祝福，挑战逐步解锁的熔炉关卡。                                   |
 | 夺城令                   | `tianxia-chalu`                | [tianxia-chalu](../games/local/tianxia-chalu/)                               | 四方城寨自动出兵，轻点岔路切换行军方向，抢占村镇、截断援军，在一张山水战图上统一天下。                                       |

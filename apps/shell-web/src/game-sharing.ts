@@ -206,7 +206,7 @@ const challengeProtocols: Readonly<Record<string, ChallengeProtocol>> = {
   },
   'moss-garden': {
     fields: {
-      level: (value) => /^moss-(0[1-9]|[12]\d|30)$/.test(value),
+      level: (value) => /^moss-(0[1-9]|[1-9]\d{1,2}|1000)$/.test(value),
       targetHints: integer(10000),
       targetMistakes: integer(10000),
       targetTime: integer(604800000),

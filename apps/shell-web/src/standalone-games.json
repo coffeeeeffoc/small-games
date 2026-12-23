@@ -51,8 +51,8 @@
   {
     "id": "moss-garden",
     "source": "games/local/game-moss-garden",
-    "title": "苔光花园",
-    "description": "在彩色花圃中安放光种，每行、每列和每片花圃各一颗，彼此不能相邻。三十关原创竖屏逻辑谜题。",
+    "title": "一行一只兔",
+    "description": "每行、每列、每块同色草场各放一只兔，斜角也不能紧挨。挑战 1000 关逻辑谜题、每日一题和同屏双人竞速。",
     "output": "dist"
   },
   {

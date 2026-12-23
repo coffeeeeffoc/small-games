@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readCommitted, chromiumPath } from './browser-save.mjs';
 import { spawn } from 'node:child_process';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -7,9 +8,7 @@ import { chromium, expect } from '@playwright/test';
 // Run against a production build, never against Vite's development server.
 // `pnpm build && pnpm test:browser`, or supply an already-running GAME_URL.
 const root = fileURLToPath(new URL('../', import.meta.url));
-const output = fileURLToPath(
-  new URL('../docs/design/expansion-2026-10-21/actual/', import.meta.url),
-);
+const output = fileURLToPath(new URL('../outputs/moon/checks/', import.meta.url));
 const useHint = async (page) => {
   await action(page, 'play:hint').tap();
   if ((await page.locator('#garden').getAttribute('data-page')) === 'hint') {
@@ -30,7 +29,7 @@ await mkdir(output, { recursive: true });
 const record = (name) => checks.push(name);
 const action = (page, id) => page.locator(`[data-hit-id="${id}"]`);
 const screen = (page, name) => expect(page.locator('#garden')).toHaveAttribute('data-page', name);
-const save = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), saveKey);
+const save = readCommitted;
 const shot = (page, name) => page.screenshot({ path: `${output}/actual-${name}.png` });
 const board = (page) =>
   page.locator('[data-hit-id^="cell:"]').evaluateAll((buttons) =>
@@ -135,7 +134,7 @@ try {
     await waitForServer();
   }
   browser = await chromium.launch({
-    executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || '/usr/bin/chromium',
+    executablePath: chromiumPath,
     headless: true,
   });
   version = browser.version();
@@ -195,16 +194,16 @@ try {
   await screen(page, 'play');
   await expect(page.locator('#scene')).toHaveAttribute('aria-label', '第 1 关 · 第一束光');
   await expect(page.locator('[data-hit-id^="cell:"]')).toHaveCount(16);
-  await expect(action(page, 'cell:0')).toHaveAttribute('aria-label', '花圃 第1行 第1列');
+  await expect(action(page, 'cell:0')).toHaveAttribute('aria-label', '草场 第1行 第1列');
   await action(page, 'cell:0').tap();
   await expect(action(page, 'cell:0')).toHaveAttribute('aria-pressed', 'true');
   await action(page, 'cell:1').tap();
   await expect(action(page, 'cell:1')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByRole('status')).toContainText('这一行已有光种');
+  await expect(page.getByRole('status')).toContainText('这一行已有小兔');
   await expect.poll(async () => (await save(page)).active.puzzle.mistakes).toBe(1);
   await action(page, 'cell:0').tap();
   await expect(action(page, 'cell:0')).toHaveAttribute('aria-pressed', 'false');
-  record('移动触屏播种、取回、同行冲突拒绝和可感知错误反馈');
+  record('移动触屏放兔、取回、同行冲突拒绝和可感知错误反馈');
 
   await action(page, 'play:mark').tap();
   await expect(action(page, 'play:mark')).toHaveAttribute('aria-pressed', 'true');
@@ -218,6 +217,10 @@ try {
     [],
     'Cancelled drag must not commit exclusions',
   );
+  await touchPath(page, [0, 2]);
+  await expect.poll(async () => (await save(page)).active.puzzle.excluded).toEqual([0, 1, 2]);
+  await action(page, 'play:undo').tap();
+  await expect.poll(async () => (await save(page)).active.puzzle.excluded).toEqual([]);
   await touchPath(page, [0, 1, 2]);
   await expect.poll(async () => (await save(page)).active.puzzle.excluded).toEqual([0, 1, 2]);
   await action(page, 'cell:1').tap();
@@ -403,7 +406,7 @@ try {
   await embeddedPage.route(hostUrl, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100dvh}</style><iframe title="苔光花园" src="${new URL('?dev=0', url).href}" allow="fullscreen;autoplay" sandbox="allow-scripts allow-same-origin"></iframe></html>`,
+      body: `<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100dvh}</style><iframe title="一行一只兔" src="${new URL('?dev=0', url).href}" allow="fullscreen;autoplay" sandbox="allow-scripts allow-same-origin"></iframe></html>`,
     }),
   );
   await embeddedPage.goto(hostUrl);
@@ -442,7 +445,7 @@ try {
   await desktopPage.reload();
   await screen(desktopPage, 'home');
   assert.equal((await save(desktopPage)).sound, false);
-  record('桌面实际全屏进入/退出、设置切换及存档保留');
+  record('桌面无独立全屏按钮、设置切换及存档保留');
   await desktop.close();
 
   for (const mode of [
@@ -507,7 +510,7 @@ try {
   );
   status = 'passed';
   console.log(
-    `苔光花园: ${checks.length} production browser checks passed; actual screenshots in docs/design/`,
+    `一行一只兔: ${checks.length} production browser checks passed; actual screenshots in outputs/moon/checks/`,
   );
 } catch (error) {
   status = 'failed';

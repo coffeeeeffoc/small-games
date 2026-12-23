@@ -48,7 +48,7 @@ test('same-level invitations isolate progression and replay exactly the invited 
   } finally {
     await game.dispose();
   }
-  assert.deepEqual(written, original);
+  assert.equal(written, null, 'Same-level invitation does not touch the existing save revision');
 });
 
 test('leaving an invitation restores the ordinary continue route and current-level selection', async () => {

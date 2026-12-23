@@ -1,4 +1,5 @@
-import type { GameHost, JsonValue } from '@coffeeeeffoc/game-contract';
+import { createProgressStorage } from './storage.ts';
+import type { GameHost } from '@coffeeeeffoc/game-contract';
 import type { CanvasPointerEvent } from '@coffeeeeffoc/canvas-game-adapter';
 import { createHintRewards } from './rewards.ts';
 import '../dev-mode.js';
@@ -15,7 +16,6 @@ const controls = document.querySelector<HTMLElement>('#controls')!;
 const status = document.querySelector<HTMLElement>('#status')!;
 const abort = new AbortController();
 const options = { signal: abort.signal };
-let memory: JsonValue | null = null;
 const hintRewards = createHintRewards(
   globalThis as typeof globalThis & Parameters<typeof createHintRewards>[0],
 );
@@ -34,26 +34,7 @@ const host: GameHost = {
       return defaultMossGardenEnvelope;
     },
   },
-  storage: {
-    async read() {
-      try {
-        const raw = localStorage.getItem('moss-garden.save.v1');
-        memory = raw ? JSON.parse(raw) : null;
-      } catch {
-        /* Storage is optional. */
-      }
-      return memory === null ? null : { value: memory, version: 'local' };
-    },
-    async write(_key, value) {
-      memory = value;
-      try {
-        localStorage.setItem('moss-garden.save.v1', JSON.stringify(value));
-      } catch {
-        /* Keep the session save in memory. */
-      }
-      return { value, version: 'local' };
-    },
-  },
+  storage: createProgressStorage(),
   ads: hintRewards,
   telemetry: { async track() {} },
   navigation: { async navigate() {} },
@@ -63,12 +44,46 @@ let actionListener: ((id: string) => void) | null = null;
 const activePointers = new Map<number, { x: number; y: number }>();
 const buttons = new Map<string, HTMLButtonElement>();
 let game: Awaited<ReturnType<typeof createMossGame>> | null = null;
-let audio: AudioContext | undefined;
+const clips = new Map<string, HTMLAudioElement>();
+let unlockedAudio = false;
+const media = (name: string) => {
+  let clip = clips.get(name);
+  if (!clip) {
+    clip = new Audio('./moon/' + name + '.mp3');
+    clip.loop = name === 'meadow';
+    clip.volume = clip.loop ? 0.42 : name === 'pop' ? 0.48 : 0.86;
+    clips.set(name, clip);
+  }
+  return clip;
+};
+function music(wanted: boolean) {
+  if (!wanted || document.hidden || !unlockedAudio) {
+    clips.get('meadow')?.pause();
+    return;
+  }
+  const clip = media('meadow');
+  if (clip.paused) void clip.play().catch(() => {});
+}
+function silence() {
+  clips.forEach((clip) => clip.pause());
+}
+function vibrate() {
+  try {
+    navigator.vibrate?.(12);
+  } catch {
+    /* Haptics are optional */
+  }
+}
+
 let publishingPaused = false;
 const challengeParams = new URLSearchParams(location.search);
 const challengeNumber = (key: string, maximum: number) => {
   const raw = challengeParams.get(key);
-  return /^\d{1,9}$/.test(raw || '') && Number(raw) <= maximum ? Number(raw) : null;
+  return challengeParams.getAll(key).length === 1 &&
+    /^\d{1,9}$/.test(raw || '') &&
+    Number(raw) <= maximum
+    ? Number(raw)
+    : null;
 };
 const challengeHints = challengeNumber('targetHints', 10000),
   challengeMistakes = challengeNumber('targetMistakes', 10000),
@@ -88,8 +103,8 @@ const publishingConfig = (
 ).SmallGamesPublishingConfig;
 const publishing = createH5Publishing({
   gameId: 'moss-garden',
-  title: '苔光花园',
-  adMode: publishingConfig?.adMode ?? 'mock',
+  title: '一行一只兔',
+  adMode: publishingConfig?.adMode ?? 'off',
   provider: publishingConfig?.provider,
   publicUrl: publishingConfig?.publicUrl,
   pause() {
@@ -97,7 +112,7 @@ const publishing = createH5Publishing({
     publishingPaused = true;
     cancel();
     game?.pause();
-    void audio?.suspend().catch(() => {});
+    silence();
     return () => {
       publishingPaused = false;
       if (!wasSuspended && !document.hidden) game?.resume();
@@ -106,6 +121,7 @@ const publishing = createH5Publishing({
 });
 
 function resize() {
+  cancel();
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(root.clientWidth * ratio);
   canvas.height = Math.round(root.clientHeight * ratio);
@@ -116,6 +132,7 @@ function emit(event: PointerEvent, phase: CanvasPointerEvent['phase']) {
   const x = ((event.clientX - bounds.left) * canvas.width) / bounds.width;
   const y = ((event.clientY - bounds.top) * canvas.height) / bounds.height;
   if (phase === 'down') {
+    unlockedAudio = true;
     activePointers.set(event.pointerId, { x, y });
     root.setPointerCapture?.(event.pointerId);
   } else if (!activePointers.has(event.pointerId)) return;
@@ -144,12 +161,32 @@ root.addEventListener(
   (event) => {
     // Pointer gestures already dispatch once; keyboard and screen-reader clicks use actions.
     if (!isAccessibleActionClick(event)) return;
+    unlockedAudio = true;
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-hit-id]');
     if (button) actionListener?.(button.dataset.hitId!);
   },
   options,
 );
+let previousLayout = '';
 function mirror(view: View, hits: HitArea[]) {
+  const fingerprint = JSON.stringify([
+    view.page,
+    view.width,
+    view.height,
+    view.mode,
+    view.level.id,
+    view.levelChapter,
+    view.guide,
+    view.puzzle.placed,
+    view.puzzle.excluded,
+    view.notice,
+    view.puzzle.message,
+    view.hintBusy,
+    view.readOnly,
+    hits,
+  ]);
+  if (previousLayout === fingerprint) return;
+  previousLayout = fingerprint;
   const live = new Set(hits.map((hit) => hit.id));
   for (const [id, button] of buttons)
     if (!live.has(id)) {
@@ -187,40 +224,26 @@ function mirror(view: View, hits: HitArea[]) {
         ? `第 ${view.level.number} 关 · ${view.level.title}`
         : view.page === 'levels'
           ? `关卡选择 · 第 ${view.levelChapter ?? 1} 章`
-          : '苔光花园';
+          : '一行一只兔';
   canvas.setAttribute('aria-label', title);
   status.textContent =
     view.page === 'result'
-      ? `${title}，${view.level.title}`
-      : view.notice || view.puzzle.message || '';
+      ? `${title}，${view.level.title} ${view.notice}`
+      : view.notice ||
+        (view.page === 'play' ? view.puzzle.message : '') ||
+        view.guide ||
+        (view.readOnly ? '进度仅在本次游玩中有效' : '');
   root.dataset.page = view.page;
 }
 function feedback(kind: 'place' | 'mark' | 'win', sound: boolean, vibration: boolean) {
-  if (vibration)
-    try {
-      navigator.vibrate?.(kind === 'win' ? [25, 30, 25] : 12);
-    } catch {
-      /* Optional platform capability. */
-    }
-  if (!sound) return;
+  if (vibration) vibrate();
+  if (!sound || document.hidden) return;
   try {
-    audio ??= new AudioContext();
-    void audio.resume().catch(() => {});
-    const tones = kind === 'win' ? [440, 554, 660] : kind === 'place' ? [520] : [330];
-    for (const [index, frequency] of tones.entries()) {
-      const oscillator = audio.createOscillator(),
-        gain = audio.createGain();
-      const time = audio.currentTime + index * 0.09;
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, time);
-      gain.gain.exponentialRampToValueAtTime(0.04, time + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.13);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start(time);
-      oscillator.stop(time + 0.14);
-    }
+    const clip = media({ place: 'pop', mark: 'pencil', win: 'stars' }[kind]);
+    clip.currentTime = 0;
+    void clip.play().catch(() => {});
   } catch {
-    /* Audio never blocks a puzzle move. */
+    /* Optional audio. */
   }
 }
 resize();
@@ -230,7 +253,7 @@ window.addEventListener(
   () => {
     cancel();
     game?.pause();
-    void audio?.suspend().catch(() => {});
+    silence();
   },
   options,
 );
@@ -247,7 +270,7 @@ document.addEventListener(
     if (document.hidden) {
       cancel();
       game?.pause();
-      void audio?.suspend().catch(() => {});
+      silence();
     } else if (!publishingPaused) game?.resume();
   },
   options,
@@ -276,7 +299,25 @@ try {
     {
       canvas,
       native: false,
-      challengeLevel: challengeParams.get('level') ?? undefined,
+      loadImage(src) {
+        return new Promise<HTMLImageElement>((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('Image unavailable'));
+          img.src = './' + src;
+        });
+      },
+      onMusic: music,
+      vibrate,
+      reduceMotion: () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+      canReward: () =>
+        publishingConfig?.adMode !== 'off' &&
+        !!(globalThis as typeof globalThis & { SmallGamesRewardAds?: unknown }).SmallGamesRewardAds,
+
+      challengeLevel:
+        challengeParams.getAll('level').length === 1
+          ? (challengeParams.get('level') ?? undefined)
+          : undefined,
       challengeGoal,
       cancelHint: () => hintRewards.cancel(),
       minimumTouchSize: () => 44 * Math.min(window.devicePixelRatio || 1, 2),
@@ -285,7 +326,7 @@ try {
       },
       async shareChallenge(result) {
         const response = await publishing.share({
-          text: `苔光花园第 ${result.levelNumber} 关：${Math.floor(result.elapsedMs / 1000)} 秒，${result.hints} 次提示、${result.mistakes} 次调整。来点亮同一片花圃！`,
+          text: `一行一只兔第 ${result.levelNumber} 关：${Math.floor(result.elapsedMs / 1000)} 秒，${result.hints} 次提示、${result.mistakes} 次调整。同一块草场，看看谁先把小兔送回家！`,
           params: {
             level: result.levelId,
             targetHints: Math.min(10000, result.hints),
@@ -296,7 +337,7 @@ try {
         return response.status === 'copied'
           ? '同关挑战链接已复制'
           : ['failed', 'unavailable'].includes(response.status)
-            ? '分享暂不可用，仍可继续播种'
+            ? '分享暂不可用，仍可继续解题'
             : '';
       },
       dev: window.SmallGamesDev?.isEnabled() ?? false,
@@ -332,7 +373,7 @@ try {
   const error = document.createElement('div');
   error.id = 'load-error';
   const text = document.createElement('p');
-  text.textContent = '花园暂时没有打开，请重新试一次。';
+  text.textContent = '草场暂时没有打开，请重新试一次。';
   const button = document.createElement('button');
   button.textContent = '重新打开';
   button.addEventListener('click', () => location.reload());

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readCommitted, chromiumPath } from './browser-save.mjs';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -21,9 +22,9 @@ await new Promise((resolve, reject) => {
   server.once('error', reject);
 });
 const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || '/usr/bin/chromium',
+  executablePath: chromiumPath,
 });
-const output = new URL('../docs/design/expansion-2026-10-21/actual/', import.meta.url);
+const output = new URL('../outputs/moon/checks/', import.meta.url);
 await mkdir(output, { recursive: true });
 const errors = [];
 try {
@@ -36,7 +37,10 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
     window.SmallGamesRewardAds = { offer: async () => ({ status: 'completed' }) };
-    window.SmallGamesPublishingConfig = { publicUrl: 'https://games.example/moss-garden/' };
+    window.SmallGamesPublishingConfig = {
+      adMode: 'mock',
+      publicUrl: 'https://games.example/moss-garden/',
+    };
     window.__shares = [];
     navigator.share = async (request) => {
       window.__shares.push(request);
@@ -45,7 +49,7 @@ try {
   const action = async (id) => {
     await page.locator(`[data-hit-id="${id}"]`).tap();
   };
-  const saved = () => page.evaluate(() => localStorage.getItem('moss-garden.save.v1'));
+  const saved = async () => JSON.stringify(await readCommitted(page));
   await page.goto('http://127.0.0.1:4536/');
   await action('home:start');
   await action('cell:0');

@@ -153,7 +153,7 @@
     },
     {
       "id": "moss-garden",
-      "title": "苔光花园",
+      "title": "一行一只兔",
       "source": "games/local/game-moss-garden",
       "disposition": "potential",
       "potential": ["fun", "potential"],
@@ -164,19 +164,19 @@
       "opportunities": ["challenge", "share"],
       "schedule": "previous",
       "implementationStatus": "implemented",
-      "scheduleReason": "上轮已针对30关唯一解、撤销与解释提示适合安静碎片时间落实触控、反馈或挑战改造；保留已改造记录，后续按真实试玩、渠道与发布验收结果继续迭代。",
-      "strengths": ["30关唯一解、撤销与解释提示适合安静碎片时间"],
+      "scheduleReason": "已完成千关逻辑解谜的操作与视觉改造，加入每日一题、同屏竞速和装扮收集。",
+      "strengths": ["1000 道唯一解谜题，支持连划排除、撤回与提示"],
       "weaknesses": ["规则与经典区域逻辑题接近，大棋盘依赖准确点格"],
       "improvements": [
-        "验证大棋盘误触率和首次规则理解，维护每日花圃的新鲜度；分享目标为自报数据，平台广告和认证排名仍需验收。"
+        "验证大棋盘真机误触率、首次规则理解和平台激励视频表现。好友同题成绩由玩家自报。"
       ],
       "evidence": [
         "games/local/game-moss-garden/README.md",
-        "games/local/game-moss-garden/docs/design/publishing-2026-10-11/design.md",
-        "games/local/game-moss-garden/docs/design/publishing-2026-10-11/publishing-browser.json"
+        "games/local/game-moss-garden/docs/design/moon/design.md",
+        "games/local/game-moss-garden/docs/design/moon/validation.md"
       ],
       "delivered": [
-        "同关异步挑战可比较好友自报提示次数、调整次数和用时；挑战不越级解锁且隔离原存档；扩大非棋盘按钮触控区，结算接频控模拟广告。"
+        "好友同题不越级解锁，保留原进度。可挑战每日题、陪练或同屏双人，完成任务收集装扮。每局首次提示免费，额外提示由玩家自选激励视频。"
       ]
     },
     {

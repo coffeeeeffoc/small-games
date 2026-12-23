@@ -153,6 +153,9 @@ it.each([
   ['flick-arena', 'seed=42&layout=triangle'],
   ['moss-garden', 'level=moss-01&targetHints=0&targetMistakes=0&targetTime=0'],
   ['moss-garden', 'level=moss-09'],
+  ['moss-garden', 'level=moss-31'],
+  ['moss-garden', 'level=moss-999'],
+  ['moss-garden', 'level=moss-1000'],
 ])('accepts lower bounds and supported goal-free invitations for %s', (id, query) => {
   expect(publicGameQuery(id, query)).toBe(query);
 });
@@ -209,7 +212,8 @@ it.each([
   ['flick-arena', 'seed=1&layout=edge&targetShots=1000'],
   ['flick-arena', 'seed=1'],
   ['moss-garden', 'level=moss-00'],
-  ['moss-garden', 'level=moss-31'],
+  ['moss-garden', 'level=moss-1001'],
+  ['moss-garden', 'level=moss-001'],
   ['moss-garden', 'level=moss-01&targetHints=10001&targetMistakes=0&targetTime=0'],
   ['moss-garden', 'level=moss-01&targetHints=0&targetMistakes=10001&targetTime=0'],
   ['moss-garden', 'level=moss-01&targetHints=0&targetMistakes=0&targetTime=604800001'],

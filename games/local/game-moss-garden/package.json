@@ -1,6 +1,6 @@
 {
   "name": "@coffeeeeffoc/game-moss-garden",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -14,7 +14,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 4426",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:browser": "node tests/browser.mjs && node tests/publishing.browser.mjs && node tests/expansion.browser.mjs"
+    "test:browser": "node tests/browser.mjs && node tests/publishing.browser.mjs && node tests/expansion.browser.mjs && node tests/moon.browser.mjs"
   },
   "dependencies": {
     "@coffeeeeffoc/canvas-game-adapter": "workspace:*",

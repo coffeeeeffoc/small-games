@@ -41,11 +41,12 @@ export const games = {
     ],
   },
   'moss-garden': {
-    title: '苔光花园',
+    title: '一行一只兔',
     definition: 'mossGardenCanvasDefinition',
     content: 'defaultMossGardenEnvelope',
+    configureAdvertising: true,
     orientation: 'portrait',
-    assets: [{ source: 'public/moss-garden-audio', target: 'moss-garden-audio' }],
+    assets: [{ source: 'assets/moon', target: 'moon' }],
   },
   'castle-cannon': {
     title: '一炮拆城',
