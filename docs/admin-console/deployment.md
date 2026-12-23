@@ -68,6 +68,8 @@ domain helper 负责私有备份、完整隔离恢复及旧行/schema/owner/成�
 
 隔离 PostgreSQL 的 PGDATA 使用 1 GiB tmpfs，容器内存上限 1536 MiB、1 CPU、128 PID，保持无网络和无发布端口。2026-11-03 线上数据库约 239 MiB；512 MiB tmpfs 能恢复备份，但全库指纹校验因临时文件耗尽空间而报 SQLSTATE 53100，故同时为恢复和校验预留空间。创建和身份清理检查使用相同资源约束。每次维护仍须核对宿主可用内存与数据库大小，并以完整恢复及校验成功为准，不能因容量不足跳过恢复或删减数据。
 
+恢复副本（`kind=restore`）单独使用 `max_wal_size=96MB` 和 `min_wal_size=32MB`，给备份恢复后的全库指纹排序留出空间。两项参数控制检查点和日志回收，不保证空间够用，详见 [PostgreSQL 17 的 WAL 配置说明](https://www.postgresql.org/docs/17/runtime-config-wal.html)。生产库和源库测试容器的启动参数不变。若出现 53100，先复核隔离容器的临时盘剩余空间和 WAL 占用，完整重跑恢复演练后再维护。
+
 COMMIT 后按 Runtime→Kart→Management 启动，Kart 绑定新 Runtime namespace；三个服务内部健康、完整只读 DB 合同、网络/挂载/端口边界及受保护容器/指针均通过后，才开启同一 Nginx。最终 HTTPS 探针失败立即重闭入口并保留私有 journal/备份，首次采用可能延长维护。
 
 ## 崩溃恢复与普通回退

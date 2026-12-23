@@ -225,8 +225,19 @@ class Contracts(unittest.TestCase):
                 self.assertEqual(args[args.index('--cpus')+1],'1')
                 self.assertEqual(args[args.index('--pids-limit')+1],'128')
                 self.assertNotIn('--publish',args)
+                self.assertEqual(args[-1],IMAGE)
             self.assertEqual(inspect.call_count,2)
             command.assert_called_once_with('docker','rm','-f',identifier,timeout=30)
+
+    def test_wal_checkpoint_settings_are_only_for_restore_containers(self):
+        identifier='a'*64
+        with patch.object(db,'scalar',side_effect=['',identifier]) as run, \
+             patch.object(db,'require_fixture_identity'),patch.object(db,'ready'),patch.object(db,'command'):
+            with db.isolated_postgres(IMAGE):
+                args=run.call_args.args
+                self.assertEqual(args[args.index(IMAGE)+1:],
+                    ('postgres','-c','max_wal_size=96MB','-c','min_wal_size=32MB'))
+                self.assertEqual(args[args.index('--tmpfs')+1],'/var/lib/postgresql/data:rw,size=1073741824')
 
 
 def actual_postgres(fixture_uuid, receipt_path):
@@ -294,6 +305,8 @@ INSERT INTO admin_console.admin_sessions VALUES(repeat('b',64),repeat('c',64),tr
                     if event=='restored':
                         token=db.inspect_container(clone)['fixture']
                         owned.append({'id':clone,'uuid':token})
+                        db.require(db.psql(clone, "SELECT current_setting('max_wal_size'),current_setting('min_wal_size');")
+                                   == '96MB|32MB', 'FIXTURE_RESTORE_CHECKPOINTS')
                         clone_oids=db.psql(clone,"SELECT jsonb_object_agg(rolname,oid) FROM pg_roles WHERE rolname IN('aa_control_canary','zz_control_canary','runtime_app','management_app');")
                         db.require(db.json_value(source_oids)!=db.json_value(clone_oids),'FIXTURE_ROLE_OIDS_NOT_CHANGED')
                         passed.extend(['full_restore_old_data_structure_owner_roles_acl','role_oid_order_changed_with_equal_fingerprint'])

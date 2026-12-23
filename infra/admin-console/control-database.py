@@ -339,10 +339,13 @@ def isolated_postgres(image, kind='restore', fixture_uuid=None):
     name = 'sg-control-' + kind + '-' + token
     require(not scalar('docker','ps','-aq','--filter','name=^/' + name + '$'), 'CONTROL_FIXTURE_EXISTS')
     identifier, original, uncertain = None, None, False
+    # The restore must leave space for the fingerprint's temporary sort files.
+    # These checkpoint targets apply only to the disposable copy, not the source.
+    options = ('postgres','-c','max_wal_size=96MB','-c','min_wal_size=32MB') if kind=='restore' else ()
     try:
         identifier = scalar('docker','run','-d','--pull=never','--name',name,'--label',FIXTURE_LABEL + '=' + token,
             '--network','none','--memory','1536m','--cpus','1','--pids-limit','128','--tmpfs','/var/lib/postgresql/data:rw,size=1073741824',
-            '-e','POSTGRES_USER=platform_owner','-e','POSTGRES_DB=postgres','-e','POSTGRES_PASSWORD=fixture-not-a-secret',image)
+            '-e','POSTGRES_USER=platform_owner','-e','POSTGRES_DB=postgres','-e','POSTGRES_PASSWORD=fixture-not-a-secret',image,*options)
         require(re.fullmatch(r'[a-f0-9]{64}', identifier) is not None, 'CONTROL_FIXTURE_ID')
         require_fixture_identity(identifier,image,token,name)
         ready(identifier)
