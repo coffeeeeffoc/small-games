@@ -53,9 +53,11 @@ try {
         }),
     );
     const renderer = createRenderer(gl, art);
+    // These are small journal thumbnails. Keep their 9:7 crop and spend
+    // the saved startup bytes on the extra faces in the live 3D scene.
     const atlas = document.createElement('canvas'),
-      w = 288,
-      h = 224;
+      w = 252,
+      h = 196;
     atlas.width = w * across;
     atlas.height = h * Math.ceil(cards.length / across);
     const ctx = atlas.getContext('2d');

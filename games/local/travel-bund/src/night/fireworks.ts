@@ -47,7 +47,7 @@ const particles = Array.from({ length: 108 }, (_, i) => {
   };
 });
 export function fireworks(g: Geometry, t: number, steady: boolean): [P, P] {
-  g.values.length = 0;
+  g.reset();
   let glow: P = [0, 0, 0],
     location: P = [1, 0, 0],
     bright = 0;

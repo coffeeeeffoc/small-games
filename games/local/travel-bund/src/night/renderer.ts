@@ -17,6 +17,7 @@ export const assets: Record<string, string> = {
   boat: 'boat.png',
   walkers: 'walkers.jpg',
   portraits: 'portraits.jpg',
+  visitors: 'visitors.jpg',
   arcade: 'arcade.jpg',
   heritage: 'heritage.jpg',
   salon: 'salon.jpg',
@@ -83,7 +84,7 @@ export function createRenderer(gl: GL, art: Art) {
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
   for (const key of [
-    ...Object.keys(assets).filter((k) => k !== 'salon' && k !== 'postcards'),
+    ...Object.keys(assets).filter((k) => k !== 'salon' && k !== 'postcards' && k !== 'visitors'),
     'signs',
     'overlay',
     'reflection',
@@ -94,7 +95,14 @@ export function createRenderer(gl: GL, art: Art) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    if (art[key]) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art[key]);
+    // Assemble both sheets directly on the GPU, without a canvas-sized
+    // decoded copy or a ninth sampler on WebGL 1 / WeChat.
+    if (key === 'portraits') {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1792, 1536, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art.portraits);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 1024, 0, gl.RGBA, gl.UNSIGNED_BYTE, art.visitors);
+    } else if (art[key])
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art[key]);
     else if (key === 'signs')
       gl.texImage2D(
         gl.TEXTURE_2D,
@@ -137,22 +145,21 @@ export function createRenderer(gl: GL, art: Art) {
     throw Error('无法初始化水面反射');
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.bindRenderbuffer(gl.RENDERBUFFER, null);
-  function mesh(data: number[]) {
+  function mesh(data: Float32Array<ArrayBuffer>) {
     const b = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     return { b, n: data.length / 9 };
   }
-  const quad = mesh([-1, -1, 3, -1, -1, 3]),
+  const quad = mesh(new Float32Array([-1, -1, 3, -1, -1, 3])),
     far = mesh(architecture().values),
     fixed = mesh(quays().values),
-    mobile = mesh([]);
+    mobile = mesh(new Float32Array(0));
   const flow = new Traffic(),
     dynamic = new Geometry(),
     decals = new Geometry(),
     shells = new Geometry();
-  let scratch = new Float32Array(0),
-    draws = 0,
+  let draws = 0,
     triangles = 0;
   const begin = (p: Program, keys: string[], rotate = false) => {
     gl.useProgram(p.result);
@@ -191,13 +198,11 @@ export function createRenderer(gl: GL, art: Art) {
     triangles += model.n / 3;
   }
   function stream(g: Geometry) {
-    const n = g.values.length;
-    if (!n) return;
-    if (scratch.length < n) scratch = new Float32Array(n + 12288);
-    scratch.set(g.values);
+    const data = g.values;
+    if (!data.length) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, mobile.b);
-    gl.bufferData(gl.ARRAY_BUFFER, scratch.subarray(0, n), gl.DYNAMIC_DRAW);
-    mobile.n = n / 9;
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    mobile.n = data.length / 9;
     draw(city, mobile);
   }
   const off = [0, 0, 0];

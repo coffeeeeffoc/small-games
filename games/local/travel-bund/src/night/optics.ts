@@ -194,6 +194,30 @@ void main(){
   vec2 q=(st-.5)*vec2(8.,1.5);
   color.a=exp(-dot(q,q)*3.)*.53;
  }else if(kind<16.5)color.a=.64;
+ else if(kind>53.5)color.rgb*=texture2D(portraits,st).rgb;
+ else if(kind>52.5) {
+   float side=st.x-.5;
+   color.rgb*=1.05-side*(side*1.24+.15);
+ } else if(kind>51.5) {
+   float gap=abs(st.x-.5);
+   if (gap<.11*st.y || gap>.47) discard;
+ } else if(kind>50.5) {
+   float edge=abs(st.x-.5);
+   if(edge>mix(.176,.48,smoothstep(.24,.36,st.y)))discard;
+   if(st.y<.24)color.rgb=vec3(.116,.088,.082);
+ } else if(kind>27.){
+   vec3 cloth=texture2D(walkers,st).rgb;
+   float brightness=dot(cloth,vec3(.29,.59,.12));
+   float quilt=step(37.,kind);
+   float folds=brightness*(kind-27.-quilt*10.);
+   color.rgb=rgb*clamp(.29+.655*folds,.31,1.21);
+   if(quilt>.5){
+     float rib=fract(st.y*34.+.045*cos(st.x*121.));
+     color.rgb*=.85+.22*smoothstep(0.,.24,rib)*(1.-smoothstep(.49,1.,rib));
+   }
+   // Preserve the visible white shirt inside the denim jacket or blazer.
+   color.rgb=mix(color.rgb,vec3(brightness*.86),smoothstep(1.76,2.31,folds)*smoothstep(.43,.78,brightness));
+ }
  else if(kind>25.75){
    vec2 uv=st*vec2(.84,1.11);
    float weave=texture2D(ground,uv).g;

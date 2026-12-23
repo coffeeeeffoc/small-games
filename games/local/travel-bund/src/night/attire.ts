@@ -19,14 +19,21 @@ export const skin: P[] = [
   [0.741, 0.56, 0.478],
   [0.612, 0.459, 0.38],
   [0.7, 0.536, 0.435],
+  [0.65, 0.477, 0.37],
+  [0.743, 0.577, 0.471],
+  [0.667, 0.517, 0.42],
+  [0.739, 0.572, 0.489],
+  [0.68, 0.509, 0.425],
+  [0.747, 0.578, 0.48],
 ];
 const axis = (count: number) =>
   Array.from({ length: count }, (_, i) => {
     const a = (i * Math.PI * 2) / count;
     return [Math.sin(a), Math.cos(a)];
   });
-const sections = [axis(12), axis(8), axis(8), axis(4), axis(4)];
-const small = axis(6);
+const hexagon = axis(6).map(([x, z]) => [(x * 2) / Math.sqrt(3), z]);
+const sections = [axis(12), axis(8), hexagon, axis(4)];
+const small = hexagon;
 // Local position, radii, atlas offset, row, UV half-width, shade, rotation,
 // longitudinal tilt. A plain section uses only the first five entries.
 export type Ring = [
@@ -51,8 +58,14 @@ export function tailor(
   yaw: number,
   light: number,
   ghost: boolean,
+  dyed = false,
+  quilted = false,
 ) {
   const [cx, back] = styles[style];
+  // Reciprocal fabric midtones, calibrated separately for each jacket/leg.
+  // Keep the folds of the original photographic garment under any dye.
+  const jacketGain = [1.6, 3.33, 5.77, 3.75, 4.12, 1.27][style];
+  const legGain = [4.25, 7.56, 7.14, 1.51, 3.2, 3.08][style];
   const lightX = Math.sin(yaw),
     lightZ = Math.cos(yaw);
   const rows: [number[], number[]] = [[], []];
@@ -60,12 +73,20 @@ export function tailor(
   return (
     color: P,
     rings: Ring[],
-    cut: 'coat' | 'solid' | 'hair' | 'bag' = 'solid',
+    cut: 'coat' | 'trousers' | 'shoe' | 'solid' | 'hair' | 'bag' = 'solid',
     fine = false,
   ) => {
     const circle = fine ? small : sections[detail];
     const n = circle.length;
-    const tex = cut === 'coat' || cut === 'hair';
+    const tex = cut !== 'solid' && cut !== 'bag';
+    const material =
+      dyed && (cut === 'coat' || cut === 'trousers')
+        ? 27 + (cut === 'coat' ? jacketGain + (quilted ? 10 : 0) : legGain)
+        : tex
+          ? 1
+          : cut === 'bag'
+            ? 26
+            : 6;
     for (let i = 0; i < rings.length; i++) {
       const [x, y, z, rx, rz, u = 0, v = 0, w = 0, shade = 1, twist = 0, slope = 0] = rings[i];
       const h = rows[i % 2],
@@ -102,7 +123,7 @@ export function tailor(
         const offset = rear ? back : 0,
           mirror = rear ? -1 : 1;
         const add = (s: number[], at: number) => {
-          g.values.push(
+          g.vertex(
             s[at],
             s[at + 1],
             s[at + 2],
@@ -111,17 +132,21 @@ export function tailor(
             s[at + 5],
             tex ? (cx + mirror * s[at + 6]) / 1536 : s[at + 6],
             tex ? (s[at + 7] + offset) / 1024 : s[at + 7],
-            tex ? 1 : cut === 'bag' ? 26 : 6,
+            material,
           );
         };
         const left = j * 8,
           right = k * 8;
-        add(prev, left);
-        add(prev, right);
-        add(h, right);
-        add(prev, left);
-        add(h, right);
-        add(h, left);
+        if (rings[i - 1][3] || rings[i - 1][4]) {
+          add(prev, left);
+          add(prev, right);
+          add(h, right);
+        }
+        if (rx || rz) {
+          add(prev, left);
+          add(h, right);
+          add(h, left);
+        }
       }
     }
   };

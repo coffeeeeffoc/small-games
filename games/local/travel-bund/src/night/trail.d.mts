@@ -37,4 +37,5 @@ export function shore(z: number): number;
 export function lip(z: number): number;
 export function streetGrade(z: number): number;
 export function height(p: Point): number;
+export function constrain(p: Point): Point;
 export function ferry(t: number, lane?: number): P;

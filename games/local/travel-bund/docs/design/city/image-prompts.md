@@ -29,6 +29,21 @@ Row 6 Chinese woman 38 dark hair neatly tied back in low ponytail, cream sweater
 Only contain that carefully spaced six-by-three contact sheet of full sized heads; absolutely no extra pictures. This is the texture source for 3D animated people, not an ID document.
 ```
 
+## [新增游客的正面、侧面和后脑](../../../public/roll/visitors.jpg)
+
+2026-12-24，使用内置 image_gen 生成六位虚构成年游客的三视图。原图 1024×1536，游戏内用 768×1152 的 JPEG。加载时把原有六人和新增六人分别写入同一张 1792×1536 的纹理，衣着和人物身形由场景独立组合。
+
+```text
+Photorealistic-natural. Produce one studio photographic turnaround atlas for six entirely fictional adult Shanghai pedestrians. A tall portrait sheet 1024 x 1536. EXACTLY SIX equal-height rows of 256 pixels. Within each row are exactly THREE views of the SAME person's HEAD and a few centimeters of neck only. That is eighteen large detailed heads in a perfectly aligned 3-column by 6-row contact sheet. No body, no shoulders. Dead straight frontal view at left looking at camera, perfectly side-on 90 degree profile in the middle pointing nose to the LEFT with an ear showing, true 180 degree view from directly behind at right with only the BACK of the hair and nape, NO FACE. All 18 hair crowns and chins entirely visible, head fills 86 percent of cell height with a small gap above hair and under the chin, no overlapping cells, don't crop ANY heads. Uniform middle gray background everywhere with NO grid lines, no labels or letters, no gaps or frames. Diffuse neutral studio photographic lighting with good exposure even in hair, natural skin with pores, crisp individual strands of hair, no enhancement, real imperfect people with a relaxed expression, mouth closed, eyes open, no glasses or headwear. Same height in all views of one person.
+Row 1: Chinese man, age 25, broad tan forehead, short cropped black buzz cut, sporty square face.
+Row 2: Chinese woman, age 62, softly lined warm round cheeks, short wavy salt and pepper silver ear length haircut, slight smile.
+Row 3: Chinese man, age 48, stocky, round fuller light tan face, receding hairline and thinning hair combed to the side, gentle smile.
+Row 4: Chinese woman, age 36, refined oval face, dark chestnut hair sleekly brushed back into a tight neat small bun at the nape centered at the very back, subtle smile.
+Row 5: visiting adult man, age 33, Mediterranean features, olive skin, short dark curly hair, full short trimmed dark beard and moustache.
+Row 6: Chinese woman, age 23, soft narrow face, short black pixie cut with wispy side-swept short fringe, joyful eyes.
+All six are different original ordinary people in absolutely even light on ONE neutral gray background. Portrait format, eighteen images, no text.
+```
+
 ## [步行街立面](../../../public/roll/arcade.jpg)
 
 ```text

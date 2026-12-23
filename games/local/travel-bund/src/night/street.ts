@@ -7,6 +7,8 @@ export type Lens = {
   zoom: number;
   lift?: number;
 };
+// Top face of the wooden slats on the promenade benches.
+export const benchTop = 0.49 + 0.067 * 0.5;
 export const white: P = [1, 1, 1],
   iron: P = [0.087, 0.091, 0.117],
   granite: P = [0.39, 0.33, 0.31],
@@ -16,11 +18,58 @@ export const scale = (c: P, f: number): P => [c[0] * f, c[1] * f, c[2] * f];
 const glow: P = [1, 0.58, 0.19];
 const tau = Math.PI * 2;
 export class Geometry {
-  values: number[] = [];
+  // One reusable WebGL vertex stream per pass. Resetting the cursor keeps
+  // the high-water allocation, including when an entire crowd turns into view.
+  private storage = new Float32Array(9 * 1024);
+  private used = 0;
   offset = 0;
+  get values() {
+    return this.storage.subarray(0, this.used);
+  }
+  reset() {
+    this.used = 0;
+    this.offset = 0;
+  }
+  private reserve() {
+    const next = new Float32Array(this.storage.length * 2);
+    next.set(this.storage);
+    this.storage = next;
+  }
+  vertex(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    g: number,
+    b: number,
+    u: number,
+    v: number,
+    kind: number,
+  ) {
+    const i = this.used;
+    if (i === this.storage.length) this.reserve();
+    const out = this.storage;
+    out[i] = x;
+    out[i + 1] = y;
+    out[i + 2] = z;
+    out[i + 3] = r;
+    out[i + 4] = g;
+    out[i + 5] = b;
+    out[i + 6] = u;
+    out[i + 7] = v;
+    out[i + 8] = kind;
+    this.used += 9;
+  }
+  vertices(...rows: number[][]) {
+    for (const row of rows) {
+      if (this.used === this.storage.length) this.reserve();
+      this.storage.set(row, this.used);
+      this.used += 9;
+    }
+  }
   quad(a: P, b: P, c: P, d: P, col: P, kind = 0, left = 0, right = 1, top = 0, bot = 1) {
     const add = (p: P, u: number, v: number) =>
-      this.values.push(p[0], p[1] + this.offset, p[2], col[0], col[1], col[2], u, v, kind);
+      this.vertex(p[0], p[1] + this.offset, p[2], col[0], col[1], col[2], u, v, kind);
     add(a, left, top);
     add(b, right, top);
     add(c, right, bot);
@@ -194,6 +243,8 @@ export type Walker = Point & {
   passing?: boolean;
   idle?: boolean;
   companion?: number;
+  overlook?: boolean;
+  seated?: boolean;
   pace?: number;
 };
 export type Prop = Point & {

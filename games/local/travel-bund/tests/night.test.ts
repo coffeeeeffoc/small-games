@@ -85,7 +85,7 @@ test('walkable paving stays on the same grade as walkers across plazas and park 
 test('both sides of every street sign read left to right from their own side of the road', () => {
   const g = new Geometry();
   furniture(g);
-  const faces: number[][] = [];
+  const faces: Float32Array[] = [];
   // The street mesh has six vertices per quad, nine numbers per vertex.
   for (let at = 0; at < g.values.length; at += 54) {
     if (g.values[at + 8] === 14) faces.push(g.values.slice(at, at + 18));
