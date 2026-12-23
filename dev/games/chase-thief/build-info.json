@@ -96,7 +96,7 @@
     ],
     [
       "../../../carrom-club/src/club-wallet.mjs",
-      "30ba9925a845c9110c56e3d0f405b1c5a6a7700140f0660eb3ff1aaacb7552fa"
+      "1640083b75c704fa9eaa18d577dc4acda186c4e90ac60b9aec73abba85d18b2a"
     ],
     [
       "../../../../../platforms/competition/game-services.js",
@@ -107,7 +107,7 @@
       "cbe0f2fc59e8cc5e903afe5297b7229b4ed7eeb2d28dc617b5b1d236167ed283"
     ]
   ],
-  "artifactSha256": "0a9e7f45751a7d7ec6039e185728be5bc9b527fd16d3c90b908d60e33274061d",
+  "artifactSha256": "5a71c86d4673a6c0da7ea23f1731b3e66057a8069ddb2c84df3119d588eaaa86",
   "runtimeFiles": [
     {
       "path": "art/charge.wav",
@@ -351,8 +351,8 @@
     },
     {
       "path": "game/wallet.js",
-      "bytes": 28375,
-      "sha256": "30ba9925a845c9110c56e3d0f405b1c5a6a7700140f0660eb3ff1aaacb7552fa"
+      "bytes": 28436,
+      "sha256": "1640083b75c704fa9eaa18d577dc4acda186c4e90ac60b9aec73abba85d18b2a"
     },
     {
       "path": "game/Widgets.js",
