@@ -2,7 +2,9 @@
 // outside the browser. Only real key presses and touches go into the game.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createStaticServer } from '../server.mjs';
@@ -12,9 +14,55 @@ import { pilot } from '../assets/scripts/core/race.ts';
 const output = new URL('../outputs/harbor-capture/', import.meta.url);
 const path = (name) => fileURLToPath(new URL(name, output));
 await mkdir(output, { recursive: true });
-const srv = createStaticServer();
-srv.listen(0, '127.0.0.1');
-await once(srv, 'listening');
+const release = process.env.CHASE_FILM_H5_DIST;
+const srv = release ? null : createStaticServer();
+if (srv) {
+  srv.listen(0, '127.0.0.1');
+  await once(srv, 'listening');
+}
+
+// Opt-in only. Match the extracted game.zip to the fixed package manifest.
+// The routing handler supplies the local files, never uploads them to TapTap.
+async function openRelease(page) {
+  const dir = new URL('../outputs/platform-packages/taptap-h5/', import.meta.url);
+  const meta = JSON.parse(await readFile(new URL('build.json', dir), 'utf8'));
+  const sha = async (file) =>
+    createHash('sha256')
+      .update(await readFile(file))
+      .digest('hex');
+  assert.equal(meta.game, 'chase-thief');
+  assert.equal(meta.buildType, 'production');
+  assert.equal(meta.devMode, false);
+  assert.equal(await sha(new URL('game.zip', dir)), meta.sha256);
+  const files = new Map();
+  for (const entry of meta.files) {
+    const file = resolve(release, entry.path);
+    assert.equal(await sha(file), entry.sha256, entry.path);
+    files.set(entry.path, file);
+  }
+  const prefix = 'https://ma-h5-al.tapimg.com/small-games-qa/chase-thief/';
+  await page.route(prefix + '**', (route) => {
+    const file = files.get(
+      decodeURIComponent(route.request().url().slice(prefix.length).split('?')[0]),
+    );
+    return file ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  await page.goto(prefix + 'index.html');
+  // Never send scripted clears to an active production leaderboard.
+  if (meta.serviceEnabled)
+    await page.waitForFunction(() => globalThis.__chase?.snapshot()?.serviceClosed);
+  assert.equal(await page.evaluate(() => typeof globalThis.__chaseDev), 'undefined');
+  const game = JSON.parse(await readFile(files.get('build-info.json'), 'utf8'));
+  return {
+    game: meta.game,
+    zipSha256: meta.sha256,
+    artifactSha256: game.artifactSha256,
+    buildType: meta.buildType,
+    devMode: meta.devMode,
+    origin: 'simulated TapTap H5 origin',
+    service: meta.serviceEnabled ? 'closed' : 'offline',
+  };
+}
 const browser = await chromium.launch({
   channel: 'chromium',
   headless: true,
@@ -209,7 +257,8 @@ try {
       return connect.call(this, dest, ...args);
     };
   });
-  await page.goto('http://127.0.0.1:' + srv.address().port + '/?dev=0');
+  const source = release ? await openRelease(page) : { buildType: 'local' };
+  if (!release) await page.goto('http://127.0.0.1:' + srv.address().port + '/?dev=0');
   await page.waitForFunction(() => globalThis.__chase?.snapshot().ready);
   console.log(
     'H5',
@@ -224,6 +273,7 @@ try {
     }),
   );
   assert(!(await state()).online);
+  await writeFile(path('source.json'), JSON.stringify(source));
   await screenshot('home');
   await tap('cases');
   await screenshot('map');
@@ -258,6 +308,6 @@ try {
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
-  srv.closeAllConnections();
-  srv.close();
+  srv?.closeAllConnections();
+  srv?.close();
 }

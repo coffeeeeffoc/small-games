@@ -80,7 +80,11 @@ test('both channels retain scenery and drop the legacy runner and facades from t
     await packArt(target, { web });
     const models = JSON.parse(await readFile(path.join(target, 'city-models.json')));
     // JSON serialization canonicalizes Blender's negative zero to zero.
-    assert.deepEqual(models.meshes, JSON.parse(JSON.stringify(source.meshes)));
+    const { stall, bench } = source.meshes;
+    assert.deepEqual(models.meshes, JSON.parse(JSON.stringify({ stall, bench })));
+    for (const name of ['chart.jpg', 'quay.jpg', 'port.jpg', 'nautical.png']) {
+      assert((await readFile(path.join(target, name))).length > 1024);
+    }
     assert(!models.rig);
     for (const file of ['facades.png', 'icon.png', ...(web ? [] : ['icon.webp'])])
       await assert.rejects(readFile(path.join(target, file)), { code: 'ENOENT' });

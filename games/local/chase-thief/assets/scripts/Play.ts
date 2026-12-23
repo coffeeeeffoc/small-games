@@ -66,7 +66,7 @@ function burst(p: Paint, g: ChaseGame) {
     if (e.type === 'coin' && t < 0.44) {
       const q = t / 0.44;
       const x = 195 + (e.lane - 1) * 70;
-      p.icon(8, x + (73 - x) * q + 48 * Math.sin(q * 3.14), h * 0.6 * (1 - q) + 84 * q, 25 - q * 8);
+      p.icon(8, x + (34 - x) * q + 39 * Math.sin(q * 3.14), h * 0.6 * (1 - q) + 82 * q, 25 - q * 8);
     }
     if (['coin', 'smash', 'combo'].includes(e.type) && t < 0.44) {
       const n = e.type === 'coin' ? 6 : 14;
@@ -89,7 +89,7 @@ function burst(p: Paint, g: ChaseGame) {
 function routeCue(p: Paint, g: ChaseGame) {
   const r = g.run;
   const road = sampleRoute(r.s, r.seed, r.departure);
-  const y = Math.max(175, p.h * 0.266);
+  const y = Math.max(170, p.h * 0.224);
   const fork = road.fork ? road : sampleRoute(r.s + r.speed * 0.7, r.seed, r.departure);
   const next = r.obstacles.find((o) => !o.resolved && o.at > r.s);
   const seconds = next ? (next.at - r.s) / r.speed : Infinity;
@@ -127,26 +127,73 @@ function routeCue(p: Paint, g: ChaseGame) {
     (o) => o.wave === next.wave && o.type === 'gap' && o.lane === r.lane,
   );
   if (!gap && (!next.fullWidth || r.dash > seconds)) return '';
-  const down = next.type === 'beam';
+  // Another lane can have a beam in the same wave as our trench.
+  const down = !gap && next.type === 'beam';
   const action = down ? 'slide' : 'jump';
   if (r.action === action && seconds < 0.45) return '';
   const hot = seconds <= 0.55;
   const lift = (down ? 1 : -1) * Math.sin(p.t * 10) * 2.8;
-  p.circle(48, y + 3, 29, '#112e70');
-  p.circle(
-    48,
-    y,
-    28,
-    p.grad(y - 28, 56, hot ? ['#ffbd23', '#f64b23'] : ['#279fdd', '#0a438c']),
-    '#fff',
-    2,
-  );
-  p.glyph(action, 48, y - 6 + lift, 23);
-  p.glyph(action, 48, y + 5 + lift, 23, '#fff3a7');
-  p.outlined(gap ? '沟壑' : down ? '滑铲' : '跳跃', 48, y + 35, 16, 76);
+  p.disc(47, y, 56);
+  if (hot) p.circle(47, y, 20, p.grad(y - 20, 40, ['#f28419', '#c93116']), '#fff0a5', 1.22);
+  p.glyph(action, 47, y - 6 + lift, 19);
+  p.glyph(action, 47, y + 4 + lift, 19, '#ffe393');
+  p.box(20, y + 22, 54, 22, 9, '#143552', '#ecc379', 1.23);
+  p.text(gap ? '沟壑' : down ? '滑铲' : '跳跃', 47, y + 33, 14, light, 46);
   return '';
 }
 
+function compass(p: Paint, x: number, y: number, energy: number) {
+  const c = p.c;
+  const active = energy >= 100,
+    down = p.pressed === 'dash';
+  p.hit('dash', '闪电冲刺', x - 47, y - 47, 94, 94);
+  y += down ? 3 : 0;
+  const pulse = active ? Math.sin(p.t * 6) * 1.44 : 0;
+  const r = 44 + pulse;
+  if (active) p.circle(x, y, r + 5 + pulse, 'rgba(255,191,37,.34)', '#fff5ad', 1);
+  c.save();
+  c.translate(x, y);
+  for (let i = 0; i < 4; i++) {
+    c.rotate(Math.PI / 2);
+    p.path([-9, -r + 4, 0, -r - 10, 9, -r + 4], '#6e3a16', 1, true);
+    p.path([-7, -r + 4, 0, -r - 8, 0, -r + 1], '#ffe988', 1, true);
+    p.path([0, -r + 1, 0, -r - 8, 7, -r + 4], '#d28b26', 1, true);
+  }
+  c.restore();
+  p.disc(x, y, r * 2);
+  p.circle(
+    x,
+    y,
+    r - 8,
+    p.grad(
+      y - r,
+      r * 2,
+      active ? ['#fff5a2', '#ffb11d', '#db5519'] : ['#14486a', '#0b2843', '#102d4d'],
+    ),
+  );
+  for (let i = 0; i < 32; i++) {
+    const a = (tau * i) / 32,
+      u = Math.cos(a),
+      v = Math.sin(a);
+    const d = r - (i % 4 === 0 ? 15 : 12);
+    p.path(
+      [x + u * d, y + v * d, x + u * (r - 9), y + v * (r - 9)],
+      i % 4 === 0 ? '#ffdf8e' : 'rgba(247,204,116,.56)',
+      1.22,
+    );
+  }
+  if (energy > 0) {
+    c.beginPath();
+    c.arc(x, y, r - 9, -Math.PI / 2, -Math.PI / 2 + tau * Math.min(1, energy / 100));
+    c.strokeStyle = active ? '#fff9b5' : '#ffca35';
+    c.lineWidth = 4.5;
+    c.stroke();
+  }
+  p.icon(10, x, y - 7, active ? 46 : 42);
+  const label = active ? '冲刺' : Math.floor(energy) + '%';
+  if (active) p.text(label, x, y + 18, 15, '#58260f', 44);
+  else p.outlined(label, x, y + 18, 14, 45);
+}
 export function drawPlay(p: Paint, g: ChaseGame) {
   const r = g.run,
     h = p.h,
@@ -154,84 +201,88 @@ export function drawPlay(p: Paint, g: ChaseGame) {
   const race = r.mode === 'race',
     story = r.mode === 'campaign';
   burst(p, g);
-  p.bevel(12, 13, 125, 40, 'navy');
+  p.bevel(12, 15, 122, 39, 'navy', 20);
   for (let i = 0; i < 3; i++) {
     c.save();
-    if (i >= r.health) c.globalAlpha = 0.24;
-    p.icon(9, 36 + i * 38, 32, 40);
+    if (i >= r.health) c.globalAlpha *= 0.225;
+    p.icon(9, 38 + i * 35, 34, 36);
     c.restore();
   }
-  p.bevel(146, 13, 174, 40, 'navy');
-  p.text(race ? '剩余' : '得分', 178, 33, 16, light, 43);
-  p.outlined(
-    race ? Math.ceil(Math.max(0, r.limit - r.s)) + ' m' : r.score,
-    255,
-    32,
-    24,
-    103,
-    '#ffe057',
-  );
+  const remaining = Math.max(0, Math.ceil(r.limit - r.s));
+  p.bevel(146, 15, 172, 39, 'navy', 20);
+  if (story) {
+    p.avatar(164, 34, 46, 5);
+    p.text('还差', 213, 34, 15, light, 35);
+    p.outlined(Math.ceil(r.lead), 260, 33, 27, 48, '#ffdc78');
+    p.text('米', 293, 35, 15, '#ffdf92', 20);
+  } else {
+    p.text(race ? '剩余' : '得分', 181, 34, 16, light, 42);
+    p.outlined(race ? remaining + ' 米' : r.score, 253, 33, 24, 99, '#ffdf77');
+  }
   p.roundButton(
     g.duel ? 'exit-race' : 'pause',
     g.duel ? '退出竞速' : '暂停',
     g.duel ? 'cross' : 'pause',
-    354,
-    33,
-    45,
+    353,
+    34,
+    49,
+    'navy',
   );
+  p.bevel(13, 66, 364, 33, 'navy', 17);
+  if (!race) {
+    p.icon(8, 34, 82, 30);
+    p.text(
+      r.coins + (r.target ? '/' + r.target : ''),
+      r.target ? 77 : 67,
+      82,
+      16,
+      r.target && r.coins >= r.target ? '#94ffce' : light,
+      r.target ? 56 : 37,
+    );
+  }
   if (story || race) {
     const v = story
       ? Math.max(0, 1 - r.lead / CASES[r.level - 1].lead)
       : Math.min(1, r.s / r.limit);
     const sprint = race && r.limit - r.s < 60 && r.phase === 'running';
-    p.box(
-      15,
-      68,
-      360,
-      38,
-      18,
-      'rgba(12,54,107,.87)',
-      sprint ? '#ffce36' : '#dbfaff',
-      sprint ? 2.5 : 1.2,
-    );
-    const x = 113;
-    if (story) {
-      p.icon(8, 34, 86, 30);
-      p.text(r.coins + (r.target ? '/' + r.target : ''), 76, 87, 15, light, 58);
-    } else p.text(sprint ? '最后冲刺' : '我的进度', 65, 87, 14, sprint ? '#ffea71' : light, 76);
-    p.meter(x, 81, 160, 12, v);
-    if (race && g.rival) p.circle(x + (g.rival.s / r.limit) * 158, 80, 6, '#ff6048', '#fff', 1.6);
-    p.circle(x + v * 158, 87, 7, '#4acaff', '#fffdf0', 1.7);
-    if (story) p.avatar(274, 86, 26, 5);
-    p.text(
-      story ? '差 ' + Math.ceil(r.lead) + 'm' : Math.floor(r.s) + ' m',
-      329,
-      87,
-      15,
-      '#fff6b0',
-      77,
-    );
+    const x = story && !r.target ? 92 : 111,
+      w = 286 - x;
+    if (race) p.text(sprint ? '最后冲刺' : '我的进度', 62, 82, 14, sprint ? '#ffdf66' : light, 79);
+    p.meter(x, 76, w, 13, v);
+    if (race && g.rival)
+      p.circle(
+        x + Math.min(1, g.rival.s / r.limit) * (w - 5) + 2,
+        77,
+        6,
+        '#ef5231',
+        '#fff6df',
+        1.44,
+      );
+    p.circle(x + v * (w - 6) + 3, 83, 7, '#23bdd9', '#fff8dc', 1.7);
+    p.text(story ? r.score + ' 分' : Math.floor(r.s) + ' 米', 328, 82, 14, '#ffebae', 70);
     const brief = story
-      ? '第 ' + r.level + ' 关 · 剩 ' + Math.max(0, Math.ceil(r.limit - r.s)) + ' 米'
+      ? '第 ' + r.level + ' 关  ·  剩 ' + remaining + ' 米'
       : g.duel?.label ||
         (g.race === 'coach'
           ? ['新手陪练', '熟手陪练', '高手陪练'][g.skill]
           : g.first
             ? '第一位回放'
             : '第一位出发');
-    p.outlined(
-      brief + (race && g.rival ? '  ' + Math.round(g.rival.s) + 'm' : ''),
-      195,
-      127,
-      15,
-      276,
-    );
+    const text = brief + (race && g.rival ? '  ' + Math.round(g.rival.s) + ' 米' : '');
+    const span = Math.max(146, Math.min(292, text.length * 12.75 + 22));
+    p.box(195 - span / 2, 106, span, 26, 12, 'rgba(5,31,52,.8)', '#ffe3a9', 0.97);
+    p.text(text, 195, 119, 15, light, span - 15);
   } else {
-    p.box(18, 70, 171, 34, 17, 'rgba(14,46,97,.83)');
-    p.icon(8, 36, 86, 32);
-    p.text(r.coins, 68, 87, 15, light, 41);
-    p.text(Math.floor(r.s) + ' m', 135, 87, 17, light, 90);
-    p.outlined(DISTRICT_NAMES[sampleRoute(r.s, r.seed, r.departure).district], 312, 85, 16, 110);
+    p.path([99, 73, 99, 92], '#eed296', 1);
+    p.text(Math.floor(r.s) + ' 米', 178, 82, 17, light, 141);
+    p.text(
+      DISTRICT_NAMES[sampleRoute(r.s, r.seed, r.departure).district],
+      309,
+      82,
+      16,
+      '#ffe9ac',
+      108,
+    );
   }
   if (g.duel && g.page.exit) {
     p.box(27, 156, 336, 122, 21, 'rgba(12,50,91,.95)', '#fff', 2);
@@ -245,44 +296,28 @@ export function drawPlay(p: Paint, g: ChaseGame) {
     g.duel?.message ||
     (r.phase !== 'running' ? '等待对手完成比赛' : cue === null ? '' : cue || g.toast);
   if (warning && !g.page.exit && !g.countdown) {
-    const y = h * 0.28;
-    const w = Math.max(129, Math.min(340, warning.length * 18 + 42));
-    p.box(195 - w / 2, y - 20, w, 40, 20, 'rgba(11,50,99,.93)', '#cbefff', 1.7);
-    p.text(warning, 195, y, 17, '#fffbdc', w - 20);
+    const y = Math.max(169, h * 0.224);
+    const w = Math.max(122, Math.min(225, warning.length * 16 + 29));
+    p.bevel(195 - w / 2, y - 18, w, 36, 'navy', 17);
+    p.text(warning, 195, y, 16, light, w - 23);
   }
   if (r.combo > 1 && !g.page.exit) {
     const recent = p.motion
       ? g.feedback.find((e) => e.type === 'combo' && g.ambient - e.time < 0.28)
       : null;
     const pop = recent ? Math.sin(((g.ambient - recent.time) / 0.28) * Math.PI) : 0;
-    const y = Math.max(168, p.h * 0.266) + (cue === null || warning.length > 9 ? 58 : 0);
-    p.outlined('×' + r.combo, 338, y, 26 + 8 * pop, 78, r.combo >= 6 ? '#ffba34' : '#fff483');
-    p.outlined('连击', 338, y + 23 + pop * 3, 14, 58);
+    const y = Math.max(168, p.h * 0.224) + (cue === null ? 63 : 0);
+    p.disc(342, y, 56);
+    p.outlined('×' + r.combo, 342, y - 3, 21 + pop * 6, 40, r.combo >= 6 ? '#ffb237' : '#ffe68d');
+    p.box(317, y + 16, 50, 20, 8, '#143552', '#eec67c', 1.04);
+    p.text('连击', 342, y + 26, 13, light, 44);
   }
-  if (g.countdown > 0) p.outlined(Math.ceil(g.countdown), 195, h * 0.46, 74, 143, '#ffdc46');
+  if (g.countdown > 0) {
+    p.disc(195, h * 0.46, 108);
+    p.outlined(Math.ceil(g.countdown), 195, h * 0.46 - 3, 56, 74, '#ffda60');
+  }
   const manual = g.progress.touchButtons;
-  const y = h - (manual ? 137 : 78),
-    x = 333;
-  const active = r.energy >= 100;
-  const rad = 35 + (active ? Math.sin(p.t * 7) * 2 : 0);
-  if (active) p.circle(x, y, rad + 8, 'rgba(255,206,56,.5)');
-  p.circle(x, y + 3, rad + 2, '#112e70');
-  p.circle(
-    x,
-    y,
-    rad,
-    p.grad(y - rad, rad * 2, active ? ['#fff986', '#fb7513'] : ['#55d6ff', '#1858b2']),
-    '#fff',
-    2.5,
-  );
-  c.beginPath();
-  c.arc(x, y, rad - 5, -Math.PI / 2, -Math.PI / 2 + (tau * r.energy) / 100);
-  c.strokeStyle = '#ffef59';
-  c.lineWidth = 5;
-  c.stroke();
-  p.icon(10, x, y - 2, 49);
-  p.hit('dash', '闪电冲刺', x - 40, y - 40, 80, 80);
-  p.outlined(active ? '冲刺' : Math.round(r.energy) + '%', x, y + 35, 15, 75);
+  compass(p, 326, h - (manual ? 143 : 79), r.energy);
   if (manual) {
     ['left', 'right', 'jump', 'slide'].forEach((id, i) =>
       p.roundButton(
@@ -295,7 +330,7 @@ export function drawPlay(p: Paint, g: ChaseGame) {
       ),
     );
   } else if (!warning && !race && r.elapsed < 2.1 && !g.progress.tutorialSeen) {
-    p.box(20, h - 66, 246, 38, 19, 'rgba(11,44,96,.8)');
+    p.box(17, h - 65, 251, 37, 16, 'rgba(9,39,60,.89)', '#f2ca8a', 1.38);
     p.text('左右换道  ·  上滑跳  ·  下滑铲', 143, h - 47, 15, light, 223);
   }
   if (r.practice || r.rewardProtectionUsed) {
@@ -305,7 +340,9 @@ export function drawPlay(p: Paint, g: ChaseGame) {
         : r.rewardProtectionUsed
           ? '辅助局 · 不计纪录'
           : '试玩 · 不计成绩';
-    p.outlined(msg, 119, h - (manual ? 119 : 94), 15, 196, '#ffea83');
+    const y = h - (manual ? 119 : 94);
+    p.box(17, y - 15, 197, 30, 14, 'rgba(13,38,60,.86)', '#f4c477', 1.06);
+    p.text(msg, 115, y, 15, '#ffeaa1', 184);
   }
 }
 
@@ -316,48 +353,50 @@ export function drawPause(p: Paint, g: ChaseGame) {
     r.mode === 'endless' &&
     !r.practice &&
     !r.rewardProtectionUsed;
-  const y = (p.h - 456) / 2;
-  p.panel(24, y, 342, 456);
-  p.bevel(90, y - 23, 210, 56, 'navy', 27);
-  p.outlined('稍事休息', 195, y + 4, 24, 182);
-  p.text(Math.floor(r.s) + ' 米    ·    ' + r.score + ' 分', 195, y + 74, 19);
-  p.button('resume', '继续追捕', 56, y + 115, 278, 55, 'gold', 'play', 22);
-  p.button('retry', '重试', 55, y + 195, 130, 49, 'blue', 'refresh', 17);
-  p.button('settings', '设置', 204, y + 195, 130, 49, 'blue', 7, 17);
+  const reward = canOffer || g.rewardPending || r.rewardProtectionUsed;
+  const size = reward ? 514 : 456;
+  const y = (p.h - size) * 0.5 + 12;
+  p.panel(26, y, 338, size);
+  p.crest('稍事休息', 195, y + 6, 236, 24);
+  p.text(Math.floor(r.s) + ' 米    ·    ' + r.score + ' 分', 195, y + 64, 18, ink, 269);
+  const d = reward ? 89 : 99;
+  const row = y + (reward ? 132 : 144);
+  const second = row + d + 9;
+  p.lifeButton('settings', '设置', 7, 129, row, d);
+  p.lifeButton('retry', '重试', 'refresh', 261, row, d);
+  p.lifeButton('return', g.trial ? '回商店' : '回上页', 'back', 129, second, d);
+  p.lifeButton('home', '回首页', 'home', 261, second, d);
   if (r.rewardProtectionUsed) {
     const left = g.rewardRemaining;
     plain(
       p,
       left > 0 ? '保护剩余 ' + (Math.ceil(left * 10) / 10).toFixed(1) + ' 秒' : '本局保护已结束',
-      y + 278,
+      y + 315,
       19,
     );
-    plain(p, left > 0 ? '继续后计时 · 沟壑仍要跳' : '本局已领取过保护', y + 310, 14);
-    plain(p, '辅助局不计纪录', y + 338, 14);
+    plain(p, left > 0 ? '继续后计时 · 沟壑仍要跳' : '本局已领取过保护', y + 350, 15);
+    plain(p, '辅助局不计纪录', y + 380, 14);
   } else if (canOffer || g.rewardPending) {
     const id = g.rewardPending ? 'reward-cancel' : 'reward-protection';
     p.button(
       id,
       g.rewardPending ? '取消获取' : '看广告 · 获得 5 秒保护',
-      55,
-      y + 268,
-      279,
-      48,
+      56,
+      y + 306,
+      278,
+      49,
       'mint',
       g.rewardPending ? 'cross' : 9,
       16,
     );
-    plain(p, g.rewardMessage || '每局一次 · 不防沟壑 · 辅助局不计纪录', y + 344, 13);
+    plain(p, g.rewardMessage || '每局一次 · 不防沟壑 · 辅助局不计纪录', y + 382, 14);
   } else {
     const msg =
       g.rewardMessage ||
-      (r.mode === 'campaign'
-        ? '在逃脱点前追上小贼，充满闪电后点按冲刺。'
-        : '按下继续，比赛才会恢复计时。');
-    p.paragraph(msg, 195, y + 292, 260, 16, 25, 3);
+      (r.mode === 'campaign' ? '充满闪电后，点按罗盘冲刺' : '按下继续后恢复计时');
+    p.paragraph(msg, 195, y + 332, 276, 15, 20, 2);
   }
-  p.button('home', '回首页', 55, y + 378, 130, 48, 'navy', 'home', 17);
-  p.button('return', g.trial ? '回商店' : '回上页', 204, y + 378, 130, 48, 'blue', 'back', 17);
+  p.button('resume', '继续追捕', 70, y + size - 86, 250, 57, 'gold', 'play', 24);
 }
 export function drawResult(p: Paint, g: ChaseGame) {
   const c = p.c,
@@ -382,18 +421,17 @@ export function drawResult(p: Paint, g: ChaseGame) {
           ? '新纪录！'
           : '追逐结束';
   const height = p.h;
-  const y = height - Math.min(399, Math.max(335, height * 0.5));
+  const depth = Math.min(485, Math.max(364, height * 0.557));
+  const extra = depth - 364;
+  const y = height - depth;
   const scene = vs ? (won ? 4 : 3) : won ? 0 : 1;
-  p.image('panels', scene, -15, 0, 420, y + 37, 0, true, vs ? 0.5 : won ? 0.53 : 0.44, 0.22);
-  p.box(0, 0, 390, 123, 0, p.grad(0, 123, ['rgba(2,78,155,.7)', 'rgba(5,53,116,0)']));
-  p.roundButton('home', '返回首页', 'home', 38, 38, 46);
-  p.roundButton('board', '排行榜', 2, 351, 38, 46);
-  accent(p, headline, 195, 53, 34, 230);
-  p.panel(17, y, 356, height - y - 22);
-  p.bevel(77, y - 35, 236, 69, 'navy', 30);
-  p.text(vs ? '用时' : '得分', 123, y - 1, 18, light);
-  p.outlined(vs ? clock(r.elapsed * 1000) : r.score, 222, y - 3, 28, 142, '#ffed67');
-  if (story && won) stars(p, rating(r), 195, y + 76, 47);
+  p.image('panels', scene, -12, 0, 414, y + 24, 0, true, vs ? 0.5 : won ? 0.53 : 0.44, 0.16);
+  p.roundButton('home', '返回首页', 'home', 36, 37, 48, 'navy');
+  p.roundButton('board', w.serviceClosed ? '通关纪录' : '排行榜', 2, 354, 37, 48, 'navy');
+  p.panel(9, y, 372, depth - 14, 24);
+  p.crest(headline, 195, y + 4, 275, 30);
+  const badge = y + 73 + extra * 0.226;
+  if (story && won) stars(p, rating(r), 195, badge, 48 + extra * 0.186);
   else if (vs) {
     p.text(
       (g.race === 'handoff' ? '第二位' : '我') +
@@ -405,29 +443,62 @@ export function drawResult(p: Paint, g: ChaseGame) {
         Math.round(g.rival?.s || 0) +
         'm',
       195,
-      y + 77,
-      19,
+      badge,
+      18,
       ink,
-      312,
+      306,
     );
-  } else
+  } else {
     p.text(
       story
-        ? '第 ' + r.level + ' 关 · ' + CASES[r.level - 1].name
-        : DISTRICT_NAMES[r.departure] + ' · 无尽挑战',
+        ? '第 ' + r.level + ' 关  ·  ' + CASES[r.level - 1].name
+        : DISTRICT_NAMES[r.departure] + '  ·  无尽挑战',
       195,
-      y + 78,
-      20,
+      badge,
+      18,
+      ink,
+      304,
     );
-  const center = y + (height - y) * 0.435;
+  }
+  const main = y + 134 + extra * 0.471;
+  const rule = (at: number, from: number, to: number) => {
+    for (const i of [-1, 1]) {
+      p.path([195 + i * from, at, 195 + i * to, at], '#a57039', 1.06);
+      p.path(
+        [
+          195 + i * (from - 5),
+          at,
+          195 + i * from,
+          at - 2.66,
+          195 + i * (from + 5),
+          at,
+          195 + i * from,
+          at + 2.66,
+        ],
+        '#a57039',
+        1,
+        true,
+      );
+    }
+  };
+  rule(main - 26, 32, 113);
+  p.text(vs ? '用时' : '得分', 195, main - 26, 15, ink, 62);
+  c.save();
+  c.translate(195, main + 6);
+  c.transform(1, 0, -0.084, 1, 0, 0);
+  p.text(vs ? clock(r.elapsed * 1000) : r.score, 0, 0, vs ? 34 : 39 + extra * 0.069, ink, 254);
+  c.restore();
+  const center = y + 191 + extra * 0.712;
   for (const [i, label, value] of [
     [0, '路程', Math.floor(r.s) + 'm'],
     [1, '失物', r.coins],
     [2, '最高连击', '×' + r.bestCombo],
   ] as const) {
     const x = 90 + i * 105;
+    if (i) p.path([x - 52, center - 16, x - 52, center + 16], '#b29565', 1.15);
     p.text(label, x, center - 14, 14, muted);
-    p.text(value, x, center + 11, 20, ink, 91);
+    p.text(value, x, center + 9, 20, ink, 91);
+    if (i === 1) p.icon(8, x - 25, center + 9, 23);
   }
   let note = r.reason;
   if (vs) {
@@ -466,31 +537,31 @@ export function drawResult(p: Paint, g: ChaseGame) {
   } else if (r.practice || r.rewardProtectionUsed) note = '本次为试玩或辅助局 · 不计成绩';
   else if (story && won) note = w.syncMessage || '委托完成';
   if (w.pending && story && won && !w.verifying)
-    p.button('retry-sync', '重试核验', 108, height - 164, 174, 44, 'blue', 'refresh', 16);
-  else p.paragraph(note, 195, height - 149, 312, 15, 21, 2, '#884621');
+    p.button('retry-sync', '重试核验', 108, height - 145, 174, 44, 'blue', 'refresh', 16);
+  else p.paragraph(note, 195, height - (vs ? 135 : 124), 305, 15, 20, 2, '#804018');
   if (g.race === 'online') {
-    p.button('lobby', '回大厅', 37, height - 99, 138, 49, 'blue', 12);
+    p.button('lobby', '回大厅', 37, height - 87, 138, 50, 'blue', 12);
     const rematch = !g.duel.message && !w.room?.quickMatch;
     p.button(
       rematch ? 'rematch' : 'lobby-match',
       rematch ? '再来一场' : w.returning ? '重新连接' : '重新匹配',
       186,
-      height - 99,
+      height - 87,
       165,
       49,
       'gold',
       'refresh',
     );
   } else {
-    p.button('retry', '重试', 36, height - 99, 132, 50, 'blue', 'refresh');
+    p.button('retry', '重试', 29, height - 87, 147, 53, 'blue', 'refresh', 19);
     const next = won && story && !r.practice && r.level < CASES.length;
     p.button(
       next ? 'next-case' : story && !r.practice ? 'map-result' : 'return',
       next ? '下一关' : g.trial ? '回商店' : story ? '选关' : '回上页',
-      180,
-      height - 99,
-      173,
-      50,
+      185,
+      height - 87,
+      176,
+      53,
       'gold',
       next ? 'fast' : 'back',
       19,

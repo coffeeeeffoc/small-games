@@ -14,7 +14,8 @@ function home(p: Paint, g: ChaseGame) {
     gear = g.gear;
   const bob = Math.sin(p.t * 2.6);
   const connected = net.online && !net.fault;
-  p.bevel(15, 15, 142, 48, 'navy', 23);
+  const local = net.serviceClosed || (net.connecting && !net.online);
+  p.bevel(16, 15, 143, 47, 'navy', 23);
   p.avatar(40, 39, 53, gear['头像'] === 'portrait' ? 5 : 4, !!gear['装饰'], connected);
   p.text(
     net.mail?.me.name || (net.connecting ? '正在连接' : net.configured ? '本机档案' : '晴港追风手'),
@@ -29,7 +30,11 @@ function home(p: Paint, g: ChaseGame) {
   p.text(count + ' / ' + CASES.length * 3, 119, 48, 13, '#ffefb3', 54);
   p.hit('profile', '个人名片', 12, 10, 146, 57);
   coins(p, g, 166, 20, 108);
-  p.roundButton('mail', '信箱与公告', 6, 303, 38, 44, 'blue', net.unread);
+  if (local) {
+    p.hit('help', '玩法说明', 281, 16, 44, 44);
+    p.disc(303, 38, 44, true);
+    p.glyph('help', 303, 38, 23, ink);
+  } else p.roundButton('mail', '信箱与公告', 6, 303, 38, 44, 'blue', net.unread);
   p.roundButton('settings', '设置', 7, 356, 38, 45);
   const safeTop = g.hud.top / g.hud.k;
   const logoW = Math.max(141, Math.min(253, (h * 0.318 - 71 - safeTop * 0.37) * 1.53));
@@ -42,89 +47,84 @@ function home(p: Paint, g: ChaseGame) {
       glow * 7 + 0.5,
     );
   }
-  const top = h - 249;
-  const short = h < 622;
-  const side = (id: string, title: string, icon: number, x: number, y: number, dot = false) => {
-    const down = p.pressed === id;
-    p.hit(id, title, x - 32, y - 30, 64, 67);
-    y += down ? 3 : 0;
-    p.bevel(x - 24, y - 22, 48, 45, 'blue', 16, down);
-    p.icon(icon, x, y - 6 + (icon === 5 ? bob : 0), 54);
-    p.outlined(title, x, y + 22, 15, 64);
-    if (dot) p.dot(x + 20, y - 24);
+  // Leave both faces and the hand-off between them unobstructed.
+  const side = (
+    id: string,
+    label: string,
+    sprite: number | string,
+    x: number,
+    y: number,
+    dot = false,
+  ) => {
+    p.hit(id, label, x - 31, y - 29, 62, 66);
+    y += p.pressed === id ? 3 : 0;
+    p.disc(x, y - 4, 53);
+    if (typeof sprite === 'number') p.icon(sprite, x, y - 7 + (sprite === 5 ? bob : 0), 49);
+    else p.glyph(sprite, x, y - 7, 31, light);
+    p.box(x - 26, y + 11, 52, 22, 9, '#102f4b', '#ebbe79', 1.14);
+    p.outlined(label, x, y + 21, 14, 46);
+    if (dot) p.dot(x + 18, y - 23);
   };
-  side(
-    'tasks',
-    '任务',
-    4,
-    43,
-    top - (short ? 69 : 76),
-    net.wallet.lastSign < net.day || net.jobs.some((t) => !t.claimed && t.progress >= t.target),
-  );
-  side('wheel', '转盘', 5, 43, top, net.wallet.lastDraw !== net.day);
-  side(
-    'race',
-    active(net.room) || net.returning ? '回房间' : '竞速',
-    12,
-    347,
-    top,
-    !!net.returning || active(net.room),
-  );
-  p.roundButton('help', '玩法说明', 'help', 347, short ? 121 : top - 76, 44, 'navy');
-  const y = h - 193;
+  const row = h - (local ? 230 : 239);
+  const high = row - (h < 665 ? 68 : 77);
+  const earned =
+    net.wallet.lastSign < net.day || net.jobs.some((t) => !t.claimed && t.progress >= t.target);
+  side('tasks', '任务', 4, 41, high, earned);
+  side('wheel', '转盘', 5, 41, row, net.wallet.lastDraw !== net.day);
+  const returning = active(net.room) || !!net.returning;
+  if (local) {
+    side('cases', '选关', 13, 349, high);
+    side('districts', '无尽', 'infinite', 349, row);
+  } else {
+    p.hit('help', '玩法说明', 324, high - 29, 50, 50);
+    p.disc(349, high - 4, 52, true);
+    p.glyph('help', 349, high - 4, 28, ink);
+    side('race', returning ? '回房间' : '竞速', 12, 349, row, returning);
+    side('cases', '选关', 13, 41, h - 158);
+    side('districts', '无尽', 'infinite', 349, h - 158);
+  }
+  const y = h - 188;
   const level = caseAt(g.selected);
-  const returning = active(net.room) || net.returning;
-  p.box(88, y - 41, 214, 38, 19, 'rgba(12,48,104,.92)', '#fff8ce', 1.8);
+  p.bevel(90, y - 44, 210, 35, 'navy', 17);
   p.text(
     returning ? '你的竞速房' : '第 ' + level.order + ' 关  ·  ' + level.name,
     195,
-    y - 24,
-    15,
-    '#fffce6',
-    193,
+    y - 26,
+    16,
+    light,
+    182,
   );
-  const dy = p.pressed === 'start' ? 4 : 0;
+  const dy = p.pressed === 'start' ? 3 : 0;
+  const w = local ? 257 : 235;
+  p.hit('start', returning ? '返回竞速房' : '开始追捕', 195 - w / 2, y, w, 65);
   c.save();
   c.translate(0, dy);
-  if (p.motion) {
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      c.save();
-      c.translate(195 + Math.cos(a) * 119, y + 27 + Math.sin(a) * 38);
-      c.rotate(a);
-      p.path([0, -2, 8 + 5 * Math.sin(p.t * 4 + i), 0, 0, 2], '#ffe469', 1, true);
-      c.restore();
-    }
-  }
-  p.bevel(82, y - 4, 226, 68, 'gold', 31, !!dy);
-  p.hit('start', returning ? '返回竞速房' : '开始追捕', 82, y - 4, 226, 68);
+  p.bevel(195 - w / 2, y, w, 65, 'gold', 18, !!dy);
   c.save();
-  c.translate(195, y + 26);
-  c.transform(1, 0, -0.105, 1, 0, 0);
-  accent(p, returning ? '返回房间' : '开始追捕', 0, 0, 35, 190);
+  c.translate(195, y + 31);
+  c.transform(1, 0, -0.099, 1, 0, 0);
+  accent(p, returning ? '返回房间' : '开始追捕', 0, 0, 32, 175);
   c.restore();
-  p.sparkle(109, y + 1, 9 + bob * 3);
-  p.sparkle(284, y + 52, 5 - bob * 2);
+  p.sparkle(195 - w * 0.395, y + 5, 6 + bob * 2);
+  p.sparkle(195 + w * 0.39, y + 60, 4 - bob * 2);
   c.restore();
-  side('cases', '选关', 13, 42, y + 24);
-  p.roundButton('districts', '无尽模式', 'infinite', 348, y + 22, 50, 'blue');
-  p.outlined('无尽', 348, y + 46, 15, 57);
-  const base = h - 95;
-  p.bevel(12, base, 366, 78, 'navy', 25);
-  const items = [
+  const base = h - 85;
+  p.bevel(6, base, 378, 74, 'navy', 19);
+  const items: ReadonlyArray<readonly [string, string, number]> = [
     ['shop', '商店', 0],
     ['bag', '背包', 1],
-    ['board', '排行', 2],
-    ['friends', '好友', 3],
-  ] as const;
+    ['board', local ? '纪录' : '排行', 2],
+    local ? ['race', '竞速', 12] : ['friends', '好友', 3],
+  ];
   items.forEach(([id, name, i], j) => {
-    const x = 60 + j * 90,
-      d = p.pressed === id ? 4 : 0;
-    if (j) p.path([x - 45, base + 10, x - 45, base + 67], '#8bc5fe88', 1.7);
-    p.icon(i, x, base + 17 + d, 65);
-    p.outlined(name, x, base + 58 + d, 17, 76);
-    p.hit(id, name, x - 42, base - 12, 84, 89);
-    if (id === 'friends' && net.mail?.incoming?.length) p.dot(x + 26, base + 1);
+    const x = 58.5 + j * 91,
+      d = p.pressed === id ? 3 : 0;
+    if (j) p.path([x - 45.5, base + 17, x - 45.5, base + 60], '#efc98880', 1);
+    p.disc(x, base + 15 + d, 61);
+    p.icon(i, x, base + 15 + d, 58);
+    p.outlined(name, x, base + 55 + d, 17, 77);
+    p.hit(id, name, x - 42, base - 15, 84, 88);
+    if (id === 'friends' && net.mail?.incoming?.length) p.dot(x + 23, base - 3);
   });
 }
 function cases(p: Paint, g: ChaseGame) {
@@ -132,48 +132,100 @@ function cases(p: Paint, g: ChaseGame) {
     n = g.page.tab;
   const chapter = ['滨海骑楼街', '薄荷居民巷', '橘子大集市'];
   const selected = caseAt(g.selected);
+  const first = 6 * n;
+  const chosen = selected.order > first && selected.order <= first + 6;
+  const c = p.c;
+  const card = Math.min(235, Math.max(108, h - 511));
+  const split = 126 + card;
+  p.panel(10, 125, 370, h - 146, 26);
+  c.save();
+  c.translate(195, 123 + card * 0.5);
+  c.rotate(0.046);
+  p.box(-177, -card / 2 + 6, 356, card + 3, 4, 'rgba(53,30,17,.35)');
+  p.box(-178, -card / 2, 356, card, 4, '#fff9e8', '#a97742', 0.88);
+  p.image('streets', n, -171, -card / 2 + 6, 342, card - 13, 2, true, 0.5, 0.463);
+  c.save();
+  c.translate(136, -card / 2 + 31);
+  c.rotate(-0.29);
+  p.box(-22, -22, 44, 44, 2, '#ffefd1', '#ab7c47', 0.9);
+  p.circle(0, 0, 17, 'transparent', ink, 1.22);
+  p.glyph('anchor', 0, 0, 23, ink);
+  for (let j = -1; j <= 1; j++) {
+    c.beginPath();
+    c.moveTo(-56, j * 5);
+    c.bezierCurveTo(-41, j * 5 - 8, -30, j * 5 + 8, -15, j * 5);
+    c.strokeStyle = '#203e50b8';
+    c.lineWidth = 1.2;
+    c.stroke();
+  }
+  c.restore();
+  c.restore();
   heading(p, g, '追捕委托', 13, '全城共 18 关 · 挑选你的追捕路线');
-  const first = 6 * n,
-    chosen = selected.order > first && selected.order <= first + 6;
-  const card = Math.min(245, Math.max(115, h - 503)),
-    y = 122 + card;
-  p.box(20, 126, 350, card, 21, '#eee0b5', '#fffdf5', 4);
-  p.image('streets', n, 21, 127, 348, card - 2, 20);
-  p.panel(14, y + 5, 362, h - y - 29);
-  p.bevel(82, y - 25, 226, 48, 'navy', 24);
-  p.outlined(chapter[n], 195, y - 2, 21, 200);
-  p.roundButton('tab:' + ((n + 2) % 3), '上个街区', 'left', 41, y - card / 2, 46, 'gold');
-  p.roundButton('tab:' + ((n + 1) % 3), '下个街区', 'right', 349, y - card / 2, 46, 'gold');
-  const hh = Math.min(103, (h - y - 216) / 2);
+  p.bevel(99, split - 20, 192, 42, 'navy', 18);
+  p.outlined(chapter[n], 195, split, 19, 164);
+  p.roundButton('tab:' + ((n + 2) % 3), '上个街区', 'left', 41, split - card * 0.5, 46);
+  p.roundButton('tab:' + ((n + 1) % 3), '下个街区', 'right', 349, split - card * 0.5, 46);
+  const zone = h - split - 168;
+  const step = Math.min(135, zone * 0.5);
+  const cy = split + 26 + zone * 0.5 - step * 0.5 - 5;
+  const dia = Math.min(80, step * 0.723);
+  const location = (i: number) => [81 + (i < 3 ? i : 5 - i) * 114, cy + Math.floor(i / 3) * step];
+  const route = (x: number, y: number) => p.circle(x, y, 2.01, '#966132');
+  for (const row of [0, 1])
+    for (let i = 0; i < 29; i++) route(82 + i * 8, cy + step * row + Math.sin(i * 0.56) * 6);
+  for (let i = 0; i < 22; i++)
+    route(309 + 47 * Math.sin(i * 0.15), cy + step * (0.5 - 0.5 * Math.cos(i * 0.15)));
   for (let i = 0; i < 6; i++) {
     const entry = CASES[first + i],
-      level = entry.order,
-      locked = level > g.harbor.unlocked;
-    const b = g.harbor.book[level],
-      x = 38 + (i % 3) * 110,
-      top = y + 43 + Math.floor(i / 3) * (hh + 13);
-    p.bevel(
-      x,
-      top,
-      94,
-      hh,
-      locked ? 'off' : level === g.selected ? 'gold' : b ? 'mint' : 'blue',
-      17,
-      p.pressed === 'case:' + level,
-    );
+      level = entry.order;
+    const locked = level > g.harbor.unlocked,
+      medal = g.harbor.book[level];
+    const [x, y] = location(i);
+    const id = 'case:' + level;
+    const current = level === g.selected;
+    const d = dia * (current ? 1 : 0.898);
+    const v = y + (p.pressed === id ? 3 : 0);
     p.hit(
-      'case:' + level,
+      id,
       level + ' · ' + entry.name + (locked ? ' · 未解锁' : ''),
-      x,
-      top,
-      94,
-      hh,
+      x - 45,
+      y - step * 0.39,
+      90,
+      step * 0.88,
     );
-    p.outlined(level, x + 47, top + hh * 0.34, 29, 68);
-    if (locked) p.glyph('lock', x + 47, top + hh * 0.74, 21, '#fffadc');
-    else stars(p, b?.stars || 0, x + 47, top + hh * 0.78, 21);
+    if (current) {
+      p.circle(x, v, d / 2 + 3, '#fffdcc', '#b57021', 1.68);
+      p.circle(x, v + 2, d / 2, '#7b360d');
+      p.circle(
+        x,
+        v,
+        d / 2 - 1,
+        p.grad(v - d * 0.5, d, ['#ffdf5d', '#f39c1c', '#bc5008']),
+        '#fcbd3d',
+        2,
+      );
+      p.circle(x, v, d / 2 - 5, 'transparent', '#8c410b', 1.4);
+      p.circle(x, v - 1, d / 2 - 5, 'transparent', '#fff0a9', 1.15);
+      p.sparkle(x - d * 0.34, v - d * 0.35, 5.6);
+    } else {
+      p.disc(x, v, d);
+      if (locked) p.circle(x, v, d * 0.375, 'rgba(227,227,211,.16)');
+    }
+    p.outlined(level, x, v - 2, d * 0.482, d * 0.679, light, current ? '#8f370a' : '#172c3c');
+    const caption = v + d * 0.387;
+    p.box(
+      x - (locked ? 19 : 32),
+      caption - 9,
+      locked ? 38 : 64,
+      22,
+      10,
+      current ? '#7b390d' : '#102e4a',
+      '#ffdea3',
+      1.44,
+    );
+    if (locked) p.glyph('lock', x, caption + 1, 15, light);
+    else stars(p, medal?.stars || 0, x, caption + 2, 18);
   }
-  const line = h - 130;
   const msg = chosen
     ? selected.name +
       '  ·  ' +
@@ -181,9 +233,9 @@ function cases(p: Paint, g: ChaseGame) {
       ' 米内追上' +
       (selected.target ? '  ·  收集 ' + selected.target : '')
     : '完成上一街区的委托后解锁';
-  p.text(msg, 195, line, 16, ink, 315);
-  p.button('districts', '无尽', 33, h - 96, 116, 50, 'blue', 'infinite', 18);
-  p.button('start', '开始追捕', 162, h - 96, 194, 50, 'gold', 'fast', 21, !chosen);
+  p.text(msg, 195, h - 123, 16, ink, 315);
+  p.button('districts', '无尽', 32, h - 94, 114, 51, 'blue', 'infinite', 18);
+  p.button('start', '开始追捕', 157, h - 94, 201, 51, 'gold', 'fast', 21, !chosen);
 }
 function endless(p: Paint, g: ChaseGame) {
   heading(p, g, '无尽模式', 10, '没有终点，挑战自己的最远纪录');
@@ -303,7 +355,14 @@ function help(p: Paint, g: ChaseGame) {
     149,
   );
   const gap = (h - 241) / 4;
-  entry[2].forEach(([icon, title, note], i) => {
+  const info: Record<string, [number, string, string]> = {
+    在线约战: [3, '同机接力', '选同机双人。第一位跑完后，交给第二位在同一路线挑战。'],
+    '胜 3 平 1 负 0': [2, '挑战纪录', '打破自己的纪录。不同出发街区的无尽成绩分别保存。'],
+    信箱与档案: [15, '本机档案', '委托星数、金币和购买的装扮保存在这台设备上。'],
+    签到与任务: [4, '签到与任务', '每天签到领 30 金币，通关委托还能领取任务奖励。'],
+  };
+  entry[2].forEach((entry, i) => {
+    const [icon, title, note] = (g.harbor.serviceClosed && info[entry[1]]) || entry;
     const y = 215 + gap * i;
     p.row(29, y, 332, gap - 8, false);
     if (typeof icon === 'number') p.icon(icon, 63, y + gap * 0.42, 47);
@@ -327,7 +386,9 @@ function profile(p: Paint, g: ChaseGame) {
   p.text(me?.name || '晴港追风手', 195, mid, 24, ink, 292);
   plain(
     p,
-    me ? '编号 ' + me.publicId + ' · 在线档案' : h.fault || '本机档案 · 仅在此设备保存',
+    me
+      ? '编号 ' + me.publicId + ' · 在线档案'
+      : (!h.serviceClosed && h.fault) || '本机档案 · 仅在此设备保存',
     mid + 32,
   );
   const stats = [
@@ -343,6 +404,7 @@ function profile(p: Paint, g: ChaseGame) {
   });
   const low = p.h - 102;
   if (h.online) p.button('rename', '改昵称', 39, low, 144, 49, 'blue', 3);
+  else if (h.serviceClosed) p.button('help', '玩法说明', 39, low, 144, 49, 'blue', 'help');
   else
     p.button(
       h.configured ? 'connect' : 'help',

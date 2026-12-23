@@ -43,6 +43,33 @@ function fixture() {
   return { harbor, api, room, cache, discarded };
 }
 
+test('an explicit service closure keeps the device ledger, while a transport failure remains retryable', async () => {
+  const { harbor, api, cache } = fixture();
+  Object.assign(harbor, { online: false, owner: '', scope: '', configured: true });
+  Object.assign(api, {
+    session: async () => ({ playerId: 'caller' }),
+    metadata: async () => ({ versions: { multiplayer: VERSION } }),
+  });
+  const wallet = harbor.wallet,
+    book = harbor.book;
+  for (const code of ['GAME_DISABLED', 'GAME_UNAVAILABLE']) {
+    api.club = reject(code);
+    await harbor.connect();
+    assert.equal(harbor.serviceClosed, true);
+    assert.equal(harbor.online, false);
+    assert.equal(harbor.connecting, false);
+    assert.equal(harbor.owner, '');
+    assert.equal(harbor.wallet, wallet);
+    assert.equal(harbor.book, book);
+    assert.equal(cache.size, 0);
+  }
+  api.club = reject('NETWORK_ERROR');
+  await assert.rejects(harbor.connect(), { code: 'NETWORK_ERROR' });
+  assert.equal(harbor.serviceClosed, false);
+  assert.equal(harbor.online, false);
+  assert.equal(harbor.connecting, false);
+});
+
 test('cancelled campaign receipt retires once, transient failures keep the replay', async () => {
   const { harbor, api, cache, discarded } = fixture();
   const key = harbor.key('clear');

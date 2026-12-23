@@ -1,10 +1,19 @@
 {
-  "verified": "2026-12-21",
+  "verified": "2026-12-23",
   "version": "1.0.0",
-  "artifactSha256": "2af29c0a67d3c5d95fcb0399c146287600b793e1710227bb7493eb1599c2a0dd",
+  "artifactSha256": "040261bf4944b390a8c26ec9b70b7c583541cc5a5dd4a38622be36148f5fe058",
   "capture": {
     "browser": "Chromium",
     "device": "360 x 640 CSS, DPR 2, simulated touch, dev=0",
+    "packageSource": {
+      "game": "chase-thief",
+      "zipSha256": "f2a92fd36e63a12bcf044a97f88bef45591ac966502af5c03fe4215b3130efc9",
+      "artifactSha256": "040261bf4944b390a8c26ec9b70b7c583541cc5a5dd4a38622be36148f5fe058",
+      "buildType": "production",
+      "devMode": false,
+      "origin": "simulated TapTap H5 origin",
+      "service": "GAME_DISABLED"
+    },
     "cases": [
       {
         "name": "pursuit-1",
@@ -27,7 +36,7 @@
         "seed": 7908,
         "mode": "campaign",
         "phase": "won",
-        "distance": 166.90683333333322,
+        "distance": 166.90683333333325,
         "score": 1841,
         "health": 3,
         "reason": "失物已追回",
@@ -42,7 +51,7 @@
         "seed": 1983,
         "mode": "campaign",
         "phase": "won",
-        "distance": 175.58569999999997,
+        "distance": 175.34550000000002,
         "score": 2020,
         "health": 3,
         "reason": "失物已追回",
@@ -57,14 +66,14 @@
         "seed": 69,
         "mode": "campaign",
         "phase": "won",
-        "distance": 230.03616666666676,
-        "score": 2120,
+        "distance": 230.0361666666667,
+        "score": 2145,
         "health": 3,
         "reason": "失物已追回",
         "bursts": 2,
         "verdict": 0,
         "practice": false,
-        "coins": 25
+        "coins": 26
       },
       {
         "name": "pursuit-5",
@@ -73,22 +82,7 @@
         "mode": "campaign",
         "phase": "won",
         "distance": 230.0361666666667,
-        "score": 2575,
-        "health": 3,
-        "reason": "失物已追回",
-        "bursts": 2,
-        "verdict": 0,
-        "practice": false,
-        "coins": 22
-      },
-      {
-        "name": "pursuit-6",
-        "level": 6,
-        "seed": 549,
-        "mode": "campaign",
-        "phase": "won",
-        "distance": 304.05703333333327,
-        "score": 2539,
+        "score": 2600,
         "health": 3,
         "reason": "失物已追回",
         "bursts": 2,
@@ -97,13 +91,28 @@
         "coins": 23
       },
       {
+        "name": "pursuit-6",
+        "level": 6,
+        "seed": 549,
+        "mode": "campaign",
+        "phase": "won",
+        "distance": 303.7714999999999,
+        "score": 2568,
+        "health": 3,
+        "reason": "失物已追回",
+        "bursts": 2,
+        "verdict": 0,
+        "practice": false,
+        "coins": 24
+      },
+      {
         "name": "pursuit-7",
         "level": 7,
         "seed": 4738,
         "mode": "campaign",
         "phase": "won",
-        "distance": 198.8738666666666,
-        "score": 2388,
+        "distance": 197.84259999999998,
+        "score": 2392,
         "health": 3,
         "reason": "失物已追回",
         "bursts": 2,
@@ -117,8 +126,8 @@
         "seed": 934,
         "mode": "campaign",
         "phase": "won",
-        "distance": 294.7459333333333,
-        "score": 2534,
+        "distance": 293.0410333333333,
+        "score": 2538,
         "health": 3,
         "reason": "失物已追回",
         "bursts": 3,
@@ -132,14 +141,14 @@
         "seed": 502,
         "mode": "campaign",
         "phase": "won",
-        "distance": 344.2515000000001,
-        "score": 2679,
+        "distance": 326.23283333333353,
+        "score": 2626,
         "health": 3,
         "reason": "失物已追回",
         "bursts": 3,
         "verdict": 0,
         "practice": false,
-        "coins": 33
+        "coins": 28
       },
       {
         "name": "pursuit-10",
@@ -177,14 +186,14 @@
         "seed": 968,
         "mode": "campaign",
         "phase": "won",
-        "distance": 385.8676000000001,
-        "score": 3850,
+        "distance": 385.7676000000001,
+        "score": 3725,
         "health": 3,
         "reason": "失物已追回",
         "bursts": 4,
         "verdict": 0,
         "practice": false,
-        "coins": 59
+        "coins": 54
       },
       {
         "name": "pursuit-13",
@@ -192,7 +201,7 @@
         "seed": 836,
         "mode": "campaign",
         "phase": "won",
-        "distance": 374.0676000000001,
+        "distance": 374.0676,
         "score": 3114,
         "health": 3,
         "reason": "失物已追回",
@@ -222,14 +231,14 @@
         "seed": 201,
         "mode": "campaign",
         "phase": "won",
-        "distance": 400.39786666666674,
-        "score": 3915,
+        "distance": 402.9417666666665,
+        "score": 3857,
         "health": 3,
         "reason": "失物已追回",
         "bursts": 4,
         "verdict": 0,
         "practice": false,
-        "coins": 55
+        "coins": 53
       },
       {
         "name": "pursuit-16",
@@ -237,7 +246,7 @@
         "seed": 310,
         "mode": "campaign",
         "phase": "won",
-        "distance": 423.04119999999983,
+        "distance": 423.38149999999973,
         "score": 4173,
         "health": 3,
         "reason": "失物已追回",
@@ -252,14 +261,14 @@
         "seed": 407,
         "mode": "campaign",
         "phase": "won",
-        "distance": 566.0250000000049,
-        "score": 4401,
+        "distance": 566.0250000000028,
+        "score": 4426,
         "health": 3,
         "reason": "失物已追回",
         "bursts": 4,
         "verdict": 0,
         "practice": false,
-        "coins": 57
+        "coins": 58
       },
       {
         "name": "pursuit-18",
@@ -279,72 +288,82 @@
       {
         "name": "duo",
         "level": 1,
-        "seed": 229307291,
+        "seed": 496335513,
         "mode": "race",
         "phase": "won",
-        "distance": 620.3026999999997,
-        "score": 3895,
+        "distance": 620.1759333333333,
+        "score": 4000,
         "health": 3,
         "reason": "冲过终点",
-        "bursts": 5,
+        "bursts": 6,
         "verdict": 1,
         "practice": false,
-        "coins": 71
+        "coins": 70
       }
     ],
     "frames": [
       [
         "overpass",
         "pursuit-6",
-        13.55
+        13.58
       ],
       [
         "slide",
         "pursuit-3",
-        2.85
+        2.9
       ],
       [
         "duel",
         "duo",
-        3.16
+        2.56
       ],
       [
         "fork",
         "pursuit-12",
-        16.56
+        16.69
       ],
       [
         "pursuit",
         "pursuit-18",
-        26.023
+        27.11
       ],
       [
         "finish",
         "duo",
-        33.062000000000005
+        32.826
       ],
       [
         "recapture",
         "pursuit-18",
-        29.033
+        29.01
+      ],
+      [
+        "lighthouse",
+        "pursuit-1",
+        0.56
+      ],
+      [
+        "map",
+        "map.jpg",
+        null
       ]
     ]
   },
   "files": [
     {
       "path": "copy/tagline.md",
-      "bytes": 53,
-      "sha256": "275998df6aa6e715e25cd0520b8530a1522efd5f6afdffcd37723e4ed913db1b"
+      "bytes": 52,
+      "sha256": "9147ba73378c801e2c90efa6a172ded853d13ec7c4594744c8c38f2fffa4e337"
     },
     {
       "path": "copy/introduction.md",
-      "bytes": 987,
-      "sha256": "a1378f7f6f88f92ef3fa2aab665505a7e00189dd0a05e26eaed3979030793a71"
+      "bytes": 1044,
+      "sha256": "631b01fb531fabe597905951b418ddaa82390859251a7e92a6b5b19df2f9bf03"
     },
     {
       "path": "copy/developer-note.md",
-      "bytes": 849,
-      "sha256": "130b13960ef654bd6a2d33827b763c38e6e62210e32223654597435ba7c4c17f"
+      "bytes": 1026,
+      "sha256": "4805784bd6e31c571a75939e67883c7420a406335e423ec93d290ee355670a2f"
     },
     {
       "path": "icon/harbor.png",
@@ -375,8 +394,8 @@
     },
     {
       "path": "gameplay/screenshots/harbor-01-overpass.jpg",
-      "bytes": 241595,
-      "sha256": "aa7cd156f13b4b0ff54282a0648b7e35bd302d305cec3c3ada9096e6d379747d",
+      "bytes": 263980,
+      "sha256": "5597c04bec669bb4ce6fde2e2966e1cc74e427c40e7dd15724485643f7a5121f",
       "width": 720,
       "height": 1280,
       "codec": "mjpeg",
@@ -384,8 +403,8 @@
     },
     {
       "path": "gameplay/screenshots/harbor-02-slide.jpg",
-      "bytes": 259088,
-      "sha256": "ee96fed2893357e274018dca1ab06e52d993c38f5117291ecf43dc24339281ef",
+      "bytes": 264541,
+      "sha256": "605b2604afb70d8f6208982b6bf78f14615b880b31e9746e38d4114fd23bab32",
       "width": 720,
       "height": 1280,
       "codec": "mjpeg",
@@ -393,8 +412,8 @@
     },
     {
       "path": "gameplay/screenshots/harbor-03-duel.jpg",
-      "bytes": 260541,
-      "sha256": "d395cc4a6a82baf3e22d28b036d37557fbbe35b1ef48a241a94e22a2a1dc7625",
+      "bytes": 261366,
+      "sha256": "580e3128d804b1e1476fd7b8082d72912addbb856d6067d6437b3ad3ef810805",
       "width": 720,
       "height": 1280,
       "codec": "mjpeg",
@@ -402,8 +421,8 @@
     },
     {
       "path": "gameplay/screenshots/harbor-04-fork.jpg",
-      "bytes": 238510,
-      "sha256": "b9f80f5cd8af15530cc03d1f850383a93e50da64a3f322c3378f0a422125c9ef",
+      "bytes": 266195,
+      "sha256": "e5c12904cb876c969f7c05a335ce2de3cec0861bb798e6a0949871f9a8c0e76f",
       "width": 720,
       "height": 1280,
       "codec": "mjpeg",
@@ -411,8 +430,8 @@
     },
     {
       "path": "gameplay/screenshots/harbor-05-pursuit.jpg",
-      "bytes": 253248,
-      "sha256": "a399e74c6a267e4197c8b1dd1cf6cf7467bbc8b20635b7c9d064a755e0cb407f",
+      "bytes": 268059,
+      "sha256": "142304251bfd497654d159732f5a0e71fc99fe05a6de651f7f722868f8931c3e",
       "width": 720,
       "height": 1280,
       "codec": "mjpeg",
@@ -420,8 +439,8 @@
     },
     {
       "path": "gameplay/screenshots/harbor-06-finish.jpg",
-      "bytes": 242549,
-      "sha256": "fc4fbb8318cfc37d1699c09d6b91ece10682996012db736d7337ef0868a6addf",
+      "bytes": 269485,
+      "sha256": "f60cda08302b6e93eed57147c222033c81565866aa9480a2c1b1228493d06e27",
       "width": 720,
       "height": 1280,
       "codec": "mjpeg",
@@ -429,8 +448,26 @@
     },
     {
       "path": "gameplay/screenshots/harbor-07-recapture.jpg",
-      "bytes": 182896,
-      "sha256": "40a4d9e18a8a7170816f4efe5949c0c72e12f75bab8ed32e1f09ba28c9634d14",
+      "bytes": 199476,
+      "sha256": "0a7d75195741520dbf6a494fc7f9af209ff5c78dd96ce3b74b3037ef0567921c",
+      "width": 720,
+      "height": 1280,
+      "codec": "mjpeg",
+      "formatName": "yuvj420p"
+    },
+    {
+      "path": "gameplay/screenshots/harbor-08-lighthouse.jpg",
+      "bytes": 256923,
+      "sha256": "215dbe7a1b44a64a31328b52424cd8b7b71010c21fa79c722959e5a57fd01b7d",
+      "width": 720,
+      "height": 1280,
+      "codec": "mjpeg",
+      "formatName": "yuvj420p"
+    },
+    {
+      "path": "gameplay/screenshots/harbor-09-map.jpg",
+      "bytes": 400703,
+      "sha256": "b4dda438a2cde48bfc215554c8d9e2f586a34ab2bf61cdecab6f383fadde34d3",
       "width": 720,
       "height": 1280,
       "codec": "mjpeg",
@@ -438,20 +475,20 @@
     },
     {
       "path": "gameplay/videos/harbor-chase-720x1280.mp4",
-      "bytes": 30047039,
-      "sha256": "82bfa789c53a7df8d27794937d6753c4b7f8e969a15bb3bf2cc2a6d7f62e540a",
+      "bytes": 31800349,
+      "sha256": "a637b07021b3fc2e47713b10556b0984e3fcf809e50bc196a56eeb134b8419c3",
       "width": 720,
       "height": 1280,
       "codec": "h264",
       "formatName": "yuv420p",
       "audio": "aac",
-      "seconds": 29.6,
+      "seconds": 29.5995,
       "fps": 30
     },
     {
       "path": "promo/videos/harbor-race-1280x720.mp4",
-      "bytes": 13351535,
-      "sha256": "2771198512bd652060bd4026f42f6b6799225b11c62393bb1e548fe067daa0ce",
+      "bytes": 14373294,
+      "sha256": "28e8d4dea2b06ca1a821da82e23fe0163db8e3723cb357c6d68fe53e0139020a",
       "width": 1280,
       "height": 720,
       "codec": "h264",

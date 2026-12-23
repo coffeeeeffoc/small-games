@@ -1,5 +1,43 @@
 # 小贼哪里跑 · 上架资料
 
+## 2026-12-24 晴港海岸 · TapTap H5 已提交复审
+
+北京时间 02:54，[TapTap 版本发布页](https://developer.taptap.cn/v3/492506/app/1003107/store/update)显示《小贼哪里跑》`V-20261224` **审核中**，原提交按钮变为“撤销审核”。保留“过审后立即发布”。原线上版本的“素材审核未通过”提醒仍在，以上为新版本提交后的状态，后续审核结论以平台为准。
+
+- 开发者 `492506`，应用 `1003107`。本次针对场景道具细度、重复街景、材质光影、UI 主题和追距层级改版，见[新旧画面对照](../docs/design/harbor/tide/before-after.jpg)、[五页构图与成品](../docs/design/harbor/tide/compare.html)和[测试记录](../docs/design/harbor/tide/validation.md)。
+- H5 版本 `950933`，包体 ID `362721`，文件名 `game.zip`。发布确认框显示竖屏、最低库版本 2.4.0、5.217 MB、小游戏广告开启，Android 和 iOS 沿用正式上线。平台自动保存后重新加载，核对了简介、开发者的话、包体、九张截图顺序和两段视频，再提交智能预审和正式审核。
+- 单游戏生产批次 `20261223T183224714Z-fbbccb`。本地基准与当时的 `origin/dev` 均为 `c53ac4f496c5ae907f8fc56997e5efc80df060f7`，包含未提交的本游戏改版。H5 制品摘要 `040261bf4944b390a8c26ec9b70b7c583541cc5a5dd4a38622be36148f5fe058`。ZIP 共 5,470,046 字节、73 个文件，SHA-256 为 `f2a92fd36e63a12bcf044a97f88bef45591ac966502af5c03fe4215b3130efc9`。本机留存 `outputs/delivery/f2a92fd3/game.zip` 与 `build.json`，固定构建目录为 `outputs/platform-packages/taptap-h5/`。
+- 正式 HTTPS API，开发模式关闭，宿主激励广告位 `1065042` 取自本次 TapTap MCP 核对。游客登录与元数据正常，生产社区、排行及钱包返回 `GAME_DISABLED`。本机追捕、无尽、电脑和同机竞速可玩，本机与在线档案分离。商店未承诺线上匹配。隔离环境双人联机通过，未启用生产联机。广告测试使用外置模拟 SDK，未验真实宿主和实体手机。
+
+### 本轮八类资料
+
+| 类别 | 本轮核验与平台关联 |
+| --- | --- |
+| 游戏简介 | 已提供并更新[简介](copy/introduction.md)，写明三街区、18 关与同机交棒 |
+| 首页推荐语 | 已提供并保留[推荐语](copy/tagline.md) |
+| 开发者的话 | 已提供并更新[开发手记](copy/developer-note.md)，补充港口场景和追距改版 |
+| 游戏图标 | 已提供并保留[图标](icon/harbor.png)，1024×1024 PNG |
+| 宣传图 | 已提供并保留[横图](promo/images/harbor-wide.jpg) 1920×1080 和[方图](promo/images/harbor-square.jpg) 1440×1440 |
+| 宣传视频 | 已提供并替换[横版宣传片](promo/videos/harbor-race-1280x720.mp4)，平台 `6324991`，1280×720、26.67 秒，跨栏、岔路和双人竞速分别剪辑 |
+| 游戏截图 | 已提供并替换 9 张 720×1280 JPEG，旧图只从本轮草稿移除，保留在平台素材库。新截图及顺序见下表 |
+| 游戏实机录屏 | 已提供并替换[第 18 关连续实录](gameplay/videos/harbor-chase-720x1280.mp4)，平台 `6325005`，720×1280、29.60 秒，保留游戏声音，前 5 秒进入追逐 |
+
+两段均为 MP4、H.264、yuv420p、30 fps、AAC。按本应用 H5 素材库提示核对横片 16:9 且至少 15 秒、录屏 15 秒至 30 分钟、截图 3 至 10 张且同一比例。浏览器触屏模拟实际运行，未使用概念图替代游戏截图。17 个文件的尺寸、校验值、视频时长和录制关卡见[本轮清单](media-manifest.json)，其中日期为 UTC。
+
+| 顺序 | 实际画面 | TapTap 图片 ID |
+| --- | --- | --- |
+| 1 | [跨栏](gameplay/screenshots/harbor-01-overpass.jpg) | 1659854 |
+| 2 | [同道竞速](gameplay/screenshots/harbor-03-duel.jpg) | 1659856 |
+| 3 | [滑铲](gameplay/screenshots/harbor-02-slide.jpg) | 1659859 |
+| 4 | [岔路](gameplay/screenshots/harbor-04-fork.jpg) | 1659857 |
+| 5 | [追击](gameplay/screenshots/harbor-05-pursuit.jpg) | 1659858 |
+| 6 | [灯塔海岸](gameplay/screenshots/harbor-08-lighthouse.jpg) | 1659852 |
+| 7 | [最后冲刺](gameplay/screenshots/harbor-06-finish.jpg) | 1659855 |
+| 8 | [满星追回](gameplay/screenshots/harbor-07-recapture.jpg) | 1659853 |
+| 9 | [委托航图](gameplay/screenshots/harbor-09-map.jpg) | 1659860 |
+
+下文为历史记录。同名媒体路径现已更新到本轮，旧文件可从当时的 Git 版本取回。
+
 ## 2026-12-22 TapTap H5 生产候选
 
 - 原应用 `1003107`（开发者 `492506`），广告变现已生效，TapTap MCP 当次返回竖屏广告位 `1054324`。沿用无尽局暂停页的可选五秒碰撞保护奖励，正常玩法与免费重试可用。

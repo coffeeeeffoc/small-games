@@ -28,6 +28,8 @@ export type GameAssets = {
   models: any;
   facades: cc.Texture2D;
   horizon: cc.Texture2D;
+  port: cc.Texture2D;
+  quay: cc.Texture2D;
   audio: Record<string, cc.AudioClip>;
   images: Record<string, any>;
   archive: Archive;
@@ -42,6 +44,8 @@ export async function loadAssets(web = false): Promise<GameAssets> {
   }
   const files = {
     harbor: '.jpg',
+    chart: '.jpg',
+    nautical: '.png',
     icons: '.png',
     title: '.png',
     streets: '.jpg',
@@ -64,9 +68,9 @@ export async function loadAssets(web = false): Promise<GameAssets> {
     'plaza',
     'pursuit',
   ];
-  const [models, image, sky, pics, sounds, archive] = await Promise.all([
+  const [models, image, sky, portImage, stone, pics, sounds, archive] = await Promise.all([
     load('city-models', cc.JsonAsset, '.json'),
-    ...['walls', 'horizon'].map((key) =>
+    ...['walls', 'horizon', 'port', 'quay'].map((key) =>
       load(web ? key : key + '/texture', web ? cc.ImageAsset : cc.Texture2D, '.jpg'),
     ),
     Promise.all(
@@ -89,17 +93,18 @@ export async function loadAssets(web = false): Promise<GameAssets> {
     ),
     new Archive().open(),
   ]);
-  const facades = web ? new cc.Texture2D() : image;
-  const horizon = web ? new cc.Texture2D() : sky;
-  if (web) {
-    facades.image = image;
-    horizon.image = sky;
-  }
-  facades.setFilters(cc.Texture2D.Filter.LINEAR, cc.Texture2D.Filter.LINEAR);
+  const texture = (asset: any) => {
+    const t: cc.Texture2D = web ? new cc.Texture2D() : asset;
+    if (web) t.image = asset;
+    t.setFilters(cc.Texture2D.Filter.LINEAR, cc.Texture2D.Filter.LINEAR);
+    return t;
+  };
   return {
     models: models.json || models,
-    facades,
-    horizon,
+    facades: texture(image),
+    horizon: texture(sky),
+    port: texture(portImage),
+    quay: texture(stone),
     audio: Object.fromEntries(sounds),
     images: Object.fromEntries(pics),
     archive,
@@ -185,7 +190,14 @@ export class ChaseGame {
       if (this.hud) this.hud.key = '';
     });
     this.selected = this.harbor.unlocked;
-    this.world = new World(scene, assets.models, assets.facades, assets.horizon);
+    this.world = new World(
+      scene,
+      assets.models,
+      assets.facades,
+      assets.horizon,
+      assets.port,
+      assets.quay,
+    );
     this.hud = new Hud(scene, assets.images);
     const effects = new cc.Node('晴港 · 动作音效'),
       bg = new cc.Node('晴港 · 乐队');
@@ -287,7 +299,13 @@ export class ChaseGame {
         !h.busy &&
         !this.spin,
     );
-    if (!this.disposed && h.online && !this.origin) {
+    if (this.disposed || this.origin) return;
+    if (h.serviceClosed) {
+      // The first request may finish after the player has already opened a page.
+      if (this.screen === 'mail' || this.screen === 'friends') this.home();
+      else if (this.screen !== 'home') preparePage(this);
+      this.hud.key = '';
+    } else if (h.online) {
       this.selected = h.unlocked;
       this.hud.key = '';
       if (this.screen !== 'home') preparePage(this);
@@ -591,7 +609,7 @@ export class ChaseGame {
           await this.connection;
         }).then(() => {
           if (this.disposed || page !== this.page) return;
-          if (this.harbor.online) this.command('start');
+          if (this.harbor.online || this.harbor.serviceClosed) this.command('start');
           else this.say('暂时离线 · 再点一次按本机进度开始');
         });
         return;
@@ -1062,6 +1080,7 @@ export class ChaseGame {
       dash: r.dash,
       online: this.harbor.online,
       connected: !this.harbor.fault && this.harbor.online,
+      serviceClosed: this.harbor.serviceClosed,
       balance: this.harbor.wallet.balance,
       gear: this.gear,
       unlocked: this.harbor.unlocked,

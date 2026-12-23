@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 const source = new URL('../assets/resources/art/', import.meta.url);
 
-// H5 and Creator consume the same scenery. Athlete builds both live figures at
-// runtime, so the previous Blender rig stays in the source project only.
+// H5 and Creator only need two Blender props. The original meshes remain in the
+// source project for silhouette checks against the new procedural models.
 export async function packArt(output, { web = false } = {}) {
   await mkdir(output, { recursive: true });
   for (const name of await readdir(source)) {
@@ -14,6 +14,9 @@ export async function packArt(output, { web = false } = {}) {
     if (name === 'city-models.json') {
       const model = JSON.parse(await readFile(file, 'utf8'));
       delete model.rig;
+      const { stall, bench } = model.meshes;
+      if (!stall || !bench) throw new Error('Missing harbor scenery');
+      model.meshes = { stall, bench };
       await writeFile(join(output, name), JSON.stringify(model));
     } else {
       await cp(file, join(output, name));

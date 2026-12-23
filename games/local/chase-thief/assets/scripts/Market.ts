@@ -186,7 +186,8 @@ function shop(p: Paint, g: ChaseGame, theme: number) {
     const bottom = y + (step - 12) * 0.68;
     p.bevel(left, bottom - 15, 84, 30, fill, 15);
     if (!owned) p.icon(8, left + 16, bottom, 28);
-    p.outlined(tag, left + (owned ? 42 : 50), bottom, 16, 60);
+    if (owned) p.outlined(tag, left + 42, bottom, 16, 60);
+    else p.text(tag, left + 50, bottom, 16, '#622607', 48);
     p.text(
       item.slot + (item.days ? ' · 7天' : ''),
       345,
@@ -260,7 +261,8 @@ function detail(p: Paint, g: ChaseGame, theme: number) {
 }
 function tasks(p: Paint, g: ChaseGame) {
   const net = g.harbor;
-  heading(p, g, '任务手册', 4, '通关或有效竞速计次 · 零点刷新 · 钱包 ' + net.wallet.balance, true);
+  const goal = net.online ? '通关或有效竞速计次' : '委托通关计次';
+  heading(p, g, '任务手册', 4, goal + ' · 零点刷新 · 钱包 ' + net.wallet.balance, true);
   const h = p.h;
   p.panel(14, 127, 362, h - 150);
   const signed = net.wallet.lastSign >= net.day;
@@ -321,8 +323,9 @@ function wheel(p: Paint, g: ChaseGame) {
     r = Math.min(162, (h - 334) * 0.5);
   p.panel(15, 128, 360, h - 152);
   const cy = Math.max(153 + r, center);
-  p.circle(195, cy + 5, r + 1, '#a33920');
-  p.circle(195, cy, r, '#e56917', '#ffe187', 5);
+  p.circle(195, cy + 4, r + 1, '#64391d');
+  p.circle(195, cy, r, p.metal(cy - r, r * 2), '#854220', 1.6);
+  p.circle(195, cy, r - 5, '#10304b', '#ffe4a6', 1.79);
   const spin = g.spin,
     pool = spin?.pool || w.prizes;
   const turn = spin ? 1 - ((spin.end - g.ambient) / (spin.end - spin.begin)) ** 4 : 0;
@@ -338,13 +341,13 @@ function wheel(p: Paint, g: ChaseGame) {
     c.closePath();
     c.fillStyle = [
       '#fff5cc',
-      '#3ea6ef',
+      '#1b5877',
       '#fff4d9',
-      '#ff9953',
+      '#b5432a',
       '#fff4d9',
-      '#33beab',
+      '#137668',
       '#fff4d9',
-      '#a67bf4',
+      '#634978',
     ][i];
     c.fill();
     c.lineWidth = 2.5;
@@ -359,13 +362,13 @@ function wheel(p: Paint, g: ChaseGame) {
       i % 2 ? light : ink,
       r * 0.44,
     );
-    p.circle(0, -r + 5, 3.6, '#fff5ba');
+    p.pin(0, -r + 5, 3.36);
     c.restore();
   }
   c.restore();
   p.path([174, cy - r - 8, 216, cy - r - 8, 195, cy - r + 32], '#e83825', 2, true);
   p.circle(195, cy - r - 5, 9, '#ffde30', '#ad2e11', 3);
-  p.circle(195, cy, 43, '#1455b4', '#ffc746', 4);
+  p.disc(195, cy, 92);
   p.icon(11, 195, cy, 72);
   const disabled = !!spin || (!free && (!spins || W.balance < 30));
   const label =

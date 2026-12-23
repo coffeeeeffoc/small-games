@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import { active } from '../assets/scripts/Harbor.ts';
+import { preparePage } from '../assets/scripts/Menus.ts';
 import * as simulation from '../assets/scripts/core/simulation.ts';
 import * as progress from '../assets/scripts/core/progress.ts';
 import { pilot, compare } from '../assets/scripts/core/race.ts';
@@ -52,6 +53,7 @@ async function harness(port) {
     pilot,
     compare,
     active,
+    preparePage,
     globalThis: environment,
     cc,
   });
@@ -75,6 +77,29 @@ async function harness(port) {
   c.installInput();
   return { c, events, listeners, viewEvents, inputEvents, cc, environment };
 }
+
+test('a late disabled response refreshes local tips and closes online-only pages', async () => {
+  const { c } = await harness();
+  c.harbor = {
+    async connect() {
+      this.serviceClosed = true;
+    },
+  };
+  c.home = () => {
+    c.screen = 'home';
+  };
+  for (const id of ['mail', 'friends', 'board', 'profile', 'tasks']) {
+    c.screen = id;
+    c.page = { id };
+    c.guide = '正在联网';
+    await c.openArchive();
+    if (id === 'mail' || id === 'friends') assert.equal(c.screen, 'home');
+    else {
+      assert.equal(c.screen, id);
+      assert.ok(c.guide && !/在线|联网|云端/.test(c.guide));
+    }
+  }
+});
 
 test('swipes trigger at threshold before release, once per touch, and cancel clears pending input', async () => {
   const { c, inputEvents } = await harness();
@@ -306,13 +331,16 @@ test('pause menu only offers protection for eligible runs, handles pending and s
     controls = [];
   const draw = await compile('../assets/scripts/Play.ts', 'drawPause', {
     globalThis: host,
+    ink: '#112f48',
     plain: (p, text) => notes.push(text),
   });
   const p = {
     h: 660,
     panel() {},
-    bevel() {},
-    outlined() {},
+    crest() {},
+    lifeButton(id, label, icon, x, y, d) {
+      controls.push({ id, x: x - d / 2, y: y - d / 2, w: d, h: d });
+    },
     text() {},
     paragraph(text) {
       notes.push(text);
@@ -330,7 +358,8 @@ test('pause menu only offers protection for eligible runs, handles pending and s
   function render() {
     controls.length = notes.length = 0;
     draw(p, state);
-    assert.ok(visible('resume'));
+    for (const action of ['resume', 'retry', 'settings', 'home', 'return'])
+      assert.ok(visible(action));
     assert.ok(
       controls.every(
         (b) =>

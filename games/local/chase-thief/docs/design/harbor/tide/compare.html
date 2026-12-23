@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>小贼哪里跑 · 晴港海岸复审对照</title>
+    <style>
+      :root { color-scheme: light; font: 16px/1.6 system-ui, "Microsoft YaHei", sans-serif; color: #173551; background: #f5efdf }
+      body { margin: 0 auto; max-width: 840px; padding: 24px 14px 80px }
+      a { color: #075b76; text-underline-offset: 4px }
+      nav { display: flex; flex-wrap: wrap; gap: 7px 18px }
+      h1 { line-height: 1.25; margin: .65em 0 .5em }
+      h2 { margin: 1.7em 0 .4em; font-size: 1.24rem }
+      .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 390px)); gap: 12px }
+      figure { margin: 0; background: #132f47; color: #ffdc98 }
+      figcaption { text-align: center; padding: .4em 0; font-size: .9em }
+      .frame { aspect-ratio: 390 / 844; display: grid; align-items: center; overflow: hidden }
+      .frame > div { background: url(target.jpg) no-repeat; aspect-ratio: var(--w) / 809; background-size: calc(1942 / var(--w) * 100%) 100%; background-position: calc(100% * var(--x) / (1942 - var(--w))) center }
+      .actual { background: url(release.jpg) no-repeat; background-size: 500% 100%; background-position: var(--pos) center }
+      img { display: block; width: 100%; max-width: 792px }
+    </style>
+  </head>
+  <body>
+    <small>小贼哪里跑　/　TapTap H5　/　V-20261224</small>
+    <h1>晴港海岸复审对照</h1>
+    <p>上排是上次提交的截图，下排是本次生产包的画面。各列分别展示跨栏、滑铲和第 18 关结算。两次操作时机有少量差异。</p>
+    <nav><a href="#home">首页</a><a href="#cases">选关</a><a href="#run">追逐</a><a href="#pause">暂停</a><a href="#win">结算</a><a href="target.jpg">设计原图</a><a href="release.jpg">生产包画面</a></nav>
+    <p><img src="before-after.jpg" alt="旧版与新版实际运行对照" /></p>
+    <p>以下每组左侧为开发前的构图参考，右侧为解压 H5 包在 Chromium 中运行的截图。两侧按相同画框展示，参考图按原比例居中。生产包在服务关闭时使用本机档案。</p>
+    <h2 id="home">首页 · 留出两名角色的视线</h2>
+    <section class="pair" style="--x:0;--w:402;--pos:0%"></section>
+    <h2 id="cases">选关 · 把委托目标和出发动作放在同一张航图上</h2>
+    <section class="pair" style="--x:406;--w:366;--pos:25%"></section>
+    <h2 id="run">追逐 · 在消失点上方读出追距</h2>
+    <section class="pair" style="--x:777;--w:385;--pos:50%"></section>
+    <h2 id="pause">暂停 · 用救生圈分组次要操作</h2>
+    <section class="pair" style="--x:1168;--w:382;--pos:75%"></section>
+    <h2 id="win">结算 · 先看星数与成绩，再决定下一步</h2>
+    <section class="pair" style="--x:1557;--w:385;--pos:100%"></section>
+    <script>
+      for (const pair of document.querySelectorAll('.pair')) {
+        pair.innerHTML = '<figure><figcaption>设计参考</figcaption><div class="frame"><div></div></div></figure><figure><figcaption>生产包 · 390 × 844</figcaption><div class="frame actual"></div></figure>';
+      }
+    </script>
+  </body>
+</html>

@@ -1,5 +1,9 @@
 import * as cc from 'cc';
 import { Batch, rgb, disposeMeshNode } from './Geometry.ts';
+import { waterfront } from './Waterfront.ts';
+import { Silhouette } from './Silhouette.ts';
+import { cargoMesh, cargoShadow } from './Cargo.ts';
+import type { District, ObstacleType } from './core/route.ts';
 import { Runner } from './Athlete.ts';
 import { material } from './Materials.ts';
 import {
@@ -15,24 +19,26 @@ import { visibleObstacles, visibleCoins, RULES } from './core/simulation.ts';
 import type { Run } from './core/simulation.ts';
 
 const SKY = new cc.Color(92, 199, 252, 255);
-const DISTRICT_STYLE = {
-  'old-town': { facades: [0, 1], height: 7, road: '#ecdcc8', tint: [1, 1, 1, 1] },
-  alley: { facades: [2, 4], height: 5.6, road: '#ccdae1', tint: [0.94, 1, 0.98, 1] },
-  market: { facades: [3, 5], height: 7, road: '#ffd9b2', tint: [1, 0.93, 0.87, 1] },
-};
+const PAVERS = { 'old-town': '#e8d9cb', alley: '#cedadf', market: '#f5d4af' };
 const radians = 180 / Math.PI;
 export class World {
   root: cc.Node;
   camera: cc.Camera;
   chunks = new Map<number, cc.Node>();
+  private upcoming?: { index: number; parts: Generator<void, cc.Node> };
   objects = new Map<string, cc.Node>();
   meshes = new Map<string, cc.Mesh>();
   contactMesh: cc.Mesh;
+  playerCast: Silhouette;
+  thiefCast: Silhouette;
   playerShadow: cc.Node;
   thiefShadow: cc.Node;
   solid: cc.Material;
   facade: cc.Material;
+  port: cc.Material;
+  hardware: cc.Material;
   road: cc.Material;
+  water: cc.Material;
   shadow: cc.Material;
   backdrop: cc.Node;
   sky: cc.Material;
@@ -51,13 +57,23 @@ export class World {
   homeTime = 0;
   art: any;
   scene: cc.Scene;
-  constructor(scene: cc.Scene, art: any, texture: cc.Texture2D, horizon: cc.Texture2D) {
+  constructor(
+    scene: cc.Scene,
+    art: any,
+    texture: cc.Texture2D,
+    horizon: cc.Texture2D,
+    port: cc.Texture2D,
+    quay: cc.Texture2D,
+  ) {
     this.scene = scene;
     this.art = art;
     this.solid = material('city-solid');
     this.facade = material('city-facade', texture);
-    this.road = material('city-road');
+    this.port = material('city-facade', port);
+    this.hardware = material('city-hardware');
+    this.road = material('city-road', quay);
     this.shadow = material('city-shadow');
+    this.water = material('city-sea');
     this.root = new cc.Node('City world');
     scene.addChild(this.root);
     const cam = new cc.Node('Follow camera');
@@ -86,54 +102,23 @@ export class World {
           [Math.cos(b), 0, Math.sin(b)],
           [0, 0, 0],
         ],
-        [0.055, 0.107, 0.25, 0.35],
+        [0.055, 0.107, 0.25, 0.38],
         [0, 1, 0],
       );
+      const colors = contact.data.colors;
+      colors[colors.length - 9] = colors[colors.length - 5] = 0;
     }
     this.contactMesh = cc.utils.createMesh(contact.data as any, undefined, {
       calculateBounds: true,
     });
     this.playerShadow = this.contact(this.root, 0.48, 0.28);
     this.thiefShadow = this.contact(this.root, 0.48, 0.28);
-    for (const [name, data] of Object.entries(art.meshes)) {
-      if (name !== 'coin') continue;
-      const coin = new Batch();
-      coin.add(data as any, 0, -0.35, 0, 1, 0, rgb('#ffaf0b'));
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 20; i++) {
-          const point = (n: number, r: number, z: number) => [
-            Math.cos((n * Math.PI) / 10) * r,
-            Math.sin((n * Math.PI) / 10) * r,
-            side * z,
-          ];
-          coin.quad(
-            [
-              point(i, 0.197, 0.074),
-              point(i, 0.235, 0.057),
-              point(i + 1, 0.235, 0.057),
-              point(i + 1, 0.197, 0.074),
-            ],
-            rgb(i > 1 && i < 11 ? '#fffba1' : '#ffdb39'),
-            [0, 0.6, side * 0.8],
-          );
-          if (i % 2 === 0)
-            coin.quad(
-              [
-                [0, 0, 0.08 * side],
-                point(i + 1, i % 4 ? 0.076 : 0.162, 0.08),
-                point(i + 3, i % 4 ? 0.162 : 0.076, 0.08),
-                [0, 0, 0.08 * side],
-              ],
-              rgb(i > 7 && i < 15 ? '#ffda1e' : '#fff594'),
-              [0, 0.75, side * 0.65],
-            );
-        }
-      }
-      this.meshes.set(
-        name,
-        cc.utils.createMesh(coin.data as any, undefined, { calculateBounds: true }),
-      );
-    }
+    this.playerCast = new Silhouette(this.root);
+    this.thiefCast = new Silhouette(this.root);
+    this.meshes.set(
+      'coin',
+      cc.utils.createMesh(cargoMesh('coin') as any, undefined, { calculateBounds: true }),
+    );
   }
   contact(parent: cc.Node, x: number, z: number) {
     const n = new cc.Node('Contact shadow');
@@ -158,6 +143,7 @@ export class World {
     }
     for (const n of this.chunks.values()) disposeMeshNode(n);
     this.chunks.clear();
+    this.upcoming = undefined;
     for (const n of this.objects.values()) this.releaseObject(n);
     this.objects.clear();
     this.seed = run.seed;
@@ -168,9 +154,15 @@ export class World {
     this.struck = null;
     this.playerStop = this.rivalStop = 0;
   }
+  // Build ahead in small slices, but fill the visible area synchronously on
+  // entry or a replay seek. No GPU objects are allocated until the last slice.
   chunk(index: number, run: Run) {
-    const parent = new cc.Node('Street ' + index);
-    this.root.addChild(parent);
+    const parts = this.assemble(index, run);
+    let piece = parts.next();
+    while (!piece.done) piece = parts.next();
+    return piece.value;
+  }
+  private *assemble(index: number, run: Run): Generator<void, cc.Node> {
     const start = index * 40;
     const gaps = [];
     for (
@@ -184,8 +176,11 @@ export class World {
         ),
       );
     }
-    const solids = new Batch(),
-      facades = new Batch(),
+    const solids = new Batch();
+    const facings: Batch[] = [];
+    const facades = new Batch(),
+      harbor = new Batch(),
+      water = new Batch(),
       road = new Batch(),
       shadows = new Batch();
     const point = (s: number, offset: number, dy = 0) => {
@@ -195,7 +190,7 @@ export class World {
     for (let s = start; s < start + 40; s += 2) {
       const a = sampleRoute(s, run.seed, run.departure),
         b = sampleRoute(s + 2, run.seed, run.departure);
-      const color = rgb(this.light?.road || DISTRICT_STYLE[a.district].road);
+      const color = rgb(this.light?.road || PAVERS[a.district]);
       for (const lane of [0, 1, 2]) {
         const hole = gaps.find(
           (o) => o.lane === lane && s >= o.at - GAP.length / 2 && s < o.at + GAP.length / 2,
@@ -274,6 +269,30 @@ export class World {
               rgb(['#927654', '#4b3b2b', '#1a2020'][layer]),
               [0, 0, z < hole.at ? 1 : -1],
             );
+          // Staggered blocks give the recessed quay wall a visible scale.
+          const inner = z < hole.at ? 1 : -1;
+          for (let layer = 0; layer < 4; layer++) {
+            for (let k = 0; k < 6; k++) {
+              const u = (k + (layer % 2) * 0.5) / 6;
+              const t = Math.min(1, u + 1 / 6);
+              const mid = edge(
+                z + inner * 0.016,
+                left + (GAP.width * (u + t)) / 2,
+                -0.193 - 0.26 * layer,
+              );
+              const color = ['#88715a', '#665344', '#493f35', '#313036'][layer];
+              solids.box(
+                mid[0],
+                mid[1],
+                mid[2],
+                a.laneWidth * GAP.width * (t - u) - 0.018,
+                0.226,
+                0.068,
+                rgb(color),
+                a.heading,
+              );
+            }
+          }
           for (let k = 0; k < 6; k++) {
             const lip = edge(z, left + (GAP.width * (k + 0.5)) / 6);
             const rough = hash(hole.wave * 31 + k, run.seed);
@@ -285,6 +304,19 @@ export class World {
               0.18 + rough * 0.08,
               0.2 + rough * 0.12,
               rgb(k % 2 ? '#b4a487' : '#c9b99a'),
+              a.heading,
+            );
+          }
+          for (let k = 0; k < 12; k++) {
+            const lip = edge(z - inner * 0.086, left + (GAP.width * (k + 0.5)) / 12);
+            solids.box(
+              lip[0],
+              lip[1] + 0.049,
+              lip[2],
+              (a.laneWidth * GAP.width) / 12,
+              0.039,
+              0.125,
+              rgb(k % 2 ? '#222a37' : '#ffc729'),
               a.heading,
             );
           }
@@ -314,25 +346,58 @@ export class World {
         }
       }
       for (const side of [-1, 1]) {
+        const edge = (t: number, offset: number, y: number) => {
+          const width = t === 0 ? a.width : b.width;
+          return point(s + t, side * (width * 0.5 + offset), y);
+        };
+        // A continuous face closes the exposed strip between the two grades.
         solids.quad(
-          [
-            point(s, side * (a.width / 2 + 0.02), 0.1),
-            point(s, side * (a.width / 2 + 2.15), 0.1),
-            point(s + 2, side * (b.width / 2 + 2.15), 0.1),
-            point(s + 2, side * (b.width / 2 + 0.02), 0.1),
-          ],
-          rgb('#d5c3b0'),
-          [0, 1, 0],
+          [edge(0, 0, -0.13), edge(2, 0, -0.13), edge(2, 0, 0.09), edge(0, 0, 0.09)],
+          rgb('#ac967e'),
+          [-side, 0, 0],
+        );
+        solids.quad(
+          [edge(0, 0, 0.09), edge(2, 0, 0.09), edge(2, 0.031, 0.125), edge(0, 0.031, 0.125)],
+          rgb('#ffedc4'),
+          [-side, 0.83, 0],
         );
         solids.quad(
           [
-            point(s, (side * a.width) / 2, 0.025),
-            point(s, side * (a.width / 2 + 0.1), 0.025),
-            point(s + 2, side * (b.width / 2 + 0.1), 0.025),
-            point(s + 2, (side * b.width) / 2, 0.025),
+            edge(0, 0.031, 0.125),
+            edge(2, 0.031, 0.125),
+            edge(2, 0.235, 0.123),
+            edge(0, 0.235, 0.123),
           ],
-          rgb('#e1d8bc'),
+          rgb(s % 4 ? '#e3d6c3' : '#edd5ab'),
           [0, 1, 0],
+        );
+        road.quad(
+          [
+            edge(0, 0.235, 0.111),
+            edge(2, 0.235, 0.111),
+            edge(2, 2.64, 0.111),
+            edge(0, 2.64, 0.111),
+          ],
+          rgb('#f5e5cc'),
+          [0, 1, 0],
+          [0, s, 0, s + 2, 2.405, s + 2, 2.405, s],
+        );
+        solids.quad(
+          [edge(0, 2.61, 0.111), edge(2, 2.61, 0.111), edge(2, 2.61, -2.21), edge(0, 2.61, -2.21)],
+          rgb('#d5b078'),
+          [side, 0, 0],
+        );
+        const coast = [
+          edge(0, 2.46, -1.54),
+          edge(2, 2.46, -1.54),
+          [side * 111, b.y - 1.54, s + 2],
+          [side * 111, a.y - 1.54, s],
+        ];
+        water.quad(
+          coast,
+          this.light?.sky || [1, 1, 1, 1],
+          [0, 1, 0],
+          coast.flatMap(([x, _, z]) => [x, z]),
         );
       }
       // Pale dashed seams mark the lanes, stopping before a trench or fork.
@@ -357,6 +422,42 @@ export class World {
         }
       }
       if (a.split > 0.58) {
+        const begins = sampleRoute(s - 2, run.seed, run.departure).split <= 0.58;
+        if (begins || b.split <= 0.58) {
+          const z = begins ? s : s + 2;
+          solids.quad(
+            [point(z, -0.8, 0), point(z, 0.8, 0), point(z, 0.8, 0.38), point(z, -0.8, 0.38)],
+            rgb('#575a53'),
+            [0, 0, begins ? -1 : 1],
+          );
+          for (let i = 0; i < 8; i++) {
+            const x = -0.8 + i * 0.2;
+            const at = point(z + (begins ? -0.025 : 0.025), x + 0.1, 0.203);
+            solids.box(
+              at[0],
+              at[1],
+              at[2],
+              0.183,
+              0.213,
+              0.044,
+              rgb(i % 2 ? '#2f2b29' : '#ffae26'),
+              a.heading,
+            );
+          }
+        }
+        for (const side of [-1, 1]) {
+          const x = side * 0.733;
+          solids.quad(
+            [
+              point(s, x - 0.064, 0.4),
+              point(s, x + 0.064, 0.4),
+              point(s + 2, x + 0.064, 0.4),
+              point(s + 2, x - 0.064, 0.4),
+            ],
+            rgb(s % 4 ? '#fff2cc' : '#d8ae77'),
+            [0, 1, 0],
+          );
+        }
         solids.quad(
           [
             point(s, -0.8, 0.38),
@@ -364,7 +465,7 @@ export class World {
             point(s + 2, 0.8, 0.38),
             point(s + 2, -0.8, 0.38),
           ],
-          rgb('#d2c8ae'),
+          rgb(s % 4 ? '#b49270' : '#c69b70'),
           [0, 1, 0],
         );
         solids.quad(
@@ -384,267 +485,28 @@ export class World {
         );
       }
     }
+    const block = {
+      run,
+      gaps,
+      solids,
+      facades,
+      harbor,
+      water,
+      shadows,
+      point,
+      meshes: this.art.meshes,
+      theme: this.wardrobe?.['主题'],
+      light: this.light,
+    };
     for (let s = start + 5; s < start + 40; s += 10) {
-      const p = sampleRoute(s, run.seed, run.departure),
-        info = segmentInfo(p.index, run.seed, run.departure);
-      const yaw = p.heading;
-      const style = DISTRICT_STYLE[p.district];
-      for (const side of [-1, 1]) {
-        const r = hash(Math.floor(s) * 7 + side, run.seed),
-          variant = style.facades[Math.floor(r * style.facades.length)];
-        const height = style.height + hash(Math.floor(s) * 9 + side, run.seed) * 2.8;
-        const length = 10.12,
-          front = p.width / 2 + 1.75,
-          depth = 5.8;
-        const q = point(s, side * (front + depth / 2));
-        const wall = rgb(
-          ['#fff4d8', '#ffc983', '#b9dacc', '#ffcf74', '#dee7f4', '#f69c7a'][variant],
-        );
-        solids.box(q[0], p.y + height / 2, q[2], depth, height, length, wall, yaw);
-        for (const dy of [0.25, height / 3, (height * 2) / 3, height]) {
-          const e = point(s, side * (front + depth / 2 - 0.12));
-          solids.box(e[0], p.y + dy, e[2], depth + 0.3, 0.16, length + 0.08, rgb('#dbd1b9'), yaw);
-        }
-        const roof = point(s, side * (front + depth / 2));
-        solids.box(
-          roof[0],
-          p.y + height + 0.18,
-          roof[2],
-          depth + 0.5,
-          0.3,
-          length + 0.4,
-          rgb(this.light?.roof || '#c65331'),
-          yaw,
-        );
-        for (let k = -2; k <= 2; k++) {
-          const tile = point(s + k * 1.9, side * (front + depth / 2));
-          solids.box(
-            tile[0],
-            p.y + height + 0.37,
-            tile[2],
-            depth + 0.46,
-            0.1,
-            0.14,
-            rgb(this.light?.roof || '#f79658'),
-            yaw,
-          );
-        }
-        // Front wall is a true plane on a 3D building, with separate physical trim and props.
-        const wallPoint = (along: number) => [
-          p.x + Math.cos(yaw) * side * (front - 0.025) + Math.sin(yaw) * along,
-          p.y,
-          p.z - Math.sin(yaw) * side * (front - 0.025) + Math.cos(yaw) * along,
-        ];
-        const a = wallPoint(-length / 2),
-          b = wallPoint(length / 2);
-        const col = variant % 3,
-          row = Math.floor(variant / 3);
-        const u0 = (col + 0.008) / 3,
-          u1 = (col + 1 - 0.008) / 3,
-          v0 = (row + 0.992) / 2,
-          v1 = (row + 0.008) / 2;
-        facades.quad(
-          [
-            [a[0], p.y, a[2]],
-            [b[0], p.y, b[2]],
-            [b[0], p.y + height, b[2]],
-            [a[0], p.y + height, a[2]],
-          ],
-          this.light?.walls ? [...this.light.walls, 1] : style.tint,
-          [-side * Math.cos(yaw), 0, side * Math.sin(yaw)],
-          [u0, v0, u1, v0, u1, v1, u0, v1],
-        );
-        // Project details in the tangent frame of a single villa, independent
-        // of the next turn. Window bays line up with the underlying painted tile.
-        const local = (u: number, depth: number, h: number) => [
-          p.x + Math.cos(yaw) * side * (front - depth) + Math.sin(yaw) * u,
-          p.y + h,
-          p.z - Math.sin(yaw) * side * (front - depth) + Math.cos(yaw) * u,
-        ];
-        const trim = (
-          u: number,
-          d: number,
-          y: number,
-          w: number,
-          h: number,
-          l: number,
-          color: string,
-        ) => {
-          const t = local(u, d, y);
-          solids.box(t[0], t[1], t[2], w, h, l, rgb(color), yaw);
-        };
-        const tint =
-          this.light?.awning ||
-          ['#f04b39', '#117bb1', '#39b398', '#f44e40', '#459fe6', '#ff6346'][variant];
-        if (p.district !== 'alley' || r > 0.56) {
-          const rows = p.district === 'market' ? [-3.19, 0, 3.19] : r > 0.45 ? [-2.76, 2.76] : [0];
-          const h = height * 0.315;
-          for (const bay of rows)
-            for (let i = 0; i < 7; i++) {
-              const a = bay + (i - 3.5) * 0.409;
-              const col = rgb(i % 2 ? '#fff8de' : tint);
-              solids.quad(
-                [
-                  local(a, 0, h),
-                  local(a + 0.41, 0, h),
-                  local(a + 0.41, 1.34, h - 0.42),
-                  local(a, 1.34, h - 0.42),
-                ],
-                col,
-                [-side * 0.34, 0.9, 0],
-              );
-              solids.quad(
-                [
-                  local(a, 1.34, h - 0.42),
-                  local(a + 0.41, 1.34, h - 0.42),
-                  local(a + 0.41, 1.34, h - 0.6),
-                  local(a, 1.34, h - 0.6),
-                ],
-                col,
-                [-side, 0.2, 0],
-              );
-              solids.quad(
-                [
-                  local(a, 1.34, h - 0.6),
-                  local(a + 0.41, 1.34, h - 0.6),
-                  local(a + 0.32, 1.34, h - 0.68),
-                  local(a + 0.085, 1.34, h - 0.68),
-                ],
-                col,
-                [-side, 0.2, 0],
-              );
-            }
-        }
-        if (p.district === 'market') {
-          const v = local(1.6, 1.02, 0.07);
-          solids.add(this.art.meshes.stall, v[0], v[1], v[2], 0.75, yaw - (side * Math.PI) / 2);
-        }
-        if (p.district === 'alley' || r > 0.42) {
-          const dy = height * 0.357;
-          trim(0, 0.36, dy, 0.88, 0.15, 4.62, '#fff2dc');
-          trim(0, 0.73, dy + 0.65, 0.07, 0.085, 4.6, '#166081');
-          for (let i = -5; i <= 5; i++)
-            trim(i * 0.44, 0.73, dy + 0.33, 0.045, 0.68, 0.045, '#14607c');
-        }
-        const palm = hash(s * 2 + side * 13, run.seed);
-        const pot = local(-3.68, 1.12, 0.12);
-        solids.add(this.art.meshes.pot, pot[0], pot[1], pot[2], 1.48, yaw);
-        const pink = this.wardrobe?.['主题'] === 'blossom';
-        if (palm > 0.51 && p.district !== 'alley') {
-          const height = 4.3 + palm * 1.22;
-          for (let j = 0; j < 8; j++)
-            trim(
-              -3.71 + 0.044 * j,
-              1.06 + 0.065 * j,
-              0.34 + ((j + 0.5) * height) / 8,
-              0.19,
-              0.04 + height / 8,
-              0.22,
-              j % 2 ? '#aa6133' : '#c07a3a',
-            );
-          // Curved, folded palm fronds meet at the top of a tapered trunk.
-          for (let j = 0; j < 10; j++) {
-            const a = j * Math.PI * 0.2 + palm,
-              reach = 1.55 + Math.sin(j * 8) * 0.39;
-            const leaf = (t: number, offset: number) => {
-              const len = t * reach,
-                span = offset * 0.29 * Math.sin(t * 3.08);
-              return local(
-                -3.4 + Math.cos(a) * len + Math.sin(a) * span,
-                1.53 + Math.sin(a) * len - Math.cos(a) * span,
-                0.34 +
-                  height +
-                  Math.sin(t * Math.PI) * 0.43 +
-                  (j % 2 ? 0.37 : -0.91) * t -
-                  Math.abs(span) * 0.54,
-              );
-            };
-            for (let k = 0; k < 5; k++)
-              for (const v of [-1, 1]) {
-                const color = pink
-                  ? ['#ff8bb5', '#ffc3d7', '#f46e9e', '#ffd2e0']
-                  : ['#208346', '#6fb23e', '#4ba43e', '#a8d549'];
-                solids.quad(
-                  [
-                    leaf(k * 0.2, 0),
-                    leaf(k * 0.2, v),
-                    leaf((k + 1) * 0.2, v),
-                    leaf((k + 1) * 0.2, 0),
-                  ],
-                  rgb(color[(j + (v === 1 ? 1 : 0)) % 4]),
-                  [Math.cos(a) * 0.38, 0.77, Math.sin(a) * 0.4],
-                );
-              }
-          }
-        } else {
-          const t = local(3.68, 1.12, 0.11);
-          solids.add(
-            this.art.meshes[palm > 0.27 ? 'lamp' : 'bench'],
-            t[0],
-            t[1],
-            t[2],
-            0.9,
-            yaw - (side * Math.PI) / 2,
-          );
-        }
-        // Bright cascading flowers and a few warm lamps break up long straights.
-        for (let j = 0; j < 13; j++) {
-          const y = height * 0.39 + 0.22 * Math.cos(j * 2.4);
-          const u = (r > 0.5 ? 2.37 : -2.6) + Math.cos(j * 2) * 0.74;
-          trim(
-            u,
-            0.32 + 0.09 * Math.sin(j),
-            y,
-            0.24,
-            0.245,
-            0.32,
-            j % 3 ? ['#fb5083', '#f03152', '#fff2be'][j % 3] : '#239557',
-          );
-        }
-        if (this.wardrobe?.['主题'] === 'dusk') {
-          for (const k of [-3.25, 0, 3.25]) {
-            trim(k, 0.15, height * 0.55, 0.14, 0.54, 0.47, '#ffdd85');
-            trim(k, 0.18, 2.1, 0.13, 0.35, 0.31, '#ffe491');
-          }
-        }
-
-        const shadeA = point(s - 4, (side * p.width) / 2, 0.012),
-          shadeB = point(s + 4, (side * p.width) / 2, 0.012);
-        const shadeC = point(s + 5, side * (p.width / 2 - 1.35), 0.012),
-          shadeD = point(s - 3, side * (p.width / 2 - 1.35), 0.012);
-        if (!gaps.some((o) => Math.abs(o.at - s) < 7))
-          shadows.quad([shadeA, shadeB, shadeC, shadeD], [0.08, 0.145, 0.34, 0.15], [0, 1, 0]);
+      yield;
+      if (block.solids.data.positions.length > 41500 * 3) {
+        block.solids = new Batch();
+        facings.push(block.solids);
       }
-      if (p.split > 0.65) {
-        solids.add(this.art.meshes.pot, p.x, p.y + 0.38, p.z, 0.9, yaw);
-      }
-      // High decorations stay above the obstacle-reading corridor.
-      if (Math.floor(s / 10) % 4 === 2) {
-        const z = 5.9;
-        const cord = (t: number, y = 0) =>
-          point(s, (t - 0.5) * (p.width + 3.3), z - Math.sin(t * Math.PI) * 0.75 + y);
-        for (let j = 0; j < 13; j++) {
-          const a = j / 13,
-            b = (j + 1) / 13;
-          solids.quad(
-            [cord(a, 0.025), cord(b, 0.025), cord(b, -0.025), cord(a, -0.025)],
-            rgb('#785845'),
-            [0, 0, -1],
-          );
-          solids.quad(
-            [cord(a + 0.011), cord(b - 0.011), cord((a + b) / 2, -0.54), cord((a + b) / 2, -0.54)],
-            rgb(['#ffae1b', '#27b6dd', '#ff6045', '#fff0ba'][j % 4]),
-            [0, 0.45, -1],
-          );
-        }
-      }
-      if (info.landmark && Math.floor(s) % 80 < 10) {
-        const q = point(s, p.width / 2 + 6);
-        solids.box(q[0], p.y + 9, q[2], 3.5, 18, 3.5, rgb('#c9bc98'), yaw);
-        for (const h of [12, 15, 18])
-          solids.box(q[0], p.y + h, q[2], 5, 0.35, 5, rgb('#875039'), yaw);
-      }
+      waterfront(block, s);
     }
+    yield;
     if (run.mode === 'race' && run.limit >= start && run.limit < start + 40) {
       const end = sampleRoute(run.limit, run.seed, run.departure);
       const tile = end.width / 18;
@@ -680,153 +542,53 @@ export class World {
         }
       }
     }
+    const parent = new cc.Node('Street ' + index);
+    this.root.addChild(parent);
     road.node('Paved road', parent, this.road);
     solids.node('Architecture and props', parent, this.solid);
+    for (const mesh of facings) mesh.node('Market stalls', parent, this.solid);
     facades.node('Shop facades', parent, this.facade);
+    harbor.node('Waterfront villas', parent, this.port);
+    water.node('Bay', parent, this.water);
     shadows.node('Street shadows', parent, this.shadow);
     return parent;
   }
-  obstacleMesh(type: string, district: string, variant: number) {
-    const key = `${district}/${type}/${variant}`;
+  obstacleMesh(type: Exclude<ObstacleType, 'gap'>, district: District, variant: number) {
+    const key = district + '/' + type + '/' + variant;
     if (this.meshes.has(key)) return this.meshes.get(key)!;
-    const b = new Batch();
-    const source = this.art.meshes[type];
-    const colors = source.colors.slice();
-    const warm = ['#f88c23', '#f36a1a', '#ff9b35'][variant];
-    const accent = district === 'alley' ? '#2556b1' : district === 'market' ? '#ff8848' : '#ff6647';
-    for (let i = 0; i < colors.length; i += 4) {
-      const red = colors[i],
-        green = colors[i + 1];
-      const replacement =
-        type === 'barrier' || type === 'beam'
-          ? red > 0.67
-            ? '#fafaf2'
-            : '#183557'
-          : type === 'barrel'
-            ? green > 0.2
-              ? variant
-                ? '#f46a29'
-                : '#ff9f2b'
-              : '#164874'
-            : red > 0.51
-              ? warm
-              : red > 0.28
-                ? '#b95720'
-                : '#193450';
-      const rgbColor = rgb(replacement);
-      for (let j = 0; j < 3; j++) colors[i + j] = rgbColor[j];
-    }
-    b.add({ ...source, colors }, 0, type === 'barrel' ? -0.35 : 0);
-    const box = (x, y, z, w, h, d, color) => b.box(x, y, z, w, h, d, rgb(color));
-    if (type === 'barrier') {
-      box(0, 0.514, 0, 1.88, 0.47, 0.35, variant ? '#ce2420' : '#fa351d');
-      for (const z of [-0.18, 0.18]) {
-        for (let k = 0; k < 4; k++) {
-          const x = -0.93 + k * 0.436;
-          b.quad(
-            [
-              [x, 0.3, z],
-              [x + 0.214, 0.3, z],
-              [x + 0.421, 0.73, z],
-              [x + 0.207, 0.73, z],
-            ],
-            rgb('#fff6dd'),
-            [0, 0.34, z < 0 ? -1 : 1],
-          );
-        }
-      }
-      box(0, 0.738, 0, 1.91, 0.035, 0.377, rgb('#ffb234'));
-      for (const x of [-0.795, 0.795]) box(x, 0.117, 0, 0.18, 0.23, 0.43, rgb('#ff8626'));
-    } else if (type === 'beam') {
-      box(0, 1.708, 0, 2.24, 0.83, 0.294, variant ? '#0058b9' : '#0875d8');
-      box(0, 1.31, 0, 2.28, 0.091, 0.36, '#ffffff');
-      box(0, 2.08, 0, 2.28, 0.065, 0.36, '#3fcef9');
-      for (const x of [-0.776, 0, 0.776]) {
-        for (const side of [-1, 1]) {
-          b.quad(
-            [
-              [x, 1.37, -0.166],
-              [x + 0.284 * side, 1.665, -0.166],
-              [x + 0.284 * side, 1.894, -0.166],
-              [x, 1.61, -0.166],
-            ],
-            rgb('#fff6dc'),
-            [0, 0.6, -1],
-          );
-        }
-      }
-    } else if (type === 'crate' || type === 'cart') {
-      const width = type === 'crate' ? 0.82 : 1.6;
-      const front = type === 'crate' ? -0.489 : -0.595;
-      box(0, 1.26, front + 0.017, width * 0.95, 0.74, 0.031, '#a82c18');
-      for (const sign of [-1, 1]) {
-        const w = sign * 0.24;
-        b.quad(
-          [
-            [w - 0.076, 1.01, front],
-            [w + 0.076, 1.01, front],
-            [-w + 0.076, 1.51, front],
-            [-w - 0.076, 1.51, front],
-          ],
-          rgb('#fff09b'),
-          [0, 0.6, -1],
-        );
-      }
-      if (district === 'alley') {
-        // Cloth covers reuse the loaded silhouette so parcels still read as dodge-only obstacles.
-        box(
-          0,
-          type === 'crate' ? 0.48 : 1.08,
-          0,
-          type === 'crate' ? 0.98 : 1.64,
-          type === 'crate' ? 0.94 : 0.45,
-          0.94,
-          variant ? '#b49c7a' : '#809b9b',
-        );
-        box(0, 1.47, 0, width, 0.91, 0.84, variant ? '#78929b' : '#c6b18c');
-      } else if (district === 'market') {
-        for (const y of [0.3, 0.65, 1.15, 1.65])
-          for (const z of [-0.47, 0.47])
-            box(
-              0,
-              y + (type === 'cart' ? 0.28 : 0),
-              z,
-              width,
-              0.11,
-              0.025,
-              variant ? '#698c47' : '#ba723c',
-            );
-      }
-      for (const z of [-0.44, 0.44]) {
-        box(0, 1.45, z, width, 0.24, 0.035, variant ? accent : '#d5bd8a');
-        for (const x of [-width * 0.3, width * 0.3]) box(x, 1.42, z, 0.045, 0.9, 0.045, '#e3cc9b');
-      }
-      if (district === 'market') {
-        for (let i = 0; i < 6; i++)
-          box(
-            (((i % 3) - 1) * width) / 3,
-            type === 'crate' ? 1.88 : 2.06,
-            (Math.floor(i / 3) - 0.5) * 0.34,
-            width / 4,
-            0.14,
-            0.25,
-            variant ? '#7eac4b' : '#e6a13c',
-          );
-      }
-    }
-    const result = cc.utils.createMesh(b.data as any, undefined, { calculateBounds: true });
+    const data = cargoMesh(type, district, variant);
+    const result = cc.utils.createMesh(data as any, undefined, { calculateBounds: true });
     this.meshes.set(key, result);
     return result;
   }
-  object(id: string, type: string, district = 'old-town', variant = 0) {
+  object(
+    id: string,
+    type: Exclude<ObstacleType, 'gap'> | 'coin',
+    district: District = 'old-town',
+    variant = 0,
+  ) {
     let n = this.objects.get(id);
     if (n) return n;
     n = new cc.Node(type + ' ' + id);
     this.root.addChild(n);
-    const r = n.addComponent(cc.MeshRenderer);
-    r.setMaterial(this.solid, 0);
+    const body = type === 'barrel' ? new cc.Node('Drum') : n;
+    if (body !== n) n.addChild(body);
+    const r = body.addComponent(cc.MeshRenderer);
+    r.setMaterial(this.hardware, 0);
     r.mesh = type === 'coin' ? this.meshes.get(type)! : this.obstacleMesh(type, district, variant);
-    if (type !== 'coin' && type !== 'barrel') this.contact(n, type === 'beam' ? 1.3 : 0.7, 0.6);
+    if (type !== 'coin') {
+      const name = 'Cast ' + type;
+      if (!this.meshes.has(name))
+        this.meshes.set(
+          name,
+          cc.utils.createMesh(cargoShadow(type) as any, undefined, { calculateBounds: true }),
+        );
+      const cast = new cc.Node('Shade');
+      n.addChild(cast);
+      const shadow = cast.addComponent(cc.MeshRenderer);
+      shadow.setMaterial(this.shadow, 0);
+      shadow.mesh = this.meshes.get(name)!;
+    }
     this.objects.set(id, n);
     return n;
   }
@@ -907,10 +669,25 @@ export class World {
   ) {
     if (home && !reducedMotion) this.homeTime += dt;
     if (run.seed !== this.seed || run.departure !== this.departure) this.reset(run);
-    const first = Math.floor((run.s - 36) / 40),
+    const first = Math.floor((run.s - 10) / 40),
       last = Math.floor((run.s + 150) / 40);
-    for (let i = first; i <= last; i++)
-      if (!this.chunks.has(i)) this.chunks.set(i, this.chunk(i, run));
+    if (this.upcoming && (this.upcoming.index < first || this.upcoming.index > last))
+      this.upcoming = undefined;
+    for (let i = first; i <= last; i++) {
+      if (this.chunks.has(i)) continue;
+      if (i * 40 < run.s + 76) {
+        if (this.upcoming?.index === i) this.upcoming = undefined;
+        this.chunks.set(i, this.chunk(i, run));
+        continue;
+      }
+      if (this.upcoming?.index !== i) this.upcoming = { index: i, parts: this.assemble(i, run) };
+      const part = this.upcoming.parts.next();
+      if (part.done) {
+        this.chunks.set(i, part.value);
+        this.upcoming = undefined;
+      }
+      break;
+    }
     for (const [i, n] of this.chunks)
       if (i < first || i > last) {
         disposeMeshNode(n);
@@ -922,7 +699,7 @@ export class World {
     const poseTime = run.elapsed + this.playerStop;
     const active = new Set<string>();
     for (const o of visibleObstacles(run)) {
-      if (o.type === 'gap') continue; // Trenches belong to the cut road mesh and share its lifetime.
+      if (o.type === 'gap' || !this.chunks.has(Math.floor(o.at / 40))) continue; // Trenches belong to the cut road mesh and share its lifetime.
       // Once the player has cleared a beam, keep its back face out of the follow camera.
       if (o.type === 'beam' && o.at < run.s - 1.35) continue;
       active.add(o.id);
@@ -933,11 +710,19 @@ export class World {
         run.seed,
         run.departure,
       );
-      const n = this.object(o.id, o.type, p.district, o.wave % 2);
+      const n = this.object(
+        o.id,
+        o.type,
+        p.district,
+        Math.floor(hash(o.wave * 13 + o.lane, run.seed) * 3),
+      );
       // A struck prop tips away before it passes between the player and
       // the camera. Events are transient and absent from race checkpoints.
       const width = o.fullWidth ? (p.laneWidth + 0.08) / (o.type === 'beam' ? 2.3 : 1.9) : 1;
-      if (this.struck?.id === o.id && run.s >= o.at) {
+      const shadow = n.getChildByName('Shade')!;
+      shadow.active = this.struck?.id !== o.id || run.s < o.at;
+      shadow.setRotationFromEuler(-Math.atan(p.slope) * radians, 0, 0);
+      if (!shadow.active) {
         const q = reducedMotion ? 1 : Math.min(1, Math.max(0, (poseTime - this.struck.at) / 0.21));
         n.active = q < 1;
         if (n.active) {
@@ -954,11 +739,13 @@ export class World {
       n.setPosition(at.x, at.y, at.z);
       n.setRotationFromEuler(0, at.heading * radians, 0);
       if (o.type === 'barrel') {
-        n.setPosition(at.x, at.y + 0.37, at.z);
-        n.setRotationFromEuler(0, at.heading * radians, run.elapsed * 160);
+        const drum = n.getChildByName('Drum')!;
+        drum.setPosition(0, 0.344, 0);
+        drum.setRotationFromEuler(-run.elapsed * 160, 0, 0);
       }
     }
     for (const c of visibleCoins(run)) {
+      if (!this.chunks.has(Math.floor(c.at / 40))) continue;
       active.add(c.id);
       const p = lanePosition(c.at, c.lane, run.seed, run.departure),
         n = this.object(c.id, 'coin');
@@ -998,9 +785,18 @@ export class World {
     const moving = settle(this.playerStop);
     const airborne = run.jumpHeight * moving;
     const finishPose = racing && !verdict ? -1 : finish;
-    this.backdrop.setPosition(p.x + 35, p.y - 3, run.s + 136);
+    const current = sampleRoute(run.s, run.seed, run.departure);
+    const aboveGap = (s: number, lane: number) =>
+      run.obstacles.some(
+        (o) =>
+          o.type === 'gap' &&
+          Math.abs(o.at - s) < GAP.length * 0.5 &&
+          Math.abs(lane - o.lane) < GAP.width * 0.5,
+      );
+    this.backdrop.setPosition(p.x + 16, p.y - 8.5, run.s + 136);
     this.playerShadow.setPosition(p.x, p.y + 0.037, p.z - 0.06);
-    this.playerShadow.setScale(0.42 / (1 + airborne * 0.26), 1, 0.47 / (1 + airborne * 0.32));
+    this.playerShadow.setScale(0.57 / (1 + airborne * 0.69), 1, 0.54 / (1 + airborne * 0.65));
+    this.playerShadow.setRotationFromEuler(-Math.atan(current.slope) * radians, 0, 0);
     const lean = run.laneVisual - run.lane;
     const impact = reducedMotion ? 0 : Math.max(0, 1 - (poseTime - run.lastHit) * 3.6);
     this.player.root.setPosition(p.x, p.y + airborne, p.z);
@@ -1015,7 +811,16 @@ export class World {
       end: finishPose,
       win: racing ? verdict > 0 : run.phase === 'won',
     });
-    this.thief.root.active = this.thiefShadow.active = run.mode !== 'race' || !!rival;
+    this.playerCast.draw(
+      this.player,
+      p.y,
+      current.slope,
+      poseTime,
+      aboveGap(run.s, run.laneVisual),
+    );
+    this.playerShadow.active = this.playerCast.node.active;
+    this.thief.root.active = run.mode !== 'race' || !!rival;
+    if (!this.thief.root.active) this.thiefCast.node.active = false;
     if (rival) {
       // Ease the other runner toward the open shoulder when shoulder to
       // shoulder. This is a visual offset in metres, never a lane change.
@@ -1043,6 +848,14 @@ export class World {
         end: finishPose,
         win: verdict < 0,
       });
+      const ground = sampleRoute(rival.s, run.seed, run.departure);
+      this.thiefCast.draw(
+        this.thief,
+        q.y,
+        ground.slope,
+        rival.elapsed + this.rivalStop,
+        aboveGap(rival.s, rival.laneVisual),
+      );
     } else if (run.mode !== 'race') {
       const ts = run.s + Math.max(0.74, run.thiefDistance),
         tp = sampleRoute(ts, run.seed, run.departure);
@@ -1088,7 +901,9 @@ export class World {
         end: finish,
         win: run.phase === 'won',
       });
+      this.thiefCast.draw(this.thief, t.y, tp.slope, poseTime, aboveGap(ts, this.thiefLaneVisual));
     }
+    this.thiefShadow.active = this.thiefCast.node.active;
     const origin = Math.floor(run.s / 400) * 400,
       delta = origin - this.origin;
     if (delta && this.cameraReady) {
@@ -1097,8 +912,7 @@ export class World {
     }
     this.origin = origin;
     this.root.setPosition(0, 0, -this.origin);
-    const back = sampleRoute(run.s - 5.19, run.seed, run.departure);
-    const current = sampleRoute(run.s, run.seed, run.departure);
+    const back = sampleRoute(run.s - 5.86, run.seed, run.departure);
     const follow = (1 - run.laneVisual) * (current.laneWidth + current.split * 1.7) * 0.88;
     const ahead = sampleRoute(run.s + 10, run.seed, run.departure);
     const sway = reducedMotion ? 0 : Math.sin(run.stride * 2) * 0.029;
@@ -1107,7 +921,7 @@ export class World {
     const leap = airborne * 0.24;
     const desired = new cc.Vec3(
       back.x + Math.cos(back.heading) * follow + 0.19 * jolt + focus * 1.58,
-      back.y + 3.02 + sway + leap + jolt * 0.13 - focus * 0.88,
+      back.y + 3.16 + sway + leap + jolt * 0.13 - focus * 0.88,
       back.z - Math.sin(back.heading) * follow - this.origin + focus * 0.93,
     );
     const camera = this.camera.node;
@@ -1143,17 +957,30 @@ export class World {
     };
   }
   destroy() {
+    this.upcoming = undefined;
     for (const n of this.chunks.values()) disposeMeshNode(n);
     for (const r of [this.player, this.thief]) r.destroy();
     disposeMeshNode(this.backdrop);
     for (const n of this.objects.values()) {
       this.releaseObject(n);
     }
+    this.playerCast.destroy();
+    this.thiefCast.destroy();
     this.contactMesh.destroy();
     for (const m of this.meshes.values()) m.destroy();
     this.camera.node.destroy();
     this.root.destroy();
-    for (const m of [this.solid, this.facade, this.road, this.shadow, this.sky, this.actor])
+    for (const m of [
+      this.solid,
+      this.facade,
+      this.port,
+      this.hardware,
+      this.road,
+      this.water,
+      this.shadow,
+      this.sky,
+      this.actor,
+    ])
       m.destroy();
   }
 }

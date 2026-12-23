@@ -2,7 +2,7 @@
 // Capture 18 cases and the 620 m duel with tests/capture-harbor.mjs first.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
@@ -59,6 +59,24 @@ const h264 = [
   '+faststart',
 ];
 const rows = json(cap + 'records.json');
+const game = json('dist/build-info.json');
+let packageSource;
+if (process.argv.includes('--production-capture')) {
+  packageSource = json(cap + 'source.json');
+  const dir = 'outputs/platform-packages/taptap-h5/';
+  const meta = json(dir + 'build.json');
+  assert.equal(meta.game, 'chase-thief');
+  assert.equal(meta.buildType, 'production');
+  assert.equal(meta.devMode, false);
+  assert.equal(
+    createHash('sha256')
+      .update(read(dir + 'game.zip'))
+      .digest('hex'),
+    meta.sha256,
+  );
+  assert.equal(packageSource.zipSha256, meta.sha256);
+  assert.equal(packageSource.artifactSha256, game.artifactSha256);
+}
 assert.equal(rows.length, 19);
 assert(
   rows.every(
@@ -202,23 +220,27 @@ function makeTrailer() {
     store + trailer,
   );
 }
-if (process.argv[2] !== '--stills') {
+if (!process.argv.includes('--stills')) {
   encode('-i', track(finalCase), '-vf', 'fps=30,format=yuv420p', ...h264, store + movie);
   makeTrailer();
 }
 
 const captures = [
-  ['overpass', 'pursuit-6', 13.55],
-  ['slide', 'pursuit-3', 2.85],
-  ['duel', 'duo', 3.16],
-  ['fork', 'pursuit-12', 16.56],
-  ['pursuit', finalCase, length - 3.55],
+  ['overpass', 'pursuit-6', 13.58],
+  ['slide', 'pursuit-3', 2.9],
+  ['duel', 'duo', 2.56],
+  ['fork', 'pursuit-12', 16.69],
+  ['pursuit', finalCase, length - 2.44],
   ['finish', 'duo', finish - 2.94],
   ['recapture', finalCase, length - 0.54],
+  ['lighthouse', 'pursuit-1', 0.56],
+  ['map', 'map.jpg', null],
 ];
 const screenshots = captures.map(([slug, name, at], index) => {
   const filename = 'gameplay/screenshots/harbor-0' + (index + 1) + '-' + slug + '.jpg';
-  encode('-ss', String(at), '-i', track(name), '-frames:v', '1', '-q:v', '2', store + filename);
+  if (at === null) copyFileSync(cwd + cap + name, cwd + store + filename);
+  else
+    encode('-ss', String(at), '-i', track(name), '-frames:v', '1', '-q:v', '2', store + filename);
   return filename;
 });
 const files = [
@@ -232,7 +254,6 @@ const files = [
   movie,
   trailer,
 ];
-const game = json('dist/build-info.json');
 const manifest = {
   verified: new Date().toISOString().slice(0, 10),
   version: json('package.json').version,
@@ -240,6 +261,7 @@ const manifest = {
   capture: {
     browser: 'Chromium',
     device: '360 x 640 CSS, DPR 2, simulated touch, dev=0',
+    packageSource,
     cases: rows,
     frames: captures,
   },

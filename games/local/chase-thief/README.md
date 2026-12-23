@@ -2,6 +2,8 @@
 
 晴港飞追 1.0.0，竖屏 Cocos 3D。沿骑楼街、居民巷和集市完成 18 份追捕委托，也可从三个街区起跑挑战无尽纪录，或和朋友进行 620 米竞速。
 
+2026-12-24 晴港海岸改版的[设计目标](docs/design/harbor/tide/plan.md)、[运行画面与验收](docs/design/harbor/tide/validation.md)和[TapTap 资料](publishing/STATUS.md)单列。若首次连接时服务明确返回 `GAME_DISABLED` 或 `GAME_UNAVAILABLE`，首页显示本机通关纪录、同机竞速和电脑陪练，好友与信箱入口收起。普通网络故障仍可重连，本机成绩不会补报在线榜。
+
 ## 操作和目标
 
 - 左右滑换道，上滑跳跃，下滑滑铲。设置中可打开常驻动作键。键盘支持方向键或 WASD、空格跳跃、X 或 Shift 冲刺、Esc 暂停。

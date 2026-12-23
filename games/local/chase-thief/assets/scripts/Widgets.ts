@@ -43,17 +43,15 @@ export function heading(
   refresh = false,
 ) {
   p.roundButton('back', '返回', 'back', 38, 38, 48);
-  const w = Math.min(213, Math.max(163, title.length * 25 + 68));
-  p.bevel(195 - w / 2, 13, w, 52, 'navy', 26);
-  if (icon >= 0) p.icon(icon, 219 - w / 2, 35, 49);
-  p.outlined(title, icon >= 0 ? 216 : 195, 38, 23, icon >= 0 ? w - 60 : w - 22);
+  const w = Math.min(210, Math.max(180, title.length * 25 + 48));
+  p.crest(title, 195, 45, w, 23);
   if (refresh && g.harbor.online) p.roundButton('refresh', '刷新', 'refresh', 352, 38, 46);
   else if (g.screen !== 'help' && g.screen !== 'settings')
     p.roundButton('show-help', '玩法说明', 'help', 352, 38, 46);
 
   const tip = g.page.loading ? '正在获取最新记录…' : g.page.error || g.guide || caption;
   if (tip) {
-    p.box(23, 79, 344, 34, 17, 'rgba(12,47,98,.83)', '#c0ebfa', 1);
+    p.box(24, 79, 342, 34, 16, 'rgba(9,39,61,.94)', '#f2c891', 1.45);
     p.text(tip, g.guide ? 183 : 195, 95, 14, g.guide ? '#fff6ab' : light, g.guide ? 289 : 322);
     if (g.guide) {
       p.hit('hint', '收起提示', 320, 74, 46, 44);
@@ -65,14 +63,13 @@ export function coins(p: Paint, g: ChaseGame, x: number, y: number, w = 120) {
   p.bevel(x, y, w, 37, 'navy', 18);
   p.icon(8, x + 15, y + 18, 42);
   p.outlined(g.harbor.wallet.balance, x + w * 0.5 + 2, y + 18, 19, w - 65);
-  p.circle(x + w - 18, y + 18, 13, '#3188ef', '#b7f0ff', 1.6);
+  p.circle(x + w - 18, y + 18, 13, '#215374', '#f3ca7c', 1.37);
   p.glyph('plus', x + w - 18, y + 18, 18);
   p.hit('earn', '金币 · 去领任务奖励', x, y - 3, w, 44);
 }
 export function accent(p: Paint, s: string, x: number, y: number, size: number, width: number) {
-  p.text(s, x, y + 4, size, '#6f1b05', width, 'center', '#a03908', 9);
-  p.text(s, x, y, size, '#aa3108', width, 'center', '#ffffce', 8);
-  p.text(s, x, y, size, '#9d280c', width, 'center', '#fff7c7', 4);
+  p.text(s, x, y + 1.52, size, '#ffe295', width);
+  p.text(s, x, y, size, '#672a0e', width);
 }
 export function stars(p: Paint, count: number, x: number, y: number, size = 25) {
   for (let i = 0; i < 3; i++) {
@@ -104,8 +101,8 @@ export function onlineOnly(p: Paint, g: ChaseGame, title: string) {
   return true;
 }
 export function cover(p: Paint, frame: number, x: number, y: number, w: number, h: number) {
-  p.box(x - 3, y - 3, w + 6, h + 8, 23, '#f2cca6', '#fff7e8', 3);
-  p.image('panels', frame, x, y, w, h, 20, true, 0.5, 0.35);
+  p.box(x - 3, y - 3, w + 6, h + 7, 12, '#fff8e6', '#be8f50', 1.32);
+  p.image('panels', frame, x, y, w, h, 8, true, 0.5, 0.35);
 }
 export function clock(ms: number) {
   return ms ? (ms / 1000).toFixed(2) + ' 秒' : '—';
