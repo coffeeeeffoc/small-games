@@ -230,7 +230,7 @@ function GameBulletinEditor({
             <p role="status">此游戏有待发布的关联改动，请到「多游戏公告」核对并发布。</p>
           )}
           <NightMessagesEditor
-            targeting={targeting && { ...targeting, hasLocalChanges: changed }}
+            targeting={targeting && { ...targeting, busy: !writable, hasLocalChanges: changed }}
             kind="announcements"
             carrom
             publishHelp="新增或复制时可多选目标游戏。单游戏公告上线后需在下方保存并发布。"

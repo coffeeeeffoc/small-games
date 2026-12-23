@@ -191,7 +191,8 @@ export function NightMessagesEditor({
         ? '请先保存或重新读取当前单游戏编辑，再创建多游戏公告。'
         : noticeProblem(targeting.state, notice)
       : '';
-  const saving = targeting?.busy ?? false;
+  // A linked row must not open against an incomplete or refreshing snapshot.
+  const saving = carrom && (!targeting || targeting.busy);
   const statusTabs = ['all', ...Object.keys(names)].map((key) => ({
     key,
     name: key === 'all' ? '全部' : names[key],

@@ -628,8 +628,27 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     assert.equal(scoped.get(id).published[0].title, name + '维护补偿');
   }
   stale = true;
+  const orchardEdit = page.getByRole('button', { name: '编辑 我的果园维护补偿' });
+  const reloadRoute = '**/api/control/game-announcements/my-orchard';
+  const started = page.waitForRequest(reloadRoute),
+    resume = Promise.withResolvers();
+  await page.route(
+    reloadRoute,
+    async (route) => {
+      await resume.promise;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
   await click('重新读取');
+  try {
+    await started;
+    assert(await orchardEdit.isDisabled(), 'a slow refresh must not open the old row for editing');
+  } finally {
+    resume.resolve();
+  }
   await page.getByText('公告已被其他管理员更新。请重新读取后再编辑。', { exact: true }).waitFor();
+  assert(await orchardEdit.isDisabled(), 'different revisions must never be combined');
   assert(await page.getByRole('button', { name: '复制 我的果园维护补偿' }).isDisabled());
   stale = false;
   await click('重新读取');

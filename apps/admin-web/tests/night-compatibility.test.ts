@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+// Keep the admin console's reviewed Node test entry point shared with candidate validation.
+import './operation-dates.test.ts';
 import {
   hasIncompatibleNewGames,
   newGameBlock,
