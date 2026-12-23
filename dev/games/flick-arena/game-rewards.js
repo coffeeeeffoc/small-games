@@ -1,6 +1,9 @@
 import { createPlatformAdProvider } from './platform-ads.js';
 import { createInterstitials } from './interstitial.js';
 
+const validUnit = (id) =>
+  typeof id === 'string' && /^[\w-]{1,160}$/.test(id) && !/^(YOUR_|REPLACE_|TODO)/i.test(id);
+
 /** Optional H5 reward port. Games own eligibility, pause, persistence and grants. */
 export function createGameRewards(environment = globalThis) {
   const config = environment.SmallGamesPublishingConfig || {};
@@ -8,8 +11,7 @@ export function createGameRewards(environment = globalThis) {
     config.adsEnabled === true &&
     config.adMode === 'host' &&
     config.platform === 'taptap-h5' &&
-    /^[\w-]{1,160}$/.test(config.adUnitId || '') &&
-    !/^(YOUR_|REPLACE_|TODO)/i.test(config.adUnitId);
+    validUnit(config.adUnitId);
   const provider = createPlatformAdProvider({
     platform: available ? config.platform : '',
     adUnitId: available ? config.adUnitId : '',
@@ -21,7 +23,9 @@ export function createGameRewards(environment = globalThis) {
     waiting;
   const breaks = createInterstitials(
     environment,
-    available && !config.publishingInterstitials ? config.adUnitId : '',
+    available && !config.publishingInterstitials && validUnit(config.interstitialAdUnitId)
+      ? config.interstitialAdUnitId
+      : '',
     () => pending,
   );
   const visible = () => {
