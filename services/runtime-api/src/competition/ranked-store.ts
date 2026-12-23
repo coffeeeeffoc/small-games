@@ -59,11 +59,7 @@ export function createRankedStore(
         );
         run.killEpoch = policy?.killEpoch ?? 0;
         const rule = retainedRule(rules, run.game, run.version, release?.ranked)!;
-        if (
-          run.game === 'chase-thief' ||
-          run.game === 'travel-bund' ||
-          run.game === 'courtyard-chess'
-        ) {
+        if (run.game === 'chase-thief' || run.game === 'courtyard-chess') {
           const puzzles = run.game === 'courtyard-chess';
           const level = puzzles
             ? (run.state as { number: number }).number

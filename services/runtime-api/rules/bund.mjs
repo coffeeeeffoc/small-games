@@ -4,11 +4,13 @@ import {
   HZ,
   LIMIT,
   start,
-  rolls,
+  missions,
   run,
   race,
   compare,
   inputOK,
+  memoryTime,
+  scene,
 } from '../../../games/local/travel-bund/src/night/trail.mjs';
 
 const id = 'travel-bund';
@@ -19,23 +21,20 @@ export const bundRanked = {
   boards: [
     {
       id: 'campaign',
-      title: '遗落的底片',
-      scoreUnit: '卷',
+      title: '外滩行动',
+      scoreUnit: '分',
       secondaryUnit: 'milliseconds',
       guestAllowed: true,
-      description: '按最高完成卷数和该卷用时排名。提示、补片和试玩不计。',
+      description: '任选现场挑战，按单局得分、用时排名。提示和续玩不计。',
     },
   ],
-  create(board, _seed, levelId) {
-    const def = rolls.find((row) => row.id === levelId);
-    if (board !== 'campaign' || !def) throw Error('Unknown roll');
-    return { run: { ...start(def), level: Number(def.id) } };
+  create(board, seed, levelId) {
+    const def = missions.find((m) => m.id === levelId);
+    if (board !== 'campaign' || !def) throw Error('Unknown mission');
+    return { run: { ...start(def, seed), level: Number(def.id) } };
   },
   apply(state, frames) {
-    for (const { input, ticks } of frames) {
-      if (input?.shot && ticks !== 0) throw Error('Separate shutter input required');
-      run(state.run, input, ticks);
-    }
+    for (const { input, ticks } of frames) run(state.run, input, ticks);
     return state;
   },
   result({ run: s }) {
@@ -44,32 +43,29 @@ export const bundRanked = {
       complete: s.state !== 'playing',
       cleared,
       eligible: cleared && s.tick >= HZ / 4,
-      score: cleared ? s.level : 0,
+      score: cleared ? s.score : 0,
       secondary: Math.round((s.tick * 1000) / HZ),
     };
   },
 };
-
 function advance(state, elapsed) {
   state.ms = Math.min(LIMIT * 1000, Math.max(state.ms, elapsed));
-  for (const s of state.lanes) {
-    if (s.state !== 'playing') continue;
-    s.tick = Math.floor((state.ms * HZ) / 1000);
-    if (s.tick >= LIMIT * HZ) s.state = 'time';
-  }
+  for (const lane of state.lanes)
+    if (lane.state === 'playing') {
+      lane.tick = Math.floor((state.ms * HZ) / 1000);
+      if (lane.tick >= LIMIT * HZ) lane.state = 'time';
+    }
   return state;
 }
-// Both photographers stand at the same fixed viewpoint. Only orientation,
-// lens and shutter intent cross the wire. Time, target, points and hits stay here.
 export default {
   id,
-  title: '同卷竞拍',
-  description: '同机位寻找六个地标，先比拍中数量，再比构图与速度。',
+  title: '瞬间记忆',
+  description: '六次现场变动。三秒记住四件物品，找出被换掉的那一件。',
   version: DUEL,
   duel: true,
   pollMs: 320,
   durationMs: LIMIT * 1000,
-  modes: [{ id: 'sprint', title: '六景竞拍' }],
+  modes: [{ id: 'sprint', title: '瞬间记忆' }],
   initial(seed, mode = 'sprint') {
     if (mode !== 'sprint') throw Error('Unknown mode');
     return { seed, mode, ms: 0, lanes: [0, 1].map(() => ({ ...start(race(seed)), seq: 0 })) };
@@ -86,13 +82,12 @@ export default {
       !Number.isSafeInteger(cmd.seq) ||
       cmd.seq <= s.seq ||
       !inputOK(cmd.input) ||
-      cmd.input.x !== 0 ||
-      cmd.input.z !== 0
+      cmd.input.op !== 'pick' ||
+      memoryTime(s) > 0
     )
-      throw Error('Invalid camera input');
+      throw Error('Invalid choice');
+    run(s, cmd.input, 0);
     s.seq = cmd.seq;
-    if (cmd.input.shot) run(s, cmd.input, 0);
-    else Object.assign(s.cam, { yaw: cmd.input.yaw, pitch: cmd.input.pitch, zoom: cmd.input.zoom });
     return state;
   },
   withdraw(state, elapsed, seat) {
@@ -104,8 +99,36 @@ export default {
     }
     return true;
   },
-  view({ ms, mode, seed, lanes }) {
-    return { ms, mode, seed, lanes };
+  view({ ms, mode, lanes }, seat = 0) {
+    // A client receives just the objects it currently sees. Sending the seed,
+    // alternate item or the other seat's layout would reveal later rounds.
+    return {
+      ms,
+      mode,
+      lanes: lanes.map((s, i) => {
+        const { round, state, score, count, misses, tick, last, began, withdrawn } = s;
+        const progress = {
+          round,
+          state,
+          score,
+          count,
+          misses,
+          tick,
+          last,
+          began,
+          withdrawn: !!withdrawn,
+        };
+        if (i !== seat) return progress;
+        const { id, title, seconds, mode } = s.def;
+        return {
+          ...progress,
+          def: { id, title, seconds, mode },
+          cam: { ...s.cam },
+          display: scene(s).props,
+          revealed: !memoryTime(s),
+        };
+      }),
+    };
   },
   result({ lanes }, seat = 0) {
     const finished = lanes.some((s) => s.withdrawn) || lanes.every((s) => s.state !== 'playing');

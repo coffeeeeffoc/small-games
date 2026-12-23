@@ -1,7 +1,7 @@
 import './web.css';
-import { webStore, legacy } from './archive.mjs';
+import { webStore } from './archive.mjs';
 import { startBund } from './game.mjs';
-import { rolls, routes } from './trail.mjs';
+import { missions, places, walks } from './trail.mjs';
 import { roomCode } from './race.mjs';
 
 const el = (q) => document.querySelector(q);
@@ -27,11 +27,6 @@ function image(src) {
     img.onerror = () => reject(Error('江岸图像读取失败'));
     img.src = src;
   });
-}
-function encode(pic) {
-  return new Promise((resolve, reject) =>
-    pic.toBlob((blob) => (blob ? resolve(blob) : reject(Error('未生成照片'))), 'image/jpeg', 0.92),
-  );
 }
 function input(title, placeholder, max, value) {
   return new Promise((resolve) => {
@@ -65,8 +60,7 @@ const r = single('route');
 const host = {
   surface,
   storage: webStore,
-  legacy: legacy((key) => localStorage.getItem(key)),
-  route: r && Object.hasOwn(routes, r) ? r : null,
+  route: r && (Object.hasOwn(places, r) || Object.hasOwn(walks, r)) ? r : null,
   room:
     shared && params.getAll('game').length < 2 && roomCode(single('room')) ? single('room') : null,
   detail: { original: 'high', balanced: 'auto', light: 'low' }[single('renderDetail')],
@@ -87,30 +81,13 @@ const host = {
   },
   canvas: () => document.createElement('canvas'),
   image: (name) => image(file('roll/' + name)),
-  encode,
   input,
-  async decode(blob) {
-    const url = URL.createObjectURL(blob);
-    try {
-      return await image(url);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  },
-  async export(pic, original) {
-    const url = URL.createObjectURL(original || (await encode(pic)));
-    const link = document.createElement('a');
-    link.download = '外滩漫游-' + Date.now() + '.jpg';
-    link.href = url;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-  },
   async share(code) {
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set('game', 'travel-bund');
     url.searchParams.set('room', code);
     if (navigator.share) {
-      await navigator.share({ title: '外滩漫游 · 同卷竞拍', url: url.href });
+      await navigator.share({ title: '外滩漫游 · 瞬间记忆', url: url.href });
       return;
     }
     await navigator.clipboard.writeText(url.href);
@@ -179,16 +156,23 @@ const host = {
     const { dx, dy, scale } = a.size,
       group = el('.settings-footer'),
       target = dialog.open ? group : bar;
-    const focused = document.activeElement;
-    bar.replaceChildren();
-    group.replaceChildren();
+    // Moving targets update their position every frame. Preserve focus,
+    // pointer capture and accessibility nodes for buttons that still exist.
+    const unused = target === bar ? group : bar;
+    if (unused.childElementCount) unused.replaceChildren();
+    const existing = new Map(Array.from(target.children, (node) => [node.id, node]));
+    let i = 0;
     for (const b of items) {
-      const btn = document.createElement('button');
+      const btn = existing.get(b.id) || document.createElement('button');
+      if (target.children[i] !== btn) target.insertBefore(btn, target.children[i] || null);
+      i++;
       btn.type = 'button';
       btn.id = b.id;
-      btn.textContent = b.label;
-      btn.disabled = b.disabled;
-      btn.setAttribute('aria-label', b.label);
+      if (btn.textContent !== b.label) {
+        btn.textContent = b.label;
+        btn.setAttribute('aria-label', b.label);
+      }
+      if (btn.disabled !== !!b.disabled) btn.disabled = !!b.disabled;
       if (b.id === 'look') btn.className = 'look-mode';
       if (b.id === 'resume') btn.className = 'primary';
       btn.style.cssText =
@@ -202,13 +186,12 @@ const host = {
         b.h * scale +
         'px';
       btn.onclick = (e) => {
-        // Pointer paths use capture so a second thumb can press the shutter.
+        // Pointer paths use capture so movement and actions work together.
         // Keyboard and accessibility clicks have no accompanying pointer sequence.
         if (!e.detail) a.controls.trigger(b.id);
       };
-      target.append(btn);
-      if (focused?.id === b.id) btn.focus({ preventScroll: true });
     }
+    while (target.children.length > i) target.lastElementChild.remove();
   },
   bind(app) {
     this.app = app;
@@ -227,7 +210,7 @@ const host = {
       e.preventDefault();
       app.sound.wake();
       if (this.locked()) {
-        app.shoot();
+        app.act();
         return;
       }
       main.setPointerCapture?.(e.pointerId);
@@ -291,12 +274,12 @@ const host = {
       unregister = script?.registerActions([
         {
           id: 'bund-roll',
-          label: '试拍指定卷',
-          input: { label: '卷号', min: 1, max: 12, value: 1 },
+          label: '体验指定挑战',
+          input: { label: '挑战编号', min: 1, max: 12, value: 1 },
           dismiss: true,
           run: (n) => {
-            if (!Number.isInteger(n) || !rolls[n - 1]) throw Error('请选择 1 到 12 卷');
-            app.begin(rolls[n - 1]);
+            if (!Number.isInteger(n) || !missions[n - 1]) throw Error('请选择 1 到 12 号');
+            app.begin(missions[n - 1]);
           },
         },
         {
@@ -310,7 +293,7 @@ const host = {
           },
         },
         { id: 'bund-show', label: '预览烟花', dismiss: true, run: () => app.celebrate() },
-        { id: 'bund-home', label: '退出试拍', dismiss: true, run: () => app.home() },
+        { id: 'bund-home', label: '退出体验', dismiss: true, run: () => app.home() },
       ]);
     globalThis.__bund = Object.freeze({ snapshot: () => app.snapshot() });
   },

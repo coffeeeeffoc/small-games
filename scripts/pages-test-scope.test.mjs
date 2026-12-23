@@ -2654,3 +2654,46 @@ test('Nullrange selector handles deletion and exact moves before shared classifi
     /Relevant deletion or rename/,
   );
 });
+
+test('Bund cleanup binds the original bytes, deletion and retained game identity', async () => {
+  const { isReviewedCleanupDeletion } = await import('./pages-test-scope.mjs');
+  const source = 'games/local/travel-bund';
+  const base = '90b0a9962ff94a3035272a2ab1d0c59d8df4718d';
+  const game = { id: 'travel-bund', source };
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  for (const name of [
+    'public/roll/figures.png',
+    'public/sound/snap.mp3',
+    'src/night/lens.mjs',
+    'publishing/icon/lens.png',
+  ]) {
+    const file = source + '/' + name;
+    const raw = execFileSync('git', ['show', base + ':' + file], {
+      cwd: root,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    const options = {
+      change: { status: 'D', paths: [file] },
+      standaloneGames: [game],
+      gameSources: [source],
+      headHasPath: () => false,
+      readBase: () => raw,
+    };
+    assert(isReviewedCleanupDeletion(options), file);
+    for (const invalid of [
+      { change: { status: 'R100', paths: [file, file + '.moved'] } },
+      { change: { status: 'D', paths: [source + '/public/other.png'] } },
+      { headHasPath: () => true },
+      { gameSources: [] },
+      { standaloneGames: [game, game] },
+      { readBase: () => raw.subarray(1) },
+    ])
+      assert.equal(isReviewedCleanupDeletion({ ...options, ...invalid }), false);
+    if (!file.endsWith('.mjs')) {
+      assert.equal(
+        isReviewedCleanupDeletion({ ...options, readBase: () => raw.toString('utf8') }),
+        false,
+      );
+    }
+  }
+});

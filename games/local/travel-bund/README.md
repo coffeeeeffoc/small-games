@@ -1,18 +1,31 @@
-# 外滩漫游 · 遗落的底片
+# 外滩漫游
 
-本轮改版以黄浦江西岸为可走动的主线。用取景器完成十二卷线索，拍下夜航游船和白鸥，跟四位旅人解谜，也可以约朋友拍同一组地标。地理方向参考实景，路程、天际线与建筑形态经艺术化处理，不用于导航。
+从河南中路沿南京东路走向江边，抬头认钟楼，或过外白渡桥去北岸。自由漫游与各类挑战共用同一座城市。可以先逛一段再选玩法，十二个单人挑战均可直接进入。
 
-- [设计总图与交互](docs/design/night-walk/README.md) · [上架资产](publishing/STATUS.md)
-- H5 入口 `src/night/web.mjs`，微信小游戏入口 `native/wechat.mjs`，共用 `src/night` 下的 WebGL 场景、拍摄规则、操作与菜单。声音从 `scripts/score.mjs` 生成。两端均不再加载旧城市模型或远程解码器。
-- 开发运行 `pnpm --dir games/local/travel-bund dev`，独立页不配置服务时提供本机存档。双端联机测试包在仓库根目录使用 PowerShell 运行 `$env:SMALL_GAMES_BUILD_PROFILE='travel-bund'` 后执行 `pnpm build:games`。固定输出位于本游戏 `outputs/platform-packages/`。
-- 桌面拖动或点击鼠标环顾，WASD 行走，滚轮变焦，空格快门，E 对话，M 打开自由漫游地图。触屏左手摇杆，右手滑动与双指变焦。设置可切换精度和引导。
+[城市与玩法设计](docs/design/city/README.md) · [47 个交互页面](docs/design/city/atlas.html) · [地理数据、来源和误差](docs/design/city/geography.md) · [实录和上架资料](publishing/STATUS.md)
 
-### 试玩和复验
+## 第一次玩
 
-- 从「开始寻景」找双球塔，听到合焦音再按快门。自由漫游里把准星停在建筑上，按「读故事」看九处地标的辨认方法。找齐四位旅人拿到邮戳，或拍完十二卷，可以在江面看烟花。相册保留最近十二张设备照片和重访机位。
-- 十二张场景图在进入前统一就绪。转身和步行不再获取模型或纹理。远处建筑采用投影，近处街道、栏杆、行人和水面由 WebGL 绘制。详见[设计与实测](docs/design/night-walk/README.md#实测记录)。
-- 游戏目录依次执行 `pnpm test`、`pnpm build`、`pnpm test:browser` 与 `pnpm test:performance`。联机自测使用[本地演练环境](../../../docs/operations/local-game-rehearsal.md)，确认发布测试包到本地演练服务并在本地后管启用本游戏，将 `GAME_URL` 设为该隧道下的 `/games-test/play/travel-bund/` 完整 HTTPS 地址。执行 `pnpm test:linked` 验证双人，`node tests/linked.mjs campaign` 验证十二卷。两项会写入新的测试访客与成绩。
-- 微信开发者工具导入 `outputs/platform-packages/wechat-minigame/game/`，TapTap H5 使用 `outputs/platform-packages/taptap-h5/game.zip`。当前默认测试包走本地服务，不开启激励广告。微信未设置专用 AppID 时使用游客模式。
+- **自由漫游**　从地图选地点，决定步行或直达。试试听声辨位，集齐四处足迹还可看烟花。H5 可在游戏地址后加 `?route=shopping` 从河南中路出发。另有 `architecture`、`bridges`、`skyline` 和各地点的独立入口。
+- **侦探破案**　翻看物件两面，拖动时间轴找变化，判断去向，沿街找寄存箱并转动三位锁扣。
+- **人群追踪**　按衣着与背包辨认目标，保持距离。看见回头预警要及时停下并按住隐蔽，最后冲刺截停。
+- **异常搜寻**　转身、靠近或变焦看细节，标记不合常理的物件。辅助练习和正式成绩分开。
+- **瞬间记忆（双人对决）**　记住物品的位置，在变化后抢先判断。可与电脑练习、同屏轮流、邀请朋友入房或快速匹配。
+
+桌面用 WASD 行走，拖动画面或用方向键环顾，滚轮变焦。Shift 冲刺，Q 隐蔽，空格或 E 互动，M 看地图，G 切换玩法，P 暂停。触屏左侧摇杆移动，右侧滑动环顾，双指缩放。设置可调灵敏度、声音和画面。单人挑战遇到长时间画面中断会自动暂停。联机对决不因单方离开前台而暂停。
+
+## 场景和玩法如何分开维护
+
+- [街区与规则](src/night/trail.mjs)用米制坐标描述岸线、街道和地标。地图与任务通过地点 ID 查询路线、距离和方位。改线时重新寻路，任务沿可达路线取样。更换立面、光照和装饰不会改判题逻辑。新增挑战类型需一起维护判定、操作、回放、引导和服务端校验。
+- [场景](src/night/renderer.ts)在进入前准备静态路网、立面、行人共用纹理及江面。走动和转身期间无需再下载建筑。约 6.6 公里是全部步行边的累计长度。建筑细节、高度和部分过街连接经过简化，场景不可作为现实导航。
+- [H5 入口](src/night/web.mjs)和[微信入口](native/wechat.mjs)共用场景、玩法和界面。运行服务按同一规则复验正式成绩。账号、好友、房间、排行、任务、装扮和背包接入共用服务。未配置服务时可本机游玩。
+
+## 开发与复验
+
+1. 游戏目录运行 `pnpm dev`。改地理数据后按[复验步骤](docs/design/city/geography.md)重新导出地图与地点卡。
+2. 执行 `pnpm test`、`pnpm build`，再以 `pnpm preview --port 4197` 提供构建结果。浏览器用例可用环境变量 `GAME_URL` 指定地址。运行 `pnpm test:browser`、`pnpm test:routes`、`pnpm test:performance`，也可分别用 `node tests/night-browser.mjs cases`、`tail`、`puzzles` 复验三组挑战。
+3. 在仓库根目录用 PowerShell 设置 `$env:SMALL_GAMES_BUILD_PROFILE='travel-bund'` 后运行 `pnpm build:games`。微信开发者工具导入 `outputs/platform-packages/wechat-minigame/game/`，TapTap H5 使用 `outputs/platform-packages/taptap-h5/game.zip`。默认联机测试配置关闭激励广告。微信未配置专用 AppID 时使用游客模式。
+4. 参照[本地演练环境](../../../docs/operations/local-game-rehearsal.md)部署测试包并在本地后管启用本游戏。将 `GAME_URL` 设为本地隧道的 `/games-test/play/travel-bund/` 完整 HTTPS 地址。在游戏目录运行 `pnpm test:linked`、`node tests/linked.mjs campaign` 和 `node tests/linked.mjs recovery`。会写入独立的测试访客、房间与结算记录。
 
 ## 旧版记录 · 江风入境
 

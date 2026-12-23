@@ -65,7 +65,7 @@ function smallArt(a, u, item, x, y, w, h) {
   };
   u.image(scene[id] || 'salon', x, y, w, h, 1.14);
   if (slot === '头像') {
-    u.person(id === 'jazz' ? 1 : 0, x + w / 2, y + h, h * 0.95);
+    u.person(id === 'jazz' ? 1 : 0, x + w / 2, y + h / 2, Math.min(w, h) * 0.9);
     return;
   }
   const cx = x + w / 2,
@@ -154,8 +154,8 @@ export function shop(a, u, v) {
   u.header(bag ? '我的背包' : '收藏商店', () => a.back(), price(c));
   const filters = [
     ['全部'],
-    ['胶片', '主题', '主题色'],
-    ['相机', '皮肤', '音效', '特效', '转场'],
+    ['色彩', '主题', '主题色'],
+    ['漫游', '皮肤', '音效', '特效', '转场'],
     ['名片', '装饰', '头像', '表情'],
   ];
   const list = goods.filter(
@@ -261,7 +261,7 @@ export function trial(a, u, v) {
   const g = v.item;
   u.panel(23, 23, 218, 52);
   u.text('试用中 · ' + g.name, 132, 49, 16, u.gold);
-  if (g.slot === '头像') u.person(g.id === 'jazz' ? 1 : 0, u.x, u.h - 54, u.h * 0.72);
+  if (g.slot === '头像') u.person(g.id === 'jazz' ? 1 : 0, u.x, u.y, Math.min(193, u.h * 0.5));
   else if (g.slot === '装饰') {
     u.circle(u.x, u.y, 54, '#992d22');
     u.circle(u.x, u.y, 50, u.gold, 1.7);
@@ -269,7 +269,7 @@ export function trial(a, u, v) {
   } else if (g.slot === '表情') {
     u.panel(u.x - 118, u.y - 37, 236, 74);
     u.icon('cup', u.x - 71, u.y, 36);
-    u.text('拍得漂亮', u.x + 28, u.y, 21, paper);
+    u.text('好眼力', u.x + 28, u.y, 21, paper);
   } else {
     const r = 45;
     if (a.outfit.皮肤 === 'range') {

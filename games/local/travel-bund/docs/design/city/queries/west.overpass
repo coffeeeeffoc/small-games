@@ -1,0 +1,9 @@
+[out:json][timeout:38];
+(
+way[highway](31.237,121.4783,31.2418,121.4839);
+node[highway](31.237,121.4783,31.2418,121.4839);
+node[railway=subway_entrance](31.237,121.4783,31.2418,121.4839);
+nwr[leisure](31.232,121.480,31.2475,121.493);
+way[landuse=grass](31.232,121.480,31.2475,121.493);
+way[natural=wood](31.232,121.480,31.2475,121.493);
+);out body geom;

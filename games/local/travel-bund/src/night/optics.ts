@@ -1,5 +1,3 @@
-// A single ray per pixel. The cylindrical east bank, the buildings across the
-// road, the river mouth and paving use world coordinates shared with trail.mjs.
 export const quadVertex = `
 attribute vec2 pos;
 uniform float rotateScreen;
@@ -12,211 +10,205 @@ uniform sampler2D overlay;
 varying vec2 uv;
 void main(){gl_FragColor=texture2D(overlay,vec2(.5+.5*uv.x,.5-.5*uv.y));}
 `;
-export const environment = `
+const common = `
 precision highp float;
-varying vec2 uv;
-uniform sampler2D east,north,south,customs,peace,ground,sky,roofs;
 uniform vec3 eye,forward,right,up;
 uniform vec2 span;
 uniform float clock,film;
-uniform vec3 ship,burst,lightColor;
 float hash(vec2 p) { vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z); }
 float noise(vec2 p){
  vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
 }
-vec3 plate(vec3 dusk,vec3 color,vec2 at,float row,float feather){
- float ridge=texture2D(roofs,vec2(at.x,row)).r;
- // Keep small deviations like aerials and street lights in front of the clouds.
- float keep=smoothstep(.05,.19,color.r-color.b);
- float below=at.y-ridge;
- // Clean the small sky gaps through open ironwork and between roof details.
- if(row>.6){
-  float gap=smoothstep(.036,.105,color.b-color.g)*smoothstep(-.02,.08,color.b-color.r);
-  if(row<.8&&abs(at.x-.68)<.0014&&at.y<.135)gap*=.04;
-  below-=gap*mix(.176,.047,step(.279,at.y));
- }else if(row<.2 && abs(at.x-.328)<.023 && at.y<.55){
-  below-=smoothstep(.064,.157,color.b-color.g)*smoothstep(.034,.116,color.b-color.r)*.44;
- }
- float opacity=smoothstep(-feather,feather,below);
- return mix(dusk,color,max(opacity,keep*smoothstep(-.024,-.006,below)));
+vec3 grade(vec3 c){
+ c=max(vec3(0.),c);
+ c=c*vec3(1.04,1.015,.98)-.013;
+ if(film>.5)c=mix(c,c*vec3(.83,.77,.78)+vec3(.103,.044,.018),.85);
+ if(film>1.5)c=mix(c,vec3(dot(c,vec3(.29,.59,.12)))*vec3(.91,1.,1.12),.8);
+ return c;
 }
-vec3 skyline(vec3 r, float rip){
- float h=max(.0001,length(r.xz));
- vec2 unit=r.xz/h;
- float alt=r.y/h;
- float t=dot(eye.xz,unit);
- float dist=sqrt(409600.-dot(eye.xz,eye.xz)+t*t)-t;
- vec2 p=eye.xz+unit*dist;
- float a=atan(p.y,p.x);
- float elevation=atan(alt);
- vec3 dusk=texture2D(sky,vec2(.5+dot(unit,vec2(.147,.421))+.073*unit.x*unit.y,.961-1.05*elevation+.059*unit.y-.026*unit.x)).rgb;
- dusk=mix(dusk,vec3(.046,.084,.223),smoothstep(.66,1.54,elevation));
- float turn=abs(a+.055);
- vec3 col=dusk;
- // Meet the banks in the gaps between towers, so a building never becomes translucent.
- float seam=a<0.?.951:.93;
- if(turn<seam+.009){
-  vec2 e=vec2(.5+(a+.055)/2.02,.779-(eye.y+3.+alt*dist)/501.12);
-  if(rip!=0.){e.x+=rip*.011;e.y=.779+.205*(1.-exp(min(0.,alt*5.)))+rip*.035;}
-  col=plate(dusk,texture2D(east,e).rgb,e,.1,.006);
- }
- if(turn>seam-.009){
-  vec3 side;
-  if(a<0.){
-   float reach=(-347.-eye.z)/min(-.001,unit.y);
-   vec2 n=vec2((eye.x+unit.x*reach+120.)/288.,.744-(eye.y+3.+alt*reach)/115.2);
-   // Continue only the low waterfront, never repeat the Pudong landmarks.
-   if(n.x>.79)n.x=.79-.052*abs(sin(10.*(n.x-.79)));
-   if(rip!=0.)n.y=.744+.247*(1.-exp(min(0.,alt*5.)))+rip*.036;
-   n.x+=.01*rip;
-   side=plate(dusk,texture2D(north,n).rgb,n,.3,.009);
-  }else{
-   vec2 u=vec2(.557+(a-1.53)/1.57+.012*rip,.778-alt*1.13);
-   if(rip!=0.)u.y=.778+.21*(1.-exp(min(0.,alt*5.)))+rip*.03;
-   side=plate(dusk,texture2D(south,u).rgb,u,.5,.045);
-  }
-  col=mix(col,side,smoothstep(seam-.009,seam+.009,turn));
- }
- if(unit.x<-.001){
-  float d=(-106.-eye.x)/unit.x;
-  float z=eye.z+unit.y*d;
-  float x=(118.-z)/174.;
-  float y=.975-(eye.y+2.+d*alt)/69.;
-  vec3 facade;
-  if(x<0.||x>2.){
-   // Continue the adjoining lower wings beyond the playable promenade.
-   float wing=x>2.?x-2.:-x;
-   x=.996-abs(mod(wing+.127,.323)-.162);
-  }
-  if(x<1.){
-   vec2 u=vec2(x,y);
-   facade=plate(dusk,texture2D(customs,u).rgb,u,.7,.008);
-  }else{
-   vec2 u=vec2(x-1.,y);
-   facade=plate(dusk,texture2D(peace,u).rgb,u,.9,.008);
-  }
-  float w=smoothstep(-348.,-345.,z)*(1.-smoothstep(328.,346.,z));
-  col=mix(col,facade,w);
- }
- return col;
+`;
+export const environment =
+  common +
+  `
+varying vec2 uv;
+uniform sampler2D sky,reflection;
+uniform vec3 burst,lightColor;
+uniform float mirror;
+vec3 dusk(vec3 r){
+ vec2 st=vec2(.5+.499*sin(atan(r.z,r.x)),clamp(.995-r.y*1.12,.02,1.));
+ vec3 c=texture2D(sky,st).rgb;
+ c=mix(c,c*vec3(.44,.6,.84),smoothstep(.46,.98,r.y));
+ c+=lightColor*exp(-10.*length(r-normalize(burst-eye)))*.23;
+ return c;
 }
-float falloff(vec2 p){return 1./(1.+dot(p,p));}
-vec3 water(vec3 r){
- vec2 p=eye.xz-r.xz*(eye.y+3.)/r.y;
- float t=clock;
- vec2 f=vec2(dot(p,vec2(.62,.22)),dot(p,vec2(-.27,1.)));
- float a=atan(r.z,r.x);
- vec2 freq=vec2(a*42.,r.y*296.);
- float swell=noise(f*.29+vec2(t*.4,-t*.36));
- float chop=noise(freq+vec2(2.2*swell,t*2.2));
- float rip=((chop-.45)*.79+(swell-.5)*.42+(noise(freq*3.1-vec2(t*2.,t*3.))-.5)*.43)*smoothstep(.0,.068,-r.y);
- vec3 c=skyline(r,rip+.001);
- vec3 dark=vec3(.032,.088,.157);
- float fres=pow(1.+r.y,2.);
- c=mix(dark,c,.2+fres*.82);
- float ray=(ship.x-eye.x)/max(.001,r.x);
- float q=abs(eye.z+ray*r.z-ship.z+4.*rip);
- if(q<21.&&r.x>0.){
-  float stripe=(1.-smoothstep(14.,21.,q))*exp(-max(.0,-r.y-.055)*13.);
-  c=mix(c,vec3(.05,.04,.023),stripe*.68);
-  c+=vec3(1.,.52,.112)*stripe*(.13+1.06*smoothstep(.035,.59,rip));
- }
- if(lightColor.x>0.){
-  float slope=(burst.z-eye.z)/(burst.x-eye.x);
-  float u=(r.z-r.x*slope+.092*rip)*6.;
-  if(r.x>0.)c+=lightColor*falloff(vec2(u,-r.y*4.))*max(.0,rip+.13)*2.2;
- }
- return c*(.9+.53*rip)+vec3(.71,.83,1.)*smoothstep(.49,.65,rip)*.52;
-}
-vec3 pavement(vec3 r,vec2 p){
- float far=length(p-eye.xz);
- float stone=mix(texture2D(ground,fract(p/3.6)).r,.46,smoothstep(7.,27.,far));
- float speck=mix(texture2D(ground,fract(p/1.22)).g,.42,smoothstep(3.,18.,far));
- float shine=clamp(.96-stone+.18*speck,.35,.97);
- float rip=(stone-.43)*.056+(speck-.5)*.016;
- vec3 refl=skyline(vec3(r.x+rip*.51,abs(r.y)+rip,r.z),0.);
- vec2 foot=eye.xz+r.xz*(eye.y+3.74+7.*rip)/(-r.y);
- float light=falloff(vec2(p.x+.57,mod(p.y-89.,14.)-7.)*.5)+falloff(vec2(p.x+14.,mod(p.y-96.,14.)-7.)*.46);
- vec3 lamp=vec3(1.,.565,.215);
- vec3 base=(vec3(.12,.16,.235)+lamp*light*.74)*(.015+stone*1.16);
- vec2 streak=vec2(-r.z,r.x);
- vec2 left=vec2(foot.x+.57,mod(foot.y-89.,14.)-7.);
- vec2 rightSide=vec2(foot.x+14.,mod(foot.y-96.,14.)-7.);
- float spec=falloff(vec2(dot(left,streak)*2.7,dot(left,r.xz)*.38))+falloff(vec2(dot(rightSide,streak)*2.7,dot(rightSide,r.xz)*.38));
- spec*=(1.-smoothstep(22.,78.,far))*(.64+1.17*stone);
- vec3 c=mix(base,refl*.84,shine*(.043+.56*pow(1.+r.y,2.)))+lamp*spec*shine*1.46;
- float border=min(-p.x,p.x+15.);
- if(border<.46)c*=.60+.33*step(.37,border);
- if(p.x< -15.) {
-  // Asphalt is much rougher than the promenade. Only a broken glimmer
-  // remains on the road so reflected windows don't look like extra doors.
-  float road=noise(p*vec2(.54,1.31));
-  float lanes=smoothstep(24.,27.,-p.x)*(1.-smoothstep(52.,54.,-p.x));
-  float puddle=.04+.14*road*road;
-  float lampPool=falloff(vec2((p.x+54.)*.16,(mod(p.y+6.,24.)-12.)*.16));
-  c=vec3(.094,.105,.122)*(.78+.37*stone-.34*lanes)+lamp*lampPool*.34+refl*puddle;
-  c+=lamp*max(0.,-p.x-71.)*.0062;
-  float line=min(abs(p.x+35.),abs(p.x+47.));
-  if((line<.095&&mod(p.y,8.)<3.2)||abs(p.x+26.8)<.15||abs(p.x+52.4)<.15)c+=.14;
-  if(abs(abs(p.x+41.)-.23)<.11)c+=lamp*.35;
- }
- float lines=1.-smoothstep(.001,.007+far*.001,min(abs(fract(p.x/.90)-.5),abs(fract(p.y/.45)-.5)));
- return c*(.76+.52*speck)*(1.-.37*lines*(1.-smoothstep(4.,20.,far)));
+vec3 river(vec3 r){
+ float range=(eye.y+2.5)/max(.00001,-r.y);
+ vec2 p=eye.xz+r.xz*range;
+ vec2 wave=p*vec2(.52,.85);
+ float a=noise(wave*vec2(.72,1.)+vec2(clock*.66,clock*.34));
+ float b=noise(p*vec2(2.06,3.18)-vec2(clock*1.08,clock*.58));
+ float c=noise(p*vec2(3.3,5.5)+vec2(clock,clock*.6));
+ float d=mix(b,a,.49);
+ float swing=(b*.53+a*.38+c*.27-.59);
+ float tilt=.035+.13*smoothstep(.002,.36,-r.y);
+ vec2 off=vec2((d-.5)*.037,swing*tilt);
+ vec2 base=.5+.5*uv;
+ vec3 spec=texture2D(reflection,base+off).rgb;
+ spec+=texture2D(reflection,base+off*.63+vec2(.0025,.006)).rgb*.62;
+ spec+=texture2D(reflection,base+off*1.41+vec2(-.002,-.009)).rgb*.55;
+ spec*=.46;
+ float glimmer=pow(max(0.,d-.06),4.);
+ vec3 water=vec3(.032,.114,.214)*(.61+d*.8);
+ float farWater=smoothstep(290.,1960.,range);
+ vec3 shade=water*.78+spec*spec*vec3(1.32,1.24,1.26)*(.17+1.24*d)+vec3(.85,.91,1.)*glimmer*.26;
+ return mix(shade,vec3(.148,.202,.329),farWater);
 }
 void main(){
- vec3 r=normalize(forward+uv.x*span.x*right+uv.y*span.y*up);
- vec3 c;
- if(r.y<-.0001){
-  vec2 p=eye.xz-r.xz*eye.y/r.y;
-  if(p.x<=0.&&p.x>=-106.&&p.y>=-209.&&p.y<345.)c=pavement(r,p);
-  else if(p.x< -106.&&p.y>=-347.&&p.y<345.)c=skyline(r,0.);
-  else c=water(r);
- }else c=skyline(r,0.);
- c=pow(max(c,vec3(0.)),vec3(1.08,1.1,1.18))*vec3(1.01,.982,.935);
- if(film>.5)c=mix(c,c*vec3(.72,.71,.79)+vec3(.105,.047,.018),.85);
- if(film>1.5)c=mix(c,vec3(dot(c,vec3(.29,.59,.12)))*vec3(.91,1.,1.12),.8);
- c*=1.-.105*dot(uv,uv);
- gl_FragColor=vec4(c,1.);
+ vec3 ray=normalize(forward+uv.x*span.x*right+uv.y*span.y*up);
+ vec3 col;
+ if(mirror<.5&&ray.y<-.0003)col=river(ray);else col=dusk(ray);
+ gl_FragColor=vec4(grade(col)*(1.-.055*dot(uv,uv)),1.);
 }
 `;
 export const sceneVertex = `
 precision highp float;
-attribute vec3 pos, tint;
+attribute vec3 pos,tint;
 uniform float rotateScreen;
 attribute vec2 coord;
 attribute float material;
 uniform vec3 eye,forward,right,up;
 uniform vec2 span;
 varying vec2 st;
-varying vec3 rgb;
+varying vec3 rgb,point;
 varying float kind,dist;
 void main(){
  vec3 p=pos-eye;
  float d=dot(p,forward);
- gl_Position=vec4(dot(p,right)/span.x,dot(p,up)/span.y,d*1.0002-.1,d);
+ gl_Position=vec4(dot(p,right)/span.x,dot(p,up)/span.y,d*1.000061-.324,d);
  if(rotateScreen>.5)gl_Position.xy=vec2(gl_Position.y,-gl_Position.x);
- st=coord;rgb=tint;kind=material;dist=d;
+ st=coord;rgb=tint;kind=material;dist=d;point=pos;
 }
 `;
-export const sceneFragment = `
-precision mediump float;
+const surface =
+  common +
+  `
 varying vec2 st;
-varying vec3 rgb;
+varying vec3 rgb,point;
 varying float kind,dist;
-uniform sampler2D figures,boat,trees,ground,traffic;
+uniform sampler2D ground;
+uniform vec2 viewport;
+uniform float rotateScreen;
+vec3 fog(vec3 c){
+ float h=clamp((dist-80.)*.000167,0.,.45);
+ return mix(c,vec3(.412,.405,.54),h);
+}
+`;
+export const windows =
+  surface +
+  `
+uniform sampler2D east,peace,customs,north,arcade,heritage;
+void main(){
+ vec3 c=rgb;
+ if(kind<.5)c*=.84+.38*texture2D(ground,fract(st)).r;
+ else if(kind<18.5)c=rgb;
+ else if(kind<20.5)c*=texture2D(east,st).rgb;
+ else if(kind<21.5)c*=texture2D(peace,st).rgb;
+ else if(kind<22.5)c*=texture2D(customs,st).rgb;
+ else if(kind<23.5)c*=texture2D(north,st).rgb;
+ else if(kind<24.5)c*=texture2D(arcade,st).rgb;
+ else c*=texture2D(heritage,st).rgb;
+ // Fine sandstone joints are visible only on the nearest floors.
+ if(kind>20.5&&kind<23.5&&dist<36.){
+   vec2 p=vec2(point.x+point.z,point.y)*vec2(.86,1.84);
+   p.x+=step(.5,fract(p.y*.5))*.5;
+   vec2 q=abs(fract(p)-.5);
+   float crack=smoothstep(.466,.5,max(q.x,q.y));
+   c*=1.-.29*crack*(1.-smoothstep(8.,34.,dist));
+   c*=.89+.26*texture2D(ground,fract(p*.125)).r;
+ }
+ gl_FragColor=vec4(grade(fog(c)),1.);
+}
+`;
+export const sceneFragment =
+  surface +
+  `
+uniform sampler2D walkers,boat,trees,traffic,reflection,signs,arcade;
+vec3 pavement(float road,float lawn,float slope){
+ vec2 p=point.xz;float range=length(point-eye);
+ float slab=texture2D(ground,fract(p/4.1)).r;
+ float grain=texture2D(ground,fract(p/.84)).g;
+ float stone=mix(slab,.43,smoothstep(19.,66.,range));
+ vec2 screen=gl_FragCoord.xy/viewport;
+ if(rotateScreen>.5)screen=vec2(1.-screen.y,screen.x);
+ vec2 rip=vec2(.039*(grain-.465),.15*(stone-.5)+.045*(grain-.42));
+ vec3 ref=texture2D(reflection,screen+rip).rgb;
+ vec3 ray=normalize(point-eye);
+ float f=pow(clamp(1.+ray.y,0.,1.),2.);
+ float sheen=clamp(1.03-stone,.11,.86)*(.058+.38*f)*(.63+.53*grain);
+ vec3 c=rgb*(.03+stone*1.14+grain*.44)*vec3(.72,.82,1.);
+ vec2 seams=abs(fract(p/vec2(1.,.5))-.5);
+ c*=1.-.48*smoothstep(.47,.5,max(seams.x,seams.y))*(1.-smoothstep(6.,24.,range));
+ c=mix(c,ref*vec3(.93,.81,.8),sheen*(1.-.74*road));
+ if(road>.5)c+=vec3(.01,.024,.043);
+ if(lawn>.5)c=vec3(.074,.16,.118)*(.48+stone+grain*.25);
+ if(slope>.5){
+  float line=smoothstep(.81,1.,fract(point.y*5.4));
+  c+=vec3(1.,.71,.46)*line*.23*(1.-smoothstep(9.,55.,range));
+ }
+ return c;
+}
 void main(){
  vec4 color=vec4(rgb,1.);
- if(kind<.5)color.rgb*=.80+.40*texture2D(ground,fract(st)).r;
- else if(kind<1.5) color*=texture2D(figures,st);
- else if(kind<2.5) color*=texture2D(boat,st);
- else if(kind<3.5) color*=texture2D(trees,st);
- else if(kind<4.5) color.a=.81*(1.-smoothstep(.0,.5,length(st-.5)));
- else if(kind<5.5){float d=length(st-.5);color.a=.72*exp(-d*10.)+.13*exp(-d*3.7);}
- else if(kind>7.5){color*=texture2D(traffic,st);color.a*=1.-smoothstep(99.,155.,dist);}
- else if(kind>6.5){gl_FragColor=vec4(rgb,exp(-18.*dot(st-.5,st-.5)));return;}
- if(color.a<.008)discard;
- color.rgb=mix(color.rgb,vec3(.27,.28,.36),smoothstep(32.,290.,dist)*.54);
- gl_FragColor=color;
+ if(kind<.5)color.rgb*=.82+.4*texture2D(ground,fract(st)).r;
+ else if(kind<1.5)color*=texture2D(walkers,st);
+ else if(kind<2.5)color*=texture2D(boat,st);
+ else if(kind<3.5)color*=texture2D(trees,st);
+ else if(kind<4.5)color.a=.83*(1.-smoothstep(.0,.5,length(st-.5)));
+ else if(kind<5.5){float d=length(st-.5);color.a=1.23*exp(-d*10.)+.09*exp(-d*3.7);}
+ else if(kind<6.5)color.rgb=rgb;
+ else if(kind<7.5){gl_FragColor=vec4(rgb,exp(-18.*dot(st-.5,st-.5)));return;}
+ else if(kind<8.5)color*=texture2D(traffic,st);
+ else if(kind<11.5||kind>16.5&&kind<17.5)color.rgb=pavement(step(9.5,kind)*step(kind,10.5),step(10.5,kind)*step(kind,11.5),step(16.5,kind));
+ else if(kind<12.5){
+   float k=length(st-.5);
+   float tex=texture2D(ground,fract(point.xz/4.1)).r;
+   color.a=.61*exp(-k*5.)*(1.-smoothstep(.21,.5,k))*(1.42-tex);
+ }else if(kind<13.5){
+   float x=abs(fract(st.x*4.)-.5);
+   float d=min(x,2.5*min(st.y,abs(st.y-.664)));
+   if(d>.071&&dist<80.)discard;
+   color.rgb=vec3(.084,.073,.079)+vec3(.28,.195,.12)*smoothstep(.01,.07,d);
+   color.a=1.-.76*smoothstep(57.,95.,dist);
+ }else if(kind<14.5)color*=texture2D(signs,st);
+ else if(kind<15.5){
+  vec2 q=(st-.5)*vec2(8.,1.5);
+  color.a=exp(-dot(q,q)*3.)*.53;
+ }else if(kind<16.5)color.a=.64;
+ else if(kind>19.5){
+   // Rivets along both edges of the trusses, expressed in metres. Fade
+   // the high-frequency detail before it can shimmer at a distance.
+   float edge=min(st.y,1.-st.y);
+   vec2 p=vec2((fract(st.x*5.7)-.5)*.56,edge-.138);
+   float near=1.-smoothstep(5.,23.,dist);
+   float coat=texture2D(ground,fract(vec2(st.x,st.y*.23))).r;
+   float stud=1.-smoothstep(.031,.069,length(p));
+   float flange=step(edge,.061);
+   color.rgb*=.87+.23*coat+near*(.42*flange-.47*step(abs(edge-.223),.015)+.26*step(edge,.229));
+   color.rgb+=near*stud*(.025+p.y*-5.);
+ }else if(kind>18.5){
+   vec3 n=normalize(rgb),v=normalize(eye-point);
+   vec3 r=reflect(-v,n);
+   float skyLight=smoothstep(-.18,.34,r.y);
+   float sun=pow(max(0.,dot(r,vec3(.438,.727,.529))),39.);
+   float grain=texture2D(ground,fract(point.xz*.82+point.y*.43)).r;
+   float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
+   float strip=exp(-abs(r.y-.026)*8.)*(.8+.3*cos(r.x*19.));
+   float ambient=clamp(.87+n.y*.46+.29*n.x+.21*n.z,.36,1.28);
+   vec3 metal=vec3(st.x,st.y,st.y*.57)*ambient*(.69+.29*grain);
+   color.rgb=metal+vec3(.092,.121,.178)*skyLight+vec3(.49,.32,.14)*(sun+strip*.33+rim*.43);
+ }else if(kind>17.5)color*=texture2D(arcade,st);
+ if(color.a<.019)discard;
+ gl_FragColor=vec4(grade(fog(color.rgb)),color.a);
 }
 `;

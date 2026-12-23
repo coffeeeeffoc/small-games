@@ -1,188 +1,458 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { album, legacy, journal, nativeStore, identityCache } from '../src/night/archive.mjs';
+import { passport, journal, nativeStore, identityCache } from '../src/night/archive.mjs';
 import {
   start,
-  rolls,
   run,
   HZ,
   race,
   compare,
-  focus,
-  bearing,
-  target,
-  spawn,
   places,
   validate,
   walk,
-  riverEnd,
-  lights,
-  people,
-  goalOf,
-  routes,
-  inputOK,
+  paths,
+  nodes,
+  missions,
+  scene,
+  route,
+  along,
+  pathLength,
+  camera,
+  bank,
+  lip,
+  northQuay,
+  southQuay,
+  towers,
+  fixtures,
+  distance,
+  heading,
+  height,
   wrap,
+  shore,
+  inputOK,
+  arrive,
+  suspects,
+  memoryTime,
+  unbound,
 } from '../src/night/trail.mjs';
-import { sidewalk, stride } from '../src/night/pedestrians.ts';
-import { landmarks, subject, vantage, validPose } from '../src/night/landmarks.mjs';
-import { meeting, metronome, playLine, answer } from '../src/night/encounters.mjs';
+import { Geometry } from '../src/night/street.ts';
+import { quays } from '../src/night/quays.ts';
+import { furniture, walkingSurface } from '../src/night/furniture.ts';
+import { stride } from '../src/night/pedestrians.ts';
 import { computer, Rooms } from '../src/night/race.mjs';
-import { roofStrip, roofWidth } from '../src/night/roofs.ts';
+import { still, solve } from './city-player.mjs';
 
-const still = { x: 0, z: 0, yaw: 0, pitch: 0, zoom: 1 };
-test('all twelve rolls are reachable using finite walking, sight lines, and legal shots', () => {
-  validate();
-  const seen = new Set();
-  for (const def of rolls) {
-    const s = start(def);
-    for (const id of def.goals) {
-      assert.equal(goalOf(s), id);
-      seen.add(id);
-      const walkTo = (
-        { red: -10, mail: -109, umbrella: -147, peace: -111, bridge: -195, hotel: -202 } as Record<
-          string,
-          number
-        >
-      )[id];
-      if (focus(s.cam, id, s.tick / HZ).far) {
-        assert(Number.isFinite(walkTo), id);
-        const direction = Math.sign(walkTo - s.cam.z);
-        while ((walkTo - s.cam.z) * direction > 0.06) {
-          const ticks = Math.min(480, Math.ceil((Math.abs(walkTo - s.cam.z) / 7.5) * HZ));
-          run(s, { ...still, z: direction }, ticks);
-        }
+import { verifyData } from '../scripts/city-data.mjs';
+import { retryBatch } from '../src/night/club.mjs';
+import { Traffic } from '../src/night/life.ts';
+import {
+  trees,
+  streetLights,
+  parkLights,
+  projection,
+  zhongshan,
+  reconstruction,
+} from '../src/night/trail.mjs';
+
+test('the feet follow the eighteen Chen Yi Square treads while the camera stays smooth', () => {
+  const z = -210,
+    base = (lip(z - 10) + lip(z + 10)) * 0.5 - 8;
+  for (let i = 0; i < 18; i++) {
+    const p = { x: base + ((i + 0.5) * 8) / 18, z };
+    assert(Math.abs(walkingSurface(p) - ((i + 1) * 0.175 + 0.008)) < 0.001);
+    assert(Math.abs(height(p) - walkingSurface(p)) < 0.15);
+  }
+});
+
+test('walkable paving stays on the same grade as walkers across plazas and park slopes', () => {
+  const v = quays().values;
+  let plaza = 0,
+    park = 0;
+  for (let j = 0; j < v.length; j += 27) {
+    if (v[j + 8] !== 9 && v[j + 8] !== 17) continue;
+    const mid = (axis: number) => (v[j + axis] + v[j + axis + 9] + v[j + axis + 18]) / 3;
+    const x = mid(0),
+      z = mid(2);
+    if (z < -641 || z > 480 || x < -570 || x > -105) continue;
+    if (z < -400) park++;
+    if (Math.abs(z + 210) < 30 && x > -410 && x < -340) plaza++;
+    const error = mid(1) - height({ x, z });
+    assert(error < 0.075, 'floating pavement ' + [x, z, error]);
+  }
+  assert(plaza > 0 && park > 50);
+});
+
+test('both sides of every street sign read left to right from their own side of the road', () => {
+  const g = new Geometry();
+  furniture(g);
+  const faces: number[][] = [];
+  // The street mesh has six vertices per quad, nine numbers per vertex.
+  for (let at = 0; at < g.values.length; at += 54) {
+    if (g.values[at + 8] === 14) faces.push(g.values.slice(at, at + 18));
+  }
+  assert(faces.length >= 52 && faces.length % 2 === 0);
+  for (let n = 0; n < faces.length; n++) {
+    const face = faces[n],
+      reverse = faces[n ^ 1];
+    const dx = face[9] - face[0],
+      dz = face[11] - face[2];
+    const nx = face[0] - reverse[9],
+      nz = face[2] - reverse[11];
+    assert.equal(face[6], reverse[6]);
+    assert.equal(face[7], reverse[7]);
+    assert(face[6] < face[15]);
+    assert(Math.hypot(nx, nz) < 0.06);
+    assert(dx * nz - dz * nx > 0, 'reversed placard ' + n);
+  }
+});
+
+test('downloadable map matches the live world and trees and lamps leave the walking lanes clear', async () => {
+  await verifyData();
+  for (const list of [trees, streetLights, parkLights]) {
+    assert(list.length > 0);
+    for (const p of list)
+      for (const edge of paths)
+        assert(projection(p, edge).d >= 1.47, edge.a.id + ' / ' + edge.b.id);
+  }
+});
+
+test('traffic waits at a zebra crossing for a player or target and moves after they leave', () => {
+  const cam = { ...camera('roadN'), x: -424 };
+  for (const forPlayer of [true, false]) {
+    const flow = new Traffic(),
+      parked = camera('view'),
+      len = pathLength(zhongshan);
+    const advance = (t) => flow.advance(t, forPlayer ? cam : parked, forPlayer ? [] : [cam]);
+    for (let i = 0; i <= 900; i++) advance(i / 30);
+    const queue = structuredClone(flow.lanes);
+    advance(30.1);
+    for (const [i, lane] of queue.entries()) {
+      assert(lane.every((m) => distance(cam, along(zhongshan, i ? len - m : m)) > 7.7));
+      assert(lane.some((m, j) => m === flow.lanes[i][j]));
+    }
+    for (let i = 1; i <= 90; i++) flow.advance(30.1 + i / 30, parked, []);
+    for (const [i, lane] of queue.entries()) assert(lane.every((m, j) => m !== flow.lanes[i][j]));
+  }
+});
+
+test('all three pedestrians keep their position and outfit when the pursuit starts', () => {
+  for (const def of missions.slice(4, 8))
+    for (let seed = 0; seed < 16; seed++) {
+      const s = start(def, seed),
+        group = scene(s).people;
+      assert.equal(run(s, { op: 'pick', value: s.answer }, 0), 'follow');
+      const after = scene(s).people;
+      assert.equal(after.length, 3);
+      for (const p of group) {
+        const a = after.find((q) => q.id === p.id);
+        assert(a && distance(p, a) < 1e-5);
+        assert.equal(p.bag, a.bag);
+        assert.equal(p.coat, a.coat);
       }
-      run(s, still, HZ);
-      const { yaw, pitch } = bearing(s.cam, id, s.tick / HZ);
-      const check = run(s, { ...still, yaw, pitch, shot: true }, 0);
-      assert.equal(check.hit, true, def.title + '/' + id);
-      assert.equal(check.quality, 100);
     }
-    assert.equal(s.state, 'won');
-    assert(s.score >= 800 * def.goals.length);
-    assert(s.tick < def.seconds * HZ);
-    assert.throws(() => run(s, still, 1));
-  }
-  assert.equal(rolls.length, 12);
-  assert.deepEqual(seen, new Set(Object.keys(places)));
-  for (const ids of Object.values(routes))
-    assert(ids.length === 3 && ids.every((k) => seen.has(k)));
 });
-test('fixed tick motion is reproducible, bounded, and avoids street furniture and visitors', () => {
-  const a = spawn(),
-    b = spawn();
-  for (let i = 0; i < 64; i++) walk(a, -0.35, -1, 1 / 8);
-  walk(b, -0.35, -1, 8);
-  assert.deepEqual(a, b);
-  for (const [x, z] of [
-    [1, -1],
-    [0, -1],
-    [-1, 0],
-    [-1, 1],
-    [0, 1],
-    [1, 0],
-  ]) {
-    walk(a, x, z, 38);
-    assert(a.x >= -13.65 && a.x <= -0.62 && a.z >= riverEnd + 0.75 && a.z <= 94);
-    for (const [px, pz] of people) assert(Math.hypot(a.x - px, a.z - pz) >= 0.675);
-  }
-  const c = spawn();
-  c.x = -4;
-  c.z = lights[4];
-  walk(c, 1, 0, 1);
-  assert(c.x <= -1.069);
-  const p = spawn();
-  p.x = -6;
-  p.z = people[0][1];
-  walk(p, 1, 0, 2);
-  assert(p.x <= -2.67);
-});
-test('moving ships, camera wrap, distance and lamp occlusion are part of focus', () => {
-  assert.notDeepEqual(target('boat', 0), target('boat', 23));
-  assert.notDeepEqual(target('bird', 1), target('bird', 4));
-  assert(Math.abs(wrap(6.29)) < 0.01);
-  const cam = spawn();
-  const [x, y, z] = target('pearl', 0);
-  cam.z = lights[5] - ((z - lights[5]) * (-0.57 - cam.x)) / (x + 0.57);
-  const { yaw, pitch } = bearing(cam, 'pearl');
-  Object.assign(cam, { yaw, pitch });
-  assert(focus(cam, 'pearl', 0).blocked);
-  assert(!focus(cam, 'pearl', 0).hit);
-  assert(focus(spawn(), 'mail', 0).far);
-  assert(y > 0);
-});
-test('attempts end after three errors, the clock never rolls back and the shutter has a cooldown', () => {
-  const s = start(rolls[0]);
-  for (const input of [
-    { ...still, score: 1 },
-    { ...still, shot: false },
-    { ...still, x: Infinity },
-    { ...still, pitch: 1.9 },
-    { ...still, z: -1.6 },
-    { ...still, zoom: 4 },
-  ])
-    assert(!inputOK(input));
-  for (const ticks of [0, -20, 601, 2.5]) assert.throws(() => run(s, still, ticks));
-  for (let i = 0; i < 3; i++) {
-    run(s, still, 48);
-    run(s, { ...still, shot: true }, 0);
-    assert.throws(() => run(s, { ...still, shot: true }, 0));
-  }
-  assert.equal(s.state, 'film');
-  assert.equal(s.score, 0);
-  const timeout = start(rolls[0]);
-  while (timeout.state === 'playing') run(timeout, still, HZ);
-  assert.equal(timeout.state, 'time');
-  assert.equal(timeout.tick, rolls[0].seconds * HZ);
-});
-test('every duel uses an unobstructed fixed seat, common target order and legal bots', () => {
-  const orders = new Set();
-  for (let i = 1; i <= 80; i++) {
-    const def = race(i);
-    assert.deepEqual(def, race(i));
-    orders.add(def.goals.join());
-    assert.equal(new Set(def.goals).size, 6);
-    for (const id of def.goals) {
-      const cam = spawn(),
-        { yaw, pitch } = bearing(cam, id);
-      assert(focus({ ...cam, yaw, pitch }, id, 0).hit);
+test('flag positions and captions agree at all three moments in the replay', () => {
+  for (let seed = 0; seed < 9; seed++) {
+    const s = start(missions[3], seed),
+      press = (op, value = 0) => run(s, { op, value }, 0);
+    run(s, { ...still, x: Math.cos(s.cam.yaw), z: Math.sin(s.cam.yaw) }, HZ);
+    assert.equal(press('inspect'), 'inspect');
+    press('flip');
+    press('replay');
+    const seq = [[], []];
+    for (const step of [15, 50, 87]) {
+      press('scrub', step);
+      const flags = scene(s).props.filter((p) => p.kind === 'flag'),
+        clue = reconstruction(s);
+      assert.equal(flags.length, 2);
+      flags.forEach((flag, i) => {
+        const direction = ['东', '南', '西', '北'][flag.angle];
+        assert(clue.labels[i].endsWith(direction));
+        seq[i].push(direction);
+      });
     }
-  }
-  assert(orders.size > 36);
-  for (const difficulty of [0, 1, 2]) {
-    const s = start(race(2026));
-    while (s.state === 'playing') computer(s, 4, difficulty);
-    assert.equal(s.state, 'won');
-    assert.equal(compare(s, { ...s }), 0);
-    assert(compare(s, { ...s, withdrawn: true }) > 0);
+    assert.equal(seq[s.answer].join(''), '北东西');
+    assert.notEqual(seq[1 - s.answer].join(''), '北东西');
   }
 });
-test('roof horizons are finite and monotonic in texture-space rows', () => {
-  const strip = roofStrip();
-  assert.equal(strip.length, roofWidth * 5);
-  assert(!strip.includes(255));
-  assert(Math.max(...strip) > 150);
-});
-test('old visits unlock present landmarks, corrupt photos and fabricated progress do not', () => {
-  const old = legacy((k: string) =>
-    k.includes('visits')
-      ? '["peace-hotel","no-such"]'
-      : k.includes('photo-hunts')
-        ? '{"completed":["clock-tower"]}'
-        : 'oops',
+
+test('gateway disruption retries only the original batch and respects invalidation and semantic errors', async () => {
+  const delays = [],
+    payload = { seq: 2, runId: 'local', frames: [{ ticks: 15, input: still }] };
+  let calls = 0;
+  const temporary = Object.assign(new Error('gateway'), { code: 'SERVICE_UNAVAILABLE' });
+  const send = async (input) => {
+    assert.equal(input, payload);
+    if (++calls < 4) throw temporary;
+    return input.seq;
+  };
+  const batch = retryBatch(
+    send,
+    () => true,
+    (ms) => delays.push(ms),
   );
-  assert.deepEqual(album(undefined, old).stamps, ['peace', 'customs']);
-  const data = album({
-    best: { '13': { score: 10, tick: 2 } },
-    photos: Array(18).fill('id'),
-    secrets: ['1', '1', '5'],
-    settings: { sensitivity: 14, detail: 'unknown' },
+  assert.equal(await batch(payload), 2);
+  assert.deepEqual(delays, [500, 1200, 2300]);
+  calls = 0;
+  let valid = true;
+  await assert.rejects(
+    retryBatch(
+      send,
+      () => valid,
+      () => {
+        valid = false;
+      },
+    )(payload),
+    { code: 'RUN_CANCELLED' },
+  );
+  assert.equal(calls, 1);
+  for (const code of ['IDENTITY_CHANGED', 'INVALID_INPUT', 'GAME_DISABLED', 'RATE_LIMITED']) {
+    calls = 0;
+    await assert.rejects(
+      retryBatch(
+        async () => {
+          calls++;
+          throw { code };
+        },
+        () => true,
+        () => {},
+      )(payload),
+      { code },
+    );
+    assert.equal(calls, 1);
+  }
+  calls = 0;
+  await assert.rejects(
+    retryBatch(
+      async () => {
+        calls++;
+        throw temporary;
+      },
+      () => true,
+      () => {},
+    )(payload),
+    { code: 'SERVICE_UNAVAILABLE' },
+  );
+  assert.equal(calls, 5);
+});
+function onWater(p) {
+  const boundary = [...southQuay, ...bank, { x: 400, z: -1650 }, ...[...northQuay].reverse()];
+  let inRiver = false;
+  for (const [i, a] of boundary.entries()) {
+    const b = boundary[(i + 1) % boundary.length];
+    if (a.z > p.z !== b.z > p.z && p.x < a.x + ((p.z - a.z) * (b.x - a.x)) / (b.z - a.z))
+      inRiver = !inRiver;
+  }
+  return inRiver;
+}
+test('every junction, bank, bridge and stair remains connected by physical motion in both directions', () => {
+  validate();
+  assert(Object.keys(nodes).length >= 155 && paths.length >= 190);
+  for (const e of paths) {
+    for (const [a, b] of [
+      [e.a, e.b],
+      [e.b, e.a],
+    ]) {
+      const p = camera(a);
+      walk(p, (b.x - a.x) / e.length, (b.z - a.z) / e.length, e.length / 6.2, true);
+      assert(distance(p, b) < 0.03, a.id + ' to ' + b.id);
+    }
+    for (let m = 0; m < e.length; m += 0.5)
+      for (const r of [-0.96, 0, 0.96]) {
+        const p = along([e.a, e.b], m, e.radius * r);
+        if (e.type !== 'bridge') assert(!onWater(p), e.a.id + '/' + e.b.id + ' at ' + m + ' ' + r);
+        const next = along([e.a, e.b], m + 0.5, e.radius * r);
+        assert(Math.abs(height(p) - height(next)) < 0.35, 'step near ' + e.a.id);
+      }
+  }
+});
+test('geographic anchors agree with the river bend, Nanjing Road, the promenade and the two bridge decks', () => {
+  const ids = (a, b) => route(a, b).map((p) => p.id);
+  assert.deepEqual(
+    ids('henan', 'view').filter((x) =>
+      ['nanjing', 'henan', 'view', 'roadN', 'chenN', 'roadS', 'chenS'].includes(x),
+    ),
+    ['henan', 'nanjing', 'roadS', 'chenS', 'view'],
+  );
+  const shopping = ids('henan', 'view').filter((id) =>
+    ['henan', 'jiangxi', 'sichuan', 'nanjing', 'view'].includes(id),
+  );
+  assert.deepEqual(shopping, ['henan', 'jiangxi', 'sichuan', 'nanjing', 'view']);
+  const mallDistance = pathLength(route('henan', 'nanjing'));
+  assert(mallDistance > 473 && mallDistance < 480);
+  const front = ids('parkLook', 'yanan');
+  assert.deepEqual(
+    front.filter((x) => Object.hasOwn(places, x)),
+    ['parkLook', 'view', 'clock', 'dome', 'bullView'],
+  );
+  assert(shore(-400) - shore(-142) > 29 && shore(402) - shore(-142) > 165);
+  const bridge = pathLength(route('bridgeS', 'bridgeN'));
+  assert(bridge >= 107 && bridge < 110);
+  assert.deepEqual(ids('gardenBridge', 'hotelN'), ['gardenBridge', 'bridgeWest', 'hotelN']);
+  assert(pathLength(route('signal', 'inn')) > 1220);
+  // Neither approach should route you across the river and back.
+  assert.deepEqual(
+    ids('inn', 'mansions').filter((id) =>
+      ['huangpuLine', 'damingEast', 'damingWest', 'hotelDoor'].includes(id),
+    ),
+    ['huangpuLine', 'damingEast', 'damingWest', 'hotelDoor'],
+  );
+  assert(pathLength(route('inn', 'mansions')) < 105);
+  assert(ids('bridgeS', 'gardenBridge').includes('southSignal'));
+  assert(pathLength(route('bridgeS', 'gardenBridge')) < 88);
+  assert(height(nodes.view) > height(nodes.chen) + 3);
+  assert(Object.keys(places).length >= 12);
+  const degrees = (id, tower) => {
+    const [x, z] = towers[tower];
+    return 90 + (180 * heading(nodes[id], { x, z })) / Math.PI;
+  };
+  for (const [id, name, angle] of [
+    ['view', 'pearl', 82.7],
+    ['view', 'shanghai', 112.7],
+    ['bridgeS', 'pearl', 109.6],
+    ['rise', 'pearl', 44.7],
+  ]) {
+    assert(Math.abs(degrees(id, name) - angle) < 0.6, id + ' ' + name);
+  }
+  assert(degrees('view', 'maojin') < degrees('view', 'finance'));
+  assert(degrees('bridgeS', 'maojin') > degrees('bridgeS', 'finance'));
+  for (const id of Object.keys(places)) assert(Number.isFinite(arrive(id).yaw));
+});
+test('free walks are bounded and cannot cut through the rail, sculpture or the roadway', () => {
+  const c = arrive('view');
+  walk(c, 1, 0, 22, true);
+  assert(c.x <= shore(c.z) - 0.68);
+  const p = camera('statueN');
+  walk(p, -4, -3, 0.5, true);
+  for (const f of fixtures) assert(distance(p, f) >= f.r - 1e-6);
+  const w = camera('clock');
+  walk(w, -1, 0, 12, true);
+  assert(w.x > nodes.customs.x);
+  const a = start(unbound);
+  run(a, { ...still, yaw: wrap(-22), sprint: true, x: 1, z: 1 }, 120);
+  assert(Math.abs(distance(nodes.view, a.cam) - 6.2) < 0.03);
+  assert.deepEqual(scene(a), {});
+});
+test('all twelve challenges can be solved from spawn and replayed through JSON including every decision and tick', () => {
+  for (const def of missions)
+    for (const seed of [0, 19, 1937764, 0xffffffff]) {
+      const { game, frames } = solve(def, seed);
+      assert.equal(game.state, 'won');
+      assert.equal(game.misses, 0);
+      let second = start(def, seed);
+      for (const [index, { input, ticks }] of frames.entries()) {
+        if (index % 16 === 0) second = JSON.parse(JSON.stringify(second));
+        assert(inputOK(input));
+        if (!ticks) run(second, input, 0);
+        else for (let i = 0; i < ticks; i += 11) run(second, input, Math.min(ticks - i, 11));
+      }
+      assert.deepEqual(second, JSON.parse(JSON.stringify(game)), def.title);
+    }
+});
+test('inspection needs proximity, both sides and enough playback, and the lock needs the right digits', () => {
+  const s = start(missions[0], 20),
+    press = (op, value = 0) => run(s, { op, value }, 0);
+  assert.equal(press('inspect'), 'far');
+  assert.throws(() => press('unlock'));
+  run(s, { ...still, x: Math.cos(s.cam.yaw), z: Math.sin(s.cam.yaw) }, HZ);
+  assert.equal(press('inspect'), 'inspect');
+  assert.equal(press('replay'), 'turn');
+  press('flip');
+  press('replay');
+  assert.equal(press('pick', s.answer), 'wait');
+  press('scrub', 88);
+  run(s, still, 2 * HZ);
+  assert.equal(press('pick', s.answer), 'trace');
+  assert.equal(press('inspect'), 'far');
+  assert.throws(() => press('wheel'));
+});
+test('a target has two plausible decoys, can spot you or disappear, and never tolerates an early interception', () => {
+  const def = missions[4];
+  const s = start(def, 351),
+    p = suspects(s),
+    target = p[s.answer];
+  assert.equal(p.filter((a) => a.coat === target.coat).length, 2);
+  assert.equal(p.filter((a) => a.bag === target.bag).length, 2);
+  assert.equal(p.filter((a) => a.bag === target.bag && a.coat === target.coat).length, 1);
+  run(s, { op: 'pick', value: s.answer }, 0);
+  assert.throws(() => run(s, { op: 'catch', value: 0 }, 0));
+  const lost = structuredClone(s);
+  for (let i = 0; i < 5 && lost.state === 'playing'; i++) run(lost, { ...still, hide: true }, 480);
+  assert.equal(lost.state, 'lost');
+  const sprint = {
+    ...still,
+    x: Math.cos(s.cam.yaw),
+    z: Math.sin(s.cam.yaw),
+    sprint: true,
+    yaw: s.cam.yaw,
+  };
+  for (let i = 0; i < 5 && s.state === 'playing'; i++) run(s, sprint, 120);
+  assert.equal(s.state, 'seen');
+});
+test('a wrong choice costs a try, a distant item cannot be claimed and a timed-out game is terminal', () => {
+  const s = start(missions[4], 25);
+  for (let i = 0; i < 3; i++)
+    assert.equal(run(s, { op: 'pick', value: (s.answer + 1) % 3 }, 0), 'wrong');
+  assert.equal(s.state, 'mistakes');
+  assert.throws(() => run(s, still, 3));
+  const a = start(missions[8], 23);
+  assert.equal(run(a, { op: 'pick', value: a.items.length - 1 }, 0), 'far');
+  while (a.state === 'playing') run(a, still, 600);
+  assert.equal(a.state, 'time');
+  assert.equal(a.tick, a.def.seconds * HZ);
+  assert.throws(() => run(a, { op: 'pick', value: 1 }, 0));
+});
+test('memory trials change exactly one visible object on each beat, use independent clocks and finish with legal bots', () => {
+  for (let seed = 1; seed < 9; seed++) {
+    const def = race(seed),
+      s = start(def),
+      bot = start(def),
+      seen = new Set();
+    for (let i = 0; i < 6; i++) {
+      const initial = scene(s).props.map((p) => p.kind);
+      seen.add(s.cam.x + ',' + s.cam.z);
+      assert.equal(run(s, { op: 'pick', value: 0 }, 0), 'wait');
+      run(s, still, 3 * HZ);
+      assert.equal(memoryTime(s), 0);
+      const after = scene(s).props;
+      const changed = after.flatMap((p, j) => (p.kind === initial[j] ? [] : [j]));
+      assert.equal(changed.length, 1);
+      run(s, { op: 'pick', value: changed[0] }, 0);
+    }
+    assert.equal(seen.size, 6);
+    assert.equal(s.count, 6);
+    assert.equal(s.state, 'won');
+    assert.equal(bot.round, 0);
+    while (bot.state === 'playing') computer(bot, 12, seed % 3);
+    assert.equal(bot.round, 6);
+    assert(compare(s, bot) > 0);
+  }
+});
+test('only valid locations and challenge progress enter the city journal', async () => {
+  const d = passport({
+    stamps: ['view', 'view', 'not-a-place'],
+    settings: { detail: 'huge', sensitivity: Infinity },
+    best: { 1: { score: 2, tick: 12 }, 2: { tick: 0, score: 4 }, 99: { score: 9, tick: 3 } },
   });
-  assert.deepEqual(data.best, {});
-  assert.equal(data.photos.length, 12);
-  assert.deepEqual(data.secrets, ['1']);
-  assert.equal(data.settings.sensitivity, 1);
-  assert.equal(data.settings.detail, 'auto');
+  assert.deepEqual(d.stamps, ['view']);
+  assert.deepEqual(Object.keys(d.best), ['1']);
+  assert.equal(d.settings.sensitivity, 1);
+  assert.equal(d.settings.detail, 'auto');
+  const map = new Map();
+  const store = nativeStore({
+    getStorageSync: (k: string) => map.get(k),
+    setStorageSync: (k: string, v: unknown) => map.set(k, v),
+  });
+  await store.write('album', {
+    local: { balance: 77 },
+    name: '江岸',
+    best: { 1: { score: 30, tick: 78 } },
+  });
+  const current = await journal(store, false, () => {});
+  assert.deepEqual(current.data.best, {});
+  assert.equal(current.data.local.balance, 77);
+  await current.write();
+  assert.equal((await store.read('album')).value.best[1].score, 30);
 });
 test('concurrent journals and guest changes fail closed without overwriting newer records', async () => {
   const map = new Map();
@@ -191,7 +461,7 @@ test('concurrent journals and guest changes fail closed without overwriting newe
     setStorageSync: (k: string, v: unknown) => map.set(k, v),
   });
   const notices: string[] = [];
-  const open = () => journal(store, {}, false, (s: string) => notices.push(s));
+  const open = () => journal(store, false, (s: string) => notices.push(s));
   const one = await open(),
     two = await open();
   one.data.name = '茶客';
@@ -199,7 +469,7 @@ test('concurrent journals and guest changes fail closed without overwriting newe
   two.data.name = '过客';
   await two.write();
   assert(two.temporary);
-  assert.match(notices[0], /另一窗口/);
+  assert.match(notices[0], /另一个窗口/);
   assert.equal((await open()).data.name, '茶客');
   const first = identityCache(store),
     other = identityCache(store);
@@ -207,14 +477,7 @@ test('concurrent journals and guest changes fail closed without overwriting newe
   assert.equal(await other.compareAndSet('guest', null, 'late'), false);
   assert.equal(other.getItem('guest'), 'owner');
 });
-test('the far sidewalk turns continuously and a planted foot stays still in world space', () => {
-  for (let i = 1; i < 650; i++) {
-    const a = sidewalk(i - 0.01),
-      b = sidewalk(i);
-    assert(Math.hypot(a.x - b.x, a.z - b.z) <= 0.01001);
-    assert(Math.abs(Math.hypot(b.dx, b.dz) - 1) < 0.00001);
-    assert(b.x < -55 && b.z > -209);
-  }
+test('the planted foot stays still in world space through the stance phase', () => {
   const length = 1.39;
   for (let i = 0; i < 60; i++) {
     const f = i / 100,
@@ -223,57 +486,6 @@ test('the far sidewalk turns continuously and a planted foot stays still in worl
     assert.equal(p.y, 0.086);
   }
 });
-test('revisiting all nine landmarks restores an unobstructed view and rejects invalid poses', () => {
-  const ids = Object.keys(landmarks);
-  assert.equal(ids.length, 9);
-  for (const id of ids) {
-    const cam = vantage(id);
-    assert(validPose(cam));
-    assert.equal(subject(cam, 0), id);
-    assert(!validPose({ ...cam, yaw: NaN }));
-    assert(!validPose({ ...cam, zoom: 0 }));
-    assert(!validPose({ ...cam, z: -230 }));
-  }
-});
-test('only committed prints replace existing pictures, even across storage and tab conflicts', async () => {
-  const map = new Map();
-  let full = false;
-  const store = nativeStore({
-    getStorageSync: (k: string) => map.get(k),
-    setStorageSync: (k: string, v: unknown) => {
-      if (full && k.includes('print:')) throw Error('full');
-      map.set(k, v);
-    },
-    removeStorageSync: (k: string) => map.delete(k),
-  });
-  const warnings: string[] = [];
-  const open = () => journal(store, {}, false, (s: string) => warnings.push(s));
-  const first = await open();
-  for (let i = 1; i <= 12; i++)
-    await first.storePrint('test' + i, { name: 'one', image: 'print' + i });
-  const a = await open(),
-    b = await open();
-  // New pictures can be visible before the browser finishes encoding a Blob.
-  a.data.photos.shift();
-  a.data.photos.push('pending');
-  await a.write();
-  assert.deepEqual((await open()).data.photos, b.data.photos);
-  full = true;
-  await a.storePrint('pending', { image: 'no space' });
-  await a.write();
-  assert.deepEqual((await open()).data.photos, b.data.photos);
-  full = false;
-  await b.storePrint('conflict', { image: 'other' });
-  assert(b.temporary);
-  assert((await store.read('print:test1'))?.value);
-  assert.equal(await store.read('print:conflict'), null);
-  await Promise.all([a.storePrint('ok', { image: 'thirteen' }), a.write()]);
-  assert.equal(await store.read('print:test1'), null);
-  assert.equal((await store.read('print:ok')).value.image, 'thirteen');
-  assert.deepEqual((await open()).data.photos, [...b.data.photos.slice(1), 'ok']);
-  assert.equal(warnings.length, 2);
-});
-
 test('a failed leave preserves the seat and identity loss stops all old actions', async () => {
   const code = '0123456789AB';
   let disconnected = false,
@@ -314,38 +526,11 @@ test('a failed leave preserves the seat and identity loss stops all old actions'
   assert(!rooms.active);
   assert.equal(club.seat, code);
   rooms.room = { code, status: 'waiting' };
-  rooms.shot = { seq: 4 };
+  rooms.choice = { seq: 4 };
   await rooms.poll();
   assert(disconnected);
   assert.equal(home, 2);
-  assert.equal(rooms.shot, null);
+  assert.equal(rooms.choice, null);
   assert(!rooms.active);
   assert.equal(club.seat, code);
-});
-
-test('the four encounters require the right order, with visual replay when muted', () => {
-  const app = {
-    clock: 0,
-    view: meeting(1),
-    sound: { play() {} },
-    dirty() {},
-    save() {},
-    toast() {},
-    data: { secrets: [] as string[] },
-  };
-  playLine(app);
-  answer(app, 0);
-  assert.equal(app.view.step, 0);
-  app.clock = 2.7;
-  metronome(app);
-  assert(!app.view.listening);
-  answer(app, 0);
-  answer(app, 3);
-  assert.equal(app.view.step, 0);
-  for (const index of [1, 0, 2, 3, 3]) {
-    app.view = meeting(index);
-    for (const code of app.view.order) answer(app, code);
-    assert(app.view.solved);
-  }
-  assert.deepEqual(app.data.secrets, ['1', '0', '2', '3']);
 });

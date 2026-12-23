@@ -1,22 +1,25 @@
 import { fireworks } from './fireworks';
-import { roofStrip, roofWidth } from './roofs';
-import { Geometry, street, moving, type Lens, type P } from './street';
-import { quadVertex, overlay, environment, sceneVertex, sceneFragment } from './optics';
-// @ts-ignore Cross-platform pure rules also run on Node.
-import { ferry, eye } from './trail.mjs';
+import { quays } from './quays.ts';
+import { architecture } from './facades.ts';
+import { moving, Traffic } from './life.ts';
+import { Geometry, type EventLayer, type Lens, type P } from './street';
+import { quadVertex, overlay, environment, sceneVertex, sceneFragment, windows } from './optics';
+import { height as elevation, eye } from './trail.mjs';
 export const assets: Record<string, string> = {
   sky: 'sky.jpg',
   traffic: 'traffic.png',
   east: 'east.jpg',
   north: 'north.jpg',
-  south: 'south.jpg',
   customs: 'customs.jpg',
   peace: 'peace.jpg',
   ground: 'ground.jpg',
   trees: 'trees.png',
   boat: 'boat.png',
-  figures: 'figures.png',
+  walkers: 'walkers.jpg',
+  arcade: 'arcade.jpg',
+  heritage: 'heritage.jpg',
   salon: 'salon.jpg',
+  postcards: 'postcards.jpg',
 };
 type GL = WebGLRenderingContext;
 type Art = Record<string, TexImageSource>;
@@ -25,10 +28,10 @@ export function optics(cam: Lens, aspect: number) {
     s = Math.sin(cam.yaw),
     h = Math.cos(cam.pitch),
     v = Math.sin(cam.pitch);
-  const sy = Math.max(0.455, 0.825 / aspect) / cam.zoom;
+  const sy = Math.max(0.476, 0.847 / aspect) / cam.zoom;
   return {
     span: [sy * aspect, sy],
-    eye: [cam.x, eye, cam.z],
+    eye: [cam.x, elevation(cam) + eye + (cam.lift || 0), cam.z],
     forward: [c * h, v, s * h],
     right: [-s, 0, c],
     up: [-c * v, h, -s * v],
@@ -36,7 +39,8 @@ export function optics(cam: Lens, aspect: number) {
 }
 export function project(cam: Lens, width: number, height: number, [x, y, z]: P) {
   const { forward, right, up, span } = optics(cam, width / height);
-  const dot = (u: number[]) => u[0] * (x - cam.x) + u[1] * (y - eye) + u[2] * (z - cam.z);
+  const dot = (u: number[]) =>
+    u[0] * (x - cam.x) + u[1] * (y - elevation(cam) - eye - (cam.lift || 0)) + u[2] * (z - cam.z);
   const d = dot(forward);
   return {
     x: width * 0.5 * (1 + dot(right) / (d * span[0])),
@@ -68,168 +72,215 @@ function program(gl: GL, vertex: string, fragment: string) {
   };
   return { result, loc };
 }
+type Program = ReturnType<typeof program>;
 export function createRenderer(gl: GL, art: Art) {
-  const env = program(gl, quadVertex, environment),
+  const sky = program(gl, quadVertex, environment),
+    block = program(gl, sceneVertex, windows),
     city = program(gl, sceneVertex, sceneFragment),
     hud = program(gl, quadVertex, overlay);
   const textures: Record<string, WebGLTexture> = {};
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
-  for (const key of [...Object.keys(assets).filter((x) => x !== 'salon'), 'roofs', 'overlay']) {
+  for (const key of [
+    ...Object.keys(assets).filter((k) => k !== 'salon' && k !== 'postcards'),
+    'signs',
+    'overlay',
+    'reflection',
+  ]) {
     textures[key] = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, textures[key]);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    if (key === 'roofs')
+    if (art[key]) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art[key]);
+    else if (key === 'signs')
       gl.texImage2D(
         gl.TEXTURE_2D,
         0,
-        gl.LUMINANCE,
-        roofWidth,
-        5,
+        gl.RGBA,
+        1,
+        1,
         0,
-        gl.LUMINANCE,
+        gl.RGBA,
         gl.UNSIGNED_BYTE,
-        roofStrip(),
+        new Uint8Array([255, 255, 255, 255]),
       );
-    else if (art[key])
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art[key]);
     if (key === 'ground') {
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     }
   }
+  // A small shared reflection buffer keeps the skyline in register in the river
+  // and wet stone. It never fetches textures while the camera is turning.
+  const mw = 512,
+    mh = 256,
+    fb = gl.createFramebuffer(),
+    depth = gl.createRenderbuffer();
+  gl.bindTexture(gl.TEXTURE_2D, textures.reflection);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, mw, mh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.COLOR_ATTACHMENT0,
+    gl.TEXTURE_2D,
+    textures.reflection,
+    0,
+  );
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, mw, mh);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+    throw Error('无法初始化水面反射');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
   function mesh(data: number[]) {
     const b = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-    return b;
+    return { b, n: data.length / 9 };
   }
-  const quad = mesh([-1, -1, 3, -1, -1, 3]);
-  const scene = street(),
-    fixed = mesh(scene.values),
-    count = scene.values.length / 9;
-  scene.values.length = 0;
-  const mobile = mesh([]),
+  const quad = mesh([-1, -1, 3, -1, -1, 3]),
+    far = mesh(architecture().values),
+    fixed = mesh(quays().values),
+    mobile = mesh([]);
+  const flow = new Traffic(),
     dynamic = new Geometry(),
     shells = new Geometry();
-  let scratch = new Float32Array(0);
-  const begin = (p: ReturnType<typeof program>, keys: string[]) => {
+  let scratch = new Float32Array(0),
+    draws = 0,
+    triangles = 0;
+  const begin = (p: Program, keys: string[], rotate = false) => {
     gl.useProgram(p.result);
-    gl.uniform1f(p.loc('rotateScreen'), gl.drawingBufferHeight > gl.drawingBufferWidth ? 1 : 0);
+    gl.uniform1f(p.loc('rotateScreen'), rotate ? 1 : 0);
     keys.forEach((key, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, textures[key]);
       gl.uniform1i(p.loc(key), i);
     });
   };
-  function attr(p: WebGLProgram, name: string, size: number, stride = 0, offset = 0) {
-    const i = gl.getAttribLocation(p, name);
+  function attr(p: Program, name: string, size: number, stride = 0, offset = 0) {
+    const i = gl.getAttribLocation(p.result, name);
+    if (i < 0) return;
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride * 4, offset * 4);
   }
-  const paint = (p: ReturnType<typeof program>) => {
-    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-    attr(p.result, 'pos', 2);
+  function paint(p: Program) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad.b);
+    attr(p, 'pos', 2);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-  };
-  function streetPass(buffer: WebGLBuffer, n: number) {
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    attr(city.result, 'pos', 3, 9);
-    attr(city.result, 'tint', 3, 9, 3);
-    attr(city.result, 'coord', 2, 9, 6);
-    attr(city.result, 'material', 1, 9, 8);
-    gl.drawArrays(gl.TRIANGLES, 0, n);
-    for (const name of ['pos', 'tint', 'coord', 'material'])
-      gl.disableVertexAttribArray(gl.getAttribLocation(city.result, name));
+    gl.disableVertexAttribArray(gl.getAttribLocation(p.result, 'pos'));
+    draws++;
+  }
+  function draw(p: Program, model: ReturnType<typeof mesh>) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, model.b);
+    attr(p, 'pos', 3, 9);
+    attr(p, 'tint', 3, 9, 3);
+    attr(p, 'coord', 2, 9, 6);
+    attr(p, 'material', 1, 9, 8);
+    gl.drawArrays(gl.TRIANGLES, 0, model.n);
+    for (const name of ['pos', 'tint', 'coord', 'material']) {
+      const i = gl.getAttribLocation(p.result, name);
+      if (i >= 0) gl.disableVertexAttribArray(i);
+    }
+    draws++;
+    triangles += model.n / 3;
   }
   function stream(g: Geometry) {
     const n = g.values.length;
-    if (scratch.length < n) scratch = new Float32Array(n + 4096);
+    if (!n) return;
+    if (scratch.length < n) scratch = new Float32Array(n + 12288);
     scratch.set(g.values);
-    gl.bindBuffer(gl.ARRAY_BUFFER, mobile);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mobile.b);
     gl.bufferData(gl.ARRAY_BUFFER, scratch.subarray(0, n), gl.DYNAMIC_DRAW);
-    streetPass(mobile, n / 9);
+    mobile.n = n / 9;
+    draw(city, mobile);
   }
   const off = [0, 0, 0];
+  let previous: number[] = [];
   return {
-    triangles: count / 3,
+    triangles: 0,
     draws: 0,
-    scene(cam: Lens, time: number, film = 0, show = 0) {
+    scene(cam: Lens, time: number, film = 0, show = 0, layer: EventLayer = {}) {
       const w = gl.drawingBufferWidth,
         h = gl.drawingBufferHeight;
-      const uniforms = optics(cam, w < h ? h / w : w / h);
-      function camera(p: ReturnType<typeof program>) {
-        for (const [key, v] of Object.entries(uniforms)) {
-          if (key === 'span') gl.uniform2fv(p.loc(key), v);
-          else gl.uniform3fv(p.loc(key), v);
-        }
-      }
-      gl.viewport(0, 0, w, h);
-      gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-      gl.disable(gl.DEPTH_TEST);
-      gl.disable(gl.BLEND);
-      begin(env, ['east', 'north', 'south', 'customs', 'peace', 'ground', 'sky', 'roofs']);
-      camera(env);
+      const view = optics(cam, w < h ? h / w : w / h);
+      draws = 0;
+      triangles = 0;
       const active = show > 0 && time < 14.2;
       const [burst, glow] = active ? fireworks(shells, time, show === 2) : [off, off];
-      gl.uniform3fv(env.loc('burst'), burst);
-      gl.uniform3fv(env.loc('lightColor'), glow);
-      gl.uniform1f(env.loc('clock'), time);
-      gl.uniform1f(env.loc('film'), film);
-      gl.uniform3fv(env.loc('ship'), ferry(time));
-      paint(env);
+      const camera = (p: Program, mirror: boolean) => {
+        for (const [name, v] of Object.entries(view)) {
+          if (name === 'span') gl.uniform2fv(p.loc(name), v);
+          else if (mirror) gl.uniform3f(p.loc(name), v[0], -v[1] - (name === 'eye' ? 5 : 0), v[2]);
+          else gl.uniform3fv(p.loc(name), v);
+        }
+        gl.uniform1f(p.loc('clock'), time);
+        gl.uniform1f(p.loc('film'), film);
+      };
+      function skyline(mirror: boolean) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, mirror ? fb : null);
+        gl.viewport(0, 0, mirror ? mw : w, mirror ? mh : h);
+        gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        const rotated = !mirror && w < h;
+        begin(sky, ['sky', 'reflection'], rotated);
+        if (mirror) gl.bindTexture(gl.TEXTURE_2D, textures.ground);
+        camera(sky, mirror);
+        gl.uniform1f(sky.loc('mirror'), mirror ? 1 : 0);
+        gl.uniform3fv(sky.loc('burst'), burst);
+        gl.uniform3fv(sky.loc('lightColor'), glow);
+        paint(sky);
+        gl.enable(gl.DEPTH_TEST);
+        begin(
+          block,
+          ['east', 'peace', 'customs', 'north', 'ground', 'arcade', 'heritage'],
+          rotated,
+        );
+        camera(block, mirror);
+        draw(block, far);
+      }
+      const pose = [cam.x, cam.z, cam.yaw, cam.pitch, cam.zoom, cam.lift || 0, film, w, h];
+      if (active || pose.some((v, i) => v !== previous[i])) {
+        skyline(true);
+        previous = pose;
+      }
+      skyline(false);
+      begin(
+        city,
+        ['walkers', 'boat', 'trees', 'ground', 'traffic', 'reflection', 'signs', 'arcade'],
+        w < h,
+      );
+      camera(city, false);
+      gl.uniform2f(city.loc('viewport'), w, h);
       gl.enable(gl.BLEND);
-      begin(city, ['figures', 'boat', 'trees', 'ground', 'traffic']);
-      camera(city);
       if (active) {
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE);
         stream(shells);
       }
-      gl.enable(gl.DEPTH_TEST);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      streetPass(fixed, count);
-      moving(dynamic, cam, time, uniforms.span);
+      draw(city, fixed);
+      moving(dynamic, cam, time, view.span, layer, flow);
       stream(dynamic);
-      this.triangles =
-        (count + (dynamic.values.length + (active ? shells.values.length : 0)) / 9) / 3;
-      this.draws = active ? 4 : 3;
+      this.draws = draws;
+      this.triangles = triangles;
     },
     overlay(canvas: TexImageSource, dirty: boolean) {
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      begin(hud, ['overlay']);
+      begin(hud, ['overlay'], gl.drawingBufferWidth < gl.drawingBufferHeight);
       if (dirty) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
       paint(hud);
       this.draws++;
     },
-    take(canvas: HTMLCanvasElement) {
-      const w = gl.drawingBufferWidth,
-        h = gl.drawingBufferHeight;
-      canvas.width = Math.max(w, h);
-      canvas.height = Math.min(w, h);
-      const ctx = canvas.getContext('2d')!;
-      const data = ctx.createImageData(canvas.width, canvas.height),
-        raw = new Uint8Array(w * h * 4);
-      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, raw);
-      if (w < h) {
-        const from = new Uint32Array(raw.buffer),
-          to = new Uint32Array(data.data.buffer);
-        for (let x = 0; x < h; x++)
-          for (let y = 0; y < w; y++) to[y * h + x] = from[(h - 1 - x) * w + w - 1 - y];
-      } else
-        for (let y = 0; y < h; y++)
-          data.data.set(raw.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4);
-      ctx.putImageData(data, 0, 0);
-      return canvas;
-    },
     dispose() {
       for (const t of Object.values(textures)) gl.deleteTexture(t);
-      for (const b of [quad, fixed, mobile]) gl.deleteBuffer(b);
-      for (const p of [env, city, hud]) gl.deleteProgram(p.result);
+      for (const m of [quad, far, fixed, mobile]) gl.deleteBuffer(m.b);
+      for (const p of [sky, city, block, hud]) gl.deleteProgram(p.result);
+      gl.deleteFramebuffer(fb);
+      gl.deleteRenderbuffer(depth);
     },
   };
 }

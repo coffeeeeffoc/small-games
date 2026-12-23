@@ -13,14 +13,16 @@
     "test:controls": "node tests/night-browser.mjs desktop",
     "test:mobile": "node tests/night-browser.mjs mobile",
     "test:routes": "node tests/night-browser.mjs routes",
-    "test:photo-hunts": "node tests/night-browser.mjs cases",
-    "test:photo-hunts:scene": "node tests/night-browser.mjs story",
+    "test:cases": "node tests/night-browser.mjs cases",
+    "test:story": "node tests/night-browser.mjs story",
     "test:performance": "node tests/night-browser.mjs performance",
     "test:life": "node tests/night-browser.mjs puzzles",
     "test:settings": "node tests/night-browser.mjs menu",
     "test:sky": "node tests/night-browser.mjs performance",
     "test:preview": "node tests/night-browser.mjs desktop",
     "test:versus": "node tests/night-browser.mjs versus",
+    "city:cards": "node scripts/postcards.mjs",
+    "city:data": "node scripts/city-data.mjs",
     "test:linked": "node tests/linked.mjs"
   },
   "dependencies": {

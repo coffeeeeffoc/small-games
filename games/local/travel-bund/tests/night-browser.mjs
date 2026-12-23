@@ -4,8 +4,10 @@ import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { preview } from 'vite';
-import { vantage } from '../src/night/landmarks.mjs';
-import { photographer } from './photographer.mjs';
+import { calls } from '../src/night/listening.mjs';
+import { missions, start, nodes, distance, viewpoints, heading } from '../src/night/trail.mjs';
+import { walker, fixedClock } from './walker.mjs';
+const seed = 19;
 
 const root = new URL('../', import.meta.url);
 const output = new URL('../../../../.scratch/travel-bund-browser/', import.meta.url);
@@ -32,7 +34,7 @@ const browser = await chromium.launch({
 });
 const errors = [];
 let page;
-async function visit(width = 960, height = 480, touch = false, query = '') {
+async function visit(width = 960, height = 480, touch = false, query = '', manual = false) {
   const context = await browser.newContext({
     viewport: { width, height },
     isMobile: touch,
@@ -43,7 +45,10 @@ async function visit(width = 960, height = 480, touch = false, query = '') {
   const p = (page = await context.newPage());
   const requests = [],
     started = Date.now();
-  p.on('pageerror', (error) => errors.push(error.message));
+  p.on(
+    'pageerror',
+    (error) => (console.log(error.stack?.slice(0, 480)), errors.push(error.message)),
+  );
   p.on('response', (r) => {
     if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + new URL(r.url()).pathname);
   });
@@ -52,25 +57,23 @@ async function visit(width = 960, height = 480, touch = false, query = '') {
     if (/\.(?:glb|wasm|gltf|drc)$|\/world\//.test(path)) errors.push(path);
     if (path.includes('/roll/')) requests.push(path.split('/').at(-1));
   });
+  p.setDefaultTimeout(7700);
+  if (manual) await p.addInitScript(fixedClock, seed);
   await p.goto(url + query);
   const ready = () =>
-    p.waitForFunction(() => window.__bund?.snapshot().ready, null, { timeout: 50000 });
+    p.waitForFunction(() => window.__bund?.snapshot().ready, null, {
+      timeout: 50000,
+      polling: 100,
+    });
   await ready();
   const elapsed = Date.now() - started;
-  const camera = photographer(p);
-  const wait = (n) => p.waitForTimeout(n);
-  const click = async (id) => {
-    const button = p.locator('#' + id);
-    if (touch) await button.tap();
-    else await button.click();
-    await p.evaluate(
-      () =>
-        new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))),
-        ),
-    );
+  const shot = async (name) => {
+    await p.mouse.move(1, 1);
+    await p.screenshot({ path: dir + name + '.jpg', quality: 94, timeout: 4500 });
   };
-  const shot = (id) => p.screenshot({ path: dir + id + '.jpg', quality: 91 });
+  const camera = walker(p, { touch, manual, shot });
+  const { button: click, state } = camera;
+  if (manual) await camera.wait(490);
   const buttons = async () => {
     const items = await p.locator('dialog button,nav button').evaluateAll((nodes) =>
       nodes.map((el) => {
@@ -90,9 +93,8 @@ async function visit(width = 960, height = 480, touch = false, query = '') {
         JSON.stringify(row),
       );
   };
-  const { state } = camera;
   const s = await state();
-  assert(s.ready && s.draws === 4 && s.triangles > 20000 && s.triangles < 80000);
+  assert(s.ready && s.draws >= 4 && s.draws <= 8 && s.triangles > 40000 && s.triangles < 152000);
   const expected = await readdir(new URL('public/roll/', root));
   assert.deepEqual(requests.slice().sort(), expected.sort());
   const bytes = (
@@ -114,7 +116,7 @@ async function visit(width = 960, height = 480, touch = false, query = '') {
     requests.length + ' images',
     bytes + ' bytes',
   );
-  return { p, context, click, wait, shot, buttons, onlyOnce, ready, ...camera };
+  return { p, context, click, buttons, onlyOnce, shot, ready, requests, elapsed, bytes, ...camera };
 }
 async function desktop() {
   const { p, context, click, shot, state, aim, wait, buttons, onlyOnce, ready, waitScreen } =
@@ -132,18 +134,18 @@ async function desktop() {
   await p.keyboard.down('w');
   await wait(450);
   await p.keyboard.up('w');
-  assert((await state()).cam.x > -5.9);
+  assert((await state()).cam.x > nodes.view.x + 0.28);
   for (const yaw of [1.54, 3.13, -1.57, -0.42]) await aim(yaw, 0.12, 4);
   await p.mouse.wheel(0, -239);
   await expect.poll(async () => (await state()).cam.zoom).toBeGreaterThan(1);
-  await p.keyboard.press('1');
+
   await click('pause');
   await waitScreen('pause');
   await buttons();
   const before = await state();
   await wait(310);
   assert.equal((await state()).tick, before.tick);
-  await click('grid');
+  await click('directions');
   await click('sound');
   await click('help');
   await click('next');
@@ -151,62 +153,35 @@ async function desktop() {
   await click('resume');
   await waitScreen('play');
   await shot('walk');
-  const original = (await state()).cam;
-  await click('shutter');
-  await expect.poll(async () => (await state()).shots).toBe(1);
-  await click('prints');
-  await waitScreen('album');
-  await click('plate-0');
-  await waitScreen('detail');
-  await expect(p.locator('#save')).toBeVisible();
-  await click('back');
-  await click('back');
-  await waitScreen('play');
+
   await click('map');
-  await click('stop-4');
-  await waitScreen('play');
-  assert.equal((await state()).cam.z, -204);
-  onlyOnce();
+  await buttons();
+  await click('place-nanjing');
+  await click('navigate');
+  assert.equal((await state()).target, 'nanjing');
+  await click('stop-guidance');
   await click('pause');
   await click('exit');
   await waitScreen('home');
+  await click('album');
+  await click('next');
+  await click('landmark-clock');
+  await click('visit');
+  await waitScreen('play');
+  assert.equal((await state()).near, 'clock');
+  await wait(355);
+  await shot('clock');
+  await click('action');
+  await waitScreen('detail');
+  await click('back');
+  await waitScreen('play');
+  await p.keyboard.press('g');
+  await waitScreen('levels');
+  await click('free-mode');
+  onlyOnce();
   await p.reload();
   await ready();
-  assert.equal((await state()).shots, 1);
-  await click('album');
-  await click('tab-2');
-  await click('plate-0');
-  await expect(p.locator('#save')).toBeVisible();
-  await shot('print');
-  const pending = p.waitForEvent('download');
-  await click('save');
-  const download = await pending;
-  assert(!(await download.failure()));
-  assert((await stat(await download.path())).size > 24000);
-  const print = await p.evaluate(
-    async (data) => {
-      const img = new Image();
-      img.src = 'data:image/jpeg;base64,' + data;
-      await img.decode();
-      return [img.width, img.height];
-    },
-    (await readFile(await download.path())).toString('base64'),
-  );
-  assert.deepEqual(print, [1080, 570]);
-  await click('revisit');
-  await waitScreen('play');
-  assert.deepEqual((await state()).cam, original);
-  await click('map');
-  await click('stop-1');
-  const west = vantage('customs');
-  await aim(west.yaw, west.pitch);
-  await expect.poll(async () => (await state()).landmark).toBe('customs');
-  await click('shutter');
-  await click('guide-card');
-  await waitScreen('detail');
-  await shot('customs');
-  await click('revisit');
-  await expect.poll(async () => (await state()).landmark).toBe('customs');
+  assert((await state()).stampsFound.includes('clock'));
   await context.close();
 }
 async function mobile(width = 390, height = 844) {
@@ -235,193 +210,96 @@ async function mobile(width = 390, height = 844) {
   await wait(435);
   await touch('touchEnd');
   const s = await state();
-  assert(s.cam.x > -5.9 && s.cam.yaw > 0.12, 'simultaneous walking and looking');
+  assert(s.cam.x > nodes.view.x + 0.26 && s.cam.yaw > 0.12, 'simultaneous walking and looking');
   await touch('touchStart', point(1, 0.4, 0.55), point(2, 0.58, 0.55));
   await touch('touchMove', point(1, 0.36, 0.55), point(2, 0.73, 0.55));
   await touch('touchEnd');
   assert((await state()).cam.zoom > 1.6);
-  await click('shutter');
+
+  await touch('touchStart', point(2, 0.12, 0.77));
+  await touch('touchMove', point(2, 0.12, 0.58));
+  await touch('touchCancel');
+  await wait(90);
+  const before = await state();
+  await wait(172);
+  assert(distance(before.cam, (await state()).cam) < 0.03);
   await click('pause');
   await buttons();
   await shot('touch-' + width);
   await click('resume');
   await click('map');
-  await click('route-bridges');
-  assert.equal((await state()).goal, 'bridge');
+  await click('place-peace');
+  await click('map-zoom');
+  await click('navigate');
+  assert.equal((await state()).target, 'peace');
   await p.setViewportSize({ width: height, height: width });
-  await wait(320);
+  await wait(340);
   await click('pause');
   await click('resume');
-  assert.equal((await state()).goal, 'bridge');
+  assert.equal((await state()).target, 'peace');
+  await click('modes');
+  await click('mode-detect');
+  await click('mission-1');
+  await click('begin');
+  const turn =
+    width > height
+      ? (x, y) => ({ x: height * (1 - y), y: width * x, id: 1 })
+      : (x, y) => ({ x: height * x, y: width * y, id: 1 });
+  await touch('touchStart', turn(0.12, 0.76));
+  await touch('touchMove', turn(0.12, 0.55));
+  await wait(779);
+  await touch('touchEnd');
+  await click('action');
+  assert((await state()).paper);
+  await click('turn-token');
+  await click('replay');
+  await wait(285);
+  assert.equal((await state()).stage, 1);
+  await shot('touch-scene-' + width);
   onlyOnce();
   await context.close();
 }
-async function puzzles() {
-  const { p, context, click, state, buttons, wait, shot, onlyOnce } = await visit(844, 390, true);
-  await click('enter-world');
-  await click('map');
-  await click('tab-1');
-  await click('meet-0');
-  for (const [index, answers] of [
-    [0, [0]],
-    [1, [0, 2, 3, 1]],
-    [2, [2]],
-    [3, [1, 2, 0]],
-  ]) {
-    assert.equal((await state()).near, index);
-    await click('talk');
+async function story(ids) {
+  const { select, solve, shot, context, onlyOnce, state, wait, buttons, click } = await visit(
+    1160,
+    558,
+    false,
+    '',
+    true,
+  );
+  for (const def of missions.filter((m) => ids.includes(+m.id))) {
+    await select(def);
+    await wait(650);
     await buttons();
-    await shot('stamp-' + index);
-    if (index === 1) await expect(p.locator('#answer-0')).toBeEnabled({ timeout: 7000 });
-    for (const n of answers) await click('answer-' + n);
-    if (index === 0 && (await state()).stamps === 0) await click('answer-1');
-    assert.equal((await state()).stamps, index + 1);
-    await click(index === 3 ? 'show' : 'find');
-  }
-  await wait(2250);
-  const s = await state();
-  assert(s.show && s.draws === 5);
-  await shot('fireworks');
-  await click('shutter');
-  assert.equal((await state()).shots, 1);
-  onlyOnce();
-  await context.close();
-}
-async function cases() {
-  const { p, context, click, state, buttons, wait, onlyOnce, shot, frame } = await visit(928, 450);
-  await click('start');
-  await buttons();
-  await click('roll-2');
-  assert.equal((await state()).screen, 'levels');
-  await click('roll-1');
-  await click('begin');
-  for (let i = 0; i < 3; i++) {
-    await wait(550);
-    await click('shutter');
-  }
-  assert.equal((await state()).screen, 'result');
-  assert.equal((await state()).unlocked, 1);
-  await click('retry');
-  await frame();
-  await wait(440);
-  await click('shutter');
-  assert.equal((await state()).screen, 'result');
-  assert.equal((await state()).unlocked, 2);
-  await shot('result');
-  await click('continue');
-  await click('begin');
-  await click('hint');
-  await click('confirm');
-  assert((await state()).assisted);
-  await p.keyboard.press('p');
-  await click('exit');
-  await click('confirm');
-  await click('duel');
-  await buttons();
-  await click('difficulty-2');
-  await click('duel-go');
-  assert.equal((await state()).mode, 'bot');
-  onlyOnce();
-  await context.close();
-}
-async function routes() {
-  for (const [query, goal] of [
-    ['?route=bridges', 'bridge'],
-    ['?route=architecture', 'customs'],
-    ['?route=skyline&renderDetail=light', 'tower'],
-    ['?route=bridges&route=skyline', null],
-    ['?route=__proto__', null],
-  ]) {
-    const { state, context } = await visit(900, 456, false, query);
-    const s = await state();
-    assert.equal(s.goal ?? null, goal);
-    assert.equal(s.screen, goal ? 'play' : 'home');
-    await context.close();
-  }
-}
-async function menu() {
-  const { context, click, buttons } = await visit(760, 388, true);
-  for (const [hub, list] of [
-    ['club', ['profile', 'rooms']],
-    ['rewards', ['tasks', 'wheel', 'rank', 'shop', 'bag', 'album']],
-  ]) {
-    await click(hub);
+    await shot('start-' + def.id);
+    await solve(def, seed);
     await buttons();
-    for (const id of list) {
-      await click(id);
-      await buttons();
-      await click('back');
-    }
-    await click('back');
+    console.log('CASE_OK', def.title, (await state()).score);
   }
-  await context.close();
-}
-async function practice() {
-  const dev = await visit(930, 465, false, '?dev=1');
-  const { p, context, state } = dev;
-  await p.locator('small-games-devtools [data-toggle]').click();
-  await p.locator('[aria-label="卷号"]').fill('12');
-  await p.locator('[data-dev-action="bund-roll"]').click();
-  await dev.waitScreen('play');
-  assert.equal((await state()).goal, 'sax');
-  await p.locator('small-games-devtools [data-toggle]').click();
-  await p.locator('[data-dev-action="bund-studio"]').click();
-  await dev.waitScreen('rewards');
-  assert.equal((await state()).balance, 500);
-  await p.goto(url + '?dev=0');
-  await dev.ready();
-  assert.equal((await state()).balance, 0);
-  assert.equal((await state()).unlocked, 1);
-  await context.close();
-}
-async function reward() {
-  const { p, context, click, state, wait, waitScreen, shot } = await visit(850, 416, true);
-  await p.evaluate(() => {
-    let n = 0;
-    window.SmallGamesRewardAds = {
-      available: true,
-      offer: async () => ({ status: n++ ? 'completed' : 'cancelled' }),
-    };
-  });
-  await click('start');
-  await click('roll-1');
-  await click('begin');
-  for (let i = 0; i < 3; i++) {
-    await wait(510);
-    await click('shutter');
-  }
-  await waitScreen('result');
-  await shot('reward');
-  await click('video');
-  await click('cancel');
-  assert.equal((await state()).screen, 'result');
-  await click('video');
-  await click('confirm');
-  assert.equal((await state()).screen, 'result');
-  await click('video');
-  await click('confirm');
-  await waitScreen('play');
-  assert((await state()).assisted);
-  await wait(520);
-  await click('shutter');
-  await waitScreen('result');
-  assert(!(await state()).buttons.includes('video'));
-  assert.equal((await state()).balance, 0);
+  assert.equal((await state()).completed.length, ids.length);
+  await click('roam');
+  assert.equal((await state()).mode, 'free');
+  onlyOnce();
   await context.close();
 }
 async function versus() {
-  const { p, context, click, state, wait, waitScreen, take, shot, onlyOnce } = await visit(
-    960,
-    472,
+  const { click, state, wait, shot, buttons, memory, waitScreen, onlyOnce, context } = await visit(
+    1000,
+    485,
+    false,
+    '',
+    true,
   );
   const turn = async () => {
-    const sequence = [];
+    const choices = [];
     for (let i = 0; i < 6; i++) {
-      await wait(510);
-      sequence.push((await state()).goal);
-      await take();
+      await wait(505);
+      await buttons();
+      if (i === 0) await shot('memory');
+      choices.push(await memory());
     }
-    return sequence;
+    assert.equal((await state()).count, 6);
+    return choices;
   };
   await click('duel');
   await click('duel-go');
@@ -435,21 +313,238 @@ async function versus() {
   const first = await turn();
   await waitScreen('handoff');
   await shot('handoff');
-  const before = (await state()).tick;
-  await p.waitForTimeout(300);
-  assert.equal((await state()).tick, before);
   await click('second');
   assert.deepEqual(await turn(), first);
   await waitScreen('finish');
-  await shot('pass');
-  await click('leave');
-  await waitScreen('home');
+  await shot('duel-result');
   onlyOnce();
   await context.close();
 }
+async function listening() {
+  const { p, state, click, aim, buttons, shot, wait, context, onlyOnce } = await visit(
+    1010,
+    490,
+    false,
+    '',
+    true,
+  );
+  await click('enter-world');
+  await click('listen');
+  await wait(440);
+  await buttons();
+  await shot('listen');
+  await click('listen-again');
+  await click('action');
+  assert(!(await state()).listening.solved);
+  for (let i = 0; i < calls.length; i++) {
+    const { cam, listening } = await state();
+    assert.equal(listening.index, i);
+    const origin = calls.find((c) => c.id === listening.id).origin;
+    await aim(heading(cam, nodes[origin]), 0.143);
+    await wait(420);
+    await click('action');
+    await wait(390);
+    assert((await state()).listening.solved);
+    if (i === 1) await shot('heard');
+    await click('action');
+  }
+  assert.equal((await state()).heard.length, calls.length);
+  assert(!(await state()).listening);
+  const origin = (await state()).cam;
+  await click('modes');
+  await click('mode-detect');
+  await shot('nearby');
+  await click('mission-1');
+  await click('begin');
+  await click('pause');
+  await click('exit');
+  await click('confirm');
+  await click('enter-world');
+  assert.equal((await state()).cam.yaw, origin.yaw);
+  assert(distance((await state()).cam, origin) < 0.01);
+  await click('listen');
+  await click('stop-listening');
+  onlyOnce();
+  await context.close();
+}
+async function routes() {
+  const { state, click, aim, buttons, walkTo, shot, wait, context, onlyOnce } = await visit(
+    1152,
+    564,
+    false,
+    '',
+    true,
+  );
+  await click('enter-world');
+  await click('map');
+  await click('place-peace');
+  await click('map-zoom');
+  await shot('map-zoom');
+  await click('navigate');
+  await walkTo('peace', async (p) => {
+    if (p.id === 'chenN') await shot('crossing');
+  });
+  assert.equal((await state()).target, null);
+  await aim(-2.87, 0.53);
+  await shot('peace');
+  await walkTo('henan', async (p) => {
+    if (p.id === 'sichuan' || p.id === 'jiangxi') await shot('walk-' + p.id);
+  });
+  assert.equal((await state()).near, 'henan');
+  await aim(-0.39, 0.08);
+  await shot('nanjing');
+  const crossings = [];
+  await walkTo('view', async (p) => {
+    if (!['jiangxi', 'sichuan', 'nanjing', 'roadS', 'steps'].includes(p.id)) return;
+    crossings.push(p.id);
+    if (p.id === 'sichuan' || p.id === 'jiangxi') await aim(heading(p, nodes[p.id + 'East']), 0.16);
+    await shot('east-' + p.id);
+  });
+  assert.deepEqual(crossings, ['jiangxi', 'sichuan', 'nanjing', 'roadS', 'steps']);
+  assert.equal((await state()).near, 'view');
+  await click('map');
+  for (
+    let i = 0;
+    i < Math.ceil(viewpoints.length / 4) && !(await state()).buttons.includes('place-parkLook');
+    i++
+  )
+    await click('next');
+  await click('place-parkLook');
+  await click('teleport');
+  await walkTo('inn', async (p) => {
+    if (['gateNorth', 'suzhou', 'bridgeS', 'bridge'].includes(p.id)) {
+      await wait(240);
+      await shot('route-' + p.id);
+    }
+  });
+  assert.equal((await state()).near, 'inn');
+  await walkTo('mansions', async (p) => {
+    if (p.id === 'damingEast') await shot('north-crossing');
+  });
+  assert.equal((await state()).near, 'mansions');
+  await walkTo('bridgeS', async (p) => {
+    if (p.id === 'bridgeWest') await shot('west-sidewalk');
+  });
+  assert.equal((await state()).near, 'bridgeS');
+  await click('map');
+  for (const id of viewpoints) {
+    for (
+      let i = 0;
+      i < Math.ceil(viewpoints.length / 4) && !(await state()).buttons.includes('place-' + id);
+      i++
+    )
+      await click('next');
+    await click('place-' + id);
+    await click('teleport');
+    assert.equal((await state()).near, id);
+    await wait(910);
+    await shot('landmark-' + id);
+    await click('map');
+    await buttons();
+  }
+  assert.equal((await state()).stamps, viewpoints.length);
+  await click('back');
+  await click('pause');
+  await click('exit');
+  await click('album');
+  await click('show');
+  await wait(3290);
+  assert((await state()).show);
+  await shot('fireworks');
+  onlyOnce();
+  await context.close();
+}
+async function menu() {
+  const { context, click, buttons, shot, wait } = await visit(760, 388, true);
+  for (const [hub, list] of [
+    ['club', ['profile', 'rooms']],
+    ['rewards', ['tasks', 'wheel', 'rank', 'shop', 'bag', 'album']],
+  ]) {
+    await click(hub);
+    await buttons();
+    for (const id of list) {
+      await click(id);
+      await wait(320);
+      await shot(id);
+      await buttons();
+      await click('back');
+    }
+    await click('back');
+  }
+  await context.close();
+}
+async function practice() {
+  const dev = await visit(930, 465, false, '?dev=1');
+  const { p, context, state } = dev;
+  await p.locator('small-games-devtools [data-toggle]').click();
+  await p.locator('[aria-label="挑战编号"]').fill('12');
+  await p.locator('[data-dev-action="bund-roll"]').click();
+  await dev.waitScreen('play');
+  assert.equal((await state()).mission, '12');
+  await p.locator('small-games-devtools [data-toggle]').click();
+  await p.locator('[data-dev-action="bund-studio"]').click();
+  await dev.waitScreen('rewards');
+  assert.equal((await state()).balance, 500);
+  await p.goto(url + '?dev=0');
+  await dev.ready();
+  assert.equal((await state()).balance, 0);
+  assert.equal((await state()).unlocked, 12);
+  await context.close();
+}
+async function reward() {
+  const { p, context, click, state, wait, waitScreen, shot } = await visit(
+    850,
+    416,
+    true,
+    '',
+    true,
+  );
+  await p.evaluate(() => {
+    let n = 0;
+    window.SmallGamesRewardAds = {
+      available: true,
+      offer: async () => ({ status: n++ ? 'completed' : 'cancelled' }),
+    };
+  });
 
+  await click('start');
+  await click('mode-tail');
+  await click('mission-5');
+  await click('begin');
+  await click('hint');
+  await click('confirm');
+  assert((await state()).assisted);
+  await click('pause');
+  await click('exit');
+  await click('confirm');
+  await click('start');
+  await click('mode-tail');
+  await click('mission-5');
+  await click('begin');
+  const wrong = await p.locator('button[id^="pick-"]').evaluateAll((btns) => btns.map((b) => b.id));
+  assert.equal(wrong.length, 3);
+  await wait(125);
+  const bad = 'pick-' + ((start(missions[4], seed).answer + 1) % 3);
+  for (let i = 0; i < 3; i++) await click(bad);
+  await waitScreen('result');
+  await shot('reward');
+  await click('extra');
+  await click('cancel');
+  await click('extra');
+  await click('confirm');
+  await waitScreen('result');
+  await click('extra');
+  await click('confirm');
+  await waitScreen('play');
+  assert((await state()).assisted);
+  await click(bad);
+  await waitScreen('result');
+  assert(!(await state()).buttons.includes('extra'));
+  assert.equal((await state()).balance, 0);
+  await context.close();
+}
 async function performance() {
-  const { p, context, click, state, wait, onlyOnce } = await visit(844, 390, true);
+  const { p, context, click, state, wait, onlyOnce, bytes, elapsed } = await visit(844, 390, true);
   await click('enter-world');
   const results = [];
   await p.keyboard.down('ArrowRight');
@@ -460,43 +555,45 @@ async function performance() {
   }
   await p.keyboard.up('ArrowRight');
   onlyOnce();
-  assert(results.every((s) => s.fps > 0 && s.draws === 4 && s.triangles < 80000));
+  console.log('BUND_DRAW', results.map((s) => [s.fps, s.draws, s.triangles].join('/')).join(' '));
+  assert(results.every((s) => s.fps > 0 && s.draws <= 8 && s.triangles < 154000));
   assert(new Set(results.map((s) => s.cam.yaw.toFixed(1))).size >= 4);
   await writeFile(new URL('performance.json', output), JSON.stringify(results, null, 2));
+  console.log('BUND_PRELOAD', bytes, elapsed, 'ms');
   console.log('BUND_PAN_FPS', results.map((s) => s.fps).join(','));
   await context.close();
 }
+
 try {
+  const all = missions.map((m) => Number(m.id));
   const tests = {
-    main: async () => {
-      await desktop();
-      await mobile();
-      await cases();
-      await puzzles();
-      await menu();
-      if (!process.env.GAME_URL) {
-        await reward();
-        await practice();
-      }
-    },
-    reward,
-    practice,
-    versus,
     desktop,
     mobile: async () => {
       await mobile();
       await mobile(852, 393);
     },
     menu,
-    puzzles,
-    cases,
-    routes,
+    versus,
+    reward,
+    practice,
     performance,
-    story: async () => {
-      const v = await visit(1100, 615);
-      await v.story();
-      v.onlyOnce();
-      await v.context.close();
+    routes,
+    listening,
+    cases: () => story([1, 2, 3, 4]),
+    puzzles: () => story([9, 10, 11, 12]),
+    tail: () => story([5, 6, 7, 8]),
+    story: () => story(all),
+    main: async () => {
+      await desktop();
+      await mobile();
+      await menu();
+      if (!process.env.GAME_URL) await listening();
+      if (!process.env.GAME_URL) {
+        await story([1, 5, 10]);
+        await versus();
+        await reward();
+        await practice();
+      }
     },
   };
   assert(tests[suite]);
@@ -505,7 +602,15 @@ try {
   console.log('BUND_BROWSER PASS', suite);
 } catch (e) {
   const snapshot = await page?.evaluate(() => window.__bund?.snapshot()).catch(() => null);
-  if (snapshot) console.log(snapshot.screen, snapshot.mode, snapshot.buttons);
+  if (snapshot)
+    console.log(
+      snapshot.screen,
+      snapshot.mode,
+      snapshot.buttons,
+      snapshot.cam,
+      snapshot.stage,
+      snapshot.tick,
+    );
   await page?.screenshot({ path: dir + 'failure.jpg' }).catch(() => {});
   throw e;
 } finally {

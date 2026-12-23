@@ -1,4 +1,4 @@
-import { places, rolls, clamp } from './trail.mjs';
+import { places, missions, clamp } from './trail.mjs';
 
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
@@ -25,7 +25,7 @@ const transient = () => {
 export function nativeStore(wx) {
   const id = (k) => 'travel-bund:2:' + k;
   try {
-    wx.getStorageSync(id('album'));
+    wx.getStorageSync(id('city'));
   } catch {
     return transient();
   }
@@ -122,56 +122,18 @@ export function identityCache(storage) {
   };
 }
 
-const legacyNames = {
-  'clock-tower': 'customs',
-  'stone-dome': 'dome',
-  'green-roof': 'peace',
-  'pearl-skyline': 'pearl',
-  'customs-house': 'customs',
-  'hsbc-building': 'dome',
-  'peace-hotel': 'peace',
-  'broadway-mansions': 'hotel',
-  'shanghai-tower': 'tower',
-  'jin-mao-tower': 'jinmao',
-  'world-financial-center': 'financial',
-  'oriental-pearl': 'pearl',
-  'waibaidu-bridge': 'bridge',
-};
 function list(value) {
   return Array.isArray(value)
     ? value.filter((x) => typeof x === 'string' && x.length < 80).slice(0, 256)
     : [];
 }
-export function legacy(get) {
-  const read = (k) => {
-    try {
-      return JSON.parse(get('travel-bund.' + k + '.v1'));
-    } catch {
-      return null;
-    }
-  };
-  const hunts = read('photo-hunts');
-  const visited = list(read('visits')),
-    moments = list(read('moments'));
-  return {
-    visited,
-    moments,
-    stamps: [
-      ...new Set(
-        [...visited, ...list(hunts?.completed || hunts?.passed || hunts)]
-          .map((k) => legacyNames[k])
-          .filter(Boolean),
-      ),
-    ],
-  };
-}
-export function album(raw, old = {}, reduced = false) {
+export function passport(raw, reduced = false) {
   const settings = {
     music: true,
     sound: true,
     buzz: true,
     steady: reduced,
-    grid: false,
+    directions: true,
     sensitivity: 1,
     guide: true,
     detail: 'auto',
@@ -181,81 +143,63 @@ export function album(raw, old = {}, reduced = false) {
   if (![0.72, 1, 1.34].includes(settings.sensitivity)) settings.sensitivity = 1;
   if (!['auto', 'high', 'low'].includes(settings.detail)) settings.detail = 'auto';
   const best = {};
-  for (const { id } of rolls) {
+  for (const { id } of missions) {
     const row = raw?.best?.[id];
     if (row && Number.isInteger(row.score) && Number.isInteger(row.tick) && row.tick > 0)
-      best[id] = { score: clamp(row.score, 0, 10000), tick: clamp(row.tick, 1, 14400) };
+      best[id] = { score: clamp(row.score, 0, 10000), tick: clamp(row.tick, 1, 28800) };
   }
   return {
-    version: 2,
+    version: 3,
     settings,
     best,
     seen: list(raw?.seen),
     read: list(raw?.read),
-    secrets: [...new Set(list(raw?.secrets).filter((id) => /^[0-3]$/.test(id)))],
-    stamps: list(raw?.stamps || old.stamps).filter((k) => Object.hasOwn(places, k)),
-    visited: list(raw?.visited || old.visited),
-    moments: list(raw?.moments || old.moments),
-    name: typeof raw?.name === 'string' ? raw.name.slice(0, 16) : '弄堂旅人',
-    photos: list(raw?.photos).slice(-12),
+    echoes: [...new Set(list(raw?.echoes).filter((k) => Object.hasOwn(places, k)))],
+    stamps: [...new Set(list(raw?.stamps).filter((k) => Object.hasOwn(places, k)))],
+    name: typeof raw?.name === 'string' ? raw.name.slice(0, 16) : '漫游旅人',
     local: raw?.local,
   };
 }
-export async function journal(storage, old, reduced, report) {
-  let row = await storage.read('album').catch(() => null);
-  const data = album(row?.value, old, reduced);
+export async function journal(storage, reduced, report) {
+  let row = await storage.read('city').catch(() => null);
+  // Keep purchased equipment and messages. Photo records are never interpreted
+  // as new mission scores or overwritten.
+  const previous = row ? null : (await storage.read('album').catch(() => null))?.value;
+  const data = passport(
+    row?.value ||
+      (previous && {
+        settings: previous.settings,
+        local: previous.local,
+        read: previous.read,
+        name: previous.name,
+      }),
+    reduced,
+  );
   let blocked = storage.temporary,
     writing = Promise.resolve();
-  // The displayed list can include pending / in-memory shots. Only move the
-  // durable cursor after both the JPEG and the versioned album have been saved.
-  let prints = data.photos.slice();
-  const erase = async (id) => {
-    try {
-      await storage.remove('print:' + id);
-    } catch {
-      /* A failed cleanup must never roll back a committed album. */
-    }
-  };
-  function enqueue(stamp, print) {
-    if (blocked) return writing;
-    const value = copy(data);
-    writing = writing.then(async () => {
-      if (blocked) return;
-      if (stamp) {
-        try {
-          await storage.write('print:' + stamp, print, null);
-        } catch {
-          report('照片未写入设备，仅保留在本次漫游');
-          return;
-        }
-      }
-      const next = stamp ? [...prints, stamp].slice(-12) : prints;
-      value.photos = next;
-      try {
-        row = await storage.write('album', value, row?.version ?? null);
-      } catch (e) {
-        if (stamp) await erase(stamp);
-        blocked = true;
-        report(
-          e.code === 'CONFLICT'
-            ? '另一窗口已保存，请刷新后继续'
-            : '存档写入失败，本次进度只在内存保留',
-        );
-        return;
-      }
-      const outdated = stamp && prints.length === 12 ? prints[0] : null;
-      prints = next;
-      if (outdated) await erase(outdated);
-    });
-    return writing;
-  }
   return {
     data,
     get temporary() {
       return blocked;
     },
-    write: () => enqueue(),
-    storePrint: (id, print) => enqueue(id, print),
+    write() {
+      if (blocked) return writing;
+      const value = copy(data);
+      writing = writing.then(async () => {
+        if (blocked) return;
+        try {
+          row = await storage.write('city', value, row?.version ?? null);
+        } catch (e) {
+          blocked = true;
+          report(
+            e.code === 'CONFLICT'
+              ? '另一个窗口更新了档案，请刷新后继续'
+              : '存档写入失败，本次进度只在内存保留',
+          );
+        }
+      });
+      return writing;
+    },
     async close() {
       await writing;
       storage.close?.();

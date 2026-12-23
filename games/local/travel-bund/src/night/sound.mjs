@@ -1,10 +1,10 @@
-import { bearing, clamp } from './trail.mjs';
+import { distance, heading, wrap, nodes, ferry, clamp, shore, atZ, zhongshan } from './trail.mjs';
 
 const names =
-  'blue tide horn gull bell walk snap tap focus print miss win sax key0 key1 key2 key3 bloom'.split(
+  'blue tide avenue horn gull bell steps pursuit rewind unlock tap focus miss win sax key0 key1 key2 key3 bloom'.split(
     ' ',
   );
-const loops = ['blue', 'tide', 'sax'];
+const loops = ['blue', 'tide', 'sax', 'pursuit', 'avenue'];
 const protect = (task) => {
   try {
     return task()?.catch?.(() => {});
@@ -27,7 +27,10 @@ export function soundtrack(host, settings) {
       });
   let awake = false,
     suspended = false;
-  const off = (id) => !awake || suspended || !(id === 'blue' ? settings.music : settings.sound);
+  const off = (id) =>
+    !awake ||
+    suspended ||
+    !(id === 'blue' || id === 'sax' || id === 'pursuit' ? settings.music : settings.sound);
   function cut(entry) {
     if (!entry?.playing) return;
     if (ctx) {
@@ -102,44 +105,53 @@ export function soundtrack(host, settings) {
         protect(() => ctx?.suspend());
       } else if (awake) protect(() => ctx?.resume());
     },
-    step(dt, moving) {
+    step(dt, moving, sprint) {
       if (!moving) {
         foot = 0;
         return;
       }
       foot -= dt;
       if (foot <= 0) {
-        play('walk', 0.15 + 0.09 * Math.random());
-        foot = 0.325;
+        play('steps', 0.16 + 0.14 * Math.random());
+        foot = sprint ? 0.245 : 0.39;
       }
     },
-    mix(cam, t, walking) {
+    mix(cam, t, walking, chasing = false, listening = false) {
       if (!awake || suspended) return;
       for (const [id, sound] of sounds) if (off(id)) protect(() => cut(sound));
-      const sax = bearing(cam, 'sax', t),
+      if (listening) {
+        for (const id of loops) play(id, id === 'tide' ? 0.087 : 0);
+        return;
+      }
+      const bearing = (p) => ({ d: distance(cam, p), turn: wrap(heading(cam, p) - cam.yaw) });
+      const sax = bearing(nodes.chen),
         pan = (b) => Math.sin(b.turn) * 0.87;
-      const solo = walking ? clamp((43 - sax.d) / 35, 0, 1) : 0;
-      play('blue', walking ? 0.195 * (1 - solo) : 0.35);
+      const solo = walking && !chasing ? clamp((43 - sax.d) / 35, 0, 1) : 0;
+      play('pursuit', chasing ? 0.26 : 0);
+      play('blue', chasing ? 0 : walking ? 0.195 * (1 - solo) : 0.35);
       play('sax', 0.65 * solo, pan(sax));
       play(
         'tide',
-        (walking ? 0.33 : 0.12) * clamp(1 + cam.x * 0.049, 0.32, 1),
+        (walking ? 0.33 : 0.12) * clamp(1 - Math.abs(shore(cam.z) - cam.x) * 0.015, 0.32, 1),
         -Math.sin(cam.yaw) * 0.33,
       );
+      const road = bearing({ x: atZ(zhongshan, cam.z), z: cam.z });
+      const avenue = clamp((84 - road.d) / 64, 0.22, 1);
+      play('avenue', (walking ? 0.39 : 0.08) * avenue * (chasing ? 0.67 : 1), pan(road) * 0.74);
       if (!walking) return;
       elapsed += 0.1;
       if (elapsed > horn) {
-        const b = bearing(cam, 'boat', t);
-        play('horn', Math.min(0.28, 22 / b.d), pan(b));
+        const b = bearing({ x: ferry(t)[0], z: ferry(t)[2] });
+        play('horn', Math.min(0.28, 84 / b.d), pan(b));
         horn += 29;
       }
       if (elapsed > gull) {
-        const b = bearing(cam, 'bird', t);
+        const b = bearing({ x: shore(cam.z) + 19, z: cam.z - 15 });
         play('gull', Math.min(0.18, 5 / b.d), pan(b));
         gull += 15;
       }
       if (elapsed > bell) {
-        const b = bearing(cam, 'customs', t);
+        const b = bearing({ x: -431, z: 41 });
         play('bell', Math.min(0.39, 39 / b.d), pan(b));
         bell += 60;
       }

@@ -4,14 +4,15 @@ import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
-import { photographer } from './photographer.mjs';
+import { walker } from './walker.mjs';
+import { missions } from '../src/night/trail.mjs';
 
 const url = process.env.GAME_URL;
 assert(
   url && new URL(url).pathname === '/games-test/play/travel-bund/',
   'Set GAME_URL to the local rehearsal entrance',
 );
-const dir = fileURLToPath(new URL('../../../../.scratch/bund-qa/linked/', import.meta.url));
+const dir = fileURLToPath(new URL('../../../../.scratch/bund-route/linked/', import.meta.url));
 await mkdir(dir, { recursive: true });
 const executablePath = [
   process.env.PLAYWRIGHT_EXECUTABLE_PATH,
@@ -38,9 +39,9 @@ async function guest(width, height) {
           .replace(/[A-F0-9]{12}/g, 'room'),
       );
   });
-  p.setDefaultTimeout(13500);
-  const { state, button, waitScreen, take, story, aim, frame } = photographer(p);
+  p.setDefaultTimeout(23000);
   const shot = (name) => p.screenshot({ path: dir + name + '.jpg', quality: 91 });
+  const { state, button, waitScreen, select, solve, memory } = walker(p);
   const click = async (id) => {
     await button(id);
     await p.waitForTimeout(120);
@@ -57,7 +58,7 @@ async function guest(width, height) {
   const connect = async () => {
     await p.waitForFunction(() => window.__bund?.snapshot().online);
   };
-  const user = { p, state, click, room, input, shot, connect, waitScreen, take, story, frame, aim };
+  const user = { p, state, click, room, input, shot, connect, waitScreen, select, solve, memory };
   users.push(user);
   await p.goto(url);
   await connect();
@@ -124,6 +125,10 @@ async function seek(a, b) {
   await prepare(a, b);
   await a.shot('race');
   for (let i = 0; i < 6; i++) {
+    const [left, right] = await Promise.all([a.state(), b.state()]);
+    assert.equal(left.round, i);
+    assert.equal(right.round, i);
+    assert.deepEqual(left.objects, right.objects);
     if (i === 1) {
       await b.p.reload();
       await b.connect();
@@ -132,12 +137,11 @@ async function seek(a, b) {
       assert.equal((await b.state()).count, 1);
       console.log('BUND_LINKED recovered second seat');
     }
-    await a.p.waitForTimeout(530);
-    const [left, right] = await Promise.all([a.state(), b.state()]);
-    assert.equal(left.goal, right.goal);
-    await Promise.all([a.take(), b.take()]);
+    await Promise.all([a.memory(left.objects), b.memory(right.objects)]);
   }
   await Promise.all([a.waitScreen('finish'), b.waitScreen('finish')]);
+  assert.equal((await a.state()).count, 6);
+  assert.equal((await b.state()).count, 6);
   await a.shot('versus');
   console.log('BUND_LINKED first match', (await a.state()).count, (await b.state()).count);
   await a.click('rematch');
@@ -204,43 +208,94 @@ async function queue(a, b) {
   await a.waitScreen('home');
   console.log('BUND_LINKED quick match and requeue');
 }
+async function linkedRun(a, def, { retry = false, practice = false, expected = 0 } = {}) {
+  const run = a.p.waitForResponse(
+    (r) =>
+      r.request().method() === 'POST' &&
+      new URL(r.url()).pathname.endsWith('/travel-bund/runs') &&
+      r.ok(),
+  );
+  if (retry) await a.click('retry');
+  else await a.select(def);
+  const { seed } = await (await run).json();
+  assert(Number.isInteger(seed));
+  await a.p.waitForFunction(() => window.__bund.snapshot().rank === 'recording');
+  if (practice) {
+    await a.click('hint');
+    await a.click('confirm');
+    assert.equal((await a.state()).rank, 'practice');
+  }
+  await a.solve(def, seed);
+  if (!practice) {
+    await a.p.waitForFunction((n) => {
+      const s = window.__bund.snapshot();
+      return s.rank === 'finished' && s.verified === n;
+    }, expected);
+  }
+  const { rank, verified } = await a.state();
+  assert.equal(verified, expected);
+  console.log('BUND_LINKED campaign', def.id, rank, verified);
+}
 async function help(a) {
-  await a.click('start');
-  await a.click('roll-1');
-  await a.click('begin');
-  await a.click('hint');
-  await a.click('confirm');
-  await a.p.waitForTimeout(600);
-  await a.take();
-  await a.waitScreen('result');
-  assert.equal((await a.state()).verified, 0);
-  await a.click('continue');
-  await a.click('makeup');
+  const def = missions[8];
+  const before = (await a.state()).balance;
+  await linkedRun(a, def, { practice: true });
+  assert.equal((await a.state()).balance, before);
+  await linkedRun(a, def, { retry: true, expected: 1 });
+  await a.p.waitForFunction((n) => window.__bund.snapshot().balance === n, before + 10);
+  await linkedRun(a, def, { retry: true, expected: 1 });
+  assert.equal((await a.state()).balance, before + 10);
+  await a.click('next');
   await a.click('begin');
   await a.p.waitForFunction(() => window.__bund.snapshot().rank === 'recording');
-  await a.p.waitForTimeout(560);
-  await a.take();
-  await a.click('continue');
-  await a.click('begin');
-  await a.p.waitForFunction(() => window.__bund.snapshot().rank === 'recording');
-  assert.equal((await a.state()).verified, 1);
   await a.click('pause');
   await a.click('exit');
   await a.click('confirm');
   await a.waitScreen('home');
-  console.log('BUND_LINKED assist, make-up and immediate next roll');
+  console.log('BUND_LINKED assist, retry, idempotent first clear, immediate next challenge');
 }
 try {
   const mode = process.argv[2] || 'all';
   const a = await guest(1024, 560);
-  if (mode === 'offline') await lostConnection(a);
+  if (mode === 'recovery') {
+    // Intercept only our own client. No restart or tunnel interruption
+    // for anyone sharing the rehearsal server.
+    const reports = [];
+    let finishes = 0;
+    await a.p.route('**/runs/*/actions', async (r) => {
+      const body = r.request().postDataJSON();
+      if (reports.length < 4) {
+        reports.push(body);
+        if (reports.length <= 3)
+          return r.fulfill({ status: 502, json: { error: 'SERVICE_UNAVAILABLE' } });
+      }
+      await r.continue();
+    });
+    await a.p.route('**/runs/*/finish', async (r) => {
+      if (++finishes === 1) {
+        const server = await r.fetch();
+        assert(server.ok());
+        return r.fulfill({ status: 502, json: { error: 'SERVICE_UNAVAILABLE' } });
+      }
+      await r.continue();
+    });
+    const before = (await a.state()).balance;
+    await linkedRun(a, missions[8], { expected: 1 });
+    await a.p.waitForFunction((n) => window.__bund.snapshot().balance === n, before + 10);
+    assert.equal(reports.length, 4);
+    for (const frame of reports) assert.deepEqual(frame, reports[0]);
+    assert.equal(finishes, 2);
+    console.log(
+      'BUND_LINKED recovered three unavailable actions, lost settlement reply, single credit',
+    );
+  } else if (mode === 'offline') await lostConnection(a);
   else if (mode === 'campaign') {
-    await a.story({ online: true });
+    for (const [i, def] of missions.entries()) await linkedRun(a, def, { expected: i + 1 });
     await a.p.waitForFunction(() => window.__bund.snapshot().balance === 120);
-    await a.click('home');
+    await a.click('back');
     await a.click('rewards');
     await a.click('rank');
-    await expect(a.p.locator('#mine')).toContainText('12 卷');
+    await expect(a.p.locator('#mine')).toContainText('12 关');
     await a.shot('rank');
     await a.click('tab-1');
     await expect(a.p.locator('#mine')).toContainText('分');
@@ -262,6 +317,7 @@ try {
   for (const [index, u] of users.entries()) {
     const s = await u.state().catch(() => ({}));
     delete s.room;
+    delete s.buttons;
     console.log(index, JSON.stringify(s));
     await u.shot('failure' + index).catch(() => {});
   }

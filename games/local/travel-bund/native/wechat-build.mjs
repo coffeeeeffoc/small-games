@@ -52,6 +52,7 @@ export async function buildBund(job) {
   await mkdir(pack, { recursive: true });
   for (const [name, value] of Object.entries(files))
     await writeFile(path.join(directory, name), JSON.stringify(value, null, 2) + '\n');
+  await cp(path.join(root, 'public/city-data.json'), path.join(pack, 'city-data.json'));
   await cp(path.join(root, 'public/roll'), path.join(pack, 'roll'), { recursive: true });
   await cp(path.join(root, 'public/sound'), path.join(directory, 'sound'), { recursive: true });
   await writeFile(path.join(pack, 'game.js'), '// Local painting and sound resources.\n');

@@ -70,6 +70,46 @@ const SHARED_COCOS_SCRIPTS = new Set(
 // 457bc63. Keep the deleted paths in normal game regression selection; this
 // proof only permits those exact D records through the global deletion guard.
 const reviewedCleanupDeletions = Object.freeze({
+  // The retained Bund game replaces its photography mode and publication assets.
+  // Keep the game and shared consumers in the plan. Hash the original binary bytes.
+  'games/local/travel-bund/public/roll/figures.png':
+    '53e419a3d43667a1d34d9c6e3be7fc871ee1e7d36d4a4119c6515dc9b6e37cef',
+  'games/local/travel-bund/public/roll/south.jpg':
+    '1ddd763b82dc43dfdc66c48b4095ae40f62cba983671a0da9dea43d95efe1ad0',
+  'games/local/travel-bund/public/sound/print.mp3':
+    '529df2f49677362e08e765ed91b8fc8a70ee446730d7b7c55d8afbae2d3e92bf',
+  'games/local/travel-bund/public/sound/snap.mp3':
+    '22f5b6437d01a4ae6a7aa7173cdbe4ebf91013883dd17c1ea79c997706dcd321',
+  'games/local/travel-bund/public/sound/walk.mp3':
+    '1dce77ce6926eb4e980d3e9ccc1e1c72650e98e719c1494507b570724300ad3c',
+  'games/local/travel-bund/publishing/gameplay/screenshots/02-red-1280x720.jpg':
+    'f02923dfaf85494805a2ad3543744fb0528939b4d8c2014996246e3359c0eab4',
+  'games/local/travel-bund/publishing/gameplay/screenshots/03-bridge-1280x720.jpg':
+    'da4b66306d1e848027266e0bc1f1a40cf3c40ef892f622e9469302687e9dca28',
+  'games/local/travel-bund/publishing/gameplay/screenshots/05-keys-1280x720.jpg':
+    '78f74d07aea2d31ae7ebc5e7cecabf5f1b88e661a21e93e597e5d7f3b5e2f405',
+  'games/local/travel-bund/publishing/gameplay/screenshots/06-fireworks-1280x720.jpg':
+    '68f95cb7f22796c1b69bbf846746590d9c54b2c1767584e6080719c9682e05c6',
+  'games/local/travel-bund/publishing/gameplay/screenshots/07-result-1280x720.jpg':
+    'b04e25b7a774021e611f90b4e50818886c8c309795ba3a7852cc6addda8a3e69',
+  'games/local/travel-bund/publishing/gameplay/screenshots/08-sight-1280x720.jpg':
+    'a9b2d3214b478c6eb1401a8df911e7d57149436ce316b47b3affdd0af9075fea',
+  'games/local/travel-bund/publishing/gameplay/screenshots/09-tower-1280x720.jpg':
+    '3e2a2fdf8f60360be0d5acc10b1ab01ef8d21e3d973c24a602849ca140a9e012',
+  'games/local/travel-bund/publishing/gameplay/videos/roll03-1280x720.mp4':
+    '7125e2389aabb48d02a03523cb05682b19361321e4b00ed95a517595d48c015a',
+  'games/local/travel-bund/publishing/icon/lens.png':
+    'e6965429a25aaab4c22a4472a440aee8b4a5e1481e3d7e58b5987f1e970890d4',
+  'games/local/travel-bund/src/night/encounters.mjs':
+    '955cb85568696895b6ce9aa77d5aa38239c701ce1d98c6100561668513ab4c92',
+  'games/local/travel-bund/src/night/landmarks.mjs':
+    '0b614cde396a2526c2f037a586fe028ab7d44816be8fbe862484143d08720b70',
+  'games/local/travel-bund/src/night/lens.mjs':
+    '8e858dd782dc13f3e034b3818863bdd88f27ba83fc5488c92ac9ab765bc8ff61',
+  'games/local/travel-bund/src/night/roofs.ts':
+    'e7337168984c6fc09e62b4c7961ca28d20011528fc189259e7c2f2272d2d4b35',
+  'games/local/travel-bund/tests/photographer.mjs':
+    '29d8eb3e9d8a05c8ef70ec4cc7e1429d27813bd668b68081c2875eaed9831b2f',
   // Nullrange B1 replaces these exact B0 Web files; retained Creator gameplay still runs.
   'games/local/vibeJam-myself-nullrange/dev-mode.d.ts':
     'b72515b11a1a65cf101125ce3bc23bf2aa3236cdb2331e0b018a962571f7a195',
@@ -490,10 +530,10 @@ export function parseChangedPaths(output) {
   return [...new Set(parseChangedEntries(output).flatMap((change) => change.paths))].sort();
 }
 
-function git(root, args) {
+function git(root, args, encoding = 'utf8') {
   const result = spawnSync('git', args, {
     cwd: root,
-    encoding: 'utf8',
+    encoding,
     maxBuffer: 16 * 1024 * 1024,
     shell: false,
   });
@@ -750,7 +790,7 @@ export async function main(env = process.env, root = ROOT, fetchFn = fetch) {
             !isReviewedCleanupDeletion({
               change,
               ...catalog,
-              readBase: (file) => git(root, ['show', `${diffBase}:${file}`]),
+              readBase: (file) => git(root, ['show', `${diffBase}:${file}`], null),
               headHasPath,
             }) &&
             !isFullscreenRemovalDeletion({ change, ...catalog, ...retirementContext }) &&

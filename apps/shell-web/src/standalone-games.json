@@ -143,7 +143,7 @@
     "id": "travel-bund",
     "source": "games/local/travel-bund",
     "title": "江风入境 · 外滩漫游",
-    "description": "在外滩的蓝调时刻寻回十二卷底片。沿江认钟楼、追灯船、遇见四位旅人，也能与好友同卷竞拍。",
+    "description": "沿黄浦江漫步到外白渡桥，翻看物证、回放现场、追踪人群里的目标。也可以邀请好友来一场记忆对决。",
     "output": "dist"
   },
   {

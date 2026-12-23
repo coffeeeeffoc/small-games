@@ -1,5 +1,5 @@
 import { startBund } from '../src/night/game.mjs';
-import { legacy, nativeStore } from '../src/night/archive.mjs';
+import { nativeStore } from '../src/night/archive.mjs';
 import { roomCode } from '../src/night/race.mjs';
 
 const sdk = globalThis.wx;
@@ -20,27 +20,8 @@ function image(src) {
     img.src = src;
   });
 }
-function temporary(canvas) {
-  return new Promise((resolve, reject) => {
-    const options = {
-      fileType: 'jpg',
-      quality: 0.94,
-      success: (r) => resolve(r.tempFilePath),
-      fail: reject,
-    };
-    if (canvas.toTempFilePathSync) {
-      try {
-        return resolve(canvas.toTempFilePathSync({ fileType: 'jpg', quality: 0.86 }));
-      } catch {
-        /* Some hosts support only the asynchronous API for offscreen canvases. */
-      }
-    }
-    if (canvas.toTempFilePath) canvas.toTempFilePath(options);
-    else sdk.canvasToTempFilePath({ ...options, canvas });
-  });
-}
 const share = (code) => ({
-  title: code ? '来外滩一起拍六景' : '外滩漫游 · 遗落的底片',
+  title: code ? '来外滩挑战瞬间记忆' : '外滩漫游',
   query: code ? 'game=travel-bund&room=' + code : 'game=travel-bund',
 });
 const host = {
@@ -51,7 +32,6 @@ const host = {
   room: invite(query),
   route: query.route,
   storage: async () => nativeStore(sdk),
-  legacy: legacy((k) => sdk.getStorageSync(k)),
   canvas: () => sdk.createCanvas(),
   image: (name) => image('resources/roll/' + name),
   player: (id) => {
@@ -62,32 +42,6 @@ const host = {
   },
   get ads() {
     return globalThis.SmallGamesRewardAds;
-  },
-  // Keep twelve prints inside wx storage even on high-DPI tablets.
-  printWidth: 960,
-  async encode(pic) {
-    try {
-      const data = pic.toDataURL?.('image/jpeg', 0.81);
-      if (data?.startsWith('data:image/jpeg;base64,') && data.length > 64 && data.length < 420000)
-        return data;
-    } catch {
-      /* Developer Tools can expose toDataURL without implementing it. */
-    }
-    const path = await temporary(pic);
-    const raw = sdk.getFileSystemManager().readFileSync(path, 'base64');
-    return 'data:image/jpeg;base64,' + raw;
-  },
-  decode: image,
-  async export(pic, original) {
-    if (original) {
-      const source = await image(original);
-      pic = sdk.createCanvas();
-      pic.width = source.width;
-      pic.height = source.height;
-      pic.getContext('2d').drawImage(source, 0, 0);
-    }
-    const filePath = await temporary(pic);
-    return new Promise((success, fail) => sdk.saveImageToPhotosAlbum({ filePath, success, fail }));
   },
   async input(title, placeholder, max, value) {
     return new Promise((resolve) => {

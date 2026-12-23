@@ -1,3 +1,4 @@
+import { cards, across } from './postcards.mjs';
 // Device-independent painter. Hit regions are also projected into the web
 // accessibility tree. Native and web use the same geometry and action handlers.
 export const ink = '#0a191d',
@@ -8,9 +9,8 @@ export const ink = '#0a191d',
   rust = '#ff9579';
 export const serif = '"Songti SC", STSong, SimSun, "Noto Serif CJK SC", serif';
 const sans = '"PingFang SC", "Microsoft YaHei", sans-serif';
-const cut = [0, 0.185, 0.348, 0.501, 0.671, 0.83, 1];
-const visitors = { red: 0, sax: 1, mail: 2, umbrella: 5 };
 const art = {
+  arcade: ['arcade', 0.481, 0.536],
   pearl: ['east', 0.33, 0.5],
   customs: ['customs', 0.68, 0.47],
   dome: ['customs', 0.33, 0.51],
@@ -21,12 +21,7 @@ const art = {
   tower: ['east', 0.645, 0.44],
   financial: ['east', 0.585, 0.43],
   jinmao: ['east', 0.533, 0.46],
-  sax: ['salon', 0.3, 0.5],
-  mail: ['peace', 0.26, 0.48],
-  red: ['customs', 0.86, 0.58],
-  umbrella: ['north', 0.34, 0.52],
   boat: ['east', 0.41, 0.64],
-  bird: ['south', 0.29, 0.46],
   salon: ['salon', 0.196, 0.51],
   water: ['east', 0.47, 0.5],
 };
@@ -195,28 +190,53 @@ export class Paint {
     }
     this.diamond(x, y, 4, color, false);
   }
-  person(index, x, y, h) {
-    const img = this.a.art.figures;
-    const w = (cut[index + 1] - cut[index]) * img.width;
-    this.c.drawImage(
-      img,
-      cut[index] * img.width,
-      0,
-      w,
-      img.height,
-      x - (h * w) / img.height / 2,
-      y - h,
-      (h * w) / img.height,
-      h,
+  person(index, x, y, diameter) {
+    const c = this.c,
+      r = diameter / 2;
+    c.save();
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.clip();
+    c.drawImage(
+      this.a.art.walkers,
+      (index ? 650 : 886) - 55,
+      index ? 7 : 15,
+      110,
+      110,
+      x - r,
+      y - r,
+      diameter,
+      diameter,
     );
+    c.restore();
+    this.circle(x, y, r, this.gold, 1.2);
   }
   image(id, x, y, w, h, scale = 1) {
+    if (id?.startsWith('place/')) {
+      const slot = cards.indexOf(id.slice(6)),
+        atlas = this.a.art.postcards;
+      if (slot >= 0 && atlas) {
+        const cw = atlas.width / across,
+          ch = atlas.height / Math.ceil(cards.length / across);
+        const s = Math.max(w / cw, h / ch) * 1.012,
+          pw = w / s,
+          ph = h / s;
+        this.c.drawImage(
+          atlas,
+          ((slot % across) + 0.5) * cw - pw / 2,
+          (Math.floor(slot / across) + 0.5) * ch - ph / 2,
+          pw,
+          ph,
+          x,
+          y,
+          w,
+          h,
+        );
+        return;
+      }
+    }
     const [key, u, v] = art[id] || art.water;
     crop(this.c, this.a.art[key], x, y, w, h, u, v, scale);
-    if (Object.hasOwn(visitors, id)) {
-      this.fade(x, y, w, h, ['rgba(4,16,20,.07)', 'rgba(4,16,20,.56)']);
-      this.person(visitors[id], x + w * 0.51, y + h * 0.987, h * 0.97);
-    }
     if (id === 'boat') {
       const span = Math.min(w * 0.92, h * 1.16);
       this.c.drawImage(

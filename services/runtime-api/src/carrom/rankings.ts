@@ -85,7 +85,12 @@ export async function recordRankedClear(
     score = Math.max(1, 1000 - 10 * result.secondary);
     elapsed = now() - run.createdAt;
   } else return;
-  await recordClubClear(tx, game, playerId, board, result.score, score, elapsed, now(), match);
+  // The city missions are free-choice. A campaign result is the actual
+  // score, and its mission id is independent of completion order.
+  const level =
+    game === 'travel-bund' ? (state as { run: { level: number } }).run.level : result.score;
+  const mode = game === 'travel-bund' ? 'city-v2' : board;
+  await recordClubClear(tx, game, playerId, mode, level, score, elapsed, now(), match);
 }
 
 // Only call inside a verified finish transaction. New attempts may improve either
@@ -150,9 +155,12 @@ export async function clubBoard(
   )
     throw new CompetitionError('INVALID_LEVEL', 422);
   const duelBoard = game + ':' + version;
-  const filter = sql`game=${game} and mode=${mode ?? ''}`;
+  const city = game === 'travel-bund';
+  const filter = sql`game=${game} and mode=${city ? 'city-v2' : (mode ?? '')}`;
   const sources = {
-    progress: sql`select player_id,max(level) as value from runtime.club_clears where ${filter} group by player_id`,
+    progress: city
+      ? sql`select player_id,count(*) as value from runtime.club_clears where ${filter} group by player_id`
+      : sql`select player_id,max(level) as value from runtime.club_clears where ${filter} group by player_id`,
     'level-time': sql`select player_id,elapsed_ms as value from runtime.club_clears where ${filter} and level=${level ?? 0}`,
     'level-score': sql`select player_id,score as value from runtime.club_clears where ${filter} and level=${level ?? 0}`,
     points: sql`select player_id,score as value from runtime.competition_best where board=${duelBoard}`,

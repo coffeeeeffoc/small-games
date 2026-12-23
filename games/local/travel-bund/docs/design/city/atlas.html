@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>外滩漫游 · 界面与交互走查</title>
+<style>
+:root{color-scheme:dark;--ink:#091820;--ice:#d5ebe9;--gold:#f5cc8b;--line:#3a535b}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1350px;padding:26px clamp(14px,3vw,40px) 52px;background:linear-gradient(155deg,#18343b 0%,#0b1924 42%,#070f19 95%) fixed;color:var(--ice);font:15px/1.6 system-ui,'Microsoft YaHei',sans-serif}
+h1,h2{font-family:"Songti SC","STSong","SimSun",serif;letter-spacing:.07em;font-weight:600;color:#ffdfab;margin:0}
+h1{font-size:clamp(25px,3.5vw,42px)}h2{font-size:24px}p{margin:6px 0 14px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-bottom:16px;border-bottom:1px solid #907d54}
+small{color:#94bec1;font-size:13px}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+a,button{cursor:pointer;color:inherit;text-decoration:none;background:#0e252d;border:1px solid var(--line);border-radius:5px;padding:8px 15px;min-height:40px;font:inherit}
+a:hover,button:hover,:focus-visible{border-color:var(--gold);color:#ffe0aa;outline-color:#f6b859}
+nav a:first-child,button[aria-pressed=true]{background:var(--gold);color:#18272c;border-color:var(--gold);font-weight:600}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(288px,100%),1fr));margin-top:18px}
+.grid a{display:flex;flex-direction:column;padding:5px;gap:6px}
+.grid img{width:100%;aspect-ratio:2;object-fit:contain;background:#061116}
+.grid span{display:flex;gap:11px;align-items:center;padding:0 8px 4px}
+b{color:var(--gold);font:15px Georgia,serif}
+#scene{position:relative;margin:16px auto;max-width:1140px;border:1px solid var(--line);box-shadow:0 16px 30px #0004}
+#scene img{display:block;width:100%}
+#scene a{position:absolute;display:block;padding:0;min-height:0;background:transparent;border:2px solid transparent}
+#scene a:hover,#scene a:focus-visible,#scene.guide a{background:#eac87a17;border-color:#ffb948;box-shadow:0 0 12px #ffab494d inset}
+#scene.guide a::after{content:attr(aria-label);background:#ffcc83;color:#0a2128;padding:3px 7px;line-height:1.4;position:absolute;right:0;top:-1px;font-size:clamp(9px,1.3vw,13px);white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+footer{border-top:1px solid var(--line);padding-top:12px;margin-top:22px;color:#96b4b6;font-size:13px}
+</style>
+</head>
+<body>
+<header><div><small>上海 · 黄浦江畔　 /　2026.12</small><h1>外滩漫游</h1></div><nav id="paths"></nav></header>
+<main id="app"></main>
+<footer>取自浏览器运行画面。选择金色热区或下方按钮查看操作路径，示意图不会发起真实交易、换装或对战。← → 依次浏览　Esc 返回总图</footer>
+<script>
+const views=[["home","主页","从同一片街区进入任一种玩法，漫游可直接开始。",[["start","选择玩法","6,50,30,14"],["free","自由漫游","6,65,30,14"],["settings","设置","85,4,13,12"],["album","足迹","61,80,8,17"],["duel","双人","70,80,8,17"],["club","漫游社","79,80,9,17"],["rewards","收藏","89,80,9,17"]]],["start","选择玩法","三类挑战各有四个现场，可以随时改选。",[["cases","侦探破案","4,22,28,60"],["lineup","人群追踪","35,22,29,60"],["odd","异常搜寻","66,22,29,60"],["free","自由漫游","23,85,23,11"],["duel","瞬间记忆","51,85,25,11"],["home","返回"]]],["free","自由漫游","划动右侧转向，左摇杆行走。进入挑战前记住当前站位。",[["listen","听声辨位","1,16,23,12"],["map","查看地图","91,17,8,13"],["pause","暂停","91,2,8,13"],["start","就近选玩法","74,61,22,13"],["album","足迹手册","73,77,24,17"],["bridge","去桥上"]]],["map","街区导航","拖动与缩放街区图。直达和步行共用同一个目标。",[["cross","步行导航","79,80,17,13"],["street","直达路口"],["free","返回街面"]]],["cross","沿线行走","路程按可走路线计算，路径经过台阶和路口。",[["street","继续向西"],["map","更换目的地"],["pause","暂停"]]],["street","南京东路","跟着蓝色路牌走，向西穿过江西中路，到达河南中路。",[["west","向西走"],["start","选玩法"],["free","回到江边"]]],["west","河南中路","东望整条步行街，原路回到外滩时能看到朝向变化。",[["street","往东走"],["map","打开地图"],["bridge","外白渡桥"]]],["bridge","外白渡桥","两侧步道独立，换边走桥头的过街线。",[["north","沿桥北行"],["map","查看地图"],["lineup","追踪任务"]]],["north","桥北路口","从黄浦路往北苏州路，沿路口回到桥西侧。",[["return","西侧过桥"],["map","打开地图"]]],["return","桥西侧","从另一侧回望南岸，钢梁、岸线与天际线会一起移动。",[["bridge","回桥头"],["free","自由漫游"]]],["listen","听声辨位","按提示旋转视角，判断江上汽笛、钟声和海鸥所在的方向。无声时可以看字幕。",[["heard","确认方向","72,79,24,15"],["listen","再听一次"],["free","停止辨位"]]],["heard","方向命中","三个方向都找到后留下记录，离开也可再次挑战。",[["listen","继续辨位"],["album","查看足迹"],["free","返回漫游"]]],["cases","四个现场","无需顺序解锁。记录来自官方校验或本机进度，练习单独标明。",[["brief","空了的琴箱","4,25,21,65"],["watch","快了五分钟"],["seal","桥头的假印"],["flag","消失的旗语"],["start","改选玩法"]]],["brief","任务说明","先读目标，再进入现场。玩家无需和固定人物对话。",[["field","进入现场","60,70,27,18"],["cases","返回选案"]]],["field","找到物证","朝场景中的琴箱走，靠近并对准后再查看。",[["token","查看物证","73,78,24,17"],["pause","暂停"],["map","地图"]]],["token","寄存牌","分别检查正反面。物件和结案密码相关。",[["replay","翻面后回放"],["field","返回现场"]]],["watch","铜壳怀表","看清坏表背面的时间误差，再观察现场钟声与行人。",[["time","现场回放"],["cases","换案"]]],["time","校对时间","拖动进度条看两个身影经过的位置。",[["watch","查证物件"],["cases","选案"]]],["seal","反向印记","比对印面和脚印线索。",[["shoe","查看脚印"],["cases","换案"]]],["shoe","脚印交叉","按照印泥与脚印选路。",[["seal","回看印记"],["cases","换案"]]],["flag","旗语线索","先记下方向顺序。",[["flags","查看旗语"],["cases","换案"]]],["flags","旗语回放","三段旗语的先后顺序决定答案。",[["flags","再看一遍"],["cases","选案"]]],["replay","回放现场","可以反复回放，查看两只包交换的瞬间。对照锁扣颜色选路。",[["lock","找到寄存箱"],["replay","再看一遍","40,81,20,13"],["token","回看证物"]]],["lock","转动锁扣","按笔记转动三位数。连续误判耗尽机会时，本局结束。",[["result","打开寄存箱","63,76,23,14"],["lock","修改数字"],["field","回到现场"]]],["result","挑战结算","通关后查看案件解释、得分与用时。可改选玩法或回漫游。",[["free","原地继续漫游","15,81,16,13"],["start","选择玩法","33,81,17,13"],["brief","再来一次","51,81,17,13"],["watch","下一挑战","69,81,17,13"],["rewards","结算奖励"]]],["lineup","认出目标","有人的衣着相同，也有人背同色的包，需同时辨认两点。",[["hide","选对目标"],["lineup","重新观察"],["start","选择玩法"]]],["hide","隐蔽跟踪","离得太近会暴露，太远会跟丢。出现回头预警就按住隐蔽。",[["chase","等他转身","73,80,23,14"],["lineup","重新辨认"],["pause","暂停"]]],["chase","冲刺截停","最后一段靠近并正对目标，出现动作提示就能截停。",[["caught","截停","73,80,23,14"],["hide","回看隐蔽"]]],["caught","追踪完成","复盘追踪，直接改玩其他类型。",[["odd","去找异常"],["lineup","重玩"],["start","选玩法"]]],["odd","异常搜寻","沿街观察反常的动静，近距离点选。不能隔街乱点。",[["found","标记异常"],["odd","继续搜寻"],["start","选择玩法"]]],["found","异常结算","找全这一组异常后可以重玩，布置随新局改变。",[["odd","再找一组"],["start","选玩法"],["home","主页"]]],["pause","游戏暂停","本地操作可暂停，在线对战继续计时。原地恢复时重置触控状态。",[["free","继续漫游"],["field","继续挑战"],["settings","调整设置"],["home","退出本局"]]],["album","足迹手册","拜访地点会留下足迹，满四处或完成三关可看烟花。",[["map","重访"],["show","江上烟花"],["home","主页"]]],["show","江上烟花","夜景和烟花使用同一视角。",[["album","回手册"],["free","漫游"]]],["duel","瞬间记忆","选择人机、同机轮流或联机，记住四件物品的排列。",[["memory","人机","40,19,15,12"],["pass","同机","56,19,15,12"],["rooms","联机","72,19,15,12"],["home","主页"]]],["memory","记忆挑战","看三秒，找出变化的一件。每局六轮。",[["duelEnd","结束本局"],["memory","下一轮"],["duel","选对手"]]],["pass","同机交接","先交手机再看题，双方单独计时。",[["memory","另一人开始"],["duel","重新选择"]]],["duelEnd","对战结果","比较得分与最终结果。",[["duel","再来一局"],["home","主页"]]],["club","漫游社","名片、好友、邀请、聊天、信箱与约战。联网功能需要接入服务。",[["offline","离线查看","39,24,18,34"],["rooms","约战大厅","79,24,18,34"],["home","主页"]]],["offline","离线提示","离线入口会说明限制，仍可进行本地挑战和漫游。",[["club","回漫游社"],["free","本地漫游"]]],["rooms","约战大厅","公开房、密码房和快速匹配。房间链接不包含密码。",[["memory","准备并开局"],["club","返回漫游社"]]],["rewards","收藏与成长","签到任务、转盘、排名、商店与背包在同一个入口。",[["tasks","任务"],["wheel","转盘"],["shop","商店"],["bag","背包"],["album","足迹"],["home","主页"]]],["tasks","签到与任务","查看当日和每周进度，领取金币。",[["shop","逛商店"],["rewards","返回"]]],["wheel","幸运转盘","先看奖池与记录。每日首次免费。",[["bag","查看背包"],["rewards","返回"]]],["shop","装扮商店","可试用预览。装扮不改变挑战规则。",[["bag","前往背包"],["tasks","获取金币"],["rewards","返回"]]],["bag","背包","已拥有与装备中分开标识。",[["shop","查看商店"],["rewards","返回"]]],["settings","漫游设置","灵敏度、渲染精度、方向提示、减弱动态、声音、震动与引导可调整。",[["home","完成","39,80,23,14"],["pause","返回暂停页"]]]];
+const app=document.getElementById('app');
+let guided=true;
+function node(root,type,content,attr={}){
+ const el=document.createElement(type);
+ if(content!==null)el.textContent=content;
+ for(const k in attr)el.setAttribute(k,attr[k]);
+ root.append(el);return el;
+}
+function link(root,id,t){return node(root,'a',t,{href:'#'+id})}
+const nav=document.querySelector('#paths');
+for(const [id,t]of [['home','从首页开始'],['free','漫游'],['cases','破案'],['lineup','追踪'],['odd','找异常'],['duel','双人'],['grid','全部页面']])link(nav,id,t);
+const num=i=>String(i+1).padStart(2,'0');
+const current=()=>views.findIndex(v=>v[0]===location.hash.slice(1));
+function render(){
+ app.replaceChildren();
+ const index=current();
+ if(index<0){
+  const r=node(app,'section',null,{class:'row'});
+  node(r,'h2','交互总图');
+  node(r,'small',views.length+' 个页面与状态　·　可离线浏览');
+  const grid=node(app,'div',null,{class:'grid'});
+  views.forEach(([id,title],i)=>{
+   const a=link(grid,id,null);
+   node(a,'img',null,{src:'screens/'+id+'.webp',alt:'',loading:'lazy'});
+   const s=node(a,'span',null);
+   node(s,'b',num(i));node(s,'strong',title);
+  });
+ }else{
+  const [id,t,desc,actions]=views[index];
+  const r=node(app,'section',null,{class:'row'});
+  node(r,'h2',num(index)+'　'+t);
+  const group=node(r,'nav',null);
+  link(group,'grid','总图');
+  const toggle=node(group,'button',null);
+  const scene=node(app,'div',null,{id:'scene'});
+  const resize=()=>{toggle.textContent=guided?'隐藏热区':'显示热区';toggle.setAttribute('aria-pressed',String(guided));scene.classList.toggle('guide',guided)};
+  toggle.onclick=()=>{guided=!guided;resize()};resize();
+  node(scene,'img',null,{src:'screens/'+id+'.webp',alt:t});
+  node(app,'p',desc);
+  const ops=node(app,'nav',null,{id:'ops'});
+  for(const [to,label,rect]of actions){
+   link(ops,to,label);
+   if(!rect)continue;
+   const [x,y,w,h]=rect.split(',').map(Number);
+   const a=link(scene,to,null);a.setAttribute('aria-label',label);
+   Object.assign(a.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});
+  }
+ }
+ window.scrollTo(0,0)
+}
+addEventListener('hashchange',render);
+addEventListener('keydown',e=>{
+ const i=current();
+ if(e.key==='Escape')location.hash='grid';
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')location.hash=views[(i+(e.key==='ArrowLeft'?-1:1)+views.length)%views.length][0];
+});
+render();
+</script>
+</body></html>

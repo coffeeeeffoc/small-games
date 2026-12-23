@@ -51,7 +51,7 @@ export const featuredPlay: Readonly<Record<string, FeaturedPlay>> = {
     ],
   },
   'travel-bund': {
-    hook: '按线索拍下外滩夜景，和街头乐手合奏，集邮戳看烟花。',
+    hook: '在外滩查案、追踪、找异常，或选一条路线边走边认地标。',
     choices: [
       { label: '建筑寻迹', search: 'route=architecture' },
       { label: '桥畔寻迹', search: 'route=bridges' },

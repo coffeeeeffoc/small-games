@@ -1,3 +1,4 @@
+import { signage } from './furniture.ts';
 import { createRenderer, assets } from './renderer.ts';
 import { Field } from './field.mjs';
 import { Club } from './club.mjs';
@@ -7,9 +8,9 @@ import { journal } from './archive.mjs';
 import { soundtrack } from './sound.mjs';
 import { Paint } from './paint.mjs';
 import { settings, handbook, tips, handoff, effects } from './menus.mjs';
-import { lens } from './lens.mjs';
-import { encounter, metronome } from './encounters.mjs';
-import { home, levels, brief, mapPage, result, album, detail, duel, finish } from './gallery.mjs';
+import { play } from './play.mjs';
+import { mapPage } from './map.mjs';
+import { home, levels, brief, result, album, detail, duel, finish } from './gallery.mjs';
 import {
   cabinet,
   profile,
@@ -22,7 +23,7 @@ import {
   ranking,
 } from './salon.mjs';
 import { tasks, wheel, shop, item, trial, prizes } from './rewards.mjs';
-import { goalOf, rolls, clamp } from './trail.mjs';
+import { missions, area, walks, places } from './trail.mjs';
 
 const screens = {
   home,
@@ -30,12 +31,11 @@ const screens = {
   brief,
   album,
   detail,
-  play: lens,
+  play,
   settings,
   pause: settings,
   help: handbook,
   map: mapPage,
-  encounter,
   result,
   duel,
   handoff,
@@ -79,15 +79,20 @@ export async function startBund(host) {
       host.progress(++loaded, total);
     }),
   ]);
+  art.signs = signage(host.canvas());
   const renderer = createRenderer(gl, art);
   let app;
-  const log = await journal(storage, host.legacy, host.reduce, (t) => app?.toast(t));
+  const log = await journal(storage, host.reduce, (t) => app?.toast(t));
   app = new Bund(host, gl, art, renderer, storage, log);
   host.bind(app);
   app.resize();
   app.home();
   app.frameAt(host.now());
-  if (host.route) app.free(host.route);
+  if (Object.hasOwn(walks, host.route)) {
+    const [from, to] = walks[host.route];
+    app.free(from);
+    app.navigate(to);
+  } else if (Object.hasOwn(places, host.route)) app.free(host.route);
   void app.club.refresh().then(() => {
     if (host.room) app.join(host.room);
   });
@@ -112,8 +117,6 @@ export class Bund extends Field {
     this.club = new Club(this);
     this.rooms = new Rooms(this);
     this.sound = soundtrack(host, this.settings);
-    this.thumbs = new Map();
-    this.writing = Promise.resolve();
     this.stack = [];
     this.clock = 0;
     this.lastMix = 0;
@@ -217,7 +220,7 @@ export class Bund extends Field {
       async () => {
         await this.rooms.operate('create');
         if (this.rooms.room?.status === 'waiting')
-          await this.club.send('一起来拍六景吧', person?.id, this.rooms.room.code);
+          await this.club.send('来外滩比比谁的记性好', person?.id, this.rooms.room.code);
       },
       '创建并邀请',
     );
@@ -290,7 +293,7 @@ export class Bund extends Field {
   preview(item) {
     if (item.id === 'glints') this.spark = this.clock + 0.77;
     if (item.slot === '转场') this.transition = this.clock + 0.34;
-    this.sound.play(item.id === 'bell' ? 'bell' : 'snap', 0.55);
+    this.sound.play(item.id === 'bell' ? 'bell' : 'focus', 0.55);
     if (this.settings.steady && ['特效', '转场'].includes(item.slot)) this.toast('减弱动态已开启');
     this.dirty();
   }
@@ -302,9 +305,9 @@ export class Bund extends Field {
     this.dirty();
   }
   home() {
+    this.rememberWalk();
     this.cancelRecord();
     this.session = null;
-    this.photo = null;
     this.rooms.room = null;
     this.rooms.password = '';
     this.reset('home');
@@ -325,7 +328,6 @@ export class Bund extends Field {
     if (tips[screen] && this.settings.guide && !this.data.seen.includes(screen))
       this.tip = { text: tips[screen], key: screen, until: this.clock + 3.6 };
     if (screen === 'rank') this.rankLevel(1);
-    if (screen === 'album') void this.pictures();
     if (screen === 'wheel') this.spin = null;
     if (['club', 'rooms', 'players', 'mail', 'lobby', 'rewards', 'tasks'].includes(screen))
       this.club.next = 0;
@@ -335,12 +337,14 @@ export class Bund extends Field {
     if (!this.playing) this.host.unlock();
     this.transition = this.clock + 0.34;
     this.controls.reset();
+    this.u.items = [];
     this.host.phase(this);
     this.dirty();
   }
   back() {
     if (this.waiting || this.rooms.changing) return;
     if (this.modal) return this.closeModal();
+    if (this.playing && this.session.run.paper) return this.command('close');
     if (this.playing) return this.pause();
     if (this.screen === 'pause') return this.resume();
     if (this.screen === 'room') return this.leave();
@@ -433,11 +437,16 @@ export class Bund extends Field {
     }
     this.club.tick();
     void this.rooms.poll();
-    if (this.screen === 'encounter') metronome(this);
     if (this.playing && !this.modal && !this.waiting) this.tick(dt);
     if (this.clock - this.lastMix >= 0.1) {
       this.lastMix = this.clock;
-      this.sound.mix(this.camera, this.time, this.playing);
+      this.sound.mix(
+        this.camera,
+        this.time,
+        this.playing,
+        this.playing && this.session.mode === 'tail',
+        this.playing && !!this.session.echo,
+      );
     }
     const moving = this.playing || this.screen === 'home' || this.screen === 'trial';
     const animating =
@@ -448,7 +457,7 @@ export class Bund extends Field {
     this.lastPaint = now;
     const refresh = this.changed || this.playing || animating || this.afterFx;
     this.afterFx = !!animating;
-    this.renderer.scene(this.camera, this.time, this.film, this.show);
+    this.renderer.scene(this.camera, this.time, this.film, this.show, this.layer);
     if (refresh) {
       this.changed = false;
       this.u.begin();
@@ -471,20 +480,37 @@ export class Bund extends Field {
       screen: this.screen,
       phase: this.playing ? 'playing' : s ? 'paused' : 'home',
       mode: s?.mode,
-      stamps: this.data.secrets.length,
+      stamps: this.data.stamps.length,
+      listening: s?.echo && {
+        id: s.echo.rounds[s.echo.index].id,
+        solved: s.echo.solved,
+        index: s.echo.index,
+      },
+      heard: this.data.echoes.slice(),
       show: !!s?.show,
-      goal: g && goalOf(g),
+      objects: g?.def.mode === 'duel' ? s.layer.props.map((p) => p.kind) : undefined,
+      mission: g?.def.id,
+      stage: g?.phase,
+      state: g?.state,
+      paper: g?.paper,
+      round: g?.round,
+      location: area(this.camera),
+      distance: s?.metres,
+      stampsFound: this.data.stamps.slice(),
       cam: { ...this.camera },
-      focus: s?.focus?.hit || !!s?.sight,
-      landmark: s?.sight,
+      target: s?.target,
       near: s?.near,
       count: g?.count,
       score: g?.score,
       misses: g?.misses,
       tick: g?.tick,
       time: this.time,
-      shots: this.data.photos.length,
-      unlocked: this.nextLevel + 1,
+      unlocked: missions.length,
+      completed: Object.keys(this.data.best),
+      exposure: g?.exposure,
+      glance: g?.glance,
+      warning: g?.warning,
+      hidden: g?.hiding,
       ready: true,
       draws: this.renderer.draws,
       triangles: this.renderer.triangles,
@@ -508,6 +534,6 @@ export class Bund extends Field {
     this.renderer.dispose();
     this.cancelRecord();
     this.host.dispose?.();
-    this.writing.finally(() => this.journal.close());
+    void this.journal.close();
   }
 }

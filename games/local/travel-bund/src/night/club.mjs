@@ -17,19 +17,47 @@ import {
 import { identityCache, uid } from './archive.mjs';
 import { VERSION, DUEL } from './trail.mjs';
 
+// Only acknowledged batches and settlement have stable run/sequence keys.
+// Delay the built-in retry for these two requests across a short gateway
+// restart. Never repeat entry, wallet or room operations here.
+export function retryBatch(
+  send,
+  active,
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+) {
+  return async (batch) => {
+    const until = Date.now() + 9100;
+    const backoff = [0, 500, 1200, 2300, 3950];
+    for (const delay of backoff) {
+      if (delay) await wait(delay);
+      if (!active()) throw Object.assign(new Error('Run cancelled'), { code: 'RUN_CANCELLED' });
+      try {
+        return await send(batch);
+      } catch (e) {
+        if (
+          e?.code !== 'SERVICE_UNAVAILABLE' ||
+          delay === backoff[backoff.length - 1] ||
+          Date.now() >= until
+        )
+          throw e;
+      }
+    }
+  };
+}
+
 const gameId = 'travel-bund';
 export const goods = gameGoods(gameId);
 export const boards = [
   ['progress', '通关'],
-  ['level-score', '构图'],
+  ['level-score', '得分'],
   ['level-time', '用时'],
   ['points', '积分'],
   ['win-rate', '胜率'],
 ];
 export const statusText = {
-  connecting: '正在与摄影社联络',
+  connecting: '正在与漫游社联络',
   recording: '计入挑战',
-  syncing: '正在冲印成绩',
+  syncing: '正在核验成绩',
   finished: '成绩已确认',
   practice: '练习记录',
   unavailable: '仅本机记录',
@@ -42,8 +70,8 @@ export const errorText = (e) =>
     INVITATION_EXPIRED: '房间邀请已过期',
     GAME_CANCELLED: '对局已结束',
     CHAT_RATE_LIMIT: '发言间隔为 3 秒，请稍候',
-    GAME_DISABLED: '摄影社暂未开放',
-    GAME_MAINTENANCE: '摄影社维护中',
+    GAME_DISABLED: '漫游社暂未开放',
+    GAME_MAINTENANCE: '漫游社维护中',
     IDENTITY_CHANGED: '账号已切换，请重新进入',
     SESSION_CHANGED: '会话已变更，请重新进入',
     REFRESH_EXPIRED: '身份已过期，请重新进入',
@@ -60,15 +88,15 @@ export const errorText = (e) =>
     PASSWORD_REQUIRED: '请输入房间密码',
     STALE_LEASE: '另一设备已接手对局',
     INVALID_INPUT: '请检查输入内容',
-    ILLEGAL_ACTION: '快门尚未就绪',
+    ILLEGAL_ACTION: '请稍候再操作',
     MATCH_STARTING: '倒计时即将结束',
     MESSAGE_REJECTED: '请修改内容再发',
     RATE_LIMITED: '操作较快，稍等片刻再试',
     NOT_FRIENDS: '请先加为好友',
     BUILD_DISABLED: '当前版本已停用',
     RULE_VERSION_CHANGED: '请更新游戏',
-    LEVEL_LOCKED: '请先完成上一卷',
-  })[e?.code] || '摄影社连接中断，可继续单人漫游';
+    LEVEL_LOCKED: '请先完成上一关',
+  })[e?.code] || '漫游社连接中断，可继续单人漫游';
 
 const failure = (code) => Object.assign(Error(), { code });
 export class Club {
@@ -112,12 +140,18 @@ export class Club {
   recorderFor(session) {
     if (!this.network) return;
     const api = this.api;
+    let owner;
+    const active = () =>
+      !this.a.disposed && !session.cancelled && !session.assist && owner === this.owner;
     return createRunRecorder(
       {
         ...api,
+        appendFrames: retryBatch(api.appendFrames, active),
+        finishRun: retryBatch(api.finishRun, active),
         startRun: async (request) => {
           try {
-            return await api.startRun({ ...request, playerId: this.owner });
+            owner = this.owner;
+            return await api.startRun({ ...request, playerId: owner });
           } catch (error) {
             this.fail(error);
             throw error;
@@ -158,7 +192,7 @@ export class Club {
     return chasePeriods(this.now).day;
   }
   get name() {
-    return this.lobby?.me.name || (this.network ? '摄影旅人' : this.a.data.name);
+    return this.lobby?.me.name || (this.network ? '漫游旅人' : this.a.data.name);
   }
   get equipment() {
     return equippedGoods(this.owned, this.now, goods);
@@ -340,7 +374,7 @@ export class Club {
   localWin(level) {
     if (this.network || this.a.dev) return;
     const w = this.owned,
-      k = 'clear:' + level;
+      k = 'clear:city-v2:' + level;
     w.games++;
     countChaseGame(w, this.now);
     if (!w.receipts.includes(k)) {

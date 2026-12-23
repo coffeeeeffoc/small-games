@@ -16,7 +16,7 @@ const collection = [
   ['rank', '排行榜', 'cup'],
   ['shop', '收藏商店', 'shop'],
   ['bag', '我的背包', 'gift'],
-  ['album', '旅途相册', 'album'],
+  ['album', '足迹手册', 'album'],
 ];
 const date = (t) => new Date(t + 28800000).toISOString().slice(5, 16).replace('T', ' ');
 function avatar(a, u, x, y, r, type = a.outfit.头像) {
@@ -27,7 +27,7 @@ function avatar(a, u, x, y, r, type = a.outfit.头像) {
     u.c.beginPath();
     u.c.arc(x, y, r - 2, 0, Math.PI * 2);
     u.c.clip();
-    u.person(type === 'jazz' ? 1 : 0, x, y + r * 4.9, r * 5.7);
+    u.person(type === 'jazz' ? 1 : 0, x, y, 2 * r - 4);
     u.c.restore();
   } else u.icon('user', x, y, r * 1.26);
   if (a.outfit.装饰 === 'stamp') {
@@ -42,7 +42,7 @@ export function cabinet(a, u, v) {
     { w, h } = u,
     hub = a.screen === 'club';
   const amount = club.owned.balance;
-  u.header(hub ? '摄影社' : '旅途收藏', () => a.back(), hub ? club.state : amount + ' 金币');
+  u.header(hub ? '漫游社' : '旅途收藏', () => a.back(), hub ? club.state : amount + ' 金币');
   const iw = w * 0.322;
   u.image('salon', 33, 77, iw, h - 110);
   u.fade(33, h - 164, iw, 131, ['rgba(5,18,22,0)', 'rgba(5,18,22,.7)', '#051216']);
@@ -102,17 +102,17 @@ export function profile(a, u, v) {
   u.text(p.publicId ? '编号  ' + p.publicId : '本机旅人', cx, u.y + 94, 15, u.gold);
   if (own) {
     u.text(
-      c.online ? '摄影社 · ' + (c.kind === 'platform' ? '平台身份' : '访客身份') : c.state,
+      c.online ? '漫游社 · ' + (c.kind === 'platform' ? '平台身份' : '访客身份') : c.state,
       x,
       u.y - 76,
       19,
       u.gold,
     );
     u.text(
-      '显影 ' +
+      '完成 ' +
         Object.keys(a.data.best).length +
-        ' 卷   /   邮戳 ' +
-        a.data.secrets.length +
+        ' 关   /   足迹 ' +
+        a.data.stamps.length +
         ' 枚   /   ' +
         (l?.me.points || 0) +
         ' 积分',
@@ -153,7 +153,7 @@ export function profile(a, u, v) {
                 ['申请好友', 'request'],
                 ['发起约战', 'invite'],
               ];
-    u.text(rel === 'friends' ? '摄影好友' : '摄影旅人', x, u.y - 90, 19, u.gold);
+    u.text(rel === 'friends' ? '漫游好友' : '漫游旅人', x, u.y - 90, 19, u.gold);
     actions.forEach(([label, id], i) =>
       u.button(
         id,
@@ -191,7 +191,7 @@ function rows(a, u, items, empty, draw, count = 4, y = 128, step = 47, py = u.h 
 export function players(a, u, v) {
   const c = a.club,
     l = c.lobby || {};
-  u.header('摄影好友', () => a.back(), c.state);
+  u.header('漫游好友', () => a.back(), c.state);
   const labels = ['在线', '好友', '收到申请', '已申请'];
   u.tabs(labels, 62, 73, u.w - 124, v.tab, (i) => a.tab(i));
   const list = l[['online', 'friends', 'incoming', 'outgoing'][v.tab]] || [];
@@ -227,7 +227,7 @@ export function messages(a, u, v) {
     (m, i, y) => {
       const mine = m.playerId === c.owner;
       const sender = system
-        ? '摄影社'
+        ? '漫游社'
         : mine && m.recipientName
           ? '致 ' + m.recipientName
           : mine
@@ -330,7 +330,7 @@ export function stickers(a, u) {
   [
     ['hello', '你好，旅人', 'user'],
     ['taunt', '比比手速', 'cam'],
-    ['praise', '拍得漂亮', 'cup'],
+    ['praise', '好眼力', 'cup'],
   ].forEach(([id, label, icon], i) => {
     const x = u.x + (i - 1) * 197;
     u.icon(icon, x, u.y - 42, 55);
@@ -411,7 +411,7 @@ export function room(a, u) {
   const r = a.rooms.room;
   if (!r || !roomCode(r.code)) return;
   const m = r.quickMatch;
-  u.header(m ? '寻找对手' : '同卷竞拍', () => a.leave(), m ? '配对后自动开局' : '房号  ' + r.code);
+  u.header(m ? '寻找对手' : '瞬间记忆', () => a.leave(), m ? '配对后自动开局' : '房号  ' + r.code);
   for (let i = 0; i < 2; i++) {
     const p = r.players[i],
       x = u.x + (i - 0.5) * 304;
@@ -433,7 +433,7 @@ export function room(a, u) {
       ? '正在重新连接'
       : m
         ? '正在寻找同一场比赛的旅人…'
-        : '六张作品，75 秒。两人准备后开始。',
+        : '六轮找变化。两人准备后开始。',
     u.x,
     u.y + 69,
     15,
@@ -471,12 +471,12 @@ export function ranking(a, u, v) {
   );
   const levelled = [1, 2].includes(v.tab);
   if (levelled) {
-    u.tool('minus', '上一卷', 'left', 93, 139, () => a.rankLevel(level === 1 ? 12 : level - 1));
-    u.text('第 ' + level + ' 卷', 164, 139, 15, u.gold);
-    u.tool('plus', '下一卷', 'right', 236, 139, () => a.rankLevel((level % 12) + 1));
+    u.tool('minus', '上一关', 'left', 93, 139, () => a.rankLevel(level === 1 ? 12 : level - 1));
+    u.text('第 ' + level + ' 关', 164, 139, 15, u.gold);
+    u.tool('plus', '下一关', 'right', 236, 139, () => a.rankLevel((level % 12) + 1));
   }
   const show = (n) =>
-    [n + ' 卷', n + ' 分', (n / 1000).toFixed(2) + ' 秒', n + ' 分', n + '%'][v.tab];
+    [n + ' 关', n + ' 分', (n / 1000).toFixed(2) + ' 秒', n + ' 分', n + '%'][v.tab];
   const mine = r?.me;
   u.button(
     'mine',
