@@ -155,8 +155,58 @@ export async function nightOperationsBrowserChecks(browser, url, evidence) {
         fullPage: true,
       });
       await confirm('关闭');
+      await activate(compensations.getByRole('button', { name: '复制 维护补偿' }));
+      await dialog.getByText('复制补偿', { exact: true }).waitFor();
+      assert.equal(await dialog.getByLabel('消息标题').inputValue(), '维护补偿');
+      const copiedAmount = dialog.getByRole('spinbutton', { name: '补偿金币' });
+      assert.equal(await copiedAmount.inputValue(), '200');
+      assert(await copiedAmount.isEnabled());
+      await copiedAmount.fill('32');
+      await activate(dialog.getByRole('button', { name: '近 7 天', exact: true }));
+      await confirm('取消');
+      assert.equal(await compensations.locator('tbody tr').count(), 1);
+      assert.equal(f.state.snapshot.nightOperations.compensations[0].reward.coins, 200);
       await tab('公告管理');
       const announcements = page.getByRole('table', { name: '公告列表' });
+      await activate(announcements.getByRole('button', { name: '复制 维护公告' }));
+      assert.equal(await dialog.getByLabel('消息正文').inputValue(), '本次维护已经完成。');
+      const starts = dialog.getByLabel('生效时间', { exact: true });
+      const ends = dialog.getByLabel('失效时间（可留空）', { exact: true });
+      await starts.fill('2028/02/29 8:30');
+      await ends.fill('2028-02-30 08:30');
+      assert(await dialog.getByRole('button', { name: '确定新增' }).isDisabled());
+      await activate(dialog.getByRole('button', { name: '生效后 1 天', exact: true }));
+      assert.equal(await ends.inputValue(), '2028-03-01 08:30:00');
+      assert(await dialog.getByRole('button', { name: '确定新增' }).isEnabled());
+      const height = width === 320 ? 568 : width === 390 ? 844 : 768;
+      await page.setViewportSize({ width, height });
+      await activate(dialog.getByRole('button', { name: '选择生效时间', exact: true }));
+      const calendar = page.getByRole('region', { name: '选择日期', exact: true });
+      await calendar.getByLabel('跳转年月').selectOption('2028-03');
+      await activate(calendar.getByRole('button', { name: '上个月' }));
+      await activate(calendar.getByRole('button', { name: '2028-02-28' }));
+      await calendar.getByLabel('时', { exact: true }).selectOption('10');
+      await calendar.getByLabel('分', { exact: true }).selectOption('45');
+      await calendar.getByLabel('秒', { exact: true }).selectOption('17');
+      const bounds = await calendar.boundingBox();
+      assert(
+        bounds &&
+          bounds.x >= 0 &&
+          bounds.y >= 0 &&
+          bounds.x + bounds.width <= width + 1 &&
+          bounds.y + bounds.height <= height + 1,
+        JSON.stringify({ bounds, width, height }),
+      );
+      await page.screenshot({ path: evidence + '/calendar-' + width + '.png' });
+      await activate(calendar.getByRole('button', { name: '确定时间' }));
+      assert.equal(await starts.inputValue(), '2028-02-28 10:45:17');
+      await starts.fill('20280229184515');
+      await starts.blur();
+      assert.equal(await starts.inputValue(), '2028-02-29 18:45:15');
+      await activate(dialog.getByRole('button', { name: '长期', exact: true }));
+      assert.equal(await ends.inputValue(), '');
+      await page.setViewportSize({ width, height: 900 });
+      await confirm('取消');
       // New announcements start offline; cancelling the dialog adds nothing.
       await activate(button('新增公告'));
       await page.getByRole('textbox', { name: '消息标题' }).fill('作废的输入');
@@ -409,6 +459,52 @@ export async function checkCarromAnnouncements(page, width, evidence) {
   const data = { revision: 0, draft: [], published: [] };
   const scoped = new Map();
   const visits = new Set();
+  const linked = { draft: [], published: [], versions: {}, counts: {}, live: {}, protectedIds: {} };
+  let stale = false;
+  const linkedWrites = [];
+  const games = [
+    'carrom-club',
+    'cops-robbers',
+    'cops-robbers-realtime',
+    'xiangqi-five',
+    'tetracube',
+    'skybound-odyssey',
+    'cage-rescue',
+    'my-orchard',
+    'chase-thief',
+    'travel-bund',
+    'courtyard-chess',
+  ];
+  await page.route(
+    /\/api\/control\/carrom-announcements(?:\/(?:draft|publish))?\?view=linked$/,
+    async (route) => {
+      const req = route.request();
+      if (req.method() === 'GET') {
+        for (const g of games) {
+          const row = g === 'carrom-club' ? data : scoped.get(g);
+          linked.versions[g] = (row?.revision ?? 9) + (stale ? 1 : 0);
+          linked.protectedIds[g] = [];
+          linked.counts[g] = row?.draft.length ?? 0;
+          linked.live[g] = row?.published.filter((a) => a.enabled) ?? [];
+        }
+      } else {
+        const body = req.postDataJSON();
+        linkedWrites.push(body);
+        for (const [g, version] of Object.entries(body.versions)) {
+          assert.equal(version, linked.versions[g]);
+          linked.versions[g]++;
+        }
+        if (req.url().includes('/draft?'))
+          linked.draft = [{ announcement: body.announcement, targets: body.targets }];
+        else {
+          assert.equal(body.sharedId, linked.draft[0].announcement.id);
+          assert.equal(body.announcement, undefined);
+          linked.published = structuredClone(linked.draft);
+        }
+      }
+      await route.fulfill({ json: linked });
+    },
+  );
   await page.route(
     /\/api\/control\/(?:carrom-announcements|game-announcements\/[a-z-]+)(?:\/(?:draft|publish))?$/,
     async (route) => {
@@ -439,19 +535,19 @@ export async function checkCarromAnnouncements(page, width, evidence) {
   assert.equal(await checkbox.isChecked(), false);
   await tap(checkbox);
   const amount = dialog.getByRole('spinbutton', { name: '补偿金币' });
-  const deadline = dialog.getByLabel('领取截止时间');
+  const deadline = dialog.getByLabel('领取截止时间', { exact: true });
   await amount.fill('47');
   await deadline.fill('');
   assert(await dialog.getByRole('button', { name: '确定新增' }).isDisabled());
   const until = new Date(Date.now() + 86400000);
-  // Chromium normalizes a datetime-local value ending in zero seconds to HH:mm.
+  // Accept ISO paste with T, including the original minute-only precision.
   const localDeadline = new Date(until.getTime() - until.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 19)
     .replace(/:00$/, '');
   await deadline.fill(localDeadline);
   await dialog.getByText(/领取 47 金币/).waitFor();
-  await dialog.getByLabel('领取截止时间').blur();
+  await deadline.blur();
   await page.waitForFunction(
     () => !document.querySelector('[class*="-zoom-appear"],[class*="-zoom-enter"]'),
   );
@@ -476,6 +572,12 @@ export async function checkCarromAnnouncements(page, width, evidence) {
   await click('确认发布');
   await page.getByText(/公告版本 2/).waitFor();
   assert.equal(data.published[0].title, '棋社维护完成');
+  await click('复制 棋社维护完成');
+  assert.equal(await amount.inputValue(), '47');
+  await amount.fill('92');
+  await click('取消');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(data.published[0].compensation.coins, 47);
   await click('编辑 棋社维护完成');
   await tap(checkbox);
   assert.equal(await amount.count(), 0);
@@ -525,4 +627,67 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     assert.equal(scoped.get(id).published[0].compensation.coins, 59);
     assert.equal(scoped.get(id).published[0].title, name + '维护补偿');
   }
+  stale = true;
+  await click('重新读取');
+  await page.getByText('公告已被其他管理员更新。请重新读取后再编辑。', { exact: true }).waitFor();
+  assert(await page.getByRole('button', { name: '复制 我的果园维护补偿' }).isDisabled());
+  stale = false;
+  await click('重新读取');
+  await click('复制 我的果园维护补偿');
+  await dialog.getByLabel('消息标题').fill('双游戏维护');
+  const target = (name) => dialog.getByRole('checkbox', { name, exact: true });
+  await tap(target('全选游戏'));
+  assert.equal(await dialog.locator('.notice-grid input:checked').count(), games.length);
+  await click('清空选择');
+  assert(await dialog.getByRole('button', { name: '保存多游戏草稿' }).isDisabled());
+  await tap(target('我的果园'));
+  await tap(target('童年石子棋'));
+  assert.equal(await amount.inputValue(), '59');
+  const enabled = target('发布后展示');
+  assert.equal(await enabled.isChecked(), false);
+  await tap(enabled);
+  await tap(target('童年石子棋'));
+  assert.equal(await enabled.count(), 0);
+  await tap(target('童年石子棋'));
+  assert.equal(await enabled.isChecked(), false);
+  await tap(enabled);
+  await dialog.getByLabel('多游戏变更说明').fill('测试跨游戏草稿');
+  await page.waitForFunction(
+    () => !document.querySelector('[class*="-zoom-appear"],[class*="-zoom-enter"]'),
+  );
+  assert((await page.evaluate(() => document.documentElement.scrollWidth)) <= width + 1);
+  await dialog.locator('.ant-modal-body').evaluate((el) => {
+    el.scrollTop = 0;
+    window.getSelection()?.removeAllRanges();
+  });
+  await page.waitForFunction(() => !document.querySelector('.ant-message-notice'));
+  await page.screenshot({ path: evidence + '/linked-editor-' + width + '.png' });
+  await click('保存多游戏草稿');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByText('多游戏公告 · 1 条', { exact: true }).waitFor();
+  assert.equal(linkedWrites.length, 1);
+  assert.equal(linked.published.length, 0);
+  assert.deepEqual(linkedWrites[0].versions, { 'my-orchard': 11, 'courtyard-chess': 11 });
+  assert.match(linkedWrites[0].announcement.id, /^shared-/);
+  assert.equal(await page.getByRole('table', { name: '公告列表' }).locator('tbody tr').count(), 1);
+  await click('发布 双游戏维护');
+  await dialog.getByText('童年石子棋', { exact: true }).waitFor();
+  await dialog.getByText('我的果园', { exact: true }).waitFor();
+  await click('取消');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(linkedWrites.length, 1);
+  await click('发布 双游戏维护');
+  await click('确认发布');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(linkedWrites.length, 2);
+  assert.equal(linked.published.length, 1);
+  assert.deepEqual(linked.published[0].targets.sort(), ['courtyard-chess', 'my-orchard']);
+  assert.equal(await page.getByRole('button', { name: '发布 双游戏维护' }).count(), 0);
+  await click('复制 双游戏维护');
+  assert.equal(await target('童年石子棋').isChecked(), true);
+  assert.equal(await target('我的果园').isChecked(), true);
+  assert.equal(await enabled.isChecked(), false);
+  await click('取消');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(linkedWrites.length, 2);
 }

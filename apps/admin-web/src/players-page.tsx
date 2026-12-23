@@ -8,6 +8,8 @@ import {
   PageTitle,
   useOperation,
 } from './control-common';
+import { DateField } from './date-field';
+import { beijingDay as day, validSearchDates } from './operation-dates';
 import './players-page.css';
 
 type Query = { from?: string; to?: string; nickname?: string; shortId?: string; page: number };
@@ -53,7 +55,6 @@ const sections = [
   ['reports', '举报'],
   ['presence', '在线与禁言'],
 ].map(([value, label]) => ({ value, label }));
-const day = (time: number) => new Date(time + 8 * 3600000).toISOString().slice(0, 10);
 const observed = (at: number | null) => (at === null ? '未知' : dateLabel(at));
 
 export function PlayersPage({ api }: { api: ControlApi }) {
@@ -100,7 +101,18 @@ export function PlayersPage({ api }: { api: ControlApi }) {
     setQuery(undefined);
     operation.clearError();
   }
-  const valid = Boolean(from && to) || Boolean(nickname.trim() || shortId.trim());
+  const today = day(Date.now());
+  const earliest = day(Date.now() - 120 * 86400000);
+  const validRange = validSearchDates(from, to);
+  const inWindow = (date: string) => validSearchDates(date, date);
+  const valid = validRange && (Boolean(from && to) || Boolean(nickname.trim() || shortId.trim()));
+  const range = (days: number) => {
+    const now = Date.now();
+    setFrom(days ? day(now - (days - 1) * 86400000) : '');
+    setTo(days ? day(now) : '');
+    setResult(undefined);
+    operation.clearError();
+  };
   return (
     <>
       <PageTitle
@@ -117,6 +129,7 @@ export function PlayersPage({ api }: { api: ControlApi }) {
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (!valid || operation.busy) return;
             void operation.run(() =>
               search({
                 ...(from ? { from } : {}),
@@ -129,36 +142,30 @@ export function PlayersPage({ api }: { api: ControlApi }) {
           }}
         >
           <div className="player-filters">
-            <label>
-              开始日期（北京时间）
-              <Input
-                aria-label="开始日期（北京时间）"
-                type="date"
-                min={day(Date.now() - 120 * 86400000)}
-                max={to || day(Date.now())}
-                value={from}
-                disabled={operation.busy}
-                onChange={(e) => {
-                  setFrom(e.target.value);
-                  setResult(undefined);
-                }}
-              />
-            </label>
-            <label>
-              结束日期（北京时间）
-              <Input
-                aria-label="结束日期（北京时间）"
-                type="date"
-                min={from || undefined}
-                max={day(Date.now())}
-                value={to}
-                disabled={operation.busy}
-                onChange={(e) => {
-                  setTo(e.target.value);
-                  setResult(undefined);
-                }}
-              />
-            </label>
+            <DateField
+              id="player-from"
+              label="开始日期（北京时间）"
+              value={from}
+              min={earliest}
+              max={inWindow(to) ? to : today}
+              disabled={operation.busy}
+              change={(value) => {
+                setFrom(value);
+                setResult(undefined);
+              }}
+            />
+            <DateField
+              id="player-to"
+              label="结束日期（北京时间）"
+              value={to}
+              min={inWindow(from) ? from : earliest}
+              max={today}
+              disabled={operation.busy}
+              change={(value) => {
+                setTo(value);
+                setResult(undefined);
+              }}
+            />
             <label>
               昵称
               <Input
@@ -190,17 +197,24 @@ export function PlayersPage({ api }: { api: ControlApi }) {
               />
             </label>
           </div>
+          <div className="date-presets" aria-label="常用时间范围">
+            {[1, 7, 30, 0].map((n) => (
+              <button key={n} type="button" disabled={operation.busy} onClick={() => range(n)}>
+                {n === 1 ? '今天' : n === 0 ? '不限日期' : `近 ${n} 天`}
+              </button>
+            ))}
+          </div>
+          {!validRange && (
+            <p className="date-error" role="alert">
+              请填写完整的起止日期，范围从 120 天前至今天，结束日期不能早于开始日期。
+            </p>
+          )}
           <p className="control-help">
             可清空时间，只按昵称或短 ID 查询。短 ID 匹配 UUID 前 8
             位，重号会分别列出；所有条件同时满足。
           </p>
           <div className="control-actions">
-            <Button
-              htmlType="submit"
-              type="primary"
-              loading={operation.busy}
-              disabled={!valid || Boolean(from) !== Boolean(to)}
-            >
+            <Button htmlType="submit" type="primary" loading={operation.busy} disabled={!valid}>
               查询玩家
             </Button>
             <Button disabled={operation.busy} onClick={clear}>

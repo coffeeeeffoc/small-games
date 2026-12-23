@@ -99,6 +99,40 @@ try {
       await page.reload();
       await page.getByRole('heading', { name: '夜航守望 · 玩家查询' }).waitFor();
       assert.equal(requests.length, 0);
+      const startDate = page.getByLabel('开始日期（北京时间）', { exact: true });
+      const endDate = page.getByLabel('结束日期（北京时间）', { exact: true });
+      const beijing = Date.now() + 8 * 3600000;
+      const day = (delta) => new Date(beijing - delta * 86400000).toISOString().slice(0, 10);
+      await activate(button('不限日期'));
+      assert.equal(await startDate.inputValue(), '');
+      assert(await button('查询玩家').isDisabled());
+      await startDate.fill('2026-02-30');
+      await endDate.fill(day(0));
+      assert(await button('查询玩家').isDisabled());
+      await activate(button('今天'));
+      assert.equal(await startDate.inputValue(), day(0));
+      await startDate.press('Alt+ArrowDown');
+      const calendar = page.getByRole('region', { name: '选择日期' });
+      await calendar.getByRole('button', { name: day(0) }).waitFor();
+      await page.waitForFunction(() => document.activeElement?.closest('.date-calendar'));
+      await page.keyboard.press('Escape');
+      await calendar.waitFor({ state: 'hidden' });
+      assert.equal(await startDate.inputValue(), day(0));
+      await activate(button('近 30 天'));
+      assert.equal(await startDate.inputValue(), day(29));
+      await startDate.fill(day(3).replaceAll('-', '/'));
+      await startDate.blur();
+      assert.equal(await startDate.inputValue(), day(3));
+      await activate(button('选择结束日期（北京时间）'));
+      await activate(
+        page
+          .getByRole('region', { name: '选择日期' })
+          .getByRole('button', { name: day(0), exact: true }),
+      );
+      await activate(button('近 7 天'));
+      assert.equal(await startDate.inputValue(), day(6));
+      assert.equal(requests.length, 0, 'editing date shortcuts never triggers a search');
+      assert((await page.evaluate(() => document.documentElement.scrollWidth)) <= width + 1);
       mode = 'hold';
       await activate(button('查询玩家'));
       await page.waitForFunction(
@@ -109,7 +143,8 @@ try {
       mode = 'normal';
       release();
       await page.getByText('夜航测试玩家', { exact: true }).waitFor();
-      assert(requests[0].from && requests[0].to);
+      assert.equal(requests[0].from, day(6));
+      assert.equal(requests[0].to, day(0));
       await activate(button('下一页'));
       await page.getByText('第二页玩家', { exact: true }).waitFor();
       assert.equal(requests.at(-1).page, 2);
@@ -173,7 +208,7 @@ try {
       await page.getByText('你没有此页面的访问权限。', { exact: true }).waitFor();
       assert.equal(await page.getByRole('link', { name: '玩家查询', exact: true }).count(), 0);
       await clean();
-      checks += 15;
+      checks += 25;
     } finally {
       await context.close();
     }

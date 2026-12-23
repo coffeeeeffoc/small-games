@@ -1,0 +1,154 @@
+.date-control {
+  min-width: 0;
+}
+.date-line {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
+.date-line input {
+  font-variant-numeric: tabular-nums;
+}
+.date-open,
+.date-calendar button,
+.date-presets button {
+  font: inherit;
+  cursor: pointer;
+  color: #2544aa;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: #eef3ff;
+}
+.date-open {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+}
+.date-calendar button:disabled,
+.date-open:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.date-open:not(:disabled):hover,
+.date-presets button:hover,
+.date-calendar button:not(:disabled):hover {
+  background: #dfe9ff;
+}
+.ant-popover.date-popup {
+  padding: 10px;
+}
+.date-calendar {
+  width: min(288px, calc(100vw - 56px));
+  max-height: calc(100dvh - 56px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+  color: #26344f;
+}
+.date-calendar header,
+.date-calendar footer,
+.date-clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+.date-calendar footer,
+.date-clock {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e4e8f1;
+}
+.date-clock {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.date-clock select {
+  font: inherit;
+  background: white;
+  color: inherit;
+  border: 1px solid #cbd4e4;
+  padding: 5px 0;
+  border-radius: 5px;
+}
+.date-calendar button {
+  min-height: 34px;
+  padding: 0 10px;
+}
+.date-calendar header select {
+  border: 0;
+  background-color: #f5f7fd;
+  color: #223b74;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.date-calendar header button {
+  line-height: 1;
+  font-size: 22px;
+}
+.date-calendar .date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+}
+.date-grid span {
+  font-size: 12px;
+  margin: 10px 0 5px;
+  color: #636e83;
+}
+.date-grid button {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+.date-grid .adjacent {
+  color: #8994a7;
+}
+.date-grid button[aria-current='date'] {
+  border-color: #2d63df;
+}
+.date-calendar button[aria-pressed='true'],
+.date-calendar .accept-date,
+.date-calendar button[aria-pressed='true']:not(:disabled):hover,
+.date-calendar .accept-date:not(:disabled):hover {
+  background: #214ee8;
+  color: white;
+}
+.date-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.date-presets button {
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 3px 8px;
+}
+.date-error {
+  display: block;
+  color: #b52216;
+  margin-top: 4px;
+}
+@media (max-width: 760px) {
+  .date-open {
+    min-width: 42px;
+  }
+  .date-line,
+  .date-clock select,
+  .date-calendar header select {
+    min-height: 40px;
+  }
+  .date-presets button {
+    min-height: 34px;
+  }
+  .date-grid button {
+    min-height: 37px;
+  }
+}

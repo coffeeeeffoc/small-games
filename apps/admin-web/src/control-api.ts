@@ -38,6 +38,16 @@ const bulletinPath = (game: BulletinGame = 'carrom-club', action = '') =>
 export type CarromAnnouncement = NightOperations['announcements'][number] & {
   compensation?: { coins: number; claimUntil: number };
 };
+export type LinkedNotice = { announcement: CarromAnnouncement; targets: BulletinGame[] };
+export type NoticeVersions = Partial<Record<BulletinGame, number>>;
+export type LinkedNotices = {
+  draft: LinkedNotice[];
+  published: LinkedNotice[];
+  versions: Record<BulletinGame, number>;
+  counts: Record<BulletinGame, number>;
+  protectedIds: Record<BulletinGame, string[]>;
+  live: Record<BulletinGame, Pick<CarromAnnouncement, 'id' | 'title' | 'startsAt' | 'endsAt'>[]>;
+};
 export type CarromBulletins = {
   revision: number;
   draft: CarromAnnouncement[];
@@ -124,6 +134,11 @@ const errors: Record<string, string> = {
   FORBIDDEN: '访问权限已变化，正在重新确认登录状态。',
   forbidden: '成员权限已撤销，请重新登录。',
   authentication_required: '登录已过期，请重新登录。',
+  LINKED_NOTICE_REQUIRED: '请从「多游戏公告」保存和发布这条公告，以免不同游戏的版本不一致。',
+  LINKED_NOTICE_DIVERGED: '多游戏公告内容不一致，已暂停操作。请核对发布记录。',
+  LINKED_NOTICE_OVERLAP: '此时段已有其他多游戏公告。请调整时间，或先下线与之重叠的多游戏公告。',
+  LINKED_DRAFT_CONFLICT:
+    '目标游戏有与本次改动冲突的草稿。请先处理冲突的公告，再重新读取。其他草稿已保留。',
   CARROM_DEADLINE_EXPIRED: '领取截止时间已过，请延长期限或关闭补偿。',
   VERSION_CONFLICT: '版本已变化。草稿已保留，请对照最新配置后重新确认。',
   LAST_ADMINISTRATOR: '必须保留至少一位已绑定 GitHub 的有效管理员。',
@@ -180,6 +195,19 @@ export function createControlApi(session: Session, accessLost: () => Promise<voi
     return result as T;
   }
   return {
+    linkedNotices: () => request<LinkedNotices>('carrom-announcements?view=linked'),
+    saveLinkedNotice: (notice: LinkedNotice, versions: NoticeVersions, reason: string) =>
+      request<LinkedNotices>('carrom-announcements/draft?view=linked', {
+        ...notice,
+        versions,
+        reason,
+      }),
+    publishLinkedNotice: (sharedId: string, versions: NoticeVersions, reason: string) =>
+      request<LinkedNotices>('carrom-announcements/publish?view=linked', {
+        sharedId,
+        versions,
+        reason,
+      }),
     carromBulletins: (game?: BulletinGame) => request<CarromBulletins>(bulletinPath(game)),
     saveCarromBulletins: (
       revision: number,
