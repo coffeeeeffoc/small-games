@@ -34,10 +34,21 @@ export function sale(g           ) {
   );
 }
 
+function guideFor(g           ) {
+  if (g.harbor.serviceClosed) {
+    const local = {
+      board: '本机保存每关纪录，重玩可以刷新成绩。',
+      profile: '金币、装扮和追捕进度保存在这台设备上。',
+      tasks: '每天先签到，完成追捕委托还能领取任务奖励。',
+    };
+    if (local[g.screen]) return local[g.screen];
+  }
+  return tips[g.screen] || '';
+}
 export function preparePage(g           , returning = false) {
   const h = g.harbor,
     p = g.page;
-  if (tips[p.id] && !g.progress.seen.includes(p.id)) g.guide = tips[p.id];
+  if (tips[p.id] && !g.progress.seen.includes(p.id)) g.guide = guideFor(g);
   if (p.id === 'board') p.level ??= g.selected;
   if (!h.online || (returning && p.loaded)) return;
   if (
@@ -200,7 +211,7 @@ export function menuAction(g           , id        ) {
     return;
   }
   if (id === 'guide') {
-    g.guide = tips[g.screen] || '';
+    g.guide = guideFor(g);
     return;
   }
   dismiss(g);

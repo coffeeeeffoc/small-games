@@ -12,15 +12,19 @@
     ],
     [
       "Athlete.ts",
-      "2070bf4859b11a5f798e8a504e53a2cedb6aa2f94d1973d46442da31591c227f"
+      "0c9cbf8b4ad1c490313213ad642a2463338961071cbef8ee89c899376e7982e4"
+    ],
+    [
+      "Cargo.ts",
+      "883d771543e7ad897947d0b11958cd816afd9c5541b1cc7a1c25b83f83c14ba6"
     ],
     [
       "ChaseGame.ts",
-      "a2c51075f726b413a16bbc0426e2f9b80b1533cc903a998d6176ff17ebda2a22"
+      "50979811e0df6fe849e6758bc9cfa1244e0afb7ea9ce13de0c511c9ba76677d5"
     ],
     [
       "Clubhouse.ts",
-      "6f902c99baf718db2af25551248a325cd1effd82c9f6257810c56390ab1a1561"
+      "f9dfd893e311ed9eecdfacc7eb48584f7388706a49669891d2dc94167d122d79"
     ],
     [
       "Duel.ts",
@@ -28,51 +32,67 @@
     ],
     [
       "Geometry.ts",
-      "b0fe23c0f41b139747e0e54364a7282fc53c5c4a0818e461f5d81f8e22698e78"
+      "3b5d8c30b1aa8e231defade42b6749bcd45c7edeb0e20c3b6f304ed44aff78d5"
     ],
     [
       "Harbor.ts",
-      "b9d32664821d7293ca164f5f8c5b3d7308e5b71eb99484556c3bf8345f3a23a8"
+      "73716f521be134fddf6ec5d555f75b90751c7d59237409ea3f74f9ec22426873"
+    ],
+    [
+      "HarborProps.ts",
+      "f6634e99060ab8a9878d9b1989d6e82b0d0d7b3c974b3522fc544e0962b74e1a"
     ],
     [
       "Hud.ts",
-      "2df4af8ffec2ddff47634cdbec4f7116099d04b401e2b22ea5ce1fefeaa86fc7"
+      "b89907b540d3ae98e43cf394043c9256f5dd283a107d3a1d22304ec0f12d3018"
     ],
     [
       "Market.ts",
-      "d6845cb42fb0266dbcbd1ed6f60db9dd669f39e6de8d742495e44895ed856bf1"
+      "437eaaa1e41f3acd2e93eb78770d484ab7227f8d8c47ffc3c99c8fa483507f45"
     ],
     [
       "Materials.ts",
-      "f5a523cff8cf8cf21c3009aacfcdcd3684259bb2d62a0490f893fa6f073dbaa5"
+      "f048c780faae9fe539f60d247b25e1d3ae7581179baea267452257dae596b26d"
     ],
     [
       "Menus.ts",
-      "95e87a1af6747c53b62d26d91efa37d4f1f79e3124b8d06a251f7faf0d8666e6"
+      "13647b72ea24cc235664ea350babb2ee953446699e3ddb4c8b62a12d71ebeb78"
     ],
     [
       "Pages.ts",
-      "c0e15bf477eccc20c3eb7d05daeba197015c54d150a072f67f5b64f3d928c09a"
+      "3579dd6559d535b3391395dc29a3931c6e27ff9ad2b3c9d53ad15c52dc567e9e"
     ],
     [
       "Paint.ts",
-      "7c9855562a6e16e3fc26506b67ce12438714c7b56fc157c09e9388d478812b4d"
+      "0e3276044903206b11263ff61f00279c7c8c88a4db7d3db77e4f0d818a70e756"
     ],
     [
       "Play.ts",
-      "f4209f3eb2521d6f0c7f7639057be011a8fbf997fe8d8c4c04658b25f7eca2b7"
+      "c625f6a646ca49a0043dfc7703b6f4e8994e7062fb279b2d6894034a2940f504"
+    ],
+    [
+      "Sculpt.ts",
+      "88dfe2af8b636a1e6b70d39d334108dd4da4a43f6f80557ddfe17621719674de"
+    ],
+    [
+      "Silhouette.ts",
+      "afd88d0fcee4d62e3f5f78e5baf6168e9698009a4070ecc28dbe3ca13eede912"
     ],
     [
       "UiMaterials.ts",
       "12dc6ddbf01aec2778580d84d08c84183201b8f1e638c612a732f509759d8b8c"
     ],
     [
+      "Waterfront.ts",
+      "efa1c616c34320157d512d24d771a94c7efecfe71d964a2e2528cd8131771e5f"
+    ],
+    [
       "Widgets.ts",
-      "69b7edef4ed1f077925c1f62b6440d824355c07c22d79e32e74dddbcde84dda1"
+      "d2dd6e4ffbdbd0b9e2b934620c810edbb2fc34f18cc2fee10d030b0e2fd6f6d5"
     ],
     [
       "World.ts",
-      "5aadbe9ca547917b4d594d890c80639fc025ad0125e09836fea2d5778a55e387"
+      "84a1519bb7bf87597d29bf50d13e41cdafecaffd7cddc5d554d0906277ba666f"
     ],
     [
       "core/cases.ts",
@@ -107,12 +127,17 @@
       "cbe0f2fc59e8cc5e903afe5297b7229b4ed7eeb2d28dc617b5b1d236167ed283"
     ]
   ],
-  "artifactSha256": "5a71c86d4673a6c0da7ea23f1731b3e66057a8069ddb2c84df3119d588eaaa86",
+  "artifactSha256": "a1017aa6ce94d3d684c40861efa32f291d41a92550fba12721f4b80588ce4f2c",
   "runtimeFiles": [
     {
       "path": "art/charge.wav",
       "bytes": 19758,
       "sha256": "ef258755b530f0d4436fd34e631e2cf3a60f510fa23fc9cae0922afce3ff53d8"
+    },
+    {
+      "path": "art/chart.jpg",
+      "bytes": 194022,
+      "sha256": "791228a281e195c7527f200ac162cce5ae6ec307b54d3b8c58c16fc883f3e206"
     },
     {
       "path": "art/chime.wav",
@@ -121,8 +146,8 @@
     },
     {
       "path": "art/city-models.json",
-      "bytes": 805603,
-      "sha256": "1f75bce3aecff7f231d39ee93831efb26c19073abbdde876e9def4a372945984"
+      "bytes": 265639,
+      "sha256": "61a9f289c44b3273bb3cd84887dafdc0c27e584bad23b10f7f0a9a38c5291c1d"
     },
     {
       "path": "art/click.wav",
@@ -175,6 +200,11 @@
       "sha256": "dfebe149e55267fc2a0994577c7c4c0dce801ce2c5cae9c536cf702aa44c8f94"
     },
     {
+      "path": "art/nautical.png",
+      "bytes": 638437,
+      "sha256": "4cb7deccd00e843d4a9472a3148a41d35eb7627cf6b04788057a862f170bad0b"
+    },
+    {
       "path": "art/outfits.png",
       "bytes": 250917,
       "sha256": "e63ceff52272a6bfed2e40ba64f4dd18b2c9db8547fa1fbe575e596b78127717"
@@ -190,9 +220,19 @@
       "sha256": "61bba819f848b625d2fad5b0f6563aff7f1f77099dd70f00144119c776ab7307"
     },
     {
+      "path": "art/port.jpg",
+      "bytes": 861428,
+      "sha256": "0b960adade7e42d5af57a3621044e7af1bbbf2ddb21ff2d02270b2b7c141786b"
+    },
+    {
       "path": "art/pursuit.mp3",
       "bytes": 267644,
       "sha256": "17b5d673d5ecc80e86bbd4e296411336cfa902b0956b5846444119467d8b680f"
+    },
+    {
+      "path": "art/quay.jpg",
+      "bytes": 148987,
+      "sha256": "2e83ced30bfdabe62ebd30cdeeb45d24ed0909ace67797c42a91a855fb3482b1"
     },
     {
       "path": "art/slide.wav",
@@ -246,13 +286,18 @@
     },
     {
       "path": "game/Athlete.js",
-      "bytes": 22833,
-      "sha256": "07a4411285f55029a2bfb339c1be32f6c8adbe43fa004969c2c2b4923df035c8"
+      "bytes": 24954,
+      "sha256": "25adaf5902480ea13ad8534cd66b59bc1bcb1ef756b994de5b819a0498489b33"
+    },
+    {
+      "path": "game/Cargo.js",
+      "bytes": 14661,
+      "sha256": "32fb609e9d7f5e449a1fd40c8881296edf320f0fcc0e20d94396688706b429b9"
     },
     {
       "path": "game/ChaseGame.js",
-      "bytes": 34827,
-      "sha256": "c16d3cb8537aef774c8ad51fff42cd0f992f118c3b9440c5e419deb6cbcacb2c"
+      "bytes": 35437,
+      "sha256": "f2b14d7656bfb5243d491d3925a841180f845534929b1cdf16112368a294e00e"
     },
     {
       "path": "game/client.js",
@@ -261,8 +306,8 @@
     },
     {
       "path": "game/Clubhouse.js",
-      "bytes": 17009,
-      "sha256": "84a5edfd3b805845919a7b11e258e4724656d406732794ee542daea5f5835870"
+      "bytes": 17514,
+      "sha256": "9802d2ded470684c02c3c6c1cb71d27c78d3292e1e1c161339880c0a74e82511"
     },
     {
       "path": "game/core/cases.js",
@@ -296,53 +341,68 @@
     },
     {
       "path": "game/Geometry.js",
-      "bytes": 4823,
-      "sha256": "16e5610049503a3a74b0b75bcceb131706f88e94b8d6607a8d309b3d039a82e4"
+      "bytes": 7467,
+      "sha256": "d69ebe900460ec0f582baa79c3a573920821035d0533d2094a1131a29b8cab8a"
     },
     {
       "path": "game/Harbor.js",
-      "bytes": 20865,
-      "sha256": "2e9d632819ae5afd5d8a8ebd9701ce94af2f7e7fa7ac607ece617456d092836f"
+      "bytes": 21140,
+      "sha256": "76ee91d0761674cb681f386f0ea65b1d35c7ba9c61695258d1bac79a60e58a2d"
+    },
+    {
+      "path": "game/HarborProps.js",
+      "bytes": 13176,
+      "sha256": "bbd178a0196ba758f72810e423f9e1e367837a4b0171c2711e4382f75946ee87"
     },
     {
       "path": "game/Hud.js",
-      "bytes": 8425,
-      "sha256": "8ebf8decf35d181c02a092d3ca6a80246de8c058330fa5ddf90338f4c53189da"
+      "bytes": 8455,
+      "sha256": "ac8f8e00c885da70c2a52ac93583304d7cf098c783951c1f7b21d873707f5c7a"
     },
     {
       "path": "game/Market.js",
-      "bytes": 13796,
-      "sha256": "9407a5c320e02465c3278a3273ae73cf08259992c55488030c5ac4aca9eedbe5"
+      "bytes": 13945,
+      "sha256": "6f836b938591ddb804489896b084ec5f1122531673bbb060974ac77ca5a09e94"
     },
     {
       "path": "game/Materials.js",
-      "bytes": 7075,
-      "sha256": "f234efd9be35b578b89aa43dbea6f5daabc2302ec4944ea86f8f44ce53601633"
+      "bytes": 9850,
+      "sha256": "bfa3e46d235c92a11e6bd80568b11574f5beb0906de1f8a7b29d5f98bcb4e839"
     },
     {
       "path": "game/Menus.js",
-      "bytes": 14455,
-      "sha256": "1cd8ddc41996122c23c89dc0662aa5610d6f49d8a42e1e1e05dcb327e944571e"
+      "bytes": 14853,
+      "sha256": "ddde8dfa013f409e38a61916424c6f9ffc0842a19689e71f91c43f9de3ead337"
     },
     {
       "path": "game/Pages.js",
-      "bytes": 14365,
-      "sha256": "3e240b82b9ead8336f7058ed4bebdc5f1aa26f299c3e9b4b53d4140c0ebe3b52"
+      "bytes": 17365,
+      "sha256": "6466a35f841bacf916857a47d4550d9a89db51ea9fce1dcc3fdf216c71447d77"
     },
     {
       "path": "game/Paint.js",
-      "bytes": 14710,
-      "sha256": "2e9481e6fdd471c17ddeb224623123cb1068cfad2df75f1f98157997f10f926f"
+      "bytes": 18201,
+      "sha256": "32c522931c197b40873a1489e66bcacf5acdf06c3b0f0e0c0c33397d2ca70f24"
     },
     {
       "path": "game/Play.js",
-      "bytes": 17759,
-      "sha256": "d6afcdd812842ae4d176419c766586e343358be9241253475346619ecaedb2e1"
+      "bytes": 20286,
+      "sha256": "73168415ec86f1bee04851337ac333f6dd5c1db12d51564a019a8db597481532"
+    },
+    {
+      "path": "game/Sculpt.js",
+      "bytes": 4815,
+      "sha256": "3a0cac7d5de79e548e1c2a8ef9f1a4e79483489ab42427b977d999ed1ce87bac"
     },
     {
       "path": "game/services.js",
       "bytes": 53933,
       "sha256": "70938d2752df55d1e3832efee02ea29575e127e8f52a0ed2fcb700542a813ba6"
+    },
+    {
+      "path": "game/Silhouette.js",
+      "bytes": 3555,
+      "sha256": "b69c23990cfa49c53f2d84cbc61c7a59f2e9109abab716da64194e2f80d7d723"
     },
     {
       "path": "game/UiMaterials.js",
@@ -355,14 +415,19 @@
       "sha256": "1640083b75c704fa9eaa18d577dc4acda186c4e90ac60b9aec73abba85d18b2a"
     },
     {
+      "path": "game/Waterfront.js",
+      "bytes": 18315,
+      "sha256": "fe02800156af285ac28fa7ed346fc64397ab52d49de32da554bbabedfe3e81bb"
+    },
+    {
       "path": "game/Widgets.js",
-      "bytes": 4347,
-      "sha256": "b2abcbb89d63e9fe03edeaee022bdbcc3f5c8471e81c11c281833bff5787e8a9"
+      "bytes": 4094,
+      "sha256": "d9fb691965110f57deab017601061d6312843cb833dfb456d23b3da0c199d053"
     },
     {
       "path": "game/World.js",
-      "bytes": 42443,
-      "sha256": "491f0a2ef8e867f6b8f11c87a02a07424e7245fdaf64e7d80457c4902cad2ae2"
+      "bytes": 34770,
+      "sha256": "f75eb5be04d0615b3a25807394ea9ac137de0712a9c0b098a8de09f7045e9ae1"
     },
     {
       "path": "index.html",

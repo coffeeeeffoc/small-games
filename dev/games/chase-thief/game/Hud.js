@@ -146,6 +146,7 @@ export class Hud {
       g.harbor.unlocked,
       g.harbor.room?.seq,
       g.harbor.online,
+      g.harbor.serviceClosed,
       g.harbor.connecting,
       g.harbor.order?.action,
       g.harbor.pending?.id,
@@ -200,7 +201,7 @@ export class Hud {
           p.grad(0, this.height, ['rgba(24,142,226,.1)', 'rgba(7,61,123,.3)']),
         );
       }
-    } else if (paused) p.box(0, 0, 390, this.height, 0, 'rgba(6,28,64,.56)');
+    } else if (paused) p.box(0, 0, 390, this.height, 0, 'rgba(4,25,47,.67)');
     c.translate(this.dx, this.top);
     c.scale(this.k, this.k);
     if (menu && motion) {

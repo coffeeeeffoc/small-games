@@ -7,19 +7,26 @@
             
                      
   
-export const ink = '#11305d',
-  light = '#fffdf4',
-  muted = '#48658a';
+export const ink = '#112f48',
+  light = '#fff5d8',
+  muted = '#40576b';
 const tau = Math.PI * 2;
 const palette = {
-  blue: ['#79dcff', '#318aff', '#1754c5', '#0d3087', '#062668'],
-  navy: ['#559ce5', '#215aab', '#163e89', '#102e68', '#082451'],
-  teal: ['#61f4df', '#21cdbc', '#058f98', '#006576', '#093f5c'],
-  red: ['#ffa19b', '#ff654f', '#ea4142', '#ac2441', '#881835'],
-  gold: ['#fff784', '#ffd128', '#ff9413', '#ef5b0c', '#983501'],
-  mint: ['#dafa78', '#9bdf36', '#4fb730', '#317e37', '#235537'],
-  off: ['#d3e2ed', '#9eb6ce', '#7793ad', '#58728f', '#3b5275'],
-  lilac: ['#dcc2ff', '#ae89fb', '#8561db', '#54399d', '#402b82'],
+  blue: ['#1f6481', '#104363', '#0e3555'],
+  navy: ['#173955', '#0d2946', '#0c2238'],
+  teal: ['#177b78', '#12615e', '#0a434b'],
+  red: ['#c75038', '#a32d27', '#79232c'],
+  mint: ['#278172', '#15604c', '#0a4239'],
+  lilac: ['#715889', '#534576', '#3c3263'],
+  off: ['#8393a2', '#667887', '#546570'],
+  gold: ['#ffdc69', '#ffc148', '#ed8a20'],
+};
+// Source coordinates in the 1536 x 1024 master atlas, including edge padding.
+const frames = {
+  ticket: [20, 84, 1038, 357],
+  crest: [18, 514, 1040, 414],
+  porthole: [1085, 47, 430, 430],
+  buoy: [1074, 513, 450, 450],
 };
 export class Paint {
   c     ;
@@ -135,10 +142,11 @@ export class Paint {
     size = 18,
     width = 320,
     color = light,
-    edge = '#082c69',
+    edge = '#071c30',
   ) {
-    this.text(value, x, y + 1.4, size, edge, width, 'center', edge, size * 0.2);
-    this.text(value, x, y, size, color, width, 'center', edge, size * 0.16);
+    // A single shallow cast shadow replaces the old double outline.
+    this.text(value, x, y + 1.41, size, edge, width);
+    this.text(value, x, y, size, color, width);
   }
   paragraph(
     s        ,
@@ -233,78 +241,104 @@ export class Paint {
     this.image('icons', i, x - size / 2, y - size / 2, size, size);
   }
   avatar(x        , y        , d        , f = 4, badge = false, online = false) {
-    this.circle(x, y + 2, d / 2 + 2, '#123564');
-    this.circle(x, y, d / 2 + 1.5, '#fffef1');
+    this.circle(x, y + 1.5, d * 0.5 + 3.1, '#40251c');
+    this.circle(x, y, d * 0.5 + 2.3, this.metal(y - d / 2, d), '#fff1b3', 0.8);
+    this.circle(x, y, d * 0.5 + 0.66, '#3b220d');
     this.image('panels', f, x - d / 2, y - d / 2, d, d, d / 2, true, f === 4 ? 0.58 : 0.54, 0.32);
     if (badge) this.icon(11, x + d * 0.36, y + d * 0.3, d * 0.56);
     if (online) this.circle(x - d * 0.38, y + d * 0.34, 5, '#81ef4e', light, 2);
   }
-  panel(x        , y        , w        , h        , r = 25) {
-    this.box(x - 1, y + 5, w + 2, h + 4, r, 'rgba(70,41,42,.31)');
-    this.box(x, y + 4, w, h, r, '#d9a977', '#994e3444', 1.8);
-    this.box(x, y, w, h, r, this.grad(y, h, ['#fffef5', '#fff4dd', '#ffe9c2']), '#ffffff', 3);
-    this.box(
-      x + 4,
-      y + 4,
-      w - 8,
-      h - 8,
-      Math.max(0, r - 4),
-      'rgba(255,255,255,.04)',
-      '#e9b878',
-      1.4,
-    );
+  metal(y        , h        ) {
+    return this.grad(y, h, ['#fff5bd', '#f6c366', '#a76020', '#ffda82', '#9b5923']);
   }
-  row(x        , y        , w        , h        , selected = false, r = 15) {
-    this.box(x, y + 2, w, h, r, selected ? '#dd8e27' : '#e7c5a2');
+  stamp(name                     , x        , y        , w        , h        ) {
+    const image = this.images.nautical;
+    const [u, v, d, e] = frames[name];
+    const sx = image.width / 1536,
+      sy = image.height / 1024;
+    this.c.drawImage(image, u * sx, v * sy, d * sx, e * sy, x, y, w, h);
+  }
+  pin(x        , y        , r = 3.32) {
+    this.circle(x, y + 0.65, r + 0.84, '#6c3619');
+    this.circle(x, y, r, this.grad(y - r, r * 2, ['#fffdc6', '#ffc85c', '#96531d']));
+    this.circle(x - r * 0.29, y - r * 0.39, r * 0.297, '#fff9d7');
+  }
+  crest(title        , x        , y        , w        , size        ) {
+    const h = w * 0.357;
+    this.box(x - w * 0.444, y - h * 0.239 + 3, w * 0.888, h * 0.66, h * 0.27, 'rgba(37,23,12,.38)');
+    this.stamp('crest', x - w / 2, y - h * 0.632, w, h);
+    this.outlined(title, x, y + 0.75, size, w * 0.76, light);
+  }
+  disc(x        , y        , d        , buoy = false) {
+    this.circle(x, y + d * 0.042, d * 0.494, 'rgba(31,18,14,.67)');
+    this.stamp(buoy ? 'buoy' : 'porthole', x - d / 2, y - d / 2, d, d);
+  }
+  lifeButton(id        , label        , icon                 , x        , y        , d        ) {
+    this.hit(id, label, x - d * 0.5, y - d * 0.5, d, d);
+    y += this.pressed === id ? 3 : 0;
+    this.disc(x, y, d, true);
+    if (typeof icon === 'number') this.icon(icon, x, y - d * 0.092, d * 0.31);
+    else this.glyph(icon, x, y - d * 0.092, d * 0.222, ink);
+    this.text(label, x, y + d * 0.123, d * 0.148, ink, d * 0.46);
+  }
+  panel(x        , y        , w        , h        , r = 22) {
+    const c = this.c;
+    // Nautical chart stock, stitched double rule and brass corner fasteners.
+    this.box(x - 1, y + 5, w + 2, h + 3, r, 'rgba(34,24,18,.33)');
+    this.box(x, y + 3, w, h, r, '#945222', '#512f1b', 1.8);
+    this.box(x, y, w, h, r, this.metal(y, h), '#503421', 1.1);
+    this.box(x + 2.4, y + 2.4, w - 4.8, h - 4.8, r - 2, '#fff1cf', '#fff5c0', 1.1);
+    c.save();
+    this.round(x + 4, y + 4, w - 8, h - 8, r - 4);
+    c.clip();
+    c.globalAlpha *= 0.72;
+    c.drawImage(this.images.chart, x + 4, y + 4, w - 8, h - 8);
+    c.restore();
+    this.box(x + 5.5, y + 5.5, w - 11, h - 11, r - 5, 'rgba(255,252,237,.17)', '#97591d', 0.82);
+    this.box(x + 8, y + 8, w - 16, h - 16, r - 7, 'rgba(255,253,236,.04)', '#c39052', 0.55);
+    if (w >= 222 && h >= 156) {
+      for (const u of [x + 14, x + w - 14])
+        for (const v of [y + 14, y + h - 14]) this.pin(u, v, 3.44);
+    }
+  }
+  row(x        , y        , w        , h        , selected = false, r = 12) {
+    this.box(x, y + 1.7, w, h, r, 'rgba(119,69,23,.23)');
     this.box(
       x,
       y,
       w,
       h,
       r,
-      this.grad(y, h, selected ? ['#fff690', '#ffe2a4'] : ['#fffef3', '#fff4e5']),
-      selected ? '#f69d20' : '#fffcf3',
-      2.5,
+      this.grad(y, h, selected ? ['#ffedb5', '#ffdc82'] : ['#fff9e8', '#ffefcf']),
+      selected ? '#bd6a20' : '#cb9e6b',
+      1.08,
     );
+    this.box(x + 2, y + 2, w - 4, h - 4, r - 1.6, 'rgba(255,253,237,.12)', '#fff9de', 0.87);
   }
   bevel(x        , y        , w        , h        , style = 'blue', r = 19, down = false) {
-    const colors = palette[style === 'blue' ? this.primary : style] || palette.blue;
-    const depth = down ? 1 : Math.max(2, Math.min(5, h * 0.072));
-    const c = this.c;
-    this.box(x - 0.4, y + depth + 2, w + 0.8, h, r, 'rgba(26,44,87,.28)');
-    this.box(x, y + depth, w, h, r, colors[3], colors[4], 1.8);
+    const tone = style === 'blue' ? this.primary : style;
+    const colors = palette[tone] || palette.blue;
+    const depth = down ? 0.5 : Math.max(1.2, Math.min(3.25, h * 0.051));
+    if (style === 'gold' && w >= h * 1.9 && h >= 38) {
+      this.box(x + 5, y + depth + 1, w - 10, h * 0.991, h * 0.24, 'rgba(77,37,9,.43)');
+      this.stamp('ticket', x - 1.5, y - 1.5, w + 3, h + 3);
+      return;
+    }
+    this.box(x, y + depth + 1, w, h, r, 'rgba(7,20,29,.71)', '#2c221b', 1);
+    this.box(x, y, w, h, r, style === 'off' ? '#d8cdb7' : this.metal(y, h), '#603717', 1.1);
+    this.box(x + 1.9, y + 1.9, w - 3.8, h - 3.8, r - 1.9, this.grad(y, h, colors), '#5c381d', 0.85);
     this.box(
-      x,
-      y,
-      w,
-      h,
-      r,
-      this.grad(y, h, colors.slice(0, 4)),
-      style === 'gold' ? '#fffadd' : '#edfaff',
-      2.4,
+      x + 3.1,
+      y + 3.1,
+      w - 6.2,
+      h - 6.2,
+      r - 3,
+      'rgba(255,232,176,.01)',
+      style === 'off' ? '#bfc7cb' : '#fbe6ab',
+      0.72,
     );
-    this.box(
-      x + 2.5,
-      y + 2.5,
-      w - 5,
-      h - 5,
-      Math.max(0, r - 2),
-      'rgba(255,255,255,.02)',
-      colors[0],
-      1.3,
-    );
-    c.save();
-    this.round(x + 3, y + 3, w - 6, h - 6, r - 2);
-    c.clip();
-    this.box(
-      x + 4,
-      y + 2,
-      w - 8,
-      h * 0.34,
-      r * 0.74,
-      this.grad(y, h * 0.37, ['rgba(255,255,255,.5)', 'rgba(255,255,255,0)']),
-    );
-    c.restore();
+    if (w >= 132 && h >= 44 && r < h * 0.42)
+      for (const u of [x + 10, x + w - 10]) this.pin(u, y + h * 0.5, 2.37);
   }
   glyph(name        , x        , y        , size        , color = light) {
     const c = this.c;
@@ -312,6 +346,19 @@ export class Paint {
     c.translate(x, y);
     c.scale(size / 28, size / 28);
     const line = (a          , s = 3.8) => this.path(a, color, s);
+    if (name === 'anchor') {
+      this.circle(0, -9, 3.07, 'transparent', color, 2.55);
+      line([0, -6, 0, 11], 3.06);
+      line([-6, -3, 6, -3], 2.32);
+      c.beginPath();
+      c.moveTo(-10, 2);
+      c.quadraticCurveTo(-9, 9, 0, 11);
+      c.quadraticCurveTo(9, 9, 10, 2);
+      c.lineWidth = 2.46;
+      c.strokeStyle = color;
+      c.stroke();
+      for (const s of [-1, 1]) this.path([10 * s, 0, 6 * s, 5, 13 * s, 5], color, 1, true);
+    }
     if (name === 'back') {
       line([-2, -8, -11, 0, -2, 8]);
       line([-9, 0, 5, 0, 9, 2, 10, 7]);
@@ -425,20 +472,25 @@ export class Paint {
     this.hit(id, label, x, y, w, h, disabled);
     y += down ? 3 : 0;
     this.bevel(x, y, w, h, disabled ? 'off' : style, Math.min(h * 0.42, 23), down);
-    const d = icon === null ? 0 : Math.min(w * 0.34, h * 0.86);
+    const gold = style === 'gold' && !disabled;
+    const shade = gold ? '#6b2a0e' : disabled ? '#f4ecda' : light;
+    const inset = gold ? Math.min(19, w * 0.11) : 9;
+    const d =
+      icon === null ? 0 : Math.min(w * 0.286, h * (typeof icon === 'number' ? 0.77 : 0.535));
+    const room = Math.max(8, w - inset * 2 - d - (d ? 5 : 0));
+    const textWidth = Math.min(room, String(label).length * size);
+    const cy = y + h * 0.5;
+    const cx = x + w * 0.5;
     if (d) {
-      if (typeof icon === 'number') this.icon(icon, x + 8 + d / 2, y + h / 2, d);
-      else this.glyph(icon, x + 9 + d / 2, y + h / 2, d * 0.78);
+      const u = cx - (textWidth + 5) * 0.5;
+      if (typeof icon === 'number') this.icon(icon, u, cy, d);
+      else this.glyph(icon, u, cy, d, shade);
     }
-    this.outlined(
-      label,
-      x + w / 2 + d * 0.48,
-      y + h / 2,
-      size,
-      w - 15 - d,
-      light,
-      style === 'gold' && !disabled ? '#a53a06' : style === 'mint' ? '#1a6829' : '#15346c',
-    );
+    const tx = cx + (d ? d + 5 : 0) * 0.5;
+    if (gold) {
+      this.text(label, tx, cy + 1, size, '#ffdf86', room);
+      this.text(label, tx, cy, size, shade, room);
+    } else this.outlined(label, tx, cy, size, room, shade);
   }
   roundButton(
     id        ,
@@ -453,9 +505,11 @@ export class Paint {
     this.hit(id, label, x - d / 2, y - d / 2, d, d);
     const down = id === this.pressed;
     y += down ? 3 : 0;
-    this.bevel(x - d / 2, y - d / 2, d, d, style, d / 2, down);
-    if (typeof icon === 'number') this.icon(icon, x, y, d * 0.85);
-    else this.glyph(icon, x, y, d * 0.65);
+    const classic = style === 'navy' || (style === 'blue' && this.primary === 'blue');
+    if (classic) this.disc(x, y, d + 1);
+    else this.bevel(x - d / 2, y - d / 2, d, d, style, d / 2, down);
+    if (typeof icon === 'number') this.icon(icon, x, y, d * 0.81);
+    else this.glyph(icon, x, y, d * 0.548, style === 'gold' ? '#6b2a0e' : light);
     if (dot) this.dot(x + d * 0.36, y - d * 0.34);
   }
   dot(x        , y        ) {
@@ -470,7 +524,7 @@ export class Paint {
     value        ,
     colors = ['#fff376', '#ffab19'],
   ) {
-    this.box(x, y, w, h, h / 2, '#0e3571', '#ffffff99', 1.2);
+    this.box(x, y, w, h, h / 2, '#0b223b', '#f9e6b1', 1.08);
     const size = Math.max(0, Math.min(1, value)) * (w - 4);
     if (size > 0) this.box(x + 2, y + 1.8, size, h - 3.6, h / 2, this.grad(y, h, colors));
   }

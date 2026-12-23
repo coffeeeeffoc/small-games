@@ -1,21 +1,9 @@
 import * as cc from '../vendor/cocos/cc.js';
-import { Batch, rgb, disposeMeshNode } from './Geometry.js';
+import { rgb, disposeMeshNode } from './Geometry.js';
 // The figures face +Z. Each joint owns one indexed mesh: clothing, hems,
 // stitching and accessories are batched with the underlying limb.
-                                  
-                                                        // y, half-width, half-depth, z, x
+import { Sculpt,        } from './Sculpt.js';
 const tau = Math.PI * 2;
-const length = (a   ) => Math.hypot(...a) || 1;
-function unit(a   )    {
-  const n = length(a);
-  return [a[0] / n, a[1] / n, a[2] / n];
-}
-function diff(a   , b   )    {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-function cross(a   , b   )    {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-}
 const blend = (a        , b        , f        ) => a + (b - a) * f;
 const clamp = (v        ) => Math.max(0, Math.min(1, v));
 const ease = (x        ) => {
@@ -36,76 +24,6 @@ const suits = {
   orange: ['#ff680f', '#d33610', '#ffb72c'],
   blue: ['#146bf4', '#153dbe', '#f5faff'],
 };
-
-class Sculpt extends Batch {
-  surface(rows        , n        , hex        , point                                 ) {
-    const mesh = this.data,
-      base = mesh.positions.length / 3,
-      col = rgb(hex);
-    const grid        = [];
-    for (let j = 0; j < rows; j++) {
-      const row      = [];
-      for (let k = 0; k < n; k++) row.push(point(j, (k * tau) / n));
-      grid.push(row);
-    }
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < n; i++) {
-        const prev = grid[Math.max(0, j - 1)][i],
-          next = grid[Math.min(rows - 1, j + 1)][i];
-        const tangent = diff(grid[j][(i + 1) % n], grid[j][(i + n - 1) % n]);
-        const normal = unit(cross(diff(next, prev), tangent));
-        mesh.positions.push(...grid[j][i]);
-        mesh.normals.push(...normal);
-        mesh.uvs.push(i / n, j / rows);
-        mesh.colors.push(...col);
-        if (j === 0) continue;
-        const a = base + (j - 1) * n + i,
-          b = base + (j - 1) * n + ((i + 1) % n);
-        mesh.indices.push(a, a + n, b, b, a + n, b + n);
-      }
-    }
-  }
-  form(color        , profile        , n = 14, roundness = 1) {
-    const pow = (v        ) => Math.sign(v) * Math.pow(Math.abs(v), roundness);
-    this.surface(profile.length, n, color, (i, a) => {
-      const [y, w, d, z = 0, x = 0] = profile[i];
-      return [
-        x + Math.max(0.0003, w) * pow(Math.cos(a)),
-        y,
-        z + Math.max(0.0003, d) * pow(Math.sin(a)),
-      ];
-    });
-  }
-  bulge(color        , x        , y        , z        , w        , h        , d        , n = 12) {
-    const steps = Math.max(5, Math.floor(n * 0.58));
-    this.surface(steps + 1, n, color, (j, a) => {
-      const b = (j / steps - 0.5) * 3.138;
-      return [
-        x + w * Math.cos(a) * Math.cos(b),
-        y + h * Math.sin(b),
-        z + d * Math.sin(a) * Math.cos(b),
-      ];
-    });
-  }
-  cord(color        , path     , sizes          , n = 7) {
-    const f = diff(path[1], path[0]);
-    let sideways = unit(cross(f, Math.abs(f[2]) < length(f) * 0.87 ? [0, 0, 1] : [0, 1, 0]));
-    const frame = path.map((v, i) => {
-      const along = unit(diff(path[Math.min(i + 1, path.length - 1)], path[Math.max(0, i - 1)]));
-      const outward = unit(cross(sideways, along));
-      sideways = unit(cross(along, outward));
-      return { x: sideways, z: outward };
-    });
-    this.surface(path.length, n, color, (i, a) => {
-      const radius = sizes[i] ?? sizes[0];
-      const { x, z } = frame[i];
-      return path[i].map((v, k) => v + radius * (x[k] * Math.cos(a) + z[k] * Math.sin(a)))     ;
-    });
-  }
-  stripe(color        , path     , r        ) {
-    this.cord(color, path, [r], 6);
-  }
-}
 
 function face(b        , thief         ) {
   b.form(
@@ -197,31 +115,43 @@ function face(b        , thief         ) {
     ],
     17,
   );
-  const shades = ['#241e2c', '#352733', '#2d2331', '#47323b', '#261e29'];
+  // Broad swept locks lie flush at the nape and lift into finer tips at the crown.
+  const shades = ['#221b28', '#37232c', '#30212b', '#3a2832', '#261d26'];
   for (let row = 0; row < 3; row++) {
-    const count = [12, 15, 11][row];
+    const count = [14, 16, 12][row];
     for (let i = 0; i < count; i++) {
-      const a = (i * tau) / count + 0.25 * row,
-        co = Math.cos(a),
+      const a = (i * tau) / count + row * 0.17;
+      const co = Math.cos(a),
         si = Math.sin(a);
-      const start = 0.163 + row * 0.032;
-      const d = 0.165 - 0.04 * row;
-      const height = 0.035 * Math.cos(i * 17 + row * 29);
-      const end = 0.004 + 0.082 * row + height + Math.max(0, si) * 0.104;
-      const path      = [
-        [d * co * 0.5, start, -0.02 + d * si * 0.45],
-        [d * co, start + 0.005, -0.011 + d * si],
-        [
-          (0.18 - row * 0.007) * co + 0.021,
-          (end + start) * 0.53,
-          -0.023 + (0.175 - row * 0.015) * si,
-        ],
-        [(0.18 + height * 0.45) * co + 0.057, end, -0.03 + 0.19 * si],
-        [(0.196 + height * 0.45) * co + 0.072, end + 0.022, -0.035 + 0.212 * si],
-      ];
-      // Keep the eyes clear, and let only a few strands fall over the temples.
       if (row === 0 && si > 0.38) continue;
-      b.cord(shades[(i + row) % 5], path, [0.046, 0.064, 0.052, 0.021, 0.0004], 7);
+      const high = Math.max(0, si) * 0.12;
+      const free = 0.019 * Math.cos(i * 5.3 + row * 2.8);
+      const tip = 0.008 + row * 0.081 + high + free;
+      const crown = 0.203 + row * 0.022;
+      const r = 0.179 - row * 0.014;
+      const reach = r + row * 0.028;
+      const points      = [
+        [co * r * 0.27, crown - 0.061, si * r * 0.27],
+        [co * r * 0.56, crown, si * r * 0.55 - 0.012],
+        [co * r * 0.94, crown - 0.01 + high * 0.35, si * r * 0.89 - 0.023],
+        [co * r + 0.018, tip * 0.61 + crown * 0.39, si * (r + 0.016) - 0.019],
+        [co * reach + 0.042, tip + 0.005, si * (reach + 0.009) - 0.014],
+        [co * (reach + 0.012) + 0.063, tip + 0.022 + row * 0.018, si * (reach + 0.015) - 0.021],
+      ];
+      const sizes = [0.031, 0.061, 0.057, 0.041, 0.019, 0.0006];
+      b.cord(shades[(i + row) % 5], points, sizes, 9);
+      if (si < -0.28 && row > 0) {
+        const wisp = points
+          .slice(1, 5)
+          .map(
+            ([x, y, z], j)    => [
+              x + co * sizes[j + 1] * 0.91,
+              y + 0.013,
+              z + si * sizes[j + 1] * 0.95,
+            ],
+          );
+        b.cord('#573b3b', wisp, [0.001, 0.0045, 0.003, 0.0004], 5);
+      }
     }
   }
   for (let i = 0; i < 8; i++) {
@@ -346,7 +276,73 @@ function jacket(b        , suit          , thief         ) {
       6,
     );
   }
-  if (thief) return;
+  b.form(
+    edge,
+    [
+      [0.507, 0.161, 0.132],
+      [0.517, 0.152, 0.129],
+    ],
+    20,
+  );
+  const yoke      = [];
+  for (let i = -6; i <= 6; i++) {
+    const x = i / 6;
+    yoke.push([0.225 * x, 0.337 + 0.047 * x * x, -0.158 * Math.sqrt(1 - 0.743 * x * x)]);
+  }
+  b.stripe(dark, yoke, 0.011);
+  b.stripe(
+    edge,
+    yoke.map(([x, y, z]) => [x, y + 0.01, z - 0.002]),
+    0.005,
+  );
+  for (const s of [-1, 1]) {
+    b.cord(
+      dark,
+      [
+        [0.24 * s, 0.402, -0.07],
+        [0.192 * s, 0.293, -0.087],
+        [0.16 * s, 0.21, -0.096],
+        [0.173 * s, 0.138, -0.098],
+      ],
+      [0.003, 0.01, 0.009, 0.002],
+      7,
+    );
+    b.cord(
+      main,
+      [
+        [0.167 * s, 0.122, -0.099],
+        [0.134 * s, 0.132, -0.122],
+        [0.059 * s, 0.12, -0.149],
+      ],
+      [0.002, 0.013, 0.002],
+      6,
+    );
+    b.cord(
+      dark,
+      [
+        [0.175 * s, 0.098, -0.077],
+        [0.113 * s, 0.093, -0.12],
+        [0.073 * s, 0.087, -0.13],
+      ],
+      [0.001, 0.007, 0.001],
+      6,
+    );
+  }
+  if (thief) {
+    for (const s of [-1, 1])
+      b.cord(
+        '#85412a',
+        [
+          [s * 0.188, 0.482, 0.034],
+          [s * 0.204, 0.47, -0.098],
+          [s * 0.195, 0.383, -0.156],
+          [s * 0.14, 0.222, -0.211],
+        ],
+        [0.027, 0.028, 0.024, 0.016],
+        8,
+      );
+    return;
+  }
   const line      = [
     [-0.188, 0.46, 0.102],
     [-0.192, 0.496, 0.025],
@@ -363,7 +359,15 @@ function jacket(b        , suit          , thief         ) {
     line.map(([x, y, z]) => [x, y + 0.005, z - 0.009]),
     0.033,
   );
-  b.box(-0.097, 0.323, -0.197, 0.096, 0.052, 0.019, rgb(navy));
+  b.cord(
+    '#ffea74',
+    line.slice(2).map(([x, y, z]) => [x + 0.014, y + 0.016, z - 0.038]),
+    [0.004],
+    6,
+  );
+  b.plate(navy, -0.097, 0.323, -0.198, 0.098, 0.055, 0.023, 0.014);
+  b.plate('#907341', -0.097, 0.323, -0.211, 0.072, 0.03, 0.011, 0.008);
+  b.plate(honey, -0.097, 0.326, -0.217, 0.051, 0.015, 0.006, 0.005);
   b.stripe(
     '#18316e',
     [
@@ -395,7 +399,53 @@ function pouch(b        , thief         ) {
       [0.144, 0.066, 0.062],
       [0.179, 0.061, 0.063],
     ]);
-    b.bulge('#ffe59b', 0, -0.024, -0.141, 0.113, 0.095, 0.022);
+    b.bulge('#a35521', 0, -0.024, -0.145, 0.112, 0.105, 0.024);
+    b.bulge('#ffe59b', 0, -0.024, -0.155, 0.104, 0.096, 0.023);
+    const star = (i        )    => {
+      const t = (i * Math.PI) / 5,
+        r = i % 2 ? 0.034 : 0.082;
+      return [r * Math.sin(t), -0.024 + r * Math.cos(t), -0.18];
+    };
+    for (let i = 0; i < 10; i++)
+      b.quad(
+        [[0, -0.024, -0.18], star(i), star(i + 1), [0, -0.024, -0.18]],
+        rgb('#d16d13'),
+        [0, 0.18, -1],
+      );
+    for (const s of [-1, 1]) {
+      b.cord(
+        '#be6e2f',
+        [
+          [0.037 * s, 0.174, -0.056],
+          [0.078 * s, 0.11, -0.077],
+          [0.115 * s, 0.055, -0.103],
+        ],
+        [0.005, 0.012, 0.001],
+        7,
+      );
+      b.cord(
+        '#efad51',
+        [
+          [0.026 * s, 0.169, -0.064],
+          [0.045 * s, 0.093, -0.107],
+          [0.071 * s, 0.063, -0.127],
+        ],
+        [0.008, 0.017, 0.002],
+        7,
+      );
+      b.cord(
+        '#f8c25a',
+        [
+          [0.005 * s, 0.161, -0.067],
+          [0.065 * s, 0.19, -0.101],
+          [0.094 * s, 0.174, -0.088],
+          [0.065 * s, 0.15, -0.091],
+          [0.005 * s, 0.159, -0.073],
+        ],
+        [0.014],
+        7,
+      );
+    }
     b.stripe(
       '#975230',
       [
@@ -461,8 +511,25 @@ function pouch(b        , thief         ) {
       ],
       0.008,
     );
-    b.box(0.069, 0.03, -0.109, 0.018, 0.047, 0.012, rgb(navy));
-    b.box(-0.046, -0.013, -0.117, 0.074, 0.035, 0.007, rgb('#ffdf69'));
+    b.plate(navy, 0.073, 0.032, -0.113, 0.023, 0.048, 0.014, 0.009);
+    b.plate('#e8c37a', 0.073, 0.036, -0.122, 0.012, 0.026, 0.006, 0.004);
+    b.plate('#a86714', -0.032, -0.01, -0.115, 0.124, 0.062, 0.009, 0.013);
+    b.plate(navy, -0.032, -0.01, -0.121, 0.114, 0.052, 0.006, 0.01);
+    for (const s of [-1, 1]) {
+      b.cord(
+        '#ffe272',
+        [
+          [-0.032 + s * 0.046, 0.003, -0.126],
+          [-0.032 + s * 0.027, 0.001, -0.126],
+          [-0.032, -0.02, -0.126],
+        ],
+        [0.004, 0.008, 0.003],
+        6,
+      );
+      b.bulge('#ffdf82', s * 0.112, -0.036, -0.113, 0.007, 0.008, 0.006, 6);
+    }
+    for (let i = 0; i < 8; i++)
+      b.plate('#ffe280', -0.089 + 0.024 * i, 0.034, -0.107, 0.012, 0.004, 0.004, 0.001);
   }
 }
 function arm(b        , s        , suit          ) {
@@ -488,6 +555,29 @@ function arm(b        , s        , suit          ) {
     [-0.302, 0.079, 0.077],
     [-0.289, 0.087, 0.084],
   ]);
+  b.form(edge, [
+    [-0.263, 0.084, 0.086],
+    [-0.256, 0.083, 0.085],
+  ]);
+  b.cord(
+    dark,
+    [
+      [0.081 * s, -0.15, -0.021],
+      [0.067 * s, -0.175, -0.056],
+      [0.018 * s, -0.191, -0.086],
+      [-0.051 * s, -0.21, -0.064],
+    ],
+    [0.003, 0.007, 0.006, 0.001],
+  );
+  b.cord(
+    dark,
+    [
+      [-0.047 * s, -0.076, -0.088],
+      [0.008 * s, -0.103, -0.096],
+      [0.066 * s, -0.116, -0.071],
+    ],
+    [0.001, 0.008, 0.002],
+  );
   for (const dz of [-0.035, 0.02])
     b.cord(
       edge,
@@ -526,6 +616,16 @@ function hand(b        , s        , suit          ) {
     [-0.146, 0.068, 0.072],
     [-0.133, 0.072, 0.079],
   ]);
+  if (s === 1) {
+    b.form(navy, [
+      [-0.266, 0.048, 0.053],
+      [-0.252, 0.053, 0.055],
+      [-0.232, 0.054, 0.055],
+      [-0.227, 0.049, 0.053],
+    ]);
+    b.bulge('#ffbc44', 0.042, -0.244, 0.006, 0.02, 0.029, 0.029, 10);
+    b.bulge('#1593b9', 0.054, -0.244, 0.006, 0.013, 0.023, 0.023, 10);
+  }
   b.bulge(skin, 0, -0.317, 0.015, 0.053, 0.081, 0.063);
   for (let j = 0; j < 4; j++)
     b.bulge('#ffa573', -0.031 * s, -0.306 - j * 0.021, 0.01, 0.029, 0.02, 0.05, 7);
@@ -620,7 +720,11 @@ function shoe(b        , s        , suit          ) {
     14,
     0.67,
   );
-  b.bulge(suit[1], 0, -0.015, -0.067, 0.058, 0.034, 0.015, 9);
+  b.plate(suit[1], 0, -0.012, -0.065, 0.114, 0.057, 0.033, 0.016);
+  b.plate(suit[0], 0, -0.005, -0.082, 0.085, 0.039, 0.008, 0.014);
+  b.plate(white, 0, -0.003, -0.087, 0.051, 0.01, 0.006, 0.004);
+  b.plate(suit[1], 0, 0.028, -0.068, 0.029, 0.043, 0.014, 0.009);
+  b.plate(white, 0, 0.029, -0.078, 0.014, 0.025, 0.004, 0.004);
   b.stripe(
     suit[0],
     [
@@ -650,7 +754,18 @@ function shoe(b        , s        , suit          ) {
     0.55,
   );
   for (let j = 0; j < 6; j++) {
-    b.box(0, -0.116, -0.035 + 0.044 * j, 0.12, 0.011, 0.028, rgb(j === 2 ? suit[0] : white));
+    const z = -0.036 + 0.044 * j;
+    for (const side of [-1, 1])
+      b.box(
+        side * 0.032,
+        -0.116,
+        z,
+        0.065,
+        0.012,
+        0.029,
+        rgb(j === 2 || j === 5 ? suit[1] : white),
+        side * (j < 3 ? -0.25 : 0.25),
+      );
   }
 }
 export class Runner {
@@ -723,7 +838,7 @@ export class Runner {
     const y = blend(0.922 + bob + 0.024 * vault, 0.296, skidding) - 0.31 * slump - 0.41 * caught;
     j.hips.setPosition(0.026 * Math.sin(phase + 0.5), y, -0.058 * skidding);
     j.hips.setRotationFromEuler(0, -6 * sway - 5 * lean, 2.5 * sway);
-    const pitch = (idle ? 3 : 15) + speed * 16 + impact * -24 + vault * 9;
+    const pitch = (idle ? 3 : 19) + speed * 16 + impact * -24 + vault * 9;
     j.spine.setRotationFromEuler(
       blend(pitch, -69, skidding) + slump * 23 - cheer * 22 + caught * 44,
       (idle ? 0 : 19 * sway) - 17 * turn + 18 * lean + 12 * vault,
@@ -788,7 +903,13 @@ export class Runner {
       j['arm' + s].setRotationFromEuler(
         arm + impact * 33,
         s * (-9 - 8 * turn),
-        s * (10 + vault * 26 + skidding * 25 + cheer * 25 + impact * 18),
+        s *
+          (12 +
+            (idle ? 0 : Math.max(0, arm) * 0.24) +
+            vault * 26 +
+            skidding * 25 +
+            cheer * 25 +
+            impact * 18),
       );
       j['fore' + s].setRotationFromEuler(elbow, s * 6, -s * 10);
     }

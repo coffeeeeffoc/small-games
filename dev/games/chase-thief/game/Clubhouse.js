@@ -11,9 +11,13 @@ function board(p       , g           ) {
   heading(
     p,
     g,
-    '排行榜',
+    h.serviceClosed ? '通关纪录' : '排行榜',
     2,
-    h.online ? '仅计核验成绩 · 轻点名字查看名片' : '本机通关纪录 · 联网可看全港排名',
+    h.serviceClosed
+      ? '我的本机关卡成绩'
+      : h.online
+        ? '仅计核验成绩 · 轻点名字查看名片'
+        : '本机通关纪录 · 联网可看全港排名',
     true,
   );
   p.panel(14, 128, 362, p.h - 149);
@@ -29,7 +33,8 @@ function board(p       , g           ) {
       p.text(data.score + ' 分', 220, y + 25, 16, ink, 83);
       p.text(clock(data.ms), 345, y + 25, 15, muted, 86, 'right');
     });
-    if (h.configured) p.button('connect', '连接晴港', 105, p.h - 153, 180, 47, 'gold', 'bars');
+    if (h.configured && !h.serviceClosed)
+      p.button('connect', '连接晴港', 105, p.h - 153, 180, 47, 'gold', 'bars');
     return;
   }
   tabs(p, g, ['通关', '用时', '得分', '积分', '胜率'], 150);
@@ -107,6 +112,20 @@ function race(p       , g           ) {
   const a = y + Math.min(203, Math.max(178, (p.h - y) * 0.42));
   p.path([36, a, 352, a], '#d3a673', 1.2);
   p.box(135, a - 12, 120, 25, 10, '#fff6df');
+  if (h.serviceClosed) {
+    p.text('同机双人', 195, a, 18, ink);
+    p.paragraph(
+      '第一位跑完后把手机交给第二位。第二位会在同一条路上和第一位的回放竞速。',
+      195,
+      a + 46,
+      278,
+      16,
+      26,
+      3,
+    );
+    plain(p, '先冲线者胜，均出局则比距离和得分', a + 136, 14);
+    return;
+  }
   p.text('在线约战', 195, a, 18, ink);
   if (!h.online) {
     plain(

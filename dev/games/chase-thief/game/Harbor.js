@@ -133,6 +133,8 @@ export class Harbor {
   api      = null;
   storage         ;
   configured = false;
+  // A production switch is distinct from a temporary connection failure.
+  serviceClosed = false;
   connecting = false;
   online = false;
   owner = '';
@@ -281,13 +283,16 @@ export class Harbor {
       for (let i = 1; i <= this.confirmed; i++) this.ledger.book[i] ??= { stars: 1 };
       this.acceptWallet(state);
       this.online = true;
+      this.serviceClosed = false;
       this.fault = '';
       this.binding++;
       this.nextPing = Date.now() + 10000;
       await this.retry();
     } catch (e) {
+      this.serviceClosed =
+        !this.online && ['GAME_DISABLED', 'GAME_UNAVAILABLE'].includes((e       )?.code);
       this.fault = reason(e);
-      throw e;
+      if (!this.serviceClosed) throw e;
     } finally {
       this.connecting = false;
       this.dirty();
