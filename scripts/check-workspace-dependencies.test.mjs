@@ -825,3 +825,24 @@ test('Creator game adapters consume only their explicit presentation ports', asy
   assert(violations.some((v) => v.message.includes('unreviewed.ts')));
   assert(violations.some((v) => v.message.includes('cheat.ts')));
 });
+
+test('courtyard presentation only imports its three reviewed Creator modules', async (t) => {
+  const root = await createWorkspace([
+    {
+      path: 'games/local/courtyard-chess',
+      manifest: { name: '@coffeeeeffoc/courtyard-chess' },
+      files: {
+        'creator/Summer.ts': ['Host', 'Layout', 'Paint', 'Club']
+          .map((name) => `import '../../../../platforms/creator-club/src/${name}';`)
+          .join('\n'),
+        'creator/Other.ts': "import '../../../../platforms/creator-club/src/Host';",
+      },
+    },
+  ]);
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const violations = await validateWorkspace(root);
+  assert.equal(violations.length, 2);
+  assert(violations.every((v) => v.code === 'cross-package-relative'));
+  assert(violations.some((v) => /Summer\.ts.*Club/.test(v.message)));
+  assert(violations.some((v) => /Other\.ts.*Host/.test(v.message)));
+});
