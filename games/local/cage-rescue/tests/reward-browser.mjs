@@ -80,6 +80,9 @@ try {
     };
   }, { shared });
   await page.clock.install();
+  // Freeze before the first animation frame so the 10-minute ad jump cannot
+  // race a live tick and strand the next paddle render in the future.
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
   await page.goto('http://127.0.0.1:4454');
   const snapshot = () => page.evaluate(() => globalThis.__cageRescue.snapshot());
   await page.locator('#start').click();
@@ -112,6 +115,9 @@ try {
       globalThis.__adOutcome = value;
     }, status);
     await page.locator('#revive').click();
+    // Render the settled offer before the next real click on the revive button.
+    await page.clock.runFor(80);
+    assert.equal((await snapshot()).rewardBusy, false, status);
     assert.equal((await snapshot()).game.lives, 0, status);
     assert.equal((await snapshot()).game.usedRevive, false, status);
     assert.equal((await snapshot()).screen, 'result');
@@ -126,7 +132,9 @@ try {
   });
   assert.equal((await snapshot()).game.usedRevive, false);
   await page.locator('#revive').click();
+  const pendingAt = await page.evaluate(() => performance.now());
   await page.clock.fastForward(600000);
+  assert.equal(await page.evaluate(() => performance.now()), pendingAt + 600000);
   assert.equal((await snapshot()).game.usedRevive, false);
   await page.evaluate(() => globalThis.__finishReward({ isEnded: true }));
   await page.waitForFunction(() => globalThis.__cageRescue.snapshot().game.usedRevive);
