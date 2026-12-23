@@ -40,6 +40,26 @@ function fixture(config = {}) {
   };
 }
 const config = { adsEnabled: true, adMode: 'host', platform: 'taptap-h5', adUnitId: 'test-slot' };
+test('a rewarded slot does not preload interstitials or act as their fallback', async () => {
+  for (const [extra, expected] of [
+    [{ rewardedAdUnitId: config.adUnitId }, []],
+    [{ interstitialAdUnitId: '' }, []],
+    [{ interstitialAdUnitId: 'TODO_ID' }, []],
+    [{ interstitialAdUnitId: 'break-slot', publishingInterstitials: true }, []],
+    [{ interstitialAdUnitId: 'break-slot', adsEnabled: false }, []],
+    [{ interstitialAdUnitId: 'break-slot' }, ['break-slot']],
+  ]) {
+    const f = fixture({ ...config, ...extra });
+    const slots = [];
+    f.env.tap.createInterstitialAd = ({ adUnitId }) => {
+      slots.push(adUnitId);
+    };
+    const port = createGameRewards(f.env);
+    assert.deepEqual(slots, expected);
+    assert.equal(f.loaded(), extra.adsEnabled === false ? 0 : 1);
+    port.dispose();
+  }
+});
 test('off, missing and placeholder IDs never expose or invoke rewards', async () => {
   for (const value of [
     {},

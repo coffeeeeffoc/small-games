@@ -14,6 +14,14 @@ export const publishingInterstitialGames = [
   'surprise-kept',
   'two-sided-box',
 ];
+// Only these legacy games use one TapTap H5 placement for both rewards and breaks.
+const sharedBreakGames = [
+  'carding-car',
+  'vibeJam-myself-history-guess',
+  'wulong-city',
+  'night-overwatch',
+  'letters-words2',
+];
 export const additionalH5Games = [
   'porcelain-puzzle',
   'ashfall-front',
@@ -88,6 +96,7 @@ export function h5AdConfig(game, { env = process.env, args = [] } = {}) {
     platform: 'taptap-h5',
     adUnitId,
     rewardedAdUnitId: adUnitId,
+    ...(sharedBreakGames.includes(game) ? { interstitialAdUnitId: adUnitId } : {}),
   };
 }
 

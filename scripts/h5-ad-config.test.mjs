@@ -11,6 +11,21 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHintAccess } from '../games/submodules/xiangqi-five/rewarded-hints.js';
+import fiveH5 from '../infra/builds/five-taptap-h5.mjs';
+
+test('only the five existing settlement games share their H5 unit with the break port', () => {
+  for (const game of h5PackageGames) {
+    if (publishingInterstitialGames.includes(game)) continue;
+    const key = `TAPTAP_${game.toUpperCase().replaceAll('-', '_')}_AD_UNIT_ID`;
+    const config = h5AdConfig(game, { env: { H5_ADS_ENABLED: '1', [key]: 'test-main' } });
+    assert.equal(config.rewardedAdUnitId, 'test-main', game);
+    assert.equal(
+      config.interstitialAdUnitId || '',
+      fiveH5.games.includes(game) ? 'test-main' : '',
+      game,
+    );
+  }
+});
 
 test('existing publishing games keep explicit ad types and inject host before gameplay', async () => {
   for (const game of publishingInterstitialGames) {
