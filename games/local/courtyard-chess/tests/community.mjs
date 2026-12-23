@@ -29,6 +29,7 @@ try {
       url: server.base + id + '/',
       apiUrl: server.apiUrl,
       label: 'duel-' + key,
+      viewport: key === 'a' ? { width: 360, height: 640 } : { width: 390, height: 844 },
     });
     parties.push(p);
     await p.enter();
@@ -71,14 +72,57 @@ try {
   const first = (await a.state()).game.input ? a : b,
     second = first === a ? b : a;
   const code = (await first.state()).room;
-  await first.context.setOffline(true);
-  await second.until((s) => s.text.some((t) => t.includes('对方掉线')), 'opponent disconnected');
-  await first.until((s) => s.text.some((t) => t.includes('我方掉线')), 'self disconnected');
-  await first.context.setOffline(false);
-  const back = await first.until((s) => s.game.input, 'short disconnect restored');
-  assert.equal(back.room, code);
+  // Disconnect the same player on both sides of a move. The clock must stay
+  // visible on both viewports even when the offline notice occupies the HUD.
+  const dropAndResume = async (ply) => {
+    await first.context.setOffline(true);
+    const [away, here] = await Promise.all([
+      first.until((s) => s.text.some((t) => t.includes('我方掉线')), 'self disconnected'),
+      second.until((s) => s.text.some((t) => t.includes('对方掉线')), 'opponent disconnected'),
+    ]);
+    for (const snapshot of [away, here]) {
+      assert.equal(snapshot.game.ply, ply);
+      const seconds = Math.ceil(snapshot.game.remaining / 1000);
+      assert(
+        seconds > 0 &&
+          snapshot.text.some((t) => /^\d+s$/.test(t) && Math.abs(parseInt(t, 10) - seconds) <= 1),
+        'turn clock hidden during disconnect',
+      );
+      assert(
+        snapshot.text.includes(snapshot.game.side === snapshot.game.turn ? '轮到你了' : '对方回合'),
+      );
+    }
+    assert(!away.game.input);
+    if (ply === 1) {
+      assert(here.game.input);
+      assert(here.text.some((t) => t.includes('请走棋')));
+    }
+    await first.context.setOffline(false);
+    const [back, opponent] = await Promise.all(
+      [first, second].map((p) =>
+        p.until(
+          (s) =>
+            s.game.visible &&
+            !s.game.disconnected.some(Boolean) &&
+            !s.text.some((t) => t.includes('掉线')),
+          'short disconnect restored',
+        ),
+      ),
+    );
+    assert.equal(back.room, code);
+    assert.equal(back.game.ply, ply);
+    assert.deepEqual(back.game.board, opponent.game.board);
+    assert(
+      back.game.remaining <= away.game.remaining + 500,
+      'reconnection must not refill the clock',
+    );
+    return back;
+  };
+  const back = await dropAndResume(0);
+  assert(back.game.input);
   await play(first, back.game.legal[0]);
   await second.until((s) => s.game.ply === 1, 'opponent move');
+  await dropAndResume(1);
   const owner = second.id;
   await second.enter();
   assert.equal(second.id, owner);

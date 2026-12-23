@@ -273,15 +273,21 @@ function status(g: Game, x: number, y: number, w: number) {
   if (s.winner !== -1) label = '对局结束';
   else if (offline) {
     const other = c.net.available && away?.id !== c.net.owner;
-    const grace = away?.reconnectUntil || (c.net.room?.serverNow || 0) + 32000;
-    const seat = other ? 1 - g.side : g.side;
-    const lostTurn = s.family === 'hill' ? !s.hands[seat] : s.turn === seat;
-    const secs = Math.ceil(
-      Math.max(0, Math.min(lostTurn ? g.remaining : 32000, grace - c.net.now)) / 1000,
-    );
-    label = secs
-      ? (other ? '对方掉线' : '我方掉线，正在重连') + ' · 剩 ' + secs + ' 秒'
-      : '等待服务器确认结算';
+    const room = c.net.room;
+    const started = room?.startedAt || 0;
+    // The server caps reconnectUntil at the current turn deadline. The turn
+    // clock already shows that time. Only count down a shorter connection lease.
+    const grace =
+      (other && away?.reconnectUntil) || Math.max(started, room?.serverNow || 0) + 32000;
+    const turnEnd = started + s.until;
+    const secs = Math.ceil((grace - c.net.now) / 1000);
+    const hill = s.family === 'hill';
+    const myTurn = hill ? !g.hasHand : s.turn === g.mine;
+    let hint = other ? '等待重连' : '正在重连';
+    if (secs <= 0 || g.remaining <= 0) hint = '等待同步';
+    else if (grace < turnEnd) hint = '重连剩 ' + secs + ' 秒';
+    else if (other && myTurn) hint = hill ? '请选子' : '请走棋';
+    label = (other ? '对方掉线' : '我方掉线') + ' · ' + hint;
   }
   v.box(x, y - 17, w, 34, offline ? '#A02F17' : '#452616E6', 16, '#FAD298', 1.2);
   v.text(label, x + w / 2, y, 15, '#FFF8DE', w - 16, true);
@@ -381,10 +387,8 @@ export function playPage(g: Game) {
     if (compact) {
       opponents(g, upper, 14, by - 57, w - 28, 46);
       player(g, lower, 14, by + size + 7, w - 28, 46);
-      if (g.local || (c.net.available && !c.net.room?.players.some((p) => p.disconnected))) {
-        clock(g, 12, h - 82, barWidth);
-        status(g, 18 + barWidth, h - 82, w - 30 - barWidth);
-      } else status(g, 14, h - 82, w - 28);
+      clock(g, 12, h - 82, barWidth);
+      status(g, 18 + barWidth, h - 82, w - 30 - barWidth);
     } else {
       opponents(g, upper, 16, by - ph - 15, w - 32, ph);
       clock(g, mid - barWidth / 2, (by - ph - 15 + 60) / 2, barWidth);
