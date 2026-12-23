@@ -14,6 +14,8 @@ import {
   shift,
 } from './street.ts';
 
+import { Crowd } from './crowd.ts';
+export { promenade } from './crowd.ts';
 import { groveTrees } from './groves.ts';
 import { pedestrians, bags } from './pedestrians.ts';
 import {
@@ -24,7 +26,6 @@ import {
   seats,
   junctions,
   height,
-  route,
   pathLength,
   along,
   zhongshan,
@@ -33,7 +34,6 @@ import {
   streetGrade,
   paths,
   nodes,
-  clamp,
   projection,
 } from './trail.mjs';
 const planting = [...trees, ...groveTrees];
@@ -42,117 +42,6 @@ const vehicles = [
   [0.432, 0.714, 0.24, 0.75, 4.81, 1.78],
   [0.73, 1, 0.21, 0.774, 5.18, 1.63],
 ];
-const circuits: [string, string, number][] = [
-  ['landing', 'parkLook', 123],
-  ['no1', 'beijingN', 46],
-  ['parkGate', 'bull', 35],
-  ['sichuan', 'nanjing', 56],
-  ['henan', 'sichuan', 61],
-  ['bridgeS', 'inn', 11],
-  ['northRail', 'steps', 14],
-  ['jiuN', 'gateS', 22],
-  ['pierW', 'ferryRoad', 8],
-  ['parkLook', 'stone', 13],
-  ['suzhou', 'stone', 8],
-  ['bank', 'bullView', 6],
-  ['chen', 'view', 16],
-  ['peace', 'chenN', 8],
-  ['bridgeWest', 'gardenBridge', 5],
-  ['view', 'northRail', 10],
-  ['sichuan', 'peace', 17],
-];
-const loops = circuits.map(([start, end, count]) => {
-  const line = route(start, end);
-  return {
-    line,
-    count,
-    length: pathLength(line),
-    width:
-      start === 'landing'
-        ? 4.18
-        : start === 'henan' || start === 'sichuan'
-          ? 4.75
-          : start.includes('bridge')
-            ? 0.91
-            : 2.25,
-  };
-});
-// A little time at each end is spent slowing down and turning. The same
-// smooth arc length drives feet and translation. Re-entering the frustum
-// never restarts a gait or resets somebody's facing direction.
-export function promenade(phase: number, length: number) {
-  const brake = Math.min(0.86, length * 0.19);
-  const span = length + brake;
-  const back = phase > span;
-  const d = back ? 2 * span - phase : phase;
-  const pace = Math.min(1, Math.max(0, Math.min(d, span - d) / brake));
-  const e = brake * pace * pace * 0.5;
-  const at = d < brake ? e : span - d < brake ? length - e : d - brake * 0.5;
-  const easing = (1 - pace) ** 2 * (1 + 2 * pace);
-  const angle =
-    (back ? Math.PI : 0) + (d < span * 0.5 ? -1 : 1) * (back ? -1 : 1) * Math.PI * 0.5 * easing;
-  return { at, angle, pace, advance: back ? length * 2 - at : at };
-}
-function crowd(t: number, camera: Lens, span: number[], layer: EventLayer, flow: Traffic) {
-  const walkers: Walker[] = [...(layer.people || [])],
-    dx = Math.cos(camera.yaw),
-    dz = Math.sin(camera.yaw);
-  let id = 0;
-  for (const { line, count, length, width } of loops) {
-    const lap = 2 * (length + Math.min(0.86, length * 0.19));
-    for (let j = 0; j < count; j++) {
-      id++;
-      // Some visitors are walking together. They keep a shared pace, but
-      // their heads, arm swings, footfalls and personal space are independent.
-      const pair = width > 1.6 && j % 9 < 2 && (j % 9 === 1 || j + 1 < count);
-      const second = pair && j % 9 === 1 ? 1 : 0,
-        leader = id - second;
-      const v = 1.267 + 0.247 * Math.sin(leader * 31) - 0.109 * (pair ? 1 : 0);
-      const seed = (j - second + 0.29 * Math.sin(leader * 8)) / count + 0.2005;
-      const m = lap * seed + v * t + second * 0.164;
-      const u = promenade(m % lap, length);
-      const spread = width - (pair ? 0.582 : 0.132);
-      const offset =
-        Math.sin(leader * 3.73) * spread +
-        (pair ? (second - 0.5) * 0.91 : 0) +
-        0.109 * Math.sin(leader * 4.45 + t * 0.35);
-      const p = along(line, u.at, offset, true);
-      let x = p.x - camera.x,
-        z = p.z - camera.z;
-      const distance2 = x * x + z * z;
-      if (distance2 < 16) {
-        // Pick a passing side once on approach. Recomputing the sign
-        // every frame causes visitors to slide through a moving player.
-        const sx = -Math.sin(p.yaw),
-          sz = Math.cos(p.yaw);
-        const lateral = x * sx + z * sz,
-          alongPath = x * sz - z * sx;
-        const sign = flow.passing[id] || Math.sign(lateral || offset || 1);
-        flow.passing[id] = sign;
-        const ease = clamp((3.54 - Math.abs(alongPath)) / 2.8, 0, 1);
-        const shift = sign * clamp(0.91 - sign * lateral, 0, 1.1) * ease * ease * (3 - 2 * ease);
-        p.x += sx * shift;
-        p.z += sz * shift;
-        p.yaw -= alongPath * shift * 0.227;
-        x = p.x - camera.x;
-        z = p.z - camera.z;
-      } else flow.passing[id] = 0;
-      const depth = x * dx + z * dz;
-      if (depth < -2 || Math.abs(z * dx - x * dz) > span[0] * (depth + 7) + 4) continue;
-      if (layer.clearStage && depth < 14 && depth > -0.5 && Math.abs(z * dx - x * dz) < 5.4)
-        continue;
-      p.yaw += u.angle;
-      walkers.push({
-        ...p,
-        id,
-        metres: Math.floor(m / lap) * length * 2 + u.advance - lap * seed,
-        pace: u.pace,
-        companion: pair ? (second ? -1 : 1) * Math.cos(u.angle) : 0,
-      });
-    }
-  }
-  return walkers;
-}
 const streetDistance = pathLength(zhongshan);
 const crossingLines = paths.filter((e: Way) => e.type === 'crossing');
 const carsPerLane = 21;
@@ -168,11 +57,10 @@ const roadSegments = zhongshan.slice(1).map((b: Point, i: number) => {
 // queue behind the leading bus/car. Only their travel is affected.
 export class Traffic {
   last = -1;
-  passing = new Int8Array(loops.reduce((n, l) => n + l.count, 1));
+  crowd = new Crowd();
   lanes: number[][] = [];
   advance(t: number, cam: Lens, targets: Walker[]) {
     const fresh = t < this.last || this.last < 0;
-    if (fresh) this.passing.fill(0);
     if (fresh)
       this.lanes = [0, 1, 2].map((l) =>
         Array.from(
@@ -182,8 +70,8 @@ export class Traffic {
       );
     const dt = fresh ? 0 : t - this.last;
     this.last = t;
-    const stops: number[] = [];
-    for (const target of [cam, ...targets]) {
+    const stops: { at: number; signal: boolean }[] = [];
+    for (const target of [cam, ...targets, ...this.crowd.stops]) {
       if (
         !crossingLines.some(
           (e: Way) =>
@@ -194,7 +82,11 @@ export class Traffic {
       const segment = roadSegments.find((e) => target.z <= e.b.z);
       if (!segment) continue;
       const hit = projection(target, segment);
-      if (hit.d < 24) stops.push(segment.at + hit.t * segment.length);
+      if (hit.d < 24)
+        stops.push({
+          at: segment.at + hit.t * segment.length,
+          signal: this.crowd.stops.includes(target),
+        });
     }
     for (let lane = 0; lane < 3; lane++) {
       const dir = direction(lane),
@@ -206,9 +98,12 @@ export class Traffic {
         let space =
           ((next - m + streetDistance) % streetDistance) -
           (lane === 1 && (i % 4 === 0 || (i + 1) % 4 === 0) ? 10.3 : 6.37);
-        for (const d of stops) {
+        for (const { at: d, signal } of stops) {
           const gap = (dir === 1 ? d : streetDistance - d) - m;
-          if (gap > 0) space = Math.min(space, gap - (lane === 1 && i % 4 === 0 ? 12.4 : 8.16));
+          const clearance = lane === 1 && i % 4 === 0 ? 12.4 : 8.16;
+          // Cars that were already beyond a new stop line clear the junction.
+          if (gap > 0 && (!signal || gap >= clearance - 0.001))
+            space = Math.min(space, gap - clearance);
         }
         const velocity = Math.min(speed, Math.sqrt(6 * Math.max(0, space)));
         track[i] = (m + Math.max(0, Math.min(dt * velocity, space))) % streetDistance;
@@ -464,8 +359,8 @@ export function moving(
   flow: Traffic,
   decals: Geometry = g,
 ) {
-  decals.values.length = 0;
-  g.values.length = 0;
+  decals.reset();
+  g.reset();
   const front = (p: Point) =>
     Math.cos(cam.yaw) * (p.x - cam.x) + Math.sin(cam.yaw) * (p.z - cam.z) > -7;
   for (const [i, p] of planting.entries()) {
@@ -483,9 +378,10 @@ export function moving(
   g.offset = decals.offset = 0;
   for (const p of seats)
     decals.disc(p.x, height(p) + 0.044, p.z, 1.07, 1.71, [0.035, 0.035, 0.052], 4);
+  const people = flow.crowd.at(t, cam, span, layer);
   flow.advance(t, cam, layer.people || []);
   traffic(g, cam, flow);
-  pedestrians(g, cam, crowd(t, cam, span, layer, flow), span, t, decals);
+  pedestrians(g, cam, people, span, t, decals);
   riverTraffic(g, t);
   for (const p of layer.props || []) prop(g, cam, p);
   const line = layer.route;

@@ -4,7 +4,7 @@ import { footLevel } from '../src/night/furniture.ts';
 import { promenade } from '../src/night/life.ts';
 import { environment, sceneFragment } from '../src/night/optics.ts';
 import { appearance, pedestrians, stride } from '../src/night/pedestrians.ts';
-import { eyeClosure, portrait } from '../src/night/portrait.ts';
+import { distantFaces, eyeClosure, portrait } from '../src/night/portrait.ts';
 import { Geometry } from '../src/night/street.ts';
 import { nodes } from '../src/night/trail.mjs';
 
@@ -24,8 +24,27 @@ test('同款衣服的追踪目标和干扰者有不同的脸', () => {
   assert.equal(new Set(cast.map((actor) => actor.face)).size, 3);
 });
 
+test('中远景的四个朝向取自对应人物，侧脸随转向正确翻面', () => {
+  for (let i = 0; i < 12; i++) {
+    const frames = distantFaces[i];
+    assert.deepEqual(
+      [frames.left.left, frames.left.right],
+      [frames.right.right, frames.right.left],
+    );
+    assert.ok(frames.front.right < frames.left.left && frames.left.right < frames.back.left);
+    for (const view of Object.values(frames)) {
+      for (const u of [view.left, view.right])
+        assert.ok(u > 0 && u < 1 && (i < 6 ? u < 4 / 7 : u > 4 / 7));
+      const start = i % 6,
+        rows = i < 6 ? 6 : 8;
+      assert.ok(view.top * rows > start && view.bottom * rows < start + 1);
+      assert.ok(view.top < view.middle && view.middle < view.bottom);
+    }
+  }
+});
+
 test('每个细节级别的正侧面采样都留在同一人物的图集行内', () => {
-  for (let face = 0; face < 6; face++) {
+  for (let face = 0; face < 12; face++) {
     let previous = Infinity;
     for (let detail = 0; detail < 4; detail++) {
       const g = new Geometry();
@@ -37,8 +56,9 @@ test('每个细节级别的正侧面采样都留在同一人物的图集行内',
       for (let i = 0; i < g.values.length; i += 9) {
         for (const column of [4, 6]) {
           const u = g.values[i + column];
-          const row = g.values[i + column + 1] * 6 - face;
-          assert.ok(u >= 0 && u <= 1 && row > 0 && row < 1);
+          const row = g.values[i + column + 1] * (face < 6 ? 6 : 8) - (face % 6);
+          assert.ok(u > 0 && u < 1 && (face < 6 ? u < 4 / 7 : u > 4 / 7));
+          assert.ok(row > 0 && row < 1);
         }
         assert.ok(g.values[i + 8] >= 21 && g.values[i + 8] <= 22);
       }

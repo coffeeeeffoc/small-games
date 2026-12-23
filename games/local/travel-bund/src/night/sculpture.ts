@@ -49,7 +49,7 @@ export function financialBull(g: Geometry, x: number, z: number) {
         b = vertices[j];
       for (let i = 0; i < n; i++) {
         const k = (i + 1) % n;
-        g.values.push(...a[i], ...a[k], ...b[k], ...b[k], ...b[i], ...a[i]);
+        g.vertices(a[i], a[k], b[k], b[k], b[i], a[i]);
       }
     }
   }

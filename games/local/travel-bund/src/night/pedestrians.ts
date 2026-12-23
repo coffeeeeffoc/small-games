@@ -1,4 +1,15 @@
-import { type Geometry, type Lens, type P, type Walker, type Point, scale } from './street.ts';
+import {
+  type Geometry,
+  type Lens,
+  type P,
+  type Walker,
+  type Point,
+  scale,
+  benchTop,
+} from './street.ts';
+import { distant } from './distance.ts';
+import { visitor, attention, type Visitor } from './wardrobe.ts';
+import { headwear, scarf, satchel, shoppingBag, webbing } from './accessories.ts';
 import { footLevel } from './furniture.ts';
 import { height, lamps, parkLights, streetLights } from './trail.mjs';
 import { eyeClosure, portrait, neck } from './portrait.ts';
@@ -16,13 +27,6 @@ const leather: P = [0.103, 0.088, 0.083],
 const shade: P = [0.029, 0.025, 0.04],
   fabric: P = [0.96, 0.96, 0.98];
 const denim: P = [0.91, 0.936, 0.99];
-const palettes: P[] = [
-  [1, 0.964, 0.955],
-  [0.556, 0.804, 0.891],
-  [0.698, 0.915, 0.708],
-  [0.644, 0.636, 0.635],
-  [1.04, 0.79, 0.66],
-];
 const shoes: P[] = [
   [0.265, 0.148, 0.096],
   [0.697, 0.694, 0.646],
@@ -90,10 +94,22 @@ export function stride(phase: number, length: number, hip: number) {
 function legPose(hip: number, z: number, y: number, lift: number) {
   const h = hip - y,
     d = Math.max(0.04, Math.hypot(h, z));
-  const bend = Math.sqrt(Math.max(0, 0.436 ** 2 - d * d * 0.25)) / d;
+  // Smooth the fully extended pose; snapping a straight knee to a square
+  // root at the next frame used to create a kick just before landing.
+  const slack = 0.436 ** 2 - d * d * 0.25;
+  const bend = Math.sqrt(0.00045 + (slack + Math.hypot(slack, 0.0036)) * 0.5) / d;
   return { z, y, kneeZ: z * 0.5 + h * bend, kneeY: y + 0.5 * h + z * bend, lift };
 }
 type Step = ReturnType<typeof legPose>;
+function soleRoll(phase: number, lift: number, effort: number) {
+  const t = phase - Math.floor(phase);
+  return (
+    effort *
+    (lift > 0
+      ? 0.017 + 0.038 * Math.cos(lift * Math.PI)
+      : 0.055 * Math.max(0, (t - 0.477) / 0.123) ** 2 - 0.021 * Math.max(0, 1 - t / 0.095) ** 2)
+  );
+}
 
 function legs(
   band: Band,
@@ -107,25 +123,35 @@ function legs(
   turn: number,
   phase: number,
   stance: number,
+  cut: number,
+  coatHem: number,
+  covered: boolean,
+  effort: number,
+  seated: boolean,
 ) {
   const [, , , , , , knee, ankle, hem] = styles[style];
   const { kneeY, kneeZ, z, y, lift } = step;
   const loose = style === 1 || style === 5;
   const fit = style === 2 ? 1.07 : style % 2 === 1 ? 0.914 : 1;
   const thigh = fit * 0.096,
-    calf = fit * (loose ? 0.088 : 0.074),
-    cuff = fit * (loose ? 0.085 : 0.063);
+    calf = fit * (loose ? 0.088 : 0.074) * cut,
+    cuff = fit * (loose ? 0.085 : 0.063) * cut;
   const kneeX = x * (0.966 + Math.sin(phase * tau) * 0.023);
   const footX = x + stance;
   const seat = style === 2 ? 246 : style === 0 ? 240 : 230;
   const kneeV = style === 3 ? 330 : 339;
   const hemY = y + (style === 3 ? 0.041 : loose ? -0.009 : 0.012);
+  // Tuck the thigh inside the hem. A full thigh running up to the hip
+  // would break through a long blazer on the forward half of a step.
+  const start = hip - coatHem + 0.017,
+    drop = hip - start;
+  const tuck = Math.max(-0.041, Math.min(0.073, (kneeZ * drop) / (hip - kneeY)));
   const top: Ring = [
-    x * 0.908,
-    hip + 0.009,
-    x * turn,
-    thigh * 0.956,
-    0.101,
+    x * 0.84,
+    start,
+    tuck * 0.74,
+    thigh * 0.833,
+    0.074,
     side * 22,
     seat,
     18,
@@ -154,16 +180,65 @@ function legs(
     loose ? 13 : 8,
     0.84,
   ];
-  if (detail <= 1) {
-    const dip = kneeZ * 0.69 + x * turn * 0.31;
+  if (seated) {
+    // Rotate the thigh section through a right angle into the shin. A
+    // standing leg with its hip simply lowered would flatten into the seat.
+    if (detail === 3) end[1] = y - 0.069;
+    const seatRing: Ring = [x, hip, -0.075, thigh, 0, side * 20, seat, 17, 0.7, 0, 0.091];
+    const bend: Ring = [kneeX, kneeY, kneeZ, calf, 0.075, knee * side, kneeV, 11, 1.02, 0, 0.041];
+    const lap: Ring = [x, hip - 0.006, 0.168, thigh, 0.015, side * 20, 284, 16, 0.97, 0, 0.093];
+    const fold: Ring = [
+      kneeX,
+      kneeY + 0.025,
+      kneeZ - 0.068,
+      calf * 1.07,
+      0.034,
+      knee * side,
+      324,
+      13,
+      1.06,
+      0,
+      0.079,
+    ];
+    const shin: Ring = [
+      kneeX,
+      kneeY - 0.109,
+      kneeZ + 0.018,
+      calf,
+      0.069,
+      knee * side,
+      363,
+      9,
+      0.83,
+    ];
+    band(
+      pants,
+      detail < 3 ? [seatRing, lap, fold, bend, shin, end] : [seatRing, bend, end],
+      'trousers',
+    );
+  } else if (covered) {
+    // Only the shin below the moving skirt can be visible. Finish it inside
+    // the lining instead of drawing knees through the fabric on a long step.
+    const level = Math.max(hemY + 0.09, hip - 0.458);
+    const f = (kneeY - level) / Math.max(0.08, kneeY - hemY);
+    const depth = kneeZ + (z - kneeZ) * f;
+    const start: Ring = [kneeX * 0.82, level, depth * 0.824, 0.045, 0.053, 0, 0, 0, 0.62];
+    if (detail === 3) end[1] = y - 0.069;
+    band(pants, [
+      start,
+      [kneeX * 0.96, level - 0.056, depth + (z - depth) * 0.16, 0.054, 0.057],
+      end,
+    ]);
+  } else if (detail <= 1) {
+    const dip = kneeZ * 0.69 + tuck * 0.31;
     band(
       pants,
       [
         top,
         [
           x,
-          hip * 0.69 + kneeY * 0.31,
-          kneeZ * 0.31 + x * turn * 0.69,
+          start * 0.69 + kneeY * 0.31,
+          kneeZ * 0.31 + tuck * 0.69,
           thigh * 0.986,
           0.098 * fit,
           side * 22,
@@ -173,7 +248,7 @@ function legs(
         ],
         [
           kneeX,
-          kneeY * 0.69 + hip * 0.31,
+          kneeY * 0.69 + start * 0.31,
           dip,
           thigh * 0.91,
           0.082 * fit,
@@ -218,22 +293,23 @@ function legs(
         ],
         end,
       ],
-      'coat',
+      'trousers',
     );
   } else {
     if (detail >= 3) end[1] = y - 0.069;
-    band(pants, [top, joint, end], 'coat');
+    band(pants, [top, joint, end], 'trousers');
   }
   if (detail >= 3) return;
   const ox = footX + side * 0.005,
     l = style % 2 === 1 ? 0.94 : 1;
   const angle = 0.09 * side;
-  const rotation = lift > 0 ? 0.82 * Math.sin(lift * Math.PI) * Math.cos(lift * 3.36) : 0;
-  const roll = Math.max(-0.019, Math.min(0.047, rotation * 0.115));
+  // Roll from the heel onto the toe, with the opposite edge staying at
+  // sole level. Fade the cycle out when stopping, including mid-stride.
+  const roll = soleRoll(phase, lift, effort);
   const tilt = -roll;
   const sole: Ring = [
     ox,
-    y - 0.085 + roll * 0.58,
+    y - 0.085 + Math.abs(roll),
     z + 0.058,
     0.06 * l,
     0.139 * l,
@@ -246,7 +322,7 @@ function legs(
   ];
   const edge: Ring = [
     ox,
-    y - 0.056 + roll * 0.58,
+    y - 0.056 + Math.abs(roll),
     z + 0.058,
     0.062 * l,
     0.14 * l,
@@ -266,7 +342,7 @@ function legs(
   const last = detail <= 1 ? edge : sole;
   const toe: Ring = [
     ox,
-    y - 0.034 + roll * 0.4,
+    y - 0.034 + Math.abs(roll) * 0.91,
     z + 0.059,
     0.061 * l,
     0.14 * l,
@@ -279,7 +355,7 @@ function legs(
   ];
   const high: Ring = [
     footX,
-    y + 0.019,
+    y + 0.019 + Math.max(0, roll) * 0.85,
     z + 0.026,
     0.055 * l,
     0.091 * l,
@@ -292,7 +368,7 @@ function legs(
   ];
   const heel: Ring = [
     footX,
-    y + 0.04,
+    y + 0.04 + Math.max(0, roll) * 0.97,
     z - 0.015,
     0.047 * l,
     0.057 * l,
@@ -305,10 +381,22 @@ function legs(
   if (detail === 0) {
     band(color, [
       last,
-      [ox, y - 0.049 + roll * 0.48, z + 0.059, 0.061 * l, 0.14 * l, 0, 0, 0, 1.07, -angle, tilt],
+      [
+        ox,
+        y - 0.049 + Math.abs(roll) * 0.94,
+        z + 0.059,
+        0.061 * l,
+        0.14 * l,
+        0,
+        0,
+        0,
+        1.07,
+        -angle,
+        tilt,
+      ],
       toe,
     ]);
-    band(fabric, [toe, high, heel], 'coat');
+    band(white ? fabric : [0.674, 0.674, 0.701], [toe, high, heel], 'shoe');
     // A shadow line at the ankle keeps the rolled cuffs distinct from the shoe.
     band(white ? [0.506, 0.501, 0.478] : leather, [
       heel,
@@ -333,13 +421,57 @@ function arm(
   swing: number,
   angle: number,
   jacket: P,
-  idle: number,
+  bend: number,
+  gesture: number,
+  checking: number,
+  seat: 'lap' | 'bench' | 'knee' | undefined,
+  shopper?: P,
 ) {
   const [, , , , sleeve, cuff] = styles[style];
   const sex = style % 2,
     fit = sex ? 0.886 : 1;
   const shoulder = y - 0.057;
-  if (grip) {
+  // Every sleeve starts *inside* the coat. Keep the crown and the socket
+  // even when the forearm is simplified or a hand is holding something.
+  const bu = sleeve * side,
+    tu = (sleeve - 11) * side;
+  const seam: Ring = [
+    x - 0.093 * side,
+    y + 0.002,
+    z - 0.093 * side * angle,
+    0,
+    0,
+    tu - side * 9,
+    105,
+    0,
+    0.98,
+    angle,
+  ];
+  const crown: Ring = [
+    x - 0.041 * side,
+    y - 0.011,
+    z - 0.041 * side * angle,
+    0.064 * fit,
+    0.081 * fit,
+    tu,
+    113,
+    7,
+    1.06,
+    angle,
+  ];
+  const upper: Ring = [
+    x - 0.005 * side,
+    shoulder,
+    z,
+    0.073 * fit,
+    0.09 * fit,
+    tu,
+    125,
+    6,
+    1.02,
+    angle,
+  ];
+  if (grip && detail < 3) {
     const u = x + side * 0.054,
       elbow = shoulder - 0.282;
     const wx = x - side * 0.057,
@@ -348,8 +480,9 @@ function arm(
     band(
       jacket,
       [
-        [x - 0.06 * side, y + 0.006, z, 0.043, 0.037, du * 0.72, 116, 5, 0.98, angle],
-        [x, shoulder, z, 0.069 * fit, 0.094 * fit, du * 0.81, 123, 6, 1.03, angle],
+        seam,
+        crown,
+        upper,
         [u, elbow + 0.049, z + 0.037, 0.064 * fit, 0.069, du, 163, 6, 0.955],
         [u, elbow, z + 0.094, 0.057 * fit, 0.053, du, 177, 6, 0.837, angle, -0.043],
         [
@@ -412,93 +545,65 @@ function arm(
     }
     return;
   }
-  if (phone) {
-    // Wrist turns in towards the centreline, fingers curl around the
-    // handset. The screen faces the character, never the viewer.
-    const ex = x + side * 0.023,
-      ey = shoulder - 0.27,
-      ez = z + 0.093;
-    const hx = x - side * 0.065,
-      hy = ey + 0.048 + 0.011 * swing,
-      hz = ez + 0.214;
-    const bu = sleeve * side;
-    band(
-      jacket,
-      [
-        [x - 0.051 * side, y + 0.006, z, 0.032, 0.041, bu * 0.78, 112, 5, 0.91, angle],
-        [x, shoulder, z, 0.071 * fit, 0.083 * fit, bu * 0.84, 128, 6, 1, angle],
-        [ex, ey + 0.055, ez - 0.046, 0.059 * fit, 0.069 * fit, bu, 157, 5, 1, angle],
-        [ex, ey, ez - 0.014, 0.062 * fit, 0.058 * fit, bu, 174, 5, 0.97, angle, -0.039],
-        [
-          ex - side * 0.021,
-          ey + 0.004,
-          ez + 0.075,
-          0.061 * fit,
-          0.014,
-          bu,
-          195,
-          6,
-          0.99,
-          angle,
-          -0.059,
-        ],
-        [hx, hy, hz, 0.044 * fit, -0.008, bu, cuff - 5, 5, 0.88, angle, -0.049],
-      ],
-      'coat',
-    );
-    band(
-      hand,
-      [
-        [hx, hy, hz - 0.012, 0.03, 0.015, 0, 0, 0, 0.88, 0, -0.025],
-        [hx - side * 0.02, hy + 0.016, hz + 0.04, 0.039, 0.021, 0, 0, 0, 0.91, 0, -0.028],
-        [hx - side * 0.031, hy + 0.041, hz + 0.078, 0.024, 0.02, 0, 0, 0, 0.78, 0, -0.016],
-      ],
-      'solid',
-      true,
-    );
-    const mobile = (u: number, v: number, d: number) =>
-      point(
-        hx - 0.039 * side + u,
-        hy + 0.012 + 0.883 * v - 0.477 * d,
-        hz + 0.044 + 0.477 * v + 0.883 * d,
-      );
-    g.beam(mobile(0, 0, 0), mobile(0, 0.139, 0), 0.073, rubber, 0.012);
-    g.quad(
-      mobile(-0.033, 0.135, -0.008),
-      mobile(0.033, 0.135, -0.008),
-      mobile(0.033, 0.012, -0.008),
-      mobile(-0.033, 0.012, -0.008),
-      [0.47, 0.616, 0.79],
-      6,
-    );
-    g.beam(
-      mobile(-0.019, 0.108, 0.008),
-      mobile(-0.019, 0.129, 0.008),
-      0.013,
-      [0.176, 0.181, 0.179],
-    );
-    return;
-  }
-  const a = swing * 0.393 + 0.021 + idle * 0.163;
-  const fore = a + 0.302 + idle * 0.19 + 0.084 * Math.max(0, swing);
-  const ex = x + 0.031 * side,
+  const read = phone ? checking : 0;
+  // Rest a hand on the slat, over the lap or above a knee. The elbow
+  // rises from that resting pose when answering a companion.
+  const rest =
+    seat === 'bench'
+      ? -0.211
+      : seat === 'lap'
+        ? 0.031
+        : seat
+          ? 0.171
+          : swing * (phone ? 0.22 : 0.378) - 0.059;
+  const free = 1 - gesture - read;
+  const a = rest * free + gesture * 1.337 + read * 0.478;
+  const restingFore = seat === 'bench' ? 0.481 : seat === 'lap' ? 1.167 : 1.163;
+  const fore = seat
+    ? restingFore * free + gesture * 2.064 + read * 2.13
+    : (a + 0.109 + bend + 0.118 * Math.max(0, swing) + gesture * 0.365) * (1 - read) + 2.13 * read;
+  const ex = x + (0.027 + gesture * 0.06 + (shopper ? 0.043 : 0)) * side,
     ey = shoulder - 0.292 * Math.cos(a),
     ez = z + 0.292 * Math.sin(a);
-  const hx = ex - 0.023 * side,
+  const tuck = seat === 'bench' ? -0.059 : seat === 'lap' ? 0.184 : seat ? 0.132 : 0.024;
+  const hx = ex - (tuck * free + 0.095 * (gesture + read)) * side,
     hy = ey - 0.269 * Math.cos(fore),
     hz = ez + 0.269 * Math.sin(fore);
-  const bu = sleeve * side,
-    tu = (sleeve - 9) * side;
-  const sleeveStart: Ring = [x - 0.075 * side, y + 0.009, z, 0.021, 0.034, tu, 111, 6, 0.91, angle];
-  const upper: Ring = [x, shoulder, z, 0.067 * fit, 0.085 * fit, tu, 125, 6, 1.04, angle];
-  const elbow: Ring = [ex, ey, ez, 0.058 * fit, 0.069 * fit, bu, 177, 5, 0.91, angle];
-  const wrist: Ring = [hx, hy, hz, 0.043 * fit, 0.047 * fit, bu, cuff - 4, 4, 0.84, angle];
+  const joint = (a + fore) * 0.5;
+  const elbow: Ring = [
+    ex,
+    ey,
+    ez,
+    0.058 * fit,
+    0.069 * fit * Math.cos(joint),
+    bu,
+    177,
+    5,
+    0.91,
+    angle,
+    0.069 * fit * Math.sin(joint),
+  ];
+  const sinFore = Math.sin(fore),
+    cosFore = Math.cos(fore);
+  const wrist: Ring = [
+    hx,
+    hy,
+    hz,
+    0.043 * fit,
+    0.047 * fit * cosFore,
+    bu,
+    cuff - 4,
+    4,
+    0.84,
+    angle,
+    0.047 * fit * sinFore,
+  ];
   if (detail <= 1)
     band(
       jacket,
       [
-        sleeveStart,
-        [x - 0.028 * side, y - 0.008, z, 0.058 * fit, 0.074 * fit, tu, 115, 7, 1.08, angle],
+        seam,
+        crown,
         upper,
         [
           x * 0.49 + ex * 0.51,
@@ -513,38 +618,117 @@ function arm(
           angle,
         ],
         elbow,
-        [ex, ey - 0.037, ez + (hz - ez) * 0.142, 0.062 * fit, 0.063 * fit, bu, 190, 5, 1.04, angle],
+        [
+          ex,
+          ey - 0.037 * cosFore,
+          ez + (hz - ez) * 0.142,
+          0.062 * fit,
+          0.063 * fit * cosFore,
+          bu,
+          190,
+          5,
+          1.04,
+          angle,
+          0.063 * fit * sinFore,
+        ],
         [
           hx * 0.62 + ex * 0.38,
           hy * 0.62 + ey * 0.38,
           hz * 0.62 + ez * 0.38,
           0.057 * fit,
-          0.061 * fit,
+          0.061 * fit * cosFore,
           bu,
           219,
           5,
           0.96,
           angle,
+          0.061 * fit * sinFore,
         ],
         [
           hx,
-          hy + 0.031,
-          hz - 0.02 * Math.sin(fore),
+          hy + 0.031 * cosFore,
+          hz - 0.031 * sinFore,
           0.052 * fit,
-          0.056 * fit,
+          0.056 * fit * cosFore,
           bu,
           cuff - 12,
           5,
           1.08,
           angle,
+          0.056 * fit * sinFore,
         ],
         wrist,
       ],
       'coat',
     );
-  else band(jacket, [upper, elbow, wrist], 'coat');
-  if (detail > 2) return;
-  const fz = hz + 0.044 * Math.sin(fore);
+  else band(jacket, [seam, crown, upper, elbow, wrist], 'coat');
+  if (detail > 2) {
+    band(hand, [
+      [hx, hy, hz, 0.034, 0.036],
+      [hx, hy - 0.118 * cosFore, hz + 0.118 * sinFore, 0.018, 0.019],
+    ]);
+    if (shopper)
+      band(shopper, [
+        [hx, hy - 0.108, hz, 0, 0],
+        [hx + 0.033 * side, hy - 0.19, hz, 0.085, 0.137],
+        [hx + 0.068 * side, hy - 0.476, hz, 0.085, 0.153],
+      ]);
+    return;
+  }
+  if (shopper) shoppingBag(g, point, shopper, hx, hy, hz, swing, side);
+  // Rotate palm and fingertips with the forearm, including when pointing.
+  const handAngle = shopper
+    ? 0
+    : seat
+      ? 1.423 * free + 1.89 * (read + gesture)
+      : fore * (phone ? 0.926 : 0.82);
+  const hc = Math.cos(handAngle),
+    hs = Math.sin(handAngle);
+  if (phone) {
+    // The handset rotates with the wrist. At rest the glass is turned in
+    // towards the hip; during a check the raised screen faces the reader.
+    const yaw = (1 - read) * 1.432;
+    const pitch = handAngle + 0.614 * read;
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw),
+      v = Math.cos(pitch),
+      h = Math.sin(pitch);
+    const mobile = (u: number, y: number, d: number) => {
+      const across = u * s + d * c;
+      return point(
+        hx - 0.025 * side + u * c - d * s,
+        hy - 0.062 * hc - y * v + across * h,
+        hz + 0.062 * hs + y * h + across * v,
+      );
+    };
+    g.beam(mobile(0, -0.042, 0), mobile(0, 0.102, 0), 0.073, [0.094, 0.102, 0.117], 0.011);
+    g.quad(
+      mobile(-0.032, 0.097, 0.007),
+      mobile(0.032, 0.097, 0.007),
+      mobile(0.032, -0.037, 0.007),
+      mobile(-0.032, -0.037, 0.007),
+      scale([0.48, 0.68, 0.86], 0.17 + 0.82 * read),
+      6,
+    );
+    g.beam(
+      mobile(-0.021, 0.076, -0.007),
+      mobile(-0.021, 0.093, -0.007),
+      0.013,
+      [0.191, 0.216, 0.237],
+    );
+  }
+  const fingers = (rings: Ring[]) => {
+    for (const r of rings) {
+      const v = r[1] - hy,
+        d = r[2] - hz;
+      r[1] = hy + v * hc + d * hs;
+      r[2] = hz + d * hc - v * hs;
+      r[10] = r[4] * hs;
+      r[4] *= hc;
+    }
+    band(hand, rings, 'solid', true);
+  };
+  const fz = hz;
   const separate = detail === 0;
   const palm: Ring[] = [
     [hx, hy + 0.019, hz, 0.029 * fit, 0.036 * fit, 0, 0, 0, 0.5],
@@ -556,37 +740,79 @@ function arm(
     for (let k = 0; k < 4; k++) {
       const a = hx - 0.006 * side,
         z0 = fz + (k - 1.68) * 0.017 * fit;
-      const length = [0.041, 0.057, 0.064, 0.056][k] * fit;
-      band(
-        hand,
-        [
-          [a, hy - 0.072, z0, 0.012, 0.011, 0, 0, 0, 0.81],
-          [a - 0.004 * side, hy - 0.092, z0, 0.01, 0.009, 0, 0, 0, 0.89],
-          [a - 0.015 * side, hy - 0.068 - length, z0 + 0.002, 0.008, 0.008, 0, 0, 0, 0.827],
-          [a - 0.022 * side, hy - 0.079 - length, z0 + 0.003, 0.004, 0.005, 0, 0, 0, 0.669],
-        ],
-        'solid',
-        true,
-      );
+      const length =
+        [0.041, 0.057, 0.064, 0.056][k] *
+        fit *
+        (shopper || phone ? 0.47 : k === 3 ? 1 + gesture * 0.34 : 1 - gesture * 0.48);
+      fingers([
+        [a, hy - 0.072, z0, 0.012, 0.011, 0, 0, 0, 0.81],
+        [a - 0.004 * side, hy - 0.092, z0, 0.01, 0.009, 0, 0, 0, 0.89],
+        [a - 0.015 * side, hy - 0.068 - length, z0 + 0.002, 0.008, 0.008, 0, 0, 0, 0.827],
+        [a - 0.022 * side, hy - 0.079 - length, z0 + 0.003, 0.004, 0.005, 0, 0, 0, 0.669],
+      ]);
     }
   } else
     palm.push(
       [hx - 0.012 * side, hy - 0.132, fz - 0.004, 0.014 * fit, 0.027 * fit, 0, 0, 0, 0.74],
       [hx - 0.021 * side, hy - 0.142, fz, 0.002, 0.005, 0, 0, 0, 0.65],
     );
-  band(hand, palm, 'solid', true);
+  fingers(palm);
   if (detail === 0)
-    band(
-      hand,
-      [
-        [hx, hy - 0.034, fz + 0.024, 0.016, 0.013],
-        [hx - side * 0.012, hy - 0.064, fz + 0.041, 0.013, 0.012],
-        [hx - side * 0.018, hy - 0.085, fz + 0.046, 0.004, 0.004],
-      ],
-      'solid',
-      true,
-    );
+    fingers([
+      [hx, hy - 0.034, fz + 0.024, 0.016, 0.013],
+      [hx - side * 0.012, hy - 0.064, fz + 0.041, 0.013, 0.012],
+      [hx - side * 0.018, hy - 0.085, fz + 0.046, 0.004, 0.004],
+    ]);
 }
+// Let the hem follow both knees. Each section spans the two thighs at
+// that height, so the skirt can open in the stride and settle at a stop.
+function hemline(band: Band, color: P, hip: number, steps: Step[], weight: number, detail: number) {
+  const ring = (drop: number, spread: number, light: number): Ring => {
+    const level = hip - drop;
+    const position = (p: Step) =>
+      level >= p.kneeY
+        ? (p.kneeZ * drop) / (hip - p.kneeY)
+        : p.kneeZ + ((p.z - p.kneeZ) * (p.kneeY - level)) / (p.kneeY - p.y);
+    const a = position(steps[0]),
+      b = position(steps[1]);
+    const depth = (b - a) * 0.5;
+    return [
+      weight * drop * 0.03,
+      level,
+      (a + b) * 0.5,
+      spread + 0.52 * Math.abs(depth),
+      spread * 0.773 + 0.082 * Math.abs(depth),
+      0,
+      0,
+      0,
+      light,
+      Math.atan2(depth, 0.128) * 0.82,
+      -0.008 * weight,
+    ];
+  };
+  const top = ring(0, 0.161, 0.62),
+    mid = ring(0.223, 0.198, 0.94);
+  const bottom = ring(0.486, 0.239, 0.73);
+  band(
+    color,
+    detail >= 2
+      ? [top, mid, bottom]
+      : [
+          top,
+          ring(0.092, 0.193, 0.89),
+          mid,
+          ring(0.363, 0.22, 0.97),
+          ring(0.471, 0.241, 0.91),
+          bottom,
+        ],
+    'bag',
+  );
+}
+
+function coatDrop(style: number, look?: Visitor) {
+  return look?.hem ?? [0.047, 0.023, 0.129, 0.031, 0.048, 0.028][style];
+}
+
 function body(
   band: Band,
   skinTone: P,
@@ -599,32 +825,38 @@ function body(
   twist: number,
   pelvis: number,
   cloth: P,
+  look?: Visitor,
 ) {
   const [, , collar, hem] = styles[style];
   const fine = style % 2 === 1;
   const bulky = style === 4 || style === 0;
   const w = fine ? 0.906 : 1;
-  const bottom = hip + [-0.047, -0.006, -0.129, -0.022, -0.038, -0.023][style];
+  const long = look?.outer === 'overcoat',
+    padded = look?.outer === 'quilted';
+  const bottom = hip - coatDrop(style, look);
   const lapel = shoulder + 0.031;
-  const waist = fine ? 0.145 : 0.164;
+  const waist = (fine ? 0.145 : 0.164) + (look?.waist ?? 0) * 0.57 + (padded ? 0.017 : 0);
+  const fullness = (look?.waist ?? 0) + (padded ? 0.015 : 0);
+  const drape = long ? 0.035 + 0.019 * Math.abs(pelvis * 10) : 0;
+  const fall = long ? pelvis * 2.94 : pelvis;
   const seat: Ring = [
     0,
     bottom,
-    -0.005,
-    w * (bulky ? 0.215 : 0.203),
-    style === 2 ? 0.16 : 0.143,
+    long ? 0.04 : 0.004,
+    w * (long ? 0.233 : bulky || padded ? 0.215 : 0.203),
+    (style === 2 ? 0.16 : 0.143) + drape,
     0,
     hem - 1,
     fine ? 36 : 43,
     0.84,
-    pelvis,
+    fall,
   ];
   const middle: Ring = [
     lean * 0.386,
     hip + 0.152,
-    forward * 0.26,
+    forward * 0.26 + fullness * 0.52,
     waist + 0.006,
-    0.116,
+    0.116 + fullness * 0.61,
     0,
     184,
     fine ? 36 : 40,
@@ -636,7 +868,7 @@ function body(
     shoulder - 0.116,
     forward - 0.003,
     w * 0.193,
-    0.123,
+    0.123 + fullness * 0.32,
     0,
     128,
     fine ? 37 : 42,
@@ -668,52 +900,56 @@ function body(
     twist,
   ];
   if (d >= 3) {
-    chest[3] *= 1.22;
+    opening[1] += 0.058;
+    chest[3] *= 1.05;
     chest[4] *= 1.17;
-    band(cloth, [seat, chest, opening], 'coat');
+    band(cloth, [seat, chest, line, opening], 'coat');
     return;
   }
   if (d === 2) {
     band(cloth, [seat, middle, chest, line, opening], 'coat');
   } else {
-    const trim = bulky ? 0.216 : 0.204;
+    const trim = long ? 0.233 : bulky || padded ? 0.216 : 0.204;
     const puff = style === 2 ? 0 : 0.014;
     band(
       cloth,
       [
-        [0, bottom - 0.009, -0.008, trim * w * 0.957, 0.142, 0, hem, 36, 0.5, pelvis],
+        [0, bottom - 0.009, seat[2], trim * w * 0.957, seat[4] * 0.967, 0, hem, 36, 0.5, fall],
         seat,
         [
           0,
           bottom + 0.028,
-          -0.006,
+          seat[2] * 0.94,
           trim * w,
-          style === 2 ? 0.163 : 0.143,
+          seat[4] * 0.982,
           0,
           hem - 6,
           fine ? 37 : 43,
           1.04,
-          pelvis,
+          fall,
         ],
         [
           lean * 0.18,
           bottom + 0.072,
-          0,
+          seat[2] * 0.86,
           (trim + puff) * w,
-          0.141,
+          0.141 + drape * 0.83,
           0,
           hem - 15,
           fine ? 36 : 42,
           0.99,
-          pelvis * 0.61,
+          fall * 0.78,
         ],
+        ...(long
+          ? [[0, hip - 0.023, 0.007, w * 0.217, 0.167, 0, hem - 24, 39, 0.954, pelvis] as Ring]
+          : []),
         middle,
         [
           lean * 0.66,
           hip + 0.265,
-          forward * 0.71,
-          (0.178 + puff) * w,
-          0.116,
+          forward * 0.71 + fullness * 0.41,
+          (0.178 + puff) * w + fullness * 0.3,
+          0.116 + fullness * 0.54,
           0,
           155,
           fine ? 35 : 44,
@@ -844,8 +1080,9 @@ function backpack(
   turn: number,
   bag: number | undefined,
   detail: number,
+  accent?: P,
 ) {
-  const c: P = bag === undefined ? [0.238, 0.137, 0.082] : bags[bag];
+  const c: P = bag === undefined ? (accent ?? [0.238, 0.137, 0.082]) : bags[bag];
   const x = lean * 0.62 + turn * 0.15,
     base = hip + 0.041;
   const row = (h: number, w: number, r: number, v: number, b: number): Ring => [
@@ -869,8 +1106,23 @@ function backpack(
     row(0.411, 0.068, 0.058, 0.146, 0.86),
     row(0.414, 0.001, 0.001, 0.145, 0.52),
   ];
-  band(c, detail < 2 ? full : [full[1], full[3], full[5]], 'bag');
-  if (detail > 1) return;
+  band(c, detail < 2 ? full : [full[1], full[3], full[4], full[6]], 'bag');
+  if (detail > 2) return;
+  if (detail === 2) {
+    band(
+      scale(c, 0.74),
+      [row(0.058, 0.09, 0.021, 0.265, 0.68), row(0.183, 0.116, 0.027, 0.265, 1)],
+      'bag',
+    );
+    for (const side of [-1, 1])
+      g.beam(
+        point(x + side * 0.091, base + 0.352, z - 0.147),
+        point(lean + side * 0.13, hip + 0.526, z - 0.031),
+        0.027,
+        leather,
+      );
+    return;
+  }
   const trim = scale(c, 0.67);
   band(
     trim,
@@ -899,37 +1151,36 @@ function backpack(
   g.beam(back(-0.097, 0.164, 0.297), back(0.097, 0.164, 0.297), 0.009, leather);
   g.beam(back(0.062, 0.164, 0.302), back(0.057, 0.128, 0.304), 0.008, [0.891, 0.687, 0.384]);
   for (const side of [-1, 1]) {
-    const u = side * 0.122 + lean,
-      sh = hip + 0.51,
-      rear = z + turn * side * 0.122;
+    const u = side * 0.122 + lean;
+    const rear = z + turn * side * 0.122;
     const harness = bag === undefined ? leather : scale(c, 0.57);
-    g.beam(back(side * 0.097, 0.357, 0.149), point(u, sh, rear - 0.055), 0.036, harness, 0.025);
-    g.beam(point(u, sh, rear - 0.055), point(u, sh + 0.002, rear + 0.058), 0.035, harness, 0.019);
-    g.beam(
-      point(u, sh + 0.002, rear + 0.058),
-      point(u + side * 0.03, hip + 0.353, rear + 0.109),
-      0.032,
+    webbing(
+      g,
+      point,
+      [
+        [x + side * 0.1, base + 0.352, rear - 0.146],
+        [u, hip + 0.497, rear - 0.095],
+        [u, hip + 0.533, rear - 0.049],
+        [u, hip + 0.544, rear + 0.014],
+        [u, hip + 0.519, rear + 0.077],
+        [u + side * 0.01, hip + 0.435, rear + 0.109],
+        [u + side * 0.023, hip + 0.354, rear + 0.113],
+        [u + side * 0.04, hip + 0.24, rear * 0.7 + 0.09],
+        [u + side * 0.048, hip + 0.159, rear * 0.5],
+      ],
+      0.019,
       harness,
-      0.02,
-    );
-    g.beam(
-      point(u + side * 0.03, hip + 0.353, rear + 0.109),
-      point(u + side * 0.048, hip + 0.159, rear),
-      0.032,
-      harness,
-      0.021,
     );
   }
 }
 // Clothing is a clue, facial identity is not. Each group of three in a
 // pursuit uses distinct faces even when the requested coats are identical.
 export function appearance(actor: Walker) {
-  const outfit = actor.coat ?? actor.id % styles.length;
-  const face =
-    actor.coat === undefined
-      ? (Math.floor(actor.id / 6) + Math.floor(outfit / 2)) % 3
-      : actor.id % 3;
-  return { outfit, face: 2 * face + (outfit % 2) };
+  if (actor.coat === undefined) {
+    const { outfit, face } = visitor(actor.id);
+    return { outfit, face };
+  }
+  return { outfit: actor.coat, face: 2 * (actor.id % 3) + (actor.coat % 2) };
 }
 
 export function pedestrians(
@@ -944,7 +1195,12 @@ export function pedestrians(
     sin = Math.sin(camera.yaw);
   const c = Math.cos(camera.pitch),
     s = Math.sin(camera.pitch);
-  const ground = height(camera);
+  const ground = height(camera) + (camera.lift || 0);
+  // A vertical body with room for a raised arm. Do not spend the closest
+  // two detail levels on somebody entirely behind the player.
+  const sideMargin = 0.79 * Math.hypot(1, c * span[0]) + 1.11 * Math.abs(s) * span[0];
+  const heightMargin = 1.36 * Math.hypot(1, span[1]);
+  const near: { actor: Walker; dist: number; range: number; floor: number }[] = [];
   for (const actor of walkers) {
     const dx = actor.x - camera.x,
       dz = actor.z - camera.z;
@@ -954,77 +1210,139 @@ export function pedestrians(
     const floor = height(actor);
     const dy = 0.87 - 1.68 + floor - ground;
     const depth = c * forward + dy * s;
-    const outside = (offset: number, slope: number) =>
-      Math.abs(offset) > depth * slope + 1.42 * Math.hypot(1, slope);
-    if (depth < -1.42 || outside(side, span[0]) || outside(dy * c - forward * s, span[1])) continue;
+    if (
+      depth < -1.35 ||
+      Math.abs(side) > depth * span[0] + sideMargin ||
+      Math.abs(dy * c - forward * s) > depth * span[1] + heightMargin
+    )
+      continue;
     const dist = Math.hypot(dx, dz);
     if (dist < 0.34) continue;
     const range = dist / camera.zoom;
-    const detail = range < 3.45 ? 0 : range < 7.6 ? 1 : range < 14 ? 2 : range < 35 ? 3 : 4;
+    if (actor.coat === undefined && range >= 32)
+      distant(g, camera, actor, visitor(actor.id), dist, floor);
+    else near.push({ actor, dist, range, floor });
+  }
+  // Limit the cost of fingers, eyelids and garment folds when several
+  // parties meet. Nobody is removed; pursuit actors keep their detail.
+  near.sort((a, b) => a.range - b.range);
+  for (let i = 0; i < near.length; i++) {
+    const { actor, range, dist, floor } = near[i];
+    const priority = actor.coat === undefined ? i : 0;
+    const detail =
+      range < 3.45 && priority < 3
+        ? 0
+        : range < 7.6 && priority < 8
+          ? 1
+          : range < 14 && priority < 18
+            ? 2
+            : 3;
     const id = actor.id,
       { outfit: style, face } = appearance(actor);
-    const hasBag = !actor.passing && (actor.bag !== undefined || id % 7 === 3);
+    const look = actor.coat === undefined ? visitor(id) : undefined;
+    const hasBag = !actor.passing && (actor.bag !== undefined || look?.carry === 'pack');
     const sex = style % 2;
-    const size = (sex ? 0.938 : 0.992) + 0.032 * Math.sin(id * 23.1);
-    const build = 1 + 0.043 * Math.cos(id * 17.45) + (face === 2 ? 0.058 : 0);
-    const idle = !!actor.idle;
+    const size = look?.size ?? (sex ? 0.938 : 0.992) + 0.032 * Math.sin(id * 23.1);
+    const build = look?.build ?? 1 + 0.043 * Math.cos(id * 17.45) + (face === 2 ? 0.058 : 0);
+    const idle = !!actor.idle,
+      seated = !!actor.seated;
     const effort = idle ? 0 : (actor.pace ?? 1);
-    const phone = actor.coat === undefined && !actor.companion && id % 11 === 2;
-    const looking = phone ? 0.5 + 0.5 * Math.sin(0.78 * time + id * 5) : 0;
-    const length = 1.308 + 0.068 * Math.cos(id * 3.4) - sex * 0.046;
-    const progress = actor.metres / (size * length) + id * 0.235 + 1,
+    const phone = !!look?.phone;
+    const gesture = look
+      ? attention(look, time, actor.companion || 0, !!actor.overlook)
+      : undefined;
+    const length = look?.length ?? 1.308 + 0.068 * Math.cos(id * 3.4) - sex * 0.046;
+    const progress = actor.metres / (size * length) + (look?.phase ?? id * 0.235) + 1,
       phase = progress - Math.floor(progress);
     const turn =
-      (1 - effort) * Math.sin(id * 6.73) * 0.34 + effort * Math.cos((phase - 0.055) * tau);
-    const weight = idle
-      ? 0.72 * Math.sin(id * 5.7) + 0.17 * Math.sin(time * 0.83 + id)
-      : Math.sin(phase * tau);
+      (1 - effort) * Math.sin(id * 6.73) * 0.26 + effort * Math.cos((phase - 0.055) * tau);
     const sway = Math.sin(id * 6.73 + time * (1.15 + 0.14 * Math.sin(id * 3.51)));
+    const resting = 0.7 * Math.sin(id * 5.7 + time * 0.38) + 0.19 * sway;
+    const weight = resting * (1 - effort) + Math.sin((phase - 0.049) * tau) * effort;
     const breathing = 0.0043 * sway;
-    const footHeight = detail < 4 ? footLevel(actor) : floor + 0.049;
+    const footHeight = footLevel(actor);
     g.offset =
       detail < 3 ? floor + Math.min(0.087, Math.max(-0.036, footHeight - floor)) : footHeight;
-    const hip = 0.927 - effort * (0.005 + 0.017 * Math.cos((phase - 0.053) * tau * 2));
+    const hip = seated
+      ? benchTop / size + 0.088
+      : 0.927 - effort * (0.005 + 0.017 * Math.cos((phase - 0.053) * tau * 2));
     const pelvis = 0.092 * turn;
-    const twist = -0.118 * turn + 0.028 * sway;
-    const lean = 0.018 * weight + 0.003 * sway;
+    const roll = look?.roll ?? 1;
+    const twist = -0.121 * turn * roll + 0.019 * sway + (gesture?.turn ?? 0) * 0.139;
+    const lean = (seated ? 0.024 : 0.022 + 0.021 * (1 - effort)) * weight * roll + 0.004 * sway;
+    const seatLean = id % 3 === 0 ? -0.076 : id % 3 === 1 ? 0.104 : 0.023;
     const posture =
-      0.021 + 0.008 * Math.sin(id * 14.2) + (face === 2 ? 0.017 : 0) + (idle ? 0 : 0.017);
+      (seated ? seatLean + 0.012 * sway : 0.019) +
+      (look?.tilt ?? (face === 2 ? 0.024 : 0.003)) +
+      0.017 * effort +
+      0.007 * weight * weight +
+      0.031 * (gesture?.checking ?? 0);
     const shoulder = hip + 0.506 + breathing;
     const angleX = Math.cos(actor.yaw),
       angleZ = Math.sin(actor.yaw);
-    const point: Pose = (x, y, z) => [
-      actor.x + size * (angleZ * x * build + angleX * z),
-      size * y,
-      actor.z + size * (angleZ * z - angleX * x * build),
-    ];
+    const legsScale = seated ? 0 : (look?.legRatio ?? 0);
+    const hipShift = seated ? 0 : weight * (0.021 + 0.017 * (1 - effort));
+    const point: Pose = (x, y, z) => {
+      const shift = hipShift * Math.max(0, 1 - Math.abs(hip - y) / 0.803);
+      const shoulderLine = weight * x * 0.044 * Math.max(0, 1 - Math.abs(y - shoulder) / 0.32);
+      x += shift;
+      return [
+        actor.x + size * (angleZ * x * build + angleX * z),
+        size *
+          (y +
+            shoulderLine +
+            legsScale * (y < hip ? y : hip - Math.min(1, (y - hip) / 0.51) * hip)),
+        actor.z + size * (angleZ * z - angleX * x * build),
+      ];
+    };
     const light = illumination(actor);
-    const shadeLevel = 0.908 + 0.172 * light.strength + 0.051 * Math.cos(id * 58);
-    const ambient = actor.coat === undefined;
-    const tint = ambient ? palettes[Math.floor(id / 6) % palettes.length] : fabric;
-    const coat: P = style === 2 ? scale(tint, 1.12) : tint;
-    const pants: P = ambient ? palettes[(id * 17 + 1) % palettes.length] : denim;
-    const band = tailor(g, point, style, detail, actor.yaw - light.yaw, shadeLevel, !!actor.ghost);
+    const shadeLevel = 0.938 + 0.17 * light.strength + 0.045 * Math.cos(id * 58);
+    const coat: P = look?.coat ?? (style === 2 ? scale(fabric, 1.12) : fabric);
+    const pants: P = look?.pants ?? denim;
+    const legStyle = look?.legStyle ?? style;
+    const yaw = actor.yaw - light.yaw;
+    const band = tailor(
+      g,
+      point,
+      style,
+      detail,
+      yaw,
+      shadeLevel,
+      !!actor.ghost,
+      !!look,
+      look?.outer === 'quilted',
+    );
+    const pantsBand =
+      legStyle === style ? band : tailor(g, point, legStyle, detail, yaw, shadeLevel, false, true);
     const bias = 0.003 + Math.min(0.026, dist * 0.00055);
     const level = Math.abs(footHeight - floor) < 0.075;
     decals.offset = g.offset;
     if (level) {
       decals.disc(actor.x, bias, actor.z, 0.42, 0.514, shade, 4);
-      if (detail < 4) cast(decals, actor, light.yaw, bias, light.strength);
+      cast(decals, actor, light.yaw, bias, light.strength);
     }
+    const skirt = look?.skirt ? ([] as Step[]) : undefined;
     for (const dir of [-1, 1]) {
       const start = phase + (dir < 0 ? 0.5 : 0),
-        x = dir * (sex ? 0.085 : 0.095);
-      const stance = idle ? 0.021 * dir * (0.73 + weight) : -0.014 * dir;
-      const ankle = idle
+        x = dir * ((sex ? 0.085 : 0.095) + (seated ? 0.018 * Math.cos(id * 3.78) + 0.013 : 0));
+      const stance = dir * ((1 - effort) * 0.023 * (0.81 + Math.sin(id * 2.59)) - 0.009 * effort);
+      const ankle = seated
         ? {
-            z: dir * 0.079 * Math.sin(id * 11.4 + 1),
+            z: 0.454 + dir * 0.107 * Math.sin(id * 6.79) + (id % 3 === 0 ? 0.085 : 0.013),
             y: 0.086,
-            kneeY: 0.512,
-            kneeZ: 0.047,
+            kneeY: 0.539,
+            kneeZ: 0.391 + 0.007 * dir,
             lift: 0,
           }
-        : stride(start, length, hip);
+        : idle
+          ? {
+              z: dir * 0.079 * Math.sin(id * 11.4 + 1),
+              y: 0.086,
+              kneeY: 0.512,
+              kneeZ: 0.047,
+              lift: 0,
+            }
+          : stride(start, length, hip);
       if (!idle && effort < 1) {
         ankle.z *= effort;
         ankle.y = 0.086 + (ankle.y - 0.086) * effort;
@@ -1056,16 +1374,56 @@ export function pedestrians(
           );
         }
       }
-      legs(band, style, detail, dir, x, hip, step, pants, pelvis, start, stance);
-      if (detail < 4) {
-        const armX = dir * (sex ? 0.186 : 0.207);
-        const swing = idle
-          ? 0.097 * dir + 0.07 * sway
-          : -dir * turn * (0.82 + 0.113 * Math.sin(id * 16));
-        const uy = shoulder + 0.012 * weight * dir;
+      const rollUp = soleRoll(start, step.lift, effort);
+      if (rollUp !== 0) {
+        const joint = legPose(
+          hip,
+          step.z,
+          step.y + Math.max(1.18 * rollUp, -0.63 * rollUp),
+          step.lift,
+        );
+        step.kneeY = joint.kneeY;
+        step.kneeZ = joint.kneeZ;
+      }
+      if (skirt) skirt.push(step);
+      legs(
+        pantsBand,
+        legStyle,
+        detail,
+        dir,
+        x,
+        hip,
+        step,
+        skirt ? [0.124, 0.114, 0.119] : pants,
+        pelvis,
+        start,
+        stance,
+        skirt ? 0.77 : (look?.cuff ?? 1),
+        coatDrop(style, look),
+        !!skirt,
+        effort,
+        seated,
+      );
+      {
+        const activeSide = look?.side ?? (id % 2 === 0 ? -1 : 1);
+        const shopper = look?.carry === 'shopping' && dir === activeSide;
+        const sling = look?.carry === 'sling' && dir === activeSide;
+        const armX = dir * (sex ? 0.186 : 0.207) * (look?.shoulders ?? 1);
+        // The upper arm trails the opposite knee. Its load changes its arc.
+        const swing =
+          -dir *
+            effort *
+            Math.cos((phase - 0.089) * tau) *
+            (look?.armSwing ?? 0.81) *
+            (shopper ? 0.34 : sling ? 0.68 : 1) +
+          (1 - effort) * (0.076 * dir + 0.113 * sway);
+        const uy = shoulder + 0.0036 * weight * dir * roll;
         const uz = posture + armX * twist;
-        const bend = idle ? Math.max(0, Math.sin(id * 11 + dir * 0.88)) : 0.22;
-        const grip = hasBag && id % 3 !== 2 && dir === (id % 2 === 0 ? -1 : 1) && !phone;
+        const bend =
+          (look?.armBend ?? 0.136) +
+          (1 - effort) * 0.128 * (1 + sway) +
+          0.054 * Math.sin((phase - 0.156) * tau) * dir * effort;
+        const grip = hasBag && id % 3 !== 2 && dir === activeSide && !phone;
         arm(
           g,
           point,
@@ -1082,22 +1440,30 @@ export function pedestrians(
           swing,
           twist,
           coat,
-          bend,
+          shopper ? 0.042 : bend,
+          activeSide === dir ? (gesture?.gesture ?? 0) : 0,
+          gesture?.checking ?? 0,
+          seated
+            ? id % 3 === 0 && dir === -1
+              ? 'bench'
+              : id % 3 === 1
+                ? 'lap'
+                : 'knee'
+            : undefined,
+          shopper ? look.accent : undefined,
         );
       }
     }
-    body(band, skin[face], style, detail, hip, lean, shoulder, posture, twist, pelvis, coat);
+    if (skirt) hemline(band, pants, hip, skirt, weight, detail);
+    body(band, skin[face], style, detail, hip, lean, shoulder, posture, twist, pelvis, coat, look);
     const headTurn =
-      twist * 0.27 +
-      0.073 * Math.sin(time * 0.92 + id * 7.43) +
-      0.183 * Math.pow(Math.sin(time * 0.5 + id * 11), 5) +
-      (actor.companion || 0) * (0.28 + 0.26 * Math.sin(time * 1.3 + id)) -
-      0.176 * looking;
+      twist * 0.29 + 0.063 * Math.sin(time * 0.92 + id * 7.43) + (gesture?.turn ?? 0);
     const headTilt =
-      (idle ? -0.029 : -0.058) -
-      0.39 * looking +
-      0.026 * sway +
-      (idle ? 0 : 0.014 * Math.sin(tau * phase * 2));
+      -0.025 -
+      0.025 * effort +
+      (gesture?.tilt ?? 0) +
+      0.023 * sway +
+      0.013 * Math.sin(tau * phase * 2) * effort;
     const ct = Math.cos(headTurn),
       st = Math.sin(headTurn),
       ca = Math.cos(headTilt),
@@ -1115,7 +1481,11 @@ export function pedestrians(
     const head: Pose = (x, y, z) => {
       const u = x * ct - z * st,
         v = x * st + z * ct;
-      return point(lean + u, base + y * ca + v * sa, posture + 0.011 + v * ca - y * sa);
+      return point(
+        lean + (u * (look?.jaw ?? 1)) / build,
+        base + y * ca + v * sa,
+        posture + 0.011 + v * ca - y * sa,
+      );
     };
     portrait(
       g,
@@ -1126,14 +1496,40 @@ export function pedestrians(
       !!actor.ghost,
       detail === 0 ? eyeClosure(id, time) : 0,
     );
-    if (sex && detail < 3) {
+    if (sex && face < 6 && detail < 3) {
       const hair =
-        style === face
-          ? band
-          : tailor(g, point, face, detail, actor.yaw - light.yaw, shadeLevel, !!actor.ghost);
+        style === face ? band : tailor(g, point, face, detail, yaw, shadeLevel, !!actor.ghost);
       hairstyle(hair, face, hip - 0.026, lean, posture + 0.011, headTurn, weight);
     }
-    if (hasBag) backpack(band, g, point, hip, lean, posture, twist, actor.bag, detail);
+    if (look && detail === 3) {
+      if (look.hat !== 'none')
+        tailor(
+          g,
+          head,
+          style,
+          detail,
+          yaw,
+          shadeLevel,
+          false,
+        )(look.accent, [
+          [0, 0.134, 0.011, 0.108, 0.126],
+          [0, 0.219, 0.009, 0.097, 0.111],
+          [0, 0.265, 0, 0, 0],
+        ]);
+      if (look.scarf)
+        band(look.accent, [
+          [lean, shoulder - 0.05, posture + 0.021, 0.141, 0.139],
+          [lean, shoulder + 0.078, posture, 0.111, 0.118],
+        ]);
+    }
+    if (look && detail <= 2) {
+      headwear(g, head, look, detail, yaw, shadeLevel);
+      if (look.scarf) scarf(band, look, lean, shoulder, posture, twist, weight, detail);
+      if (look.carry === 'sling')
+        satchel(g, point, band, look, hip, lean, posture, twist, weight, detail);
+    }
+    if (hasBag)
+      backpack(band, g, point, hip, lean, posture, twist, actor.bag, detail, look?.accent);
   }
   g.offset = decals.offset = 0;
 }

@@ -10,7 +10,41 @@ const portraits = [
   [203, 10, 121, 222, 0.955, 539, 9, 117, 220, 845],
   [203, 8, 125, 237, 1.02, 536, 7, 120, 231, 842],
   [200, 7, 115, 219, 0.957, 542, 6, 112, 221, 846],
+  [191, 7, 122, 238, 1, 535, 6, 121, 232, 853],
+  [191, 6, 119, 236, 1.03, 532, 6, 119, 231, 856],
+  [192, 7, 108, 231, 1.065, 537, 8, 108, 226, 857],
+  [189, 5, 120, 235, 0.954, 534, 6, 119, 232, 866],
+  [192, 6, 116, 236, 1.014, 538, 6, 115, 230, 854],
+  [192, 7, 126, 240, 0.974, 536, 8, 120, 231, 856],
 ];
+// The second, smaller sheet sits to the right of the pursuit cast. Keep
+// calibration and eyelid positions in the artist's 1024 x 1536 coordinates.
+const uAt = (face: number, x: number) => (face < 6 ? x : 1024 + x * 0.75) / 1792;
+const vAt = (face: number, y: number) => (((face % 6) * 256 + y) * (face < 6 ? 1 : 0.75)) / 1536;
+
+// A head at 32 m spans just a few pixels. Reuse the same calibrated
+// brow and chin in two small spans; no extra image or vertex is needed.
+export const distantFaces = portraits.map(
+  ([front, top, eye, chin, width, ear, crown, level, lower, rear], face) => {
+    const frame = (x: number, profile: boolean, sign = 1) => {
+      const half = (profile ? 85 : 72 * width) * sign;
+      return {
+        right: uAt(face, x + half),
+        left: uAt(face, x - half),
+        top: vAt(face, (profile ? crown : top) + 11),
+        middle: vAt(face, (profile ? level : eye) - 21),
+        bottom: vAt(face, (profile ? lower : chin) - 10),
+      };
+    };
+    return {
+      front: frame(front, false),
+      back: frame(rear, false),
+      left: frame(ear - 25, true),
+      right: frame(ear - 25, true, -1),
+    };
+  },
+);
+
 // Fraction from crown to chin, half-width, face and nape depth, nose relief.
 // The row at eye height is recessed below the brow. Below the ears the
 // surface folds under the jaw, rather than continuing vertically to the coat.
@@ -59,7 +93,7 @@ type Vertex = {
 };
 function headMesh(index: number, detail: number) {
   const [cx, crown, eye, chin, w, ear, top, profileEye, base, bx] = portraits[index];
-  const long = index === 1 || index === 3,
+  const long = index === 1 || index === 3 || index === 7,
     grey = index === 2;
   const { rows, angles } = levels[detail];
   const circle = angles.concat(
@@ -111,10 +145,10 @@ function headMesh(index: number, detail: number) {
         x,
         y: (1 - t) * height + rise,
         z,
-        u: u / 1024,
-        v: (index * 256 + v) / 1536,
-        sideU: sideX / 1024,
-        sideV: (index * 256 + py - rise * 930) / 1536,
+        u: uAt(index, u),
+        v: vAt(index, v),
+        sideU: uAt(index, sideX),
+        sideV: vAt(index, py - rise * 930),
         weight: sideWeight,
         light,
         rim: Math.max(0, outer * 0.65 + rear * 0.39),
@@ -134,10 +168,9 @@ type LidPoint = { top: Vertex; bottom: Vertex };
 // lid travels over the same recessed surface even on a three-quarter view.
 function eyelids(vertices: Vertex[], triangles: number[], index: number) {
   const [center, , eye] = portraits[index];
-  const row = index * 256;
   const skin = (px: number, py: number): Vertex => {
-    const u = px / 1024,
-      v = (row + py) / 1536;
+    const u = uAt(index, px),
+      v = vAt(index, py);
     for (let i = 0; i < triangles.length; i += 3) {
       const a = vertices[triangles[i]],
         b = vertices[triangles[i + 1]],
@@ -172,6 +205,12 @@ function eyelids(vertices: Vertex[], triangles: number[], index: number) {
     [-26, 29],
     [-28, 30],
     [-28, 29],
+    [-31, 31],
+    [-29, 30],
+    [-31, 30],
+    [-29, 32],
+    [-30, 31],
+    [-31, 32],
   ][index];
   return eyes.map((dx) =>
     [-1, -0.76, -0.48, 0, 0.48, 0.76, 1].map((s) => {
@@ -196,7 +235,7 @@ function blink(
       a.y + (b.y - a.y) * r,
       a.z + (b.z - a.z) * r + 0.0018 * Math.sin(r * Math.PI),
     );
-    g.values.push(
+    g.vertex(
       p[0],
       p[1] + g.offset,
       p[2],
@@ -237,6 +276,12 @@ const neckSamples = [
   [505, 202, 237, 26],
   [523, 201, 231, 42],
   [519, 190, 229, 35],
+  [531, 200, 234, 39],
+  [506, 209, 236, 31],
+  [523, 198, 232, 41],
+  [518, 197, 231, 36],
+  [538, 203, 234, 29],
+  [511, 202, 237, 31],
 ];
 export function neck(
   g: Geometry,
@@ -264,8 +309,8 @@ export function neck(
         s = Math.sin(a),
         c = Math.cos(a);
       const p = pose(s * rx * fat, y, c * rz + d);
-      const u = (cx - c * w) / 1024,
-        v = (index * 256 + top + portion * (bottom - top)) / 1536;
+      const u = uAt(index, cx - c * w),
+        v = vAt(index, top + portion * (bottom - top));
       const value =
         shade *
         light *
@@ -275,7 +320,7 @@ export function neck(
     if (last.length)
       for (let j = 0; j < count; j++) {
         const k = (j + 1) % count;
-        g.values.push(...last[j], ...last[k], ...ring[k], ...last[j], ...ring[k], ...ring[j]);
+        g.vertices(last[j], last[k], ring[k], last[j], ring[k], ring[j]);
       }
     last = ring;
   }
@@ -297,7 +342,7 @@ export function portrait(
   for (const i of mesh.triangles) {
     const { u, v, sideU, sideV, light, rim, weight } = mesh.vertices[i];
     const p = posed[i];
-    g.values.push(
+    g.vertex(
       p[0],
       p[1] + g.offset,
       p[2],
