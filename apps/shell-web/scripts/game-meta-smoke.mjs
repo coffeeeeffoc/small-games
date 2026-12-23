@@ -66,7 +66,26 @@ try {
     await page.getByRole('searchbox').fill('神机合阵');
     await expect(page.locator('.game-history')).toHaveCount(1);
     await press(page.getByRole('link', { name: '进入游戏', exact: true }));
-    await expect(page.frameLocator('iframe').locator('#start-defense')).toBeVisible();
+    const frame = page.frameLocator('iframe');
+    const canvas = frame.locator('#GameCanvas');
+    await expect(canvas).toBeVisible({ timeout: 30000 });
+    await expect
+      .poll(() => canvas.evaluate(() => globalThis.__mergeFront?.snapshot().ready), {
+        timeout: 30000,
+      })
+      .toBe(true);
+    await press(page.getByRole('button', { name: '返回目录', exact: true }));
+    await expect(page.locator('.game-history')).toHaveCount(1);
+    await page.getByRole('searchbox').fill('外滩漫游');
+    await expect(page.locator('.game-history')).toHaveCount(1);
+    await press(page.getByRole('link', { name: '进入游戏', exact: true }));
+    const enter = frame.locator('#enter-world');
+    await expect(enter).toBeVisible({ timeout: 30000 });
+    await press(enter);
+    await expect(frame.locator('main')).toHaveAttribute('data-phase', 'playing', {
+      timeout: 30000,
+    });
+    await page.screenshot({ path: `${evidence}/bund-${width}.jpg`, quality: 86 });
     await press(page.getByRole('button', { name: '返回目录', exact: true }));
     await expect(page.locator('.game-history')).toHaveCount(1);
     await press(page.getByRole('button', { name: '简洁一览', exact: true }));
