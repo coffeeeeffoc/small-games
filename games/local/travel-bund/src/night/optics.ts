@@ -97,8 +97,6 @@ varying vec2 st;
 varying vec3 rgb,point;
 varying float kind,dist;
 uniform sampler2D ground;
-uniform vec2 viewport;
-uniform float rotateScreen;
 vec3 fog(vec3 c){
  float h=clamp((dist-80.)*.000167,0.,.45);
  return mix(c,vec3(.412,.405,.54),h);
@@ -133,28 +131,39 @@ void main(){
 export const sceneFragment =
   surface +
   `
-uniform sampler2D walkers,boat,trees,traffic,reflection,signs,arcade;
+uniform sampler2D walkers,boat,trees,traffic,portraits,signs,arcade;
+// Dry stone and asphalt use world-space albedo. Only river() reads the
+// reflected skyline. A light pool stays under its lamp as the player turns.
 vec3 pavement(float road,float lawn,float slope){
- vec2 p=point.xz;float range=length(point-eye);
- float slab=texture2D(ground,fract(p/4.1)).r;
- float grain=texture2D(ground,fract(p/.84)).g;
- float stone=mix(slab,.43,smoothstep(19.,66.,range));
- vec2 screen=gl_FragCoord.xy/viewport;
- if(rotateScreen>.5)screen=vec2(1.-screen.y,screen.x);
- vec2 rip=vec2(.039*(grain-.465),.15*(stone-.5)+.045*(grain-.42));
- vec3 ref=texture2D(reflection,screen+rip).rgb;
- vec3 ray=normalize(point-eye);
- float f=pow(clamp(1.+ray.y,0.,1.),2.);
- float sheen=clamp(1.03-stone,.11,.86)*(.058+.38*f)*(.63+.53*grain);
- vec3 c=rgb*(.03+stone*1.14+grain*.44)*vec3(.72,.82,1.);
- vec2 seams=abs(fract(p/vec2(1.,.5))-.5);
- c*=1.-.48*smoothstep(.47,.5,max(seams.x,seams.y))*(1.-smoothstep(6.,24.,range));
- c=mix(c,ref*vec3(.93,.81,.8),sheen*(1.-.74*road));
- if(road>.5)c+=vec3(.01,.024,.043);
- if(lawn>.5)c=vec3(.074,.16,.118)*(.48+stone+grain*.25);
+ vec2 p=point.xz;
+ float range=length(point-eye);
+ float close=1.-smoothstep(10.,36.,range);
+ float wide=texture2D(ground,p/4.7).r;
+ float grit=texture2D(ground,p/.72).g;
+ if(lawn>.5)return vec3(.079,.163,.109)*(.53+wide+grit*.21);
+ if(road>.5){
+    float aggregate=texture2D(ground,p.yx/.31).g;
+    return rgb*vec3(.96,1.01,1.06)*(.68+wide*.34+grit*.31+aggregate*.34);
+ }
+ // Larger warm granite blocks on the mall, cooler running bond on the quay.
+ float mall=step(.35,rgb.r)*(1.-slope);
+ vec2 coursed=mix(p,vec2(dot(p,vec2(.954,-.30)),dot(p,vec2(.30,.954))),mall);
+ vec2 grid=coursed/mix(vec2(.92,.48),vec2(1.06,.54),mall);
+ float grain=texture2D(ground,grid/vec2(4.,8.)).r;
+ grid.x+=.5*mod(floor(grid.y),2.);
+ vec2 id=floor(grid);
+ vec2 uv=fract(grid);
+ vec2 edge=min(uv,1.-uv)*vec2(1.,.51);
+ float joint=min(edge.x,edge.y);
+ float variation=hash(id+vec2(.17,.6))-.5;
+ float value=.47+grain*.74+max(.29,grit)*.33+max(.32,wide)*.16;
+ value+=variation*.12*(.38+.62*close);
+ value*=1.-close*.19*(1.-smoothstep(.0015,.008,joint));
+ value+=close*.043*(1.-smoothstep(0.,.009,abs(joint-.012)));
+ vec3 c=rgb*mix(vec3(.83,.852,.89),vec3(.819,.865,.902),mall)*value;
  if(slope>.5){
-  float line=smoothstep(.81,1.,fract(point.y*5.4));
-  c+=vec3(1.,.71,.46)*line*.23*(1.-smoothstep(9.,55.,range));
+   float line=smoothstep(.81,1.,fract(point.y*5.4));
+   c+=vec3(1.,.71,.46)*line*.18*(1.-smoothstep(9.,55.,range));
  }
  return c;
 }
@@ -164,7 +173,7 @@ void main(){
  else if(kind<1.5)color*=texture2D(walkers,st);
  else if(kind<2.5)color*=texture2D(boat,st);
  else if(kind<3.5)color*=texture2D(trees,st);
- else if(kind<4.5)color.a=.83*(1.-smoothstep(.0,.5,length(st-.5)));
+ else if(kind<4.5)color.a=.724*(1.-smoothstep(.0,.5,length(st-.5)));
  else if(kind<5.5){float d=length(st-.5);color.a=1.23*exp(-d*10.)+.09*exp(-d*3.7);}
  else if(kind<6.5)color.rgb=rgb;
  else if(kind<7.5){gl_FragColor=vec4(rgb,exp(-18.*dot(st-.5,st-.5)));return;}
@@ -172,8 +181,8 @@ void main(){
  else if(kind<11.5||kind>16.5&&kind<17.5)color.rgb=pavement(step(9.5,kind)*step(kind,10.5),step(10.5,kind)*step(kind,11.5),step(16.5,kind));
  else if(kind<12.5){
    float k=length(st-.5);
-   float tex=texture2D(ground,fract(point.xz/4.1)).r;
-   color.a=.61*exp(-k*5.)*(1.-smoothstep(.21,.5,k))*(1.42-tex);
+   float tex=texture2D(ground,point.xz/4.7).r;
+   color.a=.35*exp(-k*k*18.)*(1.-smoothstep(.27,.5,k))*(.6+tex*.8);
  }else if(kind<13.5){
    float x=abs(fract(st.x*4.)-.5);
    float d=min(x,2.5*min(st.y,abs(st.y-.664)));
@@ -185,7 +194,19 @@ void main(){
   vec2 q=(st-.5)*vec2(8.,1.5);
   color.a=exp(-dot(q,q)*3.)*.53;
  }else if(kind<16.5)color.a=.64;
- else if(kind>19.5){
+ else if(kind>25.75){
+   vec2 uv=st*vec2(.84,1.11);
+   float weave=texture2D(ground,uv).g;
+   color.rgb=mix(rgb,vec3(dot(rgb,vec3(.29,.57,.14))),.084)*(.82+.263*weave);
+ }else if(kind>24.5){
+   color.a=(kind-25.)*exp(-11.*dot(st-.5,st-.5))*(1.-smoothstep(.33,.5,length(st-.5)));
+ }else if(kind>20.5){
+   vec3 head=texture2D(portraits,st).rgb;
+   vec3 side=texture2D(portraits,rgb.yz).rgb;
+   float ghost=step(22.5,kind);
+   color.rgb=mix(head,side,clamp(kind-21.-2.*ghost,0.,1.))*rgb.r;
+   color.rgb*=mix(vec3(1.,.975,1.015),vec3(.82,1.23,1.36),ghost);
+ }else if(kind>19.5){
    // Rivets along both edges of the trusses, expressed in metres. Fade
    // the high-frequency detail before it can shimmer at a distance.
    float edge=min(st.y,1.-st.y);

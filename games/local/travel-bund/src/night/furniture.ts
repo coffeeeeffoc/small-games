@@ -43,6 +43,42 @@ export function walkingSurface(p: Point) {
   return height(p);
 }
 
+// Extra material on top of the route graph: the mall is paved above the
+// base terrain, as are the zebra stripes, park lanes and steel bridge deck.
+// Decals and shoe soles use the same height, the camera keeps a smooth grade.
+const paving = (paths as import('./street.ts').Way[])
+  .filter((w) => w.type === 'pedestrian' || w.type === 'crossing' || w.type === 'park')
+  .map((w) => ({
+    ...w,
+    ux: w.dx / w.length,
+    uz: w.dz / w.length,
+    edge: w.radius + (w.type === 'pedestrian' ? 0.98 : 0),
+  }));
+export function footLevel(p: Point) {
+  const surface = walkingSurface(p);
+  if (p.z < -642 && p.z > -761) {
+    const l = Math.hypot(30, 104),
+      dx = p.x + 420.5,
+      dz = p.z + 648;
+    const across = Math.abs((104 * dx + 30 * dz) / l),
+      along = (30 * dx - 104 * dz) / l;
+    if (along >= 0 && along <= l && across >= 7 && across <= 10.6)
+      return 0.733 + (Math.min(along, l - along) * 1.1) / l;
+  }
+  if (surface !== height(p) || (surface >= 3.15 && p.z >= -400)) return surface;
+  let offset = 0;
+  for (const w of paving) {
+    const x = p.x - w.a.x,
+      z = p.z - w.a.z;
+    if (Math.abs(x * w.uz - z * w.ux) > w.edge) continue;
+    const d = x * w.ux + z * w.uz;
+    if (d < 0 || d > w.length) continue;
+    if (w.type === 'pedestrian') return surface + 0.055;
+    offset = Math.max(offset, w.type === 'park' ? 0.045 : d % 1.11 < 0.5 ? 0.048 : 0.016);
+  }
+  return surface + offset;
+}
+
 const panels = [
   ...junctions.slice(0, 8).map((j: (string | number)[]) => [j[0], '中 山 东 一 路']),
   ['和平饭店', 'F A I R M O N T    P E A C E    H O T E L'],

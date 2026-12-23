@@ -16,6 +16,7 @@ export const assets: Record<string, string> = {
   trees: 'trees.png',
   boat: 'boat.png',
   walkers: 'walkers.jpg',
+  portraits: 'portraits.jpg',
   arcade: 'arcade.jpg',
   heritage: 'heritage.jpg',
   salon: 'salon.jpg',
@@ -107,12 +108,14 @@ export function createRenderer(gl: GL, art: Art) {
         new Uint8Array([255, 255, 255, 255]),
       );
     if (key === 'ground') {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     }
   }
-  // A small shared reflection buffer keeps the skyline in register in the river
-  // and wet stone. It never fetches textures while the camera is turning.
+  // Only the river needs a reflection buffer. The eighth city sampler is
+  // available for the portrait atlas without another draw or texture fetch.
   const mw = 512,
     mh = 256,
     fb = gl.createFramebuffer(),
@@ -146,6 +149,7 @@ export function createRenderer(gl: GL, art: Art) {
     mobile = mesh([]);
   const flow = new Traffic(),
     dynamic = new Geometry(),
+    decals = new Geometry(),
     shells = new Geometry();
   let scratch = new Float32Array(0),
     draws = 0,
@@ -249,11 +253,10 @@ export function createRenderer(gl: GL, art: Art) {
       skyline(false);
       begin(
         city,
-        ['walkers', 'boat', 'trees', 'ground', 'traffic', 'reflection', 'signs', 'arcade'],
+        ['walkers', 'boat', 'trees', 'ground', 'traffic', 'portraits', 'signs', 'arcade'],
         w < h,
       );
       camera(city, false);
-      gl.uniform2f(city.loc('viewport'), w, h);
       gl.enable(gl.BLEND);
       if (active) {
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE);
@@ -261,7 +264,12 @@ export function createRenderer(gl: GL, art: Art) {
       }
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       draw(city, fixed);
-      moving(dynamic, cam, time, view.span, layer, flow);
+      moving(dynamic, cam, time, view.span, layer, flow, decals);
+      // Contact shadows and lamp pools may overlap. Their transparent
+      // fringes must not occlude later decals, soles or the hems of coats.
+      gl.depthMask(false);
+      stream(decals);
+      gl.depthMask(true);
       stream(dynamic);
       this.draws = draws;
       this.triangles = triangles;

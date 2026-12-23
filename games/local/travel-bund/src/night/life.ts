@@ -77,37 +77,78 @@ const loops = circuits.map(([start, end, count]) => {
             : 2.25,
   };
 });
-function crowd(t: number, camera: Lens, span: number[], layer: EventLayer) {
+// A little time at each end is spent slowing down and turning. The same
+// smooth arc length drives feet and translation. Re-entering the frustum
+// never restarts a gait or resets somebody's facing direction.
+export function promenade(phase: number, length: number) {
+  const brake = Math.min(0.86, length * 0.19);
+  const span = length + brake;
+  const back = phase > span;
+  const d = back ? 2 * span - phase : phase;
+  const pace = Math.min(1, Math.max(0, Math.min(d, span - d) / brake));
+  const e = brake * pace * pace * 0.5;
+  const at = d < brake ? e : span - d < brake ? length - e : d - brake * 0.5;
+  const easing = (1 - pace) ** 2 * (1 + 2 * pace);
+  const angle =
+    (back ? Math.PI : 0) + (d < span * 0.5 ? -1 : 1) * (back ? -1 : 1) * Math.PI * 0.5 * easing;
+  return { at, angle, pace, advance: back ? length * 2 - at : at };
+}
+function crowd(t: number, camera: Lens, span: number[], layer: EventLayer, flow: Traffic) {
   const walkers: Walker[] = [...(layer.people || [])],
     dx = Math.cos(camera.yaw),
     dz = Math.sin(camera.yaw);
   let id = 0;
   for (const { line, count, length, width } of loops) {
+    const lap = 2 * (length + Math.min(0.86, length * 0.19));
     for (let j = 0; j < count; j++) {
       id++;
-      const v = 1.25 + 0.287 * Math.sin(id * 31),
-        phase =
-          (length * 2 * ((j + 0.29 * Math.sin(id * 8)) / count + 0.157) + v * t + length * 0.087) %
-          (length * 2);
-      const back = phase > length,
-        offset = Math.sin(id * 3.73) * width;
-      const pos = along(line, back ? 2 * length - phase : phase, offset, true);
-      let x = pos.x - camera.x,
-        z = pos.z - camera.z;
-      const d = x * x + z * z;
-      if (d < 9) {
-        const f = 1.07 * (1 - Math.sqrt(d) / 3) * Math.sign(offset || 1);
-        pos.x -= Math.sin(pos.yaw) * f;
-        pos.z += Math.cos(pos.yaw) * f;
-        x = pos.x - camera.x;
-        z = pos.z - camera.z;
-      }
+      // Some visitors are walking together. They keep a shared pace, but
+      // their heads, arm swings, footfalls and personal space are independent.
+      const pair = width > 1.6 && j % 9 < 2 && (j % 9 === 1 || j + 1 < count);
+      const second = pair && j % 9 === 1 ? 1 : 0,
+        leader = id - second;
+      const v = 1.267 + 0.247 * Math.sin(leader * 31) - 0.109 * (pair ? 1 : 0);
+      const seed = (j - second + 0.29 * Math.sin(leader * 8)) / count + 0.2005;
+      const m = lap * seed + v * t + second * 0.164;
+      const u = promenade(m % lap, length);
+      const spread = width - (pair ? 0.582 : 0.132);
+      const offset =
+        Math.sin(leader * 3.73) * spread +
+        (pair ? (second - 0.5) * 0.91 : 0) +
+        0.109 * Math.sin(leader * 4.45 + t * 0.35);
+      const p = along(line, u.at, offset, true);
+      let x = p.x - camera.x,
+        z = p.z - camera.z;
+      const distance2 = x * x + z * z;
+      if (distance2 < 16) {
+        // Pick a passing side once on approach. Recomputing the sign
+        // every frame causes visitors to slide through a moving player.
+        const sx = -Math.sin(p.yaw),
+          sz = Math.cos(p.yaw);
+        const lateral = x * sx + z * sz,
+          alongPath = x * sz - z * sx;
+        const sign = flow.passing[id] || Math.sign(lateral || offset || 1);
+        flow.passing[id] = sign;
+        const ease = clamp((3.54 - Math.abs(alongPath)) / 2.8, 0, 1);
+        const shift = sign * clamp(0.91 - sign * lateral, 0, 1.1) * ease * ease * (3 - 2 * ease);
+        p.x += sx * shift;
+        p.z += sz * shift;
+        p.yaw -= alongPath * shift * 0.227;
+        x = p.x - camera.x;
+        z = p.z - camera.z;
+      } else flow.passing[id] = 0;
       const depth = x * dx + z * dz;
       if (depth < -2 || Math.abs(z * dx - x * dz) > span[0] * (depth + 7) + 4) continue;
       if (layer.clearStage && depth < 14 && depth > -0.5 && Math.abs(z * dx - x * dz) < 5.4)
         continue;
-      if (back) pos.yaw += Math.PI;
-      walkers.push({ ...pos, id, metres: t * v });
+      p.yaw += u.angle;
+      walkers.push({
+        ...p,
+        id,
+        metres: Math.floor(m / lap) * length * 2 + u.advance - lap * seed,
+        pace: u.pace,
+        companion: pair ? (second ? -1 : 1) * Math.cos(u.angle) : 0,
+      });
     }
   }
   return walkers;
@@ -127,9 +168,11 @@ const roadSegments = zhongshan.slice(1).map((b: Point, i: number) => {
 // queue behind the leading bus/car. Only their travel is affected.
 export class Traffic {
   last = -1;
+  passing = new Int8Array(loops.reduce((n, l) => n + l.count, 1));
   lanes: number[][] = [];
   advance(t: number, cam: Lens, targets: Walker[]) {
     const fresh = t < this.last || this.last < 0;
+    if (fresh) this.passing.fill(0);
     if (fresh)
       this.lanes = [0, 1, 2].map((l) =>
         Array.from(
@@ -419,7 +462,9 @@ export function moving(
   span: number[],
   layer: EventLayer,
   flow: Traffic,
+  decals: Geometry = g,
 ) {
+  decals.values.length = 0;
   g.values.length = 0;
   const front = (p: Point) =>
     Math.cos(cam.yaw) * (p.x - cam.x) + Math.sin(cam.yaw) * (p.z - cam.z) > -7;
@@ -430,23 +475,17 @@ export function moving(
   }
   for (const p of lamps.concat(streetLights, parkLights)) {
     if (!front(p)) continue;
-    g.offset = height(p);
-    g.disc(p.x, 0.083, p.z, 7.8, 8.9, [1, 0.482, 0.132], 12);
-    g.shade(p.x, p.z, 0.65, 0.73);
+    g.offset = decals.offset = height(p);
+    decals.disc(p.x, 0.083, p.z, 5.5, 5.5, [0.864, 0.55, 0.29], 12);
+    decals.shade(p.x, p.z, 0.65, 0.73);
     g.billboard(p.x, 2.355, p.z, 3.1, 3.1, cam, [1, 0.581, 0.156], 5);
-    const d = distance(p, cam);
-    if (d > 1 && d < 51) {
-      const px = cam.x + (p.x - cam.x) * 0.306,
-        pz = cam.z + (p.z - cam.z) * 0.306;
-      if (Math.abs(height(cam) - height(p)) < 0.5)
-        g.disc(px, 0.061, pz, 1.66, 4.35, [1, 0.486, 0.178], 12);
-    }
   }
-  g.offset = 0;
-  for (const p of seats) g.disc(p.x, height(p) + 0.044, p.z, 1.07, 1.71, [0.035, 0.035, 0.052], 4);
+  g.offset = decals.offset = 0;
+  for (const p of seats)
+    decals.disc(p.x, height(p) + 0.044, p.z, 1.07, 1.71, [0.035, 0.035, 0.052], 4);
   flow.advance(t, cam, layer.people || []);
   traffic(g, cam, flow);
-  pedestrians(g, cam, crowd(t, cam, span, layer), span);
+  pedestrians(g, cam, crowd(t, cam, span, layer, flow), span, t, decals);
   riverTraffic(g, t);
   for (const p of layer.props || []) prop(g, cam, p);
   const line = layer.route;

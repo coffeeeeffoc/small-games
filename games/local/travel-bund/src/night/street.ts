@@ -193,6 +193,8 @@ export type Walker = Point & {
   ghost?: boolean;
   passing?: boolean;
   idle?: boolean;
+  companion?: number;
+  pace?: number;
 };
 export type Prop = Point & {
   kind: string;
