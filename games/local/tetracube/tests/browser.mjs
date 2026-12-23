@@ -35,8 +35,21 @@ const report = {
 const snap = (p) => p.evaluate(() => globalThis.__tetracube?.snapshot());
 // pauseAt takes an absolute timestamp. Leave room for a slow renderer to process
 // the command before the target time, then start the input under test.
-const pauseFrameClock = async (p) =>
-  p.clock.pauseAt(new Date(await p.evaluate(() => Date.now() + 2000)));
+const pauseFrameClock = async (p) => {
+  const target = await p.evaluate(() => Date.now() + 2000);
+  await p.clock.pauseAt(new Date(target));
+  // Let in-flight frame callbacks drain. A final live tick can rewind Playwright's
+  // clock after pauseAt, leaving Creator's next frame almost two seconds ahead.
+  const settleMs = 3 * 16;
+  await p.clock.runFor(settleMs);
+  const gap = target + settleMs - (await p.evaluate(() => Date.now()));
+  if (gap > 0) await p.clock.fastForward(gap);
+  assert.equal(
+    await p.evaluate(() => Date.now()),
+    target + settleMs,
+    'frame clock settled before input',
+  );
+};
 const phase = (p, s) =>
   p.waitForFunction((s) => globalThis.__tetracube?.snapshot().screen === s, s);
 const idle = (p) => p.waitForFunction(() => !globalThis.__tetracube?.snapshot().animating);
@@ -346,9 +359,10 @@ try {
           assert((await snap(p)).steps > steps, 'piece can move with ' + drawer + ' open');
           const elapsed = (await snap(p)).elapsedMs;
           await p.clock.runFor(400);
+          const advanced = (await snap(p)).elapsedMs - elapsed;
           assert(
-            (await snap(p)).elapsedMs > elapsed + 200,
-            'simulation continues with drawer open',
+            advanced > 200,
+            `simulation continues with drawer open (${width} ${drawer}: ${advanced}ms)`,
           );
           await capture(p, 'drawer-' + drawer + '-' + width);
           await press(p, drawer + '-open', mobile);
