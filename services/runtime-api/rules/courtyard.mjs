@@ -16,7 +16,8 @@ export default {
   durationMs,
   duel: true,
   pollMs: 750,
-  description: '先抽棋种，再抽家规。胜三分、和一分，双方每天首场有效对局计分。上刀山由电脑补东家。',
+  description:
+    '随机选一种棋，再随机选玩法。赢一盘得 3 分，平局得 1 分。每天和同一人只算第一盘有效对局。上刀山由电脑当东家。',
   modes: variants.map((r) => ({ id: r.id, title: r.title + ' · ' + r.label })),
   pickMatchMode: () => drawMode(randomInt),
   turnClock: {

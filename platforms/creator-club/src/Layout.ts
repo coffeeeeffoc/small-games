@@ -1,9 +1,8 @@
 import type { Club } from './Club';
 import { host } from './Host';
 import { Paint, clamp, cut } from './Paint';
-export type Box = { x: number; y: number; w: number; h: number; cx: number; bottom: number };
-export type Action = [string, (() => void) | null, string?, number?, string?];
-
+import type { Action, Box } from './Paint';
+export type { Action, Box } from './Paint';
 export function area(x: number, y: number, w: number, h: number): Box {
   return { x, y, w, h, cx: x + w / 2, bottom: y + h };
 }
@@ -138,6 +137,7 @@ function printedPanel(c: Club, pad: number, y: number, bottom: number, dx: numbe
   return area(x + rail, y + 12, width - 2 * dx - rail, height - 24);
 }
 export function header(c: Club, title: string, icon = 4, right?: Action): Box {
+  if (c.v.controls) return c.v.controls.header(title, icon, right);
   const v = c.v,
     { w, h, t } = v;
   const pad = v.wide ? Math.max(16, (w - 780) / 2) : 12;
@@ -294,11 +294,21 @@ export function list(
   const step = Math.min(min + 13, (b.h - (more ? 52 : 0)) / size);
   pager(c, b, data.length, size);
   if (!data.length) {
-    const iw = Math.min(110, b.h * 0.41);
+    const iw = Math.min(v.style === 'yard' ? 137 : 110, b.h * 0.41);
     const emptyIcon =
-      (
-        { friends: 20, rooms: 26, shop: 13, chat: 27, rank: 28, mail: 27 } as Record<string, number>
-      )[c.page] || 9;
+      v.style === 'yard'
+        ? ((
+            { friends: 5, rooms: 'rivals', chat: 'plane', rank: 'medal', mail: 9 } as Record<
+              string,
+              string | number
+            >
+          )[c.page] ?? 9)
+        : (
+            { friends: 20, rooms: 26, shop: 13, chat: 27, rank: 28, mail: 27 } as Record<
+              string,
+              number
+            >
+          )[c.page] || 9;
     const y = b.y + b.h * 0.38;
     if (b.h > 88) v.image(emptyIcon, b.cx, y, iw);
     caption(v, b, b.h > 88 ? y + iw * 0.57 + 21 : b.y + b.h * 0.5, empty);
@@ -317,8 +327,11 @@ export function drawer(c: Club, title: string, width: number, height: number) {
     y = (v.h - h) / 2;
   v.hits = [];
   v.box(-v.left, -v.top, v.screenW, v.screenH, '#00152299');
-  v.panel(x, y, w, h);
-  v.text(title, v.mid, y + 32, 22, v.t.ink, w - 32, true);
+  if (v.controls) v.controls.drawer(title, area(x, y, w, h));
+  else {
+    v.panel(x, y, w, h);
+    v.text(title, v.mid, y + 32, 22, v.t.ink, w - 32, true);
+  }
   return area(x + 16, y + 56, w - 32, h - 72);
 }
 export function overlays(c: Club) {
@@ -331,7 +344,8 @@ export function overlays(c: Club) {
       v.box(b.x, b.y + 3, b.w, 49, '#FFFDF2', 8, t.accent, 2);
       q.input.place(b.cx, b.y + 27, b.w - 12);
       v.hit('输入', b.x, b.y, b.w, 55, () => q.input?.focus());
-    } else v.paragraph(q.body, b.cx, b.y + 12, b.w - 8, 16, 3, t.sub, true);
+    } else if (v.controls) v.controls.prompt(q.body, b);
+    else v.paragraph(q.body, b.cx, b.y + 12, b.w - 8, 16, 3, t.sub, true);
     row(v, b, b.bottom - 48, [
       ['取消', () => c.hidePrompt()],
       [q.yes, () => c.acceptPrompt(), 'hot', -1, '确认'],
@@ -352,11 +366,15 @@ export function overlays(c: Club) {
   if (note) {
     const y = q ? h * 0.5 - 134 : c.page === 'play' ? h * 0.185 : h * 0.71;
     const icon = note === c.net.emoteText ? c.net.emoteIcon : 0;
-    const bw = Math.min(w - 28, Math.max(138, note.length * 16 + (icon ? 73 : 36)));
-    v.box(v.mid - bw * 0.5, y - 20, bw, 40, '#071E36F3', 19, '#FDE8AA', 1.3);
-    if (icon) v.image(icon, v.mid - bw * 0.5 + 23, y - 3, 46);
-    v.text(note, v.mid + (icon ? 20 : 0), y, 15, '#FFF4D2', bw - (icon ? 59 : 18), true);
+    if (v.controls) v.controls.notice(note, y, icon);
+    else {
+      const bw = Math.min(w - 28, Math.max(138, note.length * 16 + (icon ? 73 : 36)));
+      v.box(v.mid - bw * 0.5, y - 20, bw, 40, '#071E36F3', 19, '#FDE8AA', 1.3);
+      if (icon) v.image(icon, v.mid - bw * 0.5 + 23, y - 3, 46);
+      v.text(note, v.mid + (icon ? 20 : 0), y, 15, '#FFF4D2', bw - (icon ? 59 : 18), true);
+    }
   }
+  v.controls?.finish();
   if (c.trial && !q) {
     v.box(v.mid - 46, h - 19, 92, 19, '#752647', 6);
     v.text('开发试用', v.mid, h - 10, 13, '#FFE7BF', 85, true);

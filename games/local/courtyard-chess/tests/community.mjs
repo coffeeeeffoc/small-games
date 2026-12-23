@@ -51,6 +51,16 @@ try {
   );
   await a.steps('返回', '返回', '排行');
   await a.until((s) => s.hits.some((h) => h.id === '榜单名片-' + a.id), 'progress board');
+  for (const [board, hint] of [
+    ['level-score', '得分越高越靠前'],
+    ['level-time', '用时越短越靠前'],
+    ['points', '胜一局得 3 分'],
+    ['win-rate', '按获胜比例排名'],
+    ['progress', '通关越多越靠前'],
+  ]) {
+    await a.tap('榜单-' + board);
+    await a.until((s) => s.text.some((line) => line.includes(hint)), 'ranking switch ' + board);
+  }
   await a.steps('返回', '好友');
   await a.until((s) => has(s, '名片-' + b.id), 'online player');
   await a.steps('名片-' + b.id, '加好友');
@@ -61,9 +71,11 @@ try {
   await b.tap('返回');
   await a.steps('约战', 'well', '开始下棋');
   await a.until((s) => s.roomState === 'waiting', 'invitation');
+  await a.capture('invite');
   await b.steps('信箱', '私信与邀请');
   await b.until((s) => s.hits.some((h) => h.id.startsWith('信件-')), 'message received');
   await b.steps('信件-', '加入房间', '准备');
+  await b.capture('ready');
   await a.tap('准备');
   for (const p of parties) {
     const s = await p.until(active, 'friend game');
@@ -85,7 +97,7 @@ try {
       const seconds = Math.ceil(snapshot.game.remaining / 1000);
       assert(
         seconds > 0 &&
-          snapshot.text.some((t) => /^\d+s$/.test(t) && Math.abs(parseInt(t, 10) - seconds) <= 1),
+          snapshot.text.some((t) => /^\d+ 秒$/.test(t) && Math.abs(parseInt(t, 10) - seconds) <= 1),
         'turn clock hidden during disconnect',
       );
       assert(
@@ -93,6 +105,7 @@ try {
       );
     }
     assert(!away.game.input);
+    if (ply === 0) await second.capture('opponent-away');
     if (ply === 1) {
       assert(here.game.input);
       assert(here.text.some((t) => t.includes('请走棋')));
@@ -140,6 +153,8 @@ try {
   await second.context.setOffline(false);
   const late = await second.screen('result');
   assert.equal(late.game.winner, settled.game.winner);
+  await first.capture('victory');
+  await second.capture('timeout');
   assert(!late.game.input && late.game.reason.includes('超时'));
   for (const p of parties) await p.tap('继续匹配');
   for (const p of parties)
@@ -158,15 +173,15 @@ try {
   await b.screen('result');
   await a.tap('继续匹配');
   const queued = await a.until((s) => s.roomState === 'waiting', 'new queue');
+  await a.capture('waiting');
   if (process.argv.includes('--wait-for-timeout')) {
-    await a.capture('waiting');
     // Intentionally allow the real 90-second server deadline to pass.
     const expired = await a.until(
       (s) => s.roomState === 'expired' && has(s, '继续匹配'),
       'queue expired',
       105000,
     );
-    assert(!has(expired, '取消匹配') && !expired.text.includes('正在寻找棋友'));
+    assert(!has(expired, '取消匹配') && !expired.text.includes('正在找棋友'));
     await a.capture('queue-expired');
     await a.tap('继续匹配');
     const retry = await a.until((s) => s.roomState === 'waiting', 'fresh ticket');

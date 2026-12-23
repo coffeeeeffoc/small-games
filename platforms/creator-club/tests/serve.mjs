@@ -18,6 +18,7 @@ const mime = {
   '.html': 'text/html',
   '.wasm': 'application/wasm',
   '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
 };
 // Serve real compiled Creator assets in an isolated temp copy. All plugin
 // fixtures live only here. Never copy them into dist or user-visible test links.

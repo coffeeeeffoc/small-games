@@ -90,7 +90,7 @@ export async function phone(browser, id, options = {}) {
     );
     assert.equal(s.id, id);
     assert.equal(s.engine, 'Creator');
-    assert.equal(s.art, id === 'courtyard-chess' ? 134 : id === 'cops-robbers' ? 70 : 61);
+    assert.equal(s.art, id === 'courtyard-chess' ? 189 : id === 'cops-robbers' ? 70 : 61);
     assert.equal(s.saveFailed, false);
     if (!options.offline)
       assert.equal(

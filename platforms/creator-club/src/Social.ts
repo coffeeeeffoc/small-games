@@ -32,8 +32,8 @@ export function social(c: Club) {
       sy = b.y + profileH * 0.32;
     v.box(b.x, b.y, aw - (wide ? 11 : 0), profileH, t.soft, v.radius, t.line, 1.5);
     if (profileH > 209) {
-      v.image(16, b.x + aw * 0.18, sy + 7, Math.min(98, aw * 0.29));
-      v.image(17, b.x + aw * 0.82, sy + 7, Math.min(98, aw * 0.29));
+      v.image(v.style === 'yard' ? 'sun' : 16, b.x + aw * 0.18, sy + 7, Math.min(98, aw * 0.29));
+      v.image(v.style === 'yard' ? 'plane' : 17, b.x + aw * 0.82, sy + 7, Math.min(98, aw * 0.29));
     }
     avatar(c, cx, sy, Math.min(96, profileH * 0.52));
     v.text(n.name, cx, sy + 68, 22, t.ink, aw - 4, true);
@@ -72,7 +72,7 @@ export function social(c: Club) {
     if (stats) {
       const text =
         n.wallet.games +
-        ' 局有效成绩  ·  ' +
+        (v.style === 'yard' ? ' 局计入成绩  ·  ' : ' 局有效成绩  ·  ') +
         n.goods.filter((g) => n.owns(g.id)).length +
         ' 件装扮';
       v.text(text, cx, b.y + profileH - 21, 14, t.ink, aw - 18, true);
@@ -127,7 +127,7 @@ export function social(c: Club) {
       group,
       [
         '暂时没有其他在线玩家',
-        '在「在线」中点名片添加好友',
+        v.style === 'yard' ? '点「在线」，选一个人加好友' : '在「在线」中点名片添加好友',
         '没有待处理的申请',
         '还没有发出的申请',
       ][index],
@@ -259,7 +259,7 @@ function mail(c: Club) {
       const key = n.owner + '/' + (official ? '' : 'm/') + item.id,
         read = !!c.data.read[key];
       const y = r.y + r.h / 2;
-      v.image(item.coins ? 11 : 9, r.x + 27, y, 42);
+      v.image(item.coins ? (v.style === 'yard' ? 25 : 11) : 9, r.x + 27, y, 42);
       if (!read && !mine) v.dot(r.x + 40, y - 15, 5, '#EE5B3C');
       v.text(
         official ? cut(title, 18) : title,
@@ -311,7 +311,20 @@ function letter(c: Club) {
   const visible = rows.slice(c.index * page, (c.index + 1) * page);
   const height = Math.min(b.h - 57, (rows.length > page ? 81 : 88) + visible.length * 23);
   v.box(b.x, b.y, b.w, height, v.t.card + 'FC', v.radius, v.t.line, 1.6);
-  v.image(official ? (item.compensation ? 11 : 27) : 9, b.x + 30, b.y + 30, 43);
+  v.image(
+    official
+      ? item.compensation
+        ? v.style === 'yard'
+          ? 25
+          : 11
+        : v.style === 'yard'
+          ? 'bell'
+          : 27
+      : 9,
+    b.x + 30,
+    b.y + 30,
+    43,
+  );
   v.text(heading, b.x + 58, b.y + 19, 19, v.t.ink, b.w - 70, true, 'left');
   const received = n.wallet.receipts.includes('bulletin:' + item.id);
   const grant = official && item.compensation;
@@ -718,7 +731,13 @@ export function rooms(c: Club) {
     b,
     y + 54,
     [
-      [v.street ? '人机追逐' : '人机与同机', () => c.open('setup'), 'quiet', 0, '人机对战'],
+      [
+        v.style === 'yard' ? '和电脑下' : v.street ? '人机追逐' : '人机与同机',
+        () => c.open('setup'),
+        'quiet',
+        0,
+        '人机对战',
+      ],
       ['邀请好友', () => c.open('friends', '好友'), 'quiet', 5, '好友约战'],
     ],
     46,
@@ -737,7 +756,7 @@ export function rooms(c: Club) {
     c,
     info,
     n.rooms,
-    '暂无公开房间，可以创建或匹配',
+    v.style === 'yard' ? '还没有公开房间，来开一间吧' : '暂无公开房间，可以创建或匹配',
     (r, box) => {
       const y = box.y + box.h * 0.5;
       const title = c.g.duels.find((a) => a.id === r.mode)?.name || c.g.title;
@@ -893,26 +912,39 @@ export function ranking(c: Club) {
     b = header(c, '排行榜', 6, ['刷新', () => rank(c), 'accent']);
   const mode = c.g.modes.find((m) => m.id === c.mode) || c.g.modes[0];
   const duel = ['points', 'win-rate'].includes(c.board);
-  const change = (direction: number) => {
-    c.board =
-      boards[
-        (boards.findIndex((a) => a[0] === c.board) + direction + boards.length) % boards.length
-      ][0];
+  const active = boards.findIndex(([key]) => key === c.board);
+  const choose = (i: number) => {
+    c.board = boards[i][0];
     c.index = 0;
     rank(c);
   };
-  v.button('上一榜', '〈', b.x, b.y, 54, 46, () => change(-1), 'quiet');
-  v.button('下一榜', '〉', b.x + b.w - 54, b.y, 54, 46, () => change(1), 'quiet');
-  v.text(
-    boards.find((a) => a[0] === c.board)?.[1] + (c.board === 'level-time' ? ' ↑' : ' ↓'),
-    b.cx,
-    b.y + 20,
-    19,
-    t.ink,
-    b.w - 116,
-    true,
-  );
-  let y = b.y + 50;
+  let y = b.y;
+  if (v.controls) {
+    const names = ['闯关', '高分', '最快', '积分', '胜率'];
+    const choices: Action[] = boards.map(([key], i) => [
+      names[i],
+      () => choose(i),
+      'light',
+      -1,
+      '榜单-' + key,
+    ]);
+    y += v.controls.filters(b, choices, active, boards.length);
+  } else {
+    const change = (direction: number) =>
+      choose((active + direction + boards.length) % boards.length);
+    v.button('上一榜', '〈', b.x, b.y, 54, 46, () => change(-1), 'quiet');
+    v.button('下一榜', '〉', b.x + b.w - 54, b.y, 54, 46, () => change(1), 'quiet');
+    v.text(
+      boards[active]?.[1] + (c.board === 'level-time' ? ' ↑' : ' ↓'),
+      b.cx,
+      b.y + 20,
+      19,
+      t.ink,
+      b.w - 116,
+      true,
+    );
+    y += 50;
+  }
   if (!duel) {
     const modes = c.g.modes.filter((m) => m.rank !== false);
     const opts: Action[] = [
@@ -947,7 +979,12 @@ export function ranking(c: Club) {
         -1,
         '选择关卡',
       ]);
-    row(v, b, y, opts, 45);
+    if (v.controls && modes.length === 1) {
+      // A single mode should never look like a button that does nothing.
+      const w = opts.length > 1 ? b.w * 0.59 : b.w;
+      v.text(mode.name + ' · ' + boards[active]?.[1], b.x + w / 2, y + 21, 17, t.ink, w - 4, true);
+      if (opts.length > 1) row(v, area(b.x + w, y, b.w - w, 45), y, [opts[1]], 45);
+    } else row(v, b, y, opts, 45);
     y += 49;
   }
   const info = n.rank;
@@ -1009,7 +1046,13 @@ export function ranking(c: Club) {
       c,
       content,
       podium ? data.slice(3) : data,
-      !info ? '正在读取…' : info.failed ? '读取失败，请刷新' : '还没有已验证的成绩',
+      !info
+        ? '正在读取…'
+        : info.failed
+          ? '读取失败，请刷新'
+          : v.style === 'yard'
+            ? '还没人上榜，来争第一吧'
+            : '还没有已验证的成绩',
       (entry, r) => {
         const cy = r.y + r.h / 2;
         if (entry.rank <= 3) v.image(27 + entry.rank, r.x + 25, cy, 39);
@@ -1054,7 +1097,16 @@ export function ranking(c: Club) {
     );
   }
   v.box(b.x, b.bottom - 29, b.w, 34, t.soft, 9);
-  const hint = duel ? '有效对局' : c.board === 'level-time' ? '复核用时 · 越短越好' : '复核成绩';
+  const hint =
+    v.style === 'yard'
+      ? ['通关越多越靠前', '得分越高越靠前', '用时越短越靠前', '胜一局得 3 分', '按获胜比例排名'][
+          active
+        ]
+      : duel
+        ? '有效对局'
+        : c.board === 'level-time'
+          ? '复核用时 · 越短越好'
+          : '复核成绩';
   v.text(
     (me ? '我的排名  ' + me.rank + '   ' + fmt(me.value) : '我还未上榜') + '   ·   ' + hint,
     b.cx,

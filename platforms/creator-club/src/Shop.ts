@@ -151,7 +151,11 @@ export function drawShop(c: Club) {
       );
       return;
     }
-    const b = header(c, item.slot, items[item.id]);
+    const b = header(
+      c,
+      v.style === 'yard' && item.slot === '皮肤' ? '棋子' : item.slot,
+      items[item.id],
+    );
     const w = wide ? b.w * 0.42 : b.w;
     const ty = wide ? b.y + 6 : b.y + Math.min(b.h * 0.48, 302, b.h - 190);
     const left = wide ? b.x + w + 8 : b.x;
@@ -237,7 +241,7 @@ export function drawShop(c: Club) {
           ];
     const actions: Action[] = [activate];
     if (c.g.previewBoard && ['棋盘', '皮肤'].includes(item.slot))
-      actions.unshift(['上盘试试', () => c.g.previewBoard(item), 'accent', 3]);
+      actions.unshift(['棋盘预览', () => c.g.previewBoard(item), 'accent', 3, '上盘试试']);
     if (item.slot === '主题')
       actions.unshift([
         '预览场景',
@@ -285,29 +289,50 @@ export function drawShop(c: Club) {
   const goods = n.goods.filter(
     (item) => (!bag || n.owns(item.id) || c.trial) && (group === '全部' || item.slot === group),
   );
-  const cycle = (dir: number) => () => {
-    c.tab = types[(types.indexOf(group) + dir + types.length) % types.length];
+  const pick = (i: number) => {
+    c.tab = types[i];
     c.index = 0;
     c.refresh();
   };
-  const bar = area(b.x, b.y, b.w, 46);
-  v.button('上个分类', '〈', b.x, b.y, 49, 46, cycle(-1), 'quiet');
-  v.button('下个分类', '〉', b.x + b.w - 49, b.y, 49, 46, cycle(1), 'quiet');
-  v.text(group + '  ·  ' + goods.length + ' 件', bar.cx, b.y + 20, 17, t.ink, b.w - 109, true);
-  v.hit('分类', b.x + 52, b.y, b.w - 104, 46, cycle(1));
-  const cols = wide ? 4 : 2,
-    rows = clamp(Math.floor((b.h - 105) / 131), 1, wide ? 2 : 4);
+  let offset = 52;
+  if (v.controls) {
+    const categories: Action[] = types.map((name, i) => [
+      name === '皮肤' ? '棋子' : name === '主题色' ? '配色' : name,
+      () => pick(i),
+      'light',
+      -1,
+      '分类-' + name,
+    ]);
+    offset = v.controls.filters(b, categories, types.indexOf(group), wide ? 6 : 4);
+  } else {
+    const cycle = (dir: number) => () =>
+      pick((types.indexOf(group) + dir + types.length) % types.length);
+    const bar = area(b.x, b.y, b.w, 46);
+    v.button('上个分类', '〈', b.x, b.y, 49, 46, cycle(-1), 'quiet');
+    v.button('下个分类', '〉', b.x + b.w - 49, b.y, 49, 46, cycle(1), 'quiet');
+    v.text(group + '  ·  ' + goods.length + ' 件', bar.cx, b.y + 20, 17, t.ink, b.w - 109, true);
+    v.hit('分类', b.x + 52, b.y, b.w - 104, 46, cycle(1));
+  }
+  const cols = wide ? 4 : v.style === 'yard' && b.w >= 322 ? 3 : 2,
+    rows = clamp(Math.floor((b.h - offset - 53) / (v.controls ? 120 : 131)), 1, wide ? 2 : 4);
   const size = cols * rows;
   const grid = area(
     b.x,
-    b.y + 52,
+    b.y + offset,
     b.w,
-    Math.min(b.h - 52 - (size < goods.length ? 51 : 0), rows * 176),
+    Math.min(b.h - offset - (size < goods.length ? 51 : 0), rows * 176),
   );
   pager(c, b, goods.length, size);
   if (!goods.length) {
-    v.image(13, b.cx, b.y + b.h * 0.39, Math.min(96, b.h * 0.25));
-    caption(v, b, b.y + b.h * 0.61, '这一栏还没有装扮');
+    if (v.controls) {
+      const gap = b.h - offset - 59;
+      const iw = Math.min(116, gap - 47);
+      if (iw > 25) v.image(13, b.cx, b.y + offset + gap * 0.41, iw);
+      caption(v, b, b.y + offset + gap * 0.41 + Math.max(0, iw * 0.5 + 17), '这一栏还没有装扮');
+    } else {
+      v.image(13, b.cx, b.y + b.h * 0.39, Math.min(96, b.h * 0.25));
+      caption(v, b, b.y + b.h * 0.61, '这一栏还没有装扮');
+    }
     row(v, b, b.bottom - 54, [
       [
         bag ? '去选装扮' : '查看全部',
@@ -367,7 +392,11 @@ export function drawTasks(c: Club) {
   const v = c.v,
     { t } = v,
     n = c.net,
-    b = header(c, '每日与成长', 11, ['幸运转盘', () => c.open('wheel'), 'accent']);
+    b = header(c, v.style === 'yard' ? '我的任务' : '每日与成长', 11, [
+      '幸运转盘',
+      () => c.open('wheel'),
+      'accent',
+    ]);
   v.image(8, b.x + 22, b.y + 21, 41);
   v.text(n.balance + ' 金币', b.x + 52, b.y + 20, 21, t.ink, b.w - 60, true, 'left');
   const sign = n.wallet.lastSign >= n.day;
@@ -387,8 +416,30 @@ export function drawTasks(c: Club) {
         done = daily ? sign : (item.claimed ?? n.wallet.receipts.includes('task:' + item.id));
       const num = daily ? (sign ? 1 : 0) : Math.min(item.progress ?? n.wallet.games, item.target);
       const cy = r.y + r.h / 2;
-      v.image(daily ? 25 : 24, r.x + 25, cy, 39);
-      v.text(item.label, r.x + 52, cy - 11, 16, t.ink, r.w - 150, true, 'left');
+      v.image(
+        daily
+          ? 25
+          : v.style === 'yard'
+            ? done
+              ? 'stamp'
+              : item.target === 1
+                ? 'flag'
+                : 'rivals'
+            : 24,
+        r.x + 25,
+        cy,
+        39,
+      );
+      v.text(
+        v.style === 'yard' && item.id === 'day' ? '今天下一盘' : item.label,
+        r.x + 52,
+        cy - 11,
+        16,
+        t.ink,
+        r.w - 150,
+        true,
+        'left',
+      );
       v.text(
         '+' + item.coins + ' 金币' + (daily ? '' : '    ' + num + ' / ' + item.target),
         r.x + 52,
@@ -436,7 +487,11 @@ export function drawTasks(c: Club) {
       true,
     );
     v.text(
-      n.enabled ? '任务按已验证的胜局和计分对战累计' : '本地胜局计入任务，奖励保存在本机',
+      n.enabled
+        ? v.style === 'yard'
+          ? '闯关获胜和计分对战都能做任务'
+          : '任务按已验证的胜局和计分对战累计'
+        : '本地胜局计入任务，奖励保存在本机',
       b.cx,
       b.bottom - 14,
       14,
@@ -450,7 +505,7 @@ export function drawWheel(c: Club) {
     { t, wide } = v,
     n = c.net;
   const b = header(c, '幸运转盘', 11, [
-    c.tab ? '去转盘' : '奖池明细',
+    c.tab ? '去转盘' : v.style === 'yard' ? '查看奖品' : '奖池明细',
     () => c.go('wheel', c.tab ? '' : '奖池'),
     'accent',
   ]);
@@ -594,7 +649,15 @@ export function drawWheel(c: Club) {
   }
   v.dot(x, y, radius * 0.233, '#F9AE39', '#A74522', 2.5);
   v.dot(x, y, radius * 0.197, v.ink ? '#9F2923' : v.street ? '#CA2455' : '#D65931', '#FFF3C3', 2);
-  v.image(12, x, y, radius * 0.325);
+  v.image(
+    v.style === 'yard' ? 'mark14' : 12,
+    x,
+    y,
+    radius * (v.style === 'yard' ? 0.445 : 0.325),
+    radius * (v.style === 'yard' ? 0.445 : 0.325),
+    '#FFFFFF',
+    v.style === 'yard' ? -c.angle : 0,
+  );
   v.path(
     [x - 14, y - radius - 6, x + 14, y - radius - 6, x, y - radius + 23],
     '#E34225',
@@ -615,7 +678,9 @@ export function drawWheel(c: Club) {
   }
   v.text('余额  ' + n.balance + ' 金币', u.cx, center - 62, 19, t.ink, u.w, true);
   v.text(
-    '每天免费一次  ·  金币次数 ' + remaining + ' / ' + MAX_PAID_SPINS,
+    v.style === 'yard'
+      ? '每天免费一次 · 用金币还能转 ' + remaining + ' 次'
+      : '每天免费一次  ·  金币次数 ' + remaining + ' / ' + MAX_PAID_SPINS,
     u.cx,
     center - 34,
     14,

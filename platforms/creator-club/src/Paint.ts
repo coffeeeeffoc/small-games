@@ -13,6 +13,9 @@ import {
   view,
 } from 'cc';
 
+export type Box = { x: number; y: number; w: number; h: number; cx: number; bottom: number };
+export type Action = [string, (() => void) | null, string?, number?, string?];
+
 export type Point = { x: number; y: number };
 export type Press = Point & {
   w: number;
@@ -221,6 +224,20 @@ export class Paint {
   style: Style;
   t: Skin;
   frames: Record<string, SpriteFrame> = {};
+  // An adapter can supply its own illustrations without replacing input,
+  // navigation, or any of the shared gameplay / community flows.
+  controls?: {
+    button: Paint['button'];
+    panel: Paint['panel'];
+    header: (title: string, icon: number, right?: Action) => Box;
+    filters: (box: Box, actions: Action[], active: number, columns: number) => number;
+    drawer: (title: string, bounds: Box) => void;
+    level?: (box: Box, level: number, available: boolean, stars: number) => void;
+    prompt: (message: string, bounds: Box) => void;
+    notice: (message: string, y: number, icon: number) => void;
+    tap: (id: string, p: Point) => void;
+    finish: () => void;
+  };
   // The title, player portraits and controls share the same safe rectangle.
   // Only the sky, ground and outer edges extend past it on a notched screen.
   private posterGrid(key: string) {
@@ -595,6 +612,7 @@ export class Paint {
     r = this.radius,
     stroke = this.t.edge,
   ) {
+    if (this.controls) return this.controls.panel(x, y, w, h, fill, r, stroke);
     if (this.street && w > 48 && h > 34) {
       const d = Math.min(13, w / 6);
       this.path(
@@ -641,6 +659,11 @@ export class Paint {
     icon = -1,
     size = 16,
   ) {
+    if (this.controls) {
+      this.controls.button(id, label, x, y, w, h, click, kind, icon, size);
+      if (click) this.hit(id, x, y, w, h, click);
+      return;
+    }
     const t = this.t,
       hot = kind === 'hot',
       accent = kind === 'accent',

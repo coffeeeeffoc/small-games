@@ -314,12 +314,12 @@ export class Match {
       this.select(s.chain[s.chain.length - 1] ?? -1);
       this.c.toast(
         s.take
-          ? '点选带圈的对方棋子'
+          ? '点带金圈的对方棋子'
           : s.family === 'kiln'
             ? '请选择自己这排有籽的小洞'
             : s.chain.length
               ? '沿亮点继续跳'
-              : '点选有路可走的己方棋子',
+              : '试试别的棋子，要有路才能走',
       );
     }
   }
@@ -447,7 +447,7 @@ export class Match {
     const choice =
       this.suggestions.get(key) ||
       (this.kind === 'puzzle' ? solution(this.state) : choose(this.state, 2));
-    if (!choice) return this.c.toast('这手已经无解，重新试试');
+    if (!choice) return this.c.toast('这一步赢不了，重试一次吧');
     const reveal = () => {
       if (!this.state || this.hintKey !== key) return;
       this.advice = choice;
@@ -461,7 +461,7 @@ export class Match {
     if (this.videoHint) {
       this.c.confirm(
         '这步怎么走？',
-        '看完一段激励视频可查看本步提示。相同局面可重复看，辅助成绩不计入排行。',
+        '看完视频就能看这一步的提示。同一步可重复看。用了提示，这局不上榜。',
         '观看视频',
         () => this.c.reward('hint', reveal),
       );

@@ -7,216 +7,253 @@ import {
   type Action,
 } from '../../../../platforms/creator-club/src/Layout';
 import { clamp, cut } from '../../../../platforms/creator-club/src/Paint';
-import { variant, variants } from '../rules/catalog.mjs';
+import { families, variant, variants } from '../rules/catalog.mjs';
+import { reading, glint } from './Summer';
 import type { Game } from './Game';
 import { actor, castIndex, teams } from './Stones';
 
 export function meeting(g: Game) {
   const c = g.c,
     { v, net: n } = c,
-    { w, h, t, mid } = v;
+    { h, t, wide } = v;
   screen(c);
   const room = n.room;
   const pair = !!room?.state && room.status === 'playing';
   const quick = !!room?.quickMatch || c.page === 'matching';
-  const tall = h >= 540;
-  // The quick-match flag survives expiry. Only a live ticket can keep searching.
+  // A ticket can keep its quickMatch flag after the server closes it.
   if (room ? !n.active : !quick) {
-    const b = drawer(c, quick ? '暂时没找到棋友' : '房间已关闭', 368, 214);
-    const tip = quick ? '本轮匹配已结束，可以再找一次。' : '换个对手，再来一局吧。';
-    v.text(tip, b.cx, b.y + 34, 16, t.sub, b.w);
+    const b = drawer(c, quick ? '没找到棋友' : '房间已关闭', 368, 233);
+    v.image('plane', b.x + 36, b.y + 40, 72);
+    v.text('换个对手，再来一盘吧。', b.cx + 34, b.y + 40, 16, t.ink, b.w - 70, true);
     row(v, b, b.bottom - 49, [
       ['返回', () => c.home()],
       quick ? ['继续匹配', () => n.match(), 'hot'] : ['对局大厅', () => n.closeRoom(), 'hot'],
     ]);
     return;
   }
-  const flipping = quick && !pair;
-  const title = pair ? '匹配成功！' : quick ? '正在寻找棋友' : '好友约战';
-  const box = drawer(c, title, 434, Math.min(h - 28, tall ? 505 : 353));
-  const source =
-    pair || !quick ? variant(room.mode) : variants[Math.floor(g.now * 4) % variants.length];
-  const top = box.y,
-    zone = box.h;
-  const u = Math.min(1, zone / 385),
-    big = zone > 379;
-  const icon = Math.min(box.w * 0.31, 116 * u);
-  const cy = top + zone * 0.21;
-  const d = clamp((n.now - room?.tutorialAt + 2500) / 480, 0, 1);
-  const pop = pair && c.motion ? (1 - d) ** 3 : 0;
-  for (let side = 0; side < 2; side++) {
-    const p = room?.players?.[side],
-      own = p && room.you === side;
-    const name = p ? cut(p.name, 7) : side === 0 ? n.name : '等待棋友';
-    const cx = box.cx + (side ? 1 : -1) * box.w * (0.265 + pop * 0.15);
-    const bounce = c.motion ? Math.sin(g.now * 4 + side * 2) * 3 : 0;
-    const face = flipping
-      ? side
+  const looking = quick && !pair;
+  const title = pair ? (quick ? '匹配成功！' : '准备开局！') : quick ? '正在找棋友' : '好友约战';
+  const b = drawer(c, title, wide ? 724 : 426, Math.min(h - 26, wide ? 355 : 522));
+  const familyMode = looking
+    ? variants[c.motion ? Math.floor(g.now / 1.16) % variants.length : 0]
+    : variant(room.mode);
+  const mark = 'mark' + families.findIndex((f) => f.id === familyMode.family);
+  const low = b.bottom - 50;
+  const revealTime = pair ? clamp(1 - (room.tutorialAt - n.now) / 2500, 0, 1) : 0;
+  const impact = c.motion && pair ? (1 - clamp(revealTime * 4, 0, 1)) ** 3 : 0;
+  const controls = pair ? 20 : !quick && !wide ? 109 : 55;
+  const field = b.h - controls;
+  const players = wide ? area(b.x, b.y, b.w * 0.49, field) : area(b.x, b.y, b.w, field * 0.47);
+  const offer = wide
+    ? area(players.x + players.w + 9, b.y, b.w * 0.51 - 9, field)
+    : area(b.x, players.bottom + 6, b.w, field * 0.53 - 13);
+  const iw = Math.min(players.w * 0.299, players.h * (quick ? 0.685 : 0.59), 111);
+  const cy = players.y + (players.h - (quick ? 24 : 42)) * 0.5;
+  for (let i = 0; i < 2; i++) {
+    const player = room?.players?.[i],
+      mine = player && i === room.you;
+    const name = player ? cut(player.name, 6) : i ? '等你来' : '我';
+    const cx = players.cx + (i ? 1 : -1) * players.w * (0.292 + impact * 0.114);
+    const bounce = c.motion ? Math.sin(g.now * 4.4 + i * 2.5) * 2.5 : 0;
+    const face = looking
+      ? i
         ? 'friends10'
         : 'friends11'
-      : actor(source.family, side, castIndex(c.equip['皮肤']));
-    v.dot(cx, cy, icon * 0.51, t.card, teams[side], 2.8);
-    v.image(
-      face,
-      cx,
-      cy + bounce,
-      icon,
-      icon,
-      p || side === 0 ? '#FFFFFF' : '#D1AB8F94',
-      bounce * 1.7,
-    );
-    v.text(name + (own ? ' · 我' : ''), cx, cy + icon * 0.5 + 16, 16, t.ink, box.w * 0.47, true);
-    if (!quick && big)
+      : actor(familyMode.family, i, castIndex(c.equip['皮肤']));
+    v.dot(cx, cy + 3, iw * 0.533, t.edge);
+    v.dot(cx, cy, iw * 0.53, t.card, teams[i], 3);
+    v.dot(cx, cy, iw * 0.475, '', i ? '#5ACDD4' : '#FFC146', 2);
+    v.image(face, cx, cy + bounce, iw, iw, i && !player ? '#C39875AB' : '#FFFFFF', bounce * 1.5);
+    const textY = cy + iw * 0.53 + 15;
+    v.text(name + (mine ? ' · 我' : ''), cx, textY, 16, t.ink, players.w * 0.455, true);
+    if (!quick)
       v.text(
-        p ? (p.ready ? '已准备' : '未准备') : '等你来',
+        player ? (player.ready ? '已准备' : pair ? '即将开始' : '还没准备') : '等待加入',
         cx,
-        cy + icon * 0.5 + 39,
-        14,
-        p?.ready ? t.accent : t.sub,
-        box.w * 0.47,
+        textY + 20,
+        13,
+        player?.ready ? t.accent : t.sub,
+        players.w * 0.42,
         true,
       );
   }
-  v.image(23, box.cx, cy, Math.min(62, zone * 0.15));
-  const line = box.bottom - (big ? 181 : zone * 0.48);
-  if (quick) {
-    if (flipping) {
-      const label = '先抽棋种，再抽家规';
-      v.text(label, box.cx, line + 11, 15, t.sub, box.w);
-      v.text(source.title, box.cx, line + 42, 21, t.ink, box.w, true);
-      if (big) {
-        const left = Math.ceil(Math.max(0, (room?.deadline || n.now + 90000) - n.now) / 1000);
-        v.text('真实玩家匹配中 · ' + left + ' 秒', box.cx, line + 81, 15, t.sub, box.w);
-      }
-      if (!n.joining)
-        v.button(
-          '取消匹配',
-          '取消匹配',
-          box.x,
-          box.bottom - 49,
-          box.w,
-          49,
-          () => n.operation('leave'),
-          'light',
-        );
-    } else {
-      v.text(source.title, box.cx, line + 6, 25, t.bad, box.w, true);
-      v.text(source.label, box.cx, line + 39, 18, t.ink, box.w, true);
-      const bottom = box.bottom - 17;
-      v.text(
-        '你执' + source.roles[room.you] + ' · 每手 ' + source.seconds + ' 秒',
-        box.cx,
-        big ? line + 84 : bottom - 17,
-        16,
-        t.sub,
-        box.w,
-        true,
-      );
-      const span = box.w * clamp((room.tutorialAt - n.now) / 2500, 0, 1);
-      v.box(box.x, bottom, box.w, 7, t.line, 4);
-      if (span > 1) v.box(box.x, bottom, span, 7, t.accent, 4);
+  const flight = looking && c.motion ? Math.sin(g.now * 3) : 0;
+  const size = Math.min(iw * 0.89, players.w * 0.246) * (1 - impact * 0.5);
+  v.image(
+    looking ? 'plane' : 'clash',
+    players.cx + flight * 6,
+    cy - flight * 7,
+    size,
+    size,
+    '#FFFFFF',
+    -flight * 9,
+  );
+  if (c.motion && pair)
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 + 0.22;
+      const d = size * (0.38 + Math.sin(g.now * 5 + i) * 0.12);
+      glint(v, players.cx + Math.cos(a) * d, cy + Math.sin(a) * d, 4 + Math.sin(g.now * 6 + i) * 3);
     }
-  } else {
-    const mine = room.players[room.you];
-    if (!big) {
-      v.hits = [];
-      v.box(box.x, cy + icon * 0.5 + 5, box.w, zone - (cy - top + icon * 0.5 + 5), t.panel);
-    }
-    const name = source.title + ' · ' + source.label;
-    v.text(name, box.cx, box.bottom - (big ? 163 : 119), 18, t.ink, box.w, true);
+  const hh = offer.h;
+  v.panel(offer.x, offer.y, offer.w, hh, t.card, 18, t.line);
+  const limit = hh < 162;
+  const centre = offer.cx,
+    ty = offer.y + (limit ? hh * 0.23 : hh * 0.305);
+  const big = Math.min(74, hh * 0.39);
+  const font = limit ? 19 : 23;
+  const textWidth = Math.min(offer.w - big - 25, (familyMode.title.length + 0.5) * font);
+  const at = centre - (textWidth + 9) * 0.5;
+  v.image(mark, at, ty, big, big, '#FFFFFF', -5 + flight * 5);
+  v.text(familyMode.title, centre + (big + 9) * 0.5, ty, font, t.ink, textWidth, true);
+  const seconds = familyMode.seconds + ' 秒';
+  if (looking) {
+    const remaining = Math.ceil(Math.max(0, (room?.deadline || n.now + 90000) - n.now) / 1000);
+    v.text('玩哪种棋、用哪套规则都随机', centre, offer.y + hh * 0.586, 15, t.sub, offer.w - 19);
     v.text(
-      (room.locked ? '密码房 ' : '房号 ') + room.code,
-      box.cx,
-      box.bottom - (big ? 130 : 96),
+      '正在等待对手 · ' + remaining + ' 秒',
+      centre,
+      offer.y + hh * 0.801,
       16,
-      t.sub,
-      box.w,
+      t.accent,
+      offer.w - 17,
       true,
     );
-    if (big)
-      v.text(
-        '你执' + source.roles[room.you] + '  ·  双方准备后开局',
-        box.cx,
-        box.bottom - 101,
-        15,
-        t.sub,
-        box.w,
-      );
-    const actions: Action[] = [
-      ['分享', () => n.share(), 'light'],
-      ['约战', room.players.length === 1 ? () => c.open('friends') : null, 'accent'],
-    ];
-    if (room.players.length === 1 && room.visibility === 'public' && !room.locked)
-      actions.push([
-        '邀大厅',
-        () =>
-          c.confirm('发到大厅', '所有在线棋友都能看到房号。', '发出邀请', () => {
-            if (n.room?.code === room.code)
-              void n.send('来玩' + source.title + '吧', undefined, room.code);
-          }),
-      ]);
-    actions.push([
-      mine.ready ? '取消准备' : '准备',
-      () => n.operation('ready', { ready: !mine.ready }),
-      'hot',
-      -1,
-      '准备',
-    ]);
-    row(v, box, box.bottom - 51, actions, 50, 6, 15);
-    v.button('退出房间', '离开', box.x, box.y - 48, 66, 46, () => c.back(), 'quiet', -1, 14);
+    if (!n.joining)
+      v.button('取消匹配', '取消匹配', b.x, low, b.w, 49, () => n.operation('leave'), 'light');
+    return;
   }
+  v.text(familyMode.label, centre, offer.y + hh * 0.576, 18, t.bad, offer.w - 19, true);
+  const seat = familyMode.roles[room.you];
+  const code = (room.locked ? '密码房 ' : '房号 ') + room.code;
+  v.text(
+    pair ? '你是' + seat + ' · 每步 ' + seconds : code,
+    centre,
+    offer.y + hh * 0.795,
+    16,
+    t.accent,
+    offer.w - 22,
+    true,
+  );
+  if (pair) {
+    const len = b.w * (1 - revealTime);
+    v.box(b.x, b.bottom - 9, b.w, 7, t.line, 4);
+    if (len > 1) v.box(b.x, b.bottom - 9, len, 7, t.accent, 4);
+    return;
+  }
+  const mine = room.players[room.you];
+  const share: Action = ['分享', () => n.share(), 'light', 9];
+  const leave: Action = ['离开', () => c.back(), 'quiet', -1, '退出房间'];
+  const invite: Action = [
+    '约战',
+    room.players.length === 1 ? () => c.open('friends') : null,
+    'accent',
+  ];
+  const actions: Action[] = wide ? [leave, share, invite] : [invite];
+  if (!wide) row(v, b, low - 52, [leave, share], 47, 6);
+  if (room.players.length === 1 && room.visibility === 'public' && !room.locked)
+    actions.push([
+      '发到大厅',
+      () =>
+        c.confirm('发到大厅', '所有在线棋友都能看到房号。', '发出邀请', () => {
+          if (n.room?.code === room.code)
+            void n.send('来玩' + familyMode.title + '吧', undefined, room.code);
+        }),
+      'light',
+      -1,
+      '邀大厅',
+    ]);
+  actions.push([
+    mine.ready ? '取消准备' : '准备',
+    () => n.operation('ready', { ready: !mine.ready }),
+    mine.ready ? 'quiet' : 'hot',
+    -1,
+    '准备',
+  ]);
+  row(v, b, low, actions, 50, 6, 15);
 }
-
 export function settlement(g: Game) {
   const c = g.c,
     v = c.v,
-    { t } = v,
+    t = v.t,
     r = c.result,
     online = !g.local;
   if (!r) return;
-  const tied = g.state?.winner === 3 || r.title === '本局和棋';
-  const b = drawer(c, r.title, 389, 390);
-  const tall = b.h > 270;
-  const size = tall ? 111 : Math.max(37, b.h - 152);
-  const cy = b.y + size * 0.5 - 3;
   const seat = g.state?.winner;
-  const role = g.rules.roles[seat];
+  const tied = seat === 3 || r.title === '本局和棋';
+  const won = r.won && !tied;
+  const short = v.h < 442;
+  const title = online ? (tied ? '平局' : won ? '赢啦！' : '下次再战') : r.title;
+  const b = drawer(c, title, short ? 524 : 389, short ? 364 : 419);
+  const portrait = short ? area(b.x, b.y, b.w * 0.34, b.h - 56) : area(b.x, b.y, b.w, 156);
+  const info = short
+    ? area(portrait.x + portrait.w, b.y, b.w - portrait.w, b.h - 59)
+    : area(b.x, portrait.bottom, b.w, b.h - portrait.h - 58);
+  const base = Math.min(portrait.h * 0.91, portrait.w * 0.77);
   const wave = c.motion ? Math.sin(g.now * 3.7) : 0;
-  if (tied || !role) {
-    v.image(5, b.cx, cy, size, size, '#FFFFFF', wave * 3);
+  const size = base * (1 - g.ui.pop() * 0.6);
+  const cy = portrait.y + portrait.h * 0.5 + wave * 2;
+  const role = g.rules.roles[seat];
+  const elapsed = g.ui.elapsed;
+  if (won) {
+    // Celebration stays outside the explanation and the next action.
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI) / 6 + (c.motion ? elapsed * 0.34 : 0);
+      const r = base * (0.39 + 0.16 * (i % 3) * 0.5);
+      glint(
+        v,
+        portrait.cx + r * Math.cos(angle) * 1.45,
+        cy + r * Math.sin(angle),
+        4 + Math.sin(i + 4 * (c.motion ? elapsed : 0)) * 2,
+        i % 2 ? '#FF9729' : '#FFDA42',
+      );
+    }
+    v.image('medal', portrait.cx, cy, size, size, '#FFFFFF', wave * 3);
+    if (role)
+      v.image(
+        actor(g.rules.family, seat, castIndex(c.equip['皮肤'])),
+        portrait.cx + size * 0.352,
+        cy + size * 0.225,
+        size * 0.53,
+        size * 0.53,
+        '#FFFFFF',
+        -9 - wave * 4,
+      );
+    if (!short && elapsed < 1.65) {
+      for (let i = 0; i < 14; i++) {
+        const age = ((elapsed + i * 0.17) % 1.65) / 1.65;
+        const x = b.cx + (i % 2 ? 1 : -1) * b.w * (0.362 + 0.087 * Math.sin(i * 2 + age * 7));
+        const y = b.y + age * portrait.h;
+        const spin = 6 * Math.cos(i + age * 20);
+        v.line(x, y, x + spin, y + 6, ['#F85528', '#FFBA13', '#34AC9C'][i % 3], 3.2);
+      }
+    }
   } else {
-    const portrait = actor(g.rules.family, seat, castIndex(c.equip['皮肤']));
-    v.dot(b.cx, cy + size * 0.04, size * 0.43, t.card, teams[seat], 2.4);
-    v.image(
-      portrait,
-      b.cx,
-      cy - wave * size * 0.025,
-      size * 0.93,
-      size * 0.93,
-      '#FFFFFF',
-      wave * 4,
-    );
-    const crown = size * 0.44;
-    v.image(
-      15,
-      b.cx + size * 0.32,
-      cy - size * (0.28 + wave * 0.037),
-      crown,
-      crown,
-      '#FFFFFF',
-      -16 + wave * 3,
-    );
+    v.image(tied ? 'rivals' : 'plane', portrait.cx, cy, size, size, '#FFFFFF', wave * 5);
   }
   const reason = online ? g.state?.reason : r.detail;
   const label =
-    !tied && role && g.kind !== 'pass' && g.kind !== 'puzzle' ? role + '胜 · ' + reason : reason;
-  const ty = cy + size * 0.5 + 15;
-  v.text(label, b.cx, ty, 19, t.ink, b.w, true);
-  const sub = online ? r.detail : r.record || g.rules.title + ' · ' + g.rules.label;
-  v.text(sub, b.cx, ty + 27, 15, t.sub, b.w, true);
-  if (r.stars && tall)
-    for (let i = 0; i < 2; i++)
-      v.image(12, b.cx + (i - 0.5) * 34, ty + 58, 33, 33, i < r.stars ? '#FFFFFF' : '#9D836669');
+    (!tied && role && g.kind !== 'pass' && g.kind !== 'puzzle' ? role + '赢了 · ' : '') +
+    (reason || '本局结束');
+  const record = online
+    ? r.detail === '本局未满足有效成绩条件'
+      ? '这一盘不计入排行'
+      : r.detail
+    : r.record || g.rules.title + ' · ' + g.rules.label;
+  const ty = info.y + info.h * (r.stars ? 0.236 : 0.31);
+  v.text(label, info.cx, ty, 19, t.bad, info.w - 3, true);
+  v.text(record, info.cx, ty + Math.min(34, info.h * 0.28), 15, t.sub, info.w, true);
+  if (r.stars)
+    for (let i = 0; i < 2; i++) {
+      const width = clamp(info.h * 0.31, 22, 39) * (1 - g.ui.pop(0.13 + i * 0.105) * 0.8);
+      v.image(
+        12,
+        info.cx + (i - 0.5) * 43,
+        info.y + info.h * 0.758,
+        width,
+        width,
+        i < r.stars ? '#FFFFFF' : '#81542275',
+      );
+    }
   const next = g.canNext();
   const again = () => {
     if (online) {
@@ -241,61 +278,43 @@ export function settlement(g: Game) {
 }
 
 export const help = [
+  ['想玩哪种棋？', '挑一种棋，再选玩法。开局会演示怎么走。'],
   [
-    '人机与同机',
-    '先挑棋种，再左右换家规。可选择执子和难度。传着玩时，每次落子后把设备交给下一家。',
+    '怎么走棋？',
+    '点自己的棋，再点亮起的位置。也可以按住棋子拖过去。分不清双方时，去设置里打开高对比度。',
   ],
+  ['再看一遍', '点棋盘右上角的小书，随时能看走法和例子。在线对战时，翻书和打开菜单都会继续计时。'],
+  ['找人对战', '会帮你找一位真人对手。玩哪种棋、用哪套规则都随机。先看示范，再开始计时。'],
+  ['掉线怎么办？', '断网后会自动重连。走棋时间用完，或掉线满 32 秒，先到哪条就按哪条结算。'],
+  ['一起下棋', '点头像就能加好友或邀请对方下棋。密码房的密码要单独告诉对方。'],
+  ['信箱里有什么？', '这里收公告、私信和对战邀请。公告里有补偿时，点进去就能领。'],
+  ['一步破局', '在一个回合里赢下这盘棋，可以连续吃子。用了提示能得一颗星，自己解开能得两颗。'],
   [
-    '棋子和走线',
-    '点棋子再点亮点，也可以拖动。蓝方和红方的棋子深浅不同，开启高对比度会添加不同形状。',
+    '怎么算分？',
+    '赢一盘加 3 分，平局加 1 分。和同一个人每天只算第一盘有效对局。没走满六步就认输或超时，不计分。',
   ],
-  ['入场教学', '点右上角小书看本局走法与动图。联机时看书或打开菜单不会暂停计时。'],
-  ['在线匹配', '只匹配真人。先抽棋种，再抽家规，双方一起看完开局示范再计时。'],
-  ['重连', '短暂离线自动重试，重进游戏可返回房间。走子时间或 32 秒保留期先到就结算。'],
+  ['别忘了领奖', '先签到领金币。完成任务后，点「领取」拿奖励。每日任务在北京时间零点更新。'],
+  ['换个样子', '点一件喜欢的装扮，先看看效果。买好后在背包里换上，随时可以换回来。'],
+  ['转转试试', '每天免费转一次，还能用金币多转三次。转之前可以查看奖品和中奖机会。'],
   [
-    '好友与邀请',
-    '从好友页查看在线棋友，点名片添加好友或约战。房号可分享，密码房的口令请另行告知。',
+    '卡住了？',
+    '练习和残局的第一次提示免费。看到「视频提示」时，完整观看视频后再给提示。真人对战没有提示。',
   ],
-  ['消息与公告', '在对局大厅聊天，信箱可读公告、私信和约战。补偿在公告里领取，每份限领一次。'],
+  ['按你的习惯玩', '可以关声音、关振动，也可以减少动画。棋子分不清时，打开高对比度试试。'],
   [
-    '残局与排行',
-    '每关限一回合制胜，可连续取子。提示后只记本机一星。无辅助过关可查进度、分数和速通榜。',
+    '什么时候平局？',
+    '最近 32 步中同一局面出现三次，或达到 240 步，就算平局。散窑最多 600 步。上刀山联机时电脑当东家，电脑赢算平局。',
   ],
-  ['对战积分', '胜三分，平一分。与同一玩家每天只计首场有效局。未走满六手时认输或超时不计榜。'],
-  [
-    '签到与任务',
-    '点金币签到，完成残局或有效对局后领取日常、周常和成长奖励。每日零点按北京时间更新。',
-  ],
-  ['换装与背包', '在商城预览后用金币购买，背包装备。不同部位可搭配，卸下棋子皮肤即换回河滩石子。'],
-  ['转盘', '每日可免费转一次，还能用金币再转三次。可查看概率、奖池和最近记录。'],
-  [
-    '提示和视频',
-    '练习和残局首个提示免费。开启广告的版本再提示需自愿看完激励视频。真人对战没有提示。',
-  ],
-  ['声音和显示', '设置中可关闭音效、振动或减少动画。练习进度和装扮会保留。'],
-  [
-    '和局约定',
-    '最近 32 手内三次同局面或达到 240 手就和棋，散窑上限 600 手。上刀山联机由电脑当东家，东家赢算和棋。',
-  ],
-  ['个人资料', '点头像查看自己的昵称、编号和战绩。联机档案跟随当前登录身份，请记好编号。'],
-  [
-    '房间和口令',
-    '选好棋与家规后创建房间。邀大厅会公开房号。分享链接不带口令，双方都点准备才开局。',
-  ],
-  ['聊天和表情', '消息大厅可以发言、约战。点好友名片可私聊。局内表情只发给当前房间里的棋友。'],
-  ['公告和补偿', '到信箱查看通知。有补偿的公告会显示可领取的金币，领取后可在余额里核对。'],
-  ['试穿和搭配', '点上盘试试，可切换不同棋种看装扮效果。购买后要装备才生效，随时可以在背包更换。'],
-  ['装扮收藏', '同一部位同时只能装备一款。换下皮肤即可恢复原来的河滩石子，其他装扮保持不变。'],
-  [
-    '棋谱同步',
-    '平台云存档只同步残局星级，合并时保留各关较高的星级。本地对局、金币和联机房间不随棋谱迁移。',
-  ],
-  [
-    '练习与续局',
-    '人机练习可悔棋。离开后从选棋页接着下，新开一局会覆盖上一盘练习。同机暗选在续局时重新出。',
-  ],
-  ['约战名片', '核对昵称和编号，点约战，选好棋种和家规后发邀请。在房间等朋友，两人准备后开局。'],
-  ['棋盘上的小书', '开局动图会缩成小书。想多看几遍就点它，局内还能看本局例子。练习中开书会暂停。'],
+  ['我的资料', '点头像看昵称、编号和战绩。把编号告诉朋友，对方就能认出你。'],
+  ['开一间房', '选好棋和玩法，朋友就能凭房号加入。密码房还要输入密码。双方都准备好才开局。'],
+  ['聊两句', '在大厅可以聊天和邀请大家下棋。点好友名片能发私信，棋局里的表情只有对手看得见。'],
+  ['领补偿', '点「领取补偿」收下金币。每条公告只能领一次，领完可以核对金币余额。'],
+  ['摆上去看看', '点「棋盘预览」看实际效果，还能左右切换不同的棋。买好后记得点「装备」。'],
+  ['我的背包', '点装扮就能换上。想换回最初的河滩石子，卸下当前棋子就行。'],
+  ['同步进度', '云存档会保留每一关最高的星数。练习中的棋局、金币和房间不会随星数一起转移。'],
+  ['接着下', '练习时可以悔棋。离开后，在选棋页点「接着下」。开始新的一盘会替换上次进度。'],
+  ['邀请好友', '确认是你要找的人，点「约战」。选好棋和玩法发出邀请，等对方准备好就开局。'],
+  ['这盘怎么玩？', '点上面的选项换玩法，棋盘和说明会跟着变。点「看演示」先学一手。'],
 ];
 const advice = {
   setup: 0,
@@ -320,7 +339,8 @@ const advice = {
 };
 export function tips(g: Game) {
   const c = g.c;
-  if (c.trial || c.pendingEntry || c.online || c.wheel || c.net.joining || c.tap.busy) return;
+  if (c.trial || c.pendingEntry || c.menu || c.online || c.wheel || c.net.joining || c.tap.busy)
+    return;
   const key = c.page;
   if (
     (key === 'letter' && !c.selected?.official) ||
@@ -329,9 +349,58 @@ export function tips(g: Game) {
     return;
   if (!Object.prototype.hasOwnProperty.call(advice, key) || c.data.helpSeen[key]) return;
   const [title, body] = help[advice[key]];
-  const b = drawer(c, title, 358, 246),
-    v = c.v;
-  v.paragraph(body, b.x + 4, b.y + 16, b.w - 8, 16, 5, v.t.ink);
+  const v = c.v;
+  const pictures: Record<string, string | number> = {
+    setup: c.tab === 'pass' ? 'rivals' : 'robot',
+    create: 'rivals',
+    variant: 'book',
+    tasks: 8,
+    wheel: 11,
+    shop: 7,
+    bag: 13,
+    mail: 9,
+    profile: 'friends11',
+    settings: 10,
+    levels: 'mark5',
+    item: 3,
+    friends: 5,
+    chat: 'plane',
+    rank: 6,
+    member: 5,
+    letter: 9,
+    tap: 'book',
+    rooms: 'rivals',
+  };
+  const b = drawer(c, title, 366, v.wide ? 252 : 260);
+  const icon = Math.min(91, b.w * 0.266);
+  const width = b.w - icon - 10;
+  const font = width < 200 ? 14 : 16;
+  const rows = reading(body, width, font);
+  const mid = b.y + (b.h - 53) * 0.48;
+  const bob = c.motion ? Math.sin(g.now * 3.7) * 2 : 0;
+  v.image(
+    pictures[key] || 'book',
+    b.x + icon * 0.5,
+    mid + bob,
+    icon,
+    icon,
+    '#FFFFFF',
+    bob - 10 * g.ui.pop(),
+  );
+  const left = b.x + icon + 9;
+  rows.forEach((message, i) =>
+    v.text(
+      message,
+      left,
+      mid + (i - (rows.length - 1) / 2) * (font + 6),
+      font,
+      v.t.ink,
+      width,
+      false,
+      'left',
+    ),
+  );
+
   row(v, b, b.bottom - 49, [
     [
       '跳过引导',

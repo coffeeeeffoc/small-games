@@ -1,3 +1,4 @@
+import { glint } from './Summer';
 import type { Paint, Point } from '../../../../platforms/creator-club/src/Paint';
 import { boardFor } from '../rules/boards.mjs';
 import { hillPoint } from '../rules/special.mjs';
@@ -322,6 +323,7 @@ export function position(
   lesson = false,
   age = g.moveTime,
   gear = g.c.equip,
+  demo?: { from: number; to: number },
 ) {
   const c = g.c,
     v = c.v,
@@ -398,6 +400,17 @@ export function position(
             selected === i ? '#FFFBD7' : '#FB982C',
             Math.max(1.6, w * 0.06),
           );
+        if (input && selected === i) {
+          const a = time * 2.4;
+          for (const d of [a, a + Math.PI])
+            glint(
+              v,
+              target.x + Math.cos(d) * w * 0.48,
+              target.y + Math.sin(d) * w * 0.48,
+              w * 0.094,
+              '#FFE14D',
+            );
+        }
         const swell =
           c.motion && moving && age < 0.43 ? Math.sin((age / 0.43) * Math.PI) * 0.14 : 0;
         const idle = side === s.turn ? time + i * 0.83 : 0;
@@ -433,6 +446,19 @@ export function position(
       if (!p) continue;
       if (f !== 'kiln' && k < 0.4)
         stone(v, f, 1 - last.side, skin, p.x, p.y - k * w * 1.1, w * (1 - 2.5 * k), 0, 80 * k);
+      if (k < 0.76) {
+        const burst = Math.sin((k / 0.76) * Math.PI);
+        v.dot(p.x, p.y, w * (0.3 + k * 0.55), '', '#FFF59FB0', w * 0.045 * burst + 0.45);
+        for (let j = 0; j < 4; j++) {
+          const a = j * Math.PI * 0.5 + k * 0.75 + 0.36;
+          glint(
+            v,
+            p.x + Math.cos(a) * w * (0.41 + k * 0.53),
+            p.y + Math.sin(a) * w * (0.41 + k * 0.53),
+            burst * w * 0.149,
+          );
+        }
+      }
       for (let j = 0; j < 9; j++) {
         const a = j * 2.41,
           d = w * (0.24 + Math.sqrt(k) * 0.58);
@@ -459,13 +485,10 @@ export function position(
         pick ? '#FFF99F' : '#FFF5B8',
         pick ? 3 : 1.7,
       );
-      if (!pick && m.from >= 0) v.dot(p.x, p.y, w * 0.066, '#FBF9DC');
-    }
-    if (g.advice && g.advice.from !== STOP) {
-      const next = points[g.advice.to],
-        from = points[g.advice.from];
-      if (from) arrow(v, from, next, w, time);
-      v.dot(next.x, next.y, w * (0.45 + pulse * 0.048), '', '#FFF62F', 3.8);
+      if (!pick && m.from >= 0) {
+        v.dot(p.x, p.y, w * 0.08, '#FDFFEC');
+        if (c.motion) v.dot(p.x, p.y, r + w * (pulse + 1) * 0.04, '', '#EFFDA788', 1.45);
+      }
     }
     const nearest = (p: Point) => {
       const d = points.map((q) => Math.hypot(p.x - q.x, p.y - q.y));
@@ -492,6 +515,18 @@ export function position(
         }
       },
     );
+  }
+  // Show the next legal move just before it plays. This cue is visual only.
+  const cue = lesson ? demo : input ? g.advice : null;
+  if (cue && f !== 'hill' && cue.from !== STOP && points[cue.to]) {
+    const next = points[cue.to],
+      from = points[cue.from];
+    if (from) arrow(v, from, next, w, time);
+    const stroke = Math.min(3.8, w * 0.105);
+    const radius = w * (0.45 + pulse * 0.048);
+    v.dot(next.x, next.y, radius, '', '#8A3A09', stroke * 1.55);
+    v.dot(next.x, next.y, radius, '', '#FFF62F', stroke);
+    glint(v, next.x + w * 0.32, next.y - w * 0.34, w * (0.09 + pulse * 0.025));
   }
   if (!lesson) g.nodes = points;
 }

@@ -4,73 +4,126 @@ import type { Game } from './Game';
 import { actor, castIndex, position, stone, teams } from './Stones';
 import { instruction, count, STOP } from '../rules/game.mjs';
 import { puzzles } from '../rules/problems.mjs';
+import { glint, reading } from './Summer';
 import { example } from '../rules/examples.mjs';
+import { variant } from '../rules/catalog.mjs';
 
 const lessons = new Map<string, any[]>();
-function lesson(g: Game, bookX: number, bookY: number) {
+export function lesson(g: Game, bookX: number, bookY: number, preview = false) {
   const c = g.c,
     v = c.v,
-    { mid, h, w, t } = v,
-    r = g.rules,
-    full = g.details;
+    { mid, h, w, t, wide } = v,
+    r = preview ? variant(g.mode) : g.rules,
+    full = preview || g.details;
   if (!lessons.has(r.id)) lessons.set(r.id, example(r.id));
   const frames = lessons.get(r.id)!;
   const left = g.intro;
   const progress = full ? 1 : clamp(left / 560, 0, 1);
   const f = c.motion ? progress * progress * (3 - 2 * progress) : 1;
-  const sideBySide = v.wide;
-  const width = Math.min(w - 28, sideBySide ? 697 : 394);
-  const panelH = Math.min(h - 20, sideBySide ? 366 : full ? 615 : 511);
-  const centerY =
-    h / 2 + (c.motion && !full ? Math.sin(clamp((3800 - left) / 550, 0, 1) * Math.PI) * -11 : 0);
+  const width = Math.min(w - 28, wide ? 732 : 404);
+  const panelH = Math.min(h - (wide ? 24 : 38), wide ? 365 : full ? 608 : 512);
+  const swing = c.motion && !full ? Math.sin(clamp((3800 - left) / 520, 0, 1) * Math.PI) * -9 : 0;
+  const centerY = h * 0.5 + swing;
   const cx = bookX + (mid - bookX) * f,
     cy = bookY + (centerY - bookY) * f;
   const ww = 44 + (width - 44) * f,
     hh = 44 + (panelH - 44) * f;
   const x = cx - ww / 2,
-    y = cy - hh / 2;
+    y = cy - hh / 2,
+    bottom = y + hh;
   v.hits = [];
-  if (f > 0.04) v.box(-v.left, -v.top, v.screenW, v.screenH, '#23170FC4');
-  v.panel(x, y, ww, hh, t.panel);
-  if (f < 0.75) {
-    v.image(26, cx, cy, Math.min(hh, ww) * 0.72);
-    return;
-  }
-  const horizontal = sideBySide;
-  const infoW = horizontal ? ww * 0.54 : ww - 32;
-  const tx = horizontal ? x + ww * 0.694 : cx;
-  const bottom = y + hh;
-  const size = horizontal
-    ? Math.min(hh - 31, ww * 0.35)
-    : Math.min(ww * 0.71, hh - (full ? 287 : 205));
-  const by = horizontal ? cy - size / 2 : y + 90;
-  const bx = horizontal ? x + 15 + (ww * 0.37 - size) / 2 : cx - size / 2;
   if (f < 0.99) {
-    v.image(26, cx, cy, Math.min(hh, ww) * 0.6);
+    const fade = Math.round(185 * f)
+      .toString(16)
+      .padStart(2, '0');
+    v.box(-v.left, -v.top, v.screenW, v.screenH, '#281607' + fade);
+    const size = Math.min(ww, hh) * (0.98 - 0.33 * f);
+    v.image('book', cx, cy, size, size, '#FFFFFF', 26 * Math.sin(f * Math.PI));
+    for (let i = 0; i < 4; i++) {
+      const a = f * 5 + i * Math.PI * 0.5;
+      glint(v, cx + Math.cos(a) * size * 0.52, cy + Math.sin(a) * size * 0.52, 3 + 5 * f);
+    }
     return;
   }
-  const titleY = y + 30;
-  v.text(r.title + ' · ' + r.label, tx, titleY, 20, t.ink, infoW, true);
-  v.paragraph(r.aim, tx, titleY + 31, infoW, 15, 2, t.bad, true);
+  v.box(-v.left, -v.top, v.screenW, v.screenH, '#2A160BB8');
+  v.panel(x, y, ww, hh, t.panel, 21);
+  const infoW = wide ? ww * 0.552 : ww - 31;
+  const tx = wide ? x + ww - infoW * 0.5 - 13 : cx;
+  const ribbonH = wide ? 56 : 67;
+  const title = r.title + ' · ' + r.label;
+  const lift = Math.min(20, y - 2);
+  g.ui.ribbon(
+    title,
+    tx,
+    y + (0.5 * ribbonH - lift),
+    Math.min(infoW + 7, 315),
+    ribbonH,
+    wide ? 20 : 22,
+  );
+  const top = y + ribbonH - lift + 6;
+  const buttonY = bottom - (full ? 61 : 54);
+  const maxBody = buttonY - top - (wide ? 5 : 112);
+  let font = wide || ww < 335 ? 14 : 16;
+  const blocks = () => [
+    reading(r.aim, infoW, font),
+    reading(r.how, infoW, font),
+    full ? reading('比如　' + r.example, infoW - 13, font - 1) : [],
+  ];
+  const measure = () => {
+    const [goal, how, eg] = blocks();
+    return (goal.length + how.length) * (font + 5) + eg.length * (font + 4) + (full ? 23 : 12);
+  };
+  while (font > 12 && measure() > maxBody) font--;
+  const [goal, how, eg] = blocks();
+  const step = font + 5;
+  const goalY = top + step * 0.5;
+  goal.forEach((line, i) => v.text(line, tx, goalY + i * step, font, t.bad, infoW, true));
+  const size = wide
+    ? Math.min(hh - 32, ww * 0.37)
+    : Math.min(ww * 0.708, buttonY - top - measure() - 10);
+  const by = wide ? cy - size / 2 : top + goal.length * step + 8;
+  const bx = wide ? x + 14 + (ww * 0.37 - size) * 0.5 : cx - size / 2;
   const loop = full ? g.now - g.lessonAt : (3800 - left) * 0.001;
   const clock = c.motion
     ? Math.max(0, loop) / (full ? 1.12 : Math.min(1, 3.22 / frames.length))
     : frames.length - 1;
   const at = Math.floor(clock) % frames.length;
-  position(g, frames[at], bx, by, size, true, c.motion ? clock % 1 : 1.4);
-  const howY = horizontal ? y + 101 : by + size + 22;
-  const small = infoW < 300 || hh < 510;
-  v.paragraph(r.how, tx, howY, infoW, small ? 14 : 16, 4, t.ink, true);
-  const buttonY = bottom - 60;
-  if (full) {
-    const exampleY = Math.min(buttonY - 50, howY + (small ? 79 : 90));
-    v.paragraph('举例 · ' + r.example, tx, exampleY, infoW, 14, 3, t.sub, true);
+  const age = c.motion ? clock % 1 : 1.4;
+  const next = frames[at + 1]?.last;
+  position(
+    g,
+    frames[at],
+    bx,
+    by,
+    size,
+    true,
+    age,
+    c.equip,
+    next && (at === 0 || age > 0.46) ? next : undefined,
+  );
+  const gap = wide
+    ? (buttonY - top - measure()) * 0.42
+    : Math.max(0, (buttonY - top - size - measure()) * 0.33);
+  let lineY = (wide ? top + goal.length * step + 8 : by + size) + gap + step * 0.5;
+  for (const str of how) {
+    v.text(str, tx - infoW * 0.5, lineY, font, t.ink, infoW, false, 'left');
+    lineY += step;
   }
-  if (horizontal && panelH < 310 && full) {
-    v.box(tx - infoW / 2, y + 80, infoW, hh - 145, t.panel, 5);
-    v.paragraph(r.how + '  ' + r.example, tx, y + 88, infoW, 14, 6, t.ink, true);
-  }
   if (full) {
+    lineY += 9;
+    v.line(tx - infoW * 0.5, lineY - 18, tx + infoW * 0.5, lineY - 18, t.line, 1);
+    eg.forEach((str, i) =>
+      v.text(
+        str,
+        tx - infoW * 0.5 + 3,
+        lineY + i * (step - 1),
+        font - 1,
+        t.sub,
+        infoW - 6,
+        false,
+        'left',
+      ),
+    );
     const actions: Action[] = [
       [
         '再演一次',
@@ -79,25 +132,35 @@ function lesson(g: Game, bookX: number, bookY: number) {
           c.refresh();
         },
         'quiet',
+        -1,
+        '再演一次',
+      ],
+      [
+        preview
+          ? '知道了'
+          : g.local
+            ? '回到棋局'
+            : '继续 · ' + Math.ceil(g.remaining / 1000) + ' 秒',
+        () => {
+          if (preview) c.menu = null;
+          else g.details = false;
+          c.refresh();
+        },
+        'hot',
+        -1,
+        preview ? '收起说明' : '回到棋局',
       ],
     ];
-    actions.push([
-      g.local ? '回到棋局' : '继续 · ' + Math.ceil(g.remaining / 1000) + ' 秒',
-      () => {
-        g.details = false;
-        c.refresh();
-      },
-      'hot',
-    ]);
     row(v, area(tx - infoW / 2, y, infoW, hh), buttonY, actions, 50, 7, 15);
   } else {
     const span = infoW * clamp(left / 3800, 0, 1);
-    v.box(tx - infoW / 2, bottom - 49, infoW, 6, t.line, 3);
-    if (span > 1) v.box(tx - infoW / 2, bottom - 49, span, 6, t.accent, 3);
+    v.box(tx - infoW / 2, bottom - 48, infoW, 7, t.line, 4);
+    if (span > 1) v.box(tx - infoW / 2, bottom - 48, span, 7, t.accent, 4);
+    if (c.motion) glint(v, tx - infoW / 2 + span, bottom - 45, 6);
     v.text(
       g.local
-        ? '轻点收起 · 书签可重看'
-        : '开局还有 ' + Math.ceil(left / 1000) + ' 秒 · 稍后点书签重看',
+        ? '轻点收起 · 点右上角的书可以重看'
+        : Math.ceil(left / 1000) + ' 秒后开局 · 点右上角的书可以重看',
       tx,
       bottom - 23,
       14,
@@ -113,11 +176,11 @@ function lesson(g: Game, bookX: number, bookY: number) {
   }
 }
 function player(g: Game, side: number, x: number, y: number, w: number, h: number) {
-  const c = g.c,
+  const { c } = g,
     { v, net } = c,
-    { t } = v,
+    t = v.t,
     s = g.state;
-  const p = !g.local && net.room?.players[side];
+  const p = (!g.local && net.room?.players?.[side]) || null;
   const hill = s.family === 'hill',
     eastBot = hill && side === 2 && g.kind !== 'pass';
   const active =
@@ -126,7 +189,7 @@ function player(g: Game, side: number, x: number, y: number, w: number, h: numbe
       ? g.kind === 'pass'
         ? side === g.handSeat
         : !eastBot && !s.hands[side]
-      : side === s.turn);
+      : s.turn === side);
   const name = eastBot
     ? '电脑'
     : p
@@ -136,37 +199,31 @@ function player(g: Game, side: number, x: number, y: number, w: number, h: numbe
         : side === g.side
           ? '我'
           : g.kind === 'puzzle'
-            ? '守方'
-            : ['入门棋伴', '街坊好手', '院里棋王'][g.skill];
+            ? '对手'
+            : '电脑 · ' + ['入门', '标准', '高手'][g.skill];
   const me = side === g.mine && g.kind !== 'pass';
-  const color = teams[side];
-  const height = Math.min(h - 2, 64),
-    top = y + (h - height) / 2;
-  const face = Math.min(height - 3, w * 0.21),
-    cx = x + face * 0.56 + 5;
-  v.panel(
-    x,
-    top,
-    w,
-    height,
-    active ? t.card : t.panel,
-    Math.min(24, height * 0.4),
-    active ? color : t.edge,
-  );
-  const breath = c.motion ? Math.sin(g.now * 3 + side) : 0;
-  v.image(
-    actor(s.family, side, castIndex(c.equip['皮肤'])),
-    cx,
-    y + h / 2 - breath * 1.3,
-    face,
-    face,
-    '#FFFFFF',
-    breath * 3,
-  );
-  const tx = cx + face * 0.55 + 5,
-    room = x + w - tx - 6;
-  const text = name + (me && !g.local ? ' · 我' : '');
+  const color = teams[side],
+    height = Math.min(h - 2, 64),
+    top = y + (h - height) / 2,
+    cy = top + height / 2;
+  const narrow = hill && w < 269;
+  const face = Math.min(height * 1.07, w * (narrow ? 0.255 : 0.206));
+  const cx = x + face * 0.51 + 4;
   const role = g.rules.roles[side];
+  const unit =
+    role === '小鱼'
+      ? ' 条'
+      : role === '赶牛人'
+        ? ' 人'
+        : role === '小牛'
+          ? ' 头'
+          : role === '大炮' || role === '小炮'
+            ? ' 门'
+            : role === '小兵'
+              ? ' 名'
+              : ['wolf', 'cat', 'ant'].includes(s.family)
+                ? ' 只'
+                : ' 颗';
   const info =
     s.family === 'kiln'
       ? s.bank[side] + ' 颗'
@@ -174,47 +231,112 @@ function player(g: Game, side: number, x: number, y: number, w: number, h: numbe
         ? s.hands[side]
           ? '已选'
           : eastBot
-            ? '补位'
-            : '暗选'
-        : count(s, side) + ' 子' + (s.reserve[side] ? '  手中 ' + s.reserve[side] : '');
-  const mini = height < 43,
-    narrow = hill && w < 252;
-  if (narrow) {
-    v.text(text, tx, top + height * 0.31, 14, t.ink, room, true, 'left');
-    v.text(role + ' · ' + info, tx, top + height * 0.72, 13, t.sub, room, false, 'left');
-  } else {
-    const px = x + w - 26;
-    if (mini)
-      v.text(
-        text + ' · ' + role + ' ' + info,
-        tx,
-        top + height / 2,
-        14,
-        t.ink,
-        room - 52,
-        true,
-        'left',
-      );
-    else {
-      v.text(text, tx, top + height * 0.305, 16, t.ink, room - 46, true, 'left');
-      v.text(role + ' · ' + info, tx, top + height * 0.725, 14, t.sub, room - 39, false, 'left');
-    }
+            ? '一起玩'
+            : '选石子'
+        : count(s, side) + unit + (s.reserve[side] ? '  待放 ' + s.reserve[side] : '');
+  const text = name + (me && !g.local ? ' · 我' : '');
+  const radius = Math.min(21, height * 0.39);
+  const wave = c.motion ? Math.sin(g.now * 3.7 + side) : 0;
+  const pop =
+    c.motion && s.last?.side === side && g.moveTime < 0.47
+      ? Math.sin((g.moveTime / 0.47) * Math.PI)
+      : 0;
+  v.box(x, top + 3, w, height, '#532709AE', radius);
+  v.box(x, top, w, height, t.card, radius, color, 2.3);
+  if (active) v.box(x + 3, top + 3, w - 6, height - 6, '', radius - 2, '#FFBE4A', 2.6);
+  const tab = face * 0.95 + 7;
+  v.box(x + 1, top + 1, tab, height - 2, color, radius - 1);
+  v.path(
+    [
+      x + tab * 0.48,
+      top + 1,
+      x + tab + face * 0.16,
+      top + 1,
+      x + tab - 4,
+      top + height - 1,
+      x + tab * 0.48,
+      top + height - 1,
+    ],
+    color,
+  );
+  const size = face * (1 + 0.09 * pop);
+  v.image(
+    actor(s.family, side, castIndex(c.equip['皮肤'])),
+    cx,
+    cy - wave * 1.25 - 5 * pop,
+    size,
+    size,
+    '#FFFFFF',
+    wave * 3 + pop * (side ? 9 : -9),
+  );
+  if (active) glint(v, cx + face * 0.42, top + height * 0.115, 4 + wave * 2);
+  const tx = x + tab + face * 0.16 + 4,
+    right = x + w;
+  const token = narrow ? 0 : Math.min(42, height * 0.82);
+  const space = right - tx - token - 10;
+  if (!narrow)
     stone(
       v,
       s.family,
       side,
       c.equip['皮肤'],
-      px,
-      top + height / 2,
-      Math.min(height * 0.88, 40),
+      right - token * 0.5 - 9,
+      cy,
+      token,
       c.motion ? g.now : 0,
       0,
       c.data.highContrast,
     );
+  if (height < 40 && !narrow) {
+    v.text(text + ' · ' + role + ' ' + info, tx, cy, 15, t.ink, space, true, 'left');
+  } else {
+    const extra = !narrow && space > 175 && active;
+    v.text(
+      text,
+      tx,
+      cy - height * 0.17,
+      narrow ? 14 : 17,
+      t.ink,
+      space - (extra ? 56 : 0),
+      true,
+      'left',
+    );
+    v.text(
+      role + ' · ' + info,
+      tx,
+      cy + height * 0.189,
+      narrow ? 13 : 14,
+      t.sub,
+      space - 1,
+      false,
+      'left',
+    );
+    if (extra) {
+      const bx = tx + space - 35;
+      v.box(bx - 27, cy - 12, 51, 23, color, 12);
+      v.text(
+        p && (p.disconnected || (side === g.mine && !net.available))
+          ? '重连中'
+          : hill
+            ? '选石子'
+            : g.input
+              ? '请走棋'
+              : g.bot
+                ? '思考中'
+                : '走棋中',
+        bx - 1,
+        cy,
+        13,
+        '#FFFADA',
+        47,
+        true,
+      );
+    }
   }
   if (active) {
-    const r = clamp(g.remaining / (g.rules.seconds * 1000), 0, 1);
-    v.box(x + 18, top + height - 4, (w - 36) * r, 4, r < 0.22 ? '#E14421' : color, 2);
+    const k = clamp(g.remaining / (g.rules.seconds * 1000), 0, 1);
+    const len = (w - 34) * k;
+    if (len > 1) v.box(x + 17, top + height - 3, len, 3, k < 0.2 ? '#D9331F' : color, 2);
   }
 }
 function opponents(g: Game, side: number, x: number, y: number, w: number, h: number) {
@@ -232,23 +354,39 @@ function clock(g: Game, x: number, y: number, w: number) {
   let label =
     s.family === 'hill'
       ? g.hasHand
-        ? '等对方亮手'
-        : g.rules.roles[g.mine] + '选子'
+        ? '等大家选好'
+        : g.rules.roles[g.mine] + '选石子'
       : g.kind === 'pass'
-        ? g.rules.roles[s.turn] + '行动'
+        ? '轮到' + g.rules.roles[s.turn]
         : g.bot
-          ? '对手思考'
+          ? '电脑在想'
           : g.mine === s.turn
             ? '轮到你了'
             : '对方回合';
   if (g.kind === 'puzzle') label = '一步破局';
   if (s.winner !== -1) label = s.reason;
-  const color = warn ? '#AC311E' : s.family === 'hill' ? teams[g.mine] : teams[s.turn];
-  v.box(x, y - 19, w, 38, color, 18, '#FFF6D2', 1.8);
-  v.text(label, x + w * 0.4, y, 16, '#FFF4DB', w * 0.66, true);
-  if (s.winner === -1) {
-    v.image(16, x + w * 0.75 - 6, y, 27 * pulse);
-    v.text(n + 's', x + w * 0.864, y, 17 * pulse, '#FFFFFF', w * 0.22, true);
+  const color = warn ? '#AE281E' : s.family === 'hill' ? teams[g.mine] : teams[s.turn];
+  const hh = w < 161 ? 34 : 39;
+  const done = s.winner !== -1;
+  const size = w < 166 ? 14 : 17;
+  v.box(x, y - hh / 2 + 2.8, w, hh, '#56210D', hh / 2);
+  v.box(x, y - hh / 2, w, hh, color, hh / 2, warn ? '#FFE257' : '#FFE78F', 2);
+  v.line(x + hh * 0.55, y - hh * 0.5 + 3, x + w - hh * 0.5, y - hh * 0.5 + 3, '#FFFFFF60', 1.3);
+  if (done) v.text(label, x + w / 2, y, size, '#FFFBE5', w - 16, true);
+  else {
+    const group = Math.min(w * 0.45, 87);
+    v.text(label, x + (w - group) * 0.5 + 3, y, size, '#FFFBE4', w - group - 6, true);
+    const cx = x + w - group;
+    v.image(
+      16,
+      cx + group * 0.16,
+      y,
+      group * 0.34 * pulse,
+      group * 0.34 * pulse,
+      '#FFFFFF',
+      warn && g.c.motion ? Math.sin(g.now * 13) * 10 : 0,
+    );
+    v.text(n + ' 秒', cx + group * 0.612, y, (size + 1) * pulse, '#FFF5AC', group * 0.61, true);
   }
 }
 function status(g: Game, x: number, y: number, w: number) {
@@ -256,18 +394,21 @@ function status(g: Game, x: number, y: number, w: number) {
     v = c.v,
     s = g.state;
   const away = g.local ? null : c.net.room?.players.find((p) => p.disconnected);
-  const offline = !g.local && (!c.net.available || away);
+  const offline = !g.local && s.winner === -1 && (!c.net.available || away);
   let label = instruction(s);
   const note = s.last?.note;
   if (s.family === 'hill' && s.last)
     label = s.last.reveal.join(' + ') + ' = ' + s.last.to + ' · ' + note;
   else if (g.local && g.kind === 'puzzle' && !s.last)
     label = puzzles[g.level - 1][0] + ' · 本轮内获胜';
-  else if (note && g.moveTime < 1.8) label = note;
-  else if (g.advice) label = g.advice.from === STOP ? '这一手建议收步' : '试试金色标记的位置';
+  else if (note && !g.advice && g.selected < 0 && g.moveTime < 1.2) label = note;
+  else if (g.advice) label = g.advice.from === STOP ? '建议点「结束连跳」' : '试试金色标记的位置';
   else if (s.family === 'kiln') label = '第 ' + s.round + ' 盘 · ' + label;
-  else if (g.selected >= 0 && !s.chain.length) label = '点亮点落子 · 再点棋子取消';
-  else if (!g.local && s.turn !== g.mine && s.family !== 'hill') label = '等对方走完这手';
+  else if (g.selected >= 0 && !s.chain.length) label = '点亮起的位置，或再点棋子取消';
+  else if (!g.local && s.turn !== g.mine && s.family !== 'hill') label = '等对方走完这一步';
+  else if (g.input && !s.chain.length && !s.reserve[s.turn] && !s.take && s.family === 'wolf')
+    label = s.turn ? '选一只羊，再点亮起的位置' : '选一只狼，再点亮起的位置';
+  else if (g.input && !s.ply && s.mode === 'well-rows') label = '先点离井远的棋，再走到中间';
   if (c.page === 'pause') label = g.local ? '棋局已暂停' : '联机倒计时继续';
   if (g.intro || g.details) label = '点右上角的小书可以重看走法';
   if (s.winner !== -1) label = '对局结束';
@@ -286,11 +427,46 @@ function status(g: Game, x: number, y: number, w: number) {
     let hint = other ? '等待重连' : '正在重连';
     if (secs <= 0 || g.remaining <= 0) hint = '等待同步';
     else if (grace < turnEnd) hint = '重连剩 ' + secs + ' 秒';
-    else if (other && myTurn) hint = hill ? '请选子' : '请走棋';
+    else if (other && myTurn) hint = hill ? '选石子' : '请走棋';
     label = (other ? '对方掉线' : '我方掉线') + ' · ' + hint;
   }
-  v.box(x, y - 17, w, 34, offline ? '#A02F17' : '#452616E6', 16, '#FAD298', 1.2);
-  v.text(label, x + w / 2, y, 15, '#FFF8DE', w - 16, true);
+  const compact = w < 238;
+  const special = !!g.advice || s.chain.length > 0 || !!s.take;
+  const bubbleW = compact ? w : Math.min(w, Math.max(212, Math.ceil(label.length * 15.8 + 66)));
+  const at = x + (w - bubbleW) * 0.5;
+  const icon = compact ? 0 : 45;
+  const height = compact ? 37 : 42;
+  const bounce = c.motion && !compact ? Math.sin(g.now * 3.8) * 1.25 : 0;
+  const bold = offline ? '#FFFDF0' : special ? '#743300' : v.t.ink;
+  g.ui.panel(
+    at,
+    y - height / 2,
+    bubbleW,
+    height,
+    offline ? '#AA321E' : special ? '#FFE38D' : v.t.card,
+    20,
+    offline ? '#FFF0BA' : v.t.edge,
+  );
+  if (icon) {
+    const face = offline
+      ? 'plane'
+      : g.advice
+        ? 'bulb'
+        : actor(s.family, s.turn, castIndex(c.equip['皮肤']));
+    v.image(face, at + 20, y - 1 + bounce, icon, icon, '#FFFFFF', bounce * 3);
+  }
+  const width = bubbleW - (compact ? 13 : 60);
+  const parts = compact ? reading(label, width, 13) : [label];
+  if (compact && parts.length === 2) {
+    parts.forEach((message, i) =>
+      v.text(message, x + w * 0.5, y - 8 + i * 16, 13, bold, width, true),
+    );
+  } else v.text(label, x + w / 2 + icon * 0.39, y, compact ? 13 : 15, bold, width, true);
+}
+function openRules(g: Game) {
+  g.details = true;
+  g.lessonAt = g.now;
+  g.c.refresh();
 }
 function tools(g: Game, x: number, y: number, w: number) {
   const c = g.c,
@@ -298,15 +474,46 @@ function tools(g: Game, x: number, y: number, w: number) {
     v = c.v;
   const actions: Action[] = [];
   if (s.family === 'hill') {
-    for (let i = 1; i <= 3; i++)
-      actions.push([
-        i + ' 颗',
-        g.input ? () => g.hand(i) : null,
-        i === 2 ? 'accent' : 'light',
-        8,
-        '暗选' + i,
-      ]);
+    // Render the actual pebbles being counted. No coin is spent here.
+    const width = (w - 14) / 3;
+    const size = Math.min(width * 0.235, 24);
+    for (let n = 1; n <= 3; n++) {
+      const id = '暗选' + n;
+      const left = x + (width + 7) * (n - 1);
+      const top = y + 2 + g.ui.squash(id) * 3;
+      g.ui.sign(n === 2 ? 'accent' : 'light', left, top, width, 46, g.input);
+      const tx = left + width / 2 + size * 0.77;
+      const bright = n === 2 && g.input;
+      v.text(
+        n + ' 颗',
+        tx,
+        top + 21,
+        16,
+        bright ? '#FFFFE9' : '#542D11',
+        width * 0.42,
+        true,
+        'center',
+        bright ? '#07574A' : '',
+      );
+      for (let i = 0; i < n; i++) {
+        const ox = n === 1 ? 0 : n === 2 ? i - 0.5 : i === 2 ? 0 : i - 0.5;
+        const oy = n < 3 ? 0 : i === 2 ? -0.38 : 0.33;
+        stone(
+          v,
+          'hill',
+          g.mine,
+          '',
+          left + width * 0.275 + ox * size * 0.79,
+          top + 20 + oy * size * 0.91,
+          size,
+          0,
+          12 - i * 15,
+        );
+      }
+      if (g.input) v.hit(id, left, y, width, 50, () => g.hand(n));
+    }
   } else {
+    if (g.kind === 'pass') actions.push(['再看走法', () => openRules(g), 'accent', 26]);
     if (g.local && g.kind !== 'pass')
       actions.push([
         g.videoHint ? '视频提示' : '提示',
@@ -318,7 +525,7 @@ function tools(g: Game, x: number, y: number, w: number) {
       actions.push(['悔棋', g.canUndo() ? () => g.undo() : null, 'light', -1]);
     if (!g.local) actions.push(['表情', () => c.go('emotes'), 'light', 20]);
     if (g.moves.some((m) => m.from === STOP) && g.input)
-      actions.push(['收步', () => g.endJump(), 'hot', -1]);
+      actions.push(['结束连跳', () => g.endJump(), 'hot', -1, '收步']);
     else if (g.kind === 'puzzle') actions.push(['重试', () => g.restart(), 'accent']);
     else if (g.local)
       actions.push([
@@ -347,18 +554,29 @@ export function playPage(g: Game) {
   const px = panelX + 24,
     bookX = panelX + panelW - 24,
     bookY = y0 + 24;
-  v.pause(px, bookY, 48, () => c.pause());
-  v.panel(bookX - 22, y0 + 2, 44, 43, t.card, 16);
-  v.image(26, bookX, bookY, 41, 41, '#FFFFFF', c.motion ? Math.sin(g.now * 2.2) * 4 : 0);
-  v.hit('规则示例', bookX - 24, y0, 48, 49, () => {
-    g.details = true;
-    g.lessonAt = g.now;
-    c.refresh();
-  });
+  g.ui.badge(px, bookY, 46, 'pause', g.ui.squash('暂停'));
+  v.hit('暂停', px - 24, y0, 48, 49, () => c.pause());
+  const sizeBook = 53 - 4 * g.ui.squash('规则示例');
+  v.image(
+    'book',
+    bookX,
+    bookY,
+    sizeBook,
+    sizeBook,
+    '#FFFFFF',
+    c.motion ? Math.sin(g.now * 2.2) * 5 : 0,
+  );
+  if (c.motion) glint(v, bookX - 19, bookY - 18, Math.max(0, Math.sin(g.now * 3.2)) * 6);
+  v.hit('规则示例', bookX - 24, y0, 48, 49, () => openRules(g));
   const tx = panelX + panelW / 2;
-  v.box(px + 30, y0, panelW - 108, 49, '#FFF4DDF4', 18, '#844821', 1.6);
-  v.text(g.rules.title, tx, y0 + 15, 19, '#572912', panelW - 115, true);
-  v.text(g.rules.label, tx, y0 + 36, 13, '#75411A', panelW - 114, true);
+  g.ui.ribbon(
+    g.rules.title + ' · ' + g.rules.label,
+    tx,
+    bookY + 2,
+    Math.min(324, panelW - 99),
+    wide ? 53 : 59,
+    19,
+  );
   const size = wide ? strip : Math.min(w - 16, h - 285);
   const padding = wide ? 0 : (h - size - 285) / 2;
   const by = wide ? (h - size) / 2 : 130 + padding;
@@ -382,8 +600,8 @@ export function playPage(g: Game) {
     tools(g, panelX, h - 53, panelW);
   } else {
     const ph = clamp(padding + 45, 45, 66);
-    const compact = padding < 49;
-    const barWidth = compact ? Math.min(146, w * 0.43) : 193;
+    const compact = padding < 53;
+    const barWidth = compact ? Math.min(146, w * 0.418) : 202;
     if (compact) {
       opponents(g, upper, 14, by - 57, w - 28, 46);
       player(g, lower, 14, by + size + 7, w - 28, 46);
@@ -401,7 +619,7 @@ export function playPage(g: Game) {
     const b = drawer(c, '把手机交给' + g.rules.roles[g.handSeat], 340, 222);
     v.image(14, b.cx, b.y + 35, 59);
     v.text(
-      '上一手已藏好 · ' + Math.ceil(g.remaining / 1000) + ' 秒',
+      '石子数已藏好 · ' + Math.ceil(g.remaining / 1000) + ' 秒',
       b.cx,
       b.y + 80,
       16,

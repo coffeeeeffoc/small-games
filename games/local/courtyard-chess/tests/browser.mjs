@@ -44,7 +44,27 @@ try {
   await p.enter();
   assert.equal((await p.state()).ads, false);
   await checkView();
-  await p.steps('人机对战', '跳过引导', 'wolf');
+  await p.steps('人机对战', '跳过引导');
+  const pick = await p.state();
+  assert(pick.text.includes('想玩哪种棋？'));
+  await p.tap('帮我挑一个');
+  await p.screen('variant');
+  const suggested = await p.state();
+  assert.notEqual(suggested.game.variant.split('-')[0], pick.game.variant.split('-')[0]);
+  assert(has(suggested, '开始下棋'));
+  await p.steps('返回', 'wolf', '换角色', '我选羊群');
+  assert((await p.state()).text.includes('我选羊群'));
+  await p.steps('换角色', '我选狼群', '换难度', '电脑难度-高手');
+  assert.equal((await p.state()).game.skill, 2);
+  await p.steps('换难度', '电脑难度-标准', '玩法-wolf-chain', '玩法说明');
+  await checkView();
+  const preview = await p.state();
+  assert(preview.text.includes('狼羊棋 · 三狼连跳'));
+  assert(!has(preview, '开始下棋'));
+  await p.steps('再演一次', '收起说明');
+  await p.screen('variant');
+  assert.equal((await p.state()).game.variant, 'wolf-chain');
+  await p.tap('玩法-wolf-plain');
   await start();
   const initial = await p.state();
   await p.tap('规则示例');
@@ -109,9 +129,20 @@ try {
   await p.steps('暂停', '返回首页', '同机轮玩');
   for (const f of families) {
     await p.tap(f.id);
+    await checkView();
+    const options = (await p.state()).hits.filter((h) => h.id.startsWith('玩法-')).map((h) => h.id);
+    assert.deepEqual(
+      options,
+      f.variants.map((r) => '玩法-' + r.id),
+    );
     for (const [i, rule] of f.variants.entries()) {
-      if (i) await p.tap('下套规则', 115);
+      if (i) await p.tap('玩法-' + rule.id, 150);
       assert.equal((await p.state()).game.variant, rule.id);
+      await p.tap('玩法说明', 130);
+      const demo = await p.state();
+      assert(demo.text.includes(rule.title + ' · ' + rule.label));
+      assert(has(demo, '再演一次'));
+      await p.tap('收起说明', 130);
     }
     await start();
     await checkView();
@@ -132,17 +163,29 @@ try {
   assert.equal((await p.state()).level, 2);
   await p.steps('暂停', '返回首页', '任务', '任务-sign');
   assert.equal((await p.state()).balance, 40);
-  await p.steps(
-    '返回',
-    '商城',
-    '商品-piece-1',
-    '上盘试试',
-    '下一种棋',
-    '收起预览',
-    '购买',
-    '确认',
-    '装备',
-  );
+  await p.steps('返回', '商城');
+  for (const category of ['主题', '棋盘', '音效', '皮肤']) {
+    await p.tap('分类-' + category, 160);
+    const store = await p.state();
+    assert.equal(store.tab, category);
+    assert(store.hits.some((h) => h.id.startsWith('商品-')));
+    await checkView();
+    if (category === '棋盘') {
+      await p.tap('商品-board-0');
+      assert.match((await p.state()).text.join(''), /摆法.*走法.*不变/);
+      await p.tap('返回');
+      assert.equal((await p.state()).tab, category);
+    }
+    if (category === '皮肤') {
+      await p.tap('下一页');
+      await p.tap('商品-cast-0');
+      assert.match((await p.state()).text.join(''), /狼羊棋.*小猫钓鱼/);
+      await p.tap('返回');
+      assert(has(await p.state(), '商品-cast-0'));
+      await p.tap('上一页');
+    }
+  }
+  await p.steps('商品-piece-1', '上盘试试', '下一种棋', '收起预览', '购买', '确认', '装备');
   assert.equal((await p.state()).equipped['皮肤'], 'piece-1');
   await p.steps('返回', '返回', '转盘', '转动');
   await p.until((s) => has(s, '转动') && !s.text.includes('免费转一次'), 'daily draw', 18000);

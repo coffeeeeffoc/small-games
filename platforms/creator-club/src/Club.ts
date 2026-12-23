@@ -349,6 +349,7 @@ export class Club extends Component {
     }
     if (this.v.find(p)?.id !== target.id || a.moved) return;
     if (!target.id.startsWith('地图')) this.sound('tap');
+    if (!target.drag) this.v.controls?.tap(target.id, p);
     target.click(p);
   }
   cancel() {

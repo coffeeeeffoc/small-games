@@ -55,7 +55,7 @@ export async function sourceHash() {
       file +
         '\0' +
         hash(
-          /\.(png|jpe?g|wav|webp)$/i.test(file)
+          /\.(png|jpe?g|wav|mp3|webp)$/i.test(file)
             ? bytes
             : bytes.toString('utf8').replaceAll('\r\n', '\n'),
         ) +

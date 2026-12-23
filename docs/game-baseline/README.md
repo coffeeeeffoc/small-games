@@ -28,7 +28,7 @@
 
 ## 游戏体验
 
-- **P1 对战模式**　提供人机、同机人人、在线好友房和随机对战。区分本机续玩与联机返房。玩法有变体时，人机和建房可以选模式与家规，展示初始局面、胜法、时限和可选角色。
+- **P1 对战模式**　提供人机、同机人人、在线好友房和随机对战。区分本机续玩与联机返房。玩法有变体时，人机和建房能选游戏和规则，展示初始局面、胜法、时限和可选角色。面向玩家用动作和问题引导选择。每项给一个具体玩法或取胜目标，可直接比较不同走法，避免只写术语和数量。按钮要有直观图像、可读名称和按压反馈，提示跟着当前操作走，不遮挡下一步。
 - **P2 设置面板**　首页和局内可调音乐、音效、震动、操作和外观，可重看引导。单机可暂停，联机不中断计时。
 - **P3 断线恢复**　重连后恢复身份、座位和对局，同步余额与未完成交易。房间结束时说明原因。
 - **P4 开发者模式**　开发测试包可自由选关、调参、试装和查日志。试玩不改正式存档、资产或排行，普通测试包和正式包关闭入口。
@@ -51,4 +51,4 @@
 
 先按游戏机制画[多页面交互总图](design/README.md)，再按认可图实现。构建统一使用 [game-build.local.mjs](../../game-build.local.mjs)，联调用本地 Docker 和 SakuraFrp 公网 HTTPS 测试域名。新增标配同步更新本页和[逐项引导与验收表](checklist.md)。
 
-[共享后端与双端接入](integration.md) · [可点击的 30 屏样例](design/atlas.html) · [克朗棋](../../games/local/carrom-club/README.md) · [夜航守望](../../games/local/night-overwatch/README.md) · [共享社区工程](../../platforms/creator-club/README.md) · [童年石子棋的交互与家规](../../games/local/courtyard-chess/docs/design/README.md)
+[共享后端与双端接入](integration.md) · [可点击的 30 屏样例](design/atlas.html) · [克朗棋](../../games/local/carrom-club/README.md) · [夜航守望](../../games/local/night-overwatch/README.md) · [共享社区工程](../../platforms/creator-club/README.md) · [童年石子棋的交互与玩法](../../games/local/courtyard-chess/docs/design/README.md)

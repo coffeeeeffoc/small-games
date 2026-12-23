@@ -155,7 +155,7 @@ function formed(s, b, to, random) {
   const dragon = groups.some((t) => t.length === 5);
   const available = removals(s, b);
   s.take = Math.min(available.length, dragon ? 2 : 1);
-  s.last.note = s.family === 'mill' ? '成三' : dragon ? '五子成龙' : '成方';
+  s.last.note = s.family === 'mill' ? '三颗连成一排！' : dragon ? '五颗连成一排！' : '围成方块了！';
   if (dragon && s.key === 'long')
     while (s.take) {
       remove(s, available.splice(random(available.length), 1)[0].to);
@@ -165,18 +165,23 @@ function formed(s, b, to, random) {
 function material(s) {
   const f = s.family;
   if (['wolf', 'guns', 'siege'].includes(f)) {
-    if (count(s, 1) < 3) end(s, 0, s.family === 'wolf' ? '只剩两只羊或更少' : '守方不足三子');
+    if (count(s, 1) < 3)
+      end(s, 0, f === 'wolf' ? '羊只剩两只' : f === 'siege' ? '小兵只剩两人' : '小炮只剩两门');
     else if (!count(s, 0)) end(s, 1, '大炮全部被吃');
   }
-  if (f === 'nail' && count(s, 1 - s.turn) < 2) end(s, s.turn, '吃掉三枚敌子');
+  if (f === 'nail' && count(s, 1 - s.turn) < 2) end(s, s.turn, '吃掉了对方三颗棋');
   // In the hot-point game even a lone piece may escape or block a path.
   // finishTurn adjudicates an empty or immobile side after resolving captures.
   if (f === 'mill' && s.key === 'fly' && count(s, 1 - s.turn) + s.reserve[1 - s.turn] < 3)
-    end(s, s.turn, '对方不足三子');
+    end(s, s.turn, '对方的棋不到三颗');
   if (f === 'square') {
     const totals = s.reserve.map((n, i) => n + count(s, i));
     if (Math.min(...totals) <= 3)
-      end(s, totals[0] === totals[1] ? DRAW : totals[0] > totals[1] ? 0 : 1, '一方只剩三子');
+      end(
+        s,
+        totals[0] === totals[1] ? DRAW : totals[0] > totals[1] ? 0 : 1,
+        '一方的棋只剩三颗或更少',
+      );
   }
 }
 function finishTurn(s, b) {
@@ -189,7 +194,7 @@ function finishTurn(s, b) {
     s.reserve = [0, 0];
     s.opening = true;
     s.take = 1;
-    s.last.note = '满盘，双方各取一子腾位';
+    s.last.note = '棋盘满了，双方各拿一颗';
     return;
   }
   if (!s.reserve.some(Boolean)) s.hot = [];
@@ -249,7 +254,7 @@ export function play(s, input, random = (n) => Math.floor(Math.random() * n)) {
       s.turn = 1 - side;
       s.serial++;
       s.take = 1;
-      s.last.note = '再取一子腾位';
+      s.last.note = '再拿走一颗棋，腾出空位';
       return;
     }
   } else if (from !== STOP) {
@@ -288,10 +293,11 @@ export function play(s, input, random = (n) => Math.floor(Math.random() * n)) {
 
 export function instruction(s) {
   if (s.winner !== -1) return s.reason;
-  if (s.take) return (s.opening ? '腾位' : '点取对方棋子') + ' · 还取 ' + s.take + ' 枚';
-  if (s.reserve[s.turn]) return '点空位布子 · 手中 ' + s.reserve[s.turn] + ' 枚';
-  if (s.chain.length) return s.family === 'ant' ? '再跳一步，或点收步' : '继续跳吃';
-  if (s.family === 'hill') return '暗选石子，三家一起亮手';
+  if (s.take)
+    return s.opening ? '拿走对方一颗棋，腾出空位' : '点对方的棋 · 还能拿走 ' + s.take + ' 颗';
+  if (s.reserve[s.turn]) return '点空位放棋 · 还剩 ' + s.reserve[s.turn] + ' 颗';
+  if (s.chain.length) return s.family === 'ant' ? '接着跳，或点「结束连跳」' : '用这只狼接着跳吃';
+  if (s.family === 'hill') return '选 1 到 3 颗，等大家一起亮出来';
   if (s.family === 'kiln') return '点自己一排有籽的小洞';
   if (s.family === 'cat') {
     const rhyme = s.key === 'chant' ? '鸡毛蒜皮小猫钓鱼' : '小猫钓鱼';
@@ -299,7 +305,7 @@ export function instruction(s) {
   }
   if (s.family === 'horn' && s.key === 'three')
     return '已围 ' + s.roundWins + ' / 3 次 · 小牛抢底边';
-  return '点选己子，再点亮起的位置';
+  return '点自己的棋，再点亮起的位置';
 }
 
 export function copyPosition(s) {

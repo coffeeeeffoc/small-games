@@ -1,3 +1,4 @@
+import { Summer } from './Summer';
 import type { Club } from '../../../../platforms/creator-club/src/Club';
 import { screen, type Action } from '../../../../platforms/creator-club/src/Layout';
 import type { Point } from '../../../../platforms/creator-club/src/Paint';
@@ -39,6 +40,11 @@ export class Game extends Match {
     'friends',
     'boards',
     'pieces',
+    'signs',
+    'mascots',
+    'letters',
+    'marks',
+    'tools',
   ];
   sounds = [
     'wood',
@@ -72,7 +78,7 @@ export class Game extends Match {
       title: '一步破局',
       count: puzzles.length,
       rank: true,
-      hint: '一回合制胜，独立破局得两星。',
+      hint: '一回合里赢下这盘棋，不用提示得两颗星。',
     },
   ];
   duels = variants.map((r) => ({ id: r.id, name: r.title + ' · ' + r.label }));
@@ -90,7 +96,10 @@ export class Game extends Match {
   constructor(c: Club) {
     super(c);
   }
+  ui: Summer;
   init() {
+    this.ui ??= new Summer(this);
+    this.c.v.controls = this.ui;
     const data = this.c.data;
     if (!data.options.yard || typeof data.options.yard !== 'object') data.options.yard = {};
     const saved = data.options.yard;
@@ -108,7 +117,7 @@ export class Game extends Match {
     this.c.save.write();
   }
   mainLabel() {
-    return '人机对战';
+    return '和电脑下';
   }
   primary() {
     this.c.open('setup', 'ai');
@@ -126,7 +135,7 @@ export class Game extends Match {
     if (item.slot === '棋盘') v.image('boards' + item.id.slice(-1), x, y, size * 0.92);
     else if (item.slot === '头像')
       v.image(item.id.startsWith('face-') ? 'mates' + item.id.slice(5) : 'friends10', x, y, size);
-    else if (item.slot === '音效') v.image(31, x, y, size * 0.93);
+    else if (item.slot === '音效') v.image('speaker', x, y, size * 0.93);
     else if (item.slot === '皮肤') {
       if (item.id.startsWith('cast-')) {
         const set = Number(item.id.slice(-1));
@@ -147,6 +156,32 @@ export class Game extends Match {
               this.c.motion ? Math.sin(this.now * 3 + i + index) * 5 : 0,
             );
           }
+      } else if (this.c.page === 'item') {
+        // Compare both sides at once, before trying the set on a full board.
+        const sway = this.c.motion ? Math.sin(this.now * 2.2) : 0;
+        const gap = size * 0.36;
+        stone(
+          v,
+          'well',
+          1,
+          item.id,
+          x + gap,
+          y - size * 0.175 + sway * 2.3,
+          size * 0.82,
+          0,
+          12 - sway * 4,
+        );
+        stone(
+          v,
+          'well',
+          0,
+          item.id,
+          x - gap,
+          y + size * 0.144 - sway * 2.3,
+          size * 0.88,
+          0,
+          -10 + sway * 4,
+        );
       } else stone(v, 'well', 0, item.id, x, y, size, 0, 0);
     } else return false;
     return true;
@@ -194,6 +229,7 @@ export class Game extends Match {
     const c = this.c;
     this.moveTime += dt;
     this.now += dt;
+    this.ui.step();
     if (c.page === 'create' && c.tab !== 'invite') this.recipient = '';
     if (c.online && c.frozen && this.intro > 0)
       this.intro = Math.max(0, c.net.room.startedAt - c.net.now);
@@ -205,9 +241,18 @@ export class Game extends Match {
         ? 'summer'
         : '',
     );
-    const active = ['home', 'play', 'room', 'matching', 'celebrate', 'item', 'result'].includes(
-      c.page,
-    );
+    const active = [
+      'home',
+      'setup',
+      'create',
+      'variant',
+      'play',
+      'room',
+      'matching',
+      'celebrate',
+      'item',
+      'result',
+    ].includes(c.page);
     const fps = c.motion ? (this.moveTime < 0.7 || this.intro > 0 ? 45 : 22) : 5;
     if ((active || c.online) && (this.frame += dt) >= 1 / fps) {
       this.frame = 0;

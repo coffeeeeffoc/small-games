@@ -12,7 +12,7 @@ export function sow(s, pit) {
   while (cells[active[at]]) {
     const hash = at + '/' + cells.join(',');
     if (visited.has(hash) || visited.size >= 500) {
-      s.last.note = '接力成环，轮到对方';
+      s.last.note = '绕回原处，轮到对方';
       return;
     }
     visited.add(hash);
@@ -34,7 +34,7 @@ export function sow(s, pit) {
     s.last.removed.push(p);
     step();
   }
-  if (bank[s.turn] > before) s.last.note = '空拍收了 ' + (bank[s.turn] - before) + ' 颗';
+  if (bank[s.turn] > before) s.last.note = '隔洞收了 ' + (bank[s.turn] - before) + ' 颗';
   if (cells.slice(0, 5).some(Boolean) && cells.slice(5).some(Boolean)) return;
   cells.forEach((count, i) => {
     bank[i < 5 ? 0 : 1] += count;
@@ -42,7 +42,10 @@ export function sow(s, pit) {
   });
   if (s.mode === 'kiln-single' || Math.min(...bank) < 5) {
     s.winner = bank[0] === bank[1] ? 3 : bank[0] > bank[1] ? 0 : 1;
-    s.reason = bank.join(' 比 ') + ' · ' + (s.mode === 'kiln-single' ? '单盘收窑' : '无籽开窑');
+    s.reason =
+      bank.join(' 比 ') +
+      ' · ' +
+      (s.mode === 'kiln-single' ? '比一比谁的籽多' : '不够五颗开下一盘');
     return;
   }
   s.round++;

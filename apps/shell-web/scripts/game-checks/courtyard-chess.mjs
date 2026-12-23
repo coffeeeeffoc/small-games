@@ -42,8 +42,8 @@ export async function assertCourtyardGameplay(frame, mobile) {
   if ((await state()).hits.some((h) => h.id === '跳过引导')) await tap('跳过引导');
   await tap('wolf');
   await check((s) => s.screen).toBe('variant');
-  await tap('下套规则');
-  await check((s) => s.game.variant).toMatch(/^wolf-/);
+  await tap('玩法-wolf-chain');
+  await check((s) => s.game.variant).toBe('wolf-chain');
   await tap('开始下棋');
   await check((s) => s.screen).toBe('play');
   await check((s) => s.game.input).toBe(true);

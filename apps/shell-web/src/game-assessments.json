@@ -62,13 +62,13 @@
       "opportunities": ["versus", "challenge", "share"],
       "schedule": "current",
       "implementationStatus": "implemented",
-      "scheduleReason": "已整合民间棋种、人机、同机和联机对局。保留不同地区的家规供选择。",
+      "scheduleReason": "收录 14 种民间棋，可以和电脑下、轮流下或在线对战。开局前可以选熟悉的玩法。",
       "strengths": ["手画棋路和石子再现院落棋摊", "局内动图按真实走法生成"],
-      "weaknesses": ["各地家规有差异，初次上手需要示例"],
+      "weaknesses": ["各地玩法有差异，初次上手需要示例"],
       "improvements": ["继续收集各地摆法和走法，验证微信真机与弱网实战"],
       "evidence": ["games/local/courtyard-chess/README.md"],
       "delivered": [
-        "十四种棋和三十一套家规",
+        "十四种棋，三十一种玩法",
         "人机、同机轮玩、随机匹配与好友房",
         "局内图解、残局、排行和装扮"
       ]

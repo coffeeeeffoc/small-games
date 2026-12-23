@@ -112,7 +112,11 @@ function levels(c: Club) {
   const v = c.v,
     { t, wide } = v,
     g = c.g;
-  const b = header(c, '关卡挑战', 12, ['玩法', () => c.open('setup'), 'accent']);
+  const b = header(c, v.style === 'yard' ? '残局挑战' : '关卡挑战', 12, [
+    v.style === 'yard' ? '选棋' : '玩法',
+    () => c.open('setup'),
+    'accent',
+  ]);
   const modes = g.modes,
     m = modes.find((a) => a.id === c.mode) || modes[0];
   let y = b.y;
@@ -170,45 +174,48 @@ function levels(c: Club) {
       const { x, y, w, h, cx } = box,
         cy = y + h / 2;
       const active = level === c.level;
-      v.box(x, y + 3, w, h - 3, t.line, v.radius);
-      v.box(
-        x,
-        y,
-        w,
-        h - 3,
-        active ? t.hot : unlocked ? t.card : t.soft,
-        v.radius,
-        active ? t.edge : t.line,
-        active ? 2.3 : 1.3,
-      );
-      if (v.ink) {
-        v.image(unlocked ? 2 : 14, x + 27, cy, 39);
-        if (unlocked) v.text(level, x + 27, cy, 17, '#FFEFBE', 31, true, 'center', '#17372D');
-        v.text(
-          g.levelName(m.id, level),
-          x + 54,
-          cy - 2,
-          17,
-          active ? t.action : t.ink,
-          w - 117,
-          true,
-          'left',
+      if (v.controls?.level) v.controls.level(box, level, unlocked, stars);
+      else {
+        v.box(x, y + 3, w, h - 3, t.line, v.radius);
+        v.box(
+          x,
+          y,
+          w,
+          h - 3,
+          active ? t.hot : unlocked ? t.card : t.soft,
+          v.radius,
+          active ? t.edge : t.line,
+          active ? 2.3 : 1.3,
         );
-      } else if (!unlocked) {
-        v.text(level, cx - 9, cy - 1, 18, t.sub, w - 26, true);
-        v.image(14, cx + 14, cy - 2, Math.min(24, w * 0.35, h * 0.58));
-      } else v.text(level, cx, cy - (stars ? 9 : 2), 22, active ? t.action : t.ink, w - 6, true);
-      if (stars) {
-        const count = v.ink || v.style === 'yard' ? 2 : 3;
-        for (let j = 0; j < count; j++)
-          v.image(
-            12,
-            (v.ink ? x + w - 31 : cx) + (j - (count - 1) / 2) * 16,
-            v.ink ? cy : cy + 12,
+        if (v.ink) {
+          v.image(unlocked ? 2 : 14, x + 27, cy, 39);
+          if (unlocked) v.text(level, x + 27, cy, 17, '#FFEFBE', 31, true, 'center', '#17372D');
+          v.text(
+            g.levelName(m.id, level),
+            x + 54,
+            cy - 2,
             17,
-            17,
-            j < stars ? '#FFFFFF' : '#81919EA4',
+            active ? t.action : t.ink,
+            w - 117,
+            true,
+            'left',
           );
+        } else if (!unlocked) {
+          v.text(level, cx - 9, cy - 1, 18, t.sub, w - 26, true);
+          v.image(14, cx + 14, cy - 2, Math.min(24, w * 0.35, h * 0.58));
+        } else v.text(level, cx, cy - (stars ? 9 : 2), 22, active ? t.action : t.ink, w - 6, true);
+        if (stars) {
+          const count = v.ink || v.style === 'yard' ? 2 : 3;
+          for (let j = 0; j < count; j++)
+            v.image(
+              12,
+              (v.ink ? x + w - 31 : cx) + (j - (count - 1) / 2) * 16,
+              v.ink ? cy : cy + 12,
+              17,
+              17,
+              j < stars ? '#FFFFFF' : '#81919EA4',
+            );
+        }
       }
       v.hit('关卡' + level, x, y, w, h, () => {
         if (unlocked) g.start(m.id, level);
@@ -225,7 +232,10 @@ function settings(c: Club) {
   const wide = v.wide,
     room = b.h - 38;
   const keys = ['sound', 'vibrate', 'reduced', 'highContrast'] as const;
-  const titles = [v.style === 'yard' ? '总声音' : '音效', '触感反馈', '减弱动态', '高对比度'];
+  const yard = v.style === 'yard';
+  const titles = yard
+    ? ['声音总开关', '点击振动', '减少动画', '高对比度']
+    : ['音效', '触感反馈', '减弱动态', '高对比度'];
   const toggles = wide
     ? area(b.x, b.y, b.w * 0.41, Math.min(286, room))
     : area(b.x, b.y, b.w, Math.min(room * 0.48, 298));
@@ -243,7 +253,13 @@ function settings(c: Club) {
         cy = y + h / 2;
       const icon = w > 248 ? 37 : 0;
       v.box(x, y, w, h, v.pressed === key ? t.soft : t.card, v.radius, t.line, 1.4);
-      if (icon) v.image([10, 20, 31, 12][i], x + 25, cy, icon);
+      if (icon)
+        v.image(
+          yard ? ['speaker', 'vibrate', 'snail', 'contrast'][i] : [10, 20, 31, 12][i],
+          x + 25,
+          cy,
+          icon,
+        );
       const width = w < 153 ? 42 : 56,
         tx = x + w - width - 10;
       v.text(titles[i], x + 12 + icon, cy, 17, t.ink, tx - x - icon - 17, true, 'left');
@@ -288,7 +304,7 @@ function settings(c: Club) {
     : ['主题', '主题色', '转场', '皮肤', '特效']) {
     const good = c.net.goods.find((item) => item.id === c.equip[slot]);
     choices.push([
-      slot + ' · ' + (good?.name || '默认'),
+      (yard && slot === '皮肤' ? '棋子' : slot) + ' · ' + (good?.name || '默认'),
       () => showGoods(c, slot),
       'light',
       -1,
@@ -303,7 +319,12 @@ function settings(c: Club) {
   const height = Math.min(options.h, wide ? 208 : 228);
   const remaining = options.h - height;
   if (remaining > 55) {
-    v.image(26, options.x + 31, options.y + remaining * 0.49, Math.min(52, remaining - 5));
+    v.image(
+      yard ? 'sun' : 26,
+      options.x + 31,
+      options.y + remaining * 0.49,
+      Math.min(52, remaining - 5),
+    );
     v.text(
       '界面与装扮',
       options.x + 71,

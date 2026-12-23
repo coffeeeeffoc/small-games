@@ -223,7 +223,7 @@ test('hot mills continue with one mobile piece and end on capture or blockade', 
   fly.take = 1;
   move(fly, TAKE, 20);
   assert.equal(fly.winner, 0);
-  assert.equal(fly.reason, '对方不足三子');
+  assert.equal(fly.reason, '对方的棋不到三颗');
 });
 test('scatter rotates through active pits only, and hands are simultaneous', () => {
   const s = create('kiln-single');
