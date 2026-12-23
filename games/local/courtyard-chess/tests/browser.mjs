@@ -76,6 +76,16 @@ try {
   assert(has(await p.state(), '提示'));
   const hint = (await p.state()).game.advice;
   assert(hint && hint.from >= 0);
+  // A wolf lands on the empty spot behind a sheep. Tapping the sheep
+  // should explain the miss without losing the selected stone or paid hint.
+  await p.point(initial.game.board.indexOf(2), 140);
+  const missed = await p.until(
+    (s) => s.text.includes('走不到这里，试试亮起的位置'),
+    'wrong target',
+  );
+  assert.equal(missed.game.selected, hint.from);
+  assert.deepEqual(missed.game.advice, hint);
+  assert.deepEqual(missed.game.board, initial.game.board);
   await p.page.setViewportSize({ width: 844, height: 390 });
   await p.until((s) => s.w > s.h, 'landscape');
   const retained = async () => {
@@ -117,7 +127,14 @@ try {
   await p.page.mouse.down();
   await p.page.mouse.move(...xy(to), { steps: 6 });
   await p.page.mouse.up();
-  await p.until((s) => s.game.ply >= 2 && s.game.input, 'computer reply');
+  const thinking = await p.until(
+    (s) => s.game.ply === 1 && s.text.includes('等电脑走完这一步'),
+    'watch computer',
+  );
+  assert(!thinking.game.input);
+  assert(!thinking.text.some((t) => t.includes('点亮起的位置')));
+  const reply = await p.until((s) => s.game.ply >= 2 && s.game.input, 'computer reply');
+  assert(!reply.text.includes('等电脑走完这一步'));
   await p.tap('悔棋');
   assert.deepEqual((await p.state()).game.board, initial.game.board);
   await play(initial.game.legal[0]);

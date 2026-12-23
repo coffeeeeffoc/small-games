@@ -389,24 +389,43 @@ function clock(g: Game, x: number, y: number, w: number) {
     v.text(n + ' 秒', cx + group * 0.612, y, (size + 1) * pulse, '#FFF5AC', group * 0.61, true);
   }
 }
+// The board describes the active seat. Turn its instructions into an
+// observation for the player who cannot move, including multi-action turns.
+function watching(g: Game) {
+  const s = g.state;
+  if (s.winner !== -1) return '';
+  if (s.family === 'hill') return g.hasHand ? '你选好了，等大家一起亮石子' : '';
+  if (s.turn === g.mine) return '';
+  const who = g.bot ? '电脑' : '对方';
+  if (s.chain.length) return who + '还能接着跳';
+  if (s.take) return who + '还能拿走 ' + s.take + ' 颗棋';
+  if (s.reserve[s.turn]) return who + '还剩 ' + s.reserve[s.turn] + ' 颗棋没放';
+  if (s.family === 'kiln') return '等' + who + '撒完这一把籽';
+  if (s.family === 'cat') return who + ' · ' + instruction(s);
+  return '等' + who + '走完这一步';
+}
 function status(g: Game, x: number, y: number, w: number) {
   const c = g.c,
     v = c.v,
     s = g.state;
   const away = g.local ? null : c.net.room?.players.find((p) => p.disconnected);
   const offline = !g.local && s.winner === -1 && (!c.net.available || away);
+  const waiting = watching(g);
+  const miss = !offline && g.input && g.misstep && g.now - g.misstep.at < 1.8 ? g.misstep : null;
   let label = instruction(s);
   const note = s.last?.note;
-  if (s.family === 'hill' && s.last)
+  if (waiting) label = waiting;
+  else if (miss) label = miss.message;
+  else if (s.family === 'hill' && s.last)
     label = s.last.reveal.join(' + ') + ' = ' + s.last.to + ' · ' + note;
-  else if (g.local && g.kind === 'puzzle' && !s.last)
-    label = puzzles[g.level - 1][0] + ' · 本轮内获胜';
-  else if (note && !g.advice && g.selected < 0 && g.moveTime < 1.2) label = note;
   else if (g.advice) label = g.advice.from === STOP ? '建议点「结束连跳」' : '试试金色标记的位置';
-  else if (s.family === 'kiln') label = '第 ' + s.round + ' 盘 · ' + label;
+  else if (s.take)
+    label = s.opening ? '点金圈，拿走一颗腾个空位' : '点金圈，拿走对方 ' + s.take + ' 颗棋';
   else if (g.selected >= 0 && !s.chain.length) label = '点亮起的位置，或再点棋子取消';
-  else if (!g.local && s.turn !== g.mine && s.family !== 'hill') label = '等对方走完这一步';
-  else if (g.input && !s.chain.length && !s.reserve[s.turn] && !s.take && s.family === 'wolf')
+  else if (g.kind === 'puzzle' && !s.last) label = puzzles[g.level - 1][0] + ' · 本轮内获胜';
+  else if (note && !s.chain.length && g.moveTime < 1.2) label = note;
+  else if (s.family === 'kiln') label = '第 ' + s.round + ' 盘 · ' + label;
+  else if (g.input && !s.chain.length && s.family === 'wolf')
     label = s.turn ? '选一只羊，再点亮起的位置' : '选一只狼，再点亮起的位置';
   else if (g.input && !s.ply && s.mode === 'well-rows') label = '先点离井远的棋，再走到中间';
   if (c.page === 'pause') label = g.local ? '棋局已暂停' : '联机倒计时继续';
@@ -432,36 +451,48 @@ function status(g: Game, x: number, y: number, w: number) {
   }
   const compact = w < 238;
   const special = !!g.advice || s.chain.length > 0 || !!s.take;
-  const bubbleW = compact ? w : Math.min(w, Math.max(212, Math.ceil(label.length * 15.8 + 66)));
+  const dots = !compact && waiting && label === waiting ? 27 : 0;
+  const bubbleW = compact
+    ? w
+    : Math.min(w, Math.max(212, Math.ceil(label.length * 15.8 + 66 + dots)));
   const at = x + (w - bubbleW) * 0.5;
   const icon = compact ? 0 : 45;
   const height = compact ? 37 : 42;
   const bounce = c.motion && !compact ? Math.sin(g.now * 3.8) * 1.25 : 0;
-  const bold = offline ? '#FFFDF0' : special ? '#743300' : v.t.ink;
+  const bold = offline ? '#FFFDF0' : miss ? '#882411' : special ? '#743300' : v.t.ink;
   g.ui.panel(
     at,
     y - height / 2,
     bubbleW,
     height,
-    offline ? '#AA321E' : special ? '#FFE38D' : v.t.card,
+    offline ? '#AA321E' : miss ? '#FFE3B6' : special ? '#FFE38D' : v.t.card,
     20,
-    offline ? '#FFF0BA' : v.t.edge,
+    offline ? '#FFF0BA' : miss ? '#B3441A' : v.t.edge,
   );
   if (icon) {
     const face = offline
       ? 'plane'
-      : g.advice
+      : miss || g.advice
         ? 'bulb'
-        : actor(s.family, s.turn, castIndex(c.equip['皮肤']));
-    v.image(face, at + 20, y - 1 + bounce, icon, icon, '#FFFFFF', bounce * 3);
+        : dots && g.bot
+          ? 'robot'
+          : actor(s.family, s.turn, castIndex(c.equip['皮肤']));
+    const age = miss && c.motion ? clamp((g.now - miss.at) / 0.36, 0, 1) : 1;
+    const tilt = 20 * Math.sin(age * Math.PI * 4) * (1 - age);
+    v.image(face, at + 20, y - 1 + bounce, icon, icon, '#FFFFFF', bounce * 3 + tilt);
   }
-  const width = bubbleW - (compact ? 13 : 60);
+  if (dots)
+    for (let i = 0; i < 3; i++) {
+      const rise = c.motion ? Math.max(0, Math.sin(g.now * 9 - i * 1.2)) : 0;
+      v.dot(at + bubbleW - 33 + 9 * i, y + 2 - 5 * rise, 2.6 + rise * 0.7, bold);
+    }
+  const width = bubbleW - (compact ? 13 : 60 + dots);
   const parts = compact ? reading(label, width, 13) : [label];
   if (compact && parts.length === 2) {
     parts.forEach((message, i) =>
       v.text(message, x + w * 0.5, y - 8 + i * 16, 13, bold, width, true),
     );
-  } else v.text(label, x + w / 2 + icon * 0.39, y, compact ? 13 : 15, bold, width, true);
+  } else v.text(label, x + (w - dots) / 2 + icon * 0.39, y, compact ? 13 : 15, bold, width, true);
 }
 function openRules(g: Game) {
   g.details = true;

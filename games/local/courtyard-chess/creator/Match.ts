@@ -63,6 +63,7 @@ export class Match {
   handSeat = 0;
   curtain = false;
   advice: any = null;
+  misstep?: { message: string; at: number };
   assisted = false;
   undoList: any[] = [];
   moveTime = 1;
@@ -148,6 +149,7 @@ export class Match {
     this.beforeDrag = undefined;
     this.selected = -1;
     this.advice = null;
+    this.misstep = undefined;
     this.moveTime = 1;
     this.lastAlarm = 0;
     this.undoList = [];
@@ -272,6 +274,7 @@ export class Match {
     this.beforeDrag = undefined;
     this.selected = -1;
     this.advice = null;
+    this.misstep = undefined;
     this.moveTime = 0;
     const c = this.c,
       s = this.state,
@@ -296,6 +299,7 @@ export class Match {
     this.select(index);
   }
   private select(index: number) {
+    this.misstep = undefined;
     this.selected = index;
     if (this.advice?.from !== index) this.advice = null;
     this.c.refresh();
@@ -310,17 +314,16 @@ export class Match {
     else if (this.moves.some((m) => m.from === index)) {
       this.select(this.selected === index && !s.chain.length ? -1 : index);
     } else {
-      this.advice = null;
-      this.select(s.chain[s.chain.length - 1] ?? -1);
-      this.c.toast(
-        s.take
-          ? '点带金圈的对方棋子'
-          : s.family === 'kiln'
-            ? '请选择自己这排有籽的小洞'
-            : s.chain.length
-              ? '沿亮点继续跳'
-              : '试试别的棋子，要有路才能走',
-      );
+      // Keep the selected stone and its legal targets visible for a second try.
+      let message = '这颗走不了，换一颗试试';
+      if (s.take) message = '只能拿走带金圈的棋子';
+      else if (s.family === 'kiln') message = '点自己这排带金圈的洞';
+      else if (s.reserve[s.turn]) message = '把棋放在亮起的空位上';
+      else if (s.chain.length) message = '用刚才那颗棋，沿亮点接着跳';
+      else if (this.selected >= 0) message = '走不到这里，试试亮起的位置';
+      else if (s.cells[index] !== s.turn + 1) message = '先点自己能走的棋子';
+      this.misstep = { message, at: this.now };
+      this.c.refresh();
     }
   }
   endJump() {
@@ -417,6 +420,7 @@ export class Match {
     this.moveTime = 1;
     this.lastState = null;
     this.advice = null;
+    this.misstep = undefined;
     this.selected = -1;
     this.clock = this.rules.seconds * 1000;
     this.c.sound('wood');
@@ -450,6 +454,7 @@ export class Match {
     if (!choice) return this.c.toast('这一步赢不了，重试一次吧');
     const reveal = () => {
       if (!this.state || this.hintKey !== key) return;
+      this.misstep = undefined;
       this.advice = choice;
       this.suggestions.set(key, choice);
       this.assisted = true;

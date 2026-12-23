@@ -84,6 +84,8 @@ try {
   const first = (await a.state()).game.input ? a : b,
     second = first === a ? b : a;
   const code = (await first.state()).room;
+  await second.until((s) => s.text.includes('等对方走完这一步'), 'observe other player');
+  assert(!(await second.state()).game.input);
   // Disconnect the same player on both sides of a move. The clock must stay
   // visible on both viewports even when the offline notice occupies the HUD.
   const dropAndResume = async (ply) => {
