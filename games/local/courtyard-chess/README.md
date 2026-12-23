@@ -2,7 +2,7 @@
 
 放学后找两把石子，在院子里划个棋盘。这里收录 14 种民间棋、31 种玩法。选一种跟电脑下，和身边的朋友轮着玩，或者约朋友开房。找人对战只匹配真人，双方随机玩一种棋，玩法也随机。上刀山在本地可三人传机，联机由两名玩家和电脑东家同局。
 
-[新版界面与对照](docs/design/summer/README.md) · [交互图与玩法依据](docs/design/README.md) · [实跑对照](docs/design/qa/README.md) · [上架资料](publishing/STATUS.md)
+[新版界面与对照](docs/design/summer/README.md) · [交互图与玩法依据](docs/design/README.md) · [初版实跑记录](docs/design/qa/README.md) · [上架资料](publishing/STATUS.md)
 
 ## 走一局
 
