@@ -35,7 +35,7 @@ const hexagon = axis(6).map(([x, z]) => [(x * 2) / Math.sqrt(3), z]);
 const sections = [axis(12), axis(8), hexagon, axis(4)];
 const small = hexagon;
 // Local position, radii, atlas offset, row, UV half-width, shade, rotation,
-// longitudinal tilt. A plain section uses only the first five entries.
+// longitudinal tilt, slope across the sleeve, rounding across the collar. A plain section uses only the first five entries.
 export type Ring = [
   number,
   number,
@@ -48,8 +48,56 @@ export type Ring = [
   number?,
   number?,
   number?,
+  number?,
+  number?,
 ];
-export type Pose = (x: number, y: number, z: number) => P;
+export type Pose = (x: number, y: number, z: number, out?: P) => P;
+// The shoulder is one surface with three openings underneath. Walk from
+// centre front to centre back down each side. The outer half of each
+// sleeve joins the shoulder, its inner half returns to the chest at the
+// armpit. Precompute this small triangulation once for each ring size.
+function pattern(n: number) {
+  const half = n / 2,
+    cut = Math.floor(n / 6);
+  const result: number[] = [];
+  for (const side of [1, -1]) {
+    const arc = (row: number, start: number, end: number) =>
+      Array.from(
+        { length: Math.abs(end - start) + 1 },
+        (_, i) => row * n + ((n + side * (start + i * Math.sign(end - start))) % n),
+      );
+    const arm = side > 0 ? 2 : 3;
+    const sew = (lower: number[], upper: number[]) => {
+      const a = lower.length - 1,
+        b = upper.length - 1;
+      for (let i = 0, j = 0; i < a || j < b; ) {
+        const back = i / a + j / b >= 1 ? 1 : 0;
+        const p = lower[i],
+          q = upper[j];
+        const next = (i + 0.5) * b < (j + 0.5) * a ? lower[++i] : upper[++j];
+        for (const v of side > 0 ? [p, next, q] : [p, q, next])
+          result.push(Math.floor(v / n), (v % n) * 10, back);
+      }
+    };
+    sew([...arc(0, 0, cut), ...arc(arm, 0, half), ...arc(0, half - cut, half)], arc(1, 0, half));
+    sew(arc(0, cut, half - cut), arc(arm, 0, -half));
+  }
+  return result;
+}
+const joins = sections.map((circle) => pattern(circle.length));
+// A geometry pass finishes one coat before starting the next. Keep its
+// two current sections and the two sleeve openings across calls to band,
+// rather than allocating ring arrays for every garment in every frame.
+const work = new WeakMap<Geometry, Float64Array[]>();
+function ringsFor(g: Geometry) {
+  let rows = work.get(g);
+  if (!rows) {
+    rows = Array.from({ length: 4 }, () => new Float64Array(sections[0].length * 10));
+    work.set(g, rows);
+  }
+  return rows;
+}
+type Seam = { sleeve: number } | { yoke: Ring };
 export function tailor(
   g: Geometry,
   point: Pose,
@@ -68,13 +116,15 @@ export function tailor(
   const legGain = [4.25, 7.56, 7.14, 1.51, 3.2, 3.08][style];
   const lightX = Math.sin(yaw),
     lightZ = Math.cos(yaw);
-  const rows: [number[], number[]] = [[], []];
+  const rows = ringsFor(g);
+  const scratch: P = [0, 0, 0];
   // A shared ring has continuous illumination on both sides of the UV seam.
   return (
     color: P,
     rings: Ring[],
     cut: 'coat' | 'trousers' | 'shoe' | 'solid' | 'hair' | 'bag' = 'solid',
     fine = false,
+    seam?: Seam,
   ) => {
     const circle = fine ? small : sections[detail];
     const n = circle.length;
@@ -87,65 +137,99 @@ export function tailor(
           : cut === 'bag'
             ? 26
             : 6;
+    const sleeve = seam && 'sleeve' in seam ? seam.sleeve : 0;
+    const yoke = seam && 'yoke' in seam ? seam.yoke : undefined;
+    // Both tubes run from hem to collar, so every shared edge winds in
+    // opposite directions on the two triangles that use it.
+    if (sleeve) rings.reverse();
+    const red = color[0] * (ghost ? 0.78 : 1);
+    const green = color[1] * (ghost ? 1.2 : 1);
+    const blue = color[2] * (ghost ? 1.34 : 1);
+    const add = (s: Float64Array, at: number, rear: boolean) => {
+      const uv = at + (rear ? 8 : 6);
+      g.vertex(
+        s[at],
+        s[at + 1],
+        s[at + 2],
+        s[at + 3],
+        s[at + 4],
+        s[at + 5],
+        s[uv],
+        s[uv + 1],
+        material,
+      );
+    };
     for (let i = 0; i < rings.length; i++) {
-      const [x, y, z, rx, rz, u = 0, v = 0, w = 0, shade = 1, twist = 0, slope = 0] = rings[i];
-      const h = rows[i % 2],
-        prev = rows[1 - (i % 2)];
+      const row = rings[i];
+      const x = row[0],
+        y = row[1],
+        z = row[2],
+        rx = row[3],
+        rz = row[4];
+      const u = row[5] ?? 0,
+        v = row[6] ?? 0,
+        w = row[7] ?? 0;
+      const gain = (row[8] ?? 1) * light,
+        twist = row[9] ?? 0,
+        slope = row[10] ?? 0;
+      const rise = row[11] ?? 0,
+        round = row[12] ?? 0;
+      const h = rows[sleeve && i === rings.length - 1 ? (sleeve > 0 ? 2 : 3) : i % 2];
+      const prev = rows[1 - (i % 2)];
+      const spread = v >= 310 && style === 4 ? Math.min(w, 7) : w;
+      const faceV = tex ? v / 1024 : cut === 'bag' ? i / (rings.length - 1) : v;
+      const backV = tex ? (v + back) / 1024 : faceV;
+      const base = 0.775 + 0.083 * y;
       const ct = Math.cos(twist),
         st = Math.sin(twist);
       for (let j = 0; j < n; j++) {
-        const [sx, sz] = circle[j],
+        const sx = circle[j][0],
+          sz = circle[j][1],
           ux = ct * sx - st * sz,
           uz = ct * sz + st * sx;
         const p = point(
           x + ct * rx * sx - st * rz * sz,
-          y + sz * slope,
+          y + sz * slope + sx * (rise - round * sx),
           z + ct * rz * sz + st * rx * sx,
+          scratch,
         );
-        const f =
-          (0.775 + 0.125 * (ux * lightX + uz * lightZ) + 0.083 * y + 0.069 * sz) * shade * light;
-        const edge = Math.pow(Math.max(0, ux * lightX - uz * lightZ), 3) * 0.121;
-        const at = j * 8;
+        const f = (base + 0.125 * (ux * lightX + uz * lightZ) + 0.069 * sz) * gain;
+        const rim = Math.max(0, ux * lightX - uz * lightZ);
+        const edge = rim * rim * rim * 0.121;
+        const at = j * 10;
         h[at] = p[0];
         h[at + 1] = g.offset + p[1];
         h[at + 2] = p[2];
-        h[at + 3] = color[0] * (f + edge) * (ghost ? 0.78 : 1);
-        h[at + 4] = color[1] * (f + edge * 0.65) * (ghost ? 1.2 : 1);
-        h[at + 5] = color[2] * (f + edge * 0.45 + 0.034) * (ghost ? 1.34 : 1);
-        const spread = v >= 310 && style === 4 ? Math.min(w, 7) : w;
-        h[at + 6] = cut === 'bag' ? 0.5 + 0.5 * sx : u + sx * spread;
-        h[at + 7] = cut === 'bag' ? i / (rings.length - 1) : v;
+        h[at + 3] = red * (f + edge);
+        h[at + 4] = green * (f + edge * 0.65);
+        h[at + 5] = blue * (f + edge * 0.45 + 0.034);
+        const offset = cut === 'bag' ? 0.5 + 0.5 * sx : u + sx * spread;
+        h[at + 6] = tex ? (cx + offset) / 1536 : offset;
+        h[at + 7] = faceV;
+        h[at + 8] = tex ? (cx - offset) / 1536 : offset;
+        h[at + 9] = backV;
       }
       if (!i) continue;
+      if (rings[i] === yoke) {
+        const pieces = [prev, h, rows[2], rows[3]],
+          plan = joins[detail];
+        for (let k = 0; k < plan.length; k += 3) add(pieces[plan[k]], plan[k + 1], !!plan[k + 2]);
+        continue;
+      }
       for (let j = 0; j < n; j++) {
         const k = (j + 1) % n;
         const rear = cut === 'hair' || circle[j][1] + circle[k][1] < 0;
-        const offset = rear ? back : 0,
-          mirror = rear ? -1 : 1;
-        const add = (s: number[], at: number) => {
-          g.vertex(
-            s[at],
-            s[at + 1],
-            s[at + 2],
-            s[at + 3],
-            s[at + 4],
-            s[at + 5],
-            tex ? (cx + mirror * s[at + 6]) / 1536 : s[at + 6],
-            tex ? (s[at + 7] + offset) / 1024 : s[at + 7],
-            material,
-          );
-        };
-        const left = j * 8,
-          right = k * 8;
+        const left = j * 10,
+          right = k * 10;
         if (rings[i - 1][3] || rings[i - 1][4]) {
-          add(prev, left);
-          add(prev, right);
-          add(h, right);
+          add(prev, left, rear);
+          add(prev, right, rear);
+          add(h, right, rear);
         }
         if (rx || rz) {
-          add(prev, left);
-          add(h, right);
-          add(h, left);
+          add(prev, left, rear);
+          add(h, right, rear);
+          add(h, left, rear);
         }
       }
     }

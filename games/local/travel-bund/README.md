@@ -26,6 +26,7 @@
 2. 执行 `pnpm test`、`pnpm build`，再以 `pnpm preview --port 4197` 提供构建结果。浏览器用例可用环境变量 `GAME_URL` 指定地址。运行 `pnpm test:browser`、`pnpm test:routes`、`pnpm test:performance`，也可分别用 `node tests/night-browser.mjs cases`、`tail`、`puzzles` 复验三组挑战。
 3. 在仓库根目录用 PowerShell 设置 `$env:SMALL_GAMES_BUILD_PROFILE='travel-bund'` 后运行 `pnpm build:games`。微信开发者工具导入 `outputs/platform-packages/wechat-minigame/game/`，TapTap H5 使用 `outputs/platform-packages/taptap-h5/game.zip`。默认联机测试配置关闭激励广告。微信未配置专用 AppID 时使用游客模式。
 4. 参照[本地演练环境](../../../docs/operations/local-game-rehearsal.md)部署测试包并在本地后管启用本游戏。将 `GAME_URL` 设为本地隧道的 `/games-test/play/travel-bund/` 完整 HTTPS 地址。在游戏目录运行 `pnpm test:linked`、`node tests/linked.mjs campaign` 和 `node tests/linked.mjs recovery`。会写入独立的测试访客、房间与结算记录。
+5. 发布 TapTap H5 时，在上述单游戏配置下按[广告接入要求](../../../docs/operations/taptap-rewarded-ads.md)核实本应用的横屏广告位。通过 `TRAVEL_BUND_PRODUCTION_API_URL` 和 `TRAVEL_BUND_TAPTAP_H5_AD_UNIT_ID` 提供正式接口和该广告位。使用 `pnpm build:games --target taptap-h5 --build-type production --dry-run` 核实只选中本游戏、正式地址、联网和激励均开启、开发入口关闭，再移除 `--dry-run` 构建并复核 ZIP 和 `build.json`。视频机会仅在单人挑战失误用尽后出现，完整观看可恢复一次判断，继续游戏转为练习，不计榜单和奖励。
 
 ## 旧版记录 · 江风入境
 

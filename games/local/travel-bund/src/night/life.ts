@@ -36,7 +36,16 @@ import {
   nodes,
   projection,
 } from './trail.mjs';
-const planting = [...trees, ...groveTrees];
+// Fixed positions: the camera only changes the facing of the quads.
+// Cache their elevations and sizes and cull whole light/shadow groups.
+const planting = [...trees, ...groveTrees].map((p, i) => ({
+  ...p,
+  y: height(p),
+  h: 7.3 + Math.sin(i * 13.4) * 1.55,
+  side: i % 2,
+}));
+const lights = [...lamps, ...streetLights, ...parkLights].map((p) => ({ ...p, y: height(p) }));
+const seatShadows = seats.map((p: Point) => ({ ...p, y: height(p) + 0.044 }));
 const vehicles = [
   [0, 0.428, 0, 1, 12.4, 3.52],
   [0.432, 0.714, 0.24, 0.75, 4.81, 1.78],
@@ -361,23 +370,31 @@ export function moving(
 ) {
   decals.reset();
   g.reset();
-  const front = (p: Point) =>
-    Math.cos(cam.yaw) * (p.x - cam.x) + Math.sin(cam.yaw) * (p.z - cam.z) > -7;
-  for (const [i, p] of planting.entries()) {
+  const c = Math.cos(cam.yaw),
+    s = Math.sin(cam.yaw);
+  // Leave room for the tallest crown, vertical camera motion and the
+  // widest pool of light even when looking obliquely along the street.
+  const margin = 7 + (7 + (14 + Math.abs(cam.lift || 0)) * Math.abs(Math.sin(cam.pitch))) * span[0];
+  const front = (p: Point) => {
+    const x = p.x - cam.x,
+      z = p.z - cam.z,
+      depth = c * x + s * z;
+    return depth > -7 && Math.abs(c * z - s * x) <= Math.max(0, depth) * span[0] + margin;
+  };
+  for (const p of planting) {
     if (!front(p)) continue;
-    const h = 7.3 + Math.sin(i * 13.4) * 1.55;
-    g.billboard(p.x, height(p), p.z, h * 0.83, h, cam, [0.61, 0.65, 0.67], 3, i % 2, 1 - (i % 2));
+    g.billboard(p.x, p.y, p.z, p.h * 0.83, p.h, cam, [0.61, 0.65, 0.67], 3, p.side, 1 - p.side);
   }
-  for (const p of lamps.concat(streetLights, parkLights)) {
+  for (const p of lights) {
     if (!front(p)) continue;
-    g.offset = decals.offset = height(p);
+    g.offset = decals.offset = p.y;
     decals.disc(p.x, 0.083, p.z, 5.5, 5.5, [0.864, 0.55, 0.29], 12);
     decals.shade(p.x, p.z, 0.65, 0.73);
     g.billboard(p.x, 2.355, p.z, 3.1, 3.1, cam, [1, 0.581, 0.156], 5);
   }
   g.offset = decals.offset = 0;
-  for (const p of seats)
-    decals.disc(p.x, height(p) + 0.044, p.z, 1.07, 1.71, [0.035, 0.035, 0.052], 4);
+  for (const p of seatShadows)
+    if (front(p)) decals.disc(p.x, p.y, p.z, 1.07, 1.71, [0.035, 0.035, 0.052], 4);
   const people = flow.crowd.at(t, cam, span, layer);
   flow.advance(t, cam, layer.people || []);
   traffic(g, cam, flow);

@@ -33,14 +33,22 @@ const flights = [-230, -210, -190, 137, -11, 72, 172].map((z) => {
 });
 const stepCount = 18,
   rise = 3.15 / stepCount;
-export function walkingSurface(p: Point) {
-  for (const { z, half, start, end } of flights) {
-    if (Math.abs(p.z - z) > half) continue;
-    const bottom = start + (end - start) * ((p.z - z + half) / (2 * half));
-    const step = Math.floor(((p.x - bottom) * stepCount) / 8);
-    if (step >= 0 && step < stepCount) return (step + 1) * rise + 0.008;
+export const treadDepth = 8 / stepCount;
+const firstRiser = Math.min(...flights.map((f) => Math.min(f.start, f.end)));
+const lastRiser = Math.max(...flights.map((f) => Math.max(f.start, f.end))) + 8;
+// Signed distance on the axis of the steps. Include the approaches so a
+// walker can shorten the last step before reaching the first riser.
+export function onFlight(x: number, z: number) {
+  if (x < firstRiser - 1.6 || x > lastRiser + 1.6) return -Infinity;
+  for (const f of flights) {
+    if (Math.abs(z - f.z) > f.half) continue;
+    return x - (f.start + (f.end - f.start) * ((z - f.z + f.half) / (2 * f.half)));
   }
-  return height(p);
+  return -Infinity;
+}
+export function walkingSurface(p: Point) {
+  const step = Math.floor(onFlight(p.x, p.z) / treadDepth);
+  return step >= 0 && step < stepCount ? (step + 1) * rise + 0.008 : height(p);
 }
 
 // Extra material on top of the route graph: the mall is paved above the

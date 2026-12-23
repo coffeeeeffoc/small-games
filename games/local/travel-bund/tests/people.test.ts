@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { footLevel } from '../src/night/furniture.ts';
 import { promenade } from '../src/night/life.ts';
 import { environment, sceneFragment } from '../src/night/optics.ts';
-import { appearance, pedestrians, stride } from '../src/night/pedestrians.ts';
+import { gait, stride } from '../src/night/gait.ts';
+import { appearance, pedestrians } from '../src/night/pedestrians.ts';
 import { distantFaces, eyeClosure, portrait } from '../src/night/portrait.ts';
 import { Geometry } from '../src/night/street.ts';
 import { nodes } from '../src/night/trail.mjs';
@@ -75,20 +76,37 @@ test('近景眨眼短暂、错开，镜头离开再回来不重置动作', () =>
   assert.deepEqual(first, series(8));
 });
 
-test('脚掌在支撑期不滑动，抬腿和落地时脚踝连续', () => {
-  const length = 1.31;
-  const ankle = (phase: number) => stride(phase, length, 0.923);
+test('支撑段的鞋底不滑动，脚跟先着地、脚尖最后离地，摆动跨周期连续', () => {
+  const length = 1.31,
+    style = gait(211);
+  const shoe = (phase: number) =>
+    stride(
+      { ...nodes.view, metres: length * phase, yaw: 0, id: 211 },
+      1,
+      phase,
+      length,
+      1,
+      1,
+      1,
+      style,
+    );
   for (let i = 0; i <= 100; i++) {
-    const t = i / 100;
-    const { z, y } = ankle(t);
-    assert.ok(y >= 0.086);
-    if (t <= 0.6) assert.ok(Math.abs(t * length + z - length * 0.3) < 1e-8);
+    const t = i / 100,
+      { z, lift } = shoe(t);
+    assert.ok(lift >= 0);
+    if (t <= style.support) {
+      assert.ok(Math.abs(t * length + z - length * style.lead) < 1e-8);
+      assert.equal(lift, 0);
+    }
   }
-  assert.ok(ankle(0.8).y > 0.18);
-  for (const t of [0.6, 1]) {
-    const left = ankle(t - 0.00001),
-      right = ankle(t + 0.00001);
-    assert.ok(Math.hypot(left.z - right.z, left.y - right.y) < 0.00004);
+  assert.ok(shoe(0).pitch < 0 && shoe(0.22).pitch === 0 && shoe(style.support).pitch > 0);
+  assert.ok(shoe(0.8).lift > 0.02);
+  for (const t of [style.support, 1]) {
+    const left = shoe(t - 0.00001),
+      right = shoe(t + 0.00001);
+    assert.ok(
+      Math.hypot(left.z - right.z, left.lift - right.lift, left.pitch - right.pitch) < 0.00004,
+    );
   }
 });
 

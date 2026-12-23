@@ -329,6 +329,10 @@ export class Field {
       g = s.run,
       d = g.def.mode;
     s.layer = scene(g);
+    if (d === 'tail') {
+      s.layer.glance = g.turn;
+      s.layer.sprint = g.phase === 2;
+    }
     if (d === 'free') {
       this.markLandmark();
       if (s.echo && this.time >= s.echo.next) this.soundCue();

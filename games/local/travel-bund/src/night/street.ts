@@ -1,3 +1,5 @@
+import type { Footwork } from './gait.ts';
+
 export type P = [number, number, number];
 export type Lens = {
   x: number;
@@ -246,6 +248,9 @@ export type Walker = Point & {
   overlook?: boolean;
   seated?: boolean;
   pace?: number;
+  feet?: Footwork;
+  lookBack?: number;
+  sprint?: boolean;
 };
 export type Prop = Point & {
   kind: string;
@@ -258,6 +263,8 @@ export type Prop = Point & {
 };
 export type EventLayer = {
   clearStage?: boolean;
+  glance?: number;
+  sprint?: boolean;
   people?: Walker[];
   props?: Prop[];
   route?: Point[];

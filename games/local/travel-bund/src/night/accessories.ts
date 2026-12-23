@@ -228,13 +228,13 @@ export function satchel(
   const run = (back: number): P[] => [
     [u, hip + 0.088, d + back * 0.111],
     web(0.157, 0.176, back < 0 ? -0.085 : 0.103),
-    web(0.073, 0.27, back < 0 ? -0.12 : 0.142),
-    web(-0.014, 0.363, back < 0 ? -0.131 : 0.149),
-    web(-0.087, 0.459, back * 0.114),
-    web(-0.112, 0.512, back * 0.075),
-    web(-0.114, 0.537, back * 0.036),
+    web(0.073, 0.27, back < 0 ? -0.144 : 0.151),
+    web(-0.014, 0.363, back < 0 ? -0.149 : 0.157),
+    web(-0.087, 0.454, back * 0.136),
+    web(-0.112, 0.51, back * 0.091),
+    web(-0.114, 0.539, back * 0.05),
   ];
-  webbing(g, point, [...run(-1), web(-0.116, 0.542, 0), ...run(1).reverse()], 0.016, trim);
+  webbing(g, point, [...run(-1), web(-0.116, 0.551, 0), ...run(1).reverse()], 0.016, trim);
   band(
     look.accent,
     [

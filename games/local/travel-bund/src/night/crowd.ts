@@ -10,6 +10,8 @@ import {
   seats,
   constrain,
 } from './trail.mjs';
+import { advanceFeet, castBuild, wrap, stepLimit } from './gait.ts';
+import { onFlight } from './furniture.ts';
 import { visitor, randomFor } from './wardrobe.ts';
 // A little time at each end is spent slowing down and turning. The same
 // smooth arc length drives feet and translation. Re-entering the frustum
@@ -51,16 +53,36 @@ const walks: [string, string, number, number, boolean?][] = [
   ['parkGate', 'parkLook', 12, 2.17],
 ];
 // Sample the route graph once per street instead of traversing every
-// junction for each passer-by in every frame. Interpolate the tangent as
-// a vector so a turn through +/- pi never swings the body through a circle.
+// junction for each passer-by in every frame. Interpolate the short arc
+// between tangents, including on corners that cross +/- pi.
 function path(start: string, end: string) {
   const line = route(start, end);
-  const length = pathLength(line),
+  // A metre of steps takes longer than a metre on the pavement. Bake
+  // that difference into the route samples, so tempo, groups and position
+  // stay consistent even when the player turns away or jumps in time.
+  const flat = pathLength(line),
+    count = Math.ceil(flat);
+  const times = [0];
+  let extra = 0;
+  for (let i = 0; i < count; i++) {
+    const p = along(line, ((i + 0.5) * flat) / count, 0, true);
+    const at = onFlight(p.x, p.z);
+    const grade = clamp(Math.min(at + 1.35, 9.35 - at), 0, 1) * Math.abs(Math.cos(p.yaw));
+    extra += (grade * 0.66 * flat) / count;
+    times.push(((i + 1) * flat) / count + extra);
+  }
+  const length = times[count],
     n = Math.ceil(length);
+  let j = 0;
   const points = Array.from({ length: n + 1 }, (_, i) => {
-    const p = along(line, (i * length) / n, 0, true);
-    return { x: p.x, z: p.z, c: Math.cos(p.yaw), s: Math.sin(p.yaw) };
+    const time = (i * length) / n;
+    while (j < count - 1 && times[j + 1] < time) j++;
+    const at =
+      length === flat ? time : ((j + (time - times[j]) / (times[j + 1] - times[j])) * flat) / count;
+    const p = along(line, at, 0, true);
+    return { x: p.x, z: p.z, c: Math.cos(p.yaw), s: Math.sin(p.yaw), yaw: p.yaw, turn: 0 };
   });
+  for (let i = 0; i < n; i++) points[i].turn = wrap(points[i + 1].yaw - points[i].yaw);
   return { points, length, scale: n / length, lap: 2 * (length + Math.min(0.86, length * 0.19)) };
 }
 
@@ -238,29 +260,43 @@ function follow(p: Walker, member: Member, group: Party, elapsed: number, pace: 
     c = a.c + (b.c - a.c) * f;
   // Keep mostly to the right, changing lanes gradually near the ends.
   const through = clamp(Math.min(length - u.at, u.at) * 0.116, 0, 1);
+  const direction = Math.cos(u.angle);
   const lateral =
-    group.offset * through * Math.cos(u.angle) +
+    group.offset * through * direction +
     group.turnAt * (1 - through) +
     member.across +
     0.133 * Math.sin(elapsed * 0.53 + p.id * 4.39) +
     0.116 * Math.sin(m * 0.23);
   p.x = a.x + (b.x - a.x) * f - s * lateral;
   p.z = a.z + (b.z - a.z) * f + c * lateral;
-  p.yaw = Math.atan2(s, c) + u.angle;
+  p.yaw = a.yaw + f * a.turn + u.angle;
   p.pace = u.pace * pace;
   p.metres = Math.floor(m / lap) * length * 2 + u.advance - group.initial;
-  p.companion = member.companion * Math.cos(u.angle);
+  p.companion = member.companion * direction;
   if (pace < 1)
     p.yaw += (1 - pace) * (member.companion ? member.companion * 0.62 : Math.sin(p.id) * 0.93);
 }
 
-const furniture = [...fixtures, ...lamps, ...seats];
+// Include the object's entire footprint and a margin for a previous
+// avoidance correction. Within each bucket keep the original order.
+const furniture = new Map<number, { x: number; z: number; r: number }[]>();
+for (const obj of [...fixtures, ...lamps, ...seats]) {
+  const halo = obj.r + 2;
+  for (let k = Math.floor((obj.z - halo) / 8); k <= Math.floor((obj.z + halo) / 8); k++) {
+    let list = furniture.get(k);
+    if (!list) furniture.set(k, (list = []));
+    list.push(obj);
+  }
+}
 type Person = Walker & {
   passingSide: number;
   distance: number;
+  vx: number;
+  vz: number;
   px: number;
   pz: number;
   heading: number;
+  facing: number;
   seen: number;
   walked: number;
 };
@@ -275,21 +311,51 @@ function stepAround(p: Walker, other: Point, r: number) {
     p.z += z * (r / d - 1);
   }
 }
-function makeRoom(p: Person, cam: Lens) {
+// While the player runs, a transverse walker may reach the same place
+// before ordinary shoulder avoidance starts. Estimate time to pass in the
+// player's frame, hold the nearer side and ease back after the crossing.
+function letPass(
+  p: Person,
+  cam: Lens,
+  ux: number,
+  uz: number,
+  speed: number,
+  phase: 'steer' | 'clearance',
+) {
   const x = p.x - cam.x,
     z = p.z - cam.z;
-  // Pick a passing side on approach and retain it until well clear, even
-  // if the camera looks away or the player starts moving towards the group.
-  const sx = -Math.sin(p.yaw),
-    sz = Math.cos(p.yaw);
+  const ahead = x * ux + z * uz;
+  const across = z * ux - x * uz;
+  if (ahead < -2.4 || Math.abs(across) > 3.6) return;
+  const closing = speed - (p.vx * ux + p.vz * uz);
+  const time = ahead / Math.max(2, closing);
+  const radius = phase === 'steer' ? 1.16 : 0.763;
+  const approach = phase === 'steer' ? (1.42 - time) / 1.06 : (0.82 - time) / 0.64;
+  const t = clamp(approach, 0, 1) * clamp((ahead + 2.4) / 2.08, 0, 1);
+  const side = Math.sign((p.pz - cam.z) * ux - (p.px - cam.x) * uz || across || 1);
+  const shift = side * clamp(radius - side * across, 0, 2.04) * t * t * (3 - 2 * t);
+  p.x -= uz * shift;
+  p.z += ux * shift;
+}
+function makeRoom(p: Person, cam: Lens, ux: number, uz: number) {
+  const x = p.x - cam.x,
+    z = p.z - cam.z;
+  // When someone is resting or pivoting, step aside across the player's
+  // path. A camera pan alone cannot push anybody down the pavement.
+  const yielding = (p.pace ?? 1) < 0.68 && (ux !== 0 || uz !== 0);
+  const sx = yielding ? -uz : -Math.sin(p.yaw);
+  const sz = yielding ? ux : Math.cos(p.yaw);
   const lateral = x * sx + z * sz,
     ahead = x * sz - z * sx;
-  const sign = (p.passingSide ||= Math.sign(lateral || 1));
-  const t = clamp((3.67 - Math.abs(ahead)) / 2.68, 0, 1);
-  const shift = sign * clamp(1.04 - sign * lateral, 0, 1.13) * t * t * (3 - 2 * t);
+  if (yielding && ahead < -1.3) return;
+  const side = (p.passingSide ||= Math.sign(lateral || 1));
+  const t = yielding
+    ? clamp((4 - ahead) / 2.6, 0, 1) * clamp(ahead + 1.3, 0, 1)
+    : clamp((3.67 - Math.abs(ahead)) / 2.68, 0, 1) * (p.pace ?? 1);
+  const shift = side * clamp(1.04 - side * lateral, 0, 1.13) * t * t * (3 - 2 * t);
   p.x += sx * shift;
   p.z += sz * shift;
-  p.yaw -= ahead * shift * 0.246;
+  if (!yielding) p.yaw -= ahead * shift * 0.246;
 }
 // A local sweep considers each close pair only once. Neighbours begin to
 // split before shoulders meet, with a soft fall-off towards the edge.
@@ -317,7 +383,7 @@ function separate(list: Person[]) {
       const amount =
         Math.max(0, 0.73 - Math.abs(across)) * close * close * (3 - 2 * close) * weight;
       const push = amount * Math.sign(Math.abs(across) < 0.186 ? split || across || 1 : across);
-      const k = a.idle ? 0 : b.idle ? 1 : 0.5;
+      const k = a.idle ? 0 : b.idle ? 1 : a.pace === 0 ? 0 : b.pace === 0 ? 1 : 0.5;
       a.x += s * push * k;
       a.z -= c * push * k;
       b.x -= s * push * (1 - k);
@@ -329,16 +395,39 @@ function separate(list: Person[]) {
 // Steering may change abruptly at a crossroads. Follow the desired path
 // with bounded speed and turning, and advance the feet by the distance
 // actually walked. A large seek or a new visit starts at the analytical pose.
-function steer(p: Person, dt: number) {
+function steer(p: Person, dt: number, passing: boolean) {
   const dx = p.x - p.px,
     dz = p.z - p.pz;
   const len = Math.hypot(dx, dz);
-  const f = Math.min(1 - Math.exp(-dt * 12), (2.34 * dt) / Math.max(0.0001, len));
-  p.x = p.px + dx * f;
-  p.z = p.pz + dz * f;
-  const delta = p.yaw - p.heading;
-  const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
-  p.yaw = p.heading + clamp(turn * (1 - Math.exp(-dt * 10)), -3.96 * dt, 3.96 * dt);
+  const pace = p.pace ?? 1;
+  // Near a bend, give the feet time to catch up with the turn instead
+  // of dragging the pelvis sideways at the speed used on a straight.
+  const c = Math.cos(p.heading),
+    s = Math.sin(p.heading);
+  const ahead = (dx * c + dz * s) / Math.max(0.001, len);
+  const turn = wrap(p.yaw - p.heading);
+  const straight = Math.max(0, 1 - Math.abs(turn) * 1.15);
+  const detour = passing || (p.distance < 4.25 && pace < 0.68) ? Math.min(1.23, len * 4.1) : 0.14;
+  const desired = Math.max(
+    detour,
+    0.14 + 1.76 * pace * Math.max(0, ahead) * (0.41 + 0.59 * straight),
+  );
+  // A detour may leave the shoulders facing across the route. Take a
+  // short side step until the body catches up, then lengthen the stride.
+  const alignment = (dx * Math.cos(p.facing) + dz * Math.sin(p.facing)) / Math.max(0.001, len);
+  const lateral = passing ? 1.13 : 0.41;
+  const cruise = Math.min(desired, lateral + 1.62 * Math.max(0, alignment));
+  const speed = Math.min(1 - Math.exp(-dt * 11), (cruise * dt) / Math.max(0.001, len));
+  const fx = dx * speed,
+    fz = dz * speed;
+  const offsetX = fx - p.vx * dt,
+    offsetZ = fz - p.vz * dt;
+  const accel = Math.min(1, (5.7 * dt * dt) / Math.max(0.00001, Math.hypot(offsetX, offsetZ)));
+  p.x = p.px + p.vx * dt + offsetX * accel;
+  p.z = p.pz + p.vz * dt + offsetZ * accel;
+  const crossing = (p.z - p.pz) * c - (p.x - p.px) * s;
+  const aim = clamp(crossing / Math.max(0.001, dt), -0.9, 0.9) * pace;
+  p.yaw = p.heading + clamp((turn + 1.04 * aim) * (1 - Math.exp(-dt * 6.7)), -2.96 * dt, 2.96 * dt);
 }
 // The last few centimetres of personal space are shared between movers.
 // A visitor standing against the railing shouldn't be pushed into the river.
@@ -386,7 +475,7 @@ function cross(people: Person[], road: ReturnType<typeof crossing>, time: number
     w.z = a.z + (b.z - a.z) * f + a.c * lane;
     const remaining = (leg - phase) / speed;
     w.yaw =
-      Math.atan2(a.s, a.c) +
+      a.yaw +
       (reverse ? Math.PI : 0) +
       Math.PI * clamp((elapsed - delay - leg / speed - 1.4) / 2.2, 0, 1);
     w.pace = u.pace;
@@ -398,16 +487,21 @@ function cross(people: Person[], road: ReturnType<typeof crossing>, time: number
 export class Crowd {
   stops: Point[] = [];
   private last = -1;
+  private lastX = 0;
+  private lastZ = 0;
   private people: Person[] = Array.from({ length: total }, (_, i) => ({
     id: i + firstId,
     x: 0,
     z: 0,
     yaw: 0,
     metres: 0,
+    vx: 0,
+    vz: 0,
     px: 0,
     pz: 0,
     seen: -1,
     heading: 0,
+    facing: 0,
     walked: 0,
     passingSide: 0,
     distance: 0,
@@ -418,34 +512,8 @@ export class Crowd {
   }));
   private near: Person[] = [];
   private visible: Walker[] = [];
-  // The result is a borrowed frame, consumed immediately by the renderer.
-  at(t: number, cam: Lens, span: number[], layer: EventLayer) {
-    const dt = t - this.last;
-    const prior = this.last;
-    const restart = prior < 0 || dt < 0 || dt > 0.46;
-    this.last = t;
-    const near = this.near,
-      visible = this.visible;
-    near.length = visible.length = 0;
-    if (layer.people) visible.push(...layer.people);
-    const cos = Math.cos(cam.yaw),
-      sin = Math.sin(cam.yaw);
-    for (const party of parties) {
-      const step = party.stop ? strolling(t + party.delay, party.period, party.stop) : undefined;
-      for (const member of party.members)
-        follow(
-          this.people[member.id - firstId],
-          member,
-          party,
-          step?.elapsed ?? t,
-          step?.pace ?? 1,
-        );
-    }
-    this.stops.length = 0;
-    for (const road of crossings) {
-      if (t % road.period < road.period - 15) this.stops.push(road.centre);
-      cross(this.people, road, t);
-    }
+  private cast = new Map<number, Walker>();
+  constructor() {
     let slot = total - watchers.length;
     for (const spot of watchers) {
       const p = this.people[slot++];
@@ -456,44 +524,139 @@ export class Crowd {
       p.idle = true;
       p.overlook = spot.overlook && (!spot.seated || p.id % 3 === 1);
       p.companion = spot.companion;
-      p.yaw = spot.seated ? 0 : spot.yaw + 0.16 * Math.sin(t * 0.38 + p.id * 7.41);
+      p.yaw = spot.seated ? 0 : spot.yaw;
+    }
+  }
+
+  // The alert uses an instant change of facing in the shared rules.
+  // Render that as a look over the shoulder. Never move a gameplay target,
+  // write animation history to the replay, or point its shoes backwards.
+  private followCast(layer: EventLayer, dt: number) {
+    if (layer.glance === undefined || !layer.people) {
+      if (this.cast.size) this.cast.clear();
+      if (layer.people) this.visible.push(...layer.people);
+      return;
+    }
+    for (const person of layer.people) {
+      if (person.coat === undefined) {
+        this.visible.push(person);
+        continue;
+      }
+      const target = person === layer.people[0];
+      const before = this.cast.get(person.id);
+      const glance = target ? layer.glance : 0;
+      const lookBack = (person.id % 2 ? 1 : -1) * glance;
+      const yaw = person.yaw - Math.PI * glance + 0.73 * lookBack * glance * (3 - 2 * glance);
+      const body = castBuild(person.id, person.coat);
+      const w: Walker = {
+        ...person,
+        yaw,
+        lookBack,
+        feet: before?.feet,
+        pace: person.idle ? 0 : 1,
+        idle: false,
+        sprint: target && !!layer.sprint,
+      };
+      const dx = w.x - (before?.x ?? w.x),
+        dz = w.z - (before?.z ?? w.z);
+      const cut = !before || before.coat !== w.coat || Math.hypot(dx, dz) > 0.16 + dt * 3.3;
+      advanceFeet(w, body, cut ? -1 : dt, dx, dz, yaw - (before?.yaw ?? yaw));
+      this.cast.set(w.id, w);
+      this.visible.push(w);
+    }
+  }
+  // The result is a borrowed frame, consumed immediately by the renderer.
+  at(t: number, cam: Lens, span: number[], layer: EventLayer) {
+    const dt = t - this.last;
+    const prior = this.last;
+    const restart = prior < 0 || dt < 0 || dt > 0.46;
+    const dx = cam.x - this.lastX,
+      dz = cam.z - this.lastZ;
+    const travel = Math.hypot(dx, dz);
+    const ahead = !restart && dt > 0 && travel > dt && travel <= 6.3 * dt + 0.055 ? 1 / travel : 0;
+    const running = ahead && travel > 4.6 * dt ? Math.min(6.2, travel / dt) : 0;
+    const ux = dx * ahead,
+      uz = dz * ahead;
+    this.lastX = cam.x;
+    this.lastZ = cam.z;
+    this.last = t;
+    const near = this.near,
+      visible = this.visible;
+    near.length = visible.length = 0;
+    this.followCast(layer, restart ? -1 : dt);
+    const cos = Math.cos(cam.yaw),
+      sin = Math.sin(cam.yaw);
+    for (const party of parties) {
+      const step = party.stop ? strolling(t + party.delay, party.period, party.stop) : undefined;
+      const elapsed = step?.elapsed ?? t;
+      // Modulate distance rather than resetting a walk timer. A group
+      // eases together and remains in place during a scheduled stop.
+      const rhythm =
+        elapsed + 0.097 * Math.sin(party.initial + elapsed * (0.48 + 0.32 * party.speed));
+      for (const member of party.members)
+        follow(this.people[member.id - firstId], member, party, rhythm, step?.pace ?? 1);
+    }
+    this.stops.length = 0;
+    for (const road of crossings) {
+      if (t % road.period < road.period - 15) this.stops.push(road.centre);
+      cross(this.people, road, t);
     }
     for (const p of this.people) {
       const dx = p.x - cam.x,
         dz = p.z - cam.z,
         dist2 = dx * dx + dz * dz;
       if (restart || dist2 > 18) p.passingSide = 0;
+      if (p.feet && (restart || p.seen !== prior || dist2 >= 34 * 34)) p.feet = undefined;
       if (dist2 < 46 * 46) {
         p.distance = Math.sqrt(dist2);
         if (restart || p.seen !== prior) {
+          p.vx = p.vz = 0;
           p.px = p.x;
           p.pz = p.z;
         }
-        if (dist2 < 16 && !p.idle) makeRoom(p, cam);
+        if (!p.idle && !running && dist2 < 16) makeRoom(p, cam, ux, uz);
         near.push(p);
       }
     }
     separate(near);
     for (const p of near) {
       if (p.idle) continue;
-      if (p.distance < 5) stepAround(p, cam, 0.96);
+      if (running && p.distance < 11) letPass(p, cam, ux, uz, running, 'steer');
+      if (p.distance < 5) stepAround(p, cam, restart ? 1.46 : 0.96);
       if (layer.people) for (const other of layer.people) stepAround(p, other, 0.93);
-      for (const obj of furniture)
-        if (Math.abs(obj.z - p.z) < obj.r + 0.18) stepAround(p, obj, obj.r + 0.18);
-      if (!restart && p.seen === prior) steer(p, dt);
+      const nearby = furniture.get(Math.floor(p.z / 8));
+      if (nearby)
+        for (const obj of nearby)
+          if (Math.abs(obj.z - p.z) < obj.r + 0.18) stepAround(p, obj, obj.r + 0.18);
+      if (!restart && p.seen === prior)
+        steer(p, dt, ahead > 0 && p.distance < (running ? 8.4 : 3.14));
     }
     space(near);
     for (const p of near) {
       if (p.idle) continue;
+      // Neighbour separation can put a walker back in the runner’s path.
+      if (running && p.distance < 5.6) letPass(p, cam, ux, uz, running, 'clearance');
+      if (p.distance < 3) stepAround(p, cam, 0.76);
       if (!restart && p.seen === prior) {
         const d = Math.hypot(p.x - p.px, p.z - p.pz);
-        if (d > 2.54 * dt) {
-          const f = (2.54 * dt) / d;
+        const forward =
+          ((p.x - p.px) * Math.cos(p.facing) + (p.z - p.pz) * Math.sin(p.facing)) /
+          Math.max(0.001, d);
+        // Neighbours may also move us sideways after steering. Leave a
+        // little more room to yield to a fast player walking straight at us.
+        const lateral = ahead > 0 && p.distance < (running ? 6.4 : 2.5) ? 1.22 : 0.67;
+        const speed = Math.min(2.03, lateral + 1.92 * Math.max(0, forward));
+        const limit =
+          dt *
+          (p.feet && d > dt * 0.77
+            ? stepLimit(p, p.feet, visitor(p.id).size, p.x - p.px, p.z - p.pz, speed)
+            : speed);
+        if (d > limit) {
+          const f = limit / d;
           p.x = p.px + (p.x - p.px) * f;
           p.z = p.pz + (p.z - p.pz) * f;
         }
       }
-      if (p.distance < 3) stepAround(p, cam, 0.76);
       const onPath = constrain(p);
       p.x = onPath.x;
       p.z = onPath.z;
@@ -502,16 +665,39 @@ export class Crowd {
       else {
         const actual = Math.hypot(p.x - p.px, p.z - p.pz);
         p.walked += actual;
-        if (dt > 0 && actual > 0.18 * dt && (p.pace ?? 0) > 0.3) {
-          const angle = Math.atan2(p.z - p.pz, p.x - p.px) - p.yaw;
-          p.yaw += clamp(Math.sin(angle) * 0.36, -dt * 1.9, dt * 1.9);
+        if (dt > 0) {
+          p.vx = (p.x - p.px) / dt;
+          p.vz = (p.z - p.pz) / dt;
         }
       }
       p.metres = p.walked;
+      p.heading = p.yaw;
+      // Separation and kerbs can redirect a step after steering. Let the
+      // torso face the final path rather than walking sideways to catch up.
+      if (!restart && p.seen === prior) {
+        const speed = Math.hypot(p.vx, p.vz);
+        const travel = Math.atan2(p.vz, p.vx) - p.heading;
+        const angle = wrap(travel);
+        const align =
+          clamp((speed - 0.42) / 0.87, 0, 1) * clamp((2.13 - Math.abs(angle)) * 1.24, 0, 1);
+        const delta = p.heading + angle * align - p.facing;
+        p.yaw = p.facing + clamp(wrap(delta) * (1 - Math.exp(-dt * 10.4)), -2.96 * dt, 2.96 * dt);
+      }
+      // Keep steps continuous across the near detail levels and while the
+      // player looks away. Distant walkers only need the analytical cycle.
+      if (p.distance < 23 || p.feet)
+        advanceFeet(
+          p,
+          visitor(p.id),
+          restart || p.seen !== prior ? -1 : dt,
+          p.x - p.px,
+          p.z - p.pz,
+          p.yaw - p.facing,
+        );
       p.px = p.x;
       p.pz = p.z;
       p.seen = t;
-      p.heading = p.yaw;
+      p.facing = p.yaw;
     }
     for (const p of this.people) {
       const dx = p.x - cam.x,

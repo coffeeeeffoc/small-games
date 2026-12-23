@@ -64,7 +64,8 @@ function dress(id: number) {
   const fullness = r() * 0.75 + (face === 8 || older ? 0.25 : 0);
   const pace = (older ? 0.85 : 0.98) + r() * (phone ? 0.28 : older ? 0.47 : 0.71);
   const size = (female ? 0.942 : 1.006) + (r() + r() - 1) * 0.105 - (older ? 0.021 : 0);
-  const strides = (pace - 1.25) * 0.42 + (r() - 0.5) * 0.13;
+  // Draw the stride separately from speed so companions do not march in step.
+  const strides = (pace - 1.25) * 0.34 + (r() - 0.5) * 0.343;
   const colour = tailored ? choose(8) : choose(coats.length);
   const coat = coats[colour];
   const pants = trousers[choose(colour < 4 ? trousers.length : 7)];
@@ -86,7 +87,7 @@ function dress(id: number) {
     jaw: 0.91 + 0.14 * r() + 0.068 * fullness,
     shoulders: 0.944 + r() * 0.118,
     legRatio: (r() - 0.5) * 0.103,
-    length: (female ? 1.236 : 1.308) + strides,
+    length: Math.min(1.537, Math.max(0.985, (female ? 1.229 : 1.299) + strides)),
     armSwing: 0.57 + 0.49 * r() + (pace - 1.25) * 0.29,
     armBend: 0.066 + 0.247 * r(),
     tilt: (older ? 0.032 : 0.002) + 0.022 * r(),

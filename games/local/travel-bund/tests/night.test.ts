@@ -38,7 +38,7 @@ import {
 import { Geometry } from '../src/night/street.ts';
 import { quays } from '../src/night/quays.ts';
 import { furniture, walkingSurface } from '../src/night/furniture.ts';
-import { stride } from '../src/night/pedestrians.ts';
+import { gait, stride } from '../src/night/gait.ts';
 import { computer, Rooms } from '../src/night/race.mjs';
 import { still, solve } from './city-player.mjs';
 
@@ -479,11 +479,15 @@ test('concurrent journals and guest changes fail closed without overwriting newe
 });
 test('the planted foot stays still in world space through the stance phase', () => {
   const length = 1.39;
-  for (let i = 0; i < 60; i++) {
-    const f = i / 100,
-      p = stride(f, length, 0.91);
-    assert(Math.abs(p.z + length * f - length * 0.3) < 0.00001);
-    assert.equal(p.y, 0.086);
+  for (const id of [211, 1004, 1013]) {
+    const style = gait(id);
+    for (let i = 0; i <= 60; i++) {
+      const f = (i * style.support) / 60;
+      const w = { id, yaw: 0, metres: length * f, x: length * f, z: 0 };
+      const p = stride(w, 1, f, length, 1, 1, 1, style);
+      assert(Math.abs(p.z + w.x - length * style.lead) < 0.00001);
+      assert(p.lift < 1e-10);
+    }
   }
 });
 test('a failed leave preserves the seat and identity loss stops all old actions', async () => {
