@@ -249,8 +249,23 @@ const courtyardRevisions = Object.freeze({
     'fb8e67ed5a1d7a2be9f650800f08d31229fe055d4f2186a7257c2bd1ffe1ce0e',
   'scripts/club-preview.mjs': '712cfd401e15b6e2c5e3d2ba7711fdff9e9a5fac1bd56bc5fbbde3ea01efca0d',
 });
+const lettersAdditions = Object.freeze({
+  'infra/migrations/031-letters-words2-club.sql':
+    'b3ef9a88920edfd55e9df6e71a06c5c039e0835e8f879cdcfa40bc612fceb89f',
+  'infra/builds/letters-words2.mjs':
+    '0a4e6bb61761edc68b94b34ebe75674d20039d463368a6461c6d9fb5567809e7',
+});
+const lettersRevisions = Object.freeze({
+  'scripts/competition.mjs': 'b46b6097c348fc2221c3c259319f35a8c96a3317f0f01c9ad63da4f768613756',
+  'scripts/platform.mjs': '69abda1c78ca5ae52baf9dda1b05fe356514112d19dd66dbe46268ee0ea4ec5d',
+  'scripts/deploy-tencent.mjs': '5cb3bbebe38b0319377717688db7540610b76e86f9056de7df2a4b3b707fcb13',
+  'infra/docker/carrom-preview.conf':
+    '375afe903ac297f77bb23b2cf0276e523280cae35740cbd98f4b9a0e7297cecc',
+  'scripts/club-preview.mjs': 'f655b2ffaa0fd4f393e406c03fb61851a27394d93728625fa09d50be19779880',
+});
 const pagesEntry = 'scripts/pages-creator-club.mjs';
 export const isClubInput = (file) =>
+  Object.hasOwn(lettersAdditions, file) ||
   Object.hasOwn(courtyardMigrations, file) ||
   Object.hasOwn(courtyardRevisions, file) ||
   file === pagesEntry ||
@@ -260,29 +275,45 @@ export const isClubInput = (file) =>
   Object.hasOwn(localPreviewReviews, file);
 const digest = (text) => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
 export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
+  if (Object.hasOwn(lettersAdditions, file)) {
+    if (readBaseEntry?.(file) !== '' || digest(readHead(file)) !== lettersAdditions[file])
+      return null;
+    return file.startsWith('infra/builds/') ? 'lettersBuild' : 'lettersServices';
+  }
   if (Object.hasOwn(courtyardMigrations, file)) {
     return readBaseEntry?.(file) === '' && digest(readHead(file)) === courtyardMigrations[file]
       ? 'courtyardServices'
       : null;
   }
+  const letters =
+    Object.hasOwn(lettersRevisions, file) && digest(readHead(file)) === lettersRevisions[file];
   if (
-    Object.hasOwn(courtyardRevisions, file) &&
-    digest(readHead(file)) === courtyardRevisions[file]
+    letters ||
+    (Object.hasOwn(courtyardRevisions, file) && digest(readHead(file)) === courtyardRevisions[file])
   ) {
     const base = digest(readBase(file));
+    const previousClub = letters && base === courtyardRevisions[file];
     if (Object.hasOwn(rescueServiceReviews, file))
-      return [
-        bundReviews[file],
-        chaseReviews[file],
-        skyboundReviews[file].after,
-        rescueServiceReviews[file],
-      ].includes(base)
-        ? 'courtyardServices'
+      return previousClub ||
+        [
+          bundReviews[file],
+          chaseReviews[file],
+          skyboundReviews[file].after,
+          rescueServiceReviews[file],
+        ].includes(base)
+        ? letters
+          ? 'lettersServices'
+          : 'courtyardServices'
         : null;
     const index = localPreviewReviews[file].indexOf(base);
     const previous = file === 'infra/docker/carrom-preview.conf' ? [1, 3, 4] : [1, 2];
-    return base === bundReviews[file] || base === chaseReviews[file] || previous.includes(index)
-      ? 'courtyardPreview'
+    return previousClub ||
+      base === bundReviews[file] ||
+      base === chaseReviews[file] ||
+      previous.includes(index)
+      ? letters
+        ? 'lettersPreview'
+        : 'courtyardPreview'
       : null;
   }
   if (file === pagesEntry) {

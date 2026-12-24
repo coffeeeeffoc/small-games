@@ -5429,9 +5429,52 @@ function creatorClubFileScopes({
       builder: [web, native, 'platforms/wechat', 'platforms/taptap'],
     };
     let h5;
-    for (const [file, group] of files) {
+    for (const [file, reviewed] of files) {
       try {
+        // The proxy and setup scripts keep every existing club consumer.
+        // The single-game preset only builds the two supported channels.
+        const letters = reviewed.startsWith('letters');
+        const source = competitionConsumers['letters-words2'];
+        if (letters) {
+          const entries = games.filter((g) => g.id === 'letters-words2' || g.source === source);
+          assert.equal(entries.length, 1);
+          assert(
+            entries[0].id === 'letters-words2' &&
+              entries[0].source === source &&
+              entries[0].output === 'dist',
+          );
+          const pkg = packages.find((p) => p.dir === source);
+          assert(pkg?.name === 'ciyu-word-tiles' && pkg.scripts?.build === 'node build.mjs');
+          assert(
+            importsModule(
+              readHead('services/runtime-api/rules/ranked-games.mjs'),
+              './letters-campaign.mjs',
+            ),
+          );
+          assert(
+            importsModule(
+              readHead('services/runtime-api/rules/letters-campaign.mjs'),
+              '../../../' + source + '/voyage/campaign.js',
+            ),
+          );
+          if (reviewed === 'lettersBuild') {
+            const preset = [
+              source,
+              carromSource,
+              web,
+              native,
+              'platforms/wechat',
+              'platforms/taptap',
+              'services/runtime-api',
+            ];
+            assert(preset.every((dir) => packages.filter((p) => p.dir === dir).length === 1));
+            result.set(file, preset);
+            continue;
+          }
+        }
+        const group = reviewed.replace(/^letters/, 'courtyard');
         const consumers = [
+          ...(letters ? [source] : []),
           ...(['creator', 'h5', 'builder'].includes(group) ? adapters : trio),
           ...targets[group],
         ];

@@ -507,7 +507,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     },
   );
   await page.route(
-    /\/api\/control\/(?:carrom-announcements|game-announcements\/[a-z-]+)(?:\/(?:draft|publish))?$/,
+    /\/api\/control\/(?:carrom-announcements|game-announcements\/[a-z][a-z0-9-]*)(?:\/(?:draft|publish))?$/,
     async (route) => {
       const req = route.request();
       const game = new URL(req.url()).pathname.split('/game-announcements/')[1]?.split('/')[0];
