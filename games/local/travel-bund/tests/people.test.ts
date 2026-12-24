@@ -150,7 +150,17 @@ test('六种体形的鞋底及独立阴影贴合步行街、观景台和外白�
       );
       const minimum = (mesh: Geometry) => Math.min(...mesh.values.filter((_, i) => i % 9 === 1));
       assert.ok(Math.abs(minimum(g) - level) < 0.002);
-      assert.ok(minimum(decals) > level && minimum(decals) < level + 0.01);
+      // Check every receiver, not just the lowest corner relative to a
+      // different point halfway up the bridge. A missing shadow must fail.
+      const shadows = decals.values;
+      assert.ok(shadows.length >= 54 * 5);
+      const kinds = new Set<number>();
+      for (let i = 0; i < shadows.length; i += 9) {
+        kinds.add(Math.floor(shadows[i + 8]));
+        const dy = shadows[i + 1] - footLevel({ x: shadows[i], z: shadows[i + 2] });
+        assert.ok(dy > 0 && dy < 0.01, 'shadow contact error ' + dy + ' for body ' + id);
+      }
+      assert.ok(kinds.has(25) && kinds.has(55));
       assert.equal(g.offset, 0);
       assert.equal(decals.offset, 0);
     }

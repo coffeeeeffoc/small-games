@@ -329,7 +329,7 @@ function letPass(
   if (ahead < -2.4 || Math.abs(across) > 3.6) return;
   const closing = speed - (p.vx * ux + p.vz * uz);
   const time = ahead / Math.max(2, closing);
-  const radius = phase === 'steer' ? 1.16 : 0.763;
+  const radius = phase === 'steer' ? 1.26 : 0.89;
   const approach = phase === 'steer' ? (1.42 - time) / 1.06 : (0.82 - time) / 0.64;
   const t = clamp(approach, 0, 1) * clamp((ahead + 2.4) / 2.08, 0, 1);
   const side = Math.sign((p.pz - cam.z) * ux - (p.px - cam.x) * uz || across || 1);
@@ -352,10 +352,52 @@ function makeRoom(p: Person, cam: Lens, ux: number, uz: number) {
   const t = yielding
     ? clamp((4 - ahead) / 2.6, 0, 1) * clamp(ahead + 1.3, 0, 1)
     : clamp((3.67 - Math.abs(ahead)) / 2.68, 0, 1) * (p.pace ?? 1);
-  const shift = side * clamp(1.04 - side * lateral, 0, 1.13) * t * t * (3 - 2 * t);
+  const shift = side * clamp(1.24 - side * lateral, 0, 1.34) * t * t * (3 - 2 * t);
   p.x += sx * shift;
   p.z += sz * shift;
   if (!yielding) p.yaw -= ahead * shift * 0.246;
+}
+// Clear a narrow corridor to an active clue. The endpoints are world
+// positions, so simply panning the camera cannot drive the crowd. Keep
+// the previous side during a pass and leave acceleration to steer().
+function aroundClue(p: Person, cam: Lens, target: Point, width: number, range: number) {
+  const dx = target.x - cam.x,
+    dz = target.z - cam.z;
+  const d2 = dx * dx + dz * dz;
+  if (d2 < 0.04 || d2 >= range * range) return;
+  const x = p.x - cam.x,
+    z = p.z - cam.z;
+  const along = (x * dx + z * dz) / d2;
+  if (along < -0.07 || along > 1.19) return;
+  const d = Math.sqrt(d2);
+  const sx = -dz / d,
+    sz = dx / d;
+  const across = sx * x + sz * z;
+  if (Math.abs(across) > 1.45) return;
+  const strength =
+    clamp((range - d) / 3, 0, 1) *
+    clamp((1.19 - along) * 5.8, 0, 1) *
+    clamp((along + 0.07) * 10, 0, 1);
+  const side = Math.sign((p.px - cam.x) * sx + (p.pz - cam.z) * sz || across || 1);
+  const margin = 0.593 + width * Math.min(1, along) + 0.28 * Math.max(0, 1 - (d * along) / 3.6);
+  const shift = side * Math.min(1.4, Math.max(0, margin - side * across)) * strength;
+  p.x += sx * shift;
+  p.z += sz * shift;
+}
+function avoidScene(p: Person, cam: Lens, layer: EventLayer) {
+  if (layer.clearStage) return;
+  if (layer.people?.length) {
+    for (const other of layer.people) stepAround(p, other, 1.02);
+    if (p.distance < 17 && layer.glance !== undefined)
+      aroundClue(p, cam, layer.people[0], 0.263, 15);
+  }
+  if (layer.props)
+    for (const clue of layer.props) {
+      if (clue.kind === 'print' || clue.kind === 'flag' || clue.kind === 'satchel') continue;
+      const r = clue.kind === 'umbrella' ? 0.86 : clue.kind === 'barrier' ? 0.648 : 0.74;
+      stepAround(p, clue, r);
+      if (p.distance < 13) aroundClue(p, cam, clue, r * 0.54, 11.5);
+    }
 }
 // A local sweep considers each close pair only once. Neighbours begin to
 // split before shoulders meet, with a soft fall-off towards the edge.
@@ -622,8 +664,8 @@ export class Crowd {
     for (const p of near) {
       if (p.idle) continue;
       if (running && p.distance < 11) letPass(p, cam, ux, uz, running, 'steer');
-      if (p.distance < 5) stepAround(p, cam, restart ? 1.46 : 0.96);
-      if (layer.people) for (const other of layer.people) stepAround(p, other, 0.93);
+      if (p.distance < 5) stepAround(p, cam, restart ? 1.74 : 1.18);
+      avoidScene(p, cam, layer);
       const nearby = furniture.get(Math.floor(p.z / 8));
       if (nearby)
         for (const obj of nearby)
@@ -636,7 +678,7 @@ export class Crowd {
       if (p.idle) continue;
       // Neighbour separation can put a walker back in the runner’s path.
       if (running && p.distance < 5.6) letPass(p, cam, ux, uz, running, 'clearance');
-      if (p.distance < 3) stepAround(p, cam, 0.76);
+      if (p.distance < 3) stepAround(p, cam, 0.92);
       if (!restart && p.seen === prior) {
         const d = Math.hypot(p.x - p.px, p.z - p.pz);
         const forward =

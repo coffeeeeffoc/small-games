@@ -329,6 +329,12 @@ export class Field {
       g = s.run,
       d = g.def.mode;
     s.layer = scene(g);
+    // The broken pocket watch keeps the time drawn on this case's evidence
+    // card. The scene clock above it is the separate, scrubbed replay time.
+    if (d === 'detect' && g.phase === 1 && g.def.method === 'watch') {
+      const display = s.layer.props.find((p) => p.kind === 'display');
+      if (display) display.angle = ((g.def.minute + 5) * Math.PI) / 30;
+    }
     if (d === 'tail') {
       s.layer.glance = g.turn;
       s.layer.sprint = g.phase === 2;

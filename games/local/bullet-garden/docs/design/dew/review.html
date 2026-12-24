@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>子弹花园 · 晨露温室逐屏对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#082e36;color:#fff7dc;font:16px/1.6 "Microsoft YaHei",system-ui,sans-serif}
+main{margin:0 auto;padding:16px;max-width:1090px}
+header,nav,.pair{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,nav{flex-wrap:wrap}
+header{border-bottom:1px solid #44706f;padding-bottom:14px}
+a{color:#fbd48b;text-underline-offset:4px}
+h1{font-size:clamp(19px,3vw,25px);margin:0}
+button,select{border-radius:12px;min-height:44px;background:#0c515a;color:inherit;padding:6px 13px;font:inherit;cursor:pointer;border:1px solid #73b6ac}
+select{background:#fff1cc;color:#093940}
+button:hover{background:#147276}
+nav{justify-content:center;margin-top:12px}
+#note{text-align:center;min-height:3.2em;max-width:800px;margin:12px auto;color:#e0efde}
+.pair{align-items:start;justify-content:center;gap:16px}
+figure{margin:0;text-align:center}
+figcaption{font-weight:bold;margin:4px 0 10px}
+figure div{position:relative;overflow:hidden;box-shadow:0 8px 36px #051e2880}
+iframe,img{border:none;width:390px;height:844px;transform-origin:top left;display:block;pointer-events:none}
+footer{font-size:14px;color:#c9dfd9;text-align:center;margin-top:20px}
+@media (max-width:540px){main{padding:9px}.pair{gap:8px}nav{gap:6px}button,select{padding:4px 8px;font-size:14px}#note{font-size:14px}}
+</style>
+</head>
+<body><main>
+<header><h1>子弹花园 · 晨露温室</h1><a href="atlas.html">交互总图</a></header>
+<nav aria-label="选择页面"><button id="prev">上一页</button><select id="choose" aria-label="页面"></select><button id="next">下一页</button></nav>
+<p id="note" aria-live="polite"></p>
+<div class="pair">
+<figure><figcaption><a id="design">交互设计稿</a></figcaption><div><iframe title="对应的设计稿" tabindex="-1"></iframe></div></figure>
+<figure><figcaption><a id="actual">Creator 实际画面</a></figcaption><div><img width="390" height="844" alt=""></div></figure>
+</div><footer>两图均为 390 × 844 逻辑像素，同步缩放。可用 ← → 翻页，点击图名查看原尺寸。<br>桌面 Chromium 触屏模拟。补给与复苏页仅模拟 TapTap SDK 回调。</footer>
+</main>
+<script>
+const pages=[["home","首页","沿用水渠和花叶的主画面。冒险按钮下移，给枪口与角色脚步留出空间。补上 12+，签到和免费转动有独立红点。"],["levels","花园旅程","实际关卡随存档点亮，金色节点表示当前选择。保留石桥方向，首尾页禁用无效翻页。"],["playing","守护庭院","任意空白处滑动，松手停下。首次移动后提示收起，底部只留一排技能与冲刺，技能解锁前显示自动射击说明。"],["paused","暂停","读书姿态取代站姿，显示天气与击退数。设置和演练并列。没有可用的宿主广告时隐藏补给。"],["reward","花露补给","用手绘药瓶代替站姿，说明 30% 恢复量、次数和纪录限制。来自模拟 SDK 的真实游戏界面。"],["failed","倒下","坐姿保留，显示最后一次威胁和本关击退数。已修正上一次补给消息覆盖受击原因。这里用模拟 SDK 验证复苏入口。"],["upgrade","三选一","按随机结果呈现三个图标、名称和实际数值。三选一必须作答，没有无效返回键。"],["result","守护成功","跃起庆祝，显示本局金币、经验、星级及等级变化。示例成绩由真实通关结果替换。"],["camp","守园营地","按类别分页列出九项强化，卡片显示当前等级和下一次价格。三个图鉴入口放在底部。"],["grow","强化确认","交叉花枪对应攻击力。列出等级上限、效果、价格和当前余额，确认或返回。"],["catalog","植物图鉴","去掉大幅人物，把空间留给独立的植物图和多行作用说明。长内容可翻页，武器和怪物页共用阅读方式。"],["profile","守园手记","加入本机编号、经验、进度及余额。昵称、纪录和背包仍为三条独立路径。"],["name","编辑昵称","保留站姿，两个词分别向前或向后翻。保存前显示组合结果，退出不改原名。"],["records","个人纪录","优先呈现冒险与对练统计。旧档没有可核验的单关数据时不补造，在新纪录产生后追加关卡卡片。"],["quests","花园委托","每日、每周和成长分栏，列出北京时间的刷新规则、当前进度和奖励。可领取的任务保持明亮。"],["wheel","花盘","采用与设计稿相同的手绘花盘。八格金额可直接比较，旋转时使用已保存的抽取结果。"],["spin","花盘收获","在原盘面停到中奖格，高亮指针下金额，显示本次到账及剩余次数。再次花金币转动前有独立确认页。"],["history","奖池与记录","分列每格与合计概率，最多保留最近十二次结果，区分免费与额外转动。"],["shop","花房小铺","按战场、弹道、头像切换。缩略图直接显示实际主题，列表标明价格或持有状态。"],["preview","装扮预览","在真实主题上叠加守园人、怪物和当前弹道，显示持有金币和永久期限。点购买只进入确认。"],["confirm","确认购买","补齐独立确认页，显示装扮名称、永久期限、购买前后余额及花费。可返回预览，确认成功后才换上。"],["bag","背包","按类别挑选已有装扮。默认装扮一直保留，逐项换回时不会重置其他类别。"],["contest","花枪挑战","保留四条路径，花签前置。每日挑战卡直接展示当日关卡和本机最佳。"],["letter","花签约战","加入三张可选场地，移除样例结果跳转，必须打完才生成有效花签。"],["ticket","输入花签","独立数字键盘，输满后保留退格。通过校验才显示场地与目标并启用迎战。"],["letter-result","花签已写好","分为两组四位，点击复制或手输。目标成绩由玩家传递，不发奖励。"],["duel","挑战准备","人机对练补全场地与难度选择，保留胜负顺序和开战入口。"],["handoff","同机交接","说明设备交给第二位园丁。明确确认后才启动第二局，可放弃。"],["verdict","挑战结算","使用实际胜负切换表情和文案，分列击退数、存活时间、剩余生命，提供重赛、返回与退出。"],["settings","设置","图文卡片显示开关状态和作用，底部保留手册与重看提示。短屏分栏或翻页。"],["lesson","演练场","同一战斗模拟驱动演示与操作。仅保留当前学习动作，增加跳过演示、重播与页码。"],["help","守园手册","实际按主题分页，图标和文字并排，底栏可直接进入演练。局中退出后回到暂停。"]];
+const $=id=>document.getElementById(id);
+for (const [i,[id,name]] of pages.entries()) $('choose').add(new Option(String(i+1).padStart(2,'0')+' / '+pages.length+'  '+name,id));
+function select(){
+  const index=Math.max(0,pages.findIndex(([id])=>id===location.hash.slice(1)));
+  const [id,name,note]=pages[index];
+  $('choose').selectedIndex=index;
+  $('note').textContent=note;
+  $('design').href='atlas.html#'+id;
+  const img=document.querySelector('img');
+  img.alt=name+' · Creator 实机界面';
+  img.src=$('actual').href='actual/'+id+'.webp';
+  document.querySelector('iframe').src='atlas.html?compare#'+id;
+  document.title=name+' · 子弹花园逐屏对照';
+}
+function resize(){
+  const pair=document.querySelector('.pair');
+  const width=Math.min(390,Math.floor((pair.clientWidth-parseFloat(getComputedStyle(pair).columnGap))/2));
+  for (const box of document.querySelectorAll('figure div')){
+    box.style.width=width+'px';
+    box.style.height=Math.ceil(width*844/390)+'px';
+    box.firstElementChild.style.transform='scale('+width/390+')';
+  }
+}
+function advance(d){location.hash=pages[($('choose').selectedIndex+d+pages.length)%pages.length][0]}
+$('choose').onchange=()=>location.hash=$('choose').value;
+$('prev').onclick=()=>advance(-1);
+$('next').onclick=()=>advance(1);
+window.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')advance(-1);if(e.key==='ArrowRight')advance(1)};
+window.onhashchange=select;
+window.onresize=resize;
+select();resize();
+</script></body></html>

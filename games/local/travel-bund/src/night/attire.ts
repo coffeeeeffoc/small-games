@@ -179,7 +179,16 @@ export function tailor(
       const spread = v >= 310 && style === 4 ? Math.min(w, 7) : w;
       const faceV = tex ? v / 1024 : cut === 'bag' ? i / (rings.length - 1) : v;
       const backV = tex ? (v + back) / 1024 : faceV;
-      const base = 0.775 + 0.083 * y;
+      // Tilt the normal on shoulders, cuffs and folds towards the sky.
+      // The diffuse fill cools in shade while the street-side key stays warm.
+      const lo = rings[Math.max(0, i - 1)],
+        hi = rings[Math.min(rings.length - 1, i + 1)];
+      const up = Math.max(
+        -0.74,
+        Math.min(1, (lo[3] + lo[4] - (hi[3] + hi[4])) / (0.055 + 2 * Math.abs(hi[1] - lo[1]))),
+      );
+      const base = 0.606 + 0.098 * y + 0.132 * up;
+      const wrap = 0.38 + 0.69 * Math.max(0, light - 0.87);
       const ct = Math.cos(twist),
         st = Math.sin(twist);
       for (let j = 0; j < n; j++) {
@@ -193,16 +202,20 @@ export function tailor(
           z + ct * rz * sz + st * rx * sx,
           scratch,
         );
-        const f = (base + 0.125 * (ux * lightX + uz * lightZ) + 0.069 * sz) * gain;
-        const rim = Math.max(0, ux * lightX - uz * lightZ);
-        const edge = rim * rim * rim * 0.121;
+        const incidence = ux * lightX + uz * lightZ;
+        const hemi = Math.max(0, incidence + up * 0.49);
+        const key = wrap * hemi;
+        const f = (base + 0.053 * sz + 0.064 * incidence) * gain;
+        const glint = Math.max(0, incidence) * Math.max(0, incidence);
+        const edge = glint * glint * (dyed || cut === 'bag' ? 0.065 : 0.108) * gain;
+        const sky = Math.max(0, 0.14 - incidence) * 0.035;
         const at = j * 10;
         h[at] = p[0];
         h[at + 1] = g.offset + p[1];
         h[at + 2] = p[2];
-        h[at + 3] = red * (f + edge);
-        h[at + 4] = green * (f + edge * 0.65);
-        h[at + 5] = blue * (f + edge * 0.45 + 0.034);
+        h[at + 3] = red * (f * 0.929 + key * gain) + edge;
+        h[at + 4] = green * (f * 0.982 + key * 0.756 * gain) + edge * 0.73;
+        h[at + 5] = blue * (f * 1.098 + key * 0.422 * gain) + edge * 0.435 + sky * 0.29;
         const offset = cut === 'bag' ? 0.5 + 0.5 * sx : u + sx * spread;
         h[at + 6] = tex ? (cx + offset) / 1536 : offset;
         h[at + 7] = faceV;

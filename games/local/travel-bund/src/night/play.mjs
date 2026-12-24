@@ -23,7 +23,7 @@ import {
   itemNames,
   along,
 } from './trail.mjs';
-const dark = 'rgba(4,18,24,.84)',
+const dark = 'rgba(4,18,24,.91)',
   line = 'rgba(249,220,160,.46)';
 function pin(a, p, y = 0.9) {
   const { hud, size } = a;
@@ -39,7 +39,7 @@ function stick(a, u) {
   const joy = a.controls.joy;
   const x = joy?.x ?? 82,
     y = joy?.y ?? u.h - 80;
-  u.circle(x, y, 55, 'rgba(0,16,21,.35)');
+  u.circle(x, y, 56, 'rgba(2,13,19,.56)');
   u.circle(x, y, 51, 'rgba(255,238,196,.61)', 1.16);
   for (const d of [0, 1, 2, 3]) {
     const t = (d * Math.PI) / 2;
@@ -92,29 +92,72 @@ function compass(a, u) {
 function objective(u, title, desc, small = '') {
   const w = small ? 278 : 255,
     h = small ? 82 : 60;
-  u.fade(-12, 60, w + 54, h, [dark, 'rgba(3,17,22,.68)', 'rgba(3,17,22,0)'], true);
+  u.fade(
+    -12,
+    60,
+    w + 63,
+    h,
+    [dark, 'rgba(3,17,22,.86)', 'rgba(3,17,22,.65)', 'rgba(3,17,22,0)'],
+    true,
+  );
   u.line([20, 67, 20, 60 + h - 7], u.gold, 2.4);
   u.text(title, 32, 79, 17, paper, 'left', w, 'bs');
   u.text(desc, 32, 103, 14.5, u.gold, 'left', w - 7);
   if (small) u.text(small, 32, 126, 14, quiet, 'left', w);
 }
-function arrow(a, u, p, txt, col = u.gold) {
-  const d = wrap(heading(a.camera, p) - a.camera.yaw);
-  const screen = pin(a, p, 1.52);
-  if (
-    screen.d > 1 &&
-    screen.x > 87 &&
-    screen.x < u.w - 94 &&
-    screen.y > 70 &&
-    screen.y < u.h - 54
-  ) {
-    const y = screen.y;
-    tag(u, txt, screen.x, y - 26, col, 100);
-    u.diamond(screen.x, y, 6, col);
+// Reserve the text, compass and right-hand controls. A short leader
+// follows the subject when the label needs to move away from its face.
+function pointer(u, text, point, color, alert, player) {
+  const left = player ? 308 : 302;
+  const low = player ? 153 : 146;
+  const px = point.x,
+    py = point.y;
+  const atTop = alert && Math.abs(px - u.x) < 141 ? 117 : 82;
+  let x = clamp(px, 67, u.w - 125);
+  let y = clamp(py - 29, atTop, u.h - 161);
+  if (x < left + 34 && y < low) {
+    if (py > low + 26) y = low;
+    else if (px > left - 73) x = left + 38;
+    else {
+      x = clamp(px + 101, 80, left - 48);
+      y = low + 13;
+    }
+  }
+  // Keep the pointer itself clear of the controls even when the target
+  // has turned up close and the top of their head has left the screen.
+  const end = clamp(py - 6, 56, u.h - 137);
+  const tip = clamp(px, 19, u.w - 78);
+  const hidden = tip < left - 31 && end < low - 10;
+  if (hidden) {
+    tag(u, text, x, y, color, 99);
+    u.line([x - 6, y - 17, x, y - 22, x + 6, y - 17], color, 2);
     return;
   }
-  const x = d > 0 ? u.w - 73 : 73;
-  tag(u, (d < 0 ? '‹  ' : '') + txt + (d >= 0 ? '  ›' : ''), x, u.y, col, 125);
+  if (Math.abs(x - tip) > 2 || Math.abs(y + 14 - end) > 5) {
+    const a = clamp(tip, x - 33, x + 33);
+    const b = y + Math.sign(end - y) * 14;
+    u.line([a, b, tip, end - 4], dark, 3.8);
+    u.line([a, b, tip, end - 4], color, 1.2);
+  }
+  u.line([tip - 5, end - 4, tip, end + 1, tip + 5, end - 4], dark, 4.2);
+  u.line([tip - 5, end - 4, tip, end + 1, tip + 5, end - 4], color, 2);
+  tag(u, text, x, y, color, 89);
+}
+function arrow(a, u, p, txt, col = u.gold, alert = false, player = false) {
+  const d = wrap(heading(a.camera, p) - a.camera.yaw);
+  const screen = pin(a, p, player ? 1.922 : 1.55);
+  if (
+    screen.d > 1 &&
+    screen.x > 36 &&
+    screen.x < u.w - 75 &&
+    screen.y > 53 &&
+    screen.y < u.h - 74
+  ) {
+    pointer(u, txt, screen, col, alert, player);
+    return;
+  }
+  const x = d > 0 ? u.w - 136 : 76;
+  tag(u, (d < 0 ? '‹  ' : '') + txt + (d >= 0 ? '  ›' : ''), x, Math.max(191, u.y), col, 121);
 }
 function action(a, u, name, fn, active = true) {
   u.button('action', name, u.w - 200, u.h - 82, 170, 53, fn, active ? 'gold' : '');
@@ -123,7 +166,7 @@ function note(a, u) {
   const n = a.session.note;
   if (!n || a.clock >= n.until) return;
   const x = u.x + 18,
-    w = Math.min(u.w - 453, 444);
+    w = Math.min(u.w - 472, 444);
   const y = u.h - 53;
   u.panel(x - w / 2, y - 27, w, n.sub ? 54 : 38, 'rgba(7,20,21,.85)', 'rgba(236,193,130,.43)');
   u.text(n.main, x, n.sub ? y - 10 : y - 7, 14, n.color || paper, 'center', w - 14);
@@ -197,8 +240,10 @@ function playback(a, u, g) {
   for (let i = 0; i < 2; i++) {
     const p = a.session.layer.people[i],
       q = pin(a, p, 2.11);
-    const cx = i ? clamp(q.x, u.x + 69, u.w - 75) : clamp(q.x, 75, u.x - 69),
-      cy = clamp(q.y - (g.def.method === 'flags' ? 36 : 0), 126, y - 33);
+    const flags = g.def.method === 'flags';
+    const label = q.x + (flags ? (i ? 107 : -107) : 0);
+    const cx = i ? clamp(label, u.x + 69, u.w - 124) : clamp(label, 65, u.x - 69),
+      cy = clamp(q.y - (flags ? 5 : 0), 126, y - 33);
     const shade = e.labels ? (e.labels[i] === '经过展柜' ? u.gold : paper) : hues[p.bag];
     tag(
       u,
@@ -208,9 +253,20 @@ function playback(a, u, g) {
       shade,
       103,
     );
-    u.line([cx, cy + 15, q.x, q.y + 26], shade, 1.65);
-    u.hot('actor-' + i, (i ? '右' : '左') + '侧身影', cx - 39, cy - 15, 78, 114, () =>
-      a.command('pick', i),
+    if (flags) {
+      const s = i ? 1 : -1;
+      u.line([cx - 38 * s, cy + 14, q.x + 13 * s, q.y + 29], dark, 3.8);
+      u.line([cx - 38 * s, cy + 14, q.x + 13 * s, q.y + 29], shade, 1.45);
+    } else u.line([cx, cy + 15, q.x, q.y + 26], shade, 1.65);
+    const left = (flags ? Math.min(cx, q.x) : cx) - 39;
+    u.hot(
+      'actor-' + i,
+      (i ? '右' : '左') + '侧身影',
+      left,
+      cy - 15,
+      flags ? Math.abs(q.x - cx) + 78 : 78,
+      114,
+      () => a.command('pick', i),
     );
   }
   u.fade(-120, y - 25, u.w + 240, 185, ['rgba(4,15,21,0)', 'rgba(4,15,21,.84)', '#061015']);
@@ -408,8 +464,8 @@ function tail(a, u, g) {
     s.layer.people.forEach((actor, i) => {
       const q = pin(a, actor, 2.02);
       if (q.d < 0.5 || q.x < 0 || q.x > u.w) return;
-      const y = clamp(q.y, 111, u.h - 150),
-        x = clamp(q.x, 48, u.w - 48);
+      const x = clamp(q.x, 48, u.w - 76);
+      const y = clamp(q.y - 6, x < 301 ? 158 : 89, u.h - 150);
       if (Math.abs(q.x - u.x) < min) {
         s.candidate = i;
         min = Math.abs(q.x - u.x);
@@ -465,7 +521,15 @@ function tail(a, u, g) {
     u.fill(rust, u.x - 88, 88, 176 * danger, 6);
   }
   if (g.hiding) u.fade(-100, u.h - 104, u.w + 200, 134, ['rgba(4,35,49,0)', 'rgba(2,26,41,.87)']);
-  arrow(a, u, p, range.toFixed(1) + ' 米', running ? mint : alert ? rust : u.gold);
+  arrow(
+    a,
+    u,
+    p,
+    range.toFixed(1) + ' 米',
+    running ? mint : alert ? rust : u.gold,
+    danger > 0.01 || alert,
+    true,
+  );
   if (running) action(a, u, '截停', () => a.command('catch'), range < 3.7);
   else
     u.button(
@@ -681,6 +745,12 @@ export function play(a, u) {
       for (let i = 0; i < 3; i++)
         u.diamond(right - 122 + i * 12, 31, 4, i < 3 - g.misses ? u.gold : '#7f6460');
   }
+  if (!s.fixed)
+    u.fade(-148, h - 135, w + 296, 153, [
+      'rgba(2,12,21,0)',
+      'rgba(2,12,21,.16)',
+      'rgba(2,12,21,.57)',
+    ]);
   if (s.calibrating) {
     tag(u, '正在同步现场…', u.x, u.y, paper, 206);
   } else if (free && s.echo) {
@@ -706,9 +776,9 @@ export function play(a, u) {
         'sprint',
         s.sprint ? '奔跑中' : '冲刺',
         148,
-        h - 73,
+        h - 75,
         92,
-        43,
+        46,
         () => {
           s.sprint = !s.sprint;
         },

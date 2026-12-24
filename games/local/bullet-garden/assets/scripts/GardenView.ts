@@ -17,12 +17,20 @@ import {
   sys,
   view,
 } from 'cc';
-import { getRunLevel, skillTarget, SKILLS, HERO_FRAMES, gardenCamera, createHeroMotion, advanceHeroMotion } from './generated/core.js';
+import {
+  getRunLevel,
+  skillTarget,
+  SKILLS,
+  HERO_FRAMES,
+  gardenCamera,
+  createHeroMotion,
+  advanceHeroMotion,
+} from './generated/core.js';
 export type Box = { x: number; y: number; w: number; h: number };
 export type Control = { id: string; label: string; rect: Box; disabled: boolean };
-export const GOLD = '#efd28a',
-  CREAM = '#fff0c1',
-  GREEN = '#203c2c';
+export const GOLD = '#ffda81',
+  CREAM = '#fff7da',
+  GREEN = '#073f48';
 const color = (hex: string, alpha = 255) => {
   const c = new Color().fromHEX(hex);
   c.a = alpha;
@@ -42,21 +50,82 @@ const ACTORS = [
   'warden',
   'bastionlord',
   'overgrowth',
-  'thorn',
-  'ice',
-  'mushroom',
+  'shrub',
+  'frost',
+  'poison',
+];
+const sheets: Record<string, [number, string[]]> = {
+  actors: [4, ACTORS],
+  abilities: [
+    4,
+    [
+      'blast',
+      'gale',
+      'cart',
+      'horse',
+      'laser',
+      'attack-power',
+      'attack-speed',
+      'multishot',
+      'burst',
+      'ricochet',
+      'ice-shot',
+      'fire-shot',
+      'explosive-shot',
+      'split-shot',
+      'split-explosion',
+      'wild-heart',
+    ],
+  ],
+  badges: [
+    4,
+    [
+      'camp',
+      'map',
+      'contest',
+      'quests',
+      'wheel',
+      'shop',
+      'bag',
+      'book',
+      'gear',
+      'coin',
+      'heart',
+      'bolt',
+      'prize',
+      'potion',
+      'armour',
+      'lock',
+    ],
+  ],
+  poses: [2, ['happy', 'victory', 'sad', 'reading']],
+  plants: [
+    3,
+    ['thorn', 'ice', 'mushroom', 'sunflower', 'stormreed', 'bloomturret', 'pet', 'pillar', 'rock'],
+  ],
+};
+const ART = [
+  'home',
+  'home-battle',
+  'ground',
+  'moon',
+  'rose',
+  'icon',
+  'levels',
+  'hero-motion',
+  ...Object.keys(sheets),
 ];
 const aliases: Record<string, string> = {
   minion: 'sprout',
   sentinel: 'shield',
-  'sprout-helper': 'sprout',
+  'sprout-helper': 'pet',
+  wall: 'pillar',
+  slope: 'rock',
+  mud: 'rock',
   shrub: 'thorn',
   trench: 'thorn',
   frost: 'ice',
   poison: 'mushroom',
-  sunflower: 'thorn',
-  stormreed: 'ice',
-  bloomturret: 'mushroom',
 };
 
 /** Every visible game element is a Creator Sprite, Graphics primitive or Label. */
@@ -65,11 +134,21 @@ export class GardenView {
   camera: Camera;
   backdrop: Sprite;
   ground: Sprite;
+  scenery: Sprite;
+  shade: Graphics;
   field: Graphics;
   actors: Node;
   effects: Graphics;
   ui: Graphics;
   labels: Node;
+  decals: Node;
+  glints: Graphics;
+  decalPool: Sprite[] = [];
+  di = 0;
+  pressed = new Set<string>();
+  scene = 'ground';
+  trail = { color: '#ffbc23', spark: '#ffffb9' };
+  reduced = false;
   frames = new Map<string, SpriteFrame>();
   owned: (Texture2D | SpriteFrame)[] = [];
   spritePool: Sprite[] = [];
@@ -93,7 +172,7 @@ export class GardenView {
   images: ImageAsset[] = [];
   left = 10;
   right = 10;
-  artCount = 7;
+  artCount = ART.length;
   heroRun: any = null;
   heroMotion: any = null;
   heroPose: any = null;
@@ -117,12 +196,16 @@ export class GardenView {
     this.camera.clearColor = color(GREEN);
     this.camera.visibility = Layers.Enum.UI_2D;
     canvas.cameraComponent = this.camera;
+    this.scenery = this.node('GardenScenery').addComponent(Sprite);
+    this.shade = this.node('GardenDepth').addComponent(Graphics);
     this.backdrop = this.node('HomeArt').addComponent(Sprite);
     this.ground = this.node('GroundArt').addComponent(Sprite);
     this.field = this.node('TerrainAndWarnings').addComponent(Graphics);
     this.actors = this.node('Actors');
     this.effects = this.node('BulletsAndEffects').addComponent(Graphics);
     this.ui = this.node('Interface').addComponent(Graphics);
+    this.decals = this.node('Illustrations');
+    this.glints = this.node('PreviewAndTrails').addComponent(Graphics);
     this.labels = this.node('Labels');
     this.resize();
     this.loadArt();
@@ -139,7 +222,7 @@ export class GardenView {
   }
   loadArt() {
     this.failed = false;
-    for (const name of ['home', 'home-battle', 'ground', 'actors', 'icon', 'levels', 'hero-motion']) {
+    for (const name of ART) {
       if (this.loaded.has(name) || this.loading.has(name)) continue;
       this.loading.add(name);
       resources.load(`art/${name}`, ImageAsset, (error, asset) => {
@@ -159,19 +242,25 @@ export class GardenView {
         frame.texture = texture;
         this.frames.set(name, frame);
         this.owned.push(frame);
-        if (name === 'actors')
-          ACTORS.forEach((key, i) => {
+        if (sheets[name]) {
+          const [columns, keys] = sheets[name],
+            tw = asset.width / columns,
+            th = asset.height / columns;
+          keys.forEach((key, i) => {
             const tile = new SpriteFrame();
             tile.texture = texture;
+            // Leave a transparent gutter on the first sprout beside the ranger's muzzle.
+            const inset = key === 'sprout' ? Math.floor(tw * 0.145) : 1;
             tile.rect = new Rect(
-              ((i % 4) * asset.width) / 4,
-              (Math.floor(i / 4) * asset.height) / 4,
-              asset.width / 4,
-              asset.height / 4,
+              (i % columns) * tw + inset,
+              Math.floor(i / columns) * th + 1,
+              tw - inset - 1,
+              th - 2,
             );
             this.frames.set(key, tile);
             this.owned.push(tile);
           });
+        }
         if (name === 'hero-motion')
           HERO_FRAMES.forEach((rect: number[], i: number) => {
             const tile = new SpriteFrame();
@@ -212,7 +301,7 @@ export class GardenView {
       x: 0,
       y: this.top + 65,
       w: this.w,
-      h: this.h - this.top - 65 - (this.landscape ? 0 : Math.max(120, this.h * 0.24)) - this.bottom,
+      h: this.h - this.top - 65 - this.bottom - (this.landscape ? 0 : 108),
     };
   }
   pos(n: Node, x: number, y: number) {
@@ -229,7 +318,8 @@ export class GardenView {
     alpha = 255,
     stroke = 0,
   ) {
-    g.roundRect(x - this.w / 2, this.h / 2 - y - h, w, h, Math.min(radius, h / 2));
+    if (w <= 0 || h <= 0) return;
+    g.roundRect(x - this.w / 2, this.h / 2 - y - h, w, h, Math.min(radius, h / 2, w / 2));
     if (stroke) {
       g.strokeColor = color(hex, alpha);
       g.lineWidth = stroke;
@@ -250,10 +340,30 @@ export class GardenView {
       g.fill();
     }
   }
-  line(g: Graphics, x: number, y: number, xx: number, yy: number, hex: string, width = 2) {
+  chargeRing(x: number, y: number, value: number) {
+    const start = Math.PI / 2;
+    this.circle(this.ui, x, y, 25.5, '#062b44', 210, 3);
+    if (value >= 1) this.circle(this.ui, x, y, 25.5, GOLD, 255, 3);
+    else if (value > 0) {
+      this.ui.arc(x - this.w / 2, this.h / 2 - y, 25.5, start, start - value * 2 * Math.PI, false);
+      this.ui.strokeColor = color('#6bffdf');
+      this.ui.lineWidth = 3;
+      this.ui.stroke();
+    }
+  }
+  line(
+    g: Graphics,
+    x: number,
+    y: number,
+    xx: number,
+    yy: number,
+    hex: string,
+    width = 2,
+    alpha = 255,
+  ) {
     g.moveTo(x - this.w / 2, this.h / 2 - y);
     g.lineTo(xx - this.w / 2, this.h / 2 - yy);
-    g.strokeColor = color(hex);
+    g.strokeColor = color(hex, alpha);
     g.lineWidth = width;
     g.stroke();
   }
@@ -285,12 +395,13 @@ export class GardenView {
     label.color = color(hex);
     label.fontFamily = 'Microsoft YaHei, sans-serif';
     label.isBold = false;
+    label.enableWrapText = true;
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
     return label;
   }
   heading(str: string, x: number, y: number, size: number, width = this.w - 32, hex = CREAM) {
     const label = this.text(str, x, y, size, hex, width, size * 1.7);
-    label.fontFamily = 'Noto Serif SC, Songti SC, SimSun, serif';
+    label.enableWrapText = false;
     label.isBold = true;
     return label;
   }
@@ -304,66 +415,16 @@ export class GardenView {
     g.fillColor = color(hex, alpha);
     g.fill();
   }
-  sprig(x: number, y: number, direction = 1, size = 1) {
-    this.line(this.ui, x, y, x + 32 * size * direction, y - 12 * size, '#bca365', 1.4);
-    for (let i = 0; i < 3; i++) {
-      const xx = x + (8 + i * 10) * size * direction, yy = y - (3 + i * 4) * size;
-      this.polygon([[xx, yy], [xx - 7 * size * direction, yy - 10 * size], [xx + 3 * size * direction, yy - 6 * size]], '#9ca86b');
-      this.polygon([[xx, yy], [xx + 2 * size * direction, yy + 7 * size], [xx + 8 * size * direction, yy + 2 * size]], '#d4bb75');
+  decal(key: string, x: number, y: number, w: number, h = w, alpha = 255) {
+    let sprite = this.decalPool[this.di++];
+    if (!sprite) {
+      sprite = this.node('Picture', this.decals).addComponent(Sprite);
+      this.decalPool.push(sprite);
     }
-    this.circle(this.ui, x, y, 3 * size, GOLD);
-  }
-  icon(kind: string, x: number, y: number, size = 22, hex = GOLD) {
-    const s = size / 24;
-    const line = (a: number, b: number, c: number, d: number) => this.line(this.ui, x + a * s, y + b * s, x + c * s, y + d * s, hex, 2 * s);
-    const poly = (p: number[][]) => this.polygon(p.map(([a, b]) => [x + a * s, y + b * s]), hex);
-    if (kind === 'play') poly([[-6, -10], [10, 0], [-6, 10]]);
-    else if (kind === 'back') { line(5, -10, -5, 0); line(-5, 0, 5, 10); }
-    else if (kind === 'bolt') poly([[3, -13], [-10, 2], [-1, 2], [-4, 13], [11, -3], [2, -3]]);
-    else if (kind === 'camp') { poly([[0, -12], [-13, 10], [13, 10]]); this.polygon([[x, y - 3 * s], [x - 4 * s, y + 10 * s], [x + 4 * s, y + 10 * s]], GREEN); }
-    else if (kind === 'book' || kind === 'map') {
-      for (const d of [-1, 1]) { line(0, -8, d * 11, -10); line(d * 11, -10, d * 11, 10); line(d * 11, 10, 0, 8); line(d * 3, -3, d * 8, -4); line(d * 3, 2, d * 8, 1); }
-      line(0, -8, 0, 9);
-    } else if (kind === 'gear') {
-      this.circle(this.ui, x, y, 8 * s, hex, 255, 3 * s);
-      this.circle(this.ui, x, y, 2 * s, hex);
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line(Math.cos(a) * 8, Math.sin(a) * 8, Math.cos(a) * 12, Math.sin(a) * 12); }
-    } else if (kind === 'coin') {
-      this.circle(this.ui, x, y, 10 * s, hex, 255, 2 * s);
-      poly([[0, -6], [4, 0], [0, 6], [-4, 0]]);
-    } else if (kind === 'lock') {
-      this.circle(this.ui, x, y - 3 * s, 6 * s, hex, 255, 2 * s);
-      this.box(this.ui, x - 9 * s, y - 2 * s, 18 * s, 13 * s, hex, 3 * s);
-      this.circle(this.ui, x, y + 4 * s, 2 * s, GREEN);
-    } else if (kind === 'bloom') {
-      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; this.circle(this.ui, x + Math.cos(a) * 7 * s, y + Math.sin(a) * 7 * s, 4 * s, CREAM); }
-      this.circle(this.ui, x, y, 4 * s, GOLD);
-    } else {
-      poly([[-10, 10], [-7, -5], [2, -11], [12, -12], [8, 2], [1, 8]]);
-      this.line(this.ui, x - 9 * s, y + 9 * s, x + 6 * s, y - 6 * s, GREEN, 1.5 * s);
-    }
-  }
-  badge(id: string, label: string, icon: string, x: number, y: number, r = 25, disabled = false, primary = false) {
-    this.controls.push({ id, label, disabled, rect: { x: x - r - 3, y: y - r - 3, w: r * 2 + 6, h: r * 2 + 6 } });
-    this.circle(this.ui, x, y + 3, r + 2, '#091d16');
-    this.circle(this.ui, x, y, r + 1, disabled ? '#566255' : '#ab8546');
-    this.circle(this.ui, x, y, r - 1, disabled ? '#293f33' : primary ? '#eccb7b' : '#1c3a2c');
-    this.circle(this.ui, x, y - 1, r - 4, disabled ? '#71806a' : GOLD, 240, 1);
-    this.icon(icon, x, y - 1, r * 0.95, disabled ? '#819378' : primary ? GREEN : GOLD);
-  }
-  card(id: string, title: string, description: string, icon: string, x: number, y: number, w: number, h: number, disabled = false) {
-    this.controls.push({ id, label: `${title}，${description}`, disabled, rect: { x, y, w, h } });
-    this.panel(x, y, w, h, !disabled);
-    const r = Math.min(29, h * 0.27), cx = x + r + 18;
-    this.circle(this.ui, cx, y + h / 2, r + 2, '#b59555');
-    this.circle(this.ui, cx, y + h / 2, r, GREEN);
-    this.circle(this.ui, cx, y + h / 2, r - 4, GOLD, 180, 1);
-    this.icon(icon, cx, y + h / 2, r * 1.1, disabled ? '#84977c' : GOLD);
-    const left = x + r * 2 + 32, tw = w - (left - x) - 17;
-    const heading = this.heading(title, left + tw / 2, y + h * 0.3, 21, tw, disabled ? GOLD : GREEN);
-    heading.horizontalAlign = Label.HorizontalAlign.LEFT;
-    const desc = this.text(description, left + tw / 2, y + h * 0.66, 14, disabled ? '#bfcaac' : '#586044', tw, h * 0.43);
-    desc.horizontalAlign = Label.HorizontalAlign.LEFT;
+    this.image(sprite, key, x, y, w, h);
+    sprite.color = new Color(255, 255, 255, alpha);
+    sprite.node.angle = 0;
+    return sprite;
   }
   image(sprite: Sprite, key: string, x: number, y: number, w: number, h = w) {
     sprite.spriteFrame = this.frames.get(key) || this.frames.get(aliases[key]) || null;
@@ -385,38 +446,147 @@ export class GardenView {
     return sprite;
   }
   begin(battle = false, screen = 'home') {
+    if (battle && !this.landscape) {
+      // Rehearsals also have a row for previous, replay and next.
+      this.battle.h = this.h - this.battle.y - this.bottom - (screen === 'lesson' ? 138 : 108);
+    }
+    this.di = 0;
     this.controls = [];
     this.si = 0;
     this.li = 0;
     this.field.clear();
+    this.shade.clear();
     this.effects.clear();
     this.ui.clear();
+    this.glints.clear();
     this.backdrop.node.active = !battle;
     this.ground.node.active = battle;
-    if (this.backdrop.node.active) {
+    const split = screen === 'home' && this.landscape;
+    this.scenery.node.active = battle || split || this.w > this.h * 0.78;
+    if (this.scenery.node.active) {
+      const key = battle ? 'levels' : 'home';
+      const image = this.frames.get(key);
+      const ratio = image ? image.width / image.height : 0.53;
+      const width = Math.max(this.w, this.h * ratio),
+        height = width / ratio;
+      this.image(this.scenery, key, this.w / 2, this.h * 0.5, width, height);
+      const tint =
+        this.scene === 'moon' ? '#0c1645' : this.scene === 'rose' ? '#52253e' : '#033a42';
+      this.box(this.shade, 0, 0, this.w, this.h, battle ? tint : GREEN, 0, battle ? 166 : 110);
+    }
+    if (!battle) {
       const key = screen === 'levels' ? 'levels' : screen === 'home' ? 'home-battle' : 'home';
-      const f = this.frames.get(key);
-      const scale = Math.max(this.w / (f?.width || 852), this.h / (f?.height || 1846));
-      this.image(
-        this.backdrop,
-        key,
-        this.w / 2,
-        this.h / 2,
-        (f?.width || 852) * scale,
-        (f?.height || 1846) * scale,
-      );
+      const splitWidth = Math.min(this.w * 0.46, this.h * 0.64);
+      if (screen === 'home') {
+        const width = split ? splitWidth : Math.min(this.w, this.h * 0.78);
+        this.image(this.backdrop, key, split ? width / 2 : this.w / 2, this.h / 2, width, this.h);
+      } else if (this.landscape) {
+        const f = this.frames.get(key);
+        const h = this.w * (f ? f.height / f.width : 2.1);
+        const center = this.h / 2 + h * (screen === 'levels' ? 0.13 : 0.24);
+        this.image(this.backdrop, key, this.w / 2, center, this.w, h);
+      } else this.image(this.backdrop, key, this.w / 2, this.h / 2, this.w, this.h);
     }
     if (!battle && screen !== 'home' && screen !== 'levels') {
-      this.box(this.field, 0, 0, this.w, this.h, '#0c241b', 0, 224);
+      this.box(this.field, 0, 0, this.w, this.h, '#002934', 0, 103);
+      this.box(this.field, 0, this.h * 0.68, this.w, this.h * 0.32, '#032f36', 0, 52);
     }
   }
   end() {
+    for (let i = this.di; i < this.decalPool.length; i++) this.decalPool[i].node.active = false;
     for (let i = this.si; i < this.spritePool.length; i++) this.spritePool[i].node.active = false;
     for (let i = this.li; i < this.labelPool.length; i++) this.labelPool[i].node.active = false;
     if (this.ground.node.active) {
-      const foot = (sprite: Sprite) => sprite.node.position.y - sprite.node.getComponent(UITransform)!.height / 2;
-      this.spritePool.slice(0, this.si).sort((a, b) => foot(b) - foot(a)).forEach((sprite, i) => sprite.node.setSiblingIndex(i));
+      const foot = (sprite: Sprite) =>
+        sprite.node.position.y - sprite.node.getComponent(UITransform)!.height / 2;
+      this.spritePool
+        .slice(0, this.si)
+        .sort((a, b) => foot(b) - foot(a))
+        .forEach((sprite, i) => sprite.node.setSiblingIndex(i));
     }
+  }
+  target(id: string, label: string, x: number, y: number, w: number, h: number, disabled = false) {
+    this.controls.push({ id, label, rect: { x: x - w / 2, y: y - h / 2, w, h }, disabled });
+    return this.pressed.has(id) && !disabled ? 3 : 0;
+  }
+  panel(x: number, y: number, w: number, h: number, paper = false, r = 20) {
+    this.box(this.ui, x, y + 4, w, h, '#062d37', r, 176);
+    this.box(this.ui, x, y, w, h, paper ? '#fff4ce' : '#054b53', r, paper ? 255 : 242);
+    this.box(
+      this.ui,
+      x + 2,
+      y + 2,
+      w - 4,
+      h - 4,
+      paper ? '#fff8df' : '#08636a',
+      r - 2,
+      paper ? 255 : 110,
+    );
+    this.box(this.ui, x, y, w, h, paper ? '#e6ab4e' : GOLD, r, 245, 2);
+  }
+  pill(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    primary = false,
+    disabled = false,
+    d = 0,
+    r = 23,
+  ) {
+    const base = disabled ? '#466166' : primary ? '#dc7929' : '#02464f';
+    this.box(this.ui, x - w / 2, y - h / 2 + 5 - d, w, h, '#031f27', r, 156);
+    this.box(this.ui, x - w / 2, y - h / 2 + 3 - d, w, h, base, r);
+    this.box(
+      this.ui,
+      x - w / 2 - 1,
+      y - h / 2 - 1,
+      w + 2,
+      h + 1,
+      disabled ? '#97b4b1' : primary ? '#fff4b9' : GOLD,
+      r + 1,
+    );
+    this.box(
+      this.ui,
+      x - w / 2 + 1,
+      y - h / 2 + 1,
+      w - 2,
+      h - 4,
+      disabled ? '#557074' : primary ? '#ffac3b' : '#087880',
+      r,
+    );
+    this.box(
+      this.ui,
+      x - w / 2 + 2,
+      y - h / 2 + 1,
+      w - 4,
+      (h - 2) * 0.7,
+      primary ? '#ffe888' : '#35c4b2',
+      r,
+      disabled ? 0 : 108,
+    );
+    this.box(
+      this.ui,
+      x - w / 2 + 4,
+      y - h / 2 + 2,
+      w - 8,
+      h - 8,
+      primary ? '#fff8ca' : '#b1ffe9',
+      r - 3,
+      disabled ? 0 : 80,
+      1.3,
+    );
+    this.box(
+      this.ui,
+      x - w / 2,
+      y - h / 2,
+      w,
+      h - 1,
+      disabled ? '#9cbdba' : primary ? '#fff4b9' : GOLD,
+      r,
+      255,
+      primary ? 2.5 : 1.6,
+    );
   }
   button(
     id: string,
@@ -424,63 +594,91 @@ export class GardenView {
     x: number,
     y: number,
     w: number,
-    h = 54,
+    h = 52,
     primary = false,
     disabled = false,
+    icon = '',
+    size = 18,
   ) {
-    const rect = { x: x - w / 2, y: y - h / 2, w, h };
-    this.controls.push({ id, label, rect, disabled });
-    this.box(this.ui, rect.x, rect.y + 4, w, h, '#071c14', 12);
-    this.box(this.ui, rect.x, rect.y, w, h, disabled ? '#3b4d3e' : primary ? '#aa7f37' : '#0e281e', 12);
-    this.box(this.ui, rect.x + 2, rect.y + 2, w - 4, h - 6, disabled ? '#344637' : primary ? '#f5dfa3' : '#294a35', 10);
-    this.box(this.ui, rect.x + 5, rect.y + h * 0.5, w - 10, h * 0.4 - 2, primary ? '#dabb70' : '#1c3929', 7, disabled ? 0 : 120);
-    this.box(
-      this.ui,
-      rect.x + 2,
-      rect.y + 2,
-      w - 4,
-      h - 4,
-      disabled ? '#7c8370' : GOLD,
-      10,
-      255,
-      2,
+    y += this.target(id, label, x, y, w, h, disabled);
+    const d = this.pressed.has(id) && !disabled ? 3 : 0;
+    this.pill(x, y, w, h, primary, disabled, d);
+    const pic = icon ? Math.min(h - 9, w * 0.28, 42) : 0;
+    if (pic) this.decal(icon, x - w / 2 + pic / 2 + 9, y - 1, pic, pic, disabled ? 155 : 255);
+    this.heading(
+      label,
+      x + pic * 0.52,
+      y - 1,
+      size,
+      w - 18 - pic,
+      disabled ? '#d2e2dc' : primary ? '#603108' : CREAM,
     );
-    if (primary) {
-      this.box(this.ui, rect.x + 7, rect.y + 7, w - 14, h - 14, '#ab853e', 6, 230, 1);
-      this.sprig(rect.x + 7, rect.y + h - 6, 1, 0.55);
-      this.sprig(rect.x + w - 7, rect.y + 10, -1, 0.55);
-    }
-    const symbol = ({ start: 'play', levels: 'map', depart: 'leaf', back: 'back', next: 'play' } as Record<string, string>)[id];
-    if (symbol) this.icon(symbol, rect.x + 25, y, primary ? 21 : 18, primary ? GREEN : GOLD);
-    if (label !== '暂停')
-      this.heading(
-        label,
-        x + (symbol ? 12 : 0),
-        y,
-        primary ? 24 : 18,
-        w - (symbol ? 58 : 20),
-        primary ? '#243522' : disabled ? '#98aa91' : CREAM,
-      );
-    else {
-      for (const offset of [-8, 4]) this.box(this.ui, x + offset, y - 11, 5, 22, CREAM, 0);
-    }
   }
-  panel(x: number, y: number, w: number, h: number, paper = false) {
-    this.box(this.ui, x, y + 4, w, h, '#091b14', 12, 220);
-    this.box(this.ui, x, y, w, h, paper ? '#eddcb0' : '#172f23', 12, 248);
-    this.box(this.ui, x + 2, y + 2, w - 4, h - 4, '#b49453', 10, 245, 2);
-    this.box(this.ui, x + 6, y + 6, w - 12, h - 12, paper ? '#b9a16a' : '#5c7047', 7, 160, 1);
-    if (h > 68) {
-      this.sprig(x + 8, y + h - 9, 1, 0.65);
-      this.sprig(x + w - 8, y + 13, -1, 0.65);
-    }
+  badge(
+    id: string,
+    label: string,
+    icon: string,
+    x: number,
+    y: number,
+    r = 25,
+    disabled = false,
+    primary = false,
+  ) {
+    const d = this.target(id, label, x, y, 2 * r, 2 * r, disabled);
+    y += d;
+    this.pill(x, y, r * 2, r * 2, primary, disabled, d, r);
+    if (icon === 'back') {
+      this.line(this.ui, x + 4, y - 10, x - 5, y - 1, CREAM, 4);
+      this.line(this.ui, x - 5, y - 1, x + 4, y + 8, CREAM, 4);
+    } else if (icon === 'pause') {
+      for (const dx of [-7, 2]) this.box(this.ui, x + dx, y - 11, 6, 20, CREAM, 1);
+    } else this.decal(icon, x, y - 1, r * 1.57, r * 1.57, disabled ? 135 : 255);
   }
-  hit(x: number, y: number) {
+  card(
+    id: string,
+    title: string,
+    description: string,
+    icon: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    disabled = false,
+  ) {
+    if (id) y += this.target(id, title + ' ' + description, x + w / 2, y + h / 2, w, h, disabled);
+    this.panel(x, y, w, h, true, 16);
+    const pic = Math.min(72, w * 0.2, h - 8);
+    if (icon === 'icon' || icon === 'ground' || icon === 'moon' || icon === 'rose')
+      this.box(this.ui, x + 8, y + (h - pic) / 2 - 2, pic + 4, pic + 4, GOLD, 4);
+    this.decal(icon, x + 10 + pic / 2, y + h / 2, pic, pic, disabled ? 155 : 255);
+    const left = x + 19 + pic,
+      tw = w - 36 - pic;
+    const heading = this.heading(
+      title,
+      left + tw / 2,
+      y + h * 0.29,
+      Math.min(20, h * 0.3),
+      tw,
+      disabled ? '#4c6862' : GREEN,
+    );
+    heading.horizontalAlign = Label.HorizontalAlign.LEFT;
+    const body = this.text(
+      description,
+      left + tw / 2,
+      y + h * 0.695,
+      Math.min(15, h * 0.23),
+      '#315457',
+      tw,
+      h * 0.51,
+    );
+    body.horizontalAlign = Label.HorizontalAlign.LEFT;
+  }
+  hit(x: number, y: number, includeDisabled = false) {
     return [...this.controls]
       .reverse()
       .find(
         (b) =>
-          !b.disabled &&
+          (includeDisabled || !b.disabled) &&
           x >= b.rect.x &&
           x <= b.rect.x + b.rect.w &&
           y >= b.rect.y &&
@@ -496,24 +694,23 @@ export class GardenView {
     locked: boolean,
     cleared: boolean,
   ) {
-    const r = 27;
-    this.controls.push({
-      id: `level:${id}`,
-      label: `${order} ${locked ? '未解锁' : cleared ? '已通关' : '可挑战'}`,
-      disabled: locked,
-      rect: { x: x - 31, y: y - 31, w: 62, h: 62 },
-    });
-    if (selected) { this.circle(this.ui, x, y, r + 7, '#ffe78a', 180, 2); this.sprig(x - 24, y + 26, -1, 0.7); this.sprig(x + 24, y + 26, 1, 0.7); }
-    this.circle(this.ui, x, y + 4, r + 2, '#16231b');
-    this.circle(this.ui, x, y, r + 2, locked ? '#5e6456' : GOLD);
-    this.circle(this.ui, x, y, r - 3, locked ? '#303c32' : selected ? '#325734' : '#9d6e27');
-    this.circle(this.ui, x, y, r - 6, locked ? '#929686' : '#fff0bb', 255, 1);
-    if (!locked) this.heading(String(order), x, y - 1, 27, 45);
-    if (locked) {
-      this.icon('lock', x, y, 21, '#a2ad95');
-    }
-    if (cleared)
-      this.text('已守护', x, y + 40, 11, CREAM, 62, 20);
+    const r = this.h < 590 ? 23 : 28;
+    const d = this.target(
+      'level:' + id,
+      order + ' ' + (locked ? '未解锁' : cleared ? '已通关' : '可挑战'),
+      x,
+      y,
+      2 * r,
+      2 * r,
+      locked,
+    );
+    y += d;
+    this.circle(this.ui, x, y + 4, r + 4, '#003844', 175);
+    if (selected) this.circle(this.ui, x, y, r + 6, '#fff1a3', 235, 2);
+    this.pill(x, y, 2 * r, 2 * r, selected, locked, d, r);
+    if (locked) this.decal('lock', x, y - 1, r * 1.27);
+    else this.heading(String(order), x, y - 1, 24, r * 1.45, selected ? '#653006' : CREAM);
+    if (cleared) this.decal('prize', x + r * 0.78, y + r * 0.7, 26);
   }
   world(x: number, y: number) {
     return {
@@ -527,6 +724,65 @@ export class GardenView {
       y: this.cameraY + (y - this.battle.y - this.battle.h / 2) / this.zoom,
     };
   }
+  drawSpell(e: any) {
+    const p = this.world(e.x, e.y),
+      end = this.world(e.targetX, e.targetY);
+    const t = Math.min(1, e.age / e.life),
+      rad = e.radius * this.zoom;
+    const def = SKILLS[e.kind];
+    if (e.kind === 'laser') {
+      const width = Math.max(5, e.width * this.zoom * (this.reduced ? 0.44 : 0.22 + 0.7 * (1 - t)));
+      this.line(this.effects, p.x, p.y, end.x, end.y, '#f29931', width);
+      this.line(this.effects, p.x, p.y, end.x, end.y, '#ffe878', width * 0.7);
+      this.line(this.effects, p.x, p.y, end.x, end.y, '#fffeee', width * 0.3);
+      this.circle(this.effects, end.x, end.y, width * 0.8, '#fff185', 156);
+      return;
+    }
+    if (e.kind === 'cart' || e.kind === 'horse') {
+      const start = this.world(e.startX, e.startY);
+      this.line(
+        this.field,
+        start.x,
+        start.y,
+        p.x,
+        p.y,
+        e.kind === 'cart' ? '#e9944b' : '#17b6a1',
+        Math.max(3, e.width * this.zoom * 0.56),
+      );
+      this.line(this.field, start.x, start.y, p.x, p.y, '#ffefa4', 3);
+      this.line(this.field, p.x, p.y, end.x, end.y, CREAM, 2);
+      const rider = this.actor(e.kind, p.x, p.y - 6, Math.max(32, e.width * this.zoom * 1.25));
+      rider.node.setScale(e.dx < 0 ? -1 : 1, 1, 1);
+      return;
+    }
+    const gale = e.kind === 'gale',
+      active = gale || e.triggered;
+    this.circle(this.field, p.x, p.y, rad, def.color, active ? 80 : 36);
+    this.circle(this.effects, p.x, p.y, rad, def.color, 230, 3);
+    const size = gale ? rad * 0.92 : e.triggered ? rad * (1.8 - t) : rad * 0.5;
+    const flower = this.actor(e.kind, p.x, p.y, size, active ? 182 : 226);
+    if (!this.reduced) {
+      flower.node.angle = gale ? 360 * t : 0;
+      const radius =
+        rad *
+        (gale
+          ? 0.85
+          : e.triggered
+            ? Math.min(1, 0.65 + (e.age - e.delay))
+            : Math.max(0, 1 - e.age / e.delay));
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9 + (gale ? t : -t)) * Math.PI * 2;
+        this.circle(
+          this.effects,
+          p.x + Math.cos(a) * radius,
+          p.y + Math.sin(a) * radius,
+          gale ? 3 : 4,
+          gale ? '#dbfcfc' : '#ffeb98',
+          200,
+        );
+      }
+    }
+  }
   drawBattle(state: any, aim: { x: number; y: number; index: number } | null) {
     const level = getRunLevel(state),
       bounds = level.bounds;
@@ -537,7 +793,7 @@ export class GardenView {
     const center = this.world((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
     this.image(
       this.ground,
-      'ground',
+      this.scene,
       center.x,
       center.y,
       (bounds.right - bounds.left + 72) * this.zoom,
@@ -555,6 +811,30 @@ export class GardenView {
         b = this.world(x2, y2);
       this.line(this.field, a.x, a.y, b.x, b.y, '#426b42', 4);
     }
+    // Weather particles stay under combatants and never affect simulation randomness.
+    const weather = state.weather;
+    if (!this.reduced && (weather.kind === 'rain' || weather.kind === 'hail' || weather.wind)) {
+      const rain = weather.kind === 'rain',
+        hail = weather.kind === 'hail';
+      const w = this.battle.w - 20,
+        h = this.battle.h - 20;
+      for (let i = 0; i < (rain ? 23 : 11); i++) {
+        const t = state.time * (1 + (i % 3) * 0.13);
+        const x = 10 + ((i * 127 + t * (rain ? 46 : hail ? 8 : 90)) % w);
+        const y = this.battle.y + 10 + ((i * 239 + t * (rain ? 230 : hail ? 126 : 17)) % h);
+        if (hail) this.circle(this.field, x, y, 2.2, '#a3eafd', 180);
+        else
+          this.line(
+            this.field,
+            x,
+            y,
+            x + (rain ? 2 : 8),
+            y + (rain ? 9 : 2),
+            rain ? '#9dcddc' : '#faffcc',
+            1.4,
+          );
+      }
+    }
     for (const t of [...state.terrain, ...state.plants]) {
       const p = this.world(t.x, t.y);
       const r = (t.radius || 24) * this.zoom;
@@ -566,17 +846,47 @@ export class GardenView {
         t.kind === 'ice' || t.kind === 'frost' ? '#8fd9e5' : '#7daf61',
         60,
       );
-      this.actor(t.kind, p.x, p.y, Math.max(36, Math.min(74, r * 1.4)));
+      if (t.kind === 'mud' || t.kind === 'slope') {
+        const tint = t.kind === 'mud' ? '#986834' : '#358e74';
+        this.circle(this.field, p.x, p.y, r, tint, 100);
+        this.circle(this.field, p.x, p.y, r, tint, 188, 1.5);
+        for (const d of [-5, 5])
+          this.line(this.field, p.x - 8, p.y + d, p.x + 8, p.y + d - 3, tint, 2.5);
+      } else this.actor(t.kind, p.x, p.y, Math.max(32, Math.min(76, r * 1.45)));
     }
     for (const t of state.telegraphs) {
       const p = this.world(t.x, t.y),
         danger = t.dangerous || ['charge', 'ranged', 'emerge'].includes(t.kind),
-        hex = danger ? '#d64b45' : GOLD,
+        hex = danger ? '#df3252' : GOLD,
         r = (t.radius || 8) * this.zoom;
-      this.circle(this.field, p.x, p.y, r, hex, 70);
+      this.circle(
+        this.field,
+        p.x,
+        p.y,
+        r,
+        hex,
+        this.reduced ? 70 : Math.round(80 + 40 * Math.sin(state.time * 14)),
+      );
       this.circle(this.field, p.x, p.y, r, hex, 235, 2);
+      if (t.kind === 'lightning' && Number.isFinite(t.targetX)) {
+        const q = this.world(t.targetX, t.targetY);
+        this.line(this.effects, p.x, p.y, q.x, q.y, '#704fd5', 5);
+        this.line(this.effects, p.x, p.y, q.x, q.y, '#fbf4ff', 2);
+      }
       if (Number.isFinite(t.angle)) {
         const length = (t.length || 190) * this.zoom;
+        const ax = p.x + Math.cos(t.angle) * length,
+          ay = p.y + Math.sin(t.angle) * length;
+        for (const d of [-0.65, 0.65])
+          this.line(
+            this.field,
+            ax,
+            ay,
+            ax - Math.cos(t.angle + d) * 13,
+            ay - Math.sin(t.angle + d) * 13,
+            hex,
+            4,
+          );
         this.line(
           this.field,
           p.x,
@@ -624,7 +934,23 @@ export class GardenView {
       }
       const size = Math.max(34, e.radius * this.zoom * 2.4);
       this.circle(this.field, p.x, p.y + size * 0.3, size * 0.24, '#213021', 75);
-      this.actor(e.kind, p.x, p.y - size * 0.12, size, e.layer === 'underground' ? 120 : 255);
+      const foe = this.actor(
+        e.kind,
+        p.x,
+        p.y - size * 0.12,
+        size,
+        e.layer === 'underground' ? 105 : 255,
+      );
+      if (e.hit > 0 && !this.reduced) {
+        const a = e.hit / 0.13;
+        foe.node.setScale(1 + 0.12 * a, 1 - 0.13 * a, 1);
+        this.circle(this.effects, p.x, p.y, size * 0.38, '#fff4b7', Math.round(130 * a));
+      }
+      if (e.shield > 0) this.circle(this.effects, p.x, p.y, size * 0.49, '#36b1e0', 215, 2.4);
+      if (e.stunned > 0 || e.feared > 0 || e.vulnerable > 0) {
+        const tint = e.stunned > 0 ? '#ffa61d' : e.feared > 0 ? '#14a697' : '#df388c';
+        this.circle(this.effects, p.x, p.y + size * 0.21, size * 0.35, tint, 225, 2.2);
+      }
       if (e.hp < e.maxHp) {
         this.box(this.effects, p.x - 19, p.y - size * 0.58, 38, 5, '#532c32', 2);
         this.box(this.effects, p.x - 19, p.y - size * 0.58, (38 * e.hp) / e.maxHp, 5, '#ed7161', 2);
@@ -632,9 +958,25 @@ export class GardenView {
     }
     if (state.pet) {
       const p = this.world(state.pet.x, state.pet.y);
-      this.actor('sprout-helper', p.x, p.y, 28);
+      this.actor(
+        'sprout-helper',
+        p.x,
+        p.y + (this.reduced ? 0 : Math.sin(state.time * 5) * 1.5),
+        28,
+      );
     }
     const hero = this.world(state.player.x, state.player.y);
+    if (state.player.dashTime > 0 && !this.reduced) {
+      for (let k = 1; k < 5; k++)
+        this.circle(
+          this.field,
+          hero.x - state.player.dashX * k * 8,
+          hero.y - 9 - state.player.dashY * k * 8,
+          15 - k * 2,
+          '#42d3e3',
+          180 - 30 * k,
+        );
+    }
     if (state.player.invulnerable > 0)
       this.circle(this.effects, hero.x, hero.y, 28, '#fff4b2', 180, 2);
     if (this.heroRun !== state) {
@@ -646,22 +988,60 @@ export class GardenView {
     const frameIndex = motion.frame * 8 + motion.direction;
     const source = HERO_FRAMES[frameIndex];
     const height = Math.max(22, Math.min(44, this.zoom * 76));
-    const scale = height / 188, sw = (source[2] + 4) * scale, sh = (source[3] + 4) * scale;
+    const scale = height / 188,
+      sw = (source[2] + 4) * scale,
+      sh = (source[3] + 4) * scale;
     const anchor = [0.42, 0.42, 0.46, 0.57, 0.58, 0.57, 0.52, 0.44][motion.direction];
-    const rx = Math.cos(motion.shotAngle) * motion.recoil, ry = Math.sin(motion.shotAngle) * motion.recoil * 0.55;
-    const bob = motion.moving ? Math.abs(Math.sin(motion.stride / 88 * Math.PI * 2)) * 1.2 : 0;
+    const rx = Math.cos(motion.shotAngle) * motion.recoil,
+      ry = Math.sin(motion.shotAngle) * motion.recoil * 0.55;
+    const bob = motion.moving ? Math.abs(Math.sin((motion.stride / 88) * Math.PI * 2)) * 1.2 : 0;
+    // A two-tone foot marker keeps the player distinct in a group of enemies.
+    this.field.ellipse(hero.x - this.w / 2, this.h / 2 - hero.y, height * 0.37, height * 0.145);
+    this.field.strokeColor = color('#0d6d59', 215);
+    this.field.lineWidth = 3.5;
+    this.field.stroke();
+    this.field.ellipse(hero.x - this.w / 2, this.h / 2 - hero.y, height * 0.37, height * 0.145);
+    this.field.strokeColor = color('#fff6a1');
+    this.field.lineWidth = 1.8;
+    this.field.stroke();
     this.field.fillColor = color('#213021', 90);
     this.field.ellipse(hero.x - this.w / 2, this.h / 2 - hero.y, height * 0.24, height * 0.09);
     this.field.fill();
-    const body = this.actor(`hero-${frameIndex}`, hero.x + sw * (0.5 - anchor) - rx, hero.y - sh / 2 - bob - ry, sw);
+    const body = this.actor(
+      `hero-${frameIndex}`,
+      hero.x + sw * (0.5 - anchor) - rx,
+      hero.y - sh / 2 - bob - ry,
+      sw,
+    );
     body.node.getComponent(UITransform)!.setContentSize(sw, sh);
     body.node.angle = motion.lean;
-    const muzzleOffsets = [[0.96,0.56],[0.96,0.60],[0.9,0.60],[0.06,0.58],[0.04,0.57],[0.10,0.47],[0.10,0.52],[0.96,0.45]];
+    const muzzleOffsets = [
+      [0.96, 0.56],
+      [0.96, 0.6],
+      [0.9, 0.6],
+      [0.06, 0.58],
+      [0.04, 0.57],
+      [0.1, 0.47],
+      [0.1, 0.52],
+      [0.96, 0.45],
+    ];
     const offset = muzzleOffsets[motion.direction];
-    const muzzle = { x: hero.x + sw * (offset[0] - anchor) - rx, y: hero.y - sh * (1 - offset[1]) - bob - ry };
+    const muzzle = {
+      x: hero.x + sw * (offset[0] - anchor) - rx,
+      y: hero.y - sh * (1 - offset[1]) - bob - ry,
+    };
     if (motion.flash) {
-      const dx = Math.cos(motion.shotAngle), dy = Math.sin(motion.shotAngle);
-      this.line(this.effects, muzzle.x, muzzle.y, muzzle.x + dx * 11, muzzle.y + dy * 11, '#ffca55', 5);
+      const dx = Math.cos(motion.shotAngle),
+        dy = Math.sin(motion.shotAngle);
+      this.line(
+        this.effects,
+        muzzle.x,
+        muzzle.y,
+        muzzle.x + dx * 11,
+        muzzle.y + dy * 11,
+        '#ffca55',
+        5,
+      );
       this.circle(this.effects, muzzle.x, muzzle.y, 3.5, '#fff8cf');
     }
     this.heroPose = { ...motion, screen: hero, muzzle, width: sw, height: sh, frameIndex };
@@ -672,76 +1052,81 @@ export class GardenView {
       liveBullets.add(b.id);
       if (b.source === 'normal' && b.generation === 0 && !b.reflected) {
         if (!this.bulletOrigins.has(b.id))
-          this.bulletOrigins.set(b.id, { x: muzzle.x - hero.x, y: muzzle.y - hero.y, time: state.time });
+          this.bulletOrigins.set(b.id, {
+            x: muzzle.x - hero.x,
+            y: muzzle.y - hero.y,
+            time: state.time,
+          });
         const origin = this.bulletOrigins.get(b.id)!;
         const blend = Math.max(0, 1 - (state.time - origin.time) / 0.12);
         p.x += origin.x * blend;
         p.y += origin.y * blend;
-        this.line(this.effects, p.x - b.vx * 0.009 * this.zoom, p.y - b.vy * 0.009 * this.zoom, p.x, p.y, '#ffe7a0', 2);
-      }
-      this.circle(
-        this.effects,
-        p.x,
-        p.y,
-        Math.max(3, (b.radius || 4) * this.zoom),
-        hostile ? '#d7427e' : '#fff4aa',
-      );
-      this.circle(this.effects, p.x, p.y, 7, hostile ? '#f293c0' : '#ffcb49', 65);
-    }
-    for (const id of this.bulletOrigins.keys()) if (!liveBullets.has(id)) this.bulletOrigins.delete(id);
-    for (const e of state.skillEffects) {
-      const p = this.world(e.x, e.y);
-      this.circle(
-        this.effects,
-        p.x,
-        p.y,
-        e.radius * this.zoom,
-        e.kind === 'gale' ? '#b6efd1' : '#ffde83',
-        e.triggered ? 90 : 38,
-      );
-      this.circle(this.effects, p.x, p.y, e.radius * this.zoom, CREAM, 220, 2);
-      if (e.width) {
-        const end = this.world(e.targetX, e.targetY);
         this.line(
+          this.effects,
+          p.x - b.vx * 0.009 * this.zoom,
+          p.y - b.vy * 0.009 * this.zoom,
+          p.x,
+          p.y,
+          this.trail.color,
+          3,
+        );
+      }
+      const rad = Math.max(3.5, (b.radius || 4) * this.zoom);
+      this.circle(this.effects, p.x, p.y, rad + 3, hostile ? '#ff224d' : this.trail.color, 98);
+      this.circle(this.effects, p.x, p.y, rad + 0.8, hostile ? '#9c1041' : this.trail.color);
+      this.circle(this.effects, p.x, p.y, rad - 1, hostile ? '#ff5986' : this.trail.spark);
+      this.circle(this.effects, p.x - 1, p.y - 1, 1.5, CREAM);
+    }
+    for (const id of this.bulletOrigins.keys())
+      if (!liveBullets.has(id)) this.bulletOrigins.delete(id);
+    for (const e of state.skillEffects) this.drawSpell(e);
+    if (!this.reduced)
+      for (const t of state.floaters.slice(-7)) {
+        const v = this.world(t.x, t.y);
+        const y = Math.max(this.battle.y + 10, Math.min(this.battle.y + this.battle.h - 12, v.y));
+        const x = Math.min(this.w - 23, Math.max(23, v.x));
+        const sz = t.text.startsWith('−') ? 19 : 15;
+        this.heading(t.text, x + 1, y + 1, sz, 80, '#153536');
+        this.heading(t.text, x, y, sz, 80, t.color);
+      }
+    if (!this.reduced)
+      for (const particle of state.particles) {
+        const p = this.world(particle.x, particle.y);
+        this.circle(
           this.effects,
           p.x,
           p.y,
-          end.x,
-          end.y,
-          GOLD,
-          Math.max(3, e.width * this.zoom * 0.4),
+          particle.size,
+          particle.color,
+          Math.round((180 * particle.life) / particle.maxLife),
         );
       }
-    }
-    for (const particle of state.particles) {
-      const p = this.world(particle.x, particle.y);
-      this.circle(
-        this.effects,
-        p.x,
-        p.y,
-        particle.size,
-        particle.color,
-        Math.round((180 * particle.life) / particle.maxLife),
-      );
-    }
     if (aim) {
       const target = skillTarget(state, this.unworld(aim.x, aim.y), aim.index);
       if (target) {
         const p = this.world(target.point.x, target.point.y),
           def = SKILLS[state.skillSlots[aim.index].kind];
-        this.line(
-          this.effects,
-          hero.x,
-          hero.y,
-          p.x,
-          p.y,
-          CREAM,
-          def.shape === 'line' ? Math.max(2, def.width * this.zoom) : 2,
-        );
+        // Leave threats readable inside the real skill footprint on light and dark tiles.
+        if (def.shape === 'line')
+          this.line(
+            this.effects,
+            hero.x,
+            hero.y,
+            p.x,
+            p.y,
+            '#13968c',
+            Math.max(3, def.width * this.zoom),
+            71,
+          );
+        this.line(this.effects, hero.x, hero.y, p.x, p.y, '#08464c', 4.5, 215);
+        this.line(this.effects, hero.x, hero.y, p.x, p.y, CREAM, 2);
         if (def.shape === 'circle') {
-          this.circle(this.effects, p.x, p.y, def.radius * this.zoom, GOLD, 65);
-          this.circle(this.effects, p.x, p.y, def.radius * this.zoom, CREAM, 240, 2);
+          this.circle(this.effects, p.x, p.y, def.radius * this.zoom, GOLD, 62);
+          this.circle(this.effects, p.x, p.y, def.radius * this.zoom, '#006965', 238, 4.5);
+          this.circle(this.effects, p.x, p.y, def.radius * this.zoom, CREAM, 252, 2);
         }
+        this.circle(this.effects, p.x, p.y, 6, '#005454');
+        this.circle(this.effects, p.x, p.y, 3.5, GOLD);
       }
     }
   }

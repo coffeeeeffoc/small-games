@@ -96,26 +96,30 @@ it('shows every exclusive rollout, visible implementation states, and filtered c
       tabs()
         .slice(0, 5)
         .map((button) => button.textContent),
-    ).toEqual(['全部游戏42', '上轮已改造7', '本轮改造18', '有潜力 · 后续改造17', '暂缓投入0']);
+    ).toEqual(['全部游戏42', '上轮已改造7', '本轮改造19', '有潜力 · 后续改造16', '暂缓投入0']);
     for (const article of articles()) {
       expect(article.querySelector('.game-rollout strong')?.textContent).toBeTruthy();
       expect(article.querySelector('.game-rollout span')?.textContent).toBeTruthy();
       expect(article.querySelector('.game-rollout')?.closest('details')).toBeNull();
     }
     await click('本轮改造');
-    expect(articles()).toHaveLength(18);
+    expect(articles()).toHaveLength(19);
     await click('移动端小游戏');
-    expect(articles()).toHaveLength(16);
+    expect(articles()).toHaveLength(17);
+    const garden = articles().find((article) => article.dataset.gameId === 'bullet-garden');
+    expect(garden?.querySelector('.game-rollout span')?.textContent).toBe(
+      '已落实改造 · 真机待验证',
+    );
     expect(tabs().find((button) => button.textContent?.startsWith('本轮改造'))?.textContent).toBe(
-      '本轮改造16 / 18',
+      '本轮改造17 / 19',
     );
     expect(window.location.search).toContain('catalogTab=current');
     expect(window.location.search).toContain('catalog_platforms=mobile');
     await click('清空筛选');
     await click('有潜力 · 后续改造');
-    expect(articles()).toHaveLength(17);
+    expect(articles()).toHaveLength(16);
     await click('有潜力');
-    expect(articles()).toHaveLength(17);
+    expect(articles()).toHaveLength(16);
     await click('全部游戏');
     expect(articles()).toHaveLength(42);
     expect(tabs().find((button) => button.textContent?.startsWith('暂缓投入'))?.textContent).toBe(

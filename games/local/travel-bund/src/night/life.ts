@@ -7,8 +7,6 @@ import {
   type Way,
   type EventLayer,
   white,
-  steel,
-  copper,
   scale,
   xyz,
   shift,
@@ -17,6 +15,7 @@ import {
 import { Crowd } from './crowd.ts';
 export { promenade } from './crowd.ts';
 import { groveTrees } from './groves.ts';
+import { renderProp } from './relics.ts';
 import { pedestrians, bags } from './pedestrians.ts';
 import {
   lamps,
@@ -191,116 +190,6 @@ function traffic(g: Geometry, cam: Lens, flow: Traffic) {
   }
   g.offset = 0;
 }
-function prop(g: Geometry, cam: Lens, p: NonNullable<EventLayer['props']>[number]) {
-  const { x, z, kind } = p;
-  g.offset = height(p) + (p.altitude || 0);
-  const gold: P = [1, 0.662, 0.228],
-    ink: P = [0.102, 0.076, 0.046],
-    teal: P = [0.04, 0.76, 0.83];
-  const lit = p.paint !== undefined ? bags[p.paint] : gold;
-  if (kind === 'print') {
-    const yaw = p.yaw || 0;
-    for (const d of [-0.093, 0.076]) {
-      const px = x + Math.cos(yaw) * d,
-        pz = z + Math.sin(yaw) * d;
-      g.ring(px, pz, 0.076, 0.082, 0.112, 0.005, lit, 8);
-      g.disc(px, 0.083, pz, 0.64, 0.84, lit, 12);
-    }
-  } else if (kind === 'satchel') {
-    g.box(x, 0.174, z, 0.35, 0.39, 0.24, lit);
-    g.box(x, 0.173, z, 0.36, 0.029, 0.25, white);
-  } else if (kind === 'display') {
-    g.box(x, 0.6, z, 0.92, 1.2, 0.9, ink);
-    g.box(x, 1.24, z, 1, 0.069, 1, gold);
-    g.box(x, 1.31, z, 0.44, 0.17, 0.33, lit);
-  } else if (kind === 'flag') {
-    const a = ((p.angle || 0) * Math.PI) / 2,
-      dx = Math.cos(a),
-      dz = Math.sin(a);
-    g.ring(x, z, 1.23, 2.59, 0.018, 0.019, gold);
-    g.quad([x, 2.58, z], [x + dx * 0.58, 2.42, z + dz * 0.58], [x, 2.19, z], [x, 2.19, z], lit, 6);
-  }
-  if (['print', 'satchel', 'display', 'flag'].includes(kind)) {
-    g.offset = 0;
-    return;
-  }
-  if (p.altitude) g.offset -= p.altitude;
-  g.shade(x, z, 0.77, 0.58);
-  if (p.altitude) g.offset += p.altitude;
-  if (kind === 'case' || kind === 'lock') {
-    g.box(x, 0.31, z, 0.84, 0.57, 0.35, ink);
-    g.box(x, 0.31, z, 0.86, 0.038, 0.365, gold);
-    for (const k of [-1, 1]) {
-      g.box(x + 0.282 * k, 0.327, z, 0.048, 0.594, 0.37, copper);
-      g.box(x + 0.282 * k, 0.04, z, 0.084, 0.08, 0.278, steel);
-    }
-    g.box(x, 0.64, z, 0.26, 0.108, 0.077, ink);
-    g.box(x, 0.349, z, 0.107, 0.14, 0.41, lit);
-  } else if (kind === 'umbrella') {
-    g.ring(x, z, 0.067, 1.79, 0.018, 0.019, copper);
-    g.ring(x, z, 1.72, 1.96, 0.69, 0.33, [0.86, 0.144, 0.065], 12);
-    g.ring(x, z, 1.96, 2.028, 0.33, 0.012, [1, 0.266, 0.102], 12);
-  } else if (kind === 'clock') {
-    const yaw = p.angle ?? 0,
-      turn = p.yaw ?? 0,
-      c = Math.cos(turn),
-      s = Math.sin(turn);
-    g.ring(x, z, 0.028, 1.43, 0.122, 0.069, steel);
-    const pt = (j: number, k: number, d: number): P => [
-      x - j * s + d * c,
-      1.79 + k,
-      z + j * c + d * s,
-    ];
-    for (let i = 0; i < 32; i++) {
-      const a = (i * Math.PI) / 16,
-        b = ((i + 1) * Math.PI) / 16;
-      const edge = (k: number, r: number, d: number) => pt(Math.sin(k) * r, Math.cos(k) * r, d);
-      g.quad(
-        edge(a, 0.38, 0.08),
-        edge(b, 0.38, 0.08),
-        edge(b, 0.38, -0.08),
-        edge(a, 0.38, -0.08),
-        copper,
-      );
-      for (const dir of [-1, 1]) {
-        g.quad(
-          edge(a, 0.38, 0.08 * dir),
-          edge(b, 0.38, 0.08 * dir),
-          pt(0, 0, 0.08 * dir),
-          pt(0, 0, 0.08 * dir),
-          [0.99, 0.819, 0.537],
-          6,
-        );
-      }
-    }
-    for (const dir of [-1, 1]) {
-      for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI) / 6;
-        const j = (r: number) => pt(Math.sin(a) * r, Math.cos(a) * r, 0.09 * dir);
-        g.beam(j(0.295), j(0.37), 0.023, ink);
-      }
-      g.beam(
-        pt(0, 0, 0.117 * dir),
-        pt(-dir * Math.sin(yaw) * 0.32, Math.cos(yaw) * 0.32, 0.117 * dir),
-        0.035,
-        [0.571, 0.042, 0.027],
-      );
-      g.beam(pt(0, 0, 0.105 * dir), pt(-0.13, 0.087, 0.105 * dir), 0.036, ink);
-    }
-  } else if (kind === 'lamp') {
-    g.lamp(x, z);
-    g.billboard(x, 2.85, z, 2, 2, cam, lit, 5);
-  } else if (kind === 'barrier') {
-    g.ring(x, z, 0.03, 0.79, 0.318, 0.065, [0.95, 0.21, 0.051]);
-    g.ring(x, z, 0.28, 0.44, 0.242, 0.186, white);
-    g.ring(x, z, 0.54, 0.65, 0.148, 0.114, white);
-  } else {
-    g.box(x, 0.1, z, 0.39, 0.143, 0.3, ink);
-    g.ring(x, z, 0.18, 0.28, 0.15, 0.125, lit);
-  }
-  if (kind === 'lock' || kind === 'tag') g.billboard(x, 0.08, z, 1.1, 1.1, cam, lit, 5);
-  g.offset = 0;
-}
 function riverTraffic(g: Geometry, t: number) {
   for (let i = 0; i < 3; i++) {
     const [x, y, z] = ferry(t, i),
@@ -400,7 +289,7 @@ export function moving(
   traffic(g, cam, flow);
   pedestrians(g, cam, people, span, t, decals);
   riverTraffic(g, t);
-  for (const p of layer.props || []) prop(g, cam, p);
+  for (const p of layer.props || []) renderProp(g, decals, cam, p, t, bags);
   const line = layer.route;
   if (line?.length) {
     const d = pathLength(line);

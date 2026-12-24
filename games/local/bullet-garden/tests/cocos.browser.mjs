@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { harness, snapshot, point, tap, upgrade, collideUntil, output } from './cocos-harness.mjs';
+import {
+  harness,
+  snapshot,
+  point,
+  controlPoint,
+  swipePoint,
+  tap,
+  upgrade,
+  collideUntil,
+  output,
+} from './cocos-harness.mjs';
 import { createProfile } from '../src/progression.mjs';
 import { LEVEL_ORDER } from '../src/config.mjs';
 const h = await harness();
@@ -22,7 +32,21 @@ try {
     const a = await snapshot(p);
     assert.equal(a.engine, 'Cocos Creator 3.8.8');
     assert.equal(a.screen, 'home');
-    assert.equal(a.art.loaded.length, 7);
+    assert.deepEqual(a.art.loaded.sort(), [
+      'abilities',
+      'actors',
+      'badges',
+      'ground',
+      'hero-motion',
+      'home',
+      'home-battle',
+      'icon',
+      'levels',
+      'moon',
+      'plants',
+      'poses',
+      'rose',
+    ]);
     assert.equal(a.controls.developerMode, false);
     assert(!a.ads.configured);
     assert(!a.buttons.some((b) => /fullscreen|全屏/.test(b.id + b.label)));
@@ -52,7 +76,7 @@ try {
     await tap(p, 'back');
     await tap(p, 'start');
     let before = (await snapshot(p)).state.player;
-    const j = await point(p, 'move');
+    const j = swipePoint(await snapshot(p));
     await s.touch('touchStart', 1, j);
     await s.touch('touchMove', 1, { x: j.x + 35, y: j.y - 10 });
     const d = await point(p, 'dash');
@@ -60,10 +84,10 @@ try {
     await p.waitForTimeout(250);
     let x = await snapshot(p);
     assert(x.state.player.dashCooldown > 0);
-    assert(x.controls.joystickActive);
+    assert(x.controls.swipeActive);
     assert(Math.hypot(x.state.player.x - before.x, x.state.player.y - before.y) > 5);
     await s.touch('touchCancel', 1);
-    assert.equal((await snapshot(p)).controls.joystickActive, false);
+    assert.equal((await snapshot(p)).controls.swipeActive, false);
     await tap(p, 'pause');
     const t = (await snapshot(p)).state.time;
     await p.waitForTimeout(250);
@@ -113,9 +137,10 @@ try {
     }
     if (a.screen === 'result') break;
     assert.equal(a.screen, 'playing');
-    // A short real joystick gesture early in the run proves movement in the normal clear.
+    // A short swipe on the battlefield early in the run proves movement in the normal clear.
     if (a.state.time > 9 && a.state.time < 10) {
-      const j = await point(p, 'move');
+      const j = swipePoint(a);
+      assert(j);
       await s.touch('touchStart', 1, j);
       await s.touch('touchMove', 1, { x: j.x + 24, y: j.y + 25 });
       await p.waitForTimeout(250);
@@ -145,19 +170,27 @@ try {
     xp: 10000,
     completed: LEVEL_ORDER.slice(0, -1),
     selectedLevelId: 'skyreach',
+    // A stationary base-level gardener can die before the first charge on stage 14.
+    upgrades: { health: 8, armor: 3, attack: 2, fireRate: 2 },
   });
   const f = await h.open({ profile: advanced }),
     q = f.page;
   await tap(q, 'start');
   const initial = await snapshot(q);
   assert.equal(initial.state.skills.length, 2);
-  for (let i = 0; i < 240 && (await snapshot(q)).state.skills[0].energy < 100; i++) {
-    await upgrade(q);
-    await q.waitForTimeout(200);
+  let skill;
+  for (let i = 0; i < 240 && !skill; i++) {
+    const current = await snapshot(q);
+    if (current.screen === 'upgrade') {
+      await upgrade(q);
+      continue;
+    }
+    assert.equal(current.screen, 'playing', 'Stay alive until the first skill charge');
+    skill = controlPoint(current, 'skill:0');
+    if (!skill) await q.waitForTimeout(200);
   }
-  await upgrade(q);
-  const skill = await point(q, 'skill:0'),
-    target = { x: 190, y: 260 };
+  assert(skill, 'First skill is charged and visible');
+  const target = { x: 190, y: 260 };
   await f.touch('touchStart', 1, skill);
   await f.touch('touchMove', 1, target);
   assert((await snapshot(q)).controls.skillAiming);

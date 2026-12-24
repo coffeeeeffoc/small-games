@@ -56,7 +56,7 @@ const nightBuild = {
         'tianxia-chalu': '',
         'flick-arena': '',
         'ball-roguelite': '',
-        'bullet-garden': '1054324', // User-entered; App 1000882, portrait; MCP check pending.
+        'bullet-garden': '1065042', // MCP verified 2026-12-24; App 1000882, portrait.
         'chase-thief': '1054324', // MCP verified 2026-12-22; App 1003107, portrait.
         'moss-garden': '1054324', // MCP verified 2026-10-27; App 1000893, portrait.
         'cage-rescue': '1054324', // MCP verified 2026-12-22; App 1000885, portrait.
@@ -221,6 +221,25 @@ const skyChannel = (platform, type = 'minigame') => {
   };
 };
 const profiles = {
+  'bullet-garden': {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: ['bullet-garden'],
+    buildType: 'production',
+    backend: [false],
+    ads: [true],
+    targets: [
+      {
+        platform: 'taptap',
+        type: 'h5',
+        adUnits: {
+          'bullet-garden': nightBuild.targets.find(
+            (target) => target.platform === 'taptap' && target.type === 'h5',
+          ).adUnits['bullet-garden'],
+        },
+      },
+    ],
+  },
   [skybound]: {
     version: 2,
     outputRoot: nightBuild.outputRoot,

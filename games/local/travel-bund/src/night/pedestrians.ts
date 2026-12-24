@@ -11,8 +11,10 @@ import { armPose, castBuild, gait, stride } from './gait.ts';
 import { distant } from './distance.ts';
 import { visitor, attention, type Visitor } from './wardrobe.ts';
 import { headwear, scarf, satchel, shoppingBag, webbing } from './accessories.ts';
+import { onDeck, bridgeDeck } from './bridge.ts';
 import { footLevel } from './furniture.ts';
-import { height, lamps, parkLights, streetLights } from './trail.mjs';
+import { height } from './trail.mjs';
+import { illumination, silhouette } from './lighting.ts';
 import { eyeClosure, portrait, neck } from './portrait.ts';
 import { tailor, styles, skin, type Pose, type Band, type Ring } from './attire.ts';
 
@@ -36,51 +38,6 @@ const shoes: P[] = [
   [0.398, 0.422, 0.43],
   [0.096, 0.069, 0.055],
 ];
-
-// Bucket the promenade lamps once. Light and shadow depend on the actor's
-// position, never the view angle, the order drawn or the camera's distance.
-const lampCells = new Map<number, Point[]>();
-const lampKey = (x: number, z: number) => Math.floor(x / 8) * 4096 + Math.floor(z / 8);
-for (const p of [...lamps, ...parkLights, ...streetLights]) {
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++) {
-      const cell = lampKey(p.x + i * 8, p.z + j * 8);
-      if (!lampCells.has(cell)) lampCells.set(cell, []);
-      lampCells.get(cell)!.push(p);
-    }
-}
-function illumination(p: Point) {
-  const candidates = lampCells.get(lampKey(p.x, p.z));
-  let light = 0,
-    x = 0.37,
-    z = 0.21;
-  if (candidates)
-    for (const q of candidates) {
-      const dx = q.x - p.x,
-        dz = q.z - p.z,
-        dd = dx * dx + dz * dz;
-      if (dd >= 49) continue;
-      const strength = (1 - dd / 49) ** 3;
-      light += strength;
-      x += dx * strength;
-      z += dz * strength;
-    }
-  return { strength: Math.min(light, 1), yaw: Math.atan2(z, x) };
-}
-function cast(mark: Geometry, p: Point, yaw: number, bias: number, weight: number) {
-  const dx = -Math.cos(yaw),
-    dz = -Math.sin(yaw);
-  const len = 0.88 + 0.56 * weight;
-  const ground = (w: number, f: number): P => [p.x + dx * f - dz * w, bias, p.z + dz * f + dx * w];
-  mark.quad(
-    ground(-0.4, -0.35),
-    ground(0.4, -0.35),
-    ground(0.49, len),
-    ground(-0.49, len),
-    [0.035, 0.026, 0.045],
-    25.24 + weight * 0.31,
-  );
-}
 
 type Foot = ReturnType<typeof stride>;
 
@@ -919,7 +876,7 @@ function body(
     reach + 0.01 * w,
     0.101,
     0,
-    collar + 18,
+    collar + (style === 2 ? 27 : 18),
     fine ? 43 : 48,
     1.04,
     twist,
@@ -934,10 +891,11 @@ function body(
     0.064,
     0.066,
     0,
-    collar + (style === 2 ? 8 : 3),
+    collar + (style === 2 ? 20 : 11),
     16,
-    0.78,
+    0.8,
     twist,
+    -0.019,
   ];
   if (d >= 3) {
     opening[1] += 0.058;
@@ -997,7 +955,18 @@ function body(
         chest,
         yoke,
         line,
-        [lean, lapel + 0.009, forward, w * 0.104, 0.078, 0, collar + 10, 24, 0.96, twist],
+        [
+          lean,
+          lapel + 0.009,
+          forward,
+          w * 0.104,
+          0.078,
+          0,
+          collar + (style === 2 ? 23 : 10),
+          24,
+          0.96,
+          twist,
+        ],
         opening,
       ],
       'coat',
@@ -1005,10 +974,27 @@ function body(
       { yoke },
     );
   }
+  if (d < 2 && !look?.scarf && style !== 4) {
+    // Turn the collar in at the base of the neck. Lower at the throat,
+    // higher at the nape, following the twist rather than the head turn.
+    const shirt = style === 2 || style === 1 || style === 3;
+    const c: P = shirt ? [0.779, 0.759, 0.707] : style === 0 ? [0.176, 0.155, 0.139] : cloth;
+    const rx = fine ? 0.071 : 0.077;
+    band(
+      c,
+      [
+        [lean, lapel + 0.009, forward, rx + 0.008, 0.081, 0, 0, 0, 0.62, twist, -0.023],
+        [lean, lapel + 0.034, forward, rx, 0.072, 0, 0, 0, 0.97, twist, -0.022],
+        [lean, lapel + 0.038, forward, 0.061 * w, 0.057, 0, 0, 0, 0.93, twist, -0.021],
+        [lean, lapel + 0.024, forward, 0.048, 0.039, 0, 0, 0, 0.45, twist, -0.018],
+      ],
+      'bag',
+    );
+  }
   if (d === 2)
     band(skinTone, [
       [lean, lapel - 0.014, forward, 0.069 * w, 0.058, 0, 0, 0, 0.69],
-      [lean, hip + 0.64, forward + 0.006, 0.057 * w, 0.061, 0, 0, 0, 0.58],
+      [lean, hip + 0.657, forward + 0.006, 0.057 * w, 0.061, 0, 0, 0, 0.58],
     ]);
   if (d < 2 && style === 4) {
     band(
@@ -1371,7 +1357,7 @@ export function pedestrians(
       return out;
     };
     const light = illumination(actor);
-    const shadeLevel = 0.938 + 0.17 * light.strength + 0.045 * Math.cos(id * 58);
+    const shadeLevel = 0.876 + 0.185 * light.strength + 0.034 * Math.cos(id * 58);
     const coat: P = look?.coat ?? (style === 2 ? scale(fabric, 1.12) : fabric);
     const pants: P = look?.pants ?? denim;
     const legStyle = look?.legStyle ?? style;
@@ -1390,12 +1376,23 @@ export function pedestrians(
     const pantsBand =
       legStyle === style ? band : tailor(g, point, legStyle, detail, yaw, shadeLevel, false, true);
     const bias = 0.003 + Math.min(0.026, dist * 0.00055);
-    const level = Math.abs(footHeight - floor) < 0.075;
+    // A bridge deck can sit more than eight centimetres above the camera's
+    // continuous elevation. Anchor the whole shadow at the actual receiver.
     decals.offset = g.offset;
-    if (level && !steps) {
-      decals.disc(actor.x, bias, actor.z, 0.42, 0.514, shade, 4);
-      cast(decals, actor, light.yaw, bias, light.strength);
-    }
+    const bridge = onDeck(actor);
+    const castLeg =
+      steps || Math.abs(footHeight - floor) > 0.24
+        ? undefined
+        : silhouette(
+            decals,
+            actor,
+            light,
+            footHeight - g.offset + bias,
+            size,
+            build,
+            seated,
+            detail,
+          );
     const skirt = look?.skirt ? ([] as Step[]) : undefined;
     for (const dir of [-1, 1]) {
       const x = dir * ((sex ? 0.085 : 0.095) + (seated ? 0.018 * Math.cos(id * 3.78) + 0.013 : 0));
@@ -1418,6 +1415,7 @@ export function pedestrians(
       if (detail < 3 || steps) {
         const [fx, , fz] = point(foot.x, 0, foot.z);
         const ground = footLevel({ x: fx, z: fz });
+        castLeg?.(fx, fz, 1 / (1 + 9 * foot.lift));
         const contact = (foot.level ?? ground) - g.offset;
         const delta = steps || Math.abs(contact) < 0.42 ? contact : 0;
         if (detail < 3) {
@@ -1428,11 +1426,15 @@ export function pedestrians(
             sn = Math.sin(heading);
           const pressure = Math.min(1, Math.max(-1, foot.pitch * 4));
           const centre = pressure * 0.101 * size;
-          const reach = (0.246 - Math.abs(pressure) * 0.105) * size;
-          const width = 0.154 * size * build;
+          const reach = (0.305 - Math.abs(pressure) * 0.124) * size;
+          const width = 0.193 * size * build;
           const shadow = (w: number, l: number): P => [
             fx + sn * w + c * (l + centre),
-            ground - g.offset + bias * 1.34,
+            (bridge
+              ? bridgeDeck(fx + sn * w + c * (l + centre), fz + sn * (l + centre) - c * w)
+              : ground) -
+              g.offset +
+              bias * 1.34,
             fz + sn * (l + centre) - c * w,
           ];
           decals.quad(
@@ -1441,7 +1443,7 @@ export function pedestrians(
             shadow(width, reach),
             shadow(-width, reach),
             shade,
-            25 + 0.719 / (1 + 37 * foot.lift),
+            25 + 0.748 / (1 + 27 * foot.lift),
           );
         }
         foot.lift += delta / size;
@@ -1558,7 +1560,7 @@ export function pedestrians(
       st = Math.sin(headTurn),
       ca = Math.cos(headTilt),
       sa = Math.sin(headTilt);
-    const base = hip + 0.574 + breathing * 0.49 + 0.004 * effort * load;
+    const base = hip + 0.586 + breathing * 0.49 + 0.004 * effort * load;
     if (detail < 2)
       neck(
         g,
@@ -1567,6 +1569,7 @@ export function pedestrians(
         shadeLevel,
         (sex ? 0.918 : 1) * (face === 2 ? 1.08 : 1),
         !!actor.ghost,
+        yaw,
       );
     const bank = 0.024 * weight + 0.017 * steering * drive + 0.013 * sway;
     const head: Pose = (x, y, z, out) => {
@@ -1587,6 +1590,12 @@ export function pedestrians(
       shadeLevel,
       !!actor.ghost,
       detail === 0 ? eyeClosure(id, time) : 0,
+      yaw + headTurn,
+      look?.hat !== undefined && look.hat !== 'none',
+      detail === 0 && actor.companion
+        ? Math.max(0, Math.cos(time * 1.7 + id)) *
+            (0.48 + 0.36 * Math.sin(time * 17 + id) + 0.16 * Math.sin(time * 33.7))
+        : 0,
     );
     if (sex && face < 6 && detail < 3) {
       const hair =

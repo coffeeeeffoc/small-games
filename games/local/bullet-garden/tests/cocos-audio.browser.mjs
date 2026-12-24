@@ -232,7 +232,9 @@ async function heldAudio() {
   const page = await context.newPage();
   page.on('pageerror', (error) => h.errors.push(error.message));
   await page.goto(h.url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__bulletGarden?.snapshot().art.ready, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__bulletGarden?.snapshot().art.ready, null, {
+    timeout: 60000,
+  });
   await installComponent(page);
   assert(requested, 'Actually intercept the production audio request');
   assert.equal(await page.evaluate(() => !!window.__audioTestGarden.soundClip), false);
@@ -256,7 +258,14 @@ try {
   await tap(p, 'settings');
   assert.equal((await audit(p)).nodes.length, mutedCount, 'Muted menu gestures stay silent');
   assert.equal(
-    await p.evaluate(() => JSON.parse(localStorage.getItem('bullet-garden.settings.v1')).sound),
+    await p.evaluate(async () => {
+      const db = window.__audioTestGarden.archive.db;
+      return new Promise((resolve, reject) => {
+        const q = db.transaction('garden').objectStore('garden').get('bullet-garden.settings.v1');
+        q.onsuccess = () => resolve(JSON.parse(q.result).sound);
+        q.onerror = () => reject(q.error);
+      });
+    }),
     false,
   );
   await freshSound(p, 'setting:sound');
@@ -269,6 +278,10 @@ try {
   await staysQuiet(p, 'Foreground restore');
   await record(p, 'Background stops real source and foreground cannot revive it');
 
+  await tap(p, 'settings');
+  await tap(p, 'setting:music');
+  await tap(p, 'back');
+  await staysQuiet(p, 'Confirmation-only fixture with music disabled');
   await freshSound(p, 'start');
   await freshSound(p, 'pause');
   const paused = await snapshot(p);

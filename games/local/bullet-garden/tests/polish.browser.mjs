@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { harness, snapshot, tap, point, upgrade, output } from './cocos-harness.mjs';
+import { harness, snapshot, tap, swipePoint, upgrade, output } from './cocos-harness.mjs';
 import { createProfile } from '../src/progression.mjs';
 import { LEVEL_ORDER } from '../src/config.mjs';
 import { sourceHash } from '../scripts/artifact.mjs';
@@ -63,7 +63,7 @@ try {
     if (a.screen === 'result') break;
     assert.equal(a.screen, 'playing');
     if (a.state.time > 6 && !moved) {
-      const j = await point(p, 'move');
+      const j = swipePoint(await snapshot(p));
       await s.touch('touchStart', 1, j);
       await s.touch('touchMove', 1, { x: j.x + 24, y: j.y - 24 });
       await p.waitForTimeout(500);

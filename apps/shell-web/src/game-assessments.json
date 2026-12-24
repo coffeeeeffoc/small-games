@@ -710,17 +710,20 @@
       "orientation": "portrait",
       "genres": ["action", "roguelite"],
       "opportunities": ["challenge", "share"],
-      "schedule": "later",
-      "implementationStatus": "deferred",
-      "scheduleReason": "14关和主动能量技能已有动作成长；后续集中校准威胁、粒子与技能反馈，避免只增加入口和分享而保留战场遮挡。",
-      "strengths": ["14关、怪物渐进引入与可主动释放能量技能形成成长"],
-      "weaknesses": ["首页图鉴入口多，战场粒子与地形会遮住威胁"],
-      "improvements": ["收敛首局入口，强化危险预警与技能清场高光，增加同波次挑战"],
+      "schedule": "current",
+      "implementationStatus": "implemented",
+      "scheduleReason": "2026-12-24 重做晨露温室的美术与界面，保留十四关冒险并加入同场挑战、成长与外观。",
+      "strengths": ["自动射击配合走位、冲刺与植物组合，可用相同装备和种子比较战斗表现。"],
+      "weaknesses": ["花签由玩家自行传递和比对，成绩只保存在本机。"],
+      "improvements": ["在手机上复核密集战况下的预警辨识度、帧率和激励视频回调。"],
       "evidence": [
         "games/local/bullet-garden/README.md",
-        "games/local/bullet-garden/docs/design/cocos-mobile-2026-10-22/01-plan.md"
+        "games/local/bullet-garden/docs/design/dew/validation.md"
       ],
-      "delivered": []
+      "delivered": [
+        "七项操作演练、三档人机、同机双人、每日挑战和八位花签约战。",
+        "签到与委托、关卡星级与个人纪录、花盘、分类小铺和装扮背包。"
+      ]
     },
     {
       "id": "ink-is-everything",

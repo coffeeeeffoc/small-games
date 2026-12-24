@@ -6,31 +6,75 @@ import { harness, snapshot, point, tap, output } from './cocos-harness.mjs';
 const h = await harness();
 const observations = [];
 try {
-  for (const [width, height] of [[330, 717], [320, 568], [844, 390]]) {
-    const s = await h.open({ width, height }), p = s.page;
+  for (const [width, height] of [
+    [330, 717],
+    [320, 568],
+    [844, 390],
+  ]) {
+    const s = await h.open({ width, height }),
+      p = s.page;
     // Busy hosts may render fewer than 350 ms of gameplay during a wall-clock sleep.
     const advance = async (seconds = 0.35) => {
       const t = (await snapshot(p)).state.time;
-      await p.waitForFunction(({t,seconds}) => window.__bulletGarden.snapshot().state.time >= t + seconds,
-        {t,seconds}, {timeout:10000});
+      await p.waitForFunction(
+        ({ t, seconds }) => window.__bulletGarden.snapshot().state.time >= t + seconds,
+        { t, seconds },
+        { timeout: 10000 },
+      );
     };
     await tap(p, 'start');
-    const j = await point(p, 'move');
-    let before = (await snapshot(p)).state.player;
-    // Hold the right side of the visible stick, without a dash masking movement.
-    await s.touch('touchStart', 1, { x: j.x + 30, y: j.y });
-    assert((await snapshot(p)).controls.move.x > 0.5, 'touch input is set immediately');
+    const initial = await snapshot(p);
+    assert(!initial.buttons.some((b) => b.id === 'move'), 'the fixed stick has no touch target');
+    assert.equal(initial.controls.swipeHint, '滑动屏幕移动，松手停下');
+    const area = initial.viewport.battle;
+    const j = { x: width * 0.5, y: area.y + area.h - 31 };
+    let before = initial.state.player;
+    await s.touch('touchStart', 1, j);
+    await s.touch('touchMove', 1, { x: j.x + 2, y: j.y + 1 });
+    await advance(0.1);
+    assert.deepEqual(
+      (await snapshot(p)).controls.move,
+      { x: 0, y: 0 },
+      'finger tremor cannot start a walk',
+    );
+    assert.equal((await snapshot(p)).state.player.x, before.x);
+    await s.touch('touchMove', 1, { x: width - 12, y: j.y });
     await advance();
     let a = await snapshot(p);
-    observations.push({ width, kind: 'touch-hold', dx: a.state.player.x - before.x });
-    assert(a.state.player.x > before.x + 15, 'holding the stick rim moves immediately');
-    await s.touch('touchMove', 1, { x: j.x - 36, y: j.y });
-    before = (await snapshot(p)).state.player;
+    observations.push({ width, kind: 'drag-through-opening-tip', dx: a.state.player.x - before.x });
+    assert(a.state.player.x > before.x + 15, 'drag over opening text moves the character');
+    assert.equal(a.controls.swipeHint, '');
+    before = a.state.player;
+    await s.touch('touchMove', 1, { x: width - 52, y: j.y });
     await advance();
     a = await snapshot(p);
-    assert(a.state.player.x < before.x - 15, 'drag can reverse direction');
-    await s.touch('touchCancel', 1);
+    assert(a.state.player.x < before.x - 15, 'reverses without returning across the initial point');
+    await s.touch('touchEnd', 1);
     assert.deepEqual((await snapshot(p)).controls.move, { x: 0, y: 0 });
+    for (const [x, y, dx, dy] of [
+      [20, 22, 0, 28],
+      [width - 18, area.y + 28, -30, 0],
+      [28, height - 26, 21, -21],
+      [width * 0.73, area.y + area.h * 0.62, 0, -30],
+    ]) {
+      await s.touch('touchStart', 1, { x, y });
+      await s.touch('touchMove', 1, { x: x + dx, y: y + dy });
+      await advance(0.06);
+      const drag = await snapshot(p);
+      const { move } = drag.controls;
+      assert(
+        drag.controls.swipeActive && (move.x * dx + move.y * dy) / Math.hypot(dx, dy) > 0.97,
+        'wrong direction at ' + JSON.stringify({ width, x, y, move }),
+      );
+      await s.touch('touchCancel', 1);
+      assert.deepEqual((await snapshot(p)).controls.move, { x: 0, y: 0 });
+      observations.push({ width, x, y, move });
+    }
+    const pause = await point(p, 'pause');
+    await s.touch('touchStart', 1, j);
+    await s.touch('touchMove', 1, pause);
+    await s.touch('touchEnd', 1);
+    assert.equal((await snapshot(p)).screen, 'playing', 'swiping onto a button does not press it');
     before = (await snapshot(p)).state.player;
     await p.keyboard.down('KeyD');
     await advance();
@@ -53,14 +97,27 @@ try {
     assert.equal(a.state.player.y, before.y);
     await tap(p, 'pause');
     a = await snapshot(p);
-    observations.push({ width, kind:'pause-before-exit', screen:a.screen, controls:a.controls });
+    observations.push({ width, kind: 'pause-before-exit', screen: a.screen, controls: a.controls });
     assert.equal(a.screen, 'paused', 'pause responds before leaving the run');
     await tap(p, 'abandon');
+    await tap(p, 'start');
+    assert.equal(
+      (await snapshot(p)).controls.swipeHint,
+      '滑动屏幕移动，松手停下',
+      'a new run reminds returning players',
+    );
+    if (width === 330) {
+      await advance(5.1);
+      assert.equal((await snapshot(p)).controls.swipeHint, '', 'the reminder is temporary');
+    }
     await s.close();
   }
   assert.deepEqual(h.errors, []);
-  console.log('Touch rim, drag, keyboard and blur movement checks passed.');
+  console.log('Free swipe, reversal, onboarding, keyboard and blur movement checks passed.');
 } finally {
-  await writeFile(path.join(output, 'movement-report.json'), JSON.stringify({ observations, errors: h.errors }, null, 2));
+  await writeFile(
+    path.join(output, 'movement-report.json'),
+    JSON.stringify({ observations, errors: h.errors }, null, 2),
+  );
   await h.close();
 }
