@@ -79,9 +79,16 @@ const url = process.env.COMPETITION_TEST_DATABASE_URL;
       await store.sweepRooms();
       expect(
         (await db.db.execute(sql`select count(*)::int as n from runtime.night_presence`))[0]!.n,
-      ).toBe(1);
+      ).toBe(2);
       expect((await beat(0, b.token)).json()).toMatchObject({ onlineCount: 2 });
       at += 20000;
+      await store.sweepRooms();
+      // The roster still hides both players at 20s. Keep the last heartbeat
+      // through the longer offline grace period used by solo ranked runs.
+      expect(
+        (await db.db.execute(sql`select count(*)::int as n from runtime.night_presence`))[0]!.n,
+      ).toBe(2);
+      at += 280000;
       await store.sweepRooms();
       expect(
         (await db.db.execute(sql`select count(*)::int as n from runtime.night_presence`))[0]!.n,

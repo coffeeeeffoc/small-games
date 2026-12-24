@@ -18,6 +18,8 @@ Runtime 与 Management 另从各自服务模块位置解析实际 `@coffeeeeffoc
 
 ## 普通更新的前提
 
+仅更新 Runtime 且现役为 schema10 时，`--retain-idle-night` 可在发布或回退时保留可恢复的夜航闲置局。该选项与平台密钥更新互斥。备份前后分别检查所有未到期房间、排位、三选二、卡丁车和夜航心跳。遇到其他游戏的活动局、观战者、未到重连截止的成员、5 分钟内活动的成员、排位动作或心跳均停止。现役和候选镜像还要实际加载全部留存版本的执行器。探针结束后再次读取活动状态，原数据保持不变，后续过期由运行中的规则服务负责。默认发布仍要求没有活动房间。
+
 停止服务前必须验证现役恢复镜像和候选镜像。Runtime/Kart 现役容器还必须已使用 `COMPETITION_CONTROL_ENABLED=true`，以及稳定的逻辑实例 ID `small-games-runtime`、`small-games-kart`；只比较这两个公开键，不输出环境。数据库 `game_control.schema_version` 必须恰为 `[4]`，通过既有 PostgreSQL 容器执行只读查询，缺失或不可读时拒绝。
 
 不满足协议或目录的镜像会被 `AUTHORITY_FALLBACK_REQUIRED` 阻断。schema3→4 使用管理控制协调器的独立维护事务，不能用普通后端更新强开 control 或执行迁移；迁移提交后只允许兼容 catalog4 的镜像。仅协调器在已证明未提交、数据库仍为 schema3、原容器未被替换且无新激活时允许原 catalog3 镜像恢复，详见[控制部署](../admin-console/deployment.md)。

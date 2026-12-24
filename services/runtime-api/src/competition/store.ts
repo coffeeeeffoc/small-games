@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- Room transactions and settlement share lock ordering; keep them visible in one store. */
 import { syncTurnClock } from './turn-clock.js';
+import { expireWaiting, monotoneDuelTime, nightIdleMs, waitingDeadline } from './night-idle.js';
 import { publishedNightRelease, retainedRule, type NightRelease } from './night-release.js';
 import {
   createHash,
@@ -312,7 +313,7 @@ export function createCompetitionStore(
         },
       ],
       createdAt: now(),
-      deadline: game === 'night-overwatch' ? Number.MAX_SAFE_INTEGER : now() + 15 * 60_000,
+      deadline: now() + (game === 'night-overwatch' ? nightIdleMs : 15 * 60_000),
     };
     for (let attempt = 0; attempt < 20; attempt++) {
       const inserted = await executor.execute(
@@ -635,7 +636,8 @@ export function createCompetitionStore(
       ${epoch === undefined ? sql`` : sql`and coalesce((data->>'killEpoch')::bigint,0)=${epoch}`}
       and exists(select 1 from jsonb_array_elements(data->'players') p where p->>'id'=${playerId} and coalesce((p->>'takenOver')::boolean,false)=false)
       order by data->>'createdAt' desc limit 1 for update`);
-    return rows[0]?.data as Room | undefined;
+    const room = rows[0]?.data as Room | undefined;
+    return room && !expireWaiting(room, now()) ? room : undefined;
   }
   async function password(room: Room, supplied?: string) {
     if (
@@ -657,6 +659,7 @@ export function createCompetitionStore(
     );
   }
   async function advanceLobby(room: Room, tx: Tx) {
+    if (expireWaiting(room, now())) return;
     pruneSpectators(room);
     if (room.status !== 'playing') return;
     if (room.game === 'night-overwatch' && room.settledAt !== undefined) {
@@ -695,7 +698,11 @@ export function createCompetitionStore(
         Math.min(...expired.map((member) => member.reconnectUntil ?? member.seenAt! + 30000)) -
           room.startedAt!,
       );
-      room.players[0]!.state = rule.advance!(room.players[0]!.state, cutoff);
+      const state = room.players[0]!.state;
+      room.players[0]!.state = rule.advance!(
+        state,
+        room.game === 'night-overwatch' ? monotoneDuelTime(state, cutoff) : cutoff,
+      );
       await finish(room, tx);
       if (room.status !== 'playing') return;
       for (const member of expired) {
@@ -725,7 +732,11 @@ export function createCompetitionStore(
         return;
       }
     }
-    room.players[0]!.state = rule.advance!(room.players[0]!.state, elapsed);
+    const state = room.players[0]!.state;
+    room.players[0]!.state = rule.advance!(
+      state,
+      room.game === 'night-overwatch' ? monotoneDuelTime(state, elapsed) : elapsed,
+    );
     await finish(room, tx);
     room.deadline = Number.MAX_SAFE_INTEGER;
   }
@@ -846,6 +857,7 @@ export function createCompetitionStore(
             and (${game !== 'night-overwatch' || !currentRelease?.config} or ${json(compatibleHosts)}::jsonb ? coalesce(data->'players'->0->>'buildId',''))
             order by data->>'createdAt',code limit 1 for update`);
           room = waiting[0]?.data as Room | undefined;
+          if (room && expireWaiting(room, now())) room = undefined;
           if (room)
             room.players.push({
               id: playerId,
@@ -860,6 +872,7 @@ export function createCompetitionStore(
             room = await create(auth, game, { mode: 'match', visibility: 'public', buildId }, tx);
         }
         delete room.players.find((p) => p.id === playerId)!.previousLeaseId;
+        room.deadline = waitingDeadline(room);
         await tx.execute(
           sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
         );
@@ -945,7 +958,7 @@ export function createCompetitionStore(
     room.id = randomUUID();
     room.seed = randomInt(1, 2147483647);
     room.status = 'waiting';
-    room.deadline = Number.MAX_SAFE_INTEGER;
+    room.deadline = now() + nightIdleMs;
     delete room.startedAt;
     delete room.settledAt;
     delete room.results;
@@ -1194,8 +1207,7 @@ export function createCompetitionStore(
         room.players = room.players.filter((player) => player.id !== playerId);
         room.status = 'waiting';
         delete room.startedAt;
-        room.deadline =
-          room.game === 'night-overwatch' ? Number.MAX_SAFE_INTEGER : now() + 15 * 60_000;
+        room.deadline = now() + (room.game === 'night-overwatch' ? nightIdleMs : 15 * 60_000);
         for (const player of room.players) {
           player.ready = false;
           player.state = null;
@@ -1295,6 +1307,7 @@ export function createCompetitionStore(
         );
         if (input.buildId) member.buildId = input.buildId;
         member.seenAt = now();
+        room.deadline = waitingDeadline(room);
         await tx.execute(
           sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
         );
@@ -1368,6 +1381,7 @@ export function createCompetitionStore(
         }
       }
     }
+    room.deadline = waitingDeadline(room);
     await tx.execute(
       sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
     );
@@ -1432,8 +1446,10 @@ export function createCompetitionStore(
       if (input.createdAt !== undefined && room.createdAt !== input.createdAt)
         throw new CompetitionError('INVITATION_NOT_FOUND', 404);
       if (room.game === 'night-overwatch') {
+        if (room.status === 'expired' || expireWaiting(room, now()))
+          throw new CompetitionError('INVITATION_NOT_FOUND', 404);
         const member = room.players.find((p) => p.id === playerId);
-        if (operation === 'get' && ['finished', 'abandoned', 'expired'].includes(room.status)) {
+        if (operation === 'get' && ['finished', 'abandoned'].includes(room.status)) {
           if (!member && room.spectators?.includes(playerId)) {
             pruneSpectators(room);
             if (room.spectators.includes(playerId)) {
@@ -1787,7 +1803,7 @@ export function createCompetitionStore(
     async sweepRooms() {
       if (rules.has('night-overwatch'))
         await db.execute(sql`delete from runtime.night_presence where player_id in
-          (select player_id from runtime.night_presence where seen_at<=${now() - 20000}
+          (select player_id from runtime.night_presence where seen_at<=${now() - nightIdleMs}
            order by seen_at limit 500 for update skip locked)`);
       const sweepRules = new Map(
         [...rules.values(), ...(release?.multiplayer.values() ?? [])].map((rule) => [
@@ -1818,7 +1834,9 @@ export function createCompetitionStore(
           const rows = await tx.execute(sql`select data from runtime.competition_rooms
             where data->>'game'=${rule.id} and data->>'version'=${rule.version}
             and coalesce((data->>'killEpoch')::bigint,0)=${policy?.killEpoch ?? 0}
-            and ((data->>'status'='playing' and exists(select 1 from jsonb_array_elements(data->'players') p
+            and ((data->>'game'='night-overwatch' and data->>'status'='waiting'
+              and (expires_at<=${now()} or expires_at=${Number.MAX_SAFE_INTEGER}))
+              or (data->>'status'='playing' and exists(select 1 from jsonb_array_elements(data->'players') p
               where coalesce((p->>'takenOver')::boolean,false)=false
               and coalesce((p->>'reconnectUntil')::bigint,(p->>'seenAt')::bigint+30000)<=${now()}))
               or exists(select 1 from jsonb_array_elements_text(coalesce(data->'spectators','[]'::jsonb)) s(id)
@@ -1826,6 +1844,7 @@ export function createCompetitionStore(
             order by data->>'startedAt',code limit 10 for update`);
           for (const row of rows) {
             const room = row.data as Room;
+            expireWaiting(room, now());
             pruneSpectators(room);
             if (
               room.status === 'playing' &&

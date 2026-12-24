@@ -259,6 +259,111 @@ def guard_games(selected):
                 "fetch('http://127.0.0.1:43003/health').then(r=>r.json()).then(v=>process.exit(v.rooms===0?0:1)).catch(()=>process.exit(1))")
 
 
+def idle_night_versions(pg):
+    # As for control adoption, keep long-lived Night rooms and checkpoints only
+    # when every occupant is idle and both executors can continue those rows.
+    # No player identifiers, codes, inputs or credentials leave the database.
+    output = text('docker', 'exec', '-i', pg, 'psql', '-X', '-qAt', '-U', 'platform_owner',
+                  '-d', 'small_games', '-v', 'ON_ERROR_STOP=1', input=b"""BEGIN READ ONLY;
+SET LOCAL statement_timeout='4s';
+WITH clock AS (SELECT (extract(epoch from now())*1000)::bigint AS at),
+rooms AS MATERIALIZED (SELECT data FROM runtime.competition_rooms, clock
+ WHERE data->>'status' IN ('waiting','playing') AND expires_at>at),
+runs AS MATERIALIZED (SELECT data,created_at,board FROM runtime.competition_matches, clock
+ WHERE data->>'kind'='ranked-run-v1' AND data->>'status'='active' AND (data->>'expiresAt')::bigint>at)
+SELECT json_build_object(
+ 'blocked', (SELECT count(*) FROM rooms,clock
+   WHERE data->>'game' IS DISTINCT FROM 'night-overwatch' OR data->>'version' IS NULL
+   OR jsonb_typeof(data->'players') IS DISTINCT FROM 'array'
+   OR jsonb_array_length(data->'players')=0
+   OR jsonb_array_length(coalesce(data->'spectators','[]'::jsonb))>0
+   OR EXISTS (SELECT FROM jsonb_array_elements(data->'players') p
+      WHERE NOT coalesce((p->>'takenOver')::boolean,false) AND
+       (p->>'id' IS NULL OR p->>'seenAt' IS NULL OR (p->>'seenAt')::bigint>at-300000
+        OR (p->>'reconnectUntil')::bigint>at)))
+ + (SELECT count(*) FROM runs r,clock
+    WHERE r.data->>'game' IS DISTINCT FROM 'night-overwatch' OR r.data->>'version' IS NULL
+    OR r.created_at>at-300000 OR r.data->>'seq' IS NULL
+    OR (r.data->>'seq'<>'0' AND NOT EXISTS (SELECT FROM runtime.competition_matches a
+        WHERE a.id='ranked-action:'||(r.data->>'id')||':'||(r.data->>'seq')
+        AND a.board=r.board AND a.created_at<=at-300000)))
+ + (SELECT count(*) FROM runtime.night_presence,clock WHERE seen_at>at-300000)
+ + (SELECT count(*) FROM runtime.three_choose_two_sessions,clock WHERE status='active' AND expires_at>at),
+ 'rooms',(SELECT coalesce(json_agg(version ORDER BY version),'[]'::json)
+    FROM (SELECT DISTINCT data->>'version' AS version FROM rooms) v),
+ 'runs',(SELECT coalesce(json_agg(version ORDER BY version),'[]'::json)
+    FROM (SELECT DISTINCT data->>'version' AS version FROM runs) v));
+COMMIT;
+""", timeout=10)
+    value = json.loads(output)
+    require(isinstance(value, dict) and set(value) == {'blocked', 'rooms', 'runs'}
+            and type(value['blocked']) is int and value['blocked'] == 0, 'ACTIVE_GAME')
+    for key, prefix in (('rooms', 'night-duel-v'), ('runs', 'night-input-replay-v')):
+        versions = value[key]
+        require(type(versions) is list and len(versions) <= 16 and
+                all(isinstance(v, str) and re.fullmatch(prefix + r'[0-9]{1,4}', v) for v in versions)
+                and versions == sorted(set(versions)), 'ACTIVE_GAME')
+    return value
+
+
+def guard_recent_traffic():
+    # Older Runtime builds prune presence after just 20s. Verify the whole
+    # window at the managed ingress too. Never print addresses or paths.
+    nginx = inventory('small-games', 'nginx')
+    started = text('docker', 'inspect', '--format', '{{.State.StartedAt}}', nginx['id'])
+    require(nginx['running'] and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z', started),
+            'ACTIVE_GAME')
+    import calendar
+    def timestamp(value):
+        try:
+            return calendar.timegm(time.strptime(value[:19].decode('ascii'), '%Y-%m-%dT%H:%M:%S'))
+        except (ValueError, OverflowError):
+            raise Stopped('ACTIVE_GAME') from None
+    require(time.time() - timestamp(started.encode('ascii')) > 305, 'ACTIVE_GAME')
+    log = command('docker', 'logs', '--timestamps', '--since=330s', '--tail=5000', nginx['id'], timeout=10)
+    beats = [timestamp(line) for line in log.splitlines() if b' /health ' in line]
+    at = time.time()
+    require(len(log.splitlines()) < 5000 and beats and beats[0] <= at - 300 and beats[-1] >= at - 30
+            and all(0 <= b - a <= 30 for a, b in zip(beats, beats[1:]))
+            and not re.search(rb'(?:^|[\s"])(?:GET|POST|PUT|PATCH|DELETE) /(?:(?:small-games|api/competition)/v1/|kart(?:/| ))', log),
+            'ACTIVE_GAME')
+
+
+def guard_update(selected, images, retain_idle_night=False):
+    if not retain_idle_night:
+        guard_games(selected)
+        return None
+    require(set(selected) == {'runtime', 'kart'} and guard_control_schema() == 10, 'BACKEND_SELECTION')
+    guard_recent_traffic()
+    pg = inventory('small-games', 'postgres')['id']
+    versions = idle_night_versions(pg)
+    script = ('try {const {loadNightRelease}=await import("file:///app/services/runtime-api/dist/competition/night-release.js");'
+              'const {default:ranked}=await import("file:///app/services/runtime-api/rules/night-ranked.mjs");'
+              'const {default:duel}=await import("file:///app/services/runtime-api/rules/night.mjs");'
+              'const release=await loadNightRelease(ranked,duel,{});'
+              'const expected=' + json.dumps(versions) + ';'
+              'for(const version of expected.rooms){const rule=release.multiplayer.get(version);'
+              'if(!rule||rule.id!=="night-overwatch"||rule.version!==version||rule.lobby!==true||'
+              '["initial","action","advance","result","configure","takeover","view","roomSize"].some(key=>typeof rule[key]!=="function"))throw new Error();}'
+              'for(const version of expected.runs){const rule=release.ranked.get(version);'
+              'if(!rule||rule.id!=="night-overwatch"||rule.version!==version||'
+              '["create","apply","result","configure"].some(key=>typeof rule[key]!=="function"))throw new Error();}'
+              'process.stdout.write(JSON.stringify(expected));}catch{process.exitCode=78;}')
+    for image in (selected['runtime']['image'], images['runtime']):
+        require(json.loads(authority_module().owned_probe_output(image, script)) == versions, 'ACTIVE_GAME')
+    guard_games({'kart': selected['kart']})
+    # A player may have returned during the image probes.
+    require(idle_night_versions(pg) == versions, 'ACTIVE_GAME')
+    guard_recent_traffic()
+    return versions
+
+
+def confirm_idle_after_stop(pg, versions):
+    if versions is not None:
+        require(idle_night_versions(pg) == versions, 'ACTIVE_GAME')
+        guard_recent_traffic()
+
+
 def assert_public_environment(name, item):
     expected = json.dumps(PUBLIC_ENV[name])
     command('docker', 'exec', item['id'], 'node', '-e', 'const expected=' + expected + ';'
@@ -579,7 +684,7 @@ def execute(release, manifest, config, selected, companions, contexts, protectio
     for name in contexts:
         compose(active_contexts[name], update_file, 'config', '--quiet')
         compose(contexts[name], rollback_file, 'config', '--quiet')
-    guard_games(selected)
+    guard_update(selected, images, config.get('retainIdleNight', False))
     pg = inventory('small-games', 'postgres')['id'] if 'runtime' in selected else None
     old_schema = schema_hash(pg) if pg else None
     stage('database_backup')
@@ -591,13 +696,14 @@ def execute(release, manifest, config, selected, companions, contexts, protectio
         journal['platformConfigSHA256'] = platform_digest
     write_private(revision / 'journal.json', json.dumps(journal).encode())
     # The backup may take time; refuse an update if a game started meanwhile.
-    guard_games(selected)
+    idle_proof = guard_update(selected, images, config.get('retainIdleNight', False))
     recording_deployment = False
     try:
         stage('service_stop')
         for name in ['kart', 'runtime', 'tianxia']:
             if name in selected:
                 command('docker', 'stop', '--time', '30', selected[name]['id'])
+        confirm_idle_after_stop(pg, idle_proof)
         if 'runtime' in selected and 'kart' in selected:
             command('docker', 'rm', selected['kart']['id'])
         stage('service_start')
@@ -630,7 +736,7 @@ def execute(release, manifest, config, selected, companions, contexts, protectio
     return receipt(manifest, 'execute', companions, active, capabilities, deployed, backup_hash)
 
 
-def rollback_update(release, manifest, selected, contexts, protection):
+def rollback_update(release, manifest, selected, contexts, protection, retain_idle_night=False):
     journal = private_json(PRIVATE / release.name / 'journal.json')
     journal_keys = {
         'selected', 'contexts', 'oldImages', 'images', 'schemaHash', 'backupSHA256',
@@ -664,9 +770,13 @@ def rollback_update(release, manifest, selected, contexts, protection):
     fallback = PRIVATE / release.name / ('failback-' + os.urandom(6).hex() + '.json')
     override(fallback, current_images, {name: item['update'] for name, item in selected.items()})
     current_journal = {'selected': list(selected), 'contexts': contexts, 'oldImages': current_images}
-    guard_games(selected)
+    idle_proof = guard_update(selected, journal['oldImages'], retain_idle_night)
     recording_deployment = False
     try:
+        if idle_proof is not None:
+            for name in ('kart', 'runtime'):
+                command('docker', 'stop', '--time', '30', selected[name]['id'])
+            confirm_idle_after_stop(pg, idle_proof)
         active = restore(journal, rollback_file)
         assert_boundaries(selected, active)
         require(not pg or schema_hash(pg) == journal['schemaHash'], 'SCHEMA_CHANGED')
@@ -699,6 +809,10 @@ def main(args=None, payload=None):
         payload = json.loads(data)
     require(isinstance(payload, dict), 'CONFIG')
     expected = {'services', 'caddyDirectory', 'release'}
+    if 'retainIdleNight' in payload:
+        require(args[0] in ('--execute', '--rollback') and payload['retainIdleNight'] is True
+                and payload.get('services') == ['runtime'] and 'platformConfig' not in payload, 'CONFIG')
+        expected.add('retainIdleNight')
     if args[0] == '--execute':
         expected.add('sourceSHA')
         if 'platformConfig' in payload:
@@ -735,7 +849,7 @@ def main(args=None, payload=None):
             require(isinstance(manifest.get('backendVersion'), str) and re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', manifest['backendVersion']), 'DEPLOYMENT_VERSION')
             result = execute(release, manifest, payload, selected, companions, contexts, protection)
         else:
-            result = rollback_update(release, manifest, selected, contexts, protection)
+            result = rollback_update(release, manifest, selected, contexts, protection, payload.get('retainIdleNight', False))
     stage('complete')
     print(json.dumps(result))
 

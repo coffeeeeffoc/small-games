@@ -37,7 +37,8 @@ integration('Night real HTTP and PostgreSQL', () => {
   let database: ReturnType<typeof openDatabase>,
     app: ReturnType<typeof Fastify>,
     base: string,
-    store: ReturnType<typeof createCompetitionStore>;
+    store: ReturnType<typeof createCompetitionStore>,
+    ranked: ReturnType<typeof createRankedStore>;
   let guests = 0;
   let time = Date.now();
   const leases = new Map<string, string>();
@@ -160,7 +161,7 @@ integration('Night real HTTP and PostgreSQL', () => {
     const solo = (await import(new URL('../rules/night-ranked.mjs', import.meta.url).href))
       .default as RankedRule;
     store = createCompetitionStore(database.db, new Map([[duel.id, duel]]), () => time);
-    const ranked = createRankedStore(
+    ranked = createRankedStore(
       database.db,
       new Map([[solo.id, solo]]),
       store.identityDetails,
@@ -276,7 +277,8 @@ integration('Night real HTTP and PostgreSQL', () => {
     expect(end.settlement.points).toBe(10);
     expect((await request(path + '/history', c)).summary.games).toBe(0);
     expect((await request(path + '/leaderboards/points', c)).me.score).toBe(10);
-  }, 30000);
+    // Up to 35,100 simulated frames plus 65 HTTP/DB round trips on Windows.
+  }, 90000);
 
   it('cancels readiness, preserves the remaining room member and never resumes a departed bot in matchmaking', async () => {
     const [a, b, c] = await Promise.all([player(), player(), player()]);
@@ -533,7 +535,7 @@ integration('Night real HTTP and PostgreSQL', () => {
     });
     expect(joined.code).toBe(old.code);
     expect(joined.players.map((p: { id: string }) => p.id)).toEqual([b.playerId, c.playerId]);
-    expect((await storedRoom(old.code)).deadline).toBe(Number.MAX_SAFE_INTEGER);
+    expect((await storedRoom(old.code)).deadline).toBe(time + 300_000);
     time += 1000;
     expect((await request(roomPath(old.code), b)).status).toBe('waiting');
     await request(roomPath(old.code) + '/ready', b, {});
@@ -1171,6 +1173,94 @@ integration('Night real HTTP and PostgreSQL', () => {
         sql`select id from runtime.competition_players where id=${a.playerId}`,
       ),
     ).toHaveLength(1);
+  });
+
+  it('expires idle waiting seats and legacy invitations without expiring a leased seat', async () => {
+    const [a, b, c, d] = await Promise.all([player(), player(), player(), player()]);
+    const legacy = await request(path + '/rooms', a, {});
+    const live = await request(path + '/rooms', b, {});
+    const idle = await request(path + '/rooms', c, {});
+    const due = time + 300_000;
+    await database.db.execute(sql`update runtime.competition_rooms
+      set expires_at=9007199254740991,data=jsonb_set(data,'{deadline}','9007199254740991'::jsonb)
+      where code=${legacy.code}`);
+    time = due - 1000;
+    await request(roomPath(live.code), b);
+    leases.set(`${c.playerId}:${idle.code}`, randomUUID());
+    await request(roomPath(idle.code), c);
+    time = due;
+    await request(roomPath(legacy.code) + '/connect', a, {}, 404);
+    await request(path + '/rooms/join', d, { code: idle.code }, 404);
+    await Promise.all([store.sweepRooms(), store.sweepRooms()]);
+    for (const { code } of [idle, legacy])
+      expect(await storedRoom(code)).toMatchObject({ status: 'expired', deadline: due });
+    await request(roomPath(legacy.code) + '/rematch', a, {}, 404);
+    expect((await request(roomPath(live.code), b)).status).toBe('waiting');
+    expect((await request(path + '/rooms', a, {})).code).not.toBe(legacy.code);
+    const listed = (await request(path + '/rooms', d)).rooms.map((r: Room) => r.code);
+    expect(listed).toContain(live.code);
+    expect(listed).not.toContain(idle.code);
+    expect(listed).not.toContain(legacy.code);
+  });
+
+  it('sweeps concurrent disconnects even if the saved simulation is ahead of the cutoff', async () => {
+    const [a, b] = await Promise.all([player(), player()]);
+    const live = await pair(a, b);
+    time += 1200;
+    await request(roomPath(live.code), a);
+    const room = await storedRoom(live.code);
+    const ticks = (room.players[0]!.state as { ticks: number }).ticks;
+    expect(ticks).toBeGreaterThan(3);
+    for (const member of room.players)
+      member.reconnectUntil = room.startedAt! + Math.ceil(((ticks - 3) * 1000) / 60);
+    await database.db.execute(sql`update runtime.competition_rooms
+      set data=${JSON.stringify(room)}::jsonb where code=${room.code}`);
+    time += 30_001;
+    await Promise.all([store.sweepRooms(), store.sweepRooms()]);
+    const after = await storedRoom(room.code);
+    expect(after.status).toBe('abandoned');
+    expect((after.players[0]!.state as { ticks: number }).ticks).toBeGreaterThanOrEqual(ticks);
+    expect(after.players.every((p) => p.settlement?.points === 0)).toBe(true);
+  });
+
+  it('retires only idle solo runs and rechecks online and last action times under lock', async () => {
+    const [idle, live, active] = await Promise.all([player(), player(), player()]);
+    const version = (await request(path, idle)).version;
+    const create = (p: Player) =>
+      request(path + '/runs', p, {
+        board: 'level-corridor-01',
+        levelId: 'corridor-01',
+        version,
+        requestId: randomUUID(),
+      });
+    const [a, b, c] = await Promise.all([create(idle), create(live), create(active)]);
+    time += 299_999;
+    await request(path + '/presence', live, { activity: 'playing' });
+    await request(path + '/runs/' + c.id + '/actions', active, {
+      seq: 1,
+      frames: [{ ticks: 120, input: {} }],
+    });
+    await ranked.sweepNightRuns();
+    expect((await request(path + '/runs/' + a.id, idle)).status).toBe('active');
+    time++;
+    await Promise.all([ranked.sweepNightRuns(), ranked.sweepNightRuns()]);
+    expect(await request(path + '/runs/' + a.id, idle)).toMatchObject({
+      status: 'finished',
+      expiresAt: time,
+      settlement: null,
+    });
+    await request(path + '/runs/' + a.id + '/finish', idle, { seq: 0 }, 409);
+    for (const [player, run] of [
+      [live, b],
+      [active, c],
+    ] as const)
+      expect(
+        (await ranked.retireExpired(player.playerId, 'night-overwatch', run.id, true)).status,
+      ).toBe('active');
+    time += 299_999;
+    await ranked.sweepNightRuns();
+    expect((await request(path + '/runs/' + b.id, live)).status).toBe('finished');
+    expect((await request(path + '/runs/' + c.id, active)).status).toBe('finished');
   });
 
   it('preserves PostgreSQL start retries but never revives expired input', async () => {

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { nightAssetCommandSchema } from './night-assets.js';
 import { CompetitionError } from './types.js';
 import type { createCompetitionStore } from './store.js';
-import type { createRankedStore } from './ranked-store.js';
+import type { createRankedRuns } from './ranked-runs.js';
 import { assertGameScope, type PlayerAuth } from './auth.js';
 import { basicServiceGames } from './service-games.js';
 
@@ -23,7 +23,7 @@ const frame = z
 export function registerGameRoutes(
   routes: FastifyInstance,
   store: ReturnType<typeof createCompetitionStore>,
-  ranked: ReturnType<typeof createRankedStore>,
+  ranked: ReturnType<typeof createRankedRuns>,
   player: (authorization: string | undefined) => Promise<PlayerAuth>,
 ) {
   routes.post(

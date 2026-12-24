@@ -39,31 +39,30 @@ export async function registerCompetition(
   env: Record<string, string | undefined>,
   threeChooseTwo?: ReturnType<typeof createThreeChooseTwoStore>,
   carrom?: ReturnType<typeof createCarromStore>,
-  ranked?: ReturnType<typeof createRankedStore>,
+  ranked?: Omit<ReturnType<typeof createRankedStore>, 'sweepNightRuns'> &
+    Partial<Pick<ReturnType<typeof createRankedStore>, 'sweepNightRuns'>>,
   control?: CompetitionControl,
 ) {
-  // A single bounded sweep settles expired human leases even when nobody polls the room.
-  let sweeping = false;
-  const sweep = async () => {
-    if (sweeping || !store.sweepRooms) return;
-    sweeping = true;
-    try {
-      await store.sweepRooms();
-    } catch {
-      app.log.warn('Competition room sweep failed');
-    } finally {
-      sweeping = false;
-    }
+  // Independent jobs keep slow solo checkpoints off other games' turn clocks.
+  const schedule = (ms: number, task: () => Promise<unknown>, warning: string) => {
+    let pending: Promise<unknown> | undefined;
+    const timer = setInterval(() => {
+      if (!pending)
+        pending = task()
+          .catch(() => app.log.warn(warning))
+          .finally(() => {
+            pending = undefined;
+          });
+    }, ms);
+    timer.unref();
+    app.addHook('onClose', async () => {
+      clearInterval(timer);
+      await pending;
+    });
   };
-  let pendingSweep = Promise.resolve();
-  const timer = setInterval(() => {
-    if (!sweeping) pendingSweep = sweep();
-  }, 5000);
-  timer.unref();
-  app.addHook('onClose', async () => {
-    clearInterval(timer);
-    await pendingSweep;
-  });
+  if (store.sweepRooms) schedule(5000, () => store.sweepRooms(), 'Competition room sweep failed');
+  const solo = ranked?.sweepNightRuns;
+  if (solo) schedule(30000, solo, 'Night idle run sweep failed');
   const cors = readCompetitionCors(env);
   const platforms = platformConfigSchema.parse(JSON.parse(env.COMPETITION_PLATFORM_CONFIG ?? '[]'));
   const internalKey = env.COMPETITION_INTERNAL_KEY;
