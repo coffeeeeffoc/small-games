@@ -62,6 +62,14 @@ Produce a single 3:2 landscape photorealistic architectural texture atlas for us
 Produce the finished wide horizontal 16:9 publicity art for an original Chinese mobile city mystery and walking game. A superbly composed photoreal cinematic still shot with a full frame street photography lens, warm detailed illuminated historic architecture on the left and Shanghai's Bund stone promenade bending north into the middle distance. Evening blue hour, fresh after rain, atmospheric blue and gold reflections. On the right is the Huangpu river, realistic illuminated Oriental Pearl tower with its iconic two major glowing pink spheres and thin needle across the river in the background to the right, skyline in subtle haze. Distinct old black cast iron Bund railing in perspective and glowing warm-white traditional three-lantern columns receding along the embankment. Intriguing thriller clue: on the lower right on the wet stone parapet in sharp focus lies an exquisite weathered ornate brass pocket watch, detailed cream enameled clock face, delicate bronze watch hands, with a fine chain and a small scrap of dark crimson cloth nearby. No other objects in the foreground. In the middle distance a single ordinary adult in a dark navy coat with a small unmistakable vermilion backpack (back towards us, face not visible) is walking briskly away into a scattering of softly blurred commuters. Natural believable human scale. No camera equipment. A quiet moment of tension and curiosity. Leave clean legible negative space in the sky at the left center for one perfectly rendered large refined custom gold foil Chinese Song-style game title, written on ONE horizontal line in EXACTLY these four Chinese characters: 外滩漫游 . Make this title crisp, traditionally proportioned, just a delicate line ornament at top and bottom. Title fully inside central 75% horizontally and 70% vertically. Absolutely no other text, no logo, no game icon, no buttons or interface, no borders, no watermarks. Lush photographic detail in glistening stone textures and warm watch highlights. Full bleed. Elegant dark indigo and amber.
 ```
 
+## [TapTap 全名横版宣传画](../../../publishing/promo/images/twilight-full.jpg)
+
+2026-12-24，以上一张横版图为底图，通过 OpenAI 图像工具编辑。按渠道规格导出为 1920×1080 JPEG。只用于商店。
+
+```text
+将这张横版上海外滩游戏宣传画改为登记全名版本。只替换上方天空里原有的标题为完整的“江风入境 · 外滩漫游”（不含引号）。严格按顺序写出八个简体汉字，江 风 入 境，一个居中圆点，外 滩 漫 游。只出现这一行清晰的标题，八个汉字同样大小，同一条基线，缩小字号使完整标题恰好位于上方左侧天空中左边建筑和右边三头路灯之间，字与建筑、路灯都留出空隙。保留优雅、清晰易读的金色宋体、细微的立体烫金与深色投影，标题上下各一条纤细的原样装饰金线。绝不要加任何其他文字、副标题或标志。保持横幅 16:9、全幅 1920×1080 画面，原来的构图、夜色、影调、光源、细节、江岸行人、背红包的旅人、建筑、江景、东方明珠、栏杆和右下前景的怀表与红布都不变。
+```
+
 ## [同主题方图](../../../publishing/promo/images/promenade.jpg)
 
 ```text
