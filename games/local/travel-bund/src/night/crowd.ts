@@ -227,25 +227,19 @@ for (const seat of seats) {
   }
 }
 
-// Integral of a trapezoidal speed curve. The distance used to plant soles
-// and the world position stop and resume together, including after a seek.
+// Integrate the same change of pace into position and foot planting.
+// Sightseers slow down without freezing in mid-stride. People waiting at
+// the traffic lights and standing by the river have separate schedules.
 export function strolling(time: number, period: number, hold: number) {
+  const brake = 0.92,
+    reduction = 0.29;
   const t = time % period;
-  const brake = 0.92;
-  const slow = period - hold - 2 * brake;
-  const travelled = Math.floor(time / period) * (slow + brake);
-  if (t < slow) return { elapsed: travelled + t, pace: 1 };
-  const after = t - slow;
-  if (after < brake)
-    return {
-      elapsed: travelled + slow + after * (1 - after / (2 * brake)),
-      pace: 1 - after / brake,
-    };
-  const rise = Math.max(0, t - period + brake);
-  return {
-    elapsed: travelled + slow + brake * 0.5 + (rise * rise) / (2 * brake),
-    pace: rise / brake,
-  };
+  const since = Math.max(0, t - (period - hold - 2 * brake));
+  const down = Math.min(since, brake);
+  const up = Math.max(0, since - hold - brake);
+  const previous = Math.floor(time / period) * (hold + brake);
+  const loss = previous + since - down + (down * down - up * up) / (2 * brake);
+  return { elapsed: time - reduction * loss, pace: 1 - (reduction * (down - up)) / brake };
 }
 function follow(p: Walker, member: Member, group: Party, elapsed: number, pace: number) {
   const { length, lap, scale, points } = group.lane;
@@ -631,12 +625,11 @@ export class Crowd {
     for (const party of parties) {
       const step = party.stop ? strolling(t + party.delay, party.period, party.stop) : undefined;
       const elapsed = step?.elapsed ?? t;
-      // Modulate distance rather than resetting a walk timer. A group
-      // eases together and remains in place during a scheduled stop.
+      const pace = step?.pace ?? 1;
       const rhythm =
-        elapsed + 0.097 * Math.sin(party.initial + elapsed * (0.48 + 0.32 * party.speed));
+        elapsed + 0.061 * Math.sin(party.initial + elapsed * (0.48 + 0.32 * party.speed));
       for (const member of party.members)
-        follow(this.people[member.id - firstId], member, party, rhythm, step?.pace ?? 1);
+        follow(this.people[member.id - firstId], member, party, rhythm, pace);
     }
     this.stops.length = 0;
     for (const road of crossings) {

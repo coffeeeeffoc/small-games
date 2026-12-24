@@ -1,3 +1,4 @@
+import { walkingRoute } from './wayfinding.mjs';
 import { paper, quiet, ink, rust, mint } from './paint.mjs';
 import {
   places,
@@ -9,7 +10,6 @@ import {
   area,
   distance,
   nodes,
-  route,
   pathLength,
   heading,
 } from './trail.mjs';
@@ -198,7 +198,7 @@ export function levels(a, u, v) {
   }
   const list = missions.filter((d) => d.mode === kind);
   const walk = a.session?.mode === 'free' ? a.camera : null;
-  const lengths = walk ? list.map((d) => pathLength(route(walk, d.start))) : [];
+  const lengths = walk ? list.map((d) => pathLength(walkingRoute(walk, d.start))) : [];
   const closest = lengths.indexOf(Math.min(...lengths));
   const cw = Math.min(245, (u.w - 92) / 4),
     ch = Math.min(u.h - 159, 314),

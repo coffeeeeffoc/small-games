@@ -27,6 +27,7 @@ import {
   phenomena,
   modes,
 } from './trail.mjs';
+import { walkingFeedback, walkingRoute } from './wayfinding.mjs';
 import { reportAt } from './fireworks.ts';
 import { computer } from './race.mjs';
 import { mint, rust } from './paint.mjs';
@@ -34,7 +35,7 @@ import { copy, uid } from './archive.mjs';
 
 export const opening = camera({ x: -362, z: -205 }, -0.265, 0.147);
 const learning = {
-  free: '左侧移动，右侧转身。打开地图就能认路。',
+  free: '空白处拖动行走，拖「环顾」转身',
   detect: '走近物证后查看两面。现场可以倒回重看。',
   tail: '先看外套和包。跟上后，回头时按住隐蔽。',
   odd: '走近异常物品，直接点它。三次误判即结束。',
@@ -196,7 +197,11 @@ export class Field {
     if (s.ranked && !this.dev) void this.record(s);
     const key = 'start-' + mode;
     if (this.settings.guide && !this.data.seen.includes(key) && !s.online) {
-      s.note = { main: learning[mode], sub: '', until: this.clock + 4.8 };
+      s.note = {
+        main: mode === 'free' && !this.host.touch ? 'WASD 行走，拖动鼠标环顾' : learning[mode],
+        sub: mode === 'free' ? '过街请走斑马线' : '',
+        until: this.clock + 4.8,
+      };
       this.done(key);
     }
     this.focusNow();
@@ -361,7 +366,7 @@ export class Field {
       ) {
         s.origin = { ...g.cam };
         s.dest = dest.id;
-        s.path = route(g.cam, dest);
+        s.path = d === 'free' ? walkingRoute(g.cam, dest) : route(g.cam, dest);
       }
       s.metres = pathLength(s.path);
       if ((this.settings.directions || s.assist) && s.metres > 4.1) s.layer.route = s.path;
@@ -403,7 +408,8 @@ export class Field {
       warning = g.warning,
       glance = g.glance;
     const input = this.controls.input(dt);
-    run(g, input, ticks);
+    const barrier = run(g, input, ticks);
+    walkingFeedback(this, pos, input, ticks, barrier);
     this.frame(s, input, ticks);
     if (s.show && reportAt(this.time) > reportAt((g.tick - ticks) / HZ))
       this.sound.play('bloom', this.settings.steady ? 0.21 : 0.43);

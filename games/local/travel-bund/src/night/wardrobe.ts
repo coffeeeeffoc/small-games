@@ -87,7 +87,7 @@ function dress(id: number) {
     jaw: 0.91 + 0.14 * r() + 0.068 * fullness,
     shoulders: 0.944 + r() * 0.118,
     legRatio: (r() - 0.5) * 0.103,
-    length: Math.min(1.537, Math.max(0.985, (female ? 1.229 : 1.299) + strides)),
+    length: Math.min(1.36, Math.max(0.985, (female ? 1.187 : 1.243) + strides)),
     armSwing: 0.57 + 0.49 * r() + (pace - 1.25) * 0.29,
     armBend: 0.066 + 0.247 * r(),
     tilt: (older ? 0.032 : 0.002) + 0.022 * r(),

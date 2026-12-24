@@ -223,6 +223,46 @@ async function mobile(width = 390, height = 844) {
   const before = await state();
   await wait(172);
   assert(distance(before.cam, (await state()).cam) < 0.03);
+
+  const long = Math.max(width, height),
+    short = Math.min(width, height);
+  const scale = Math.min(long / 760, short / 388);
+  for (const [x, y] of [
+    [0.28, 0.36],
+    [0.54, 0.53],
+    [0.76, 0.42],
+    [0.65, 0.79],
+  ]) {
+    await touch('touchStart', point(3, x, y));
+    const pad = (await state()).stick;
+    assert(
+      pad && Math.abs(pad.x - (x * long) / scale) < 1 && Math.abs(pad.y - (y * short) / scale) < 1,
+      'floating stick follows the first contact at ' + [x, y],
+    );
+    await touch('touchMove', point(3, x + 0.054, y + 0.01));
+    assert((await state()).stick.dx > 0.999);
+    assert.equal((await state()).stick.dy, 0);
+    await touch('touchCancel');
+    assert(!(await state()).stick);
+  }
+  for (const direction of [-1, 1]) {
+    const origin = (await state()).cam;
+    await touch(
+      'touchStart',
+      point(4, ((82 + direction * 40) * scale) / long, 1 - (80 * scale) / short),
+    );
+    assert((await state()).stick.dx * direction > 0.999);
+    await wait(275);
+    await touch('touchEnd');
+    const end = (await state()).cam;
+    assert((end.z - origin.z) * direction > 0.2, 'press either horizontal arrow to sidestep');
+  }
+  const yaw = (await state()).cam.yaw;
+  await touch('touchStart', point(5, 1 - (59 * scale) / long, (144 * scale) / short));
+  await touch('touchMove', point(5, 1 - (16 * scale) / long, (144 * scale) / short));
+  await wait(270);
+  await touch('touchEnd');
+  assert((await state()).cam.yaw > yaw + 0.06, 'hold the view handle to look right');
   await click('pause');
   await buttons();
   await shot('touch-' + width);
@@ -367,8 +407,74 @@ async function listening() {
   onlyOnce();
   await context.close();
 }
+async function streets() {
+  const { p, state, click, aim, buttons, shot, wait, context, onlyOnce } = await visit(
+    1280,
+    640,
+    true,
+    '',
+    true,
+  );
+  const cdp = await context.newCDPSession(p);
+  const touch = (type, x, y) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x === undefined ? [] : [{ id: 1, x: 1280 * x, y: 640 * y }],
+    });
+  await click('enter-world');
+  await wait(925);
+  await shot('free-stick');
+  await touch('touchStart', 0.665, 0.775);
+  await touch('touchMove', 0.665, 0.642);
+  await wait(370);
+  assert((await state()).stick.dy < -0.99);
+  await shot('floating-stick');
+  await wait(2150);
+  assert.match((await state()).obstruction, /江边/);
+  await shot('rail-guide');
+  await touch('touchEnd');
+  await wait(1600);
+  assert(!(await state()).obstruction);
+  await click('listen');
+  await touch('touchStart', 0.475, 0.76);
+  await touch('touchMove', 0.475, 0.58);
+  await wait(325);
+  assert.match((await state()).obstruction, /江边/);
+  await shot('listen-guide');
+  await touch('touchCancel');
+  await click('listen-again');
+  await click('stop-listening');
+  await click('map');
+  await click('place-nanjing');
+  await click('teleport');
+  await aim(0, -0.07);
+  await touch('touchStart', 0.66, 0.52);
+  await touch('touchMove', 0.66, 0.32);
+  await wait(4120);
+  const curb = await state();
+  assert.match(curb.obstruction, /斑马线.*左侧/);
+  await shot('curb-stick');
+  await touch('touchEnd');
+  const scale = 640 / 388;
+  await touch('touchStart', (42 * scale) / 1280, 1 - (80 * scale) / 640);
+  await wait(6010);
+  await touch('touchEnd');
+  assert((await state()).cam.z < curb.cam.z - 19);
+  assert(!(await state()).obstruction);
+  await touch('touchStart', 0.3, 0.5);
+  await touch('touchMove', 0.3, 0.35);
+  await wait(3400);
+  await shot('zebra-stick');
+  await wait(4000);
+  await touch('touchEnd');
+  assert((await state()).cam.x > -412, 'cross the street at the zebra line');
+  await buttons();
+  onlyOnce();
+  await context.close();
+}
+
 async function routes() {
-  const { state, click, aim, buttons, walkTo, shot, wait, context, onlyOnce } = await visit(
+  const { p, state, click, aim, buttons, walkTo, shot, wait, context, onlyOnce } = await visit(
     1152,
     564,
     false,
@@ -439,6 +545,21 @@ async function routes() {
     assert.equal((await state()).near, id);
     await wait(910);
     await shot('landmark-' + id);
+    if (id === 'nanjing') {
+      await aim(0, 0);
+      await p.keyboard.down('w');
+      await wait(4200);
+      await p.keyboard.up('w');
+      const curb = await state();
+      assert(curb.cam.x > -436 && curb.cam.x < -435);
+      assert.match(curb.obstruction, /过街请走斑马线.*左侧.*米/);
+      await shot('road-guide');
+      await p.keyboard.down('a');
+      await wait(860);
+      await p.keyboard.up('a');
+      assert((await state()).cam.z < curb.cam.z - 2.4);
+      assert(!(await state()).obstruction);
+    }
     await click('map');
     await buttons();
   }
@@ -577,6 +698,7 @@ try {
     reward,
     practice,
     performance,
+    streets,
     routes,
     listening,
     cases: () => story([1, 2, 3, 4]),

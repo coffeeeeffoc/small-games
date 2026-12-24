@@ -2,7 +2,7 @@
 
 从河南中路沿南京东路走向江边，抬头认钟楼，或过外白渡桥去北岸。自由漫游与各类挑战共用同一座城市。可以先逛一段再选玩法，十二个单人挑战均可直接进入。
 
-[城市与玩法设计](docs/design/city/README.md) · [47 个交互页面](docs/design/city/atlas.html) · [地理数据、来源和误差](docs/design/city/geography.md) · [实录和上架资料](publishing/STATUS.md)
+[城市与玩法设计](docs/design/city/README.md) · [49 个交互页面](docs/design/city/atlas.html) · [地理数据、来源和误差](docs/design/city/geography.md) · [实录和上架资料](publishing/STATUS.md)
 
 ## 第一次玩
 
@@ -12,7 +12,11 @@
 - **异常搜寻**　转身、靠近或变焦看细节，标记不合常理的物件。辅助练习和正式成绩分开。
 - **瞬间记忆（双人对决）**　记住物品的位置，在变化后抢先判断。可与电脑练习、同屏轮流、邀请朋友入房或快速匹配。
 
-桌面用 WASD 行走，拖动画面或用方向键环顾，滚轮变焦。Shift 冲刺，Q 隐蔽，空格或 E 互动，M 看地图，G 切换玩法，P 暂停。触屏左侧摇杆移动，右侧滑动环顾，双指缩放。设置可调灵敏度、声音和画面。单人挑战遇到长时间画面中断会自动暂停。联机对决不因单方离开前台而暂停。
+桌面用 WASD 行走，拖动画面或用方向键环顾，滚轮变焦。Shift 冲刺，Q 隐蔽，空格或 E 互动，M 看地图，G 切换玩法，P 暂停。设置可调灵敏度、声音和画面。单人挑战遇到长时间画面中断会自动暂停。联机对决不因单方离开前台而暂停。
+
+触屏时，按住画面任意空白处拖动就能走。也可以直接按住左下摇杆的方向箭头，拉回圆心或松手停步。按住右侧「环顾」拖动转身，边走边看时用另一根手指拖动画面。静止时双指捏合缩放。
+
+在中山东一路过街请走斑马线。走到路缘会看到最近入口的相对方向和距离。碰到挡墙先找台阶，遇到扶手从两端绕过。需要连续指路时，打开街区图，选好地点后点「步行导航」。
 
 ## 场景和玩法如何分开维护
 
@@ -23,7 +27,7 @@
 ## 开发与复验
 
 1. 游戏目录运行 `pnpm dev`。改地理数据后按[复验步骤](docs/design/city/geography.md)重新导出地图与地点卡。
-2. 执行 `pnpm test`、`pnpm build`，再以 `pnpm preview --port 4197` 提供构建结果。浏览器用例可用环境变量 `GAME_URL` 指定地址。运行 `pnpm test:browser`、`pnpm test:routes`、`pnpm test:performance`，也可分别用 `node tests/night-browser.mjs cases`、`tail`、`puzzles` 复验三组挑战。
+2. 执行 `pnpm test`、`pnpm build`，再以 `pnpm preview --port 4197` 提供构建结果。浏览器用例可用环境变量 `GAME_URL` 指定地址。运行 `pnpm test:browser`、`pnpm test:mobile`、`node tests/night-browser.mjs streets`、`pnpm test:routes`、`pnpm test:performance`，也可分别用 `node tests/night-browser.mjs cases`、`tail`、`puzzles` 复验三组挑战。
 3. 在仓库根目录用 PowerShell 设置 `$env:SMALL_GAMES_BUILD_PROFILE='travel-bund'` 后运行 `pnpm build:games`。微信开发者工具导入 `outputs/platform-packages/wechat-minigame/game/`，TapTap H5 使用 `outputs/platform-packages/taptap-h5/game.zip`。默认联机测试配置关闭激励广告。微信未配置专用 AppID 时使用游客模式。
 4. 参照[本地演练环境](../../../docs/operations/local-game-rehearsal.md)部署测试包并在本地后管启用本游戏。将 `GAME_URL` 设为本地隧道的 `/games-test/play/travel-bund/` 完整 HTTPS 地址。在游戏目录运行 `pnpm test:linked`、`node tests/linked.mjs campaign` 和 `node tests/linked.mjs recovery`。会写入独立的测试访客、房间与结算记录。
 5. 发布 TapTap H5 时，在上述单游戏配置下按[广告接入要求](../../../docs/operations/taptap-rewarded-ads.md)核实本应用的横屏广告位。通过 `TRAVEL_BUND_PRODUCTION_API_URL` 和 `TRAVEL_BUND_TAPTAP_H5_AD_UNIT_ID` 提供正式接口和该广告位。使用 `pnpm build:games --target taptap-h5 --build-type production --dry-run` 核实只选中本游戏、正式地址、联网和激励均开启、开发入口关闭，再移除 `--dry-run` 构建并复核 ZIP 和 `build.json`。视频机会仅在单人挑战失误用尽后出现，完整观看可恢复一次判断，继续游戏转为练习，不计榜单和奖励。

@@ -15,6 +15,7 @@ import {
   distance,
   clamp,
 } from './trail.mjs';
+import { walkingRoute } from './wayfinding.mjs';
 import { eastBank } from './quays.ts';
 import { blocks } from './facades.ts';
 
@@ -40,7 +41,7 @@ export function mapPage(a, u, v) {
   }
   const id = v.selected,
     pt = free ? nodes[id] : goal;
-  const line = pt ? route(p, pt) : null;
+  const line = pt ? (free ? walkingRoute : route)(p, pt) : null;
   const desc = free ? places[id][0] : s.run.def.zone;
   u.header('外滩街区图', () => a.back(), area(p));
   const ox = 31,
@@ -239,7 +240,14 @@ export function mapPage(a, u, v) {
       const py = oy + 4 + i * 41;
       if (v.selected === k) u.panel(left, py, w, 38, '#254343', u.gold);
       u.text(places[k][0], left + 12, py + 18, 16, k === id ? u.gold : paper, 'left', w - 87);
-      u.text(Math.round(pathLength(route(p, k))) + ' m', left + w - 9, py + 18, 14, quiet, 'right');
+      u.text(
+        Math.round(pathLength(k === id ? line : walkingRoute(p, k))) + ' m',
+        left + w - 9,
+        py + 18,
+        14,
+        quiet,
+        'right',
+      );
       u.hot('place-' + k, places[k][0], left, py, w, 40, () => {
         v.selected = k;
         v.center = null;

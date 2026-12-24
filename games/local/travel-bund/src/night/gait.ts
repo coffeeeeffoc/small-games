@@ -17,13 +17,13 @@ function traits(id: number) {
     spring = r(),
     reach = r();
   return {
-    support: 0.644 - 0.069 * energy + 0.018 * (r() - 0.5),
-    lead: 0.252 + reach * 0.024,
+    support: 0.619 - 0.064 * energy + 0.018 * (r() - 0.5),
+    lead: 0.302 + reach * 0.019,
     split: (r() - 0.5) * 0.033,
     track: 0.066 + 0.033 * r(),
     splay: 0.021 + 0.165 * r(),
     arc: 0.009 + 0.036 * r(),
-    toe: 0.406 + 0.217 * energy + 0.071 * spring,
+    toe: 0.345 + 0.196 * energy + 0.071 * spring,
     heel: 0.116 + 0.168 * reach,
     lift: 0.024 + 0.035 * spring + 0.016 * energy,
     bounce: 0.011 + 0.013 * spring + 0.004 * energy,
@@ -59,7 +59,7 @@ export function castBuild(id: number, coat: number) {
   return {
     size: (sex ? 0.938 : 0.992) + 0.032 * Math.sin(id * 23.1),
     build: 1 + 0.043 * Math.cos(id * 17.45) + (id % 3 === 1 && !sex ? 0.058 : 0),
-    length: 1.27 + 0.157 * Math.cos(id * 3.4) - sex * 0.045,
+    length: 1.23 + 0.125 * Math.cos(id * 3.4) - sex * 0.045,
     phase: id * 0.235,
   };
 }
@@ -68,6 +68,7 @@ type Proportions = Pick<Visitor, 'size' | 'build' | 'length' | 'phase'>;
 type Contact = { x: number; z: number; yaw: number };
 export type Footwork = {
   cycle: number;
+  cadence: number;
   settle: number;
   sprint: number;
   drive: number;
@@ -117,7 +118,7 @@ function landing(
     b = Math.sin(p.yaw);
   const near = side > 0 ? state.left : state.right;
   const other = side > 0 ? state.right : state.left;
-  const lead = (style.lead - 0.089 * state.sprint + remaining) * state.drive;
+  const lead = (style.lead - 0.136 * state.sprint - 0.047 * state.steps + remaining) * state.drive;
   const heading = state.turn * (0.114 + Math.min(0.089, remaining));
   const track = (style.track + (1 - state.drive) * 0.025) * size * build * side;
   const sideways = (state.dx * b - state.dz * a) * state.drive * style.lead;
@@ -238,6 +239,7 @@ export function advanceFeet(
     const cycle = p.metres / length + v.phase;
     state = p.feet = {
       cycle,
+      cadence: 0,
       steps,
       settle: cycle,
       sprint,
@@ -265,7 +267,7 @@ export function advanceFeet(
   // Keep taking short steps while slowing or turning. Finish transferring
   // weight if the route stops in the middle of the recovery stroke.
   const across = Math.abs(dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / dt;
-  const linear = Math.max(speed / length, Math.min(0.77, speed * 3), across * 1.44);
+  const linear = Math.max(speed / length, Math.min(0.81, speed * 2.4), across * 1.31);
   const natural = Math.hypot(linear, angular * 0.474);
   let demand = natural;
   // A short step out of a pivot cannot support a full-speed departure.
@@ -280,11 +282,22 @@ export function advanceFeet(
     const left = (0.52 - 0.106 * steps) * v.size - Math.hypot(ax - dx, az - dz);
     demand = Math.max(demand, ((style.support + 0.014 - f) * speed) / Math.max(0.031, left));
   }
-  const rate = Math.min(1.566 - 0.387 * steps, demand);
+  // Smooth the beat separately from translation: short changes of
+  // direction should shorten the next stride, not freeze the swinging leg.
+  // A planted foot near its reach limit still has priority over smoothing.
+  const response = state.cadence ? 1 - Math.exp(-dt * (steps ? 16 : 9)) : 1;
+  state.cadence += (natural - state.cadence) * response;
+  const rate =
+    natural <= 0.227
+      ? 0
+      : Math.min(
+          1.566 - 0.387 * steps,
+          Math.max(state.cadence, natural * 0.85, demand > natural ? demand : 0),
+        );
   const drive = natural > 0.227 ? unit(speed / (length * natural)) : 0;
   state.drive += (drive - state.drive) * filter;
   const old = state.cycle;
-  const beat = 1 + 0.035 * Math.sin(style.phase + old * style.tempo);
+  const beat = 1 + 0.018 * Math.sin(style.phase + old * style.tempo);
   if (rate > 0.227) {
     state.cycle += rate * dt * beat;
     state.settle = Math.ceil((state.cycle + 0.119) * 2) * 0.5 + 0.032;
@@ -337,12 +350,13 @@ export function stride(
   const support = style.support * (1 - sprint) + 0.413 * sprint;
   const swing = Math.max(0, (f - support) / (1 - support));
   const through = ease(swing);
-  const recover = Math.sin(swing * Math.PI) ** 2;
+  const arc = Math.sin(swing * Math.PI);
+  const recover = arc * arc * (1.62 - 0.62 * arc);
   const heel = 1 - ease(unit(f / 0.108));
-  const toe = ease(unit((f - support + 0.171) / 0.171));
+  const toe = ease(unit((f - support + 0.136) / 0.136));
   const roll =
     swing > 0
-      ? style.toe * (1 - ease(unit((swing - 0.057) / 0.583))) -
+      ? style.toe * (1 - ease(unit((swing - 0.112) / 0.51))) -
         style.heel * ease(unit((swing - 0.49) / 0.43))
       : style.toe * toe - style.heel * heel;
   let x = side * (style.track + (1 - drive) * 0.025);
@@ -398,7 +412,7 @@ export function stride(
     lift:
       (style.lift + 0.073 * sprint + (level === undefined ? 0 : 0.043)) *
       recover *
-      (1.31 - 0.56 * swing) *
+      (1.24 - 0.51 * swing + (1 - (state?.steps ?? 0)) * (1 - sprint) * 1.6 * (1 - swing) ** 2) *
       effort,
   };
 }
@@ -417,7 +431,7 @@ export function armPose(
   bend: number,
   load: number,
 ) {
-  const lag = phase - style.drag;
+  const lag = phase - style.drag - 0.016 * (1 - drive);
   const lead = -side * Math.cos(tau * lag);
   const trail = -side * Math.cos(tau * (lag - 0.056));
   const flick = -side * Math.sin(tau * (lag - 0.112));
@@ -433,9 +447,11 @@ export function armPose(
       style.elbow * load +
       style.loose *
         load *
-        (walking * (0.146 * trail + 0.098 * flick) + (1 - effort) * (0.076 + 0.087 * sway)),
+        (walking * (0.103 * trail + 0.072 * flick) + (1 - effort) * (0.076 + 0.087 * sway)),
     spread:
-      style.carry + walking * (0.018 * lead * lead + 0.014 * trail) + Math.max(0, turnOut) * 0.23,
+      style.carry * 0.56 +
+      walking * (0.012 * lead * lead + 0.008 * trail) +
+      Math.max(0, turnOut) * 0.23,
     wrist: style.loose * load * (0.174 * flick * walking + 0.041 * sway),
   };
 }

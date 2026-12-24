@@ -228,10 +228,10 @@ void main(){
    float brightness=dot(cloth,vec3(.29,.59,.12));
    float quilt=step(37.,kind);
    float folds=brightness*(kind-27.-quilt*10.);
-   color.rgb=rgb*clamp(.29+.655*folds,.31,1.21);
+   color.rgb=rgb*clamp(.431+.524*folds,.45,1.16);
    if(quilt>.5){
      float rib=fract(st.y*34.+.045*cos(st.x*121.));
-     color.rgb*=.85+.22*smoothstep(0.,.24,rib)*(1.-smoothstep(.49,1.,rib));
+     color.rgb*=.91+.141*smoothstep(0.,.24,rib)*(1.-smoothstep(.49,1.,rib));
    }
    // Preserve the visible white shirt inside the denim jacket or blazer.
    vec3 shirt=vec3(.819,.816,.811)*brightness*clamp(max(rgb.r,max(rgb.g,rgb.b))*1.3+.51,.60,1.09);

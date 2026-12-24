@@ -214,7 +214,7 @@ const host = {
         return;
       }
       main.setPointerCapture?.(e.pointerId);
-      ctl.down(e.pointerId, ...point(e));
+      ctl.down(e.pointerId, ...point(e), e.pointerType);
     });
     listen(main, 'pointermove', (e) => {
       if (this.locked()) ctl.turn(e.movementX / app.size.scale, e.movementY / app.size.scale);
