@@ -89,6 +89,15 @@ export async function harness({ sharedRewards = false, capture = false } = {}) {
         ? { recordVideo: { dir: path.join(output, 'recordings'), size: { width, height } } }
         : {}),
     });
+    if (process.env.BULLET_QA_BUNDLE && !process.env.GAME_URL) {
+      // Only the local extracted package is under test. The host SDK is a fixture.
+      context.on('request', (request) => {
+        const target = new URL(request.url());
+        if (/^https?:$/.test(target.protocol) && target.origin !== url)
+          errors.push('Unexpected network request to ' + target.origin);
+      });
+      context.on('page', (page) => page.on('websocket', () => errors.push('Unexpected WebSocket')));
+    }
     if (profile || storageDev !== undefined)
       await context.addInitScript(
         ({ profile, storageDev }) => {

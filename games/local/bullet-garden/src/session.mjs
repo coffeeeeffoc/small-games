@@ -32,6 +32,7 @@ export class GardenSession {
     this.hidden = false;
   }
   cancelAd() {
+    if (this.pending) this.adStatus = '已取消，未消耗补给机会';
     this.epoch++;
     this.pending = null;
     this.provider?.cancel?.();

@@ -376,7 +376,7 @@ export class GardenPages {
         bw,
         Math.max(44, gap - 9),
         primary,
-        disabled || !!this.s.pending || this.spinning,
+        disabled || (!!this.s.pending && id !== 'cancel-ad') || this.spinning,
         '',
         primary ? 21 : 18,
       );
@@ -1235,6 +1235,13 @@ export class GardenPages {
       );
     } else {
       this.title(failed ? '花园需要你' : '暂歇片刻', false);
+      if (s.pending) {
+        // Keep an exit if the host returns without a close event. Do not time out a playing video.
+        this.story('potion', '正在等待视频结果…\n取消将放弃本次领取，不扣次数', [
+          ['cancel-ad', '取消等待'],
+        ]);
+        return;
+      }
       const actions: Action[] = [
         failed ? ['finish', '结束并结算', true] : ['resume', '继续战斗', true],
       ];
@@ -1354,7 +1361,11 @@ export class GardenPages {
   }
   act(id: string) {
     const { app, s, p, j } = this;
-    if (s.pending || this.spinning || !this.u.controls.some((c) => c.id === id && !c.disabled))
+    if (
+      (s.pending && id !== 'cancel-ad') ||
+      this.spinning ||
+      !this.u.controls.some((c) => c.id === id && !c.disabled)
+    )
       return;
     const [action, arg, offset] = id.split(':');
     if (this.hint && !app.message) app.completeHint(this.hint);
@@ -1591,6 +1602,9 @@ export class GardenPages {
           this.reward = arg;
           this.open('reward');
         }
+        return;
+      case 'cancel-ad':
+        if (s.pending) s.cancelAd();
         return;
       case 'watch':
         this.back();

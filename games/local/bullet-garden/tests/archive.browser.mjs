@@ -98,6 +98,45 @@ try {
     'Stale tab cannot overwrite a new claim. Reload preserves the first transaction exactly once.',
   );
   await first.close();
+  const shared = await h.open({ profile: input });
+  const left = shared.page;
+  await ready(left);
+  const right = await shared.context.newPage();
+  right.on('pageerror', (e) => h.errors.push(e.message));
+  await right.goto(h.url);
+  await ready(right);
+  for (const page of [left, right]) {
+    await page.bringToFront();
+    await go(page, 'camp', 'skip-hint', 'back');
+    assert.equal((await ready(page)).storage.warning, '');
+  }
+  for (const page of [left, right]) {
+    await page.bringToFront();
+    await go(page, 'settings', 'skip-hint');
+    const data = await ready(page);
+    assert.equal(data.storage.warning, '');
+    assert(data.guide.includes('camp') && data.guide.includes('settings'));
+  }
+  await left.bringToFront();
+  await go(left, 'setting:reduced', 'back');
+  await ready(left);
+  await right.bringToFront();
+  await go(right, 'setting:leftHanded', 'back');
+  assert.match((await ready(right)).storage.warning, /其他窗口已更新设置/);
+  await go(right, 'quests', 'claim:sign', 'back');
+  const afterClaim = await ready(right);
+  assert.equal(afterClaim.profile.coins, input.coins + 30);
+  await right.reload();
+  const afterReload = await ready(right);
+  assert.equal(afterReload.storage.warning, '');
+  assert.deepEqual(afterReload.profile, afterClaim.profile);
+  assert.equal(afterReload.settings.reduced, true);
+  assert.equal(afterReload.settings.leftHanded, false);
+  assert(afterReload.guide.includes('task-day'));
+  report.checks.push(
+    'Identical hint writes converge. A settings conflict cannot suppress a later wallet or guide save.',
+  );
+  await shared.close();
   const blocked = await h.open({
     profile: input,
     sdk: () => {

@@ -112,12 +112,14 @@ try {
     ...window.SmallGamesPublishingConfig,
     bridge: window.SmallGamesRewardAds?.available,
     game: window.SmallGamesH5Package?.game,
+    offline: window.SmallGamesH5Package?.offline,
   }));
   assert.equal(config.platform, 'taptap-h5');
   assert.equal(config.adMode, 'host');
   assert(config.adsEnabled && config.bridge);
   if (bundle) {
     assert.equal(config.game, 'bullet-garden');
+    assert.equal(config.offline, true);
     assert.match(config.adUnitId, /^\d+$/);
     assert.equal(config.rewardedAdUnitId, config.adUnitId);
     assert(!config.interstitialAdUnitId, 'No interstitial placement');
@@ -205,6 +207,30 @@ try {
   await collideUntil(s, (x) => x.screen === 'playing' && x.state.player.hp <= 70);
   await tap(p, 'pause');
   const oldHP = (await snapshot(p)).state.player.hp;
+  await tap(p, 'ad:supply');
+  await tap(p, 'watch');
+  await p.waitForFunction(() => window.__mockSDK.ads.at(-1)?.shown);
+  const lostClose = await p.evaluate(() => window.__mockSDK.ads.length - 1);
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await p.waitForFunction(() =>
+    window.__bulletGarden.snapshot().buttons.some((b) => b.id === 'cancel-ad'),
+  );
+  assert((await snapshot(p)).ads.pending);
+  await p.screenshot({ path: path.join(output, 'ads-mockSDK-waiting.png') });
+  await tap(p, 'cancel-ad');
+  await p.waitForFunction(() => !window.__bulletGarden.snapshot().ads.pending);
+  await p.evaluate((id) => window.__mockSDK.close(id, { isEnded: true }), lostClose);
+  a = await snapshot(p);
+  assert.equal(a.screen, 'paused');
+  assert.equal(a.state.player.hp, oldHP);
+  assert.match(a.ads.status, /已取消/);
+  assert.equal(a.ads.used.supply, false);
+  assert(a.buttons.some((b) => b.id === 'resume' && !b.disabled));
+  assert(a.buttons.some((b) => b.id === 'ad:supply' && !b.disabled));
+  report.checks.push(
+    'Missing close after focus: opt out, ignore late completion, resume or retry without consuming the supply',
+  );
   await p.evaluate(() => (window.__mockSDK.mode = 'opening'));
   await tap(p, 'ad:supply');
   await tap(p, 'watch');
@@ -232,6 +258,7 @@ try {
   report.checks.push('Every SDK instance received the configured placement');
   await s.close();
   assert.deepEqual(h.errors, []);
+  if (bundle) report.checks.push('Offline package, only local resources under the simulated host');
   report.passed = true;
 } finally {
   await writeFile(path.join(output, 'ads-mockSDK-report.json'), JSON.stringify(report, null, 2));

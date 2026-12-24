@@ -656,7 +656,7 @@ export class BulletGarden extends Component {
     if (
       !button ||
       this.session.hidden ||
-      this.session.pending ||
+      (this.session.pending && button.id !== 'cancel-ad') ||
       (this.session.screen !== 'playing' && this.archive.pending)
     )
       return;
