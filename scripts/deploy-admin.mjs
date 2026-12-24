@@ -460,6 +460,7 @@ const controlHelpers = {
   'migrations/028-chase-thief-club.sql': 'infra/migrations/028-chase-thief-club.sql',
   'migrations/029-travel-bund-club.sql': 'infra/migrations/029-travel-bund-club.sql',
   'migrations/030-courtyard-chess-club.sql': 'infra/migrations/030-courtyard-chess-club.sql',
+  'migrations/031-letters-words2-club.sql': 'infra/migrations/031-letters-words2-club.sql',
 };
 
 export function controlInput(args) {

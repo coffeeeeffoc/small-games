@@ -1,5 +1,7 @@
 import { miniIslands, validDay } from './challenge.js';
 import { validateBook } from './library.js';
+import { unpackSenior } from './voyage/lexicon.js';
+import { openAtlas, unpackTextbook } from './voyage/school.js';
 
 export function nativeToday(now = Date.now()) {
   return new Date(now + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -24,11 +26,12 @@ export function nativeIslandInvitation(state) {
     query: `game=letters-words2&${params}&v=1` };
 }
 
-export function createNativeLibrary(sdk, assetBase = 'assets/english-dict/') {
+export function createNativeLibrary(sdk, assetBase = 'assets/english-dict/',loadBooks) {
   const cache = new Map();
   let catalog;
-  function readJson(path) {
-    if (!/^(?:catalog\.json|books\/[A-Za-z0-9_-]+\.json)$/.test(path)) return Promise.reject(new Error('词库路径无效。'));
+  async function readJson(path) {
+    if(loadBooks)await loadBooks();
+    if (!/^(?:catalog\.json|senior\.json|school\.json|books\/[A-Za-z0-9_-]+\.json)$/.test(path)) return Promise.reject(new Error('词库路径无效。'));
     return new Promise((resolve, reject) => {
       const failed = () => reject(new Error('教材读取失败，请重试。'));
       try {
@@ -48,9 +51,22 @@ export function createNativeLibrary(sdk, assetBase = 'assets/english-dict/') {
       if (!Array.isArray(value?.books) || !Array.isArray(value?.publishers)) throw new Error('教材目录无效。');
       catalog = value; return catalog;
     },
+    async shelf() {
+      const base=await this.catalog();
+      if(base.school)return base;
+      try {
+        base.school=openAtlas(await readJson('school.json'));
+        return base;
+      } catch {
+        return {...base,schoolIssue:'同步教材读取失败，仍可使用原有词库。'};
+      }
+    },
     async book(book) {
       if (cache.has(book.id)) return cache.get(book.id);
-      const value = validateBook(await readJson(book.url), book);
+      if(book.sync)return validateBook(unpackTextbook(book),book);
+      const json=await readJson(book.url);
+      const value = validateBook(book.id==='ecdict-gk'?unpackSenior(json):json,book);
+      if(cache.size>=6)cache.delete(cache.keys().next().value);
       cache.set(book.id, value); return value;
     },
     clear() { cache.clear(); catalog = null; },

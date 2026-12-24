@@ -386,6 +386,7 @@ async function controlWorkspace(folder) {
     'infra/migrations/028-chase-thief-club.sql',
     'infra/migrations/029-travel-bund-club.sql',
     'infra/migrations/030-courtyard-chess-club.sql',
+    'infra/migrations/031-letters-words2-club.sql',
     'infra/migrations/014-player-sessions.sql',
   ]) {
     await mkdir(path.dirname(path.join(workspace, name)), { recursive: true });
@@ -414,6 +415,7 @@ async function controlWorkspace(folder) {
       'infra/migrations/028-chase-thief-club.sql',
       'infra/migrations/029-travel-bund-club.sql',
       'infra/migrations/030-courtyard-chess-club.sql',
+      'infra/migrations/031-letters-words2-club.sql',
     ]);
     await writeFile(
       path.join(workspace, name),

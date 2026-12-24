@@ -378,6 +378,9 @@ test('runtime bundle includes multiplayer carrom physics and level data without 
       'games/local/cops-robbers/src/engine.js',
       'games/local/cops-robbers-realtime/src/engine.js',
       'games/local/letters-words2/engine.js',
+      'games/local/letters-words2/challenge.js',
+      'games/local/letters-words2/voyage/campaign.js',
+      'games/local/letters-words2/voyage/web.js',
       'games/local/vibeJam-myself-history-guess/src/index.js',
       'games/local/vibeJam-myself-history-guess/public/data.json',
       'games/submodules/xiangqi-five/game.js',
@@ -391,6 +394,9 @@ test('runtime bundle includes multiplayer carrom physics and level data without 
     for (const filename of ['core.mjs', 'content.mjs', 'friends-core.mjs', 'friends-content.mjs'])
       await stat(path.join(destination, 'games/local/carrom-club/src', filename));
     await assert.rejects(stat(path.join(destination, 'games/local/carrom-club/src/main.mjs')), {
+      code: 'ENOENT',
+    });
+    await assert.rejects(stat(path.join(destination, 'games/local/letters-words2/voyage/web.js')), {
       code: 'ENOENT',
     });
   } finally {
@@ -452,7 +458,6 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'games/local/carrom-club/src/club-wallet.mjs',
       'games/local/cops-robbers/src/index.js',
       'games/local/cops-robbers-realtime/src/index.js',
-      'games/local/letters-words2/engine.js',
       'games/local/vibeJam-myself-history-guess/src/index.js',
       'games/local/vibeJam-myself-history-guess/public/index.html',
       'games/submodules/xiangqi-five/game.js',
@@ -462,6 +467,10 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       await put(name);
     for (const name of [
       'services/runtime-api/rules/flick.mjs',
+      'services/runtime-api/rules/letters-campaign.mjs',
+      'games/local/letters-words2/engine.js',
+      'games/local/letters-words2/challenge.js',
+      'games/local/letters-words2/voyage/campaign.js',
       'games/local/flick-arena/src',
       'services/runtime-api/rules/ranked-games.mjs',
       'services/runtime-api/rules/club-challenges.mjs',
@@ -539,14 +548,29 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
         'cops-robbers',
         'xiangqi-five',
         'courtyard-chess',
+        'letters-words2',
       ],
     );
+    const ciyu = rankedRules.find((item) => item.id === 'letters-words2');
+    const start = ciyu.create('campaign', 7, '1');
+    const words = ['forest', 'flower', 'leaf', 'river', 'bird', 'sunshine'];
+    const frames = start.order.map((i) => ({ ticks: 0, input: { answer: words[i] } }));
+    assert.equal(frames.length, 6);
+    assert.deepEqual(ciyu.result(ciyu.apply(start, frames)), {
+      complete: true,
+      eligible: true,
+      score: 1,
+      secondary: 0,
+    });
     for (const id of ['cops-robbers', 'xiangqi-five', 'courtyard-chess']) {
       const game = rankedRules.find((item) => item.id === id);
       for (const board of game.boards) assert(game.create(board.id, 7, '1').position);
     }
-    const photo = rankedRules.find((item) => item.id === 'travel-bund');
-    assert.equal(photo.create('campaign', 7, '1').run.def.goals[0], 'pearl');
+    const bund = rankedRules.find((item) => item.id === 'travel-bund');
+    const firstCase = bund.create('campaign', 7, '1').run.def;
+    assert.equal(firstCase.id, '1');
+    assert.equal(firstCase.mode, 'detect');
+    assert.equal(firstCase.start, 'plazaS');
     const pursuit = rankedRules.find((item) => item.id === 'chase-thief');
     const run = pursuit.create('campaign', 7, 'port-1');
     pursuit.apply(run, [{ ticks: 120, input: { actions: [] } }]);

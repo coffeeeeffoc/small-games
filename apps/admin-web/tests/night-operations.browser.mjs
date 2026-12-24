@@ -474,6 +474,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     'chase-thief',
     'travel-bund',
     'courtyard-chess',
+    'letters-words2',
   ];
   await page.route(
     /\/api\/control\/carrom-announcements(?:\/(?:draft|publish))?\?view=linked$/,
@@ -605,6 +606,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     ['小贼哪里跑', 'chase-thief'],
     ['外滩漫游', 'travel-bund'],
     ['童年石子棋', 'courtyard-chess'],
+    ['词屿', 'letters-words2'],
     ['我的果园', 'my-orchard'],
   ]) {
     await tap(page.locator('.ant-select').filter({ has: page.locator('#bulletin-game') }));

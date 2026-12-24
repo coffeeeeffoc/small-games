@@ -6,3 +6,5 @@ test-results/
 playwright-report/
 
 dist/
+build/
+outputs/

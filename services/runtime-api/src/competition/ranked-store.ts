@@ -1,3 +1,4 @@
+import { assertClubLevel } from '../carrom/board-rules.js';
 import { configureSkybound, creditSkybound } from '../carrom/wallet.js';
 import { recordRankedClear } from '../carrom/rankings.js';
 import { publishedNightRelease, retainedRule, type NightRelease } from './night-release.js';
@@ -59,18 +60,7 @@ export function createRankedStore(
         );
         run.killEpoch = policy?.killEpoch ?? 0;
         const rule = retainedRule(rules, run.game, run.version, release?.ranked)!;
-        if (run.game === 'chase-thief' || run.game === 'courtyard-chess') {
-          const puzzles = run.game === 'courtyard-chess';
-          const level = puzzles
-            ? (run.state as { number: number }).number
-            : (run.state as { run: { level: number } }).run.level;
-          if (level > 1) {
-            const unlocked = await tx.execute(
-              sql`select 1 from runtime.club_clears where game=${run.game} and player_id=${run.playerId} and mode=${puzzles ? 'tactics' : 'campaign'} and level=${level - 1}`,
-            );
-            if (!unlocked.length) throw new CompetitionError('LEVEL_LOCKED', 422);
-          }
-        }
+        await assertClubLevel(tx, run);
         if (run.game === 'skybound-odyssey') await configureSkybound(tx, run.playerId, run.state);
         if (run.game === 'night-overwatch' && rule.progression && rule.configure) {
           run.loadout = run.offline

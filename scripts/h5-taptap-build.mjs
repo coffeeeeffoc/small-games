@@ -67,13 +67,19 @@ const tapCompilerKeys = new Set(
   }),
 );
 
-export function compilerEnvironment(env = process.env) {
+export function compilerEnvironment(env = process.env, games = []) {
   const allowed =
     /^(?:PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|LANG|LC_[A-Z_]+|CI|COCOS_CREATOR|KART_PREBUILT_DIR|CARROM_CLUB_PREBUILT_DIR|NIGHT_OVERWATCH_PREBUILT_DIR|HOMEBOUND_STATION_PREBUILT_DIR|MERGE_FRONT_PREBUILT_DIR|TETRACUBE_PREBUILT_DIR|PLACE_AND_CLEAR_PREBUILT_DIR|BULLET_GARDEN_PREBUILT_DIR|TOWER_BRAKE_PREBUILT_DIR|TIANXIA_PREBUILT_DIR|H5_ADS_ENABLED|COMPETITION_SERVICE_ENABLED|COMPETITION_PUBLIC_API_URL|COMPETITION_LOCAL_BACKEND)$/i;
   return {
     ...Object.fromEntries(
       Object.keys(env)
-        .filter((name) => allowed.test(name) || tapCompilerKeys.has(name.toUpperCase()))
+        .filter(
+          (name) =>
+            allowed.test(name) ||
+            tapCompilerKeys.has(name.toUpperCase()) ||
+            (games.includes('letters-words2') &&
+              ['CIYU_ASSET_URL', 'CIYU_BOOK_MIRROR'].includes(name)),
+        )
         .map((name) => [name, env[name]]),
     ),
     NODE_OPTIONS: '--max-old-space-size=512',
@@ -495,14 +501,17 @@ export async function buildH5Packages(
         const name = `${game}${buildOnly ? '-taptap-h5' : ''}${settings ? '-' + settings.buildType : ''}-ads-${ads ? 'on' : 'off'}-service-${service ? 'on' : 'off'}`;
         const directory = path.join(output, name),
           dist = path.join(directory, 'dist');
-        const buildEnv = compilerEnvironment({
-          ...compilerEnvironment(env),
-          H5_ADS_ENABLED: ads ? '1' : '0',
-          COMPETITION_SERVICE_ENABLED: service ? '1' : '0',
-          COMPETITION_LOCAL_BACKEND: local ? '1' : '0',
-          ...(settings ? { COMPETITION_PUBLIC_API_URL: service ? settings.apiUrl : '' } : {}),
-          ...(prebuilt ? { [prebuiltKey]: prebuilt } : {}),
-        });
+        const buildEnv = compilerEnvironment(
+          {
+            ...compilerEnvironment(env, [game]),
+            H5_ADS_ENABLED: ads ? '1' : '0',
+            COMPETITION_SERVICE_ENABLED: service ? '1' : '0',
+            COMPETITION_LOCAL_BACKEND: local ? '1' : '0',
+            ...(settings ? { COMPETITION_PUBLIC_API_URL: service ? settings.apiUrl : '' } : {}),
+            ...(prebuilt ? { [prebuiltKey]: prebuilt } : {}),
+          },
+          [game],
+        );
         if (version)
           Object.assign(buildEnv, {
             NIGHT_BUILD_VERSION: version.version,

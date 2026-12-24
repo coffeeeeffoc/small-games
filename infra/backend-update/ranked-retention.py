@@ -12,6 +12,7 @@ UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 GAMES = (
     'cage-rescue', 'tower-brake', 'night-overwatch', 'tetracube', 'skybound-odyssey',
     'chase-thief', 'travel-bund', 'cops-robbers', 'xiangqi-five', 'courtyard-chess',
+    'letters-words2',
 )
 MODULE = 'file:///app/services/runtime-api/dist/competition/ranked-maintenance.js'
 STOP_REQUESTED = False

@@ -126,6 +126,21 @@ export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].in
 // probabilities use the same contract on the client and on the authoritative server.
 export function gameGoods(game) {
   if (game === 'carrom-club') return GOODS;
+  if (game === 'letters-words2')
+    return [
+      ['dusk', '主题', '橘子晚霞', 30, '夕阳落在港湾，灯塔亮起暖橙灯火。'],
+      ['polar', '主题', '极光夜航', 40, '深色手记、月光海岸和极光灯塔。'],
+      ['jade', '主题色', '翡翠绿', 15, '操作按钮与进度标记改为翡翠绿。'],
+      ['berry', '主题色', '树莓红', 15, '操作按钮与进度标记改为树莓红。'],
+      ['drop', '音效', '水滴', 15, '回答正确时响起清脆的水滴声。'],
+      ['ink', '音效', '盖章', 15, '回答正确时响起印章的轻响。'],
+      ['spark', '特效', '金色星屑', 20, '回答正确时，金色星屑向两侧散开。'],
+      ['bubble', '特效', '海上泡沫', 20, '答对时浮起透明的海洋气泡。'],
+      ['sail', '转场', '扬帆', 20, '新一页从右边轻轻滑入。'],
+      ['iris', '转场', '望远镜', 25, '圆形视野展开，露出下一页。'],
+      ['boat', '头像', '小帆船', 10, '把本机手记头像换成海上帆船。'],
+      ['compass', '头像', '罗盘', 10, '把本机手记头像换成黄铜罗盘。'],
+    ].map(([id, slot, name, price, detail]) => ({ id, slot, name, price, detail }));
   if (game === 'travel-bund')
     return [
       ['amber', '主题', '琥珀晚霞', 30, '窗光、江面和菜单染成暖铜色。'],

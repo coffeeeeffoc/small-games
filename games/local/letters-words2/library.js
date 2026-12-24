@@ -1,6 +1,10 @@
 // Downloaded vocabulary is verified before entering the local cache.
 import { letters, validateEntries } from './engine.js';
 import { openScreen } from './mobile-ui.js';
+import { safeBookPath, fromMirror } from './voyage/resources.js';
+import { unpackSenior } from './voyage/lexicon.js';
+import { openAtlas, unpackTextbook } from './voyage/school.js';
+import atlas from './voyage/atlas-id.js';
 
 export function validateBook(data, book) {
   if (data?.id !== book.id || !Array.isArray(data.entries) || data.entries.length !== book.count) throw new Error('词库不完整，请重试下载。');
@@ -20,7 +24,10 @@ export function practiceBatches(entries) {
     const [value] = validateEntries([entry]);
     const existing = words.get(value.word);
     if (!existing) words.set(value.word, value);
-    else if (!existing.meaning.includes(value.meaning)) existing.meaning += `；${value.meaning}`;
+    else {
+      if (!existing.meaning.includes(value.meaning)) existing.meaning += `；${value.meaning}`;
+      if (!existing.phonetic && value.phonetic) existing.phonetic = value.phonetic;
+    }
   }
   const batches = [];
   let batch = [], size = 0;
@@ -45,29 +52,80 @@ async function storedBook(id, value) {
   const db = await database;
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('books', value ? 'readwrite' : 'readonly');
-    const request = value ? transaction.objectStore('books').put(value) : transaction.objectStore('books').get(id);
+    const store=transaction.objectStore('books');
+    const request=value==='list'?store.getAllKeys():value==='clear'?store.clear():value==='delete'?store.delete(id):value?store.put(value):store.get(id);
     transaction.oncomplete = () => resolve(request.result);
     transaction.onerror = transaction.onabort = () => reject(new Error('词库保存失败，本次仍可练习。'));
   });
 }
 
-export async function downloadBook(book, signal) {
-  if (!/^books\/[A-Za-z0-9_-]+\.json$/.test(book.url)) throw new Error('词库路径无效。');
-  let cached;
-  try { cached = await storedBook(book.id); } catch { /* Online practice also works without IndexedDB. */ }
-  if (cached?.revision === book.revision) {
-    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
-    try { return validateBook(cached, book); } catch { /* A corrupt cache is downloaded again. */ }
+const hotBooks = new Map();
+export const cachedBooks = async()=> (await storedBook(null,'list')).filter(k=>k!=='catalog');
+export async function clearBooks(id) {
+  if(id){hotBooks.delete(id);await storedBook(id,'delete');}
+  else{hotBooks.clear();await storedBook(null,'clear');}
+}
+export async function readCatalog() {
+  try {
+    const response = await fetch(new URL('./assets/english-dict/catalog.json', import.meta.url));
+    if (!response.ok) throw new Error('目录不可用');
+    const catalog=await response.json();
+    if (!Array.isArray(catalog?.books)||!Array.isArray(catalog.publishers)) throw new Error('目录无效');
+    try {await storedBook('catalog',{id:'catalog',catalog});}catch{}
+    return catalog;
+  }catch{
+    try{const cached=await storedBook('catalog');if(cached?.catalog)return cached.catalog;}catch{}
+    try{const old=JSON.parse(localStorage.getItem('ciyu-catalog'));if(old?.books)return old;}catch{}
+    throw new Error('教材目录暂时不可用，请重试。');
   }
-  const response = await fetch(new URL(`./assets/english-dict/${book.url}`, import.meta.url), { signal });
-  if (!response.ok) throw new Error(`词库下载失败（${response.status}），请重试。`);
-  const bytes = await response.arrayBuffer();
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  const hash = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
-  if (hash !== book.revision) throw new Error('词库版本校验失败，请刷新后重试。');
-  const data = { ...validateBook(JSON.parse(new TextDecoder().decode(bytes)), book), revision: book.revision };
-  if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
-  try { await storedBook(book.id, data); } catch { /* Keep the verified download available in memory. */ }
+}
+export async function readShelf() {
+  const [base,extra]=await Promise.allSettled([readCatalog(),downloadBook(atlas)]);
+  if(base.status==='rejected' && extra.status==='rejected')throw base.reason;
+  return {
+    ...(base.status==='fulfilled'?base.value:{books:[],publishers:[]}),
+    school:extra.status==='fulfilled'?extra.value.shelf:[],
+    schoolIssue:extra.status==='rejected'?'同步教材加载失败，仍可使用原有词库。':base.status==='rejected'?'原有词库暂不可用。':'',
+  };
+}
+export async function downloadBook(book,signal){
+  if (book.sync) return validateBook(unpackTextbook(book),book);
+  if(!safeBookPath(book.url))throw new Error('词库路径无效。');
+  const active=()=>{if(signal?.aborted)throw new DOMException('Cancelled','AbortError');};
+  active();
+  const hot=hotBooks.get(book.id);
+  if(hot?.revision===book.revision)return hot;
+  const decode=async bytes=>{
+    if(bytes.byteLength!==book.bytes)throw new Error('词库长度校验失败');
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    const hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+    if(hash!==book.revision)throw new Error('词库版本校验失败，请刷新后重试。');
+    const json=JSON.parse(new TextDecoder().decode(bytes));
+    if(book === atlas) return {id:atlas.id, shelf:openAtlas(json),revision:hash};
+    return {...validateBook(book.id==='ecdict-gk'?unpackSenior(json):json,book),revision:hash};
+  };
+  let cached,data;
+  try{
+    cached=await storedBook(book.id);
+    if(cached?.revision===book.revision)data=cached.raw?await decode(cached.raw):book===atlas?null:validateBook(cached,book);
+  }catch{/* Offline or invalid cache. */}
+  active();
+  if(!data){
+    let raw;
+    const load=async bytes=>{const value=await decode(bytes);raw=bytes;return value;};
+    data=await fromMirror(book.url,signal,load);
+    active();
+    if(!data){
+      const response=await fetch(new URL('./assets/english-dict/'+book.url,import.meta.url),{signal});
+      if(!response.ok)throw new Error('词库下载失败（'+response.status+'），请重试。');
+      data=await load(await response.arrayBuffer());
+    }
+    active();
+    try{await storedBook(book.id,{id:book.id,revision:book.revision,raw});}catch{data.volatile=true;}
+  }
+  active();
+  if(hotBooks.size>=6)hotBooks.delete(hotBooks.keys().next().value);
+  hotBooks.set(book.id,data);
   return data;
 }
 
@@ -109,15 +167,7 @@ export function setupLibrary(startPractice) {
     if (catalog) return;
     status('正在读取教材目录…');
     try {
-      try {
-        const response = await fetch(new URL('./assets/english-dict/catalog.json', import.meta.url));
-        if (!response.ok) throw new Error('教材目录暂时不可用，请重试。');
-        catalog = await response.json();
-        try { localStorage.setItem('ciyu-catalog', JSON.stringify(catalog)); } catch { /* Storage may be disabled. */ }
-      } catch (error) {
-        try { catalog = JSON.parse(localStorage.getItem('ciyu-catalog')); } catch { /* Preserve the network error. */ }
-        if (!catalog) throw error;
-      }
+      catalog=await readCatalog();
       $('textbook-publisher').replaceChildren(...catalog.publishers.map(item => option(item.id, item.name)));
       if (catalog.publishers.some(item => item.id === 'fltrp')) $('textbook-publisher').value = 'fltrp';
       fillGrades();

@@ -69,6 +69,7 @@ const supportedTargets = new Map([
         'carrom-club',
         'tower-brake',
         'cage-rescue',
+        'letters-words2',
         'travel-bund',
         'tetracube',
         skybound,
@@ -402,6 +403,7 @@ function planWechatJob(job, target, settings, config) {
   const bundled =
     game === 'travel-bund' ||
     game === 'cage-rescue' ||
+    game === 'letters-words2' ||
     game === 'tetracube' ||
     game === 'tower-brake' ||
     game === 'carrom-club' ||
@@ -441,7 +443,9 @@ function planWechatJob(job, target, settings, config) {
         }
       : {}),
     appId: wechat.appId,
-    ...(['cage-rescue', 'travel-bund'].includes(game) ? { configured: wechat.configured } : {}),
+    ...(['cage-rescue', 'travel-bund', 'letters-words2'].includes(game)
+      ? { configured: wechat.configured }
+      : {}),
     apiUrl: wechat.apiUrl,
     adUnitId: wechat.adUnitId,
     ...(bundled
@@ -460,7 +464,7 @@ export function gameBuildPlan(config, cliBuildType) {
       target.modes.map(([variantAds, backend]) => {
         const settings = gameBuildSettings(config, game, target, cliBuildType);
         const ads =
-          ['cage-rescue', 'travel-bund'].includes(game) && settings.devMode
+          ['cage-rescue', 'travel-bund', 'letters-words2'].includes(game) && settings.devMode
             ? false
             : target.ads === 'configured'
               ? Boolean(target.adUnits[game])
@@ -841,6 +845,7 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
     if (
       job.game === 'travel-bund' ||
       job.game === 'cage-rescue' ||
+      job.game === 'letters-words2' ||
       job.game === 'tetracube' ||
       job.game === 'tower-brake' ||
       job.game === 'carrom-club' ||
@@ -864,22 +869,26 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
           ? await (
               await import('../games/local/travel-bund/native/wechat-build.mjs')
             ).buildBund(job)
-          : job.game === 'cage-rescue'
-            ? await (await import('../games/local/cage-rescue/native/build.mjs')).buildRescue(job)
-            : job.game === 'tetracube'
-              ? await (
-                  await import('../games/local/tetracube/scripts/build.mjs')
-                ).buildTetracube('wechatgame', options)
-              : job.game === 'tower-brake'
+          : job.game === 'letters-words2'
+            ? await (
+                await import('../games/local/letters-words2/native/build.mjs')
+              ).buildCiyu(job, env)
+            : job.game === 'cage-rescue'
+              ? await (await import('../games/local/cage-rescue/native/build.mjs')).buildRescue(job)
+              : job.game === 'tetracube'
                 ? await (
-                    await import('../games/local/tower-brake/scripts/build.mjs')
-                  ).buildTower('wechatgame', options)
-                : wechatCreatorGames.includes(job.game)
-                  ? await buildClub(job.game, 'wechatgame', {
-                      ...options,
-                      buildType: job.buildType || (job.release ? 'production' : 'test'),
-                    })
-                  : await buildCarrom('wechatgame', options);
+                    await import('../games/local/tetracube/scripts/build.mjs')
+                  ).buildTetracube('wechatgame', options)
+                : job.game === 'tower-brake'
+                  ? await (
+                      await import('../games/local/tower-brake/scripts/build.mjs')
+                    ).buildTower('wechatgame', options)
+                  : wechatCreatorGames.includes(job.game)
+                    ? await buildClub(job.game, 'wechatgame', {
+                        ...options,
+                        buildType: job.buildType || (job.release ? 'production' : 'test'),
+                      })
+                    : await buildCarrom('wechatgame', options);
       const directory =
         job.game + (job.ads ? '-ads' : '-no-ads') + (job.backend ? '-online' : '-offline');
       await cp(result.directory, path.join(output, directory), {
@@ -1049,7 +1058,7 @@ export async function main(
         }
       } else {
         const buildEnv = {
-          ...compilerEnvironment(env),
+          ...compilerEnvironment(env, target.games),
           COMPETITION_PUBLIC_API_URL: config.apiUrl ?? '',
         };
         for (const game of h5PackageGames) {
@@ -1149,7 +1158,7 @@ export async function main(
     return { output, ...summary };
   }
   const buildEnv = {
-    ...compilerEnvironment(env),
+    ...compilerEnvironment(env, config.games),
     COMPETITION_PUBLIC_API_URL: config.backend.includes(true) ? (config.apiUrl ?? '') : '',
   };
   for (const [game, id] of Object.entries(config.adUnits))

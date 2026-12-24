@@ -519,8 +519,18 @@ export function createCompetitionStore(
     for (const player of room.players) {
       const result = player.result!;
       if (result.finished && result.eligible && rated) {
-        if (isClubDuel(room.game))
-          await creditClubGame(tx, player.id, 'duel:' + room.code, room.game, undefined, settledAt);
+        if (isClubDuel(room.game)) {
+          // Word races retain the player's best individual result. Limit the
+          // wallet only, without converting that board to cumulative points.
+          const receipt =
+            room.game === 'letters-words2'
+              ? 'duel-day:' +
+                Math.floor((settledAt + 8 * 3600000) / 86400000) +
+                ':' +
+                room.players.find((opponent) => opponent.id !== player.id)!.id
+              : 'duel:' + room.code;
+          await creditClubGame(tx, player.id, receipt, room.game, undefined, settledAt);
+        }
         const previous = rule.duel ? (await ranking(boardOf(rule), player.id, tx)).me : null;
         await record(
           tx,

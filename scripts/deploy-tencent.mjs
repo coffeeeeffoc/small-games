@@ -295,6 +295,8 @@ export async function prepareBackend(destination, workspace = root) {
     'games/local/cops-robbers/src',
     'games/local/cops-robbers-realtime/src',
     'games/local/letters-words2/engine.js',
+    'games/local/letters-words2/challenge.js',
+    'games/local/letters-words2/voyage/campaign.js',
     'games/local/vibeJam-myself-history-guess/src',
     'games/local/vibeJam-myself-history-guess/public',
     'games/submodules/xiangqi-five/game.js',
@@ -432,6 +434,7 @@ async function main() {
     '028-chase-thief-club.sql',
     '029-travel-bund-club.sql',
     '030-courtyard-chess-club.sql',
+    '031-letters-words2-club.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));
   await writeFile(

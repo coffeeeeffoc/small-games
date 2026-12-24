@@ -43,6 +43,7 @@ export const fixtureMigrations = Object.freeze([
   'infra/migrations/028-chase-thief-club.sql',
   'infra/migrations/029-travel-bund-club.sql',
   'infra/migrations/030-courtyard-chess-club.sql',
+  'infra/migrations/031-letters-words2-club.sql',
   'infra/admin-console/migrations/001-admin-auth.sql',
   'infra/admin-console/migrations/002-control-center.sql',
   'infra/admin-console/migrations/003-night-overwatch-control.sql',

@@ -1,3 +1,4 @@
+import { savedValue } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -48,7 +49,7 @@ async function importWords(page, text) {
 }
 
 async function savedGame(page) {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('ciyu-progress')));
+  return JSON.parse(await savedValue(page,'ciyu-progress'));
 }
 
 async function solveActive(page) {
@@ -171,6 +172,7 @@ try {
 
   const unavailable = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
   await unavailable.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { configurable: true, get() { throw new DOMException('Disabled', 'SecurityError'); } });
     Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('Disabled', 'SecurityError'); } });
   });
   const page = await unavailable.newPage();

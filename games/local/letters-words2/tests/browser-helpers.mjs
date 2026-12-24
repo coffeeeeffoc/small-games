@@ -13,13 +13,38 @@ export const browserOptions = {
   headless: true,
 };
 
+export async function savedValue(page,key){
+  return page.evaluate(async key=>{
+    const db=await new Promise((resolve,reject)=>{
+      const open=indexedDB.open('ciyu-voyage');
+      open.onsuccess=()=>resolve(open.result);
+      open.onerror=()=>reject(open.error);
+    });
+    try{
+      return await new Promise((resolve,reject)=>{
+        const read=db.transaction('state').objectStore('state').get(key);
+        read.onsuccess=()=>resolve(read.result??null);
+        read.onerror=()=>reject(read.error);
+      });
+    }finally{db.close();}
+  },key);
+}
+
 export async function activate(page, selector) {
   const control = typeof selector === 'string' ? page.locator(selector) : selector;
-  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await control.tap();
-  else await control.click();
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+    try {await control.tap();return;}
+    catch (e) {
+      // A physical touchscreen on the test machine can affect navigator, even in
+      // the desktop context where the Playwright touch dispatcher is disabled.
+      if (!e.message.includes('The page does not support tap')) throw e;
+    }
+  }
+  await control.click();
 }
 
 export async function continueGame(page) {
+  await page.locator('#voyage').waitFor({state:'attached'});
   if (await page.locator('#resume-button').isVisible()) {
     await activate(page, '#resume-button');
   } else if (await page.locator('#focus-button').isVisible()) {

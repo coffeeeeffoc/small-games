@@ -28,6 +28,7 @@ it('the hourly worker accepts the actual ranked registry and retained Night vers
   );
   expect(JSON.parse(checked)).toEqual(contract.rules);
   expect(contract.rules['night-overwatch']!.length).toBeGreaterThan(1);
+  expect(contract.rules['letters-words2']).toContain('island-route-v1');
   await expect(
     retireRankedRuns([{ game: 'unknown', playerId: randomUUID(), id: randomUUID() }]),
   ).rejects.toMatchObject({ name: 'ZodError' });

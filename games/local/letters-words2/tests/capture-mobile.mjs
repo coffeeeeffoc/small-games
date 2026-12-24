@@ -1,3 +1,4 @@
+import { savedValue } from './browser-helpers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { restoreProgress, findSpelling } from '../engine.js';
@@ -46,7 +47,7 @@ try {
   await capture('pause');
   await continueGame(page);
   for (;;) {
-    const record = await page.evaluate(() => JSON.parse(localStorage.getItem('ciyu-progress')));
+    const record = JSON.parse(await savedValue(page,'ciyu-progress'));
     if (record.completed.length === record.entries.length) break;
     const game = restoreProgress(record.entries, record.completed, Math.random, record.board);
     for (const id of findSpelling(game, game.activeWordId)) await page.locator(`[data-tile-id="${id}"]`).tap();

@@ -59,7 +59,10 @@ const mutation = z
   .strict();
 
 const hasCalendarTasks = (game: ClubGame) =>
-  game === 'chase-thief' || game === 'travel-bund' || game === 'courtyard-chess';
+  game === 'chase-thief' ||
+  game === 'travel-bund' ||
+  game === 'courtyard-chess' ||
+  game === 'letters-words2';
 async function lockedWallet(tx: Tx, id: string, game: ClubGame): Promise<Wallet> {
   const initial = game === skyId ? (await sky()).freshWallet() : (await rules).newWallet();
   await tx.execute(sql`insert into runtime.carrom_wallets(game,player_id,wallet) values(${game},${id},${JSON.stringify(initial)}::jsonb)

@@ -1,3 +1,4 @@
+import { checkCiyuCampaign } from './letters-club.fixture.js';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { openDatabase } from '@coffeeeeffoc/service-kit';
@@ -12,14 +13,14 @@ import type { Rule } from '../src/competition/types.js';
 const url = process.env.COMPETITION_TEST_DATABASE_URL;
 const integration = url ? it : it.skip;
 integration(
-  'four games share HTTP contracts but isolate friends, receipts, rooms and verified scores',
+  'five games share HTTP contracts but isolate friends, receipts, rooms and verified scores',
   async () => {
     if (!url || new URL(url).pathname !== '/competition_test')
       throw new Error('Use only the isolated competition_test database');
     const moduleAt = (file: string) =>
       import(new URL('../rules/' + file + '.mjs', import.meta.url).href);
     const rules: Rule[] = await Promise.all(
-      ['cops', 'realtime', 'chess', 'tetracube'].map(
+      ['cops', 'realtime', 'chess', 'tetracube', 'letters'].map(
         async (name) => (await moduleAt(name)).default,
       ),
     );
@@ -58,7 +59,9 @@ integration(
       for (const rule of rules) {
         const game = rule.id,
           base = '/games/' + game;
-        const guest = () => request('/sessions/guest', undefined, { game });
+        const words = game === 'letters-words2';
+        const guest = () =>
+          words ? store.guestSession({ game }) : request('/sessions/guest', undefined, { game });
         const a = await guest(),
           b = await guest(),
           other = await guest();
@@ -99,14 +102,15 @@ integration(
         const draw = await post('/club/wallet', spin);
         expect(draw.prize).toBeTruthy();
         expect((await post('/club/wallet', spin)).prize).toEqual(draw.prize);
+        const item = words ? 'jade' : 'sea-glass';
         const buy = await post('/club/wallet', {
           requestId: randomUUID(),
           action: 'purchase',
-          id: 'sea-glass',
+          id: item,
         });
-        expect(buy.wallet.owned).toContain('sea-glass');
-        await post('/club/wallet', { requestId: randomUUID(), action: 'equip', id: 'sea-glass' });
-        expect((await get('/club/wallet')).wallet.equipped['主题色']).toBe('sea-glass');
+        expect(buy.wallet.owned).toContain(item);
+        await post('/club/wallet', { requestId: randomUUID(), action: 'equip', id: item });
+        expect((await get('/club/wallet')).wallet.equipped['主题色']).toBe(item);
         const room = await post('/rooms', { visibility: 'private', password: '4444' });
         const { code } = room;
         expect(room.locked).toBe(true);
@@ -203,6 +207,10 @@ integration(
           }
           const board = await get('/club/rankings?board=level-time&mode=quick&level=1');
           expect(board.me.value).toBe(2867);
+          continue;
+        }
+        if (words) {
+          await checkCiyuCampaign(get, post, a);
           continue;
         }
         const chess = game === 'xiangqi-five';

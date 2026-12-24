@@ -1,3 +1,4 @@
+import { savedValue } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, browserOptions, continueGame, goHome, openImport, openSettings, openHelp } from './browser-helpers.mjs';
 
@@ -158,7 +159,7 @@ try {
     if (await waitingWord.count()) {
       await waitingWord.click();
       await page.locator('#hint-button').click();
-      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ciyu-progress')));
+      const saved = JSON.parse(await savedValue(page,'ciyu-progress'));
       assert.deepEqual(saved.review, [], 'unlocking advice without a letter hint never marks a word for review');
       await openWords();
       await page.locator(`[data-word-id="${originalWordId}"]`).click();
@@ -275,7 +276,7 @@ try {
     assert.equal(await page.locator('#win-dialog').evaluate(dialog => dialog.open), true);
     assert.equal(await page.locator('#win-words span').count(), entries.length);
     await assertLayout();
-    const completedProgress = await page.evaluate(() => JSON.stringify(localStorage));
+    const completedProgress = await savedValue(page,'ciyu-progress');
     for (const size of [viewport, { width: 844, height: 390 }]) {
       await page.setViewportSize(size);
       const close = page.locator('#win-dialog [data-close]').last();
@@ -283,7 +284,7 @@ try {
       assert.equal(await page.locator('#win-dialog').evaluate(dialog => dialog.open), false, 'result decoration must not intercept the close button');
       await page.locator('#result-button').click();
       assert.equal(await page.locator('#win-dialog').evaluate(dialog => dialog.open), true);
-      assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), completedProgress, 'closing and reopening results retains completed words');
+      assert.equal(await savedValue(page,'ciyu-progress'), completedProgress, 'closing and reopening results retains completed words');
     }
     await page.setViewportSize(viewport);
     await page.locator('#win-dialog [data-close]').last().click();

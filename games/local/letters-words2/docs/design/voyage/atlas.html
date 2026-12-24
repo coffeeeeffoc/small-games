@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>词屿 · 航海手记交互总图</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #e4ebe7;
+      color: #193f47;
+      font: 16px system-ui;
+      margin: 32px;
+    }
+    section {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, 390px);
+      gap: 26px;
+      justify-content: center;
+    }
+    article {
+      overflow: auto;
+      width: 390px;
+      height: 844px;
+      padding: 18px;
+      background: #f9f6ed;
+      position: relative;
+      border-radius: 20px;
+      box-shadow: 0 6px 30px #183e4822;
+      scrollbar-width: none;
+    }
+    header,
+    footer,
+    .group,
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header {
+      min-height: 50px;
+      font: bold 23px system-ui;
+    }
+    a {
+      display: flex;
+      text-decoration: none;
+      color: inherit;
+      align-items: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 9px 12px;
+      border-radius: 15px;
+      cursor: pointer;
+      font-weight: bold;
+      flex: 1;
+      justify-content: center;
+    }
+    a:hover {
+      outline: 2px solid #f38b4d;
+      transform: translateY(-2px);
+    }
+    a small,
+    small {
+      font: 13px system-ui;
+      color: #647a7a;
+    }
+    header a {
+      font: 14px system-ui;
+      flex: 0;
+      white-space: nowrap;
+    }
+    em {
+      font: italic 14px Georgia;
+      letter-spacing: 1px;
+      color: #a2532e;
+    }
+    i {
+      width: 46px;
+      height: 46px;
+      flex-shrink: 0;
+      background: url(../../../assets/ui/stamps.webp);
+      background-size: 400%;
+    }
+    p {
+      line-height: 1.55;
+      color: #557070;
+    }
+    figure {
+      margin: 8px 0 14px;
+      border-radius: 21px;
+      background: #fffdf7;
+      overflow: hidden;
+      border: 1px solid #dfdacb;
+      box-shadow: 0 4px #ebe5d6;
+    }
+    figure img {
+      width: 100%;
+      display: block;
+    }
+    figcaption {
+      padding: 14px;
+    }
+    strong {
+      flex: 1;
+    }
+    b {
+      font: 700 20px system-ui;
+    }
+    article:target {
+      outline: 5px solid #eb9459;
+    }
+    article h3 {
+      margin: 18px 0 10px;
+    }
+    figure h1 {
+      font: bold 36px Georgia;
+      text-align: center;
+      margin: 45px 0;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .item {
+      background: #fffdf8;
+      border: 1px solid #ded9ca;
+      box-shadow: 0 3px #ede7da;
+      min-height: 72px;
+      justify-content: start;
+    }
+    .single .item {
+      margin: 10px 0;
+    }
+    .action {
+      background: #0c716d;
+      color: #fffdf7;
+      box-shadow: 0 4px #0b5552;
+      margin: 8px 0;
+    }
+    .bar {
+      height: 7px;
+      border-radius: 6px;
+      background: linear-gradient(to right, #e48744 40%, #e7e1d5 40%);
+      margin: 10px 0;
+    }
+    footer {
+      margin-top: 18px;
+      background: #fffdf7;
+      border-radius: 20px;
+    }
+    footer a {
+      flex-direction: column;
+      font-size: 13px;
+      gap: 2px;
+      padding: 7px;
+    }
+    footer i {
+      width: 30px;
+      height: 30px;
+    }
+    details {
+      margin: 8px;
+    }
+    h1,
+    h2,
+    body > p {
+      text-align: center;
+    }
+    aside {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    aside a {
+      display: inline-flex;
+    }
+    article[data-focus] {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(var(--s));
+      z-index: 2;
+      box-shadow: 0 0 0 9999px #173d44da;
+    }
+  </style>
+  <h1>词屿 · 航海手记</h1>
+  <p>交互设计稿 · 390 × 844 · 点入口跟随流程，Esc 回总图。图内词条、进度和金额均为示例。</p>
+  <aside>
+    <a href="#0">今天开始</a><a href="#4">选词</a><a href="#12">对战</a><a href="#16">换装</a>
+  </aside>
+  <section></section>
+  <script>
+    const screens = [
+      [
+        '词屿',
+        '海风来信 · 0 / 10 词',
+        '开始学习 ↗',
+        6,
+        '选词库/0/4,开始拾词/4/10,主题词岛/14/9,单册练习/6/5',
+        '单词卡/1/6,中英配对/7/8,错词本/6/21,好友同题/9/12',
+      ],
+      [
+        '学习',
+        '先选词库，练习时可以切换题型。',
+        '选择词库',
+        4,
+        '单词卡/1/6,英选中/0/7,中选英/3/7,拼写练习/6/20,听音选词/5/7,听音选义/5/7,听音默写/5/20,中英配对/7/8,综合练习/2/7,记忆工坊/14/21,我的词单/6/5,错词本/12/21',
+      ],
+      [
+        '游乐',
+        '和朋友比一局，或自己闯一关。',
+        '去闯关',
+        9,
+        '字母拼盘/4/10,中英配对/7/8,每日词岛/8/10,主题词岛/14/9,对战码头/9/12,排行榜/10/15,任务/6/14,幸运转盘/13/17',
+      ],
+      [
+        '我的',
+        '我的学习记录与海岛收藏。',
+        '查看航海日志',
+        21,
+        '我的计划/6/18,编辑常用/1/19,任务签到/14/14,海岛小铺/11/16,我的背包/12/16,信箱/3/23,幸运转盘/13/17,好友/15/22,设置/2/18,离线缓存/0/24',
+      ],
+      [
+        '选词库',
+        '多选出版社和年级，再勾选整册或具体单元。',
+        '确认选词',
+        5,
+        '✓ 小学/0/4,初中/0/4,高中/0/4,✓ 外研社/0/4,人教社/0/4,✓ 三年级/6/4,上册 · 孙有中/0/5,下册 · 孙有中/0/5',
+      ],
+      [
+        '单元与词量',
+        '所选范围会持续保留。',
+        '用这组词练习',
+        1,
+        '✓ Welcome/1/5,Unit 1/0/5,Unit 2/0/5,整册/0/5,顺序/6/5,随机抽取/2/5,自定数量/6/5,全部/0/5',
+      ],
+      [
+        '单词卡',
+        '先在心里想出词义，再翻面。',
+        '翻看释义',
+        7,
+        '读音/5/6,收藏/3/6,笔记/6/21,暂停/2/11',
+      ],
+      [
+        '英选中',
+        '1 / 10 · 选出对应的中文释义',
+        '下一词',
+        13,
+        'A   海浪/1/13,B   沙子/1/7,C   贝壳/1/7,D   岛屿/1/7,暂停/2/11',
+      ],
+      [
+        '中英配对',
+        '先选一侧，再找另一半。',
+        '查看收获',
+        13,
+        'wave//8,贝壳//8,shell//8,海风//8,breeze//8,海浪//13,暂停/2/11',
+      ],
+      [
+        '主题词岛',
+        '一站一组词，完成后解锁下一站。',
+        '开始挑战',
+        7,
+        '01 海风来信/8/7,02 林间漫游/14/7,03 生活碎片/3/7,04 漫游宇宙/2/7',
+      ],
+      [
+        '字母拼盘',
+        '先看释义再拼字，或先拼出单词再匹配词义。',
+        '开始拼字',
+        25,
+        '平铺顺序/4/25,叠放顺序/4/25,平铺自由/4/25,叠放自由/4/25',
+      ],
+      ['已暂停', '离开后可以继续这一组。', '继续练习', 7, '操作说明/0/7,设置/2/18,返回今日/8/0'],
+      [
+        '对战码头',
+        '同题比拼，按正确数和准确率决胜。',
+        '随机匹配',
+        26,
+        '挑战人机/15/7,同机双人/9/7,创建房间/3/26,输入房号/6/26,房间大厅/8/26,好友/15/22,排行榜/10/15,消息大厅/3/22',
+      ],
+      [
+        '本次收获',
+        '答对 9 词 · 1 词需要巩固',
+        '再练错词',
+        7,
+        '查看词单/6/21,再来一组/8/7,回到今日/0/0',
+      ],
+      [
+        '日常任务',
+        '每天到港，积攒装扮金币。',
+        '领取签到',
+        14,
+        '完成练习/6/1,每周挑战/10/9,成长任务/0/14,去小铺/11/16',
+      ],
+      [
+        '排行榜',
+        '按服务端确认的成绩排名。',
+        '去挑战',
+        12,
+        '对战积分/10/15,胜率/9/15,最高关卡/8/15,单关速通/2/15',
+      ],
+      [
+        '海岛小铺',
+        '先试听或预览，再决定是否购买。',
+        '预览夕照',
+        16,
+        '场景主题/8/16,音效/5/16,转场/14/16,答对动效/3/16,我的背包/12/16',
+      ],
+      [
+        '幸运转盘',
+        '查看每份奖励概率，确认后再转。',
+        '免费转一次',
+        17,
+        '中奖记录/6/17,我的背包/12/16',
+      ],
+      [
+        '设置与计划',
+        '词量、声音、震动与动态偏好',
+        '保存设置',
+        3,
+        '每日目标/6/18,音效/5/18,减少动态/2/18,重看引导/0/1,缓存管理/12/24',
+      ],
+      [
+        '编辑常用',
+        '按想要的顺序点选，移除不常用的入口。',
+        '完成',
+        0,
+        '单词卡/1/19,中英配对/7/19,错词本/6/19,对战/9/19,商城/11/19,全部收起/12/19',
+      ],
+      [
+        '拼写练习',
+        '根据中文拼出完整单词。',
+        '检查拼写',
+        13,
+        'w//20,a//20,v//20,e//20,提示/2/20,撤回/6/20,暂停/2/11',
+      ],
+      [
+        '航海日志',
+        '先复习到期的词，再学习新词。',
+        '复习到期词',
+        6,
+        '收藏/3/6,错词本/6/6,记忆笔记/0/6,分组复习/14/6',
+      ],
+      [
+        '海岛社区',
+        '先打开名片，再加好友、发私信或约战。',
+        '在线玩家',
+        22,
+        '好友/15/22,信箱/3/23,大厅发言/6/22,公开约战/9/26',
+      ],
+      ['信箱', '在这里查收邀请、私信和公告。', '返回社区', 22, '邀请/9/26,公告/3/23,私信/6/22'],
+      [
+        '离线缓存',
+        '清理可重新下载的词库，保留学习记录。',
+        '管理词库',
+        4,
+        '已缓存书册/0/24,学习进度/6/21',
+      ],
+      [
+        '拼出单词',
+        '海浪 · 先选可见的字母。',
+        '确认',
+        13,
+        'W//25,E//25,A//25,V//25,撤回/6/25,提示/2/25,暂停/2/11',
+      ],
+      ['等候上岛', '等待双方准备。掉线后可从对战码头返房。', '准备', 25, '邀请/3/22,取消/2/12'],
+    ];
+    const icon = (n) =>
+      n === ''
+        ? ''
+        : '<i style="background-position:' +
+          ((n % 4) * 100) / 3 +
+          '% ' +
+          (Math.floor(n / 4) * 100) / 3 +
+          '%"></i>';
+    const link = (l, i, t, c = '') =>
+      '<a class="' + c + '" href="#' + t + '">' + icon(i) + l + '</a>';
+    const rows = (s) =>
+      s
+        .split(',')
+        .map((a) => link(...a.split('/'), 'item'))
+        .join('');
+    document.querySelector('section').innerHTML = screens
+      .map(
+        ([label, note, go, dest, options, more], i) =>
+          '<article id="' +
+          i +
+          '"><header>' +
+          (i ? link('‹', '', 0) : icon(8)) +
+          '<strong>' +
+          label +
+          '</strong>' +
+          link('设置', '', 18) +
+          '</header>' +
+          (i === 0 || [9, 13, 16, 11].includes(i)
+            ? '<figure><img src="../../../assets/ui/coast.webp"><figcaption><b>' +
+              note +
+              '</b><div class="bar"></div>' +
+              link(go, '', dest, 'action') +
+              '</figcaption></figure>'
+            : '<p>' +
+              note +
+              '</p>' +
+              ([6, 7, 20, 25].includes(i)
+                ? '<figure><h1>' +
+                  (i === 20 ? '海浪' : i === 25 ? 'W A _ _' : 'wave') +
+                  '</h1></figure>'
+                : '') +
+              (i === 17
+                ? '<center>' +
+                  icon(13).replace('style="', 'style="display:block;width:200px;height:200px;') +
+                  '</center>'
+                : '') +
+              link(go, '', dest, 'action')) +
+          '<div class="' +
+          ([7, 9, 11, 13, 14, 18, 21, 23, 24, 26].includes(i) ? 'single' : '') +
+          '">' +
+          (i === 0 ? '<h3>经典拾词</h3>' : '') +
+          '<nav style="' +
+          ([7, 9, 11, 13, 14, 18, 21, 23, 24, 26].includes(i) ? 'display:block' : '') +
+          '">' +
+          rows(options) +
+          '</nav></div>' +
+          (more
+            ? '<div class="line"><strong>我的常用</strong>' +
+              link('编辑', '', 19) +
+              '</div><nav>' +
+              rows(more) +
+              '</nav>'
+            : '') +
+          '<footer>' +
+          ['今日', '学习', '游乐', '我的'].map((k, j) => link(k, [8, 0, 2, 12][j], j)).join('') +
+          '</footer></article>',
+      )
+      .join('');
+    function focus() {
+      document.querySelector('[data-focus]')?.removeAttribute('data-focus');
+      document.getElementById(location.hash.slice(1))?.setAttribute('data-focus', '');
+      document.body.style.setProperty('--s', Math.min(1, innerHeight / 865, innerWidth / 398));
+    }
+    onhashchange = onresize = focus;
+    onkeydown = (e) => {
+      if (e.key === 'Escape') location.hash = '';
+    };
+    focus();
+  </script>
+</html>

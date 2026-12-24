@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>词屿 · 交互图与运行画面</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #e8eee9;
+      color: #173e45;
+      font:
+        16px/1.55 system-ui,
+        'Microsoft YaHei',
+        sans-serif;
+      margin: 0;
+      padding: 16px;
+    }
+    main {
+      max-width: 812px;
+      margin: auto;
+    }
+    header,
+    nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 23px;
+      letter-spacing: 0.04em;
+      margin: 0;
+    }
+    a {
+      color: #0a706b;
+      text-underline-offset: 4px;
+    }
+    nav {
+      margin: 18px 0 0;
+      flex-wrap: nowrap;
+    }
+    button,
+    select {
+      height: 44px;
+      border: 1px solid #c6d4ce;
+      border-radius: 12px;
+      background: #fffcf6;
+      color: inherit;
+      font: inherit;
+      font-weight: 650;
+      padding: 0 12px;
+      cursor: pointer;
+    }
+    select {
+      flex: 1;
+      min-width: 0;
+    }
+    button {
+      background: #0d706d;
+      color: white;
+      border: none;
+    }
+    p {
+      min-height: 3em;
+      margin: 12px 0 6px;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      justify-items: center;
+    }
+    figure {
+      margin: 0;
+      min-width: 0;
+      width: min(390px, 100%);
+    }
+    figcaption {
+      text-align: center;
+      font-size: 14px;
+      padding: 8px 0;
+      color: #385e61;
+    }
+    .window {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      aspect-ratio: 390/844;
+      box-shadow: 0px 5px 15px #1a53531c;
+    }
+    iframe {
+      width: 400px;
+      height: 868px;
+      border: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+      transform: scale(var(--scale, 1)) translate(-5px, -12px);
+    }
+    img {
+      width: 100%;
+      display: block;
+    }
+    footer {
+      color: #4c676a;
+      margin: 20px 0 10px;
+      font-size: 14px;
+    }
+    @media (max-width: 580px) {
+      section {
+        gap: 7px;
+      }
+      button {
+        padding: 0 9px;
+      }
+      body {
+        padding: 10px;
+      }
+      header {
+        gap: 4px;
+      }
+      nav {
+        gap: 5px;
+      }
+      p {
+        font-size: 14px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>词屿 · 画面对照</h1>
+      <a href="atlas.html">打开可点击的交互图 ↗</a>
+    </header>
+    <nav>
+      <button id="prev">上一页</button
+      ><select id="pick" aria-label="选择页面"></select
+      ><button id="next">下一页</button>
+    </nav>
+    <p id="note"></p>
+    <section>
+      <figure>
+        <figcaption>交互设计稿</figcaption>
+        <div class="window"><iframe inert title="交互设计稿"></iframe></div>
+      </figure>
+      <figure>
+        <figcaption><a id="raw" target="_blank" rel="noopener">运行截图 ↗</a></figcaption>
+        <div class="window"><img id="actual" width="390" alt="词屿运行截图" /></div>
+      </figure>
+    </section>
+    <footer>
+      页面原尺寸均为 390 ×
+      844。用左右键翻页，点运行截图上方的链接可查看原图。图片来自触屏浏览器，联机页使用本地测试服务和测试访客。成绩、昵称、金额和房间状态随对局变化。设计稿为本轮拟定的交互方案。
+    </footer>
+  </main>
+  <script>
+    const scenes = [
+      [
+        '今日',
+        '海港插画下并排放置选词和开练。经典拾词收成一行，给自定义常用入口和复习进度留位置。',
+      ],
+      ['学习', '先选词量和顺序。按识记、拼写、听读和复习分组，可单独折叠。'],
+      ['游乐', '闯关和对战优先。四种拼盘直接可选，经典拾词与奖励入口各自成组。'],
+      ['我的', '学习、装扮和社区分别收拢，学习资料备份放在离线缓存。'],
+      ['选词库', '把多选条件和书册结果拆开。顶栏查看已选，底部一次应用，可保存或清空。'],
+      ['选单元', '整册与逐单元勾选在同页。抽取数量移到学习页，让不同词库共用同一练习偏好。'],
+      ['单词卡', '突出英文和音标。回想后再翻面，自评按钮在揭晓后出现，中英方向可换。'],
+      ['英选中', '四个完整释义选项单列。提交后才显示继续和讲解，答题时收起底栏。'],
+      ['配对', '两列按词长排版，每次最多四对。错配时可看两词的释义并继续。'],
+      ['航线闯关', '八条航线各三站。经典三词主题保留在独立入口，避免混淆关卡进度。'],
+      ['字母拼盘', '四种组合在游乐页选择。这里展示叠放自由的规则、动作示范和开始按钮。'],
+      ['暂停', '暂停时保留进度，继续操作在原组恢复。离开入口和玩法说明分开。'],
+      ['对战码头', '人机、同机、随机和好友各有入口。未联网时优先保留可玩的项目。'],
+      ['结算', '保留海景横幅。这里展示在线闯关通过后的真实成绩、验证、榜单和下一站。'],
+      ['签到任务', '区分钱包，按实际进度领取。已领取、可领取和未完成分别显示。'],
+      ['排行榜', '五种在线榜和本机记录分别查看，标明当前排名和刷新入口。'],
+      ['海岛小铺', '根据钱包展示余额，先选分类和商品，再预览、购买或还原。'],
+      ['幸运转盘', '转盘显示落点，下方列出各奖品的实际概率、消耗以及剩余次数。'],
+      ['每日计划', '每日词数和复习方法单独管理。音效、减少动态和缓存见设置。'],
+      ['编辑常用', '最多六项，选择顺序决定显示位置。可以移除入口或收起首页的游戏分区。'],
+      ['拼写', '可点字母输入或开启系统键盘。把检查、撤回、清空和提示固定在下方。'],
+      ['学习记录', '分开显示到期、错词、收藏和复习记录。空档案保留空状态，避免示例数字。'],
+      ['社区', '好友、消息大厅、信箱和同题赛各自分组，公开交流前提示保护个人信息。'],
+      ['信箱', '私信、邀请、公告和补偿分栏。图中是双访客验证时收到的测试消息。'],
+      ['离线缓存', '分开管理网页离线包、教材和录音，并提供学习档案导出与导入。'],
+      ['拼盘实战', '按真实遮挡、目标和剩余字母绘制棋盘。与固定示例不同，每组都可撤回和重排。'],
+      ['候场', '显示双方名片、准备状态和真实游戏规则。图中为已结束的测试密码房，不展示密码。'],
+    ];
+    const pick = document.getElementById('pick'),
+      frame = document.querySelector('iframe'),
+      picture = document.getElementById('actual');
+    scenes.forEach(([label], i) =>
+      pick.add(
+        new Option(String(i + 1).padStart(2, '0') + ' / ' + scenes.length + '　' + label, i),
+      ),
+    );
+    const step = (i) => (location.hash = (i + scenes.length) % scenes.length);
+    function change() {
+      const i = Number(location.hash.slice(1));
+      if (!Number.isInteger(i) || !scenes[i]) {
+        step(0);
+        return;
+      }
+      pick.selectedIndex = i;
+      document.getElementById('note').textContent = scenes[i][1];
+      frame.src = 'atlas.html#' + i;
+      picture.src = 'actual/' + i + '.png';
+      picture.alt = '运行截图 · ' + scenes[i][0];
+      document.getElementById('raw').href = picture.src;
+    }
+    function resize() {
+      frame.style.setProperty('--scale', frame.parentElement.getBoundingClientRect().width / 390);
+    }
+    document.getElementById('prev').onclick = () => step(pick.selectedIndex - 1);
+    document.getElementById('next').onclick = () => step(pick.selectedIndex + 1);
+    pick.onchange = () => step(pick.selectedIndex);
+    addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.target === pick) return;
+      e.preventDefault();
+      step(pick.selectedIndex + (e.key === 'ArrowLeft' ? -1 : 1));
+    });
+    addEventListener('hashchange', change);
+    addEventListener('resize', resize);
+    change();
+    resize();
+  </script>
+</html>

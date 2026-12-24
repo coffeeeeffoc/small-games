@@ -6,7 +6,7 @@ import path from 'node:path';
 
 export async function browserEvidence() {
   const root = fileURLToPath(new URL('../dist/', import.meta.url));
-  const evidence = new URL('../docs/design/expansion-2026-10-11/actual/', import.meta.url);
+  const evidence = new URL('../outputs/check/legacy/', import.meta.url);
   await mkdir(evidence, { recursive: true });
   const mime = {'.js':'text/javascript', '.html':'text/html', '.css':'text/css', '.svg':'image/svg+xml', '.json':'application/json', '.png':'image/png', '.webp':'image/webp', '.wav':'audio/wav'};
   const server = createServer(async (request,response) => {

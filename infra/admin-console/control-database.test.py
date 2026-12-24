@@ -20,6 +20,29 @@ IMAGE = 'sha256:d741b376874687de90374fd34f55c6b2760e8f7bd7e4ae5cd47f50757fc08cf8
 
 
 class Contracts(unittest.TestCase):
+    def test_prior_runtime_proof_cannot_provision_or_hide_a_missing_advertised_seed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            release = Path(folder).resolve()
+            files = {}
+            (release / 'migrations').mkdir()
+            seed = 'migrations/031-letters-words2-club.sql'
+            for name in db.RUNTIME_MIGRATIONS:
+                key = 'migrations/' + name
+                if key != seed:
+                    shutil.copyfile(HERE.parent/key, release/key)
+                    files[key] = hashlib.sha256((release/key).read_bytes()).hexdigest()
+            manifest = release / 'manifest.json'
+            manifest.write_bytes(db.encoded_json({'files': files}))
+            prior = db.runtime_domain_migration(release, historical_proof=True)[1]
+            with self.assertRaises(db.ControlDatabaseError):
+                db.runtime_domain_migration(release)
+            files[seed] = hashlib.sha256((HERE.parent/seed).read_bytes()).hexdigest()
+            manifest.write_bytes(db.encoded_json({'files': files}))
+            with self.assertRaises(db.ControlDatabaseError):
+                db.runtime_domain_migration(release, historical_proof=True)
+            shutil.copyfile(HERE.parent/seed, release/seed)
+            self.assertNotEqual(db.runtime_domain_migration(release)[1], prior)
+
     def test_upgrade_bytes_are_identical_across_checkout_platforms(self):
         source = (HERE / 'migrations/010-courtyard-chess-control.sql').read_bytes()
         self.assertNotIn(b'\r', source)

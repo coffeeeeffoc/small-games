@@ -661,6 +661,7 @@ RUNTIME_MIGRATIONS = {
     '028-chase-thief-club.sql': '07c586783ef31a800a5094d8973922f6fc97d6c4f7cfe186ee04bec33fab9c52',
     '029-travel-bund-club.sql': '7c1da3d841ce27e813b2e92e6cd3a5def30e0a8a37521f85789b978aa8ea34ba',
     '030-courtyard-chess-club.sql': '958766680172424a6a99c151222f5f2e73fec325ef0ee380a624dd0c4611f47d',
+    '031-letters-words2-club.sql': 'b3ef9a88920edfd55e9df6e71a06c5c039e0835e8f879cdcfa40bc612fceb89f',
 }
 
 # 020 originally allocates new player numbers in heap order via a volatile
@@ -688,10 +689,15 @@ END $ids$;
 '''
 
 
-def runtime_domain_migration(release):
+def runtime_domain_migration(release, *, historical_proof=False):
     manifest = json_value((release / 'manifest.json').read_bytes())
     bodies = []
     for name, checksum in RUNTIME_MIGRATIONS.items():
+        # 031 only seeds a bulletin row. Earlier schema10 deployments signed
+        # the exact script through 030. Rebuild that digest only when checking
+        # the existing private receipt, never when provisioning a new bundle.
+        if historical_proof and name == '031-letters-words2-club.sql' and 'migrations/' + name not in manifest['files']:
+            continue
         file = release / 'migrations' / name
         require(file.is_file() and file.resolve(strict=True) == file, 'CONTROL_MIGRATION_ARTIFACT')
         raw = file.read_bytes()
@@ -712,7 +718,7 @@ def runtime_domain_migration(release):
 
 def verify_runtime_domain(release, pg, proof=None, *, allow_pending_sessions=False):
     directory = PRIVATE / release.name
-    manifest, checksum, _ = runtime_domain_migration(release)
+    manifest, checksum, _ = runtime_domain_migration(release, historical_proof=proof is None)
     if proof is None:
         completed = directory / 'runtime-domain-complete.json'
         private_metadata(completed)
@@ -747,7 +753,7 @@ def check_runtime_domain(pg):
     # the actual runtime/management role contract before allowing activation.
     require(psql(pg, """BEGIN READ ONLY;
 SELECT (SELECT count(*) FROM carrom_operations.game_bulletins WHERE game IN
- ('cops-robbers','cops-robbers-realtime','xiangqi-five','tetracube','skybound-odyssey','my-orchard','cage-rescue','chase-thief','travel-bund','courtyard-chess'))=10
+ ('cops-robbers','cops-robbers-realtime','xiangqi-five','tetracube','skybound-odyssey','my-orchard','cage-rescue','chase-thief','travel-bund','courtyard-chess','letters-words2'))=11
  AND (SELECT count(*) FROM carrom_operations.bulletins WHERE singleton)=1
  AND has_table_privilege('runtime_app','carrom_operations.game_published','SELECT')
  AND NOT has_table_privilege('runtime_app','carrom_operations.game_bulletins','SELECT')
