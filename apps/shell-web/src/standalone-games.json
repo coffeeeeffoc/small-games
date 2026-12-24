@@ -206,7 +206,7 @@
     "id": "bullet-garden",
     "source": "games/local/bullet-garden",
     "title": "子弹花园 · Bullet Garden",
-    "description": "在花园遗迹中移动射击，选择成长与花园祝福，击退虫潮并逐关开拓。",
+    "description": "走位躲开芽怪，搭配花枪与植物守住十四座庭院。也能发出花签，和朋友比一场三十秒挑战。",
     "output": "dist"
   },
   {
