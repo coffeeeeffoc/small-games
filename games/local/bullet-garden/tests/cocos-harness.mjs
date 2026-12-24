@@ -151,7 +151,8 @@ export function swipePoint(frame) {
   const { battle } = frame.viewport;
   const button = frame.buttons[0];
   if (!button) return null;
-  const r = button.rect, client = button.clientRect;
+  const r = button.rect,
+    client = button.clientRect;
   const scale = client.w / r.w;
   return {
     x: client.x + (battle.w * 0.38 - r.x) * scale,
