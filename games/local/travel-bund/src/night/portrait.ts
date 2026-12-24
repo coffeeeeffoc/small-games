@@ -90,6 +90,10 @@ type Vertex = {
   weight: number;
   light: number;
   rim: number;
+  nx: number;
+  nz: number;
+  jaw: number;
+  visor: number;
 };
 function headMesh(index: number, detail: number) {
   const [cx, crown, eye, chin, w, ear, top, profileEye, base, bx] = portraits[index];
@@ -140,7 +144,8 @@ function headMesh(index: number, detail: number) {
       const u = c < 0 ? backX : frontX;
       const v = c < 0 ? crown + (grey ? 187 : long ? 208 : 192) * t : fy;
       const sideX = ear - (z - 0.006) * 967;
-      const light = 0.71 + 0.15 * front + 0.08 * (1 - t) + 0.11 * s - 0.12 * jaw * 3;
+      const light = 0.658 + 0.074 * front + 0.152 * (1 - t) - 0.36 * jaw;
+      const temple = Math.max(0, 1 - Math.abs(t - 0.51) * 7.2);
       vertices.push({
         x,
         y: (1 - t) * height + rise,
@@ -151,7 +156,11 @@ function headMesh(index: number, detail: number) {
         sideV: vAt(index, py - rise * 930),
         weight: sideWeight,
         light,
-        rim: Math.max(0, outer * 0.65 + rear * 0.39),
+        rim: Math.max(0, outer * 0.57 + rear * 0.4),
+        nx: s * (1 - 0.53 * Math.max(0, 1 - 5 * t)),
+        nz: c * (1 - 0.74 * jaw),
+        jaw: Math.max(0, t - 0.771) * front,
+        visor: temple * front,
       });
       if (!r) continue;
       const n = circle.length,
@@ -161,7 +170,13 @@ function headMesh(index: number, detail: number) {
       if (r !== rows.length - 1) triangles.push(a0, b0 + n, a0 + n);
     }
   }
-  return { vertices, triangles, lids: detail === 0 ? eyelids(vertices, triangles, index) : [] };
+  return {
+    vertices,
+    triangles,
+    lids: detail === 0 ? eyelids(vertices, triangles, index) : [],
+    posed: vertices.map((): P => [0, 0, 0]),
+    lit: new Float32Array(vertices.length),
+  };
 }
 type LidPoint = { top: Vertex; bottom: Vertex };
 // Sample the triangle that actually carries this part of the eye. The animated
@@ -192,6 +207,10 @@ function eyelids(vertices: Vertex[], triangles: number[], index: number) {
         sideU: u,
         sideV: v,
         weight: 0,
+        nx: mix('nx'),
+        nz: mix('nz'),
+        jaw: 0,
+        visor: mix('visor'),
         light: mix('light'),
         rim: 0,
       };
@@ -290,16 +309,19 @@ export function neck(
   shade: number,
   fat: number,
   ghost: boolean,
+  lightAngle = 0,
 ) {
   const [cx, top, bottom, w] = neckSamples[index];
   const line = [
-    [-0.067, 0.081, 0.069, 0, 1, 0.69],
-    [-0.034, 0.065, 0.058, 0.001, 0.88, 0.78],
+    [-0.081, 0.079, 0.069, 0, 1, 0.63],
+    [-0.044, 0.065, 0.058, 0.001, 0.88, 0.78],
     [-0.01, 0.057, 0.053, 0.003, 0.7, 0.72],
     [0.018, 0.056, 0.055, 0.004, 0.4, 0.62],
     [0.057, 0.06, 0.068, 0.01, 0.1, 0.53],
     [0.082, 0.047, 0.054, 0.01, 0, 0.49],
   ];
+  const right = Math.sin(lightAngle),
+    front = Math.cos(lightAngle);
   const count = 12;
   let last: number[][] = [];
   for (const [y, rx, rz, d, portion, light] of line) {
@@ -314,7 +336,9 @@ export function neck(
       const value =
         shade *
         light *
-        (0.95 + 0.12 * s + 0.07 * c - 0.13 * Math.max(0, c) * Math.max(0, 1 - portion));
+        (1.01 +
+          0.216 * (right * s + front * c) -
+          0.122 * Math.max(0, c) * Math.max(0, 1 - portion));
       ring.push([p[0], p[1] + g.offset, p[2], value, u, v, u, v, ghost ? 23 : 21]);
     }
     if (last.length)
@@ -330,29 +354,47 @@ export function portrait(
   g: Geometry,
   index: number,
   detail: number,
-  transform: (x: number, y: number, z: number) => P,
+  transform: (x: number, y: number, z: number, out?: P) => P,
   shade: number,
   ghost: boolean,
   closed = 0,
+  lightAngle = 0,
+  cap = false,
+  talking = 0,
 ) {
   const mesh = heads[index][detail];
-  const posed = mesh.vertices.map((v) => transform(v.x, v.y, v.z));
+  const { posed, lit, vertices } = mesh;
+  const left = Math.sin(lightAngle),
+    front = Math.cos(lightAngle);
+  // A shared key washes across the temple and nose during a turn. Store
+  // illumination per unique vertex instead of redoing it per triangle.
+  for (let i = 0; i < vertices.length; i++) {
+    const v = vertices[i];
+    const jaw = v.jaw * talking;
+    posed[i] = transform(v.x, v.y - 0.024 * jaw, v.z - 0.01 * jaw, posed[i]);
+    const key = v.nx * left + v.nz * front;
+    lit[i] =
+      shade *
+      (v.light +
+        0.088 * key +
+        0.28 * Math.max(0, key) +
+        0.099 * v.rim -
+        (cap ? 0.132 * v.visor : 0));
+  }
   // Under WebGL1 the three tint components carry illumination and the
   // profile UV. Fractional material id interpolates the projection weight.
   for (const i of mesh.triangles) {
-    const { u, v, sideU, sideV, light, rim, weight } = mesh.vertices[i];
+    const { u, v, sideU, sideV, weight } = mesh.vertices[i];
     const p = posed[i];
-    g.vertex(
-      p[0],
-      p[1] + g.offset,
-      p[2],
-      (light + rim * 0.04) * shade,
-      sideU,
-      sideV,
-      u,
-      v,
-      (ghost ? 23 : 21) + weight,
-    );
+    g.vertex(p[0], p[1] + g.offset, p[2], lit[i], sideU, sideV, u, v, (ghost ? 23 : 21) + weight);
   }
-  if (closed > 0.01 && !ghost) for (const lid of mesh.lids) blink(g, lid, transform, shade, closed);
+  if (closed > 0.01 && !ghost)
+    for (const lid of mesh.lids)
+      blink(
+        g,
+        lid,
+        transform,
+        shade * (0.95 + 0.41 * Math.max(0, front) - (cap ? 0.158 : 0)),
+        closed,
+      );
 }

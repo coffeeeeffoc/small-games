@@ -1,3 +1,4 @@
+import { onDeck, bridgeDeck } from './bridge.ts';
 import {
   Geometry,
   type Point,
@@ -64,15 +65,7 @@ const paving = (paths as import('./street.ts').Way[])
   }));
 export function footLevel(p: Point) {
   const surface = walkingSurface(p);
-  if (p.z < -642 && p.z > -761) {
-    const l = Math.hypot(30, 104),
-      dx = p.x + 420.5,
-      dz = p.z + 648;
-    const across = Math.abs((104 * dx + 30 * dz) / l),
-      along = (30 * dx - 104 * dz) / l;
-    if (along >= 0 && along <= l && across >= 7 && across <= 10.6)
-      return 0.733 + (Math.min(along, l - along) * 1.1) / l;
-  }
+  if (onDeck(p)) return bridgeDeck(p.x, p.z);
   if (surface !== height(p) || (surface >= 3.15 && p.z >= -400)) return surface;
   let offset = 0;
   for (const w of paving) {

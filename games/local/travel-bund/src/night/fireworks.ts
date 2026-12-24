@@ -1,4 +1,4 @@
-import { Geometry, type P } from './street';
+import { Geometry, type P } from './street.ts';
 
 // All shells launch over the river. Age comes from the freely pausable walk
 // clock so a shutter readback can reproduce exactly the same sparks.

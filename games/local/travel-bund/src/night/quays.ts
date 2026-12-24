@@ -1,3 +1,4 @@
+import { bridgeLength, bridgeCos, bridgeSin, bridgeGrade } from './bridge.ts';
 import { landscapedGround } from './groves.ts';
 import { financialBull } from './sculpture.ts';
 import { furniture } from './furniture.ts';
@@ -146,7 +147,18 @@ function shoreMesh(g: Geometry, points: Point[], side: number) {
       kind: number,
     ) => {
       if (c - a < 0.001 && d - b < 0.001) return;
-      g.quad([a, y, z], [c, j, z], [d, l, k], [b, h, k], t, kind);
+      if (kind === 56) {
+        // Distance to each edge measured in metres, continuous across the
+        // irregular trapezoids where the width of the promenade changes.
+        const vertex = (x: number, height: number, along: number, left: number, right: number) =>
+          g.vertex(x, height, along, t[0], t[1], t[2], right - x, x - left, kind);
+        vertex(a, y, z, a, c);
+        vertex(c, j, z, a, c);
+        vertex(d, l, k, b, d);
+        vertex(d, l, k, b, d);
+        vertex(b, h, k, b, d);
+        vertex(a, y, z, a, c);
+      } else g.quad([a, y, z], [c, j, z], [d, l, k], [b, h, k], t, kind);
     };
     for (let j = 0; j < edges.length; j += 2) {
       const u = edges[j],
@@ -173,7 +185,7 @@ function shoreMesh(g: Geometry, points: Point[], side: number) {
       // Local heights prevent triangles from overhanging the river.
       const at = (x: number, z: number) => height({ x, z });
       patch(f, l, r, s, at(f, z), at(l, k), at(r, z), at(s, k), stone, park ? 11 : 17);
-      patch(r, s, c, d, top, top, top, top, park ? grass : slate, park ? 11 : 9);
+      patch(r, s, c, d, top, top, top, top, park ? grass : slate, park ? 11 : 56);
     }
   }
   for (let i = 1; i < points.length; i++) {
@@ -286,7 +298,7 @@ function walkways(g: Geometry) {
           between(a, b, j / length),
           between(a, b, (j + 0.5) / length),
           radius,
-          0,
+          58,
           trim,
           grade,
           0.048,
@@ -335,10 +347,10 @@ function walkways(g: Geometry) {
   g.offset = 0;
 }
 function waibaidu(g: Geometry) {
-  const d = Math.hypot(30, 104),
-    c = 30 / d,
-    s = -104 / d;
-  const y = (t: number) => 0.65 + (Math.min(t, d - t) * 1.1) / d;
+  const d = bridgeLength,
+    c = bridgeCos,
+    s = bridgeSin,
+    y = bridgeGrade;
   const pt = (t: number, k: number, h = 0): P => [
     -420.5 + c * t - s * k,
     y(t) + h,
@@ -356,8 +368,12 @@ function waibaidu(g: Geometry) {
         p(end, 0.083, 7),
         p(end, 0.083, 10.6),
         p(start, 0.083, 10.6),
-        [0.36, 0.32, 0.31],
-        9,
+        [0.37, 0.283, 0.22],
+        57,
+        start,
+        end,
+        0,
+        3.6,
       );
       g.beam(p(start, 0.22), p(end, 0.22), 0.51, col, 0.49);
       g.beam(p(start, 0.33, 10.48), p(end, 0.33, 10.48), 0.25, steel, 0.5);

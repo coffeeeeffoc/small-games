@@ -1,3 +1,5 @@
+import { decks, finishes } from './materials.ts';
+
 export const quadVertex = `
 attribute vec2 pos;
 uniform float rotateScreen;
@@ -132,12 +134,14 @@ export const sceneFragment =
   surface +
   `
 uniform sampler2D walkers,boat,trees,traffic,portraits,signs,arcade;
+${decks}
+${finishes}
 // Dry stone and asphalt use world-space albedo. Only river() reads the
 // reflected skyline. A light pool stays under its lamp as the player turns.
 vec3 pavement(float road,float lawn,float slope){
  vec2 p=point.xz;
  float range=length(point-eye);
- float close=1.-smoothstep(10.,36.,range);
+ float close=1.-smoothstep(3.5,13.,range);
  float wide=texture2D(ground,p/4.7).r;
  float grit=texture2D(ground,p/.72).g;
  if(lawn>.5)return vec3(.079,.163,.109)*(.53+wide+grit*.21);
@@ -157,10 +161,16 @@ vec3 pavement(float road,float lawn,float slope){
  float joint=min(edge.x,edge.y);
  float variation=hash(id+vec2(.17,.6))-.5;
  float value=.47+grain*.74+max(.29,grit)*.33+max(.32,wide)*.16;
- value+=variation*.12*(.38+.62*close);
- value*=1.-close*.19*(1.-smoothstep(.0015,.008,joint));
- value+=close*.043*(1.-smoothstep(0.,.009,abs(joint-.012)));
+ float wear=grit-.45;
+ float seam=joint+.003*wear;
+ value+=variation*.205*(.27+.73*close)+wear*.39*close;
+ value*=1.-close*.32*(1.-smoothstep(.001,.0105,seam));
+ float bevel=1.-smoothstep(.001,.009,abs(seam-.011));
+ float cut=edge.y<edge.x?1.-uv.y:uv.x;
+ value+=close*.15*bevel*(cut-.25);
+ value-=.072*(1.-smoothstep(.01,.15,seam))*(.43+grit)*close;
  vec3 c=rgb*mix(vec3(.83,.852,.89),vec3(.819,.865,.902),mall)*value;
+ c+=vec3(.043,.022,.007)*mall*(wide+grit)*smoothstep(3.5,7.6,abs(st.x));
  if(slope>.5){
    float line=smoothstep(.81,1.,fract(point.y*5.4));
    c+=vec3(1.,.71,.46)*line*.18*(1.-smoothstep(9.,55.,range));
@@ -194,7 +204,15 @@ void main(){
   vec2 q=(st-.5)*vec2(8.,1.5);
   color.a=exp(-dot(q,q)*3.)*.53;
  }else if(kind<16.5)color.a=.64;
- else if(kind>53.5)color.rgb*=texture2D(portraits,st).rgb;
+ else if(kind>58.5)color.rgb=finish();
+ else if(kind>57.5)color.rgb=roadPaint();
+ else if(kind>56.5)color.rgb=boards();
+ else if(kind>55.72)color.rgb=promenade(pavement(0.,0.,0.));
+ else if(kind>54.5){
+   vec2 d=st-.5;
+   float along=smoothstep(.0,.24,st.y)*(1.-smoothstep(.65,1.,st.y));
+   color.a=(kind-55.)*along*(1.-smoothstep(.06,.49,abs(d.x)));
+ }else if(kind>53.5)color.rgb*=texture2D(portraits,st).rgb;
  else if(kind>52.5) {
    float side=st.x-.5;
    color.rgb*=1.05-side*(side*1.24+.15);
@@ -216,7 +234,8 @@ void main(){
      color.rgb*=.85+.22*smoothstep(0.,.24,rib)*(1.-smoothstep(.49,1.,rib));
    }
    // Preserve the visible white shirt inside the denim jacket or blazer.
-   color.rgb=mix(color.rgb,vec3(brightness*.86),smoothstep(1.76,2.31,folds)*smoothstep(.43,.78,brightness));
+   vec3 shirt=vec3(.819,.816,.811)*brightness*clamp(max(rgb.r,max(rgb.g,rgb.b))*1.3+.51,.60,1.09);
+   color.rgb=mix(color.rgb,shirt,smoothstep(1.73,2.33,folds)*smoothstep(.39,.697,brightness));
  }
  else if(kind>25.75){
    vec2 uv=st*vec2(.84,1.11);
@@ -228,7 +247,10 @@ void main(){
    vec3 head=texture2D(portraits,st).rgb;
    vec3 side=texture2D(portraits,rgb.yz).rgb;
    float ghost=step(22.5,kind);
-   color.rgb=mix(head,side,clamp(kind-21.-2.*ghost,0.,1.))*rgb.r;
+   float key=smoothstep(.54,1.23,rgb.r);
+   vec3 balance=mix(vec3(.825,.917,1.113),vec3(1.128,1.027,.858),key);
+   color.rgb=mix(head,side,clamp(kind-21.-2.*ghost,0.,1.))*rgb.r*balance;
+   color.rgb+=key*key*vec3(.041,.023,.009);
    color.rgb*=mix(vec3(1.,.975,1.015),vec3(.82,1.23,1.36),ghost);
  }else if(kind>19.5){
    // Rivets along both edges of the trusses, expressed in metres. Fade
