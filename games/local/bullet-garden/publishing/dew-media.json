@@ -84,7 +84,8 @@
       "format": "jpeg",
       "width": 720,
       "height": 1280,
-      "hasAlpha": false
+      "hasAlpha": false,
+      "asset": "image-1671381"
     },
     {
       "file": "gameplay/screenshots/dew/dew-02.jpg",
@@ -94,7 +95,8 @@
       "format": "jpeg",
       "width": 720,
       "height": 1280,
-      "hasAlpha": false
+      "hasAlpha": false,
+      "asset": "image-1671377"
     },
     {
       "file": "gameplay/screenshots/dew/dew-03.jpg",
@@ -104,7 +106,8 @@
       "format": "jpeg",
       "width": 720,
       "height": 1280,
-      "hasAlpha": false
+      "hasAlpha": false,
+      "asset": "image-1671379"
     },
     {
       "file": "gameplay/screenshots/dew/dew-04.jpg",
@@ -114,7 +117,8 @@
       "format": "jpeg",
       "width": 720,
       "height": 1280,
-      "hasAlpha": false
+      "hasAlpha": false,
+      "asset": "image-1671382"
     },
     {
       "file": "gameplay/screenshots/dew/dew-05.jpg",
@@ -124,7 +128,8 @@
       "format": "jpeg",
       "width": 720,
       "height": 1280,
-      "hasAlpha": false
+      "hasAlpha": false,
+      "asset": "image-1671378"
     },
     {
       "file": "gameplay/screenshots/dew/dew-06.jpg",
@@ -134,7 +139,8 @@
       "format": "jpeg",
       "width": 720,
       "height": 1280,
-      "hasAlpha": false
+      "hasAlpha": false,
+      "asset": "image-1671380"
     },
     {
       "file": "gameplay/videos/dew-garden.mp4",
@@ -149,7 +155,8 @@
       "video": "h264",
       "audio": "aac",
       "sampleRate": 48000,
-      "channels": 2
+      "channels": 2,
+      "asset": "video-6328293"
     },
     {
       "file": "promo/videos/dew-trailer.mp4",
@@ -164,7 +171,8 @@
       "video": "h264",
       "audio": "aac",
       "sampleRate": 48000,
-      "channels": 2
+      "channels": 2,
+      "asset": "video-6328310"
     }
   ]
 }

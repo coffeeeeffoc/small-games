@@ -3,8 +3,8 @@
 2026-12-24，北京时间。游戏 `bullet-garden`，TapTap H5，竖屏。[店铺提审页](https://developer.taptap.cn/v3/492506/app/1000882/store/update)对应上海能工智人科技有限公司的应用 1000882。页面版本 V-20261224，沿用 Android、iOS、试玩和过审后立即发布的原有设置。
 
 - 基本闭环已成立。玩家选关，滑动屏幕走位和冲刺，自动射击，升级选择植物或弹芯，拖动释放技能。清场后结算，失败可重试。可返回营地培养能力，或用相同装备比一次 30 秒花枪挑战。见[操作与验证](../docs/design/dew/validation.md)。
-- 每局开场显示「滑动屏幕移动，松手停下」。本版重新拍摄六张截图及两段视频，采集所用 Creator 3.8.8 web-mobile 源指纹为 `e15b8e02e7a3c7988ac4ce00db15c9bc3f14ef1e509f2ced98b10b2dcee42909`。文件大小、SHA-256 及拍摄场次见[逐项清单](dew-media.json)，文本按 Git 中的 UTF-8、LF 字节计算。
-- 本次为滑动操作更新，后台草稿已保存游戏简介和开发者的话。上一版 V-20261025 于 12:01 审核通过并自动上线，H5 版本号 953718，见[首版上线记录](https://github.com/coffeeeeffoc/small-games/blob/b86ffe58e52f330f8f08960887abb15777b8e810/games/local/bullet-garden/publishing/STATUS.md)。
+- 每局开场显示「滑动屏幕移动，松手停下」。本版重新拍摄六张截图及两段视频，采集所用 Creator 3.8.8 web-mobile 源指纹为 `e15b8e02e7a3c7988ac4ce00db15c9bc3f14ef1e509f2ced98b10b2dcee42909`。文件大小、SHA-256、平台素材编号及拍摄场次见[逐项清单](dew-media.json)，文本按 Git 中的 UTF-8、LF 字节计算。
+- **北京时间 13:17 已提交滑动操作版审核**。[版本记录](https://developer.taptap.cn/v3/492506/app/1000882/store/version-records)为「审核中」，H5 版本号 `955127`。上一版 V-20261025 于 12:01 审核通过并自动上线，H5 版本号 953718，见[首版上线记录](https://github.com/coffeeeeffoc/small-games/blob/b86ffe58e52f330f8f08960887abb15777b8e810/games/local/bullet-garden/publishing/STATUS.md)。
 
 ## 本版八类资料
 
@@ -14,10 +14,10 @@
 | 一句话推荐语 | 已提供 | [花枪与走位](copy/tagline.md) | 店铺保存后核对文字 |
 | 开发者的话 | 已提供 | [给守园人的话](copy/developer-note.md) | 对照技能组合与左右手设置 |
 | 图标 | 已提供 | [白雏菊守园人](icon/dew.png)，1024×1024，不透明 PNG | 解码确认无透明通道，核对店铺预览 |
-| 宣传图 | 已提供 | [横图](promo/images/dew-wide.jpg) 1920×1080、[方图](promo/images/dew-square.jpg) 1440×1440，JPEG | 独立构图，已选择横竖视频封面 |
+| 宣传图 | 已提供 | [横图](promo/images/dew-wide.jpg) 1920×1080、[方图](promo/images/dew-square.jpg) 1440×1440，JPEG | 独立构图，横版宣传片以横图开场 |
 | 宣传视频 | 已提供 | [晨露温室宣传片](promo/videos/dew-trailer.mp4)，1920×1080，26 秒 | 片头片尾使用主视觉，中段为三场各 7 秒实玩剪辑，采用游戏原声音乐 |
-| 游戏内截图 | 已提供 | [花枪挑战](gameplay/screenshots/dew/dew-01.jpg)、[开场滑动提示](gameplay/screenshots/dew/dew-02.jpg)、[花园瞄准](gameplay/screenshots/dew/dew-03.jpg)、[云上射击](gameplay/screenshots/dew/dew-04.jpg)、[局内强化](gameplay/screenshots/dew/dew-05.jpg)、[月下交战](gameplay/screenshots/dew/dew-06.jpg)，均为 720×1280 JPEG | Chromium 触屏模拟运行 Creator 成品，已逐张核对画面 |
-| 游戏内视频 | 已提供 | [连续守园实录](gameplay/videos/dew-garden.mp4)，720×1280，41.5 秒 | 同一场次，截取 0.20 至 41.70 秒，保留游戏音轨和画幅 |
+| 游戏内截图 | 已提供 | [花枪挑战](gameplay/screenshots/dew/dew-01.jpg)、[开场滑动提示](gameplay/screenshots/dew/dew-02.jpg)、[花园瞄准](gameplay/screenshots/dew/dew-03.jpg)、[云上射击](gameplay/screenshots/dew/dew-04.jpg)、[局内强化](gameplay/screenshots/dew/dew-05.jpg)、[月下交战](gameplay/screenshots/dew/dew-06.jpg)，均为 720×1280 JPEG | Chromium 触屏模拟运行 Creator 成品，已逐张核对画面并按顺序选择 |
+| 游戏内视频 | 已提供 | [连续守园实录](gameplay/videos/dew-garden.mp4)，720×1280，41.5 秒 | 同一场次，截取 0.20 至 41.70 秒，保留游戏音轨和画幅，平台显示 00:42 |
 
 ## 采集与核验
 
@@ -29,3 +29,13 @@
 
 - [版本发布页](https://developer.taptap.cn/v3/492506/app/1000882/store/update)生成 V-20261224，四项资质已通过。沿用原有的适龄 12+、简体中文和无版号试玩设置。商店的游戏名称、一句话推荐、图标、宣传横图与方图沿用首版。
 - 竖屏激励视频位 `1065042` 经本应用的 `check_ads_status` 和 `get_ad_integration_guide` 核实。接入与审核说明见[广告接入记录](../../../../docs/operations/taptap-rewarded-ads.md)。
+- [素材库](https://developer.taptap.cn/v3/492506/app/1000882/store/assets)已上传滑动操作版六张 720×1280 截图、连续守园实录 `6328293` 和首页推荐宣传片 `6328310`。第二张图展示新存档开局提示，旧素材可从库中找回。重新载入发布页，游戏名称、两段更新文案、两张宣传图、六张游戏截图、两条视频和新包体均已保存。
+- 13:15 首次预审返回后，版本记录仍只有 12:56 创建新草稿一项。复核新文件名、包体、方向、小游戏广告开启、适龄及立即发布设置后重新提交，13:17 页面显示「已提交审核」，操作记录新增「更新游戏，提交审核」。此时上一版仍在[玩家页](https://www.taptap.cn/app/1000882)提供试玩。应用级查询返回已上线，判断本次更新需以具体版本记录及[包体库](https://developer.taptap.cn/v3/492506/app/1000882/store/packages/h5)的线上标记为准。
+
+## 生产包与广告
+
+- 13:13:15 创建竖屏 H5 版本 `955127`，包体 ID `364895`，最低库版本 2.4.0。提交页已核对方向、版本、广告开启及原有的过审后立即发布设置。
+- 构建时工作树干净，Git 提交 `1ccf2276cccf861e3b7ddc6be325fa2373167d4c`。根目录以 `SMALL_GAMES_BUILD_PROFILE=bullet-garden` 和通过指纹校验的 Creator 成品执行 `pnpm build:games`。生产环境关闭开发入口与业务服务，不需要部署后端。
+- 批次 `20261224T050644116Z-0d5e64`。归档名 `bullet-garden-taptap-h5-production-ads-on-service-off.zip`，固定副本在游戏目录 `outputs/platform-packages/taptap-h5/game.zip`，同目录有 `build.json`。为区分后台同样显示为 6.132 MB 的上一版，上传时使用同内容副本 `bullet-garden-swipe-bec6b056-taptap-h5-production.zip`。
+- 文件为 6,430,059 字节，SHA-256 为 `bec6b0560b599b28af2134de817390ebc08710ecdd3ed5deaa57f177b8bb5994`。原包、固定副本和上传文件的长度与 SHA-256 一致。ZIP 根目录只有 `dist/`，入口为 `dist/index.html`。66 个成员文件的大小和哈希均与清单一致。
+- 从上传文件解压后设置 `BULLET_QA_BUNDLE`，运行全屏滑动、多指操作、激励视频与 390×844 下 34 个界面状态测试。确认开局提示、轻触、防抖、回滑、松手、暂停、取消与失焦。另在 320×480 的左手模式关闭新手提示，验证两枚充能中的技能按钮均不会误触移动，右下留白可以起滑。生产包未启用开发开关。无 SDK 时隐藏激励入口，可免费结束战斗。模拟 TapTap SDK 覆盖补给、复苏、完成、取消、失败、重复回调、迟到回调和切后台，检查广告位 `1065042`。没有插屏，未观察到外部业务请求。未在手机 TapTap 宿主内实测库存填充、播放或发奖。
