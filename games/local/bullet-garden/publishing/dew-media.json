@@ -1,0 +1,178 @@
+{
+  "game": "bullet-garden",
+  "app": 1000882,
+  "date": "2026-12-24",
+  "textEncoding": "UTF-8 LF",
+  "captureSourceHash": "7ed079d593e4e9c5e4a325357cb48059f1a4d14881d3e04507640adb239bd8d0",
+  "shoots": {
+    "garden": {
+      "level": "heartgarden",
+      "scene": "ground",
+      "trail": "honey",
+      "casts": 7
+    },
+    "rain": {
+      "level": "terraces",
+      "scene": "moon",
+      "trail": "ocean",
+      "casts": 3
+    },
+    "sky": {
+      "level": "skyreach",
+      "scene": "rose",
+      "trail": "orchid",
+      "casts": 4
+    },
+    "duel": {
+      "level": "wetland",
+      "scene": "moon",
+      "trail": "honey",
+      "casts": 7
+    }
+  },
+  "files": [
+    {
+      "file": "copy/introduction.md",
+      "bytes": 1023,
+      "sha256": "39a4f21e0c4cd43ff5560a621455e4243d88d9ed823565c8ef24caa992fa558e"
+    },
+    {
+      "file": "copy/tagline.md",
+      "bytes": 52,
+      "sha256": "a9aa3ed9d4a7143a3ffdf4d00ada20d972891cb0b670d7d31e43d43fbd56bd38"
+    },
+    {
+      "file": "copy/developer-note.md",
+      "bytes": 500,
+      "sha256": "a179c42e3fc5f2f4cb7f4ade6993b38a9d5583519e0feedab7a5944af31f35b5"
+    },
+    {
+      "file": "icon/dew.png",
+      "asset": "image-1659938",
+      "bytes": 2791935,
+      "sha256": "c75b0c22ceb8fe2ef8fff2af9eaa6717854e43130a2800867a915c5ce1771578",
+      "format": "png",
+      "width": 1024,
+      "height": 1024,
+      "hasAlpha": false
+    },
+    {
+      "file": "promo/images/dew-wide.jpg",
+      "asset": "image-1659964",
+      "bytes": 951620,
+      "sha256": "4063cc357845181a3ad793c9fe9742fbff63ada425bb9f368718dac0530143b2",
+      "format": "jpeg",
+      "width": 1920,
+      "height": 1080,
+      "hasAlpha": false
+    },
+    {
+      "file": "promo/images/dew-square.jpg",
+      "asset": "image-1665457",
+      "bytes": 916396,
+      "sha256": "7b82d883738c3e8a36070fd3ed42d8766ada9474c236916ba8fd6f7e8a9c41da",
+      "format": "jpeg",
+      "width": 1440,
+      "height": 1440,
+      "hasAlpha": false
+    },
+    {
+      "file": "gameplay/screenshots/dew/dew-01.jpg",
+      "asset": "image-1664892",
+      "source": "duel/field20",
+      "bytes": 666339,
+      "sha256": "bae36862c1d6ec88b996137b21d9a79649c9beb151a2660dbaff4c51a257efce",
+      "format": "jpeg",
+      "width": 720,
+      "height": 1280,
+      "hasAlpha": false
+    },
+    {
+      "file": "gameplay/screenshots/dew/dew-02.jpg",
+      "asset": "image-1664890",
+      "source": "garden/cast30",
+      "bytes": 621098,
+      "sha256": "ffbecd49e310644413dba499c39dc55f6164495051c795be19b8b227e2f446f1",
+      "format": "jpeg",
+      "width": 720,
+      "height": 1280,
+      "hasAlpha": false
+    },
+    {
+      "file": "gameplay/screenshots/dew/dew-03.jpg",
+      "asset": "image-1664889",
+      "source": "sky/aim18",
+      "bytes": 648383,
+      "sha256": "1c45e440f8abf058d3defd9833635f0a5cb47f126516f81ae47d1de61ef1c9d1",
+      "format": "jpeg",
+      "width": 720,
+      "height": 1280,
+      "hasAlpha": false
+    },
+    {
+      "file": "gameplay/screenshots/dew/dew-04.jpg",
+      "asset": "image-1664887",
+      "source": "garden/upgrade0",
+      "bytes": 568048,
+      "sha256": "3925c3131473215936db5154161f8b323177fe2bcfee1c9da0609749f9fb675b",
+      "format": "jpeg",
+      "width": 720,
+      "height": 1280,
+      "hasAlpha": false
+    },
+    {
+      "file": "gameplay/screenshots/dew/dew-05.jpg",
+      "asset": "image-1664888",
+      "source": "rain/cast11",
+      "bytes": 643292,
+      "sha256": "d89bf2e785dd4fe7c1ba897d37a05e2d602e94aea7c06f27d32f3ba62c1d0515",
+      "format": "jpeg",
+      "width": 720,
+      "height": 1280,
+      "hasAlpha": false
+    },
+    {
+      "file": "gameplay/screenshots/dew/dew-06.jpg",
+      "asset": "image-1664891",
+      "source": "duel/field09",
+      "bytes": 670999,
+      "sha256": "5d99347bdae30cbe3f8f4243ad4c3050c6065a7a4b64634772612ab7ff563f60",
+      "format": "jpeg",
+      "width": 720,
+      "height": 1280,
+      "hasAlpha": false
+    },
+    {
+      "file": "gameplay/videos/dew-garden.mp4",
+      "asset": "video-6326975",
+      "source": "garden 0.20–41.70 s",
+      "bytes": 11389243,
+      "sha256": "76f7a344bc8af049a5b36434dd039aab9c7024458e8931cf85d0e3b2f824a911",
+      "width": 720,
+      "height": 1280,
+      "seconds": 41.5,
+      "frameRate": "30/1",
+      "frames": 1245,
+      "video": "h264",
+      "audio": "aac",
+      "sampleRate": 48000,
+      "channels": 2
+    },
+    {
+      "file": "promo/videos/dew-trailer.mp4",
+      "asset": "video-6326982",
+      "source": "sky 7–14 s, rain 9–16 s, duel 13.75–20.75 s",
+      "bytes": 9913703,
+      "sha256": "9f9e9f3dde9de077c1444ebb2d693542be45962eaa68540cccd1500053ba82c9",
+      "width": 1920,
+      "height": 1080,
+      "seconds": 26,
+      "frameRate": "30/1",
+      "frames": 780,
+      "video": "h264",
+      "audio": "aac",
+      "sampleRate": 48000,
+      "channels": 2
+    }
+  ]
+}

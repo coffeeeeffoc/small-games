@@ -1,33 +1,33 @@
-# 子弹花园 · 上架基础资料
+# 子弹花园 · 晨露温室上架资料
 
-- Game ID：`bullet-garden`；更新日期：2026-10-26。
-- 对应素材：鼠标/触摸输入、有目标射击与战斗首页优化批次；截图及录像来自真实 Creator 3.8.8 web-mobile，源指纹 `f8d7e3d9611d6e646c8246d714abe3bfa703b676b35e820a7e9cb99872235e46`。dev 整合保留远端共享奖励广告与生命周期修复，最新源码/构建证据见 [dev 整合验证](../docs/design/garden-input-home-2026-10-24/03-dev-delivery.md)。
-- 目标形态：竖屏手机 Web/H5 基础素材。素材中桌面 Chromium 的触屏模拟不冒充手机或原生平台实机。
-- 基本闭环：已成立。首页 → 选关 → 鼠标/触屏移动、遇敌射击 → 击杀取得强化 → 暂停恢复 → 清场胜利 → 返回/保存重载，另覆盖多指冲刺、失败/技能/重试；[本次验证](../docs/design/garden-input-home-2026-10-24/02-validation.md)。
-- 当前阶段：资料随 dev 源码交付；未上传渠道素材或提交平台审核，Git 推送与 CI/Pages 部署分别核对。
-- 下一步：手机触屏真机验收；确定正式渠道后按其当前规格核验并另行提审。
+2026-12-24，北京时间。游戏 `bullet-garden`，TapTap H5，竖屏。[店铺提审页](https://developer.taptap.cn/v3/492506/app/1000882/store/update)对应上海能工智人科技有限公司的应用 1000882。页面版本 V-20261025，沿用 Android、iOS、试玩和过审后立即发布的原有设置。
 
-| 类别 | 状态 | 实际内容与规格 | 版本/核验 |
+- 基本闭环已成立。玩家选关，移动和冲刺，自动射击，升级选择植物或弹芯，拖动释放技能。清场后结算，失败可重试。可返回营地培养能力，或用相同装备比一次 30 秒花枪挑战。见[操作与验证](../docs/design/dew/validation.md)。
+- 资料版本为本次温室改版。用于录屏的 Creator 3.8.8 web-mobile 源指纹为 `7ed079d593e4e9c5e4a325357cb48059f1a4d14881d3e04507640adb239bd8d0`。随后更新首页适龄提示、花盘、改名、购买确认、存档及广告等待状态。店铺实玩画面取自战斗与局内强化。
+- 渠道进度见下方记录。文案、图标、两张宣传图、六张游戏截图及两段视频已保存至当前应用。素材的文件大小、SHA-256、平台素材编号和拍摄场次见[逐项清单](dew-media.json)，文本按 Git 中的 UTF-8、LF 字节计算。
+
+## 本版八类资料
+
+| 类别 | 状态 | 文件与规格 | 2026-12-24 核验 |
 | --- | --- | --- | --- |
-| 游戏简介 | 已提供 | [introduction.md](copy/introduction.md)，中文 UTF-8 | 本次版本，2026-10-24，逐项对照实际功能 |
-| 一句话推荐语 | 已提供 | [tagline.md](copy/tagline.md)，中文 UTF-8 | 同上 |
-| 开发者的话 | 已提供 | [developer-note.md](copy/developer-note.md)，中文 UTF-8 | 同上 |
-| 图标 | 已提供 | [icon.png](icon/icon.png)，1254×1254 PNG，不透明；以原有角色图标为参考提升清晰度，符合 TapTap 方图及不低于 512×512 px 的要求 | 2026-10-26，打开图片并核验实际 PNG 编码、尺寸及 SHA-256；旧 256×256 版本仅保留为历史素材 |
-| 宣传图 | 已提供 | [花园战斗首页](promo/images/garden-battle-home-390x844.png)、[遇敌战斗](promo/images/garden-target-battle-390x844.png)，390×844 PNG | 新首页与战斗均来自当前 Creator 构建 |
-| 宣传视频 | 已提供 | [garden-input-home-390x844.mp4](promo/videos/garden-input-home-390x844.mp4)，390×844，19秒，H.264，无音轨；新首页、移动交战、后段战斗及通关剪辑 | FFmpeg 串行剪辑，ffprobe及解码画面核验 |
-| 游戏内截图 | 已提供 | [首页](gameplay/screenshots/input-home-20261024/home-390.png)、[选关](gameplay/screenshots/input-home-20261024/levels-390.png)、[移动](gameplay/screenshots/input-home-20261024/battle-moving-390.png)、[强化](gameplay/screenshots/input-home-20261024/upgrade-1-390.png)、[胜利](gameplay/screenshots/input-home-20261024/victory-390.png)，390×844；另含窄屏与横屏 | 当前生产构建、Chromium触屏模拟；布局截图含已成长存档夹具，通关录像从新存档开始 |
-| 游戏内视频 | 已提供 | [完整首关](gameplay/videos/first-clear-input-home-390x844.webm)，390×844，117.08秒，VP8，无音轨 | 实际浏览器输入录制，含菜单/暂停/选择和宿主等待；战斗计时60秒，不改战斗状态；独立于宣传剪辑 |
+| 游戏简介 | 已提供 | [玩法与内容](copy/introduction.md) | 对照可玩关卡、演练、同机与花签规则，已在店铺核对 |
+| 一句话推荐语 | 已提供 | [花枪与走位](copy/tagline.md) | 店铺保存后核对文字 |
+| 开发者的话 | 已提供 | [给守园人的话](copy/developer-note.md) | 对照技能组合与左右手设置 |
+| 图标 | 已提供 | [白雏菊守园人](icon/dew.png)，1024×1024，不透明 PNG | 解码确认无透明通道，核对店铺预览 |
+| 宣传图 | 已提供 | [横图](promo/images/dew-wide.jpg) 1920×1080、[方图](promo/images/dew-square.jpg) 1440×1440，JPEG | 独立构图，已选择横竖视频封面 |
+| 宣传视频 | 已提供 | [晨露温室宣传片](promo/videos/dew-trailer.mp4)，1920×1080，26 秒 | 片头片尾使用主视觉，中段为三场各 7 秒实玩剪辑，采用游戏原声音乐 |
+| 游戏内截图 | 已提供 | [花枪挑战](gameplay/screenshots/dew/dew-01.jpg)、[花园施放技能](gameplay/screenshots/dew/dew-02.jpg)、[云上瞄准](gameplay/screenshots/dew/dew-03.jpg)、[局内强化](gameplay/screenshots/dew/dew-04.jpg)、[月下交战](gameplay/screenshots/dew/dew-05.jpg)、[挑战走位](gameplay/screenshots/dew/dew-06.jpg)，均为 720×1280 JPEG | Chromium 触屏模拟运行 Creator 成品，逐张核对取景和上传顺序 |
+| 游戏内视频 | 已提供 | [连续守园实录](gameplay/videos/dew-garden.mp4)，720×1280，41.5 秒 | 同一场次，截取 0.20 至 41.70 秒，保留游戏音轨和画幅，平台显示 00:42 |
 
-## 本次核验
+## 采集与核验
 
-- 当前图标见 [素材清单的 icon/icon.png 条目](media-manifest.json)，其余当前文件见 [dev 整合素材 SHA-256](media-dev-merge-sha256.json)，清单分别记录最终源码与原始截图/录像来源。此前输入/首页、界面和固定镜头批次的文件、清单保留，仅作为历史证据。
-- 本次仅更新上架图标及其规格记录，运行时图标与玩法素材保持原版本。使用内置 imagegen，以旧 [icon-20261024.png](icon/icon-20261024.png) 为编辑参考；提示词要求保留白发守园人、叶帽白花、植物武器、金色弹环、紫色敌人与花园背景的原构图、配色和风格，仅提升清晰度，输出方形不透明 PNG，无新增文字、水印、边框或圆角遮罩，尺寸不低于 512×512 px。实际输出 1254×1254，SHA-256：`c242dc6525a27e0ef0f25ec581c8ce573810ba77a8bb9f607d93dbf88e8750a3`。
-- 录屏为浏览器生成的无音轨视频；游戏音效已另经真实 WebAudio 生命周期测试，不把静音录像作为音效验收依据。
-- 图标、场景及角色设定沿用原素材；八方向四步态图集仍为2.5D表现。首页由内置 imagegen 参考原首页与角色图集生成花园交战插画，提示词与来历见 `docs/design/garden-input-home-2026-10-24/`。概念材料未充当实际截图。
-- 历史设计、QA和录制保留原位置，本目录是本次可用基础交付。当前没有无法制作的必需资料项。
-- 本次图标按用户提供的 TapTap「方图 · 不低于 512×512 px · JPG/PNG」核验；其他基础素材尚未按渠道提审规格验收。未上传或提审，也未以本地通过宣称原生 SDK、真机、广告库存或审核通过。
-- 可选补给/失败续战复用共享 H5 provider，仅完整观看发奖；缺 ID 或 SDK 时正常游戏仍可继续。未取得本应用的新广告位 ID，真实填充及 TapTap 真机回调待验收；远端广告批次的素材和 `media-manifest.json` 保留，说明见 [奖励广告验证](../../../../docs/verification/rewarded-ads-2026-10-24.md)。
+- [采集脚本](../tests/capture-dew.mjs)从指定的本地进度进入游戏，用实际触摸输入操控角色和技能。四场素材分别取自 `heartgarden`、`terraces`、`skyreach`、`wetland`。使用桌面浏览器触屏模拟，未据此认定手机真机或原生宿主通过。
+- 两个 MP4 均是 H.264、30 fps、双声道 AAC 48 kHz。已用 ffprobe 核对规格，用 FFmpeg 完整解码、检查黑屏与音量并逐秒检查画面。两段视频分别为 780 帧和 1245 帧。图像来源见[原画指令](../docs/design/dew/prompts.md)。
+- 旧版素材仍在原目录。历史版本、旧文件与校验依据见[2026-10-26 记录](https://github.com/coffeeeeffoc/small-games/blob/c0252cc9d5d738e21d5972c38ff605fd2de927a0/games/local/bullet-garden/publishing/STATUS.md)。
 
-2026-10-27 广告核对：用户确认 App 1000882（Developer 492506），MCP 已确认广告生效；方向读取失败，未返回可用广告位，当时尚未填写广告位。本次未生成广告开启包；[应用映射与阻塞记录](../../../../docs/operations/taptap-rewarded-ads.md#五款应用核对与-mcp-阻塞2026-10-27)。八类基础资料的本地链接及图像/视频规格已核对，原素材保留；现有截图分辨率、宣传视频或实录规格仍须按目标渠道调整，不表示可直接提审。
+## TapTap 记录
 
-2026-10-27重试：MCP仍缺方向，未返回广告位。用户随后在根配置手工填写 1054324，本会话保留该编辑；上次五款批次的结构预检显示广告开启，但该ID尚无本应用本次MCP查询证据，未生成新的广告包或验证真实宿主。
+- 在现有应用的基本信息与游戏素材编辑页核对[仓库规格](../../../../docs/game-publishing.md)及上传控件。保存后游戏素材 5/5，截图 6 张、宣传图 2 张、视频 2 条。包体选择前完成度为 12/13，待提审。
+- 在启动画面及首页显示 12+，核对[安全合规指南](https://developer.taptap.cn/docs/store/release/policy/policy-guide/)与[小游戏行为规范](https://developer.taptap.cn/minigameapidoc/tap-operation/operation-standards/behavior-standards/)。开发者认证、游戏适龄分级、隐私政策与隐私检测均显示已通过。已按游戏运行时未接入生成式 AI 服务提交 AI 接入声明。资质审核与游戏版本审核分开记录。
+- 已核对游戏包体库。历史版本 ID 369468，上传于 2026-10-25，保留在库内，未绑定到新版草稿。
+- [广告变现页面](https://developer.taptap.cn/v3/492506/app/1000882/operation/ad-monetization)显示已开启。下一步由该应用广告接口核实竖屏广告位，用生产包复核并提交版本审核。
