@@ -79,7 +79,11 @@ function stateHash(checkpoint) {
 }
 async function run(scenario, run, diagnostic = false) {
   assert(isLevelUnlocked(scenario.profile, scenario.level));
-  const session = await h.open({ profile: scenario.profile });
+  // Keep the profile ID stable across independent browser contexts. Fresh installs
+  // otherwise generate a random journal number, unrelated to the combat seed.
+  const profile = structuredClone(scenario.profile);
+  profile.journal.number = seed;
+  const session = await h.open({ profile });
   const { page, context } = session;
   let cdp;
   try {

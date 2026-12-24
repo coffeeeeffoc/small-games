@@ -71,6 +71,7 @@ export function getRunLevel(state) {
     cached &&
     cached.levelId === state.levelId &&
     cached.mapId === state.mapId &&
+    cached.contest === state.contest &&
     cached.weather === state.weather
   )
     return cached.definition;
@@ -78,6 +79,21 @@ export function getRunLevel(state) {
   const map = LEVELS[state.mapId] ?? campaign;
   const definition = {
     ...campaign,
+    ...(state.contest
+      ? {
+          waves: 3,
+          waveDuration: 10,
+          duration: 30,
+          encounter: null,
+          spawn: {
+            ...campaign.spawn,
+            batchSize: 2,
+            interval: 1.56,
+            minimumInterval: 1.1,
+            acceleration: 0.18,
+          },
+        }
+      : {}),
     visual: map.visual,
     art: map.art,
     terrain: map.terrain,
@@ -86,6 +102,7 @@ export function getRunLevel(state) {
     weather: state.weather ?? campaign.weather,
   };
   runLevelCache.set(state, {
+    contest: state.contest,
     levelId: state.levelId,
     mapId: state.mapId,
     weather: state.weather,
@@ -731,7 +748,7 @@ function hurtEnemy(state, enemy, damage, source = 'normal', showNumber = true, o
   }
 }
 
-function hurtPlayer(state, damage) {
+function hurtPlayer(state, damage, source) {
   if (state.player.invulnerable > 0 || state.player.hp <= 0) return;
   const actual = Math.min(
     state.player.hp,
@@ -743,6 +760,7 @@ function hurtPlayer(state, damage) {
   state.cameraShake = 0.18;
   floater(state, state.player.x, state.player.y, `−${Math.round(actual)}`, '#ff8d8d');
   particles(state, state.player.x, state.player.y, '#ff7891', 8);
+  state.lastThreat = source;
   event(state, 'hit', { damage: actual });
   if (state.player.hp <= 0) {
     state.phase = 'lost';
@@ -1268,7 +1286,7 @@ function updateBullets(state, dt) {
             bullet.remainingPierce -= 1;
             continue;
           }
-        } else if (type === 'player') hurtPlayer(state, bullet.damage ?? 7);
+        } else if (type === 'player') hurtPlayer(state, bullet.damage ?? 7, '飞来的种子');
         else if (type === 'plant') {
           target.hp = Math.max(0, target.hp - (bullet.damage ?? 7));
           particles(state, target.x, target.y, SEEDS[target.kind]?.color ?? '#a0e5fa', 3, 65);
@@ -2065,6 +2083,7 @@ function updateEnemies(state, dt, obstacles) {
         state,
         definition.damage *
           (enemy.rank === 'normal' ? (levelOf(state).difficulty?.damageScale ?? 1) : 1),
+        definition.name,
       );
       enemy.attackCooldown = 0.9;
     }
@@ -2144,7 +2163,7 @@ function updateEffects(state, dt) {
     if (item.life > 0 || !item.dangerous) continue;
     item.dangerous = false;
     if (distance(item, state.player) < item.radius + state.player.radius)
-      hurtPlayer(state, item.damage);
+      hurtPlayer(state, item.damage, '天气落点');
     for (const enemy of [...state.enemies])
       if (canHit(enemy, ['ground']) && distance(item, enemy) < item.radius + enemy.radius)
         hurtEnemy(state, enemy, item.damage, 'weather', true, { layers: ['ground'] });
@@ -2221,7 +2240,11 @@ function tick(state, dt, input) {
     if (burst.delay <= 0) {
       const target = burst.automatic ? normalAimTarget(state) : null;
       if (!burst.automatic || target)
-        fireVolley(state, target ? Math.atan2(target.y - player.y, target.x - player.x) : burst.angle, 0.65);
+        fireVolley(
+          state,
+          target ? Math.atan2(target.y - player.y, target.x - player.x) : burst.angle,
+          0.65,
+        );
     }
   }
   state.burstQueue = state.burstQueue.filter((burst) => burst.delay > 0);

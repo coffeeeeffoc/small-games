@@ -68,6 +68,11 @@ test('supply only completed, once per run, no full-health offer', async () => {
     assert.equal(s.state.player.hp, status === 'completed' ? 70 : 40);
     assert.equal(s.used.supply, status === 'completed');
     assert.equal(s.screen, 'paused');
+    assert(s.adStatus);
+    s.resume();
+    assert.equal(s.adStatus, '');
+    s.pause();
+    assert.equal(s.adStatus, '');
   }
 });
 test('SDK hide defers completed grant until visible and never auto-resumes', async () => {

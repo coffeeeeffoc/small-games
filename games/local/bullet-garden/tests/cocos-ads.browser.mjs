@@ -6,8 +6,16 @@ import { createProfile } from '../src/progression.mjs';
 import { LEVEL_ORDER } from '../src/config.mjs';
 // SDK callbacks alone are fixtures. The production Creator runtime, provider,
 // combat, navigation and input handlers are unchanged. No writable game debug API.
-function mockSDK() {
-  window.SmallGamesPublishingConfig = { adMode: 'host', adsEnabled: true, platform: 'taptap-h5', adUnitId: 'fixture-reward' };
+function mockSDK({ sharedRewards }) {
+  // The extracted ZIP supplies its own platform-config and reward bridge.
+  // Only a neutral Creator preview needs a fixture placement.
+  if (sharedRewards)
+    window.SmallGamesPublishingConfig = {
+      adMode: 'host',
+      adsEnabled: true,
+      platform: 'taptap-h5',
+      adUnitId: 'fixture-reward',
+    };
   const ads = [];
   window.__mockSDK = {
     label: 'TEST ONLY mock TapTap rewarded SDK; not platform acceptance',
@@ -54,6 +62,8 @@ function mockSDK() {
     },
   };
 }
+const bundle = process.env.BULLET_QA_BUNDLE;
+assert(!process.env.GAME_URL, 'Reward tests must serve the specified local bundle');
 const info = JSON.parse(await readFile(path.join(root, 'dist/build-info.json'), 'utf8'));
 assert.deepEqual(
   info.channel,
@@ -65,8 +75,9 @@ assert.deepEqual(
   },
   'Run the neutral Creator build through the shared H5 bridge fixture',
 );
-const h = await harness({ sharedRewards: true }),
+const h = await harness({ sharedRewards: !bundle }),
   report = {
+    bundle: bundle ? 'extracted-taptap-h5' : 'neutral-creator-preview',
     mockSDK: true,
     platformAcceptance: false,
     sourceHash: info.sourceHash,
@@ -79,8 +90,39 @@ const advanced = createProfile({
   selectedLevelId: 'skyreach',
 });
 try {
+  if (bundle) {
+    const free = await h.open({ profile: advanced, query: '?dev=1', storageDev: '1' });
+    assert.equal((await snapshot(free.page)).controls.developerMode, false);
+    assert.equal(await free.page.evaluate(() => typeof window.tap), 'undefined');
+    await tap(free.page, 'start');
+    await collideUntil(free, (x) => x.screen === 'playing' && x.state.player.hp < 80);
+    await tap(free.page, 'pause');
+    assert(!(await snapshot(free.page)).buttons.some((b) => b.id.startsWith('ad:')));
+    await tap(free.page, 'resume');
+    await collideUntil(free, (x) => x.screen === 'failed');
+    assert(!(await snapshot(free.page)).buttons.some((b) => b.id.startsWith('ad:')));
+    await tap(free.page, 'finish');
+    assert.equal((await snapshot(free.page)).screen, 'result');
+    report.checks.push('Production dev lock; no SDK hides ads and preserves free settlement');
+    await free.close();
+  }
   const s = await h.open({ profile: advanced, sdk: mockSDK }),
     p = s.page;
+  const config = await p.evaluate(() => ({
+    ...window.SmallGamesPublishingConfig,
+    bridge: window.SmallGamesRewardAds?.available,
+    game: window.SmallGamesH5Package?.game,
+  }));
+  assert.equal(config.platform, 'taptap-h5');
+  assert.equal(config.adMode, 'host');
+  assert(config.adsEnabled && config.bridge);
+  if (bundle) {
+    assert.equal(config.game, 'bullet-garden');
+    assert.match(config.adUnitId, /^\d+$/);
+    assert.equal(config.rewardedAdUnitId, config.adUnitId);
+    assert(!config.interstitialAdUnitId, 'No interstitial placement');
+    assert.equal((await snapshot(p)).controls.developerMode, false);
+  } else assert.equal(config.adUnitId, 'fixture-reward');
   await tap(p, 'start');
   await tap(p, 'pause');
   assert(!(await snapshot(p)).buttons.some((b) => b.id === 'ad:supply'));
@@ -90,6 +132,15 @@ try {
   const hp = (await snapshot(p)).state.player.hp,
     t = (await snapshot(p)).state.time;
   await tap(p, 'ad:supply');
+  assert.equal((await snapshot(p)).screen, 'reward');
+  await p.screenshot({ path: path.join(output, 'ads-mockSDK-reward.png') });
+  await tap(p, 'dismiss');
+  // The shared provider may preload an instance before the first gesture.
+  assert.equal(await p.evaluate(() => window.__mockSDK.ads.some((ad) => ad.shown)), false);
+  assert.equal((await snapshot(p)).state.player.hp, hp);
+  assert.equal((await snapshot(p)).ads.used.supply, false);
+  await tap(p, 'ad:supply');
+  await tap(p, 'watch');
   await p.waitForFunction(() => window.__mockSDK.ads.at(-1)?.shown);
   await p.evaluate(() => window.dispatchEvent(new Event('blur')));
   await p.evaluate(() =>
@@ -113,15 +164,21 @@ try {
   );
   await tap(p, 'resume');
   await collideUntil(s, (x) => x.screen === 'failed');
-  for (const status of ['dismissed', 'failed', 'completed']) {
+  assert.equal((await snapshot(p)).ads.status, '', 'Earlier supply must not hide the last threat');
+  await p.screenshot({ path: path.join(output, 'ads-mockSDK-failed.png') });
+  for (const status of ['dismissed', 'skipped', 'failed', 'completed']) {
     await tap(p, 'ad:revive');
+    await tap(p, 'watch');
     await p.waitForFunction(() => window.__mockSDK.ads.at(-1)?.shown);
     const id = await p.evaluate(() => window.__mockSDK.ads.length - 1);
     if (status === 'failed') await p.evaluate((id) => window.__mockSDK.error(id), id);
     else
       await p.evaluate(
         ({ id, status }) =>
-          window.__mockSDK.close(id, status === 'completed' ? { isEnded: true } : {}),
+          window.__mockSDK.close(
+            id,
+            status === 'dismissed' ? {} : { isEnded: status === 'completed' },
+          ),
         { id, status },
       );
     await p.waitForTimeout(100);
@@ -150,6 +207,7 @@ try {
   const oldHP = (await snapshot(p)).state.player.hp;
   await p.evaluate(() => (window.__mockSDK.mode = 'opening'));
   await tap(p, 'ad:supply');
+  await tap(p, 'watch');
   await p.evaluate(() => window.dispatchEvent(new Event('blur')));
   await p.evaluate(() => window.__mockSDK.release());
   await p.evaluate(() =>
@@ -157,11 +215,21 @@ try {
   );
   await p.evaluate(() => window.dispatchEvent(new Event('focus')));
   await p.waitForTimeout(100);
-  assert.equal((await snapshot(p)).state.player.hp, Math.min((await snapshot(p)).state.player.maxHp, oldHP + (await snapshot(p)).state.player.maxHp * 0.3));
+  assert.equal(
+    (await snapshot(p)).state.player.hp,
+    Math.min(
+      (await snapshot(p)).state.player.maxHp,
+      oldHP + (await snapshot(p)).state.player.maxHp * 0.3,
+    ),
+  );
   assert.equal((await snapshot(p)).ads.used.supply, true);
   report.checks.push(
     'SDK overlay may hide before show resolves; completion is delivered once after focus',
   );
+  const units = await p.evaluate(() => window.__mockSDK.ads.map((ad) => ad.options.adUnitId));
+  assert(units.length > 0 && units.every((id) => id === config.adUnitId));
+  report.placement = config.adUnitId;
+  report.checks.push('Every SDK instance received the configured placement');
   await s.close();
   assert.deepEqual(h.errors, []);
   report.passed = true;
@@ -169,4 +237,4 @@ try {
   await writeFile(path.join(output, 'ads-mockSDK-report.json'), JSON.stringify(report, null, 2));
   await h.close();
 }
-console.log('Production Creator bundle + explicitly marked mockSDK ad fixture passed.');
+console.log('Creator reward flows passed with simulated TapTap SDK callbacks.');

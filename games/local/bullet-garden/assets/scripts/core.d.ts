@@ -1,8 +1,25 @@
 declare module '*generated/core.js' {
+  export const LESSONS: string[];
+  export class GardenLesson {
+    constructor(index: number, demonstrate: boolean);
+    index: number;
+    state: any;
+    mode: string;
+    kind: string;
+    active: boolean;
+    acted: boolean;
+    move: { x: number; y: number };
+    target: { x: number; y: number };
+    restart(demonstrate: boolean): void;
+    act(point?: { x: number; y: number }): boolean;
+    tick(dt: number, move: { x: number; y: number }): void;
+    summary(): unknown;
+  }
   export const LEVELS: Record<string, any>;
   export const LEVEL_ORDER: string[];
   export const BOONS: Record<string, any>;
   export const SKILLS: Record<string, any>;
+  export const WEATHER: Record<string, any>;
   export const ENEMIES: Record<string, any>;
   export const UPGRADES: any[];
   export const PERMANENT_UPGRADES: any[];
@@ -22,9 +39,29 @@ declare module '*generated/core.js' {
   export function skillTarget(state: any, target: any, index: number): any;
   export function getRunLevel(state: any): any;
   export function createPlatformAdProvider(options: any): any;
+  export const GOOD: Record<string, any>,
+    GOODS: any[],
+    GROUPS: Record<string, string>,
+    DEFAULTS: Record<string, string>,
+    NAMES: string[][];
+  export const PRIZES: number[], SPIN_PRICE: number, TRAINERS: string[], COURSES: string[];
+  export function nickname(journal: any): string;
+  export function refresh(journal: any): void;
+  export function dayIndex(): number;
+  export function dayLabel(index: number): string;
+  export function readTicket(code: string): { level: string; seed: number; kills: number } | null;
+  export function courseForDay(day: number): any;
+  export function tasks(p: any): any[];
+  export function claim(p: any, id: string): number | false;
+  export function equip(p: any, id: string): boolean;
+  export function purchaseGood(p: any, id: string): boolean;
+  export function spin(p: any, request: any): any;
   export class GardenSession {
     constructor(options?: any);
     profile: any;
+    contest: any;
+    challenge(mode: string, level: string, tier: number, ticket?: string): void;
+    handoff(): void;
     state: any;
     screen: string;
     result: any;

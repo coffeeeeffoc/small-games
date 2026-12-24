@@ -1,3 +1,4 @@
+import { createJournal } from './journal.mjs';
 import { LEVELS } from './config.mjs';
 
 const PROFILE_VERSION = 1;
@@ -262,6 +263,7 @@ export function createProfile(raw = null) {
     : [];
   return {
     version: PROFILE_VERSION,
+    journal: createJournal(source.journal),
     xp: amount(source.xp),
     coins: amount(source.coins),
     completed: levels.filter((level) => completed.has(level.id)).map((level) => level.id),
