@@ -629,21 +629,12 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
           globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
         ),
     );
-    await expect
-      .poll(async () => (await snapshot()).buttons.some((item) => item.id === 'move'))
-      .toBe(true);
     const initial = await snapshot();
     expect(initial.state.boons).toEqual([]);
-    const joystick = initial.buttons.find((item) => item.id === 'move');
-    expect(joystick).toBeTruthy();
-    const from = await point(
-      joystick.rect.x + joystick.rect.w / 2,
-      joystick.rect.y + joystick.rect.h / 2,
-    );
-    const to = await point(
-      joystick.rect.x + joystick.rect.w / 2 + 32,
-      joystick.rect.y + joystick.rect.h / 2,
-    );
+    expect(initial.buttons.some((item) => item.id === 'move')).toBe(false);
+    const arena = initial.viewport.battle;
+    const from = await point(arena.w * 0.38, arena.y + arena.h / 2);
+    const to = await point(arena.w * 0.38 + 32, arena.y + arena.h / 2);
     const cdp = mobile ? await page.context().newCDPSession(page) : null;
     try {
       if (cdp) {
@@ -669,7 +660,7 @@ export async function assertStandaloneGameplay(frame, id, mobile = false) {
         await cdp.detach();
       } else await page.mouse.up();
     }
-    await expect.poll(async () => (await snapshot()).controls.joystickActive).toBe(false);
+    await expect.poll(async () => (await snapshot()).controls.swipeActive).toBe(false);
     await tap('pause');
     await expect.poll(async () => (await snapshot()).screen).toBe('paused');
     const time = (await snapshot()).state.time;

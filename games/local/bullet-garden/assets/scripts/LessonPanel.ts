@@ -80,28 +80,29 @@ export class LessonPanel {
       u.button(id, labels[i], cx + (i - 1) * (bw + gap), foot - 22, bw, 44, i === 2, false, '', 16),
     );
     const y = u.landscape ? top + 108 : (edge + foot - 48) / 2;
-    const leftSide = walk !== leftHanded;
-    const x = leftSide ? left + 38 : w - right - 38;
+    const leftSide = leftHanded;
+    const x = walk ? cx - 28 : leftSide ? left + 38 : w - right - 38;
     const message = l.acted
       ? results[kind]
       : walk
-        ? '按住摇杆，向右拖动'
+        ? '滑动屏幕移动，松手停下'
         : dash
           ? '点闪电，向右冲出'
           : '拖向芽怪，松开施放';
-    const txtWidth = u.landscape ? Math.min(135, w * 0.23) : Math.min(290, w - left - right - 96);
-    const tx = u.landscape
-      ? x + (leftSide ? 1 : -1) * Math.min(42, txtWidth * 0.32)
-      : cx + (leftSide ? 40 : -40);
-    const ty = u.landscape ? y + 59 : y;
+    const txtWidth = walk
+      ? Math.min(260, w - 44)
+      : u.landscape
+        ? Math.min(135, w * 0.23)
+        : Math.min(290, w - left - right - 96);
+    const tx = walk
+      ? cx
+      : u.landscape
+        ? x + (leftSide ? 1 : -1) * Math.min(42, txtWidth * 0.32)
+        : cx + (leftSide ? 40 : -40);
+    const ty = walk && u.landscape ? foot - 83 : u.landscape ? y + 59 : y;
     u.box(u.ui, tx - txtWidth / 2, ty - 21, txtWidth, 42, ink, 15, 243);
     u.text(message, tx, ty, 15, CREAM, txtWidth - 8, 39);
-    if (walk) {
-      u.target('move', '移动摇杆', x, y, 58, 58, !l.active);
-      u.circle(u.ui, x, y, 27, '#058384');
-      u.circle(u.ui, x, y, 27, GOLD, 255, 2);
-      u.circle(u.ui, x + 12 * l.move.x, y + 12 * l.move.y, 14, CREAM);
-    } else
+    if (!walk)
       u.badge(
         dash ? 'dash' : 'skill:0',
         name,
@@ -114,9 +115,11 @@ export class LessonPanel {
       );
     if (demo && !l.acted && s.time > 0.21) {
       const t = Math.min(1, (s.time - 0.21) / 0.95);
-      const p = walk ? { x: x + 37, y } : dash ? { x, y } : u.world(l.target.x, l.target.y);
+      const startY = walk ? b.y + b.h * 0.63 : y;
+      const p = walk ? { x: x + 56, y: startY } : dash ? { x, y } : u.world(l.target.x, l.target.y);
       const ax = x + (p.x - x) * t,
-        ay = y + (p.y - y) * t;
+        ay = startY + (p.y - startY) * t;
+      if (walk) u.line(u.glints, x, startY, ax, ay, GOLD, 4);
       u.circle(u.glints, ax, ay, 17, '#183941', 143);
       u.circle(u.glints, ax, ay, 13, CREAM, 195);
       u.circle(u.glints, ax, ay, 14, GOLD, 255, 2);

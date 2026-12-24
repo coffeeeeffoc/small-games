@@ -301,7 +301,7 @@ export class GardenView {
       x: 0,
       y: this.top + 65,
       w: this.w,
-      h: this.h - this.top - 65 - (this.landscape ? 0 : Math.max(120, this.h * 0.24)) - this.bottom,
+      h: this.h - this.top - 65 - this.bottom - (this.landscape ? 0 : 108),
     };
   }
   pos(n: Node, x: number, y: number) {
@@ -446,6 +446,10 @@ export class GardenView {
     return sprite;
   }
   begin(battle = false, screen = 'home') {
+    if (battle && !this.landscape) {
+      // Rehearsals also have a row for previous, replay and next.
+      this.battle.h = this.h - this.battle.y - this.bottom - (screen === 'lesson' ? 138 : 108);
+    }
     this.di = 0;
     this.controls = [];
     this.si = 0;
@@ -669,12 +673,12 @@ export class GardenView {
     );
     body.horizontalAlign = Label.HorizontalAlign.LEFT;
   }
-  hit(x: number, y: number) {
+  hit(x: number, y: number, includeDisabled = false) {
     return [...this.controls]
       .reverse()
       .find(
         (b) =>
-          !b.disabled &&
+          (includeDisabled || !b.disabled) &&
           x >= b.rect.x &&
           x <= b.rect.x + b.rect.w &&
           y >= b.rect.y &&

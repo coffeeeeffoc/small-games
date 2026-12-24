@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { writeFile } from 'node:fs/promises';
-import { harness, output, snapshot, point, tap } from './cocos-harness.mjs';
+import { harness, swipePoint, output, snapshot, point, tap } from './cocos-harness.mjs';
 
 const h = await harness(),
   report = { checks: [], errors: h.errors };
@@ -49,7 +49,7 @@ try {
         );
       }
     }
-    const j = await point(p, 'move');
+    const j = swipePoint(await snapshot(p));
     await touch('touchStart', 1, j);
     await touch('touchMove', 1, { x: j.x + 32, y: j.y - 5 });
     await p.waitForTimeout(410);

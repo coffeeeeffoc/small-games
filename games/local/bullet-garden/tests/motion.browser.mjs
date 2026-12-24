@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { harness, snapshot, point, tap, output } from './cocos-harness.mjs';
+import { harness, snapshot, swipePoint, tap, output } from './cocos-harness.mjs';
 import { sourceHash } from '../scripts/artifact.mjs';
 
 const build = JSON.parse(await readFile(new URL('../dist/build-info.json', import.meta.url), 'utf8'));
@@ -20,9 +20,10 @@ try {
         if (s.screen === 'playing') window.motionSamples.push({ time:s.state.time, player:s.state.player, hero:s.viewport.hero, camera:s.viewport.camera, shots:s.state.stats.shots });
       }, 16);
     });
-    const j = await point(p, 'move');
+    const j = swipePoint(await snapshot(p));
     for (const [label, dx, dy, duration] of [['right',38,0,1800], ['left',-38,0,3000], ['top',0,-38,2500], ['bottom',0,38,4000]]) {
-      await s.touch('touchStart', 1, { x:j.x+dx, y:j.y+dy });
+      await s.touch('touchStart', 1, j);
+      await s.touch('touchMove', 1, { x:j.x+dx, y:j.y+dy });
       await p.waitForTimeout(duration);
       await s.touch('touchCancel', 1);
       await p.waitForTimeout(100);

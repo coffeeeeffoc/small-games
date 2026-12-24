@@ -147,6 +147,17 @@ export async function harness({ sharedRewards = false, capture = false } = {}) {
 export const snapshot = (page) => page.evaluate(() => window.__bulletGarden.snapshot());
 // Input loops use the same rendered frame for phase and hit box. A second
 // snapshot may already contain the upgrade cards or a defeat screen.
+export function swipePoint(frame) {
+  const { battle } = frame.viewport;
+  const button = frame.buttons[0];
+  if (!button) return null;
+  const r = button.rect, client = button.clientRect;
+  const scale = client.w / r.w;
+  return {
+    x: client.x + (battle.w * 0.38 - r.x) * scale,
+    y: client.y + (battle.y + battle.h / 2 - r.y) * scale,
+  };
+}
 export function controlPoint(frame, id) {
   const r = frame.buttons.find((b) => b.id === id && !b.disabled)?.clientRect;
   return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null;
@@ -194,7 +205,7 @@ export async function collideUntil(session, predicate, timeout = 120000) {
         s.state.time.toFixed(1),
         s.state.player.hp,
         s.state.stats.damageTaken,
-        s.controls.joystickActive,
+        s.controls.swipeActive,
       );
       lastLog = Date.now();
     }
@@ -210,7 +221,7 @@ export async function collideUntil(session, predicate, timeout = 120000) {
     }
     if (s.screen !== 'playing')
       throw Error('Unexpected screen while approaching enemies: ' + s.screen);
-    const j = controlPoint(s, 'move');
+    const j = swipePoint(s);
     if (!j) {
       await page.waitForTimeout(30);
       continue;
@@ -232,7 +243,7 @@ export async function collideUntil(session, predicate, timeout = 120000) {
       const dx = nearest.x - s.state.player.x,
         dy = nearest.y - s.state.player.y,
         d = Math.max(1, Math.hypot(dx, dy));
-      await touch('touchMove', 1, { x: j.x + (dx / d) * 42, y: j.y + (dy / d) * 42 });
+      await touch('touchMove', 1, { x: j.x + (dx / d) * 18, y: j.y + (dy / d) * 18 });
     } else await touch('touchMove', 1, j);
     await page.waitForTimeout(180);
   }

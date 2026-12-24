@@ -3,7 +3,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { harness, root, snapshot, controlPoint, tap } from './cocos-harness.mjs';
+import { harness, swipePoint, root, snapshot, controlPoint, tap } from './cocos-harness.mjs';
 import { createProfile } from '../src/progression.mjs';
 import { LEVEL_ORDER } from '../src/config.mjs';
 import { verifyPrebuilt } from '../scripts/artifact.mjs';
@@ -17,7 +17,7 @@ const report = {
 await mkdir(output, { recursive: true });
 const h = await harness({ capture: true });
 const plan = {
-  garden: ['heartgarden', 'ground', 'honey', 39],
+  garden: ['heartgarden', 'ground', 'honey', 43],
   rain: ['terraces', 'moon', 'ocean', 21],
   sky: ['skyreach', 'rose', 'orchid', 23],
   duel: ['wetland', 'moon', 'honey', 32],
@@ -166,7 +166,7 @@ async function record(name) {
         s.skills.map((x) => x.kind + ':' + Math.floor(x.energy)),
       );
     }
-    const j = controlPoint(a, 'move');
+    const j = swipePoint(a);
     if (!j) {
       await p.waitForTimeout(35);
       continue;
@@ -176,7 +176,7 @@ async function record(name) {
       await touch('touchStart', 1, j);
       held = true;
     }
-    await touch('touchMove', 1, { x: j.x + dx * 48, y: j.y + dy * 48 });
+    await touch('touchMove', 1, { x: j.x + dx * 18, y: j.y + dy * 18 });
     const next = s.stats.skillCasts % s.skills.length;
     const k =
       s.skills[next]?.energy >= 100 ? next : s.skills.findIndex((slot) => slot.energy >= 100);
@@ -244,6 +244,14 @@ async function record(name) {
   );
 }
 try {
+  if (process.argv.length === 2 || process.argv.includes('garden')) {
+    const opening = await h.open({ width: 360, height: 640, scale: 2 });
+    await tap(opening.page, 'start');
+    await opening.page.waitForFunction(() => window.__bulletGarden.snapshot().controls.swipeHint);
+    await opening.page.waitForTimeout(450);
+    await opening.page.screenshot({ path: path.join(output, 'opening.png') });
+    await opening.close();
+  }
   for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(plan))
     await record(name);
   assert.deepEqual(h.errors, []);

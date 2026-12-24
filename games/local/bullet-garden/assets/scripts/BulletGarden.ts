@@ -16,7 +16,7 @@ import {
   view,
   VERSION,
 } from 'cc';
-import { GardenView, GOLD, CREAM, GREEN } from './GardenView';
+import { GardenView, GOLD, CREAM } from './GardenView';
 import { GardenPages } from './GardenPages';
 import { GardenArchive, GUIDE_KEY, SETTINGS_KEY } from './GardenArchive';
 import {
@@ -76,7 +76,9 @@ export class BulletGarden extends Component {
   currentDay = dayIndex();
   catalog = 'plants';
   presses = new Map<number, Press>();
-  joystick: number | null = null;
+  moveTouch: number | null = null;
+  private readonly movedRuns = new WeakSet<object>();
+  swipeHint = '';
   skillTouch: number | null = null;
   move = { x: 0, y: 0 };
   keys = new Set<number>();
@@ -329,7 +331,7 @@ export class BulletGarden extends Component {
     const pointers = Array.from(this.presses.keys());
     this.keys.clear();
     this.presses.clear();
-    this.joystick = null;
+    this.moveTouch = null;
     this.skillTouch = null;
     this.move = { x: 0, y: 0 };
     this.aim = null;
@@ -377,7 +379,7 @@ export class BulletGarden extends Component {
     const shots = state?.stats.shots,
       damage = state?.stats.damageTaken,
       kills = state?.kills;
-    if (this.joystick === null) this.keyboardMove();
+    if (this.moveTouch === null) this.keyboardMove();
     const lesson = this.pages.practicePanel.lesson;
     if (before === 'lesson' && lesson && !this.session.hidden) {
       const previous = lesson.mode;
@@ -428,6 +430,7 @@ export class BulletGarden extends Component {
         .filter((p) => !p.moved)
         .map((p) => p.control),
     );
+    this.swipeHint = '';
     u.scene = s.profile.journal.equipped.scene;
     u.begin(s.screen === 'playing' || s.screen === 'lesson', s.screen);
     if (!u.ready) {
@@ -525,65 +528,29 @@ export class BulletGarden extends Component {
       u.line(u.ui, 0, edge, w, edge, GOLD, 2);
     }
     const flip = (x: number) => (settings.leftHanded ? w - x : x);
-    const jy = landscape ? h - u.bottom - 69 : edge + (h - edge - u.bottom) / 2 - 3;
-    const jx = flip(landscape ? left + 62 : Math.max(left + 53, w * 0.205));
-    const jr = landscape || h < 600 ? 42 : 51;
-    const dx = this.move.x,
-      dy = this.move.y,
-      len = Math.max(1, Math.hypot(dx, dy));
-    u.target('move', '移动摇杆', jx, jy, (jr + 4) * 2, (jr + 4) * 2);
-    u.circle(u.ui, jx, jy + 4, jr + 4, '#002735', 200);
-    u.circle(u.ui, jx, jy, jr + 3, theme.color, 248);
-    u.circle(u.ui, jx, jy, jr + 3, GOLD, 245, 2);
-    u.circle(u.ui, jx, jy, jr - 3, theme.ink, 120);
-    for (const [ax, ay] of [
-      [0, -1],
-      [0, 1],
-      [-1, 0],
-      [1, 0],
-    ]) {
-      const x = jx + ax * (jr - 10),
-        y = jy + ay * (jr - 10);
-      u.polygon(
-        [
-          [x + ax * 5, y + ay * 5],
-          [x - ay * 5 - ax * 3, y + ax * 5 - ay * 3],
-          [x + ay * 5 - ax * 3, y - ax * 5 - ay * 3],
-        ],
-        '#f6e5a2',
-      );
-    }
-    const knobX = jx + (dx * jr * 0.51) / len,
-      knobY = jy + (dy * jr * 0.51) / len;
-    u.circle(u.ui, knobX, knobY + 3, 25, GREEN, 224);
-    u.circle(u.ui, knobX, knobY, 24, '#ffe896');
-    u.circle(u.ui, knobX, knobY - 2, 22, CREAM, 245);
-    u.heading('移动', knobX, knobY - 2, 14, 43, GREEN);
-    const compact = h - edge - u.bottom < 168;
-    const dashX = flip(w - right - (landscape ? 62 : compact ? 31 : 53));
-    const dashY = landscape
-      ? jy
-      : compact
-        ? jy - 5
-        : Math.min(h - u.bottom - 54, edge + (h - edge) * 0.69);
+    const pad = Math.max(left, right);
+    const usable = w - 2 * pad;
+    const spacing = Math.max(57, Math.min(83, usable * 0.206));
+    const dashX = flip(w - pad - (landscape ? 56 : 39));
+    const dashY = landscape ? h - u.bottom - 64 : edge + 46;
     const cd = s.player.dashCooldown;
     u.badge('dash', '冲刺', 'bolt', dashX, dashY, 28, cd > 0, true);
     u.heading(cd > 0 ? cd.toFixed(1) + 's' : '冲刺', dashX, dashY + 39, 13, 68, GOLD);
     if (s.skillSlots.length) {
-      if (!landscape && !compact) {
-        const x = flip(w - right - 139);
+      if (!landscape) {
+        const labelWidth = usable - 80 - spacing * s.skillSlots.length;
+        const x = flip(pad + labelWidth / 2 + 5);
         const weather = s.weather;
         const label =
           WEATHER[weather.kind].name +
           (weather.thunder ? ' · 雷暴' : weather.wind ? ' · 大风' : '');
-        u.heading(LEVELS[s.levelId].name, x, dashY - 4, 15, 90);
-        u.heading(label, x, dashY + 17, 13, 88, GOLD);
+        u.heading(LEVELS[s.levelId].name, x, dashY - 3, 16, labelWidth);
+        u.heading(label, x, dashY + 21, 13, labelWidth, GOLD);
       }
       s.skillSlots.forEach((slot: any, i: number) => {
-        const x = landscape
-          ? dashX
-          : flip(compact ? w - right - 153 + i * 61 : w - right - 139 + i * 86);
-        const y = landscape ? jy - 148 + i * 70 : compact ? jy - 5 : edge + 35;
+        const order = s.skillSlots.length - i;
+        const x = landscape ? dashX : flip(w - pad - 39 - order * spacing);
+        const y = landscape ? dashY - order * 74 : dashY;
         const name = SKILLS[slot.kind].name;
         u.badge('skill:' + i, name, slot.kind, x, y, 22, slot.energy < 100);
         const count = Math.floor(slot.energy / 100);
@@ -591,52 +558,56 @@ export class BulletGarden extends Component {
         u.heading(
           count ? name + ' ×' + count : Math.floor(slot.energy) + '%',
           x,
-          y + 36,
+          y + 37,
           12,
-          compact ? 60 : 82,
+          landscape ? 80 : spacing - 2,
           count ? CREAM : '#ccded2',
         );
         for (let k = 0; k < 3; k++)
           u.circle(u.ui, x + (k - 1) * 11, y + 25, 3.5, count > k ? GOLD : '#3c6a74');
       });
     } else {
-      const x = landscape ? dashX : flip((Math.max(left + 53, w * 0.205) + w - right - 31) / 2 + 9);
-      const y = landscape ? b.y + 66 : jy;
-      u.decal('contest', x, y - 17, 42);
-      u.heading('遇敌自动射击', x, y + 16, 14, Math.min(125, w * 0.33));
-      u.text('Lv.2 解锁技能', x, y + 36, 12, '#e9edbc', 100, 20);
+      const x = landscape ? dashX : flip(pad + (usable - 80) / 2);
+      const y = landscape ? b.y + 66 : dashY + 8;
+      const offset = landscape ? 0 : 26;
+      u.decal('contest', landscape ? x : x - 59, landscape ? y - 17 : y, 44);
+      u.heading('遇敌自动射击', x + offset, y + (landscape ? 16 : -10), 15, 108);
+      u.text('Lv.2 解锁技能', x + offset, y + (landscape ? 36 : 14), 13, '#e9edbc', 104, 20);
     }
     if (this.aim) u.button('cancel-skill', '拖到此处取消', w / 2, edge - 30, 166, 46);
-    else if (settings.hints) {
-      const hasSkill = s.skillSlots.some((slot: any) => slot.energy >= 100);
-      const step = !this.guided('walk')
-        ? 'walk'
-        : !this.guided('dash')
-          ? 'dash'
-          : hasSkill && !this.guided('cast')
-            ? 'cast'
-            : '';
-      if (step && (s.time < 6 || (step === 'cast' && !this.guided('cast')))) {
-        const hint =
-          step === 'walk'
-            ? '拖动摇杆，遇敌自动射击'
-            : step === 'dash'
-              ? '点闪电，沿移动方向冲刺'
-              : '拖到战场施放，拖回可取消';
-        if (!settings.reduced && !landscape && this.joystick === null && step !== 'cast') {
-          const p = Math.min(1, (s.time % 1.8) / 1.25);
-          if (p < 1) {
-            const x = step === 'walk' ? jx + (settings.leftHanded ? -1 : 1) * 30 * p : dashX;
-            const y = step === 'walk' ? jy - 28 * p : dashY;
-            u.circle(u.glints, x, y, 13 + 5 * p, CREAM, Math.round(210 * (1 - p)), 3);
-            u.circle(u.glints, x, y, 8, GOLD, Math.round(145 * (1 - p)));
-          }
+    else if (settings.hints && !this.practice) {
+      const y = edge - 31;
+      if (s.time < 5 && !this.movedRuns.has(s)) {
+        // The tip is paint only. A drag right on the text also starts movement.
+        this.swipeHint = '滑动屏幕移动，松手停下';
+        u.box(u.ui, w / 2 - 113, y - 19, 226, 38, '#043c46', 19, 238);
+        u.box(u.ui, w / 2 - 113, y - 19, 226, 38, GOLD, 19, 190, 1.5);
+        const x = w / 2 - 86 + (settings.reduced ? 0 : Math.sin(s.time * 5) * 3);
+        u.line(u.ui, x - 10, y, x + 9, y, GOLD, 2.5);
+        for (const dx of [-1, 1]) {
+          u.line(u.ui, x + dx * 10, y, x + dx * 5, y - 5, GOLD, 2.5);
+          u.line(u.ui, x + dx * 10, y, x + dx * 5, y + 5, GOLD, 2.5);
         }
-        const y = edge - 24;
-        u.target('skip:' + step, '跳过这条提示', w / 2, y, Math.min(240, w - 20), 44);
-        u.box(u.ui, w / 2 - 116, y - 17, 232, 34, '#063e49', 15, 232);
-        u.text(hint, w / 2 - 17, y, 13, CREAM, 180, 24);
-        u.heading('跳过', w / 2 + 89, y, 13, 38, GOLD);
+        u.heading(this.swipeHint, w / 2 + 16, y, 15, 178);
+      } else if (s.time >= 2.5) {
+        const charged = s.skillSlots.some((slot: any) => slot.energy >= 100);
+        const step =
+          s.time < 7 && !this.guided('dash')
+            ? 'dash'
+            : charged && !this.guided('cast')
+              ? 'cast'
+              : '';
+        if (step) {
+          const hint = step === 'dash' ? '点闪电，沿移动方向冲刺' : '拖到战场施放，拖回可取消';
+          if (!settings.reduced && step === 'dash') {
+            const p = (s.time % 1.8) / 1.8;
+            u.circle(u.glints, dashX, dashY, 28 + 7 * p, CREAM, Math.round(210 * (1 - p)), 2);
+          }
+          u.target('skip:' + step, '跳过这条提示', w / 2 + 89, y, 50, 44);
+          u.box(u.ui, w / 2 - 116, y - 17, 232, 34, '#063e49', 15, 232);
+          u.text(hint, w / 2 - 21, y, 13, CREAM, 180, 24);
+          u.heading('跳过', w / 2 + 89, y, 13, 38, GOLD);
+        }
       }
     }
     if (!settings.reduced && s.cameraShake > 0) {
@@ -652,28 +623,27 @@ export class BulletGarden extends Component {
     this.pages.act(id);
   }
   down(id: number, p: Point) {
-    const button = this.ui.hit(p.x, p.y);
+    const button = this.ui.hit(p.x, p.y, true);
     if (
-      !button ||
+      button?.disabled ||
+      this.presses.has(id) ||
       this.session.hidden ||
-      (this.session.pending && button.id !== 'cancel-ad') ||
+      (this.session.pending && button?.id !== 'cancel-ad') ||
       (this.session.screen !== 'playing' && this.archive.pending)
     )
       return;
-    const press = { id, control: button.id, x: p.x, y: p.y, moved: false };
-    this.presses.set(id, press);
-    this.dirty = true;
-    if (button.id === 'move') {
-      if (this.joystick !== null) {
-        this.presses.delete(id);
-        return;
-      }
-      this.joystick = id;
-      // A fixed stick is measured from its visible center, including the initial press.
-      press.x = button.rect.x + button.rect.w / 2;
-      press.y = button.rect.y + button.rect.h / 2;
-      this.drag(id, p);
+    if (!button) {
+      const lesson = this.pages.practicePanel.lesson;
+      const canWalk =
+        this.session.screen === 'playing' ||
+        (this.session.screen === 'lesson' && lesson?.kind === 'walk' && lesson.active);
+      if (!canWalk || !this.ui.ready || this.moveTouch !== null) return;
+      this.moveTouch = id;
+      this.move = { x: 0, y: 0 };
     }
+    this.presses.set(id, { id, control: button?.id ?? 'swipe', x: p.x, y: p.y, moved: false });
+    this.dirty = true;
+    if (!button) return;
     if (button.id.startsWith('skill:')) {
       if (this.skillTouch !== null) {
         this.presses.delete(id);
@@ -695,10 +665,22 @@ export class BulletGarden extends Component {
       dy = p.y - press.y;
     if (!press.moved) this.dirty = true;
     press.moved ||= Math.hypot(dx, dy) > 10;
-    if (id === this.joystick) {
-      const length = Math.max(35, Math.hypot(dx, dy));
-      this.move = { x: dx / length, y: dy / length };
-      if (Math.hypot(dx, dy) > 10 && this.session.screen === 'playing') this.completeHint('walk');
+    if (id === this.moveTouch) {
+      // Ignore taps and hand jitter. The origin follows a long swipe so a
+      // short motion back turns the player even at the edge of the screen.
+      const distance = Math.hypot(dx, dy);
+      if (distance <= 4) {
+        this.move = { x: 0, y: 0 };
+        return;
+      }
+      const speed = Math.min(1, (distance - 4) / 14);
+      this.move = { x: (dx / distance) * speed, y: (dy / distance) * speed };
+      if (distance > 18) {
+        press.x = p.x - (dx / distance) * 18;
+        press.y = p.y - (dy / distance) * 18;
+      }
+      if (this.session.screen === 'playing') this.movedRuns.add(this.session.state);
+      return;
     }
     if (id === this.skillTouch && press.moved) {
       this.aim = { ...p, index: Number(press.control.slice(6)) };
@@ -709,8 +691,8 @@ export class BulletGarden extends Component {
     if (!press) return;
     this.presses.delete(id);
     this.dirty = true;
-    if (id === this.joystick) {
-      this.joystick = null;
+    if (id === this.moveTouch) {
+      this.moveTouch = null;
       this.move = { x: 0, y: 0 };
       return;
     }
@@ -809,28 +791,35 @@ export class BulletGarden extends Component {
     if (this.session.screen !== 'playing' || this.session.hidden) return;
     const first = !this.keys.has(e.keyCode);
     this.keys.add(e.keyCode);
-    if (this.joystick === null) this.keyboardMove();
+    if (this.moveTouch === null) this.keyboardMove();
     if (first && e.keyCode === KeyCode.SPACE && dash(this.session.state, this.move))
       this.completeHint('dash');
-    if (this.move.x || this.move.y) this.completeHint('walk');
+    if (this.move.x || this.move.y) this.movedRuns.add(this.session.state);
   }
   keyUp(e: EventKeyboard) {
     this.keys.delete(e.keyCode);
-    if (this.joystick === null) this.keyboardMove();
+    if (this.moveTouch === null) this.keyboardMove();
   }
   syncAccessibility() {
     if (!this.accessibility) return;
-    const key = JSON.stringify(this.ui.controls.map((b) => [b.id, b.label, b.disabled]));
+    const key =
+      this.swipeHint + JSON.stringify(this.ui.controls.map((b) => [b.id, b.label, b.disabled]));
     if (key === this.a11yKey) return;
     this.a11yKey = key;
     this.accessibility.replaceChildren();
+    if (this.swipeHint) {
+      const hint = document.createElement('span');
+      hint.setAttribute('role', 'status');
+      hint.textContent = this.swipeHint;
+      this.accessibility.appendChild(hint);
+    }
     for (const c of this.ui.controls) {
       const b = document.createElement('button');
       b.textContent = c.label;
       b.setAttribute('aria-label', c.label);
       b.disabled = c.disabled;
       b.onclick = () => {
-        if (!['move', 'dash'].includes(c.id) && !c.id.startsWith('skill:')) this.activate(c.id);
+        if (c.id !== 'dash' && !c.id.startsWith('skill:')) this.activate(c.id);
       };
       this.accessibility.appendChild(b);
     }
@@ -862,7 +851,8 @@ export class BulletGarden extends Component {
       controls: {
         developerMode: this.dev(),
         practice: this.practice,
-        joystickActive: this.joystick !== null,
+        swipeActive: this.moveTouch !== null,
+        swipeHint: this.swipeHint,
         skillAiming: this.skillTouch !== null,
         move: { ...this.move },
         pointerInput: !!this.pointerCanvas,

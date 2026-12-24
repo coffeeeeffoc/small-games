@@ -6,6 +6,7 @@ import {
   snapshot,
   point,
   controlPoint,
+  swipePoint,
   tap,
   upgrade,
   collideUntil,
@@ -75,7 +76,7 @@ try {
     await tap(p, 'back');
     await tap(p, 'start');
     let before = (await snapshot(p)).state.player;
-    const j = await point(p, 'move');
+    const j = swipePoint(await snapshot(p));
     await s.touch('touchStart', 1, j);
     await s.touch('touchMove', 1, { x: j.x + 35, y: j.y - 10 });
     const d = await point(p, 'dash');
@@ -83,10 +84,10 @@ try {
     await p.waitForTimeout(250);
     let x = await snapshot(p);
     assert(x.state.player.dashCooldown > 0);
-    assert(x.controls.joystickActive);
+    assert(x.controls.swipeActive);
     assert(Math.hypot(x.state.player.x - before.x, x.state.player.y - before.y) > 5);
     await s.touch('touchCancel', 1);
-    assert.equal((await snapshot(p)).controls.joystickActive, false);
+    assert.equal((await snapshot(p)).controls.swipeActive, false);
     await tap(p, 'pause');
     const t = (await snapshot(p)).state.time;
     await p.waitForTimeout(250);
@@ -136,9 +137,9 @@ try {
     }
     if (a.screen === 'result') break;
     assert.equal(a.screen, 'playing');
-    // A short real joystick gesture early in the run proves movement in the normal clear.
+    // A short swipe on the battlefield early in the run proves movement in the normal clear.
     if (a.state.time > 9 && a.state.time < 10) {
-      const j = controlPoint(a, 'move');
+      const j = swipePoint(a);
       assert(j);
       await s.touch('touchStart', 1, j);
       await s.touch('touchMove', 1, { x: j.x + 24, y: j.y + 25 });
