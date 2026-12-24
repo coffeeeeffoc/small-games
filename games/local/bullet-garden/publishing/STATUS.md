@@ -4,7 +4,7 @@
 
 - 基本闭环已成立。玩家选关，移动和冲刺，自动射击，升级选择植物或弹芯，拖动释放技能。清场后结算，失败可重试。可返回营地培养能力，或用相同装备比一次 30 秒花枪挑战。见[操作与验证](../docs/design/dew/validation.md)。
 - 资料版本为本次温室改版。用于录屏的 Creator 3.8.8 web-mobile 源指纹为 `7ed079d593e4e9c5e4a325357cb48059f1a4d14881d3e04507640adb239bd8d0`。随后更新首页适龄提示、花盘、改名、购买确认、存档及广告等待状态。店铺实玩画面取自战斗与局内强化。
-- 渠道进度见下方记录。文案、图标、两张宣传图、六张游戏截图及两段视频已保存至当前应用。素材的文件大小、SHA-256、平台素材编号和拍摄场次见[逐项清单](dew-media.json)，文本按 Git 中的 UTF-8、LF 字节计算。
+- **2026-12-24 11:30 已提交版本审核**。平台智能预审通过，版本页和实时状态查询均为审核中，尚未上线。见[版本记录](https://developer.taptap.cn/v3/492506/app/1000882/store/version-records)。文案、图标、两张宣传图、六张游戏截图及两段视频已保存至当前应用。素材的文件大小、SHA-256、平台素材编号和拍摄场次见[逐项清单](dew-media.json)，文本按 Git 中的 UTF-8、LF 字节计算。
 
 ## 本版八类资料
 
@@ -29,5 +29,12 @@
 
 - 在现有应用的基本信息与游戏素材编辑页核对[仓库规格](../../../../docs/game-publishing.md)及上传控件。保存后游戏素材 5/5，截图 6 张、宣传图 2 张、视频 2 条。包体选择前完成度为 12/13，待提审。
 - 在启动画面及首页显示 12+，核对[安全合规指南](https://developer.taptap.cn/docs/store/release/policy/policy-guide/)与[小游戏行为规范](https://developer.taptap.cn/minigameapidoc/tap-operation/operation-standards/behavior-standards/)。开发者认证、游戏适龄分级、隐私政策与隐私检测均显示已通过。已按游戏运行时未接入生成式 AI 服务提交 AI 接入声明。资质审核与游戏版本审核分开记录。
-- 已核对游戏包体库。历史版本 ID 369468，上传于 2026-10-25，保留在库内，未绑定到新版草稿。
-- [广告变现页面](https://developer.taptap.cn/v3/492506/app/1000882/operation/ad-monetization)显示已开启。下一步由该应用广告接口核实竖屏广告位，用生产包复核并提交版本审核。
+- 保存包体后重新核对，AI 接入声明也已通过，所需四项资质全部已通过。11:26 首次预审返回后版本记录仍为新草稿。重新核对文件名、版本与广告开关再提交，11:30 显示“预审通过”“已提交审核”和“审核中”。11:31 强制刷新应用状态，审核状态为 1，上线状态为 0。后续以平台审核通知及宿主实测为准。
+- 首次查询广告变现已生效，缺少屏幕方向。经用户确认竖屏，在应用草稿中临时关联此前的竖屏 H5 版本 369468，核对方向后刷新应用并取得匹配广告位。新包上传后已替换旧版。广告位以本次 `check_ads_status` 和 `get_ad_integration_guide` 为准，见[广告变现页面](https://developer.taptap.cn/v3/492506/app/1000882/operation/ad-monetization)。
+
+## 生产包与广告
+
+- 2026-12-24 11:25:05 创建 H5 版本，TapTap H5 包体 ID `364190`，H5 版本号 `953718`，最低库版本 2.4.0。提审确认弹窗已核对竖屏、小游戏广告开启、12 周岁+、简体中文，过审后立即发布。
+- 代码基于 `cc36a1680bd5a6d7bec7eda80aaa8e7cf9fd16ca`，构建时工作树干净。Creator 源指纹 `dc082cf6ed1a90c614787e51fc57bc53c292f0abb7cb621c53b085a023afd909`。根目录使用 `SMALL_GAMES_BUILD_PROFILE=bullet-garden`，从通过逐文件核验的 Creator web-mobile 构建执行 `pnpm build:games`。
+- 构建批次 `20261224T032048019Z-847dac`，归档名 `bullet-garden-taptap-h5-production-ads-on-service-off.zip`。渠道固定副本在游戏目录的 `outputs/platform-packages/taptap-h5/game.zip` 和 `build.json`。原包及固定副本一致，6,430,076 字节，SHA-256 为 `391eae28de51f0017e95f434dbcf1c51dc2795ba3dc2bf5711e49f846d00fe24`。根目录仅有 `dist/`，含 `dist/index.html`。解压后全部 66 个文件长度和哈希与清单一致。
+- 使用 `BULLET_QA_BUNDLE` 指向原包解压后的 `dist`，执行 `node tests/cocos-ads.browser.mjs` 和单尺寸 `node tests/dew.browser.mjs`，共 34 个界面状态。生产包不响应开发开关。无 SDK 时隐藏激励入口并可免费结算。模拟 SDK 的所有实例使用本应用广告位 `1065042`，补给、复苏、取消、失败、重复、迟到和切后台均符合预期，未观察到外部业务请求。本版无插屏，无业务服务部署。未在手机 TapTap 宿主内验证实际填充、播放和发奖。
