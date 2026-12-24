@@ -2,12 +2,14 @@ import { fireworks } from './fireworks';
 import { quays } from './quays.ts';
 import { architecture } from './facades.ts';
 import { moving, Traffic } from './life.ts';
+import { trafficSheet } from './vehicles.ts';
 import { Geometry, type EventLayer, type Lens, type P } from './street';
 import { quadVertex, overlay, environment, sceneVertex, sceneFragment, windows } from './optics';
 import { height as elevation, eye } from './trail.mjs';
 export const assets: Record<string, string> = {
   sky: 'sky.jpg',
   traffic: 'traffic.png',
+  motors: 'motors.jpg',
   east: 'east.jpg',
   north: 'north.jpg',
   customs: 'customs.jpg',
@@ -84,7 +86,9 @@ export function createRenderer(gl: GL, art: Art) {
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
   for (const key of [
-    ...Object.keys(assets).filter((k) => k !== 'salon' && k !== 'postcards' && k !== 'visitors'),
+    ...Object.keys(assets).filter(
+      (k) => k !== 'salon' && k !== 'postcards' && k !== 'visitors' && k !== 'motors',
+    ),
     'signs',
     'overlay',
     'reflection',
@@ -101,6 +105,28 @@ export function createRenderer(gl: GL, art: Art) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1792, 1536, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art.portraits);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 1024, 0, gl.RGBA, gl.UNSIGNED_BYTE, art.visitors);
+    } else if (key === 'traffic') {
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        trafficSheet.width,
+        trafficSheet.height,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        null,
+      );
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art.traffic);
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        trafficSheet.top,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        art.motors,
+      );
     } else if (art[key])
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art[key]);
     else if (key === 'signs')

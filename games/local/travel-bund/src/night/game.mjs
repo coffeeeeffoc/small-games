@@ -521,7 +521,14 @@ export class Bund extends Field {
       balance: this.club.owned.balance,
       duel: this.rooms.room?.status,
       room: this.rooms.room?.code,
-      note: this.notice?.text || s?.note?.main,
+      note: this.notice?.text || s?.barrier?.text || s?.note?.main,
+      obstruction: s?.barrier && [s.barrier.text, s.barrier.sub].filter(Boolean).join(' · '),
+      stick: this.controls.joy && {
+        x: this.controls.joy.cx,
+        y: this.controls.joy.cy,
+        dx: this.controls.joy.dx,
+        dy: this.controls.joy.dy,
+      },
       assisted: !!s?.assist,
       buttons: this.u.items.map((b) => b.id),
     };

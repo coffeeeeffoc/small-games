@@ -3,6 +3,8 @@ import type { P, Point, Way } from './street.ts';
 type Anchor = Point & { id: string };
 type Obstacle = Point & { r: number };
 type Segment = Pick<Way, 'a' | 'b' | 'length' | 'dx' | 'dz'>;
+export const stairRails: number[];
+export const flights: { z: number; half: number; start: number; end: number }[];
 export const eye: number, top: number;
 export const towers: Record<string, P>;
 export const nodes: Record<string, Anchor>;

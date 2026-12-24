@@ -12,6 +12,8 @@ import {
   shift,
 } from './street.ts';
 import {
+  flights,
+  stairRails,
   junctions,
   bank,
   zhongshan,
@@ -28,10 +30,6 @@ import {
 
 // Geometry and foot planting must agree on each individual tread. The
 // first-person camera follows the continuous slope to avoid head bob.
-const flights = [-230, -210, -190, 137, -11, 72, 172].map((z) => {
-  const half = z > -251 && z < -172 ? 10 : 3.3;
-  return { z, half, start: lip(z - half) - 8, end: lip(z + half) - 8 };
-});
 const stepCount = 18,
   rise = 3.15 / stepCount;
 export const treadDepth = 8 / stepCount;
@@ -253,7 +251,10 @@ export function furniture(g: Geometry) {
   }
   // Continuous kerb lights, planter strips and handrails frame the different
   // levels. The openings and ramps are derived from the same walkable edges.
-  const gaps: number[][] = [[220, 300]];
+  const gaps: number[][] = [
+    [220, 300],
+    ...flights.map((f) => [f.z - f.half - 0.35, f.z + f.half + 0.35]),
+  ];
   for (const { type, a, b, radius } of paths) {
     if (type !== 'plaza' && type !== 'stairs') continue;
     gaps.push([Math.min(a.z, b.z) - radius - 1, Math.max(a.z, b.z) + radius + 1]);
@@ -280,7 +281,7 @@ export function furniture(g: Geometry) {
     g.beam(v(0, -2.83, -8), v(1, -2.83, -8), 0.79, [0.27, 0.239, 0.213], 0.631);
     g.beam(v(0, -2.54, -8), v(1, -2.54, -8), 0.92, [0.062, 0.139, 0.08], 0.46);
   }
-  for (const z of [-235, -217, -199, -186]) {
+  for (const z of stairRails) {
     const x = lip(z);
     g.beam([x - 8, 1, z], [x, 4.15, z], 0.08, steel, 0.07);
     for (let i = 0; i <= 4; i++)

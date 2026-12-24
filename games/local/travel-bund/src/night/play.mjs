@@ -1,3 +1,5 @@
+import { walkingAim } from './wayfinding.mjs';
+import { pad } from './controls.mjs';
 import { listen } from './listening.mjs';
 import { paper, quiet, ink, mint, rust } from './paint.mjs';
 import { project } from './renderer.ts';
@@ -36,10 +38,11 @@ function tag(u, text, x, y, col = paper, w = 116) {
   u.text(text, x, y, 14, col, 'center', w - 12, 'b');
 }
 function stick(a, u) {
-  const joy = a.controls.joy;
-  const x = joy?.x ?? 82,
-    y = joy?.y ?? u.h - 80;
-  u.circle(x, y, 56, 'rgba(2,13,19,.56)');
+  const joy = a.controls.joy || (a.clock < a.controls.tap?.until ? a.controls.tap : null);
+  const base = pad(u.h);
+  const x = joy?.cx ?? base.x,
+    y = joy?.cy ?? base.y;
+  u.circle(x, y, base.radius, joy ? 'rgba(4,28,33,.48)' : 'rgba(2,13,19,.4)');
   u.circle(x, y, 51, 'rgba(255,238,196,.61)', 1.16);
   for (const d of [0, 1, 2, 3]) {
     const t = (d * Math.PI) / 2;
@@ -49,7 +52,13 @@ function stick(a, u) {
     ];
     u.line([...p(38, 5), ...p(44, 0), ...p(38, -5)], paper, 1.57);
   }
-  u.circle(x + (joy?.dx || 0) * 33, y + (joy?.dy || 0) * 33, 19, 'rgba(255,239,201,.58)');
+  if (joy) u.circle(x, y, 53, u.gold, 2);
+  u.circle(
+    x + (joy?.dx || 0) * base.travel,
+    y + (joy?.dy || 0) * base.travel,
+    19,
+    joy ? u.gold : 'rgba(255,239,201,.58)',
+  );
 }
 function compass(a, u) {
   const mid = u.x,
@@ -162,12 +171,44 @@ function arrow(a, u, p, txt, col = u.gold, alert = false, player = false) {
 function action(a, u, name, fn, active = true) {
   u.button('action', name, u.w - 200, u.h - 82, 170, 53, fn, active ? 'gold' : '');
 }
+function messageArea(a, u, width) {
+  const joy = a.controls.joy || (a.clock < a.controls.tap?.until ? a.controls.tap : null);
+  const overlaps = (x, y, w) =>
+    joy && Math.abs(joy.cx - x) < w * 0.5 + 58 && Math.abs(joy.cy - y) < 86;
+  if (a.session.echo) {
+    // Preserve the listening gauge and the replay button below it.
+    const w = 236;
+    return overlaps(140, 194, w) ? { x: u.x + 56, y: 92, w } : { x: 140, y: 194, w };
+  }
+  const x = u.x + 18,
+    w = Math.min(u.w - 476, width),
+    y = u.h - 54;
+  return { x, w, y: overlaps(x, y, w) ? joy.cy - 91 : y };
+}
+function obstruction(a, u) {
+  const hint = a.session.barrier;
+  const { x, y, w } = messageArea(a, u, 342);
+  const h = hint.sub ? 52 : 40;
+  u.panel(x - w * 0.5, y - h * 0.5, w, h, 'rgba(5,24,29,.95)', u.gold, 8);
+  if (hint.sub) {
+    const ox = x - w * 0.5 + 29;
+    u.circle(ox, y, 17, line, 1);
+    u.c.save();
+    u.c.translate(ox, y);
+    u.c.rotate(hint.angle);
+    u.line([0, -12, 8, 9, 0, 5, -8, 9], u.gold, 1, true);
+    u.c.restore();
+    u.text(hint.text, x + 15, y - 10, 15, paper, 'center', w - 62, 'b');
+    u.text(hint.sub, x + 15, y + 10, 14, u.gold, 'center', w - 62);
+  } else {
+    u.diamond(x - w * 0.5 + 17, y, 5, u.gold);
+    u.text(hint.text, x + 7, y, 14, paper, 'center', w - 43, 'b');
+  }
+}
 function note(a, u) {
   const n = a.session.note;
   if (!n || a.clock >= n.until) return;
-  const x = u.x + 18,
-    w = Math.min(u.w - 472, 444);
-  const y = u.h - 53;
+  const { x, y, w } = messageArea(a, u, 444);
   u.panel(x - w / 2, y - 27, w, n.sub ? 54 : 38, 'rgba(7,20,21,.85)', 'rgba(236,193,130,.43)');
   u.text(n.main, x, n.sub ? y - 10 : y - 7, 14, n.color || paper, 'center', w - 14);
   if (n.sub) u.text(n.sub, x, y + 11, 13.5, quiet, 'center', w - 12);
@@ -175,7 +216,7 @@ function note(a, u) {
 function positionHint(a, u) {
   const s = a.session;
   if (!s.path || s.metres < 4.2) return;
-  const next = along(s.path, Math.min(s.metres, 11));
+  const next = s.mode === 'free' ? walkingAim(s.path) : along(s.path, Math.min(s.metres, 11));
   arrow(a, u, next, Math.ceil(s.metres) + ' 米');
 }
 function investigation(a, u, g) {
@@ -787,6 +828,20 @@ export function play(a, u) {
     }
     u.tool('map', '街区图', 'map', w - 38, 92, () => a.open('map'));
     if (!free) u.tool('hint', '额外提示', 'book', w - 38, 144, () => a.assist());
+    if (a.host.touch && !s.fixed) {
+      const y = free ? 144 : 196;
+      u.button(
+        'pan',
+        '环顾',
+        w - 103,
+        y - 22,
+        88,
+        44,
+        () => a.toast('按住「环顾」拖动转身，双指捏合缩放'),
+        '',
+        'target',
+      );
+    }
     if (!a.host.touch && !s.fixed)
       u.tool(
         'look',
@@ -796,7 +851,8 @@ export function play(a, u) {
         free ? 144 : 196,
         () => a.host.lock(),
       );
-    if (!s.echo && (!s.fixed || free)) note(a, u);
+    if (s.barrier && !s.fixed) obstruction(a, u);
+    else if (!s.echo && (!s.fixed || free)) note(a, u);
   }
   u.tool('pause', '暂停', 'pause', right, 31, () => a.pause());
 }

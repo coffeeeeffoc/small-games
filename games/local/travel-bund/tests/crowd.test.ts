@@ -85,17 +85,19 @@ test('人群身份不随取景顺序变化，外貌、身形、配色、步幅�
   rhythm(false, 'gesture');
 });
 
-test('减速、停步、重新起步不丢步程，掉头查看人群不会重置队形', () => {
+test('观景时放缓步频仍连续前进，掉头查看人群不会重置队形', () => {
   let previous = strolling(0, 24, 3),
-    stopped = 0;
+    slowed = 0;
   for (let i = 1; i <= 5000; i++) {
     const now = strolling(i / 100, 24, 3);
-    if (!now.pace) stopped++;
-    assert.ok(now.elapsed >= previous.elapsed && now.elapsed - previous.elapsed < 0.01001);
-    assert.ok(Math.abs(now.pace - previous.pace) < 0.012);
+    if (now.pace < 0.72) slowed++;
+    const rate = (now.elapsed - previous.elapsed) * 100;
+    assert.ok(rate >= 0.709 && rate <= 1.0001);
+    assert.ok(Math.abs(now.pace - previous.pace) < 0.0032);
+    assert.ok(Math.abs(rate - (now.pace + previous.pace) * 0.5) < 0.0001);
     previous = now;
   }
-  assert.ok(stopped >= 590);
+  assert.ok(slowed >= 590);
   const crowd = new Crowd(),
     cam = camera('view', 1.57);
   const pose = (yaw: number) =>

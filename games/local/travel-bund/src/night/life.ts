@@ -12,6 +12,7 @@ import {
   shift,
 } from './street.ts';
 
+import { vehicle } from './vehicles.ts';
 import { Crowd } from './crowd.ts';
 export { promenade } from './crowd.ts';
 import { groveTrees } from './groves.ts';
@@ -45,11 +46,6 @@ const planting = [...trees, ...groveTrees].map((p, i) => ({
 }));
 const lights = [...lamps, ...streetLights, ...parkLights].map((p) => ({ ...p, y: height(p) }));
 const seatShadows = seats.map((p: Point) => ({ ...p, y: height(p) + 0.044 }));
-const vehicles = [
-  [0, 0.428, 0, 1, 12.4, 3.52],
-  [0.432, 0.714, 0.24, 0.75, 4.81, 1.78],
-  [0.73, 1, 0.21, 0.774, 5.18, 1.63],
-];
 const streetDistance = pathLength(zhongshan);
 const crossingLines = paths.filter((e: Way) => e.type === 'crossing');
 const carsPerLane = 21;
@@ -119,73 +115,17 @@ export class Traffic {
     }
   }
 }
-function traffic(g: Geometry, cam: Lens, flow: Traffic) {
+function traffic(g: Geometry, cam: Lens, flow: Traffic, front: (p: Point) => boolean) {
   for (let lane = 0; lane < 3; lane++) {
     const dir = direction(lane);
     for (let i = 0; i < carsPerLane; i++) {
       const m = flow.lanes[lane][i];
       const a = dir === 1 ? m : streetDistance - m;
       const p = along(zhongshan, a, lane === 0 ? 3.78 : lane === 1 ? -2.6 : -5.67);
-      const dx = p.x - cam.x,
-        dz = p.z - cam.z;
-      if (Math.cos(cam.yaw) * dx + Math.sin(cam.yaw) * dz < -9) continue;
+      if (!front(p)) continue;
       const type = lane === 1 && i % 4 === 0 ? 0 : 1 + ((i + lane) % 2);
-      const [top, bot, left, right, l, h] = vehicles[type];
-      const c = Math.cos(p.yaw) * dir,
-        s = Math.sin(p.yaw) * dir,
-        w = type === 0 ? 1.22 : 0.89;
-      const at = (u: number, d: number, y: number): P => [
-        p.x + u * c - s * d,
-        y,
-        p.z + u * s + c * d,
-      ];
       g.offset = p.z <= -648 && p.z >= -752 ? height(p) : streetGrade(p.z);
-      // Project the side photo onto both sides and give cars a windshield,
-      // headlights and a roof, so they remain solid when seen from a crosswalk.
-      for (const k of [-1, 1]) {
-        g.quad(
-          at(-l / 2, k * w, h),
-          at(l / 2, k * w, h),
-          at(l / 2, k * w, 0.038),
-          at(-l / 2, k * w, 0.038),
-          white,
-          8,
-          left,
-          right,
-          top,
-          bot,
-        );
-      }
-      const paint: P =
-        type === 0 ? [0.48, 0.11, 0.077] : type === 1 ? [0.065, 0.32, 0.41] : [0.095, 0.102, 0.129];
-      const width = type === 0 ? 0.464 : 0.21;
-      for (const k of [-1, 1]) {
-        const v = l * 0.484 * k,
-          j = l * width * k;
-        g.quad(at(v, -w, 0.21), at(v, w, 0.21), at(v, w, 0.74), at(v, -w, 0.74), paint);
-        g.quad(
-          at(v, -w, 0.74),
-          at(v, w, 0.74),
-          at(j, w * 0.89, h * 0.94),
-          at(j, -w * 0.89, h * 0.94),
-          [0.09, 0.15, 0.235],
-        );
-        for (const f of [-1, 1]) {
-          const col: P = k > 0 ? [1, 0.887, 0.56] : [0.97, 0.082, 0.038],
-            q = at(v * 1.01, w * 0.75 * f, 0.56);
-          g.box(q[0], q[1], q[2], 0.176, 0.116, 0.18, col);
-          g.billboard(q[0], q[1] - 0.86, q[2], 1.72, 1.72, cam, col, 5);
-        }
-      }
-      g.quad(
-        at(l * width, -w * 0.89, h * 0.94),
-        at(l * width, w * 0.89, h * 0.94),
-        at(-l * width, w * 0.89, h * 0.94),
-        at(-l * width, -w * 0.89, h * 0.94),
-        paint,
-      );
-      const q = at(l * 0.5, 0, 0);
-      g.disc(q[0], 0.038, q[2], 1.96, 3.5, [1, 0.71, 0.46], 12);
+      vehicle(g, cam, p, type, dir);
     }
   }
   g.offset = 0;
@@ -286,7 +226,7 @@ export function moving(
     if (front(p)) decals.disc(p.x, p.y, p.z, 1.07, 1.71, [0.035, 0.035, 0.052], 4);
   const people = flow.crowd.at(t, cam, span, layer);
   flow.advance(t, cam, layer.people || []);
-  traffic(g, cam, flow);
+  traffic(g, cam, flow, front);
   pedestrians(g, cam, people, span, t, decals);
   riverTraffic(g, t);
   for (const p of layer.props || []) renderProp(g, decals, cam, p, t, bags);

@@ -81,3 +81,9 @@ Recompose the supplied game cover as a high resolution SQUARE 1:1 publicity imag
 ```text
 Create a beautifully simple, premium, instantly recognizable SQUARE app icon for an original investigation game, exactly 1:1, full bleed all the way into all four corners. Borrow the rich photographic dramatic light and colors and theme of the supplied cover artwork but make a new close-up composition entirely WITHOUT the text. A very large, frontal, circular, gleaming antique gold pocket-watch with a realistic tiny winder and thin loop at twelve o'clock, centered, fills 85% of the square; its entire midnight-blue enamel watch dial is an exquisite miniature night image of the Shanghai Oriental Pearl tower in vivid pink with both spheres, between the warm gold illuminated Customs clock tower on the left and glowing skyscrapers across the Huangpu on the right, golden ripples in the river reflecting pink light. Small golden hour ticks around the outer rim. No watch hands, no people, NO lettering, absolutely no text or logos or numbers. Nearby out of focus warm amber lights and midnight-blue textured stone in all corners. No black, white or transparent background, no border, no corner rounding. Professional iconic uncluttered shape, extremely readable at small size.
 ```
+
+## [公交、出租车和轿车的前后视图](../../../public/roll/motors.jpg)
+
+2026-12-25（北京时间），OpenAI 图像工具生成。以下为画面要求摘要。竖向 1024×1536 图集，两列分别是正面和背面。由上至下依次是红白色公交车、蓝绿色出租车、深色轿车。每对视图采用相同的车身比例、蓝调街景反光与暖色车灯，保留格栅、挡风玻璃、车窗和保险杠细节，省去文字和商标。
+
+缩放为 640×960 JPEG，运行时接到既有侧视图下方。[三维车身](../../../src/night/vehicles.ts)以车窗和灯带等高度为截面，将前后贴图的边缘同侧面接合。车灯光晕、胎面及地面阴影由场景绘制。

@@ -101,8 +101,15 @@ const host = {
       (name, cancelled = false) =>
       (event) => {
         const { scale, dx, dy, rotate } = app.size;
-        const touch = Array.from(event.changedTouches || event.touches || []);
-        if (cancelled && !touch.length) ctl.reset();
+        const changed = event.changedTouches;
+        // On some hosts an end/cancel event only lists the fingers left
+        // on screen. Never release those or leave the lifted stick active.
+        if (name === 'up' && !changed?.length) {
+          const live = new Set(Array.from(event.touches || [], (p) => p.identifier ?? 0));
+          for (const [id, p] of ctl.pointers) if (!live.has(id)) ctl.up(id, p.x, p.y, cancelled);
+          return;
+        }
+        const touch = Array.from(changed?.length ? changed : event.touches || []);
         for (const p of touch) {
           const x = p.clientX ?? p.x,
             y = p.clientY ?? p.y;

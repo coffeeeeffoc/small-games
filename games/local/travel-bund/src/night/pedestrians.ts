@@ -58,8 +58,10 @@ function legPose(hip: number, hipZ: number, foot: Foot, build: number, small: bo
   const h = hip - y,
     gap = z - hipZ;
   const d = Math.max(0.04, Math.hypot(h, gap));
-  const slack = 0.434 ** 2 - d * d * 0.25;
-  const bend = Math.sqrt(0.00046 + (slack + Math.hypot(slack, 0.0036)) * 0.5) / d;
+  const slack = 0.428 ** 2 - d * d * 0.25;
+  // Soften extension through the last few degrees. A hard IK knee lock
+  // reads as a brief stop at each heel strike, even at constant velocity.
+  const bend = Math.sqrt(0.00034 + (slack + Math.hypot(slack, 0.0056)) * 0.5) / d;
   return {
     x,
     z,
@@ -100,7 +102,7 @@ function legs(
   const thigh = fit * 0.096,
     calf = fit * (loose ? 0.088 : 0.074) * cut,
     cuff = fit * (loose ? 0.085 : 0.063) * cut;
-  const kneeX = x * 0.56 + footX * 0.44 - 0.021 * Math.sin(step.foot.yaw);
+  const kneeX = x * 0.56 + footX * 0.44 - 0.014 * Math.sin(step.foot.yaw);
   const seat = style === 2 ? 246 : style === 0 ? 240 : 230;
   const kneeV = style === 3 ? 330 : 339;
   const hemY = y + (style === 3 ? 0.041 : loose ? -0.009 : 0.012);
@@ -124,8 +126,8 @@ function legs(
   const joint: Ring = [
     kneeX,
     kneeY,
-    kneeZ,
-    calf,
+    seated ? kneeZ : kneeZ * 0.956 + 0.022 * (tuck + z),
+    calf * 0.75 + thigh * 0.21,
     0.075 * fit,
     knee * side,
     kneeV,
@@ -208,7 +210,7 @@ function legs(
           0.93,
         ],
         [
-          kneeX,
+          kneeX * 0.69 + x * 0.31,
           kneeY * 0.69 + start * 0.31,
           dip,
           thigh * 0.91,
@@ -218,23 +220,34 @@ function legs(
           12,
           1.01,
         ],
-        joint,
         [
           kneeX,
+          kneeY * 0.89 + start * 0.11,
+          kneeZ * 0.89 + tuck * 0.11,
+          thigh * 0.46 + calf * 0.46,
+          0.077 * fit,
+          side * knee,
+          kneeV - 9,
+          loose ? 13 : 9,
+          0.99,
+        ],
+        joint,
+        [
+          kneeX * 0.85 + footX * 0.15,
           kneeY * 0.84 + hemY * 0.16,
-          kneeZ * 0.84 + z * 0.16 - 0.008,
-          calf * 0.99,
-          0.072,
+          kneeZ * 0.84 + z * 0.16 - 0.004,
+          calf * 0.98,
+          0.074 * fit,
           side * knee,
           kneeV + 17,
           9,
-          0.85,
+          0.938,
         ],
         [
-          footX,
+          kneeX * 0.52 + footX * 0.48,
           hemY * 0.48 + kneeY * 0.52,
           z * 0.48 + kneeZ * 0.52 - 0.011,
-          calf * 1.05,
+          calf * 1.012,
           0.076 * fit,
           side * (knee + ankle) * 0.5,
           390,
@@ -353,10 +366,13 @@ function arm(
   pocket: number | undefined,
   seat: 'lap' | 'bench' | 'knee' | undefined,
   shopper?: P,
+  sling = false,
 ) {
   const [, , , , sleeve, cuff] = styles[style];
   const { swing, flex, spread, wrist: flick } = motion;
-  const bend = shopper ? 0.038 : Math.max(0.047, flex);
+  // A shoulder bag sits behind the hip. Keep the loaded elbow slightly
+  // out and the wrist ahead of it, instead of swinging through the bag.
+  const bend = shopper ? 0.038 : sling ? 0.52 + flex * 0.48 : Math.max(0.084, flex);
   const sex = style % 2,
     fit = sex ? 0.886 : 1;
   const shoulder = y - 0.057;
@@ -365,7 +381,7 @@ function arm(
   // Keep the inside edge low at the armpit. The raised sleeve carries
   // the front of the jacket with it, even at the cheapest detail level.
   const sleeveTop = (a: number): Ring => [
-    x + 0.019 * side,
+    x + 0.016 * side,
     shoulder - 0.089 * Math.cos(a),
     z + 0.089 * Math.sin(a),
     0.066 * fit,
@@ -376,7 +392,7 @@ function arm(
     0.957,
     angle,
     0.036 * Math.sin(a),
-    0.023 * side,
+    0.029 * side,
   ];
   if (grip && detail < 3) {
     const ca = Math.cos(angle),
@@ -476,7 +492,9 @@ function arm(
           ? 0.171
           : pocket
             ? -0.403 + swing * 0.042
-            : swing * (phone ? 0.212 : 0.376) - 0.067 - 0.305 * bend;
+            : sling
+              ? 0.021 + swing * 0.196
+              : swing * (phone ? 0.199 : 0.395) - 0.103 - 0.283 * bend;
   const free = 1 - gesture - read;
   const a = rest * free + gesture * 1.337 + read * 0.478;
   const restingFore = seat === 'bench' ? 0.481 : seat === 'lap' ? 1.167 : 1.163;
@@ -484,9 +502,12 @@ function arm(
     ? 0.626
     : seat
       ? restingFore * free + gesture * 2.064 + read * 2.13
-      : (a + 0.094 + bend + 0.143 * Math.max(0, swing) + gesture * 0.365) * (1 - read) +
+      : (a + 0.116 + bend + 0.097 * Math.max(0, swing) + gesture * 0.365) * (1 - read) +
         2.13 * read;
-  const ex = x + ((seat ? 0.027 : 0.009 + spread) + gesture * 0.06 + (shopper ? 0.037 : 0)) * side,
+  const ex =
+      x +
+      ((seat ? 0.027 : 0.009 + spread) + gesture * 0.06 + (shopper ? 0.037 : sling ? 0.043 : 0)) *
+        side,
     ey = shoulder - 0.292 * Math.cos(a),
     ez = z + 0.292 * Math.sin(a);
   const tuck =
@@ -506,17 +527,17 @@ function arm(
     hz = pocket ? 0.092 : ez + 0.269 * Math.sin(fore);
   const joint = (a + fore) * 0.5;
   const elbow: Ring = [
-    ex,
-    ey,
-    ez,
-    0.058 * fit,
-    0.069 * fit * Math.cos(joint),
+    ex * 0.949 + hx * 0.051,
+    ey + 0.014 * (Math.cos(a) - Math.cos(fore)),
+    ez + 0.014 * (Math.sin(fore) - Math.sin(a)),
+    0.061 * fit,
+    0.065 * fit * Math.cos(joint),
     bu,
     177,
     5,
     0.91,
     angle,
-    0.069 * fit * Math.sin(joint),
+    0.065 * fit * Math.sin(joint),
   ];
   const sinFore = Math.sin(fore),
     cosFore = Math.cos(fore);
@@ -539,28 +560,42 @@ function arm(
       [
         sleeveTop(a),
         [
-          x * 0.36 + ex * 0.64,
+          x * 0.36 + ex * 0.64 + 0.006 * side,
           shoulder * 0.36 + ey * 0.64,
           z * 0.36 + ez * 0.64,
           0.069 * fit,
-          0.071 * fit,
+          0.071 * fit * Math.cos(a),
           (sleeve - 4) * side,
           151,
           6,
           0.99,
           angle,
+          0.071 * fit * Math.sin(a),
+        ],
+        [
+          ex * 0.84 + x * 0.16,
+          ey + 0.047 * Math.cos(a),
+          ez - 0.047 * Math.sin(a),
+          0.064 * fit,
+          0.067 * fit * Math.cos(a),
+          bu,
+          167,
+          5,
+          0.96,
+          angle,
+          0.067 * fit * Math.sin(a),
         ],
         elbow,
         [
-          ex,
-          ey - 0.037 * cosFore,
-          ez + (hz - ez) * 0.142,
+          ex * 0.79 + hx * 0.21,
+          ey * 0.79 + hy * 0.21,
+          ez * 0.79 + hz * 0.21,
           0.062 * fit,
           0.063 * fit * cosFore,
           bu,
           190,
           5,
-          1.04,
+          0.978,
           angle,
           0.063 * fit * sinFore,
         ],
@@ -586,7 +621,7 @@ function arm(
           bu,
           cuff - 12,
           5,
-          1.08,
+          1.01,
           angle,
           0.056 * fit * sinFore,
         ],
@@ -809,10 +844,10 @@ function body(
     padded = look?.outer === 'quilted';
   const bottom = hip - coatDrop(style, look);
   const lapel = shoulder + 0.031;
-  const waist = (fine ? 0.145 : 0.164) + (look?.waist ?? 0) * 0.57 + (padded ? 0.017 : 0);
+  const waist = (fine ? 0.154 : 0.176) + (look?.waist ?? 0) * 0.57 + (padded ? 0.017 : 0);
   const fullness = (look?.waist ?? 0) + (padded ? 0.015 : 0);
-  const drape = long ? 0.035 + 0.019 * Math.abs(pelvis * 10) : 0;
-  const fall = long ? pelvis * 2.94 : pelvis;
+  const drape = long ? 0.032 + 0.58 * pelvis * pelvis : 0;
+  const fall = long ? pelvis * 1.28 : pelvis * 0.78;
   const seat: Ring = [
     0,
     bottom,
@@ -830,7 +865,7 @@ function body(
     hip + 0.152,
     forward * 0.26 + fullness * 0.52,
     waist + 0.006,
-    0.116 + fullness * 0.61,
+    (long ? 0.145 : 0.128) + fullness * 0.55,
     0,
     184,
     fine ? 36 : 40,
@@ -842,8 +877,8 @@ function body(
     lean * 0.86,
     shoulder - 0.151,
     forward - 0.003,
-    reach - (fine ? 0.036 : 0.041),
-    0.128 + fullness * 0.285,
+    reach - (fine ? 0.024 : 0.027) + fullness * 0.32,
+    0.139 + fullness * 0.36,
     0,
     128,
     fine ? 37 : 42,
@@ -906,7 +941,7 @@ function body(
     band(cloth, [seat, middle, chest, yoke, line, opening], 'coat', false, { yoke });
   } else {
     const trim = long ? 0.233 : bulky || padded ? 0.216 : 0.204;
-    const puff = style === 2 ? 0 : 0.014;
+    const puff = padded ? 0.005 : 0;
     band(
       cloth,
       [
@@ -928,7 +963,7 @@ function body(
           lean * 0.18,
           bottom + 0.072,
           seat[2] * 0.86,
-          (trim + puff) * w,
+          (trim + puff - 0.005) * w,
           0.141 + drape * 0.83,
           0,
           hem - 15,
@@ -944,8 +979,8 @@ function body(
           lean * 0.66,
           hip + 0.265,
           forward * 0.71 + fullness * 0.41,
-          (0.178 + puff) * w + fullness * 0.3,
-          0.116 + fullness * 0.54,
+          (waist + reach - 0.021) * 0.5,
+          (long ? 0.143 : 0.134) + fullness * 0.48,
           0,
           155,
           fine ? 35 : 44,
@@ -954,6 +989,22 @@ function body(
         ],
         chest,
         yoke,
+        // A curved cap rounds the silhouette between the deltoid and collar.
+        [
+          lean,
+          shoulder - 0.012 + shrug * 0.84,
+          forward,
+          reach + 0.038 * w,
+          0.115 + fullness * 0.1,
+          0,
+          (line[6]! + yoke[6]!) * 0.5,
+          fine ? 48 : 54,
+          1.027,
+          twist,
+          0,
+          raised * 0.84,
+          0.024,
+        ],
         line,
         [
           lean,
@@ -1294,9 +1345,9 @@ export function pedestrians(
     const phase = progress - Math.floor(progress);
     const sway = Math.sin(walk.phase + time * (0.69 + 0.47 * walk.tempo));
     const resting = 0.7 * Math.sin(id * 5.7 + time * 0.38) + 0.19 * sway;
-    const support = Math.sin((phase - 0.034) * tau);
+    const support = Math.sin((phase - 0.012) * tau);
     const weight = resting * (1 - effort) + support * effort;
-    const breathing = 0.0043 * sway;
+    const breathing = 0.005 * sway;
     const footHeight = footLevel(actor);
     const steps = actor.feet?.steps ?? 0;
     // Let the body follow a smooth grade. The shoes alone follow each
@@ -1309,7 +1360,7 @@ export function pedestrians(
     const load = Math.cos((phase - 0.067 - 0.064 * sprint) * tau * 2);
     const hip = seated
       ? benchTop / size + 0.088
-      : 0.928 -
+      : 0.938 -
         steps * 0.067 -
         effort *
           (0.006 +
@@ -1319,30 +1370,31 @@ export function pedestrians(
     const pelvis = walk.hip * Math.cos((phase + 0.026) * tau) * effort - 0.036 * steering;
     const roll = look?.roll ?? 1;
     const twist =
-      -0.128 * Math.cos((phase + 0.009) * tau) * roll * effort +
+      -0.101 * Math.cos((phase - 0.031) * tau) * roll * effort +
       0.022 * sway +
       (gesture?.turn ?? 0) * 0.14 +
       steering * 0.057 +
       0.57 * back +
       (idle && !seated ? 0.12 * Math.sin(time * 0.38 + id * 7.41) : 0);
     const lean =
-      (seated ? 0.024 : 0.015 + 0.021 * (1 - effort)) * weight * roll +
+      (seated ? 0.024 : 0.034 - 0.043 * effort) * weight * roll +
       0.004 * sway -
       0.012 * steering * drive;
     const seatLean = id % 3 === 0 ? -0.076 : id % 3 === 1 ? 0.104 : 0.023;
     const posture =
       (seated ? seatLean + 0.012 * sway : 0.018) +
       (look?.tilt ?? (face === 2 ? 0.024 : 0.003)) +
-      (0.012 + walk.tilt) * drive +
+      (0.018 + walk.tilt) * drive +
+      0.008 * effort * Math.sin((phase - 0.065) * tau * 2) +
       0.058 * sprint +
       0.039 * steps +
       0.007 * weight * weight +
       0.031 * (gesture?.checking ?? 0);
-    const shoulder = hip + 0.506 + breathing + 0.003 * load * effort;
+    const shoulder = hip + 0.506 + breathing + 0.006 * load * effort;
     const angleX = Math.cos(actor.yaw),
       angleZ = Math.sin(actor.yaw);
     const legsScale = seated ? 0 : (look?.legRatio ?? 0);
-    const hipShift = seated ? 0 : weight * (walk.weight + 0.012 * (1 - effort));
+    const hipShift = seated ? 0 : weight * (walk.weight * 0.82 + 0.012 * (1 - effort));
     const point: Pose = (x, y, z, out = [0, 0, 0]) => {
       // Scale the thigh and shin, never the planted shoe. Keep the torso
       // over the load-bearing leg while the free leg passes underneath.
@@ -1524,6 +1576,7 @@ export function pedestrians(
                 : 'knee'
             : undefined,
           shopper ? look.accent : undefined,
+          sling,
         );
       }
     }
@@ -1560,7 +1613,7 @@ export function pedestrians(
       st = Math.sin(headTurn),
       ca = Math.cos(headTilt),
       sa = Math.sin(headTilt);
-    const base = hip + 0.586 + breathing * 0.49 + 0.004 * effort * load;
+    const base = hip + 0.601 + breathing * 0.49 + 0.009 * effort * load;
     if (detail < 2)
       neck(
         g,
@@ -1578,7 +1631,7 @@ export function pedestrians(
       return point(
         lean + (u * (look?.jaw ?? 1) + y * bank) / build,
         base + y * ca + v * sa - u * bank,
-        posture + 0.011 + v * ca - y * sa,
+        posture + 0.021 + v * ca - y * sa,
         out,
       );
     };

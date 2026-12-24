@@ -224,6 +224,7 @@ const graph = new Map(),
 const key = (x, z) => (x + 1024) * 4096 + z;
 const cell = (n) => Math.floor(n / 16);
 function lane(type, radius, ...rows) {
+  const chain = [];
   let a;
   for (const row of rows) {
     let b;
@@ -258,8 +259,10 @@ function lane(type, radius, ...rows) {
           tiles.get(k).push(edge);
         }
     }
+    chain.push(b);
     a = b;
   }
+  return chain;
 }
 lane(
   'terrace',
@@ -318,7 +321,7 @@ lane(
   ['gateS', -277, 274],
   'guangdong',
 );
-lane(
+const westWalk = lane(
   'walk',
   3.1,
   ['westPark', -461, -594],
@@ -723,25 +726,119 @@ export function constrain(p) {
   }
   return closest;
 }
-export function walk(cam, vx, vz, seconds, sprint = false) {
+// Free exploration includes the full paved apron, not just the route used
+// to place clues and score replays. At a junction choose the nearest point
+// of the union so walking parallel to the kerb never snaps to a lane end.
+export const stairRails = [-235, -217, -199, -186];
+export const flights = [-230, -210, -190, 137, -11, 72, 172].map((z) => {
+  const half = z > -251 && z < -172 ? 10 : 3.3;
+  return { z, half, start: lip(z - half) - 8, end: lip(z + half) - 8 };
+});
+// The surface is 10.8 m either side of the centre line. Leave 60 cm
+// for the kerb and the walker's body, also on the diagonal bends.
+export function curbAt(z, side) {
+  const slope = (atZ(zhongshan, z + 1) - atZ(zhongshan, z - 1)) * 0.5;
+  return atZ(zhongshan, z) + side * 11.4 * Math.hypot(1, slope);
+}
+function promenadeLimit(p) {
+  const nearest = constrain(p);
+  if (nearest === p || p.z < -406.1 || p.z > 455.1) return nearest;
+  let result = nearest,
+    best = distance(p, nearest);
+  const band = (minZ, maxZ, lo, hi) => {
+    const x = clamp(p.x, lo, hi),
+      z = clamp(p.z, minZ, maxZ);
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (lo <= hi && d < best) {
+      best = d;
+      result = d ? { x, z } : p;
+    }
+  };
+  const z = clamp(p.z, -406, 455);
+  const road = atZ(zhongshan, z);
+  if (p.x < road) {
+    band(-406, 401, atZ(westWalk, z) - 2.85, curbAt(z, -1));
+  } else {
+    const wall = lip(z),
+      curb = curbAt(z, 1);
+    band(-400, 455, wall + 1, shore(z) - 0.68);
+    band(-400, 455, curb, wall - 8.7);
+    // At the bottom of a flight, use the rendered opening even where the
+    // nearest navigation segment meets the steps at an angle.
+    for (const f of flights) {
+      if (Math.abs(z - f.z) <= f.half + 0.06)
+        band(f.z - f.half, f.z + f.half, curb, shore(z) - 0.68);
+    }
+  }
+  return result;
+}
+function railAt(p) {
+  if (p.z <= -236 || p.z >= -185) return;
+  for (const z of stairRails) {
+    if (Math.abs(p.z - z) >= 0.28) continue;
+    const x = lip(z);
+    if (p.x >= x - 8.25 && p.x <= x + 0.25) return { x, z };
+  }
+}
+// Check short connector segments from free pavement to the route graph.
+// Keep the same 25 cm interval for the entire connector and for the
+// 11 m arrow preview. Rescaling the interval to fit the segment can miss
+// a corner where the park path joins a wider plaza.
+export function walkable(a, b) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const lengthSquared = dx * dx + dz * dz;
+  const length = Math.sqrt(lengthSquared);
+  for (let i = 0; i < length; i += 0.25) {
+    const p = between(a, b, Math.min(1, (i + 0.25) / length));
+    if (
+      distance(p, promenadeLimit(p)) > 0.004 ||
+      railAt(p) ||
+      (p.z >= -458 && p.x > shore(p.z) - 0.679)
+    )
+      return false;
+    for (const o of obstacleTiles.get(key(cell(p.x), cell(p.z))) || []) {
+      if (Math.abs(p.x - o.x) > o.r + 0.17 || Math.abs(p.z - o.z) > o.r + 0.17) continue;
+      // Test closest approach, including a grazing contact between samples.
+      const t = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / lengthSquared, 0, 1);
+      if (Math.hypot(a.x + t * dx - o.x, a.z + t * dz - o.z) < o.r - 0.001) return false;
+    }
+  }
+  return true;
+}
+export function walk(cam, vx, vz, seconds, sprint = false, roam = false) {
   if (!seconds || (!vx && !vz)) return;
   const stride = (sprint ? 6.2 : 3.45) / Math.max(1, Math.hypot(vx, vz)) / HZ;
   const steps = Math.round(seconds * HZ);
+  let barrier;
   for (let i = 0; i < steps; i++) {
-    const p = constrain({ x: cam.x + stride * vx, z: cam.z + stride * vz });
+    const next = { x: cam.x + stride * vx, z: cam.z + stride * vz };
+    const p = roam ? promenadeLimit(next) : constrain(next);
+    barrier = p === next ? undefined : 'edge';
+    const rail = roam && railAt(p);
+    if (rail) {
+      if (cam.x <= rail.x - 8.25) p.x = rail.x - 8.25;
+      else if (cam.x >= rail.x + 0.25) p.x = rail.x + 0.25;
+      else p.z = rail.z + (cam.z < rail.z ? -0.28 : 0.28);
+      barrier = 'handrail';
+    }
     for (const o of obstacleTiles.get(key(cell(p.x), cell(p.z))) || []) {
       const dx = p.x - o.x,
         dz = p.z - o.z;
       if (Math.abs(dz) >= o.r || Math.abs(dx) >= o.r) continue;
       const d = Math.hypot(dx, dz);
       if (d < o.r && d > 0) {
+        barrier =
+          o.kind || (trees.includes(o) ? 'tree' : streetPosts.includes(o) ? 'post' : 'lamp');
         p.x = o.x + (dx * o.r) / d;
         p.z = o.z + (dz * o.r) / d;
       }
     }
     cam.x = p.z >= -458 ? Math.min(shore(p.z) - 0.68, p.x) : p.x;
+    if (cam.x < p.x) barrier = 'river';
     cam.z = p.z;
   }
+  return barrier;
 }
 export function visible(a, b) {
   const len = distance(a, b);
@@ -1656,19 +1753,21 @@ export function run(s, input, ticks) {
     mode === 'duel' ||
     (mode === 'detect' && (s.paper || s.phase === 1)) ||
     (mode === 'tail' && (s.phase === 0 || (input.hide && s.phase === 1)));
+  let barrier;
   const deadline = s.def.seconds ? s.def.seconds * HZ : Infinity;
   if (rule.step && s.phase > 0) {
     for (let i = 0; i < ticks && s.state === 'playing' && s.tick < deadline; i++) {
-      if (!fixed || s.phase === 2) walk(c, input.x, input.z, 1 / HZ, !!input.sprint);
+      if (!fixed || s.phase === 2) barrier = walk(c, input.x, input.z, 1 / HZ, !!input.sprint);
       s.tick++;
       rule.step(s, input);
     }
   } else {
     ticks = Math.min(deadline - s.tick, ticks);
-    if (!fixed) walk(c, input.x, input.z, ticks / HZ, !!input.sprint);
+    if (!fixed) barrier = walk(c, input.x, input.z, ticks / HZ, !!input.sprint, mode === 'free');
     s.tick += ticks;
   }
   if (s.tick >= deadline && s.state === 'playing') s.state = 'time';
+  return barrier;
 }
 export function compare(a, b) {
   if (!!a.withdrawn !== !!b.withdrawn) return a.withdrawn ? -1 : 1;

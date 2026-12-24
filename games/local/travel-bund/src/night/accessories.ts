@@ -213,8 +213,8 @@ export function satchel(
   detail: number,
 ) {
   const side = look.side;
-  const u = 0.211 * side + 0.014 * weight,
-    d = -0.061 - 0.01 * weight;
+  const u = 0.202 * side + 0.012 * weight,
+    d = -0.129 - 0.013 * weight;
   const web = (across: number, h: number, depth: number): P => {
     const t = Math.min(1, h / 0.427);
     const shift = t * twist;
