@@ -1,6 +1,6 @@
 # 子弹花园 · 晨露温室
 
-2026-12-24，北京时间。改版前参照[旧入口实测](../garden-input-home-2026-10-24/02-validation.md)。当前没有另行指定的效果图，本次设计与[交互总图](atlas.html)作为实现前基准。按[标配清单](../../../../../docs/game-baseline/README.md)验收，可打开[32 页对照](review.html)查看设计与真实画面，或查阅[功能检验记录](validation.md)。
+2026-12-24，北京时间。改版前参照[旧入口实测](../garden-input-home-2026-10-24/02-validation.md)。当前没有另行指定的效果图，本次设计与[交互总图](atlas.html)作为实现前基准。按[标配清单](../../../../../../docs/game-baseline/README.md)验收，可打开[32 页对照](review.html)查看设计与真实画面，或查阅[功能检验记录](validation.md)。
 
 ## 这一局做什么
 
