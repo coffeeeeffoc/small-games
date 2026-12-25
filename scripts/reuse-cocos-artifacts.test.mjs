@@ -261,17 +261,46 @@ test('Nullrange Creator output reaches every CI, Pages and mobile consumer', asy
     assert(consumers > 0);
   }
   const turbo = JSON.parse(await readFile(new URL('../turbo.json', import.meta.url), 'utf8'));
-  assert(turbo.globalPassThroughEnv.includes('NULLRANGE_PREBUILT_DIR'));
-  assert.deepEqual(
-    Object.entries(turbo.tasks)
-      .filter(([, task]) => task.env?.includes('NULLRANGE_PREBUILT_DIR'))
-      .map(([name]) => name),
-    ['null-range-mobile-cn#build'],
-  );
-  assert.deepEqual(turbo.tasks['null-range-mobile-cn#build'], {
-    dependsOn: ['^build'],
-    outputs: ['dist/**'],
-    env: ['COCOS_CREATOR', 'NULLRANGE_PREBUILT_DIR'],
-    inputs: ['$TURBO_DEFAULT$', '$TURBO_ROOT$/games/local/vibeJam-myself-nullrange/.prebuilt/**'],
-  });
+  const sharedInputs = [
+    '$TURBO_ROOT$/scripts/h5-ad-config.mjs',
+    '$TURBO_ROOT$/platforms/competition/client.js',
+    '$TURBO_ROOT$/platforms/competition/game-services.js',
+    '$TURBO_ROOT$/platforms/competition/sortie/**',
+    '$TURBO_ROOT$/platforms/competition/legacy-polyfills.js',
+    '$TURBO_ROOT$/games/local/carrom-club/src/club-wallet.mjs',
+  ];
+  for (const [task, game, variable, adKey] of [
+    [
+      'null-range-mobile-cn#build',
+      'vibeJam-myself-nullrange',
+      'NULLRANGE_PREBUILT_DIR',
+      'TAPTAP_VIBEJAM_MYSELF_NULLRANGE_AD_UNIT_ID',
+    ],
+    [
+      '@coffeeeeffoc/ashfall-front#build',
+      'ashfall-front',
+      'ASHFALL_FRONT_PREBUILT_DIR',
+      'TAPTAP_ASHFALL_FRONT_AD_UNIT_ID',
+    ],
+  ]) {
+    assert(turbo.globalPassThroughEnv.includes(variable));
+    assert.deepEqual(
+      Object.keys(turbo.tasks).filter((key) => turbo.tasks[key].env?.includes(variable)),
+      [task],
+    );
+    const { inputs, ...build } = turbo.tasks[task];
+    assert.deepEqual(build, {
+      dependsOn: ['^build'],
+      outputs: ['dist/**'],
+      env: ['COCOS_CREATOR', variable, 'H5_ADS_ENABLED', adKey, 'COMPETITION_SERVICE_ENABLED'],
+    });
+    assert.deepEqual(
+      [...inputs].sort(),
+      [
+        '$TURBO_DEFAULT$',
+        '$TURBO_ROOT$/games/local/' + game + '/.prebuilt/**',
+        ...sharedInputs,
+      ].sort(),
+    );
+  }
 });
