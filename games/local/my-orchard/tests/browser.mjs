@@ -7,6 +7,12 @@ import { fileURLToPath } from 'node:url';
 const social = process.argv.includes('--social');
 const bulletins = process.argv.includes('--bulletins');
 const record = process.argv.includes('--record');
+const release = process.argv.includes('--h5-release');
+if (release)
+  assert(
+    process.env.ORCHARD_DIST && !social,
+    '--h5-release requires an extracted ORCHARD_DIST and simulated network',
+  );
 const out = fileURLToPath(new URL('../outputs/check/', import.meta.url));
 await mkdir(out, { recursive: true });
 const server = await context({});
@@ -32,7 +38,8 @@ const forecasts = new WeakMap();
 const options = { viewport: { width: 390, height: 844 }, hasTouch: true };
 const bulletinPlayer = '00000000-0000-4000-8000-000000000001';
 const bulletinReceipt = { id: 'browser-grant', coins: 120 };
-let bulletinClaimed = false,
+let noMail = false,
+  bulletinClaimed = false,
   bulletinClaims = 0;
 function observe(page) {
   page.setDefaultTimeout(25000);
@@ -64,13 +71,18 @@ async function open(opts = options, link = url) {
       const { start, stop } = proto;
       proto.start = function (...args) {
         const result = start.apply(this, args);
-        if (this.loop) active.add(this);
+        if (this.buffer.duration > 10) {
+          active.add(this);
+          this.addEventListener('ended', () => active.delete(this), { once: true });
+        }
         return result;
       };
       proto.stop = function (...args) {
         active.delete(this);
         return stop.apply(this, args);
       };
+      window.finishAudio = (song) =>
+        [...active].find((src) => src.buffer.duration > 30 === song)?.stop();
       window.orchardAudio = () => [...active].map((src) => src.buffer.duration);
     });
   // Never write a test invitation to a developer's system clipboard.
@@ -84,8 +96,52 @@ async function open(opts = options, link = url) {
       },
     });
   });
-  if (bulletins)
-    await p.route('https://orchard-test.invalid/**', async (route) => {
+  // Exercise the exact upload ZIP without creating production players or claims.
+  if (release)
+    await p.addInitScript(() => {
+      window.adCalls = [];
+      window.adOutcome = 'cancel';
+      window.tap = {
+        createRewardedVideoAd: ({ adUnitId }) => {
+          let close, fail;
+          return {
+            onClose(fn) {
+              close = fn;
+            },
+            offClose(fn) {
+              if (close === fn) close = null;
+            },
+            onError(fn) {
+              fail = fn;
+            },
+            offError(fn) {
+              if (fail === fn) fail = null;
+            },
+            load: async () => {},
+            destroy() {},
+            async show() {
+              window.adCalls.push(adUnitId);
+              if (window.adOutcome === 'error') {
+                fail?.({ errCode: 1003 });
+                return;
+              }
+              const done = close;
+              done?.({ isEnded: window.adOutcome === 'complete' });
+              done?.({ isEnded: true });
+            },
+          };
+        },
+      };
+    });
+  if (bulletins || release)
+    await p.route(release ? /^https:\/\// : 'https://orchard-test.invalid/**', async (route) => {
+      if (
+        release &&
+        !route.request().url().startsWith('https://api.nenggongzhiren.cn/small-games/v1/')
+      ) {
+        errors.push('Unexpected external URL on release fixture');
+        return route.abort();
+      }
       const request = route.request(),
         endpoint = new URL(request.url()).pathname;
       const headers = {
@@ -111,16 +167,18 @@ async function open(opts = options, link = url) {
       else if (input.action === 'announcements')
         result = {
           me: bulletinPlayer,
-          announcements: [
-            {
-              id: bulletinReceipt.id,
-              title: '果园维护补偿',
-              body: '感谢耐心等待，欢迎回到果园。',
-              coins: bulletinClaimed ? 0 : bulletinReceipt.coins,
-              claimed: bulletinClaimed,
-              ...(bulletinClaimed ? { receipt: bulletinReceipt } : {}),
-            },
-          ],
+          announcements: noMail
+            ? []
+            : [
+                {
+                  id: bulletinReceipt.id,
+                  title: '果园维护补偿',
+                  body: '感谢耐心等待，欢迎回到果园。',
+                  coins: bulletinClaimed ? 0 : bulletinReceipt.coins,
+                  claimed: bulletinClaimed,
+                  ...(bulletinClaimed ? { receipt: bulletinReceipt } : {}),
+                },
+              ],
         };
       else if (input.action === 'claim-announcement') {
         assert.equal(input.id, bulletinReceipt.id);
@@ -769,7 +827,8 @@ async function expansion(entry = url) {
   const params = new URL(link).searchParams;
   assert.equal(params.get('visit').length, 250);
   assert(params.get('grove').length > 0);
-  assert.deepEqual([...params.keys()].sort(), ['grove', 'visit']);
+  assert.deepEqual([...params.keys()].sort(), ['cultivars', 'grove', 'visit']);
+  assert.equal(params.get('cultivars').length, 58);
   const q = await open(options, link);
   await state(q, 'arrival');
   await tap(q, 'visit');
@@ -795,53 +854,33 @@ async function expansion(entry = url) {
   await p.context().close();
   console.log('EXPANSION_AND_LONG_INVITE_OK');
 }
-async function cloudDiary(p) {
-  // Synthetic account created by a fresh browser context on the test server.
+async function privateDiary(p) {
   const note = '田园日记 · 看小鸭游泳 🦆';
-  const request = async (button, action) => {
-    const response = p.waitForResponse(
-      (r) =>
-        r.url().endsWith('/games/my-orchard/diary') &&
-        r.request().postDataJSON()?.action === action,
-    );
-    await tap(p, button);
-    const result = await response;
-    assert.equal(result.status(), 200);
-    return result.json();
+  const sent = [];
+  const inspect = (request) => {
+    if (request.url().includes('/diary') || request.postData()?.includes('看小鸭游泳'))
+      sent.push(request.url());
   };
+  p.on('request', inspect);
   await tap(p, 'cabin');
   await tap(p, 'diary');
   await tap(p, 'diary-write');
   await p.locator('#note-body').fill(note);
   await p.locator('#write-entry button[value=ok]').click();
-  await tap(p, 'diary-save');
-  const empty = await request('backup', 'read-diary');
-  assert.deepEqual(empty.diary, []);
-  await tap(p, 'no');
-  assert.equal((await request('backup', 'read-diary')).revision, 0);
-  await shot(p, 'cloud-confirm');
-  const first = await request('yes', 'write-diary');
-  assert.equal(first.revision, 1);
-  assert.equal(first.me, empty.me);
-  await tap(p, 'diary-delete');
-  await tap(p, 'yes');
-  await p.locator('#diary-write').waitFor();
-  assert.equal(await p.locator('#diary-edit').count(), 0);
-  const remote = await request('restore', 'read-diary');
-  assert.equal(remote.diary[0].text, note);
-  await request('yes', 'read-diary');
+  await p.locator('#diary-edit').waitFor();
+  assert.equal(await p.locator('#backup,#restore,#clear-cloud').count(), 0);
   await tap(p, 'diary-edit');
   assert.equal(await p.locator('#note-body').inputValue(), note);
   await p.locator('#write-entry button[value=cancel]').click();
   await tap(p, 'close');
-  await request('clear-cloud', 'read-diary');
-  assert.equal((await request('yes', 'write-diary')).revision, 2);
-  assert.deepEqual((await request('backup', 'read-diary')).diary, []);
-  await tap(p, 'no');
-  await p.locator('#diary-edit').waitFor();
+  await tap(p, 'diary-delete');
+  await tap(p, 'yes');
+  await p.locator('#diary-write').waitFor();
   await tap(p, 'close');
   await tap(p, 'return-garden');
-  console.log('ORCHARD_PRIVATE_BACKUP_OK');
+  p.off('request', inspect);
+  assert.deepEqual(sent, []);
+  console.log('ORCHARD_DIARY_STAYS_ON_DEVICE_OK');
 }
 async function cabinFlow() {
   const p = await open();
@@ -935,17 +974,30 @@ async function cabinFlow() {
   await tap(p, 'cabin');
   await wait(p, 'area', 'cabin');
   await shot(p, 'indoors');
-  await p.waitForFunction(() => window.orchardAudio().length === 0);
-  await tap(p, 'cabin-music');
-  await tap(p, 'birds');
   await p.waitForFunction(() => window.orchardAudio().length === 2);
-  const reed = p.waitForResponse((r) => r.url().endsWith('/reed.mp3'));
-  await tap(p, 'cabin-music');
-  assert((await reed).ok());
+  const change = async (song) => {
+    const last = await p.evaluate((song) => {
+      const old = window.orchardAudio().find((d) => d > 30 === song);
+      window.finishAudio(song);
+      return old;
+    }, song);
+    await p.waitForFunction(
+      ({ last, song }) =>
+        window.orchardAudio().length === 2 &&
+        window.orchardAudio().some((d) => d > 30 === song && d !== last),
+      { last, song },
+    );
+  };
+  await change(true);
+  await change(false);
+  await tap(p, 'cabin-next');
   await p.waitForFunction(() => window.orchardAudio().length === 2);
   await tap(p, 'cabin-music');
   await p.waitForFunction(() => window.orchardAudio().length === 1);
+  await tap(p, 'insects');
+  await p.waitForFunction(() => window.orchardAudio().length === 0);
   await tap(p, 'cabin-music');
+  await tap(p, 'insects');
   await p.waitForFunction(() => window.orchardAudio().length === 2);
   await tap(p, 'rest');
   await still(p);
@@ -986,12 +1038,25 @@ async function cabinFlow() {
     }),
   );
   const note = '午后，和小鸭一起看水纹。🍃\n天黑了，小屋的灯亮了。';
-  await p.locator('#note-body').fill(note);
+  const textBox = p.locator('#note-body');
+  assert.equal(await textBox.getAttribute('maxlength'), null);
+  await textBox.fill(note);
+  await p.locator('.nib img').waitFor();
+  const pen = () => p.locator('.nib img').boundingBox();
+  await shot(p, 'write-entry');
+  const box = await dialog.boundingBox();
+  assert(box.y > options.viewport.height * 0.32);
+  assert(!(await p.locator('nav button').count()));
+  const before = await pen();
+  await textBox.press('Home');
+  await p.waitForFunction(
+    (x) => document.querySelector('.nib img').getBoundingClientRect().left < x - 8,
+    before.x,
+  );
   await p.locator('#write-entry button[value=ok]').click();
-  await tap(p, 'diary-save');
   await p.locator('#diary-edit').waitFor();
   for (const name of ['backup', 'restore', 'clear-cloud'])
-    assert.equal(await p.locator('#' + name).count(), cloudButtons);
+    assert.equal(await p.locator('#' + name).count(), 0);
   await shot(p, 'local-note');
   await tap(p, 'close');
   await tap(p, 'return-garden');
@@ -1205,7 +1270,7 @@ async function mediaFlow() {
     if (location.hash === '#no-database')
       Object.defineProperty(window, 'indexedDB', { value: undefined });
   });
-  const note = '静一静，听竹叶沙沙响。🐟';
+  const note = '静一静，听竹叶沙沙响。🐟'.repeat(5100);
   await p.goto(url + '#no-database');
   await tap(p, 'start');
   await tap(p, 'cabin');
@@ -1213,7 +1278,6 @@ async function mediaFlow() {
   await tap(p, 'diary-write');
   await p.locator('#note-body').fill(note);
   await p.locator('#write-entry button[value=ok]').click();
-  await tap(p, 'diary-save');
   await p.locator('#diary-edit').waitFor();
   const files = await p.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
@@ -1258,9 +1322,13 @@ async function mediaFlow() {
 try {
   if (bulletins) {
     const p = await open();
-    await tap(p, 'start');
-    await tap(p, 'tasks');
-    await tap(p, 'announcements');
+    await p.locator('#bulletin-ticker').waitFor({ state: 'attached' });
+    await shot(p, 'home-mail');
+    await tap(p, 'bulletin-ticker');
+    await p.locator('#bulletin-claim').waitFor({ state: 'attached' });
+    await tap(p, 'close');
+    await state(p, 'home');
+    await tap(p, 'mailbox');
     await p.locator('#bulletin-claim').waitFor({ state: 'attached' });
     await shot(p, 'bulletin-before-claim');
     await tap(p, 'bulletin-claim');
@@ -1282,6 +1350,47 @@ try {
     assert.equal(await p.locator('#bulletin-claim').count(), 0);
     assert.equal(await value(p, 'coins'), '120');
     assert.equal(bulletinClaims, 1);
+    await tap(p, 'close');
+    await tap(p, 'close');
+    noMail = true;
+    await tap(p, 'mailbox');
+    await state(p, 'announcements');
+    await pause(450);
+    assert.equal(await p.locator('#bulletin-refresh,#bulletin-claim').count(), 0);
+    await shot(p, 'empty-mail');
+    await tap(p, 'close');
+    await state(p, 'play');
+    await tap(p, 'go-home');
+    await state(p, 'home');
+    assert.equal(await p.locator('#bulletin-ticker').count(), 0);
+    await shot(p, 'home-empty');
+    if (release) {
+      assert.equal(await p.evaluate(() => window.__SMALL_GAMES_BUILD__.type), 'production');
+      assert.equal(await p.locator('#title-coins').count(), 0);
+      await tap(p, 'backpack');
+      await state(p, 'seeds');
+      await shot(p, 'h5-bag');
+      await tap(p, 'close');
+      await state(p, 'home');
+      await tap(p, 'start');
+      await tap(p, 'tasks');
+      for (const outcome of ['cancel', 'error', 'complete']) {
+        await p.evaluate((x) => {
+          window.adOutcome = x;
+        }, outcome);
+        await tap(p, 'bonus');
+        await state(p, 'bonus');
+        await tap(p, 'watch');
+        await state(p, 'journal');
+        await pause(360);
+        assert.equal(await value(p, 'coins'), outcome === 'complete' ? '150' : '120');
+      }
+      assert.deepEqual(await p.evaluate(() => window.adCalls), Array(3).fill('1065042'));
+      assert.equal(await p.locator('#bonus').count(), 0);
+      await p.reload();
+      await wait(p, 'coins', 150);
+      console.log('ORCHARD_H5_RELEASE_REWARDS_OK');
+    }
     console.log('ORCHARD_BULLETINS_OK');
   } else if (process.argv.includes('--media')) await mediaFlow();
   else if (process.argv.includes('--cabin')) await cabinFlow();
@@ -1314,7 +1423,13 @@ try {
         board = await readBoard(p, 'rank-next');
       }
     };
-    await tap(a, 'start');
+    await a.touchscreen.tap(...(await coords(a, 'start')));
+    await state(a, 'welcome');
+    await tap(a, 'choose-0');
+    await tap(a, 'gift-prev');
+    await tap(a, 'kind-29');
+    await tap(a, 'settle');
+    await state(a, 'play');
     const forecast = forecasts.get(a) ?? (await a.waitForResponse((r) => forecasts.get(a) === r));
     const climate = await forecast.json();
     assert.equal(climate.policy.version, climate.version);
@@ -1322,7 +1437,7 @@ try {
     await tap(a, 'world');
     assert.match(await a.locator('#city-0').getAttribute('aria-label'), /青竹湖畔/);
     await tap(a, 'close');
-    await cloudDiary(a);
+    await privateDiary(a);
     const endpoint = '**/games/my-orchard';
     let interrupted = 0;
     const dropRead = async (route) => {
@@ -1351,6 +1466,11 @@ try {
       assert.notEqual(neighbors.me, first.me);
       await visitOwner(b, neighbors, first.me);
       await shot(b, 'visiting');
+      await tap(b, 'map');
+      assert.match(await b.locator('#plot-53').getAttribute('aria-label'), /山竹/);
+      await shot(b, 'visiting-mangosteen');
+      await tap(b, 'close');
+      await state(b, 'play');
       assert.equal(await b.locator('#diary,#cabin,#backup,#clear-cloud').count(), 0);
       assert.equal(await b.locator('[id^=pick-],#outfit,#basket,#shop,#water').count(), 0);
       const liked = b.waitForResponse(

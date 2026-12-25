@@ -19,6 +19,7 @@ import {
   turn,
   V,
 } from './Geometry';
+import { wardrobe, cord, embroidery } from './Wardrobe';
 import { Hand, HandTemplate } from './Hands';
 
 // Seat-local coordinates. The knees straddle the ribcage; the leather runs
@@ -53,8 +54,8 @@ function loop(g: Shape, x: number, y: number, z: number, w: number, d: number, r
   );
 }
 function palette(outfit: number) {
-  const denim = rgb([0x365c7a, 0x993b4e, 0xa6602f, 0x493d78][outfit] ?? 0x365c7a);
-  const stripe = rgb([0xaf462d, 0xd23e55, 0x94502d, 0x573d7d][outfit] ?? 0xaf462d);
+  const denim = rgb(wardrobe[outfit].cloth);
+  const stripe = rgb(wardrobe[outfit].trim);
   const cloth = rgb(0xefe0bb);
   return { denim, stripe, cloth };
 }
@@ -89,6 +90,9 @@ function clothes(g: Shape, outfit: number, width: number, third: boolean) {
       Surface.Denim,
     );
     g.globe(knee, [0.09, 0.106, 0.092], denim, 14, 8, Surface.Denim);
+    embroidery(g, outfit, add(knee, [0, 0.066, 0.069]), [0, 0.655, 0.756], 0.04);
+    const shoe = rgb(wardrobe[outfit].boot),
+      trim = rgb(wardrobe[outfit].trim);
     const boot = [
       add(heel, [0, 0.237, 0.068]),
       add(heel, [0, 0.204, 0.056]),
@@ -97,9 +101,23 @@ function clothes(g: Shape, outfit: number, width: number, third: boolean) {
       add(heel, [0, -0.036, 0.07]),
       add(heel, [0, -0.04, 0.131]),
     ];
-    g.branch(boot, [0.087, 0.093, 0.071, 0.065, 0.067, 0.049], 14, leather, all, Surface.Matte);
-    loop(g, boot[0][0], boot[0][1], boot[0][2], 0.087, 0.088, 0.01, welt);
-    g.globe(add(heel, [0, -0.048, 0.094]), [0.071, 0.057, 0.135], leather, 16, 8);
+    g.branch(boot, [0.087, 0.093, 0.071, 0.065, 0.067, 0.049], 14, shoe, all, Surface.Matte);
+    loop(g, boot[0][0], boot[0][1], boot[0][2], 0.087, 0.088, 0.01, trim);
+    loop(g, boot[1][0], boot[1][1], boot[1][2], 0.093, 0.096, 0.008, cloth);
+    g.globe(add(heel, [0, -0.048, 0.094]), [0.071, 0.057, 0.135], shoe, 16, 8);
+    for (let j = 0; j < 3; j++) {
+      const z = 0.095 + 0.022 * j;
+      cord(
+        g,
+        [
+          add(heel, [-0.04, -0.004, z]),
+          add(heel, [0, 0.01, z + 0.012]),
+          add(heel, [0.04, -0.004, z]),
+        ],
+        0.004,
+        wardrobe[outfit].lace,
+      );
+    }
     g.globe(add(heel, [0, -0.088, 0.079]), [0.073, 0.03, 0.158], welt, 16, 8);
     const ring: V[] = [];
     for (let i = 0; i <= 18; i++) {

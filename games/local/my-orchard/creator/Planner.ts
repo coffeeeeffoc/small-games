@@ -5,6 +5,7 @@ import {
   water,
   origin,
   species,
+  fruitArt,
   varieties,
   fruitValues,
   plantPrice,
@@ -12,6 +13,7 @@ import {
 } from './Crops';
 import {
   fresh,
+  treeItem,
   boost,
   boostCost,
   openOrchard,
@@ -136,12 +138,13 @@ export class Planner {
       const x = mid + (i % 2 ? 80 : -80),
         cy = y + 238 + 115 * Math.floor(i / 2);
       g.rect(x, cy, 151, 105, '#fff9e9', 16, '#d8ae73');
-      g.p.image('art' + n, x - 36, cy - 5, 61);
+      g.p.image(fruitArt(n), x - 36, cy - 5, 61);
       g.text(roles[i], x + 30, cy - 19, 15, leaf);
       g.text(species[n], x + 30, cy + 5, 16, brown, 75);
       g.text('换一种 ›', x + 22, cy + 32, 13, '#9c6326');
       g.hit('choose-' + i, roles[i] + ' ' + species[n], x, cy, 150, 104, () => {
         this.editing = i;
+        g.giftPage = Math.floor((n < 6 ? n : n - 2) / 6);
         g.go('choose');
       });
     });
@@ -159,7 +162,7 @@ export class Planner {
             g.yard.reset();
             g.play();
             g.audio('magic');
-            g.message('左：邀请·手账·转盘·首页  右：图鉴·牧场·鱼塘·小屋', 5);
+            g.message('左侧点背包选种，右侧点图鉴看生长日历', 5);
           },
         ),
     );
@@ -176,9 +179,22 @@ export class Planner {
       15,
       leaf,
     );
-    for (let n = 0; n < (choosing ? 6 : 8); n++) {
-      const x = mid + (n % 2 ? 81 : -81),
-        top = y + 132 + 96 * Math.floor(n / 2),
+    const kinds = species.map((_, i) => i).filter((i) => !choosing || (i !== 6 && i !== 7));
+    const size = choosing ? 6 : 8,
+      page = choosing ? g.giftPage : g.atlasPage;
+    g.pager(
+      choosing ? 'gift' : 'atlas',
+      page,
+      Math.ceil(kinds.length / size),
+      y + (choosing ? 390 : 458),
+      (next) => {
+        if (choosing) g.giftPage = next;
+        else g.atlasPage = next;
+      },
+    );
+    for (const [slot, n] of kinds.slice(page * size, (page + 1) * size).entries()) {
+      const x = mid + (slot % 2 ? 81 : -81),
+        top = y + 125 + 88 * Math.floor(slot / 2),
         v = varieties[n];
       const selected = choosing && n === this.choices[this.editing];
       const open = unlocked(g.save, n);
@@ -186,17 +202,17 @@ export class Planner {
         x,
         top,
         155,
-        89,
+        81,
         selected ? '#e2efbe' : '#fff9e9',
         16,
         selected ? '#628138' : '#dcb777',
         1.5,
       );
-      if (open) g.p.image('art' + n, x - 39, top, 65);
+      if (open) g.p.image(fruitArt(n), x - 39, top, 65);
       else g.text('?', x - 39, top, 30);
       g.text(open ? species[n] : '隐藏树', x + 29, top - 15, 16, brown, 86);
       const timing = () => this.calendar(g, n);
-      g.hit('kind-' + n, species[n], x, top, 155, 89, () => {
+      g.hit('kind-' + n, species[n], x, top, 155, 81, () => {
         if (!choosing) return timing();
         this.choices[this.editing] = n;
         g.go('welcome');
@@ -208,7 +224,7 @@ export class Planner {
       g.text('成熟 ' + v.days + ' 天', x + 30, top + 20, 14, leaf, 76);
     }
     if (choosing) {
-      g.text('成树即摘 · 中苗先结 3 颗', mid, y + 418, 17, leaf);
+      g.text('成树即摘 · 初次挂果 3 颗', mid, y + 431, 17, leaf);
       g.text('每项都可以重新选择，安家后生效', mid, y + 453, 14);
       g.button('confirm-kind', '保留选择', mid, y + 510, 190, () => g.go('welcome'));
     } else {
@@ -257,14 +273,14 @@ export class Planner {
     const n = this.kind,
       v = varieties[n];
     const y = g.panel(species[n] + ' · 成长', 525, () => g.go(this.bookBack));
-    g.p.image('art' + n, mid, y + 109, 113);
+    g.p.image(fruitArt(n), mid, y + 109, 113);
     g.text('从种子浇水起算 · 离线也生长', mid, y + 184, 15, leaf);
     const times = [v.sapling, v.bearing, v.days];
     times.forEach((d, i) => {
       const cy = y + 227 + i * 48;
       g.rect(mid, cy, 305, 42, i === 2 ? '#e4efc8' : '#fff8e5', 14);
       g.text('第 ' + d + ' 天', 103, cy, 16, leaf, 105);
-      g.text(['小树苗', '中苗 · 试果 3 颗', '成树 · 每轮 12 颗'][i], 245, cy, 16, brown, 177);
+      g.text(['小树苗', '初次挂果 · 可摘 3 颗', '成树 · 每轮 12 颗'][i], 245, cy, 16, brown, 177);
     });
     g.text(
       '种子 ' +
@@ -293,7 +309,8 @@ export class Planner {
         g.shopBack = 'atlas';
         g.tab = 0;
         g.grade = 0;
-        g.selected = n;
+        g.selected = treeItem(n);
+        g.shopPage = Math.floor(n / 8);
         g.quantity = 1;
         g.go('detail');
       });

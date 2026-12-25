@@ -534,6 +534,13 @@ export class Companion {
       instance(this.rig.geometry, this.pos, this.yaw),
       instance(this.rig.shadow, this.pos, this.yaw),
     ];
+    const watching = !owner || (owner.mode === 'pet' && owner.watching === this.id);
+    if (
+      watching ||
+      (owner.mode === 'walk' && !this.distant && xzDistance(owner.feet, this.pos) < 3.8)
+    ) {
+      models.push(instance(this.rig.fur(watching), this.pos, this.yaw));
+    } else this.rig.releaseDetail();
     const elapsed = this.age - this.ageAt;
     if (['fetch', 'pickup', 'bring', 'offer', 'drop'].includes(this.state)) {
       const radius = this.rig.radius;

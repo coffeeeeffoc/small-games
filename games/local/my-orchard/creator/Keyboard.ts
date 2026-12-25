@@ -1,6 +1,10 @@
-// A keyboard event only produces a draft. The explicit Save button in
-// the notebook is the only way to write to storage.
-export type Editor = ((initial: string, limit: number) => Promise<string | undefined>) & {
+// Native IMEs return a draft. The H5 editor also has an explicit Save button.
+export type Editor = ((
+  initial: string,
+  preview: (text: string) => void,
+  reduced: boolean,
+) => Promise<string | { text: string; save: true } | undefined>) & {
+  overlay?: boolean;
   cancel?: () => void;
 };
 
@@ -10,14 +14,17 @@ export function nativeEditor(sdk: any): Editor | undefined {
     typeof sdk['offKeyboard' + event] === 'function';
   if (!sdk?.showKeyboard || (!observes('Complete') && !observes('Confirm'))) return;
   let cancel: (() => void) | undefined;
-  const edit: Editor = (initial, limit) =>
+  const edit: Editor = (initial, preview) =>
     new Promise((resolve, reject) => {
       cancel?.();
       let finished = false,
         value = initial;
       const subscriptions: (() => void)[] = [];
       const input = (event?: { value?: string }) => {
-        if (typeof event?.value === 'string') value = event.value;
+        if (typeof event?.value === 'string') {
+          value = event.value;
+          preview(value);
+        }
       };
       const finish = (event?: { value?: string }, failed = false) => {
         if (finished) return;
@@ -51,7 +58,7 @@ export function nativeEditor(sdk: any): Editor | undefined {
         sdk
           .showKeyboard({
             defaultValue: initial,
-            maxLength: limit * 2,
+            maxLength: -1,
             multiple: true,
             confirmHold: false,
             confirmType: 'done',

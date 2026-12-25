@@ -101,30 +101,125 @@
         background: #548727;
         font: inherit;
       }
+
       #write-entry {
-        width: min(92vw, 352px);
+        position: fixed;
+        inset: auto 0 calc(var(--floor, 0px) + max(12px, env(safe-area-inset-bottom))) 0;
+        margin: 0 auto;
+        width: min(92vw, 420px);
+        max-width: none;
+        max-height: calc(var(--visible, 100vh) - 20px);
+        padding: 0 20px;
+        background: linear-gradient(113deg, #fff8e5e3, #ffedc7bf 72%, #fff3d9d9);
+        border: 1px solid #fff9daea;
+        box-shadow:
+          inset 0 0 0 4px #ac77411e,
+          0 8px 26px #26160940;
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        color: #4f301c;
       }
-      #write-entry output {
-        float: right;
-        font-size: 14px;
-        font-weight: 500;
+      #write-entry::backdrop {
+        background: linear-gradient(#291b0b05, #2a160b20);
+      }
+      #write-entry label,
+      #write-entry footer {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        justify-content: center;
+        height: clamp(39px, calc(var(--visible) * 0.09), 59px);
+      }
+      #write-entry label {
+        letter-spacing: 0.16em;
+        font:
+          bold 19px 'Kaiti SC',
+          'KaiTi',
+          serif;
+      }
+      #write-entry label::before,
+      #write-entry label::after {
+        content: '';
+        width: 17%;
+        height: 1px;
+        background: #aa733777;
+      }
+      #write-entry .page {
+        position: relative;
+      }
+      #write-entry .mirror,
+      #write-entry textarea {
+        display: block;
+        resize: none;
+        padding: 0;
+        margin: 0;
+        border: none;
+        outline: none;
+        font:
+          18px/30px 'Kaiti SC',
+          'KaiTi',
+          'STKaiti',
+          serif;
+        letter-spacing: 0.04em;
+        color: #162d32;
+        white-space: pre-wrap;
+        overflow-wrap: break-word;
+        word-break: normal;
+        tab-size: 2;
       }
       #write-entry textarea {
         -webkit-user-select: text;
-        touch-action: auto;
-        font: 16px/1.65 system-ui;
-        background: #fffdf3;
-        color: #382715;
-        border: 1px solid #caa97d;
-        border-radius: 12px;
-        resize: vertical;
-        height: clamp(105px, 25dvh, 211px);
+        touch-action: pan-y;
+        background: repeating-linear-gradient(transparent 0 29px, #ae824460 29px 30px);
+        background-attachment: local;
+        height: clamp(60px, calc(var(--visible) * 0.34), 300px);
+        caret-color: #355033;
+        scrollbar-width: thin;
+      }
+      #write-entry textarea::placeholder {
+        color: #654825cf;
+      }
+      #write-entry .mirror {
+        position: absolute;
+        height: 0;
+        overflow: hidden;
+        pointer-events: none;
+        visibility: hidden;
+        top: 0;
+      }
+      #write-entry .nib {
+        position: absolute;
+        pointer-events: none;
+        transform-origin: 0 0;
+      }
+      #write-entry .nib img {
+        position: absolute;
+        left: -8px;
+        bottom: -2px;
+        width: 54px;
+        filter: drop-shadow(2px 3px 2px #67481d50);
+        transform-origin: 14% 96%;
+      }
+      #write-entry .nib.edge img {
+        transform: rotate(-32deg);
+      }
+      #write-entry footer {
+        height: clamp(60px, calc(var(--visible) * 0.13), 80px);
+      }
+      #write-entry button {
+        min-height: 44px;
+        padding: 9px 24px;
+        font-size: 16px;
+        border: 1px solid #fff9e2;
+        background: linear-gradient(#729343, #446d2d);
+        box-shadow: 0 2px 2px #6a461c44;
       }
       #write-entry button[value='cancel'] {
-        background: #806045;
+        color: #644224;
+        background: #fff5ddc9;
       }
       #write-entry button:disabled {
-        opacity: 0.45;
+        opacity: 0.48;
       }
       input,
       textarea {
@@ -161,17 +256,21 @@
     </dialog>
     <dialog id="write-entry">
       <form method="dialog">
-        <label for="note-body">今天的田园</label>
-        <output aria-live="polite"></output>
-        <textarea
-          id="note-body"
-          maxlength="480"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="写下今天想记住的一刻…"
-        ></textarea>
-        <button value="ok">完成</button>
-        <button value="cancel">取消</button>
+        <label for="note-body">田园日记</label>
+        <div class="page">
+          <textarea
+            id="note-body"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="写下今天想记住的一刻…"
+          ></textarea>
+          <div class="mirror" aria-hidden="true"></div>
+          <span class="nib" aria-hidden="true" hidden><img src="./art/pen.png" alt="" /></span>
+        </div>
+        <footer>
+          <button value="cancel">取消</button>
+          <button value="ok">保存日记</button>
+        </footer>
       </form>
     </dialog>
     <script type="module" src="./orchard.js"></script>

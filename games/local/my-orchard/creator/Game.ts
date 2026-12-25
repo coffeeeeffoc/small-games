@@ -28,6 +28,7 @@ import { Area, bankRadius, hut, onPasture, pond, west } from './Paths';
 import { pondCount, residents } from './Husbandry';
 import { Diary } from './Diary';
 import { Bulletins } from './Bulletins';
+import { Soundscape } from './Soundscape';
 import type { Editor } from './Keyboard';
 import { SaveStore } from './SaveStore';
 import { Yard, Target } from './Yard';
@@ -67,6 +68,10 @@ export const pictures = [
   'sign',
   'sun',
   'moon',
+  'satchel',
+  'pen',
+  'mailbox',
+  ...species.slice(8).map((_, i) => 'fruit' + (i + 8)),
   ...['fetch', 'follow', 'sit', 'greet', 'circle', 'thirsty', 'sleep', 'receive'].map(
     (n) => 'cmd' + n,
   ),
@@ -84,7 +89,6 @@ export const clips = [
   'heart',
   'coin',
   'magic',
-  'garden',
   'water',
   'lap',
   'bark',
@@ -99,7 +103,7 @@ export const clips = [
 export type { PaintPort };
 export type Host = {
   sound: (clip: string) => void;
-  music: (on: boolean, track?: string, birds?: boolean) => void;
+  music: (track: string, ambience: string, ended: (name: string) => void) => void;
   buzz?: () => void;
   share: (card: string) => Promise<string>;
   readCode?: () => Promise<string>;
@@ -158,6 +162,12 @@ export class Game extends Board {
   page: Page = 'home';
   planner = new Planner();
   grade = 0;
+  shopPage = 0;
+  atlasPage = 0;
+  giftPage = 0;
+  bagPage = 0;
+  basketPage = 0;
+  bagBack: Page = 'map';
   formerGrade = 0;
   shopBack: Page = 'play';
   mapBack: Page = 'play';
@@ -311,6 +321,7 @@ export class Game extends Board {
         return this.message('存档不可写，恢复保存后再看视频');
       const token = ++this.reward;
       this.busy = true;
+      this.bg();
       const result = await (async () =>
         this.host.ads!.offer({ id: 'my-orchard:gift', reward: 'estate' }))().catch(() => undefined);
       if (this.hidden && token === this.reward)
@@ -320,6 +331,7 @@ export class Game extends Board {
       this.resumeReward = undefined;
       if (this.disposed || token !== this.reward) return;
       this.busy = false;
+      this.bg();
       if (
         this.trial ||
         this.page !== 'city' ||
@@ -342,6 +354,7 @@ export class Game extends Board {
       if (this.trial) return this.message('试种时不播放广告');
       const token = ++this.reward;
       this.busy = true;
+      this.bg();
       const result = await (async () =>
         this.host.ads!.offer({ id: 'my-orchard:gift', reward: 'weather' }))().catch(
         () => undefined,
@@ -353,6 +366,7 @@ export class Game extends Board {
       this.resumeReward = undefined;
       if (this.disposed || token !== this.reward) return;
       this.busy = false;
+      this.bg();
       if (this.trial || this.page !== 'rhythm' || result?.status !== 'completed')
         return this.message('视频未完成，天气未修改');
     }
@@ -370,6 +384,7 @@ export class Game extends Board {
   get playing() {
     return (
       this.page !== 'home' &&
+      !(this.page === 'announcements' && this.bulletins.back === 'home') &&
       !(this.returnPage === 'home' && ['settings', 'help', 'credits'].includes(this.page))
     );
   }
@@ -430,18 +445,33 @@ export class Game extends Board {
   audio(clip: string) {
     if (this.save.sound && !this.hidden) this.host.sound(clip);
   }
-  cabinTrack = 0;
-  birds = false;
+  readonly soundscape = new Soundscape();
+  private get audible() {
+    return this.playing && !this.paused && !this.hidden && !this.disposed && !this.busy;
+  }
+  private ended = (name: string) => {
+    if (!this.audible) return;
+    if (this.soundscape.ended(name, this.camera.area === 'cabin' && !this.visitor)) {
+      this.bg();
+      this.dirty = true;
+    }
+  };
   bg() {
-    const active = this.playing && !this.paused && !this.hidden && !this.disposed;
-    const cabin = this.camera.area === 'cabin' && !this.visitor;
+    const cabin = this.camera.area === 'cabin' && !this.visitor,
+      s = this.soundscape;
+    if (!s.garden && this.audible) s.nextOutdoor();
     this.host.music(
-      active && (cabin ? this.cabinTrack > 0 : this.save.music),
-      cabin ? ['', 'willow', 'reed'][this.cabinTrack] : 'garden',
-      active && cabin && this.birds,
+      this.audible && this.save.music && (!cabin || s.music) ? (cabin ? s.room : s.garden) : '',
+      this.audible && this.save.sound && cabin && s.ambience ? s.insect : '',
+      this.ended,
     );
   }
   go(page: Page) {
+    if (
+      this.page === 'home' &&
+      !['home', 'settings', 'help', 'credits', 'announcements'].includes(page)
+    )
+      this.soundscape.nextOutdoor();
     this.cancel();
     if (this.page === 'diary') this.host.editText?.cancel?.();
     if (this.busy) {
@@ -456,6 +486,7 @@ export class Game extends Board {
     this.neighbors.busy = false;
     if (page !== 'play') this.quiet = false;
     if (page !== 'map') this.rowPreview = false;
+    if (page === 'basket') this.basketPage = 0;
     this.page = page;
     if (page !== 'city' && page !== 'bloom') {
       this.yard.tour.stop();
@@ -488,12 +519,35 @@ export class Game extends Board {
     if (['map', 'seeds'].includes(this.shopBack)) this.grade = this.formerGrade;
     this.go(this.shopBack);
   }
+  openBag() {
+    if (this.visitor) return;
+    if (this.save.welcome) {
+      this.go('welcome');
+      this.message('先选开园礼，种子和树苗会放入背包');
+      return;
+    }
+    this.bagBack = this.page;
+    if (this.page !== 'map') {
+      this.grade =
+        this.save.wildSeeds || this.save.seeds.some(Boolean)
+          ? 0
+          : this.save.saplings.some(Boolean)
+            ? 1
+            : this.save.adults.some(Boolean)
+              ? 2
+              : 0;
+      if (this.page === 'home') this.camera.enter(this.garden);
+    }
+    this.bagPage = 0;
+    this.go('seeds');
+  }
   shop(tab = 0) {
     if (this.visitor) return;
     if (this.page !== 'detail' && this.page !== 'shop') {
       this.shopBack = ['seeds', 'map', 'feed', 'companions', 'atlas'].includes(this.page)
         ? this.page
         : 'play';
+      this.shopPage = 0;
       this.formerGrade = this.grade;
       if (this.page !== 'seeds' && this.page !== 'map') this.grade = 0;
     }
@@ -744,6 +798,7 @@ export class Game extends Board {
     this.shopTrail = false;
     this.camera.explore = true;
     this.camera.visit(area);
+    if (area === 'cabin') this.soundscape.enterRoom();
     this.go('play');
     if (area === 'pond') {
       this.animal = 0;
@@ -753,7 +808,7 @@ export class Game extends Board {
       this.animal = pondCount;
       this.message('拖动看四周，靠近或点动物一起玩');
     }
-    if (area === 'cabin') this.message('点床休息，也可以听鸟鸣、写日记');
+    if (area === 'cabin') this.message('点床休息，也可以听虫鸣、写日记');
   }
   readonly diary = new Diary();
   readonly bulletins = new Bulletins();
@@ -1190,6 +1245,7 @@ export class Game extends Board {
     const day = this.save.day,
       token = ++this.reward;
     this.busy = true;
+    this.bg();
     const result = await (async () =>
       this.host.ads!.offer({ id: 'my-orchard:gift', reward: draw ? 'draw' : 'gift' }))().catch(
       () => ({
@@ -1203,6 +1259,7 @@ export class Game extends Board {
     this.resumeReward = undefined;
     if (token !== this.reward) return;
     this.busy = false;
+    this.bg();
     this.refresh();
     if (this.page !== 'bonus' || this.visitor || this.trial || this.save.claimed & 16) return;
     this.go(draw ? 'draw' : 'journal');
@@ -1268,7 +1325,7 @@ export class Game extends Board {
       });
     this.camera.explore = !this.visitor;
     this.gesture();
-    const cover = this.page === 'home' || (!this.playing && this.paused);
+    const cover = !this.playing;
     this.camera.sensitivity = this.yard.preview.sensitivity = [0.4, 0.56, 0.74, 1, 1.25][
       this.save.sensitivity - 1
     ];
@@ -1326,9 +1383,11 @@ export class Game extends Board {
                 ? 153
                 : h - 243
             : 139
-          : this.page === 'farm'
-            ? h - 230
-            : Math.min(h - 26, h / 2 + 307);
+          : this.page === 'diary'
+            ? Math.min(h * 0.35, h - 537)
+            : this.page === 'farm'
+              ? h - 230
+              : Math.min(h - 26, h / 2 + 307);
       this.tag(this.note, mid, y, Math.min(362, this.note.length * 16 + 44), 15);
     } else this.note = '';
     return true;

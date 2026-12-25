@@ -1,6 +1,14 @@
 # 我的果园 · 上架资料
 
-## 2026-12-22 · TapTap H5 激励视频生产包
+## 2026-12-26 · 我的果园 · 30 种果树与窗边日记
+
+- 已核对 [TapTap 版本后台](https://developer.taptap.cn/v3/492506/app/1182956/store/update) 的应用身份。开发者 492506，应用 1182956，原线上版本 V-20261219，竖屏 H5 激励视频位 1065042 已生效。开发模式关闭，正式接口 https://api.nenggongzhiren.cn/small-games/v1 。
+- 重新检查下方八类资料，更新介绍、开发者的话、10 张截图与两段视频，保留图标、推荐语、横版和方版宣传图。日记只写入设备，旧版本的账号接口保留兼容，当前客户端不调用。果树 28 种常规与 2 种隐藏，庭院、服装、伙伴和信箱见[本轮实测](../docs/design/README.md)。
+- 本地规则 122 项、果园服务 6 项、分享路由 113 项、公共广告 39 项通过。实际生产 ZIP 共 150 个文件，逐个核对长度与 SHA-256。Chrome 触屏模拟验证公告有无、领补偿且重载防重、首页背包、音乐与虫声、写日记和存储恢复。TapTap SDK 以测试替身模拟，未实测宿主广告、跨设备分享和真机体验。
+
+## 历史构建与上架素材
+
+### 2026-12-22 · TapTap H5 激励视频生产包
 
 - TapTap MCP 复核应用 `1182956`，竖屏，激励广告已生效，H5 广告位 `1065042`。沿用每日金币／加转、额外果园和天气节奏奖励入口。
 - 生产构建批次 `20261222T034108285Z-3e018e`，[生产 ZIP](../outputs/platform-packages/taptap-h5/game.zip)，13,815,034 B，SHA-256 `f097cef5edf1b5b6b488b0465091ddfe28f4a7ba576611545d89d017b63aa46b`。广告开启、开发模式锁定关闭、正式 HTTPS API `https://api.nenggongzhiren.cn/small-games/v1`。
@@ -11,7 +19,7 @@
 
 - Game ID 为 `my-orchard`，核验于 2026-12-20（北京时间）。包版本 1.0.0，本轮将上架图标及首次加载图标更新为整座果园的景观，存档格式为 v2。
 - 目标为微信小游戏、TapTap 小游戏与 TapTap H5。当前闭环成立。已从 0 金币完成采摘、出售、买种、浇水施肥、离线开花结果、购买并切换伙伴和装扮、邀请参观。证据见[逐页实测](../docs/design/README.md)、[划船视角实录](../docs/design/rowing.mp4)与[录屏](gameplay/videos/picking.mp4)。
-- 素材已完成，并于 2026-12-20 上传至 TapTap 版本发布草稿。2026-12-21 首次审核反馈涉及游戏简介与游戏包体的真实国家／地区名指代，修订文案、游戏内地区名称及相应品种名称后更新生产 H5 包体，后台显示「审核中」。当前等待审核结果，发布设置为过审后立即发布。普通游玩和生长计算均不需要服务器。
+- 素材已完成，并于 2026-12-20 上传至 TapTap 版本发布草稿。2026-12-21 首次审核反馈涉及游戏简介与游戏包体的真实国家／地区名指代，修订文案、游戏内地区名称及相应品种名称后更新生产 H5 包体，后台显示「审核中」。该版本后续已上线，当时设置为过审后立即发布。普通游玩和生长计算均不需要服务器。
 - 本次按[仓库记录的 TapTap 上传规格](../../../../docs/game-publishing.md)核验，并于 2026-12-20 登录实际后台确认图标、宣传图、截图及视频字段。旧版存档与三维版互通范围见[游戏说明](../README.md)，原资料保存在[历史版本](https://github.com/coffeeeeffoc/small-games/tree/acd97f13/games/local/my-orchard/publishing)。
 
 | 类别 | 状态 | 文件、格式和交付顺序 | 本轮验证 |
@@ -21,11 +29,11 @@
 | 开发者的话 | 已提供 | [说明](copy/developer-note.md) | 核对采摘声音、宠物反馈、本地存档和日记可见范围 |
 | 游戏图标 | 已提供 | [果园景观](icon/orchard.png)，1024×1024 PNG，2,221,058 B | 2026-12-20 内置 imagegen 原图 1254×1254，经 Lanczos 重采样。实测 RGB 三通道，无透明、白底、黑底、文字或预切圆角。以果树、通往茅屋的小径及山谷为主体，另验 [144×144 启动图](../creator/startup.png) |
 | 宣传图 | 已提供 | [横图](promo/images/promo.jpg) 1920×1080 JPG，1,029,830 B。[竖版实录方封面](promo/images/cover.jpg) 1440×1440 JPG，1,112,591 B | 横版 1672×941、方版 1254×1254 原画，统一构图元素，按目标画幅重采样。金毛、橘猫、苹果和山谷保持一致。文字只有完整游戏名，无 App 图标 |
-| 宣传片 | 已提供 | [果园日夜](promo/videos/orchard.mp4)，1280×720，27.60 秒，MP4，15,699,877 B | 16:9，H.264、AAC、30 帧。开头为标题插画，随后剪辑横屏逛园、桃花、苹果、喝水、抛球、摸猫和星夜 |
-| 游戏截图 | 已提供 | [1 樱桃](gameplay/screenshots/cherry.jpg) · [2 逛园](gameplay/screenshots/walk.jpg) · [3 蜜桃](gameplay/screenshots/peach.jpg) · [4 桃花](gameplay/screenshots/blossom.jpg) · [5 叶脉与瓢虫](gameplay/screenshots/leaf.jpg) · [6 金毛喝水](gameplay/screenshots/dog.jpg) · [7 摸橘猫](gameplay/screenshots/cat.jpg) · [8 弯月](gameplay/screenshots/stars.jpg) · [9 骑乘](gameplay/screenshots/rider.jpg) · [10 泛舟](gameplay/screenshots/boat.jpg) | 10 张 720×1280 JPG，逐张解码与目视检查，单张小于 461 KB。全幅为游戏实拍，不包含商店界面 |
-| 游戏实机录屏 | 已提供 | [枝头采摘](gameplay/videos/picking.mp4)，720×1280，32.57 秒，MP4，12,691,367 B | 9:16，H.264、AAC、30 帧。从樱桃近景开始，前 5 秒内摘下两颗，再用「找果子」逐颗定位、手动摘下八颗，接着看瓢虫、切到桃树摘桃。无旁白、字幕或画中画 |
+| 宣传片 | 已提供 | [果园日夜](promo/videos/orchard.mp4)，1280×720，32.50 秒，MP4，17,062,367 B | 16:9，H.264、AAC、30 帧。开头为标题插画，随后剪辑横屏逛园、桃花、杨桃、苹果、喝水、抛球、摸猫和星夜 |
+| 游戏截图 | 已提供 | [1 樱桃](gameplay/screenshots/cherry.jpg) · [2 逛园](gameplay/screenshots/walk.jpg) · [3 山竹](gameplay/screenshots/mangosteen.jpg) · [4 桃花](gameplay/screenshots/blossom.jpg) · [5 叶脉与瓢虫](gameplay/screenshots/leaf.jpg) · [6 金毛喝水](gameplay/screenshots/dog.jpg) · [7 摸橘猫](gameplay/screenshots/cat.jpg) · [8 窗边日记](gameplay/screenshots/journal.jpg) · [9 骑乘](gameplay/screenshots/rider.jpg) · [10 泛舟](gameplay/screenshots/boat.jpg) | 10 张 720×1280 JPG，逐张解码与目视检查，最大 461,901 B。全幅为游戏实拍，不包含商店界面 |
+| 游戏实机录屏 | 已提供 | [枝头采摘](gameplay/videos/picking.mp4)，720×1280，32.55 秒，MP4，17,410,933 B | 9:16，H.264、AAC、30 帧。从樱桃近景开始，前 5 秒内摘下两颗，再用「找果子」逐颗定位、手动摘下八颗，接着看瓢虫、切到桃树摘桃。无旁白、字幕或画中画 |
 
-所有图像均解码核对格式、尺寸与内容。两段视频用 FFprobe 校验视频与音频流，用 FFmpeg 完整解码并按时间抽帧复看，未发现解码错误。画面和声音来自 Windows 桌面 Chrome 的实际游戏与模拟触控。用独立浏览器存档布置可达的种植和宠物状态，关闭对系统剪贴板的写入。原始录制程序为 [capture.mjs](../tests/capture.mjs)。上述素材适用于通用首版交付，不能替代渠道手机实测。参考[素材授权与完整提示词](../docs/design/prompts.md)和 [18 个交付文件的 SHA-256](SHA256SUMS)。
+所有图像均解码核对格式、尺寸与内容。两段视频用 FFprobe 校验视频与音频流，用 FFmpeg 完整解码并按时间抽帧复看，未发现解码错误。画面来自 Windows 桌面 Chromium 的实际游戏与模拟触控，实录保留原声，宣传片使用游戏配乐 canopy。用独立浏览器存档布置可达的种植和宠物状态，关闭对系统剪贴板的写入。原始录制程序为 [capture.mjs](../tests/capture.mjs)。录制环境为桌面浏览器，未以手机实录标注。参考[素材授权与完整提示词](../docs/design/prompts.md)和 [18 个交付文件的 SHA-256](SHA256SUMS)。
 
 ## TapTap 草稿配置
 

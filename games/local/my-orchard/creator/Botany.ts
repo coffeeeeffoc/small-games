@@ -1,4 +1,5 @@
 import { earlyFruit, smallCrop } from './Crops';
+import { extraTrees, habit, nurseryFruit } from './Cultivars';
 import { Ladybird } from './Ladybird';
 import { Tree, phase, progress, ripeMask, position } from './Crops';
 import {
@@ -27,7 +28,6 @@ import {
   rad,
   random,
   rgb,
-  soilUV,
   sub,
   turn,
   unit,
@@ -46,6 +46,7 @@ export const trees = [
   [2.8, 1.165, 0.098, 0.057, 0.031, 2, 0.021, 5, 3], // plum
   [2.99, 1.17, 0.147, 0.076, 0.048, 3, 0.058, 1, 1],
   [2.72, 1.28, 0.125, 0.081, 0.041, 4, 0.029, 3, 0],
+  ...extraTrees,
 ].map(([height, radius, leaf, diameter, flower, cluster, stem, texture, spray]) => ({
   height,
   radius,
@@ -69,7 +70,7 @@ export function treeSize(t: Tree, now: number) {
   if (t.nursery && !t.cycle && phase(t, now) >= 2) return 0.19 + 0.81 * p;
   if (!t.start) return 1;
   if (t.cycle) return 1;
-  if (p < 0.13) return 0.54 + 3.4 * p;
+  if (p < 0.13) return 0.76 + 1.84 * p;
   if (p < 0.36) return 0.11 + (p - 0.13) * 1.68;
   return 0.497 + (p - 0.36) * 0.786;
 }
@@ -79,8 +80,8 @@ export function trunkHeight(t: Tree, now: number) {
 }
 export function scaffolds(t: Tree): Branches {
   const rng = random(t.seed * 41 + 512),
-    type = t.kind,
-    { height, radius, stem, diameter } = trees[type];
+    type = habit(t.kind),
+    { height, radius, stem, diameter } = trees[t.kind];
   const arms: Scaffold[] = [],
     sites: Site[] = [];
   const azimuth = (rng() - 0.5) * 0.48;
@@ -154,7 +155,7 @@ export function scaffolds(t: Tree): Branches {
     const lateral = type === 4 ? (i % 2 ? 1 : -1) * (0.016 + rng() * 0.005) : 0.002 * (rng() - 0.5);
     // A fruiting spur on older wood, with the shoot continuing beyond it.
     const spur =
-      type === 0
+      t.kind === 0
         ? i % 3 === 0
           ? mix(arm.elbow, arm.bend, 0.68 + 0.22 * rng())
           : mix(arm.bend, arm.tip, 0.06 + 0.39 * rng())
@@ -169,6 +170,10 @@ export function scaffolds(t: Tree): Branches {
   return { arms, sites, trunk };
 }
 const leafShade = (kind: number, f: number): V => {
+  if (kind >= 8) {
+    const evergreen = [8, 9, 10, 11, 16, 17, 19, 20, 23, 24, 28, 29].includes(kind);
+    return evergreen ? [f * 0.74, f * 0.88, f * 0.94] : [f * 1.02, f * 0.98, f * 0.86];
+  }
   if (kind === 6) return rgb(0x8fceff, f * 1.18);
   if (kind === 7) return [1.53 * f, 1.02 * f, 0.83 * f];
   if (kind === 1) return [1.05 * f, 1.03 * f, 1.0 * f];
@@ -276,7 +281,7 @@ function blossom(
 function flowerBud(g: Shape, p: V, stem: V, kind: number) {
   const dir = unit(sub(p, stem));
   const tone = [0xe6919c, 0xe87391, 0xffffdd, 0xe4e9cf, 0xffc9cc, 0xf6e9f0, 0x98dcff, 0xfbbe52][
-    kind
+    kind < 8 ? kind : trees[kind].texture
   ];
   g.globe(p, [0.0056, 0.0078, 0.0056], rgb(tone), 6, 5);
   const calyx = along(p, dir, -0.004);
@@ -322,7 +327,7 @@ function bouquet(
 // stamens and individual twigs for close shots to keep full orchards responsive.
 function floweringSpur(leaves: Shape, kind: number, p: V, tip: V, a: number, rng: () => number) {
   const info = trees[kind];
-  const n = [6, 9, 4, 8, 12, 8, 5, 6][kind];
+  const n = [6, 9, 4, 8, 12, 8, 5, 6][habit(kind)];
   for (let j = 0; j < n; j++) {
     const d = a + j * 2.4,
       h = j / n;
@@ -342,19 +347,125 @@ function floweringSpur(leaves: Shape, kind: number, p: V, tip: V, a: number, rng
   }
 }
 
-function ladybird(wood: Shape, leaves: Shape, kind: number, tip: V, a: number): Ladybird {
+function ladybird(wood: Shape, leaves: Shape, kind: number, tip: V, a: number, index: number) {
   const outward = rad(a),
     side = rad(a + pi / 2);
-  const dir = unit(add(outward, [0, -0.36, 0])),
+  const dir = unit(add(outward, [0, -[0.16, 0.45, 0.25, 0.62, 0.32, 0.53][index], 0])),
     n = unit(cross(dir, side));
   const start = add(tip, rad(a, 0.038, 0.014)),
-    size = trees[kind].leaf * 1.12;
+    size = trees[kind].leaf * (1.06 + index * 0.027);
   wood.rod(tip, start, 0.0018, 0.0012, rgb(0x94ab38), 5, undefined, Surface.Matte);
   blade(leaves, kind, start, dir, side, size, leafShade(kind, 1.19), true);
-  const ctr = along(along(start, dir, 0.61 * size), n, size * 0.088 + 0.0028);
-  return new Ladybird(along(along(ctr, n, 0.069), outward, 0.058), ctr, side, n, dir);
+  const ctr = along(along(start, dir, (0.39 + 0.043 * index) * size), n, size * 0.078 + 0.0033);
+  const eye = along(
+    along(along(ctr, n, 0.052 + index * 0.004), outward, 0.042),
+    side,
+    [-0.051, 0.028, -0.013, 0.052, 0.009, -0.038][index],
+  );
+  return () => new Ladybird(eye, ctr, side, n, dir, index * 2.26);
 }
-type Crown = { mesh: Geometry[]; insect?: Ladybird };
+// The planting bed lies almost flush with the turf. A few clods and bits of straw
+// break its edge. Give it a separate seed so changing LOD cannot move branches.
+function plantingBed(g: Shape, shade: Shape, seed: number, stage: number, lod: number) {
+  const rng = random(seed + 3181),
+    r = stage === 0 ? 0.315 : stage === 1 ? 0.424 : stage === 2 ? 0.791 : 0.61;
+  const spokes = lod === 0 ? 49 : lod === 1 ? 23 : 11,
+    rings = lod === 0 ? 7 : 3;
+  const phase = rng() * turn;
+  const extent = (a: number) =>
+    1 +
+    0.092 * Math.sin(a * 3 + phase) +
+    0.056 * Math.sin(7 * a) +
+    0.035 * Math.cos(a * 13 + phase);
+  const point = (a: number, t: number): V => {
+    const d = r * extent(a) * t;
+    const x = Math.sin(a) * d,
+      z = Math.cos(a) * d * 0.84;
+    const lift =
+      0.014 +
+      0.004 * Math.sin(x * 59 + z * 8) * Math.cos(z * 44) +
+      0.003 * Math.sin(z * 89 + x * 35);
+    return [x, lift * (1 - t ** 5) - 0.004 * t ** 9, z];
+  };
+  const center = g.vertex(point(0, 0), up, rgb(0xae9580), Surface.Loam, 0.5, 0.5);
+  for (let j = 1; j <= rings; j++) {
+    const start = g.size;
+    for (let k = 0; k < spokes; k++) {
+      const a = (k * turn) / spokes,
+        t = j / rings;
+      const p = point(a, t),
+        grain = 0.81 + 0.28 * rng();
+      const k1 = g.vertex(
+        p,
+        unit([0.22 * (rng() - 0.5), 1, 0.22 * (rng() - 0.5)]),
+        rgb(0xdabb9a, grain),
+        Surface.Loam,
+        0.5 + 0.48 * Math.sin(a) * t,
+        0.5 + 0.48 * Math.cos(a) * t,
+      );
+      const k2 = start + ((k + 1) % spokes);
+      if (j === 1) g.tri(center, k1, k2);
+      else g.panel(k1 - spokes, k2 - spokes, k1, k2);
+    }
+  }
+  shade.disk([0, 0.001, 0], r * 1.19, r, 0.32);
+  if (lod > 1) return;
+  for (let j = 0; j < (lod ? 21 : 107); j++) {
+    const a = rng() * turn,
+      t = Math.sqrt(rng()) * 0.95,
+      p = point(a, t);
+    if (j % 6 === 0) {
+      const q = add(p, rad(2 * a, 0.013 + 0.042 * rng(), 0.003));
+      g.rod(p, q, 0.0018, 0.0007, rgb(0xb18753, 0.7 + 0.67 * rng()), 3, undefined, Surface.Matte);
+    } else {
+      const w = (0.002 + 0.009 * rng() ** 2) * (1.25 - t * 0.34);
+      g.globe(
+        p,
+        [w, 0.44 * w + 0.0012, w * (0.57 + 0.76 * rng())],
+        rgb([0x9c8770, 0x8d6140, 0x6b4b37, 0xb78758, 0x7a5839][j % 5], 0.73 + 0.45 * rng()),
+        5,
+        3,
+        Surface.Matte,
+        undefined,
+        ([x, y, z]) => [x + 0.32 * z, y * (0.86 + 0.27 * x), z - 0.19 * y],
+      );
+    }
+    if (t > 0.81) {
+      const w = rad(a + 1.57, 0.003);
+      const i = g.vertex(p, up, rgb(0x59622b));
+      g.vertex(add(p, w), up, rgb(0x868836));
+      g.vertex(add(p, rad(a + 0.64, 0.024, 0.012 + 0.041 * rng())), up, rgb(0x9ea945));
+      g.tri(i, i + 1, i + 2);
+    }
+  }
+  // Bent sprouts at the uneven edge blend with the distant meadow.
+  if (!lod)
+    for (let j = 0; j < 76; j++) {
+      const a = rng() * turn;
+      const p = point(a, 0.83 + rng() * 0.43);
+      p[1] = Math.max(-0.001, p[1] - 0.003);
+      for (let i = 0; i < 4; i++) {
+        const b = a + rng() * 4 - 2,
+          L = 0.009 + rng() * 0.045,
+          w = rad(b + 1.57, 0.00085 + 0.0019 * rng());
+        const end = add(p, rad(b, L * 0.84, L * (0.18 + 0.77 * rng())));
+        const start = g.size;
+        const c = rgb([0x767725, 0x547330, 0x838333, 0x5a6b2a][i]);
+        for (let k = 0; k <= 2; k++) {
+          const q = along(mix(p, end, k / 2), up, k === 1 ? L * 0.24 : 0);
+          for (const side of [-1, 1])
+            g.vertex(
+              along(q, w, side * (1 - k * 0.492)),
+              unit(along(up, w, side * 140)),
+              mul(c, 0.56 + 0.49 * k),
+              Surface.Matte,
+            );
+          if (k) g.panel(start + 2 * k - 2, start + 2 * k - 1, start + 2 * k, start + 2 * k + 1);
+        }
+      }
+    }
+}
+type Crown = { mesh: Geometry[]; perches: (() => Ladybird)[]; insect?: Ladybird };
 function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
   const wood = new Shape('terrain'),
     leaves = new Shape('plants'),
@@ -365,28 +476,21 @@ function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
     info = trees[kind],
     rng = random(t.seed + 666);
   const bark = rgb(
-    [0xf5edda, 0xe5c4ac, 0xe3dac0, 0xe0d7c3, 0xc4968a, 0xd5bca9, 0xc8ddea, 0xffe5b0][kind],
+    [0xf5edda, 0xe5c4ac, 0xe3dac0, 0xe0d7c3, 0xc4968a, 0xd5bca9, 0xc8ddea, 0xffe5b0][
+      kind < 8 ? kind : info.texture
+    ],
     1.05,
   );
-  let insect: Ladybird | undefined;
+  const perches: (() => Ladybird)[] = [];
   const done = () => ({
     mesh: [wood, leaves, shade].filter((g) => g.size > 0).map((g) => g.finish()),
-    insect,
+    perches,
   });
-  // Loosened soil, root flare and local contact shadows.
-  const r = stage === 0 ? 0.31 : stage === 1 ? 0.4 : 0.59;
-  wood.globe([0, -0.006, 0], [r, 0.064, r * 0.91], rgb(0xb59873), 18, 6, Surface.Rock, soilUV);
-  shade.disk([0, 0.002, 0], r * 1.43, r * 1.28, 0.78);
+  plantingBed(wood, shade, t.seed, stage, lod);
   if (stage === 0) {
-    wood.globe([0, 0.056, 0], [0.026, 0.016, 0.036], rgb(0x8e5726), 10, 6);
-    for (let i = 0; i < 25; i++)
-      wood.globe(
-        rad(rng() * turn, rng() * 0.2, 0.039),
-        [0.021, 0.013, 0.03],
-        rgb(0x806341, 0.72 + rng() * 0.54),
-        6,
-        4,
-      );
+    // A split husk sits in the shallow furrow until the first watering.
+    for (const sign of [-1, 1])
+      wood.globe([sign * 0.006, 0.014, 0], [0.006, 0.004, 0.014], rgb(0x966034), 8, 4);
     return done();
   }
   if (stage === 1) {
@@ -431,15 +535,15 @@ function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
       d = 0.26 + rng() * 0.31;
     if (mid)
       wood.branch(
-        [[0, 0.22, 0], rad(a, 0.13, 0.113), rad(a, d, 0.017), rad(a + 0.21, d + 0.19, -0.011)],
-        [0.082, 0.075, 0.04, 0.009],
+        [[0, 0.22, 0], rad(a, 0.13, 0.063), rad(a, d, -0.014), rad(a + 0.21, d + 0.07, -0.033)],
+        [0.066, 0.044, 0.018, 0.005],
         6,
         bark,
       );
   }
   for (const [i, arm] of arms.entries()) {
     const { base, elbow, bend, tip, angle } = arm;
-    const thick = kind === 1 && i < 4 ? 1.32 : i < 12 ? 1 : 0.62;
+    const thick = habit(kind) === 1 && i < 4 ? 1.32 : i < 12 ? 1 : 0.62;
     const out = mix(bend, tip, 0.78);
     wood.branch(
       [base, elbow, bend, out, tip],
@@ -456,8 +560,10 @@ function crown(t: Tree, stage: number, lod: number, layout: Branches): Crown {
     if (mid)
       for (let j = 0; j < 7; j++)
         shade.disk(add(ground, rad(j * 2.4, 0.46)), 0.306, 0.237, 0.12 + 0.075 * rng(), angle + j);
-    if (mid && i === 0) insect = ladybird(wood, leaves, kind, tip, angle + 1.41);
-    const beforeLeaves = (stage === 4 || stage === 3) && [1, 3, 4, 5].includes(kind);
+    if (high && i < 12 && i % 2 === 0)
+      perches.push(ladybird(wood, leaves, kind, tip, angle + (i % 4 ? -0.83 : 0.92), i / 2));
+    const beforeLeaves =
+      (stage === 4 || stage === 3) && [1, 3, 4, 5, 12, 13, 14, 27].includes(kind);
     const flowering = stage === 3 || stage === 4;
     const leafCount = beforeLeaves ? 3 : flowering ? 6 : stage === 2 ? 5 : 9;
     if (mid && !beforeLeaves) {
@@ -597,6 +703,10 @@ function fruit(t: Tree, layout: Branches, stage: number, lod: number, now: numbe
         undefined,
         Surface.Matte,
       );
+      if (kind >= 8) {
+        nurseryFruit(f, kind, center, r, ready, lod, t.seed + i * 163);
+        return;
+      }
       const s = !ready || kind >= 6 ? Surface.Magic : Surface.Fruit;
       const tint = !ready
         ? rgb(0x92b642, 0.86 + size * 0.21)
@@ -730,6 +840,22 @@ export class Grove {
   // a small software framebuffer can share the existing mid-range sprays.
   detailedNeighbours = 2;
   private cache = new Map<number, Cached>();
+  private perch = new Map<number, number>();
+  private movesAt = new Map<number, number>();
+  private settle(crown: Crown, plot: number, change = false) {
+    const n = crown.perches.length;
+    if (!n) return;
+    let i = this.perch.get(plot);
+    if (i === undefined || i >= n) i = Math.floor(Math.random() * n);
+    else if (change) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n;
+    this.perch.set(plot, i);
+    crown.insect = crown.perches[i]();
+    wind(crown.insect.mesh);
+    return crown.insect;
+  }
+  nextLadybird(t: Tree, plot: number, now: number) {
+    return this.settle(this.tree(t, plot, 0, now).crown, plot, true);
+  }
   tree(t: Tree, i: number, lod: number, now: number) {
     const p = phase(t, now);
     const stage = p === 7 ? 6 : p;
@@ -746,7 +872,7 @@ export class Grove {
         mask: '',
       };
       data.crown.mesh.forEach(wind);
-      if (data.crown.insect) wind(data.crown.insect.mesh);
+      this.settle(data.crown, i);
       this.cache.set(i, data);
     }
     const key = [
@@ -792,6 +918,13 @@ export class Grove {
         scale = gray(treeSize(t, now));
       for (const g of data.crown.mesh) models.push(instance(g, pos, 0, scale));
       if (data.crop) models.push(instance(data.crop, pos, 0, scale));
+      if (data.crown.insect && i !== focus) {
+        const next = this.movesAt.get(i);
+        if (next === undefined || time >= next) {
+          if (next !== undefined) this.settle(data.crown, i, true);
+          this.movesAt.set(i, time + 14 + Math.random() * 14);
+        }
+      }
       const insect = data.crown.insect;
       if (insect && lod === 0) {
         insect.walk(time);

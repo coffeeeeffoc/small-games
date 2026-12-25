@@ -14,6 +14,7 @@ import {
   EventTouch,
   view,
 } from 'cc';
+import { gain } from './Soundscape';
 import { nativeEditor } from './Keyboard';
 import { Paint } from './Paint';
 import { Game, clips, pictures } from './Game';
@@ -29,7 +30,8 @@ export class Club extends Component {
   private field?: NativeField;
   private v!: Paint;
   private bg!: AudioSource;
-  private birds!: AudioSource;
+  private insects!: AudioSource;
+  private ended?: (name: string) => void;
   private wanted = new Map<AudioSource, string>();
   private loadingSounds = new Set<string>();
   private loop(source: AudioSource, name: string) {
@@ -44,6 +46,7 @@ export class Club extends Component {
         source.stop();
         source.clip = clip;
       }
+      source.volume = gain(name);
       if (!source.playing) source.play();
     } else if (!this.loadingSounds.has(name)) {
       source.stop();
@@ -69,16 +72,20 @@ export class Club extends Component {
   private opening: any;
   private onLaunch = (options: any) => {
     if (options?.query?.visit) {
-      const card = joinFields(options.query.visit, options.query.grove);
+      const card = joinFields(options.query.visit, options.query.grove, options.query.cultivars);
       if (this.orchard) this.orchard.receive(card);
       else this.opening = card;
     }
   };
   private invitation = (code: string) => {
-    const { visit, grove } = shareFields(code);
+    const { visit, grove, cultivars } = shareFields(code);
     return {
       title: '来我的果园串门吧',
-      query: 'visit=' + visit + (grove ? '&grove=' + grove : ''),
+      query:
+        'visit=' +
+        visit +
+        (grove ? '&grove=' + grove : '') +
+        (cultivars ? '&cultivars=' + cultivars : ''),
     };
   };
   private shareMenu = () =>
@@ -86,13 +93,23 @@ export class Club extends Component {
   start() {
     this.v = new Paint(this.node, 'patrol');
     this.bg = this.node.addComponent(AudioSource);
-    this.bg.loop = true;
+    this.bg.loop = false;
     this.bg.playOnAwake = false;
-    const ambience = new Node('Birdsong');
+    const ambience = new Node('Insects');
     this.node.addChild(ambience);
-    this.birds = ambience.addComponent(AudioSource);
-    this.birds.loop = true;
-    this.birds.playOnAwake = false;
+    this.insects = ambience.addComponent(AudioSource);
+    this.insects.loop = false;
+    for (const source of [this.bg, this.insects]) {
+      source.node.on(
+        AudioSource.EventType.ENDED,
+        () => {
+          const name = this.wanted.get(source);
+          if (name && !source.playing && this.sounds[name] === source.clip) this.ended?.(name);
+        },
+        this,
+      );
+    }
+    this.insects.playOnAwake = false;
     this.onLaunch(sdk?.getLaunchOptionsSync?.());
     sdk?.onShow?.(this.onLaunch);
     sdk?.onShareAppMessage?.(this.shareMenu);
@@ -170,7 +187,7 @@ export class Club extends Component {
           config?.apiUrl && env.__competition?.config === config
             ? (input, expectedMe) =>
                 env.__competition.request(
-                  input.action.endsWith('-diary') ? '/games/my-orchard/diary' : '/games/my-orchard',
+                  '/games/my-orchard',
                   { body: JSON.stringify(input) },
                   expectedMe,
                 )
@@ -180,9 +197,10 @@ export class Club extends Component {
         sound: (name) => {
           if (this.sounds[name]) this.bg.playOneShot(this.sounds[name]);
         },
-        music: (on, track = 'garden', birds = false) => {
-          this.loop(this.bg, on ? track : '');
-          this.loop(this.birds, birds ? 'warblers' : '');
+        music: (track, ambience, ended) => {
+          this.ended = ended;
+          this.loop(this.bg, track);
+          this.loop(this.insects, ambience);
         },
         buzz: sdk?.vibrateShort ? () => sdk.vibrateShort({ type: 'light' }) : undefined,
         ads: env.SmallGamesRewardAds,

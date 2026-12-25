@@ -245,7 +245,7 @@ test('each cultivar remains in frame from bud to blossom, even as the branch ris
   }
 });
 
-test('all 96 ripe positions are pickable through a full turn and after zooming; geometry stays cultivar-sized', () => {
+test('all 360 ripe positions are pickable through a full turn and after zooming; geometry stays cultivar-sized', () => {
   const s = fresh(now),
     yard = new Yard([]),
     c = yard.camera;
@@ -463,6 +463,27 @@ test('all eight animals lift their feet and keep the loaded paw planted while wa
     );
   }
 });
+test('coat roots stay attached through sitting and reaching, with lighter mid-distance meshes', () => {
+  for (const [i, raw] of data.entries()) {
+    const rig = new Rig(i, raw);
+    rig.update({ ...still(), clip: 'Sit', time: 1 }, 1);
+    const coat = rig.fur(true);
+    meshOk(coat);
+    const before = coat.positions.slice();
+    rig.update({ ...still(), drink: 1, clock: 0.19 }, 1);
+    assert.equal(rig.fur(true), coat);
+    assert.ok(coat.positions.some((v, k) => Math.abs(v - before[k]) > 0.005));
+    meshOk(coat);
+    for (let v = 0; v < coat.positions.length; v += 9) {
+      const p = coat.positions;
+      assert.ok(
+        Math.hypot(p[v] - p[v + 6], p[v + 1] - p[v + 7], p[v + 2] - p[v + 8]) < rig.shoulder * 0.18,
+      );
+    }
+    rig.releaseDetail();
+    assert.ok(rig.fur(false).positions.length < before.length / 3);
+  }
+});
 test('eight weighted rigs: closed eyes, planted front paws and lapping the actual water level', () => {
   for (const [i, raw] of data.entries()) {
     const rig = new Rig(i, raw);
@@ -673,4 +694,41 @@ test('an unattended dog runs, fetches and returns, drinks, barks and sleeps; wak
   for (let i = 0; i < 18; i++) step();
   k.dog.order('fetch', s, c);
   for (let i = 0; i < 25; i++) step();
+});
+
+test('a newly seeded bed hugs the turf, and six real leaves offer distinct macro views', () => {
+  const s = fresh(now),
+    grove = new Grove(),
+    c = new CameraRig(grove);
+  const seed = seedling(22, now, origin);
+  s.plots[origin] = seed;
+  c.tree(s, true);
+  c.update(s, 0.064, true);
+  assert(c.view.eye[1] > 0.25);
+  const bed = grove.tree(seed, origin, 0, now).crown.mesh;
+  let grains = 0;
+  for (const m of bed)
+    for (let j = 0; j < m.positions.length / 3; j++) {
+      if (Math.abs((m.colors[4 * j + 3] % 32) - Surface.Loam) > 0.001) continue;
+      assert(m.positions[3 * j + 1] < 0.024);
+      grains++;
+    }
+  assert(grains > 250);
+  for (const kind of [0, 5, 11, 15, 20, 29]) {
+    const tree = (s.plots[origin] = mature(kind, now, origin));
+    const crown = grove.tree(tree, origin, 0, now).crown;
+    assert.equal(crown.perches.length, 6);
+    const starts = crown.perches.map((perch) => perch().look);
+    assert.equal(new Set(starts.map((x) => x.join(','))).size, 6);
+    let last = crown.insect.look;
+    for (let i = 0; i < 7; i++) {
+      c.insect(s, grove, true);
+      c.update(s, 0.04, true);
+      assert.notDeepEqual(crown.insect.look, last);
+      last = crown.insect.look;
+      const p = project(c.view, along(atPlot(origin), last, treeSize(tree, now)));
+      assert(p.z > 0 && Math.hypot(p.x - c.width / 2, p.y - c.height / 2) < 0.4);
+    }
+    assert.deepEqual(grove.tree(tree, origin, 0, now).crown.insect.look, last);
+  }
 });

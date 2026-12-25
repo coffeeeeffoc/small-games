@@ -20,7 +20,7 @@ Optional, separately approved competition HTTPS ingress uses the exact `competit
 
 使用 Node 24.21.0 / pnpm 12.6.0。先读取远端 dev 的准确 SHA，获取最新提交，正常合并并保留并行改动。候选必须已经提交；禁止把合并前的验证记录当作合并后结果。
 
-我的果园的三维改版替换了原有的十个二维图片文件。删除证明逐项绑定 Git blob、文件模式和候选树不存在条件，保留果园自身的规则、浏览器与构建回归。其他删除、改名、文件内容或模式漂移仍沿用既有门禁。
+我的果园的三维改版替换了原有的十个二维图片文件和两张骑乘、畜牧图片。30 种果树版本以虫鸣替换旧鸟鸣，以山竹和窗边日记替换旧桃树、星空截图（基准 77f9b7cd）。删除证明逐项绑定 Git blob、文件模式和候选树不存在条件，保留果园自身的规则、浏览器与构建回归。其他删除、改名、文件内容或模式漂移仍沿用既有门禁。
 
 统一包体入口 `scripts/build-games.mjs`、对应 `build-games.test.mjs`、版本化配置 `game-build.local.mjs` 和 `infra/builds/games.example.mjs`（兼容旧 JSON 模板）按精确路径选择三款 H5 消费者，未知同级文件仍拒绝。契约测试覆盖完整批次预检、H5 应用配置隔离、原生目标拒绝和 H5 ZIP 保留；入口不自动上传或运行全量验收。`h5-taptap-build.mjs` 的安全输出目录及显式批次 ID 继续受原 H5 保留/恢复测试约束。
 

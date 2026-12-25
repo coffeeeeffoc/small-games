@@ -17,7 +17,7 @@ import {
   sell,
   values,
 } from './Orchard';
-import { species } from './Crops';
+import { species, fruitArt } from './Crops';
 import { postcard, readCard } from './Invite';
 import { mapPage, seedsPage, extension } from './MapPage';
 import { weekly, claimWeek } from './Rewards';
@@ -130,16 +130,20 @@ export function drawMenu(g: Game) {
       return extension(g);
     case 'basket': {
       const rows = s.basket.map((n, i) => ({ n, i })).filter((row) => row.n);
-      const h = 240 + Math.max(2, rows.length) * 43,
+      const pages = Math.ceil(rows.length / 7);
+      const h = 240 + Math.max(2, Math.min(7, rows.length)) * 43 + (pages > 1 ? 50 : 0),
         y = g.panel('我的果篮', h, () => g.play());
       g.text('摘下的果子可以一直存着', mid, y + 63, 15);
       if (!rows.length) {
         p.image('art8', mid, y + 121, 104);
       }
-      rows.forEach(({ n, i }, j) => {
+      g.pager('basket', g.basketPage, pages, y + h - 167, (page) => {
+        g.basketPage = page;
+      });
+      rows.slice(g.basketPage * 7, g.basketPage * 7 + 7).forEach(({ n, i }, j) => {
         const ry = y + 109 + j * 43;
         g.rect(mid, ry, 303, 40, '#fffaf0', 14, '#eed4a0');
-        p.image(icon(i), 71, ry, 39);
+        p.image(fruitArt(i), 71, ry, 39);
         g.text(species[i], 133, ry, 15);
         g.text('× ' + n, 209, ry, 15);
         p.image('art9', 259, ry, 22);
@@ -228,7 +232,7 @@ export function drawMenu(g: Game) {
         'milk',
         44,
       );
-      g.button('announcements', '公告', 320, y + 68, 76, () => g.bulletins.open(g), 'milk', 44);
+      g.button('announcements', '信箱', 320, y + 68, 76, () => g.bulletins.open(g), 'milk', 44);
       g.text(
         g.weekly ? '周一零点刷新，未领奖励过期' : '前三项每日零点刷新，过期未领不保留',
         mid,
@@ -300,7 +304,7 @@ export function drawMenu(g: Game) {
       const visit = g.page === 'arrival',
         garden = visit ? g.card! : s;
       const y = g.panel(visit ? '来串门啦' : '果园明信片', 490, () => g.play());
-      p.image(icon(currentTree(garden).kind), 91, y + 141, 81);
+      p.image(fruitArt(currentTree(garden).kind), 91, y + 141, 81);
       p.image(icon(garden.outfit + 16), mid, y + 129, 144);
       p.image(
         garden.dog >= 0
@@ -474,13 +478,13 @@ export function drawMenu(g: Game) {
       [
         '左杆移动，拖动环顾，骑乘划船可切视角',
         '双指捏合缩放，转动或平移双指看四周',
-        '左侧从上到下：邀请、手账、转盘、首页',
+        '左侧有邀请、手账、转盘、首页和背包',
         '右侧从上到下：图鉴、牧场、鱼塘、小屋',
         '点树靠近，拖动绕树，点熟果采摘',
         '点找果子对准一颗，双指或滚轮放大',
         '图鉴查天数，商店买种子、树苗或成树',
-        '通用种子自选品种，树苗会开花结果',
-        '中苗先结三颗，商店可加速全园时间',
+        '点背包选树种，再到地图点空地种下',
+        '初次挂果三颗，商店可加速全园时间',
         '点伙伴选一只，抛球后等它叼回来',
         '邀请朋友进园赏景，宠物可过来、绕圈',
         '手账领日周奖励，侧边转盘每天免费转',

@@ -175,3 +175,43 @@ it('uses the published game control and immutable account-private orchard grant 
   });
   await expect(orchard('a', claim)).rejects.toMatchObject({ code: 'GAME_DISABLED' });
 });
+
+it('bounds orchard cultivar extensions, binds the two fields and keeps empty land empty', () => {
+  function publish(base: number[], high: number[]) {
+    const card = encode(base);
+    const data = [...Buffer.from(card.slice(2), 'base64url'), ...high];
+    const cultivars = Buffer.from([
+      ...high,
+      data.reduce((sum, n) => (sum * 31 + n) & 255, 0),
+    ]).toString('base64url');
+    return { action: 'publish', card, cultivars };
+  }
+  const last = [120, 119, 0, 0, 255, 119, 5 << 5, 6];
+  const high = [...Array(29).fill(0), 192];
+  const valid = publish(last, high);
+  expect(orchardAction.parse(valid)).toEqual(valid);
+  const all = publish(
+    [
+      170,
+      0,
+      0,
+      0,
+      ...Array(168)
+        .fill([5 << 5, 6])
+        .flat(),
+      ...Array(22).fill(0),
+    ],
+    Array(42).fill(255),
+  );
+  expect(orchardAction.parse(all)).toEqual(all);
+  expect(Buffer.byteLength(JSON.stringify(all))).toBeLessThan(1024);
+  for (const input of [
+    { ...valid, cultivars: valid.cultivars + 'A' },
+    { ...valid, card: encode([...last.slice(0, -1), 7]) },
+    publish(last, Array(30).fill(0)),
+    publish(last, Array(30).fill(255)),
+    publish(last, high.concat(0)),
+    publish([120, 119, 0, 0, 255, 119, 6 << 5, 6], high),
+  ])
+    expect(orchardAction.safeParse(input).success).toBe(false);
+});

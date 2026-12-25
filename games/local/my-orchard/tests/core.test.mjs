@@ -322,3 +322,28 @@ for (const status of ['completed', 'dismissed', 'unavailable', 'failed', 'late']
     assert.equal(offers, 1);
   });
 }
+
+test('picking a cultivar after using the title bag preserves a distant map plot', async () => {
+  const { g, tap } = create();
+  g.save.seeds[29] = 1;
+  tap('backpack');
+  tap('close');
+  assert.equal(g.page, 'home');
+  tap('start');
+  tap('map');
+  tap('plot-119');
+  tap('choose');
+  tap('close');
+  assert.equal(g.page, 'map');
+  assert.equal(g.plot, 119);
+  tap('choose');
+  tap('seed-29');
+  assert.equal(g.page, 'map');
+  assert.equal(g.plot, 119);
+  tap('sow');
+  await tick();
+  assert.equal(g.save.tree, 119);
+  assert.equal(g.save.plots[119].kind, 29);
+  assert.equal(g.save.seeds[29], 0);
+  assert(valid(g.save));
+});

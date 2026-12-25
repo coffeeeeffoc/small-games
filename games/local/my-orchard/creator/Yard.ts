@@ -152,7 +152,8 @@ export class Yard {
         resident < 0 &&
         !camera.boat &&
         !this.field?.feeding.active &&
-        camera.area !== 'cabin' &&
+        !camera.lying &&
+        camera.rest === 0 &&
         camera.mode === 'walk' &&
         !camera.turning &&
         view.pitch < -0.4
@@ -174,7 +175,14 @@ export class Yard {
               : [0, 2.5, 0];
       const eye: V =
         demoSlot < 16
-          ? add(target, [0.24, 0.71, Math.max(1.68, 1.49 * size)])
+          ? add(target, [
+              0.18,
+              Math.min(0.68, 0.32 + size * 0.36),
+              Math.max(
+                1.39,
+                (byId(s.collection.layout[demoSlot]).shape === 11 ? 1.82 : 1.58) * size,
+              ),
+            ])
           : demoSlot === 16
             ? [7.45, 3.1, b.back + 15]
             : demoSlot === 17
@@ -191,11 +199,11 @@ export class Yard {
     if (mode === 'garden' && demoSlot < 0 && camera.area !== 'orchard') {
       // Companions stay in the orchard while the player is away.
       for (const pet of this.kennel.pets)
-        if (visible(pet.pos, [1.5, 1.5, 1.5])) actors.push(...pet.draw());
+        if (visible(pet.pos, [1.5, 1.5, 1.5])) actors.push(...pet.draw(camera));
     }
     const indoors = mode === 'garden' && demoSlot < 0 && camera.area === 'cabin';
     const garden = this.meadow.draw(view, dark, s.plots, layout, land, indoors, visible);
-    if (indoors) garden.push(...(this.room ??= new Cabin()).draw(camera.rest > 0.38));
+    if (indoors) garden.push(...(this.room ??= new Cabin()).draw(camera.rest > 0.38, s.outfit));
     // Keep local simulation running while riding, feeding or rowing, even
     // if the player turns away. Elsewhere only the actual lens matters.
     const countryside =

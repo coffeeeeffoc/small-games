@@ -1,3 +1,5 @@
+import { gain } from './creator/Soundscape';
+import { journalEditor } from './WebDiary';
 import type { Network } from './creator/Neighbors';
 import { Game, pictures, clips, PaintPort } from './creator/Game';
 import { SaveStore } from './creator/SaveStore';
@@ -64,11 +66,7 @@ function connect(store: SaveStore): Network | undefined {
     const owner = await identity.current();
     if (expectedMe && owner.playerId !== expectedMe) throw Error('SESSION_CHANGED');
     try {
-      const result = await post(
-        input.action.endsWith('-diary') ? '/games/my-orchard/diary' : '/games/my-orchard',
-        input,
-        owner,
-      );
+      const result = await post('/games/my-orchard', input, owner);
       identity.assertCurrent(owner);
       return result;
     } catch (error) {
@@ -182,14 +180,15 @@ class Music {
   private loops = new Map<string, AudioBufferSourceNode>();
   private pending = new Set<string>();
   private track = '';
-  private birds = false;
+  private ambience = '';
+  private ended?: (name: string) => void;
   async load() {
     if (!window.AudioContext) return;
     this.ctx = new AudioContext();
     const context = this.ctx;
     await Promise.all(
       clips.map(async (name) => {
-        const raw = await fetch('./art/' + name + (name === 'garden' ? '.mp3' : '.wav'));
+        const raw = await fetch('./art/' + name + '.wav');
         this.buffers.set(name, await context.decodeAudioData(await raw.arrayBuffer()));
       }),
     );
@@ -210,9 +209,10 @@ class Music {
   private update() {
     const c = this.ctx;
     if (!c) return;
-    const list = [this.track, this.birds ? 'warblers' : ''].filter(Boolean);
+    const list = [this.track, this.ambience].filter(Boolean);
     for (const [name, src] of this.loops)
       if (!list.includes(name)) {
+        src.onended = null;
         src.stop();
         src.disconnect();
         this.loops.delete(name);
@@ -223,11 +223,20 @@ class Music {
       if (buffer) {
         const src = c.createBufferSource();
         src.buffer = buffer;
-        src.loop = true;
-        src.connect(c.destination);
+        const volume = c.createGain();
+        volume.gain.value = gain(name);
+        src.connect(volume);
+        volume.connect(c.destination);
+        src.onended = () => {
+          if (this.loops.get(name) !== src) return;
+          this.loops.delete(name);
+          src.disconnect();
+          volume.disconnect();
+          this.ended?.(name);
+        };
         this.loops.set(name, src);
         src.start();
-      } else if (name !== 'garden' && !this.pending.has(name)) {
+      } else if (!this.pending.has(name)) {
         this.pending.add(name);
         void fetch('./art/' + name + '.mp3')
           .then((res) => res.arrayBuffer())
@@ -241,9 +250,10 @@ class Music {
       }
     }
   }
-  music(on: boolean, track = 'garden', birds = false) {
-    this.track = on ? track : '';
-    this.birds = birds;
+  music(track: string, ambience: string, ended: (name: string) => void) {
+    this.track = track;
+    this.ambience = ambience;
+    this.ended = ended;
     this.update();
   }
 }
@@ -273,7 +283,7 @@ async function start() {
       ctx.clearRect(0, 0, w, h);
     },
     sound: (id) => audio.play(id),
-    music: (on, track, birds) => audio.music(on, track, birds),
+    music: (track, ambience, ended) => audio.music(track, ambience, ended),
     buzz: navigator.vibrate ? () => navigator.vibrate(9) : undefined,
     ads: (globalThis as any).SmallGamesRewardAds,
     debug: window.SmallGamesDev?.isEnabled(),
@@ -293,31 +303,7 @@ async function start() {
         bottom: (r.bottom - stage.top) * k,
       };
     },
-    async editText(initial, limit) {
-      const dialog = document.querySelector<HTMLDialogElement>('#write-entry')!;
-      const field = dialog.querySelector('textarea')!,
-        count = dialog.querySelector('output')!,
-        done = dialog.querySelector<HTMLButtonElement>('button[value=ok]')!;
-      field.value = initial;
-      const update = () => {
-        const n = Array.from(field.value).length;
-        count.textContent = n + ' / ' + limit;
-        done.disabled = n > limit;
-      };
-      field.oninput = update;
-      update();
-      dialog.returnValue = '';
-      showDialog(dialog);
-      field.focus();
-      return new Promise<string | undefined>((resolve) => {
-        dialog.onclose = () => {
-          resolve(dialog.returnValue === 'ok' ? field.value : undefined);
-          field.value = '';
-          dialog.onclose = null;
-          field.oninput = null;
-        };
-      });
-    },
+    editText: journalEditor(showDialog),
     async readCode() {
       const dialog = document.querySelector<HTMLDialogElement>('#read-code')!,
         field = dialog.querySelector('input')!;
@@ -350,9 +336,14 @@ async function start() {
   if (world.software) game.yard.grove.detailedNeighbours = 0;
   const params = new URLSearchParams(location.search),
     codes = params.getAll('visit'),
-    rest = params.getAll('grove');
+    rest = params.getAll('grove'),
+    cultivars = params.getAll('cultivars');
   if (codes.length)
-    game.receive(codes.length === 1 && rest.length < 2 ? joinFields(codes[0], rest[0]) : 'invalid');
+    game.receive(
+      codes.length === 1 && rest.length < 2 && cultivars.length < 2
+        ? joinFields(codes[0], rest[0], cultivars[0])
+        : 'invalid',
+    );
   let h = 780,
     w = 390,
     previous = '',

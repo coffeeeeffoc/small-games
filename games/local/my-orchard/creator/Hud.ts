@@ -59,6 +59,12 @@ export function drawTitle(g: Game) {
     g.text(g.save.coins + ' +', g.left + 79, 35, 17, cream, 76, '#382716');
     g.hit('title-coins', '试用金币', g.left + 60, 35, 110, 46, () => g.developerCoins());
   }
+  const sideY = h * 0.43;
+  g.tool('backpack', '背包', 'satchel', g.right - 43, sideY, () => g.openBag(), 56);
+  g.tool('mailbox', '信箱', 'mailbox', g.left + 43, sideY, () => g.bulletins.open(g), 56);
+  g.bulletins.home(g);
+  if (g.bulletins.hasGrant(g)) badge(g, g.left + 65, sideY - 26, '!');
+
   gear(g);
 }
 function badge(g: Game, x: number, y: number, label: string) {
@@ -92,12 +98,14 @@ function shortcuts(g: Game) {
       },
     ],
     ['go-home', '首页', 'sign', () => g.home()],
+    ['backpack', '背包', 'satchel', () => g.openBag()],
   ];
   const right: Shortcut[] = [
     ['atlas', '图鉴', 'almanac', () => g.go('atlas')],
     ['farm', '牧场', 'barn', () => g.visit('pasture')],
     ['pond', '鱼塘', 'koi', () => g.visit('pond')],
     ['cabin', '小屋', 'hut', () => g.visit('cabin')],
+    ['mailbox', '信箱', 'mailbox', () => g.bulletins.open(g)],
   ];
   const step = clamp(Math.floor((g.h - 349) / 5), 52, 56);
   // Native debug builds do not have a floating DOM toggle. Measure the
@@ -108,9 +116,9 @@ function shortcuts(g: Game) {
     overlay &&
     (overlay.left < 67 || overlay.right > g.w - 67) &&
     overlay.bottom > top - 26 &&
-    overlay.top < top + step * 3 + 26
+    overlay.top < top + step * 4 + 26
   ) {
-    top = clamp(overlay.bottom + 29, top, g.h - 251 - step * 3);
+    top = clamp(overlay.bottom + 29, top, g.h - 251 - step * 4);
   }
   for (let side = 0; side < 2; side++) {
     const list = side ? right : left;
@@ -121,6 +129,7 @@ function shortcuts(g: Game) {
       g.paper(x, y + pressed, 47, 49, 'milk', 18);
       g.p.image(art, x, y + pressed, 40);
       g.hit(id, label, x, y, 50, 50, run);
+      if (id === 'mailbox' && g.bulletins.hasGrant(g)) badge(g, x + 19, y - 19, '!');
       if (id === 'wheel-open' && !s.rewards.drawn) badge(g, x + 19, y - 19, '1');
       if (
         id === 'tasks' &&
@@ -412,7 +421,7 @@ function branch(g: Game) {
   const info = dry
     ? '待浇水'
     : earlyFruit(t, s.now)
-      ? '中苗 · 可摘 ' + left + ' 颗'
+      ? '初次挂果 · 可摘 ' + left + ' 颗'
       : stage !== 6
         ? phases[stage]
         : left
@@ -536,7 +545,7 @@ function branch(g: Game) {
     if (stage > 0 && stage < 6 && !g.visitor) {
       g.rect(mid, h - 137, 273, 60, '#fff3d7f3', 18, '#815c39', 1.3);
       g.text(
-        (t.feed >= 0 ? '已施肥 · ' : '') + later + (t.nursery ? ' 后中苗试果' : ' 后果实成熟'),
+        (t.feed >= 0 ? '已施肥 · ' : '') + later + (t.nursery ? ' 后初次挂果' : ' 后果实成熟'),
         mid,
         h - 147,
         15,

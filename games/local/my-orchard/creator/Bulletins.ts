@@ -1,5 +1,5 @@
 import type { Game } from './Game';
-import { brown, mid, leaf } from './Board';
+import { brown, cream, mid, leaf } from './Board';
 import { linesOf } from './Diary';
 import { copySave, type Save } from './Orchard';
 import {
@@ -49,28 +49,92 @@ export class Bulletins {
   private generation = 0;
   private busy = false;
   private notice = '';
+  private loadFailed = false;
 
-  open(g: Game) {
-    g.go('announcements');
-    this.me = '';
+  back: Game['page'] = 'home';
+  private target = '';
+  private refreshAt = 0;
+  private tickerStart = 0;
+  private headlines: string[][] = [];
+  private credit(g: Game, item: Bulletin) {
+    const key = receiptKey(this.me, item.id);
+    return (
+      !g.save.bulletinReceipts.includes(key) &&
+      (item.coins > 0 || item.claimed || !!item.receipt || g.save.bulletinPending.includes(key))
+    );
+  }
+
+  hasGrant(g: Game) {
+    return !!(
+      g.onlineRank &&
+      this.me &&
+      (g.save.bulletinPending.some((key) => key.startsWith(this.me.toLowerCase() + ':')) ||
+        this.items.some((item) => this.credit(g, item)))
+    );
+  }
+
+  // The empty result is cached too. No placeholder or request per frame.
+  home(g: Game) {
+    if (!g.onlineRank || g.visitor) return;
+    if (!this.busy && Date.now() >= this.refreshAt) void this.load(g);
+    if (!this.items.length || !this.headlines.length) return;
+    const y = g.h * 0.841 - 71,
+      step = 16,
+      left = mid - 98;
+    let elapsed = g.clock - this.tickerStart;
+    const time = (letters: string[]) => (g.save.reduced ? 6 : 1.25 + (letters.length * step) / 43);
+    elapsed %= this.headlines.reduce((sum, line) => sum + time(line), 0);
+    let i = 0;
+    while (elapsed >= time(this.headlines[i])) {
+      elapsed -= time(this.headlines[i]);
+      i = (i + 1) % this.headlines.length;
+    }
+    const item = this.items[i],
+      letters = this.headlines[i];
+    const offset = g.save.reduced ? 0 : Math.max(0, elapsed - 0.95) * 43;
+    g.rect(mid, y, 316, 39, '#26371ee1', 19, '#fff2b89c', 1.2);
+    g.text('公告', mid - 130, y, 15, '#ffe092', 36);
+    g.rect(mid - 108, y, 1, 18, '#fff1b66e', 0);
+    const first = Math.floor(offset / step);
+    for (let j = first; j < Math.min(letters.length, first + 15); j++) {
+      const x = left + j * step - offset;
+      const fade = Math.min(1, (x - left + 10) / 10, (mid + 134 - x) / 10);
+      if (fade <= 0) continue;
+      const alpha = Math.round(255 * fade)
+        .toString(16)
+        .padStart(2, '0');
+      g.text(letters[j], x, y, 15, cream + alpha, step);
+    }
+    g.text('›', mid + 142, y - 1, 20, '#ffe092', 15);
+    g.hit('bulletin-ticker', '公告 · ' + item.title, mid, y, 316, 44, () => this.open(g, item.id));
+  }
+
+  open(g: Game, target = '') {
+    this.back = g.page;
+    this.target = target;
     this.items = [];
-    this.current = this.page = 0;
+    this.me = '';
     this.notice = '';
+    this.current = this.page = 0;
+    g.go('announcements');
     void this.load(g);
   }
 
   private async load(g: Game) {
     const generation = ++this.generation;
-    const token = g.token;
+    this.loadFailed = false;
+    this.refreshAt = Date.now() + 60000;
     this.busy = true;
     g.dirty = true;
     try {
       if (!g.host.network || g.trial || g.visitor) {
-        this.notice = '联网后可查看公告和领取补偿';
+        this.items = [];
+        this.me = '';
+        this.notice = '联网后可查看来信和领取补偿';
         return;
       }
       const result: BulletinResponse = await g.host.network({ action: 'announcements' });
-      if (generation !== this.generation || token !== g.token) return;
+      if (generation !== this.generation || g.trial || g.visitor) return;
       if (
         !receiptKey(result?.me, 'check') ||
         !Array.isArray(result.announcements) ||
@@ -94,11 +158,33 @@ export class Bulletins {
       )
         throw Error('Invalid announcements');
       this.me = result.me;
+      const changed =
+        this.items.length !== result.announcements.length ||
+        this.items.some((item, i) => item.id !== result.announcements![i].id);
       this.items = result.announcements;
-      this.current = this.page = 0;
+      this.headlines = this.items.map((item) => {
+        const body = Array.from(item.body.trim().replace(/\s+/g, ' '));
+        return Array.from(
+          item.title.trim().replace(/\s+/g, ' ') +
+            (body.length ? ' · ' + body.slice(0, 40).join('') + (body.length > 40 ? '…' : '') : ''),
+        );
+      });
+      if (changed) this.tickerStart = g.clock;
+      this.current = Math.max(
+        0,
+        this.items.findIndex((item) =>
+          this.target ? item.id === this.target : this.credit(g, item),
+        ),
+      );
+      this.page = 0;
       this.notice = '';
     } catch (error) {
-      if (generation === this.generation && token === g.token) this.notice = message(error);
+      if (generation === this.generation) {
+        this.items = [];
+        this.me = '';
+        this.loadFailed = true;
+        this.notice = message(error);
+      }
     } finally {
       if (generation === this.generation) {
         this.busy = false;
@@ -182,13 +268,15 @@ export class Bulletins {
   }
 
   show(g: Game) {
-    const y = g.panel('公告与补偿', 570, () => g.go('journal'));
     const item = this.items[this.current];
     const pending = this.me
       ? g.save.bulletinPending
           .filter((key) => key.startsWith(this.me.toLowerCase() + ':'))
           .map((key) => key.slice(key.indexOf(':') + 1))
       : [];
+    const y = g.panel('果园信箱', item ? 570 : this.notice || pending.length ? 398 : 324, () =>
+      g.go(this.back),
+    );
     if (item) {
       const lines = [...linesOf(item.title), '', ...linesOf(item.body)];
       const pages = Math.max(1, Math.ceil(lines.length / 10));
@@ -283,16 +371,10 @@ export class Bulletins {
         );
       }
     } else {
-      g.text(
-        this.busy ? '正在读取公告…' : this.notice || '暂时没有公告',
-        mid,
-        y + 180,
-        17,
-        brown,
-        293,
-      );
-      if (g.host.network && !g.trial && !g.visitor && !this.busy)
-        g.button('bulletin-refresh', '重新读取', mid, y + 260, 156, () => void this.load(g));
+      g.p.image('mailbox', mid, y + 157, 122);
+      g.text(this.busy ? '正在收信…' : this.notice || '暂无来信', mid, y + 259, 17, brown, 293);
+      if (this.loadFailed && g.onlineRank && !g.visitor && !this.busy)
+        g.button('bulletin-refresh', '再试一次', mid, y + 335, 156, () => void this.load(g));
     }
     const otherPending = pending.find((id) => id !== item?.id);
     if (otherPending)
@@ -300,7 +382,7 @@ export class Bulletins {
         'bulletin-retry',
         '补记待到账的金币',
         mid,
-        y + 520,
+        y + (item ? 520 : 331),
         240,
         () => {
           if (!this.busy) void this.claim(g, otherPending);

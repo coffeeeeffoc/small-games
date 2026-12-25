@@ -1,5 +1,5 @@
 import { Controls } from './Controls';
-import { icon } from './Orchard';
+import { fruitArt } from './Crops';
 export type PaintPort = {
   image: (
     name: string,
@@ -28,7 +28,7 @@ export type PaintPort = {
     color: string,
     max: number,
     bold: boolean,
-    align: 'center',
+    align: 'center' | 'left',
     edge: string,
   ) => void;
 };
@@ -203,6 +203,22 @@ export class Board {
     return y;
   }
 
+  pager(id: string, index: number, count: number, y: number, change: (page: number) => void) {
+    if (count <= 1) return;
+    this.text(index + 1 + ' / ' + count, mid, y, 16, leaf);
+    for (const dir of [-1, 1])
+      this.button(
+        id + (dir < 0 ? '-prev' : '-next'),
+        dir < 0 ? '‹ 上一页' : '下一页 ›',
+        mid + dir * 104,
+        y,
+        100,
+        () => change((index + dir + count) % count),
+        'milk',
+        44,
+        15,
+      );
+  }
   basket(x: number, y: number, w: number, fruit: number[]) {
     this.p.image('shade', x, y + w * 0.28, w * 1.26, 29);
     this.p.image('art8', x, y, w);
@@ -221,7 +237,7 @@ export class Board {
     items
       .slice(-6)
       .forEach((n, i) =>
-        this.p.image(icon(n), x + w * pile[i][0], y + w * (pile[i][1] - 0.14), w * 0.28),
+        this.p.image(fruitArt(n), x + w * pile[i][0], y + w * (pile[i][1] - 0.14), w * 0.28),
       );
   }
 }
