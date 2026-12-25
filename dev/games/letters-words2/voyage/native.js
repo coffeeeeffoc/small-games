@@ -1,5 +1,6 @@
 import { archiveLimit } from './backup.js';
 import { Voyage } from './controller.js';
+import { Paper } from './paper.js';
 import { nativeAudio } from './native-audio.js';
 import { nativeProgress } from './cache-native.js';
 import { invitation } from './community.js';
@@ -135,6 +136,10 @@ export function nativeVoyage(sdk, config, library, callbacks) {
           /* The controls remain usable on image-less hosts. */
         }
       }
+    },
+    banner(ctx, area, x, y, w, h) {
+      const paper = new Paper(ctx, { ...area, art }, app);
+      paper.artBox(x, y, w, h);
     },
     draw(ctx, area) {
       const layout = app.draw(ctx, { ...area, art });

@@ -22,7 +22,11 @@
     get allowed() {
       return active();
     },
-    open: () => show?.(true),
+    open: () => show?.(),
+    request: () => show?.(),
+    get canConnect() {
+      return !!g.__COMPETITION_CONFIG__?.competitionEnabled;
+    },
   });
 
   function mount() {
@@ -102,7 +106,7 @@
         '五、保存与管理',
         '本机记录可通过设备的应用或网站数据设置清除。清除前请导出学习备份，清除后可能无法恢复访客身份。服务通信采用 HTTPS。' +
           (connected
-            ? '你可在首页“隐私”切换为仅本机学习，停止后续游戏联网服务。已提交的成绩、消息和在线钱包记录不会随切换自动删除。'
+            ? '你可在设置的“隐私政策与联网选择”中切换为仅本机学习，停止后续游戏联网服务。已提交的成绩、消息和在线钱包记录不会随切换自动删除。'
             : ''),
       );
       entry(
@@ -117,38 +121,38 @@
       scroll.setAttribute('aria-label', '隐私政策正文');
       scroll.append(...Array.from(dialog.children).slice(1));
       dialog.append(scroll);
-      button('返回', () => show(false), 'policy-back');
+      button('返回', () => show(), 'policy-back');
       dialog.scrollTop = 0;
       dialog.querySelector('button').focus({ preventScroll: true });
     }
-    show = (detail = false) => {
-      if (detail) details();
-      else {
-        dialog.classList.remove('policy-reading');
-        dialog.replaceChildren();
-        const brand = add('div', '词屿', 'policy-brand');
-        const mark = document.createElement('strong');
-        mark.textContent = '12+';
-        mark.setAttribute('aria-label', '适合 12 周岁及以上用户');
-        brand.append(mark);
-        add('h2', active() ? '管理联网选择' : '从这座小岛开始').id = 'ciyu-policy-title';
-        add('p', '选教材、听读音、背单词都可以仅在本机学习。学习进度、笔记和个人词单保留在本机。');
-        if (connected)
-          add('p', '联网使用游戏生成的访客标识，保存公开昵称、在线状态、好友、消息、战绩和在线钱包记录。不读取 TapTap 账号资料。');
-        if (rewarded) add('p', '激励视频由你自愿选择。');
-        add('p', age, 'policy-age');
-        button('阅读《隐私政策》', details, 'policy-link');
-        if (connected || rewarded) {
-          button(active() ? '保持联网' : '同意并开启联网', () => choose(true), 'policy-primary');
-          button(
-            active() ? '撤回同意，仅本机学习（将刷新）' : '仅本机学习',
-            () => choose(false),
-            'policy-secondary',
-          );
-        } else button('开始学习', () => choose(false), 'policy-primary');
-        if (choice) button('返回游戏', close, 'policy-link');
-        dialog.scrollTop = 0;
-      }
+    show = () => {
+      dialog.classList.remove('policy-reading');
+      dialog.replaceChildren();
+      const brand = add('div', '词屿', 'policy-brand');
+      const mark = document.createElement('strong');
+      mark.textContent = '12+';
+      mark.setAttribute('aria-label', '适合 12 周岁及以上用户');
+      brand.append(mark);
+      add('h2', active() ? '管理联网选择' : '使用联网功能？').id = 'ciyu-policy-title';
+      add('p', '背单词、听读音和学习日历都能在本机使用。学习进度、笔记和词单不上传。');
+      if (connected)
+        add(
+          'p',
+          '联网使用游戏生成的访客标识，保存公开昵称、在线状态、好友、消息、战绩和在线钱包记录。不读取 TapTap 账号资料。',
+        );
+      if (rewarded) add('p', '激励视频由你自愿选择。');
+      add('p', age, 'policy-age');
+      button('阅读《隐私政策》', details, 'policy-link');
+      if (connected || rewarded) {
+        button(active() ? '保持联网' : '同意并开启联网', () => choose(true), 'policy-primary');
+        button(
+          active() ? '撤回同意，仅本机学习（将刷新）' : '仅本机学习',
+          () => choose(false),
+          'policy-secondary',
+        );
+      } else button('开始学习', () => choose(false), 'policy-primary');
+      button('返回游戏', close, 'policy-link');
+      dialog.scrollTop = 0;
       if (!dialog.open) dialog.showModal();
     };
     dialog.addEventListener('cancel', (event) => {
@@ -157,6 +161,6 @@
         choose(false);
       }
     });
-    if (choice !== 'online' && choice !== 'device') show();
+    // The default is local. Show this only after choosing an online feature or Settings.
   }
 })();

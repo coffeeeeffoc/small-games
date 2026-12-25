@@ -1,4 +1,4 @@
-import { BOARD, letters, validateEntries, createGame, restoreProgress, parseWordList, isBlocked, getAvailableTiles, findSpelling, chooseWord, selectTile, submitWord, undoSelection, clearSelection, reshuffle } from './engine.js';
+import { BOARD, letters, validateEntries, createGame, restoreProgress, parseWordList, isBlocked, getAvailableTiles, findSpelling, chooseWord, selectTile, submitWord, forgetWord, selectionFits, selectionSlots, nextLetterIndex, undoSelection, clearSelection, reshuffle } from './engine.js';
 import { practiceBatches, setupLibrary } from './library.js';
 import { collections, dailyIsland, seededRandom, validDay, today, parseChallenge, challengeUrl, miniIslands, miniIsland, miniUrl } from './challenge.js';
 import { freshWordFlow, restoreWordFlow, recordWordFlow, interruptWordFlow } from './word-flow.js';
@@ -13,6 +13,7 @@ const $ = id => document.getElementById(id);
 let game;
 let lastCollection = -1;
 let pending;
+let waitingWord;
 let busy = false;
 import { mountVoyage } from './voyage/web.js';
 let soundEnabled = false;
@@ -90,7 +91,7 @@ function renderChallenge() {
   guideButton.hidden = !rewardPort()?.available || competitionOpen || !!challenge || !!mini || !getActiveWord();
   guideButton.disabled = rewardPending || (guidedGame === game && guidedWord === game.activeWordId);
   $('daily-note').textContent = challenge
-    ? `${challenge} · 提示 ${dailyStats.hints} 次 / 重排 ${dailyStats.shuffles} 次 / 拼错 ${dailyStats.mistakes} 次`
+    ? `${challenge} · 提示 ${dailyStats.hints} 次 / 重排 ${dailyStats.shuffles} 次 / 需巩固 ${dailyStats.mistakes} 次`
     : `${invitedDay || today()} · 每天一座新词岛`;
   $('daily-start').textContent = challenge ? '继续每日词岛' : '每日词岛';
   $('daily-exit').hidden = !challenge;
@@ -118,13 +119,13 @@ function setFocus(enabled) {
   $('pause-button').hidden = !enabled;
   $('focus-progress').hidden = !enabled;
   $('switch-word').hidden = !enabled;
-  $('meaning-details').hidden = !enabled || (getActiveWord()?.meaning.length || 0) <= 26;
+  $('meaning-details').hidden = !enabled || (getActiveWord()?.meaning.length || 0) <= 8;
   (enabled ? $('word-list-panel') : $('word-list-home')).append(document.querySelector('.word-list-card'));
   updateHome();
   updateClock();
   window.scrollTo(0, 0);
   if (enabled) requestAnimationFrame(fitBoard);
-  if (enabled && game.completed === game.words.length) showWin();
+  if (enabled && !busy && !waitingWord && game.completed === game.words.length) showWin();
   notifyHost();
 }
 
@@ -149,17 +150,17 @@ function updateHome() {
   $('focus-button').textContent = complete ? '查看小岛收获 →' : game.completed || game.selected.length || practice || challenge || mini ? '继续拾词 →' : '开始拾词 →';
   $('home-progress').textContent = `${roundName} · ${progress}`;
   $('pause-theme').textContent = roundName;
+  $('pause-dialog').dataset.scenery=voyage?.look['主题']||'coast';
   $('pause-progress').textContent = progress;
   $('learn-resume').hidden = !practice;
   $('learn-resume-note').textContent = practice ? `${practice.name} · ${progress}` : '';
-  $('pause-share').hidden = true;
   $('daily-share').hidden = Boolean(mini);
   $('pause-new').textContent = challenge || mini ? '回到自由拾词' : '换一组单词';
 }
 
 function saveProgress() {
   savePreference(mini ? 'ciyu-mini-v1' : challenge ? 'ciyu-daily-v1' : 'ciyu-progress', JSON.stringify({ entries: validateEntries(game.words), completed: game.words.filter(word => word.done).map(word => word.word), name: roundName, practice, review, wordFlow, ...(mini ? { mini, dailyStats } : challenge ? { challenge, dailyStats } : {}),
-    board: { tiles: game.tiles, boardHeight: game.boardHeight, activeWordId: game.activeWordId, selected: game.selected } }));
+    board: { tiles: game.tiles, boardHeight: game.boardHeight, activeWordId: game.activeWordId, selected: game.selected, gaps: game.gaps } }));
 }
 function markReview() {
   const word = getActiveWord();
@@ -195,20 +196,20 @@ function feedback(message, kind = '') {
 }
 
 function getActiveWord() { return game.words.find(word => word.id === game.activeWordId); }
-function selectedText() { return game.selected.map(id => game.tiles.find(tile => tile.id === id).char).join(''); }
 function hasPlayableWord() { return game.words.some(word => !word.done && findSpelling(game, word.id)); }
 
 function renderBoard() {
   if (guidedGame === game && guidedWord === game.activeWordId && !getActiveWord()?.done) {
     const word = getActiveWord(), chars = letters(word.word);
-    hintId = chars.join('').startsWith(selectedText()) ? getAvailableTiles(game).sort((a,b)=>b.z-a.z).find(tile=>tile.char===chars[game.selected.length]&&!game.selected.includes(tile.id))?.id ?? null : null;
+    hintId = selectionFits(game, word) ? getAvailableTiles(game).sort((a,b)=>b.z-a.z).find(tile=>tile.char===chars[nextLetterIndex(game)]&&!game.selected.includes(tile.id))?.id ?? null : null;
   }
+  const slots = selectionSlots(game);
   const focusedTile = document.activeElement?.dataset.tileId;
   const fragment = document.createDocumentFragment();
   for (const tile of game.tiles) {
     if (tile.removed) continue;
     const blocked = isBlocked(tile, game.tiles);
-    const selectionIndex = game.selected.indexOf(tile.id);
+    const selectionIndex = slots.indexOf(tile.id);
     const button = document.createElement('button');
     button.className = `tile${blocked ? ' is-blocked' : ''}${selectionIndex >= 0 ? ' is-selected' : ''}${hintId === tile.id ? ' is-hinted' : ''}`;
     button.dataset.tileId = tile.id;
@@ -253,17 +254,19 @@ function fitBoard() {
 
 function renderAnswer() {
   const word = getActiveWord();
-  const chars = [...selectedText()];
+  const slots = selectionSlots(game);
+  const count = game.selected.length;
+  const next = nextLetterIndex(game);
   const fragment = document.createDocumentFragment();
   const answer = word ? letters(word.word) : [];
   for (let i = 0; i < answer.length; i++) {
-    const filled = i < chars.length;
+    const filled = slots[i] && game.tiles.find(tile => tile.id === slots[i]);
     const slot = document.createElement(filled ? 'button' : 'span');
-    slot.className = `answer-slot ${filled ? 'filled' : 'empty'}${i === chars.length ? ' next' : ''}`;
+    slot.className = `answer-slot ${filled ? 'filled' : 'empty'}${i === next ? ' next' : ''}`;
     if (filled) {
-      slot.textContent = chars[i];
+      slot.textContent = filled.char;
       slot.dataset.selectionIndex = i;
-      slot.setAttribute('aria-label', `撤销第 ${i + 1} 个字母 ${chars[i]}`);
+      slot.setAttribute('aria-label', `删除第 ${i + 1} 个字母 ${filled.char}`);
     } else slot.setAttribute('aria-label', `第 ${i + 1} 个字母，待选择`);
     fragment.append(slot);
   }
@@ -271,13 +274,17 @@ function renderAnswer() {
   $('answer-slots').classList.toggle('long', answer.length > 8);
   requestAnimationFrame(() => {
     const cursor = $('answer-slots').querySelector('.next') || $('answer-slots').lastElementChild;
-    if (cursor) $('answer-slots').scrollTop = Math.max(0, cursor.offsetTop - $('answer-slots').offsetTop - 44);
+    const list = $('answer-slots');
+    if (cursor && list.clientWidth) {
+      const left = cursor.offsetLeft;
+      if (left < list.scrollLeft || left + cursor.offsetWidth > list.scrollLeft + list.clientWidth)
+        list.scrollLeft = Math.max(0, left - (list.clientWidth - cursor.offsetWidth) / 2);
+    }
   });
-  $('letter-count').textContent = `${chars.length} / ${answer.length}`;
-  $('submit-button').disabled = busy || !word || !chars.length;
-  $('undo-button').disabled = busy || !chars.length;
-  $('clear-button').disabled = busy || !chars.length;
-  $('hint-button').disabled = busy || !word;
+  $('letter-count').textContent = `${count} / ${answer.length}`;
+  $('undo-button').disabled = busy || !count;
+  $('clear-button').disabled = busy || !count;
+  $('hint-button').disabled = $('forget-button').disabled = busy || !word;
   $('shuffle-button').disabled = busy || !word;
   $('result-button').hidden = game.completed !== game.words.length;
 }
@@ -286,9 +293,9 @@ function renderWords() {
   const active = getActiveWord();
   $('current-meaning').textContent = active?.meaning || '全部拾齐';
   $('full-meaning').textContent = active?.meaning || '全部拾齐';
-  $('meaning-details').hidden = !focused || (active?.meaning.length || 0) <= 26;
+  $('meaning-details').hidden = !focused || (active?.meaning.length || 0) <= 8;
   const hasSymbols = active && /[^a-z]/.test(active.word);
-  $('clue-detail').textContent = active ? `${letters(active.word).length} 个${hasSymbols ? '字符 · 符号要拼，空格自动补齐' : '字母 · 从亮色卡片开始'}` : '这座小岛，已被你点亮';
+  $('clue-detail').textContent = active ? `${letters(active.word).length} 个${hasSymbols ? '字符 · 不用拼空格' : '字母 · 选亮色的牌'}` : '这座小岛，已被你点亮';
   $('word-position').textContent = `${String(game.words.indexOf(active) + 1).padStart(2, '0')} / ${String(game.words.length).padStart(2, '0')}`;
   const playable = active && findSpelling(game, active.id);
   document.querySelector('.clue-card').classList.toggle('waiting', !!active && !playable);
@@ -336,7 +343,7 @@ function render() { renderBoard(); renderWords(); renderAnswer(); renderChalleng
 function startGame(entries, name, focus = true, random = Math.random) {
   if (rewardPending) rewardPort()?.cancel();
   guidedGame = guidedWord = null;
-  clearTimeout(pending);
+  clearTimeout(pending); waitingWord = null;
   busy = false;
   hintId = null;
   game = createGame(entries, random);
@@ -367,8 +374,8 @@ function showWin() {
   const minutes = Math.max(1, Math.ceil(activeDuration / 60000));
   $('win-summary').textContent = `${game.words.length} 个单词，${game.tiles.length} 片字母。${minutes} 分钟的小小收获。`;
   if (practice) $('win-summary').textContent += ` 教材已完成 ${practice.learned + game.completed} / ${practice.batches.flat().length} 词。`;
-  if (challenge) $('win-summary').textContent = `${challenge} 每日词岛已清空！提示 ${dailyStats.hints} 次，重排 ${dailyStats.shuffles} 次，拼错 ${dailyStats.mistakes} 次。${dailyStats.hints + dailyStats.shuffles + dailyStats.mistakes === 0 ? '达成「独立拾词」！' : '同题再练一次，试试减少求助。'}`;
-  if (mini) $('win-summary').textContent = `${miniIsland(mini).name}，三份收获都找到了！提示 ${dailyStats.hints} 次，重排 ${dailyStats.shuffles} 次，拼错 ${dailyStats.mistakes} 次。${dailyStats.hints + dailyStats.shuffles + dailyStats.mistakes === 0 ? '达成「独立拾词」！' : '再走一次，把这三个词记牢。'}`;
+  if (challenge) $('win-summary').textContent = `${challenge} 每日词岛已清空！提示 ${dailyStats.hints} 次，重排 ${dailyStats.shuffles} 次，需巩固 ${dailyStats.mistakes} 次。${dailyStats.hints + dailyStats.shuffles + dailyStats.mistakes === 0 ? '达成「独立拾词」！' : '同题再练一次，试试减少求助。'}`;
+  if (mini) $('win-summary').textContent = `${miniIsland(mini).name}，三份收获都找到了！提示 ${dailyStats.hints} 次，重排 ${dailyStats.shuffles} 次，需巩固 ${dailyStats.mistakes} 次。${dailyStats.hints + dailyStats.shuffles + dailyStats.mistakes === 0 ? '达成「独立拾词」！' : '再走一次，把这三个词记牢。'}`;
   if (wordFlow.best > 1) $('win-summary').textContent += ` 最佳连续独立拼对 ${wordFlow.best} 词。`;
   $('play-again-button').textContent = mini ? '同题重玩 · 三词再出发 →' : challenge ? '同题重玩 · 挑战独立拾词 →' : practice && practice.index + 1 < practice.batches.length ? '继续本单元 · 下一座词岛 →' : practice ? '本次教材练习完成 · 再练一遍' : '再去下一座词岛 →';
   $('play-again-button').className = mini ? 'secondary-button' : 'primary-button';
@@ -395,10 +402,31 @@ function showWin() {
   }
 }
 
-function checkSpelling() {
+// A pause, backgrounding or a dialog opened during the last tile animation
+// must not dismiss the explanation or let the finish dialog jump ahead of it.
+function showWaitingWord() {
+  if (!waitingWord || !focused || document.hidden || competitionOpen || document.querySelector('dialog[open]')) return;
+  const { completedGame, title, entry } = waitingWord;
+  waitingWord = null;
+  if (game !== completedGame) return;
+  setFocus(false);
+  voyage.revealClassic(entry, title, `${game.completed} / ${game.words.length}`, () => {
+    if (game !== completedGame) return;
+    setFocus(true);
+    document.querySelector('.board-scene').scrollTop = 0;
+  });
+}
+
+function checkSpelling(forgot = false) {
   if (busy || !getActiveWord()) return;
+  if (forgot) {
+    interruptWordFlow(wordFlow);
+    if (challenge || mini) dailyStats.mistakes++;
+    markReview();
+  }
   const picked = [...game.selected];
-  const result = submitWord(game, challengeRandom(`clear:${game.completed}`));
+  const result = (forgot ? forgetWord : submitWord)(game, challengeRandom(`clear:${game.completed}`));
+  if (result.status === 'ignored') return;
   if (result.status === 'incomplete') {
     feedback('还差几个字母，完整拼出单词再检查。');
     return;
@@ -408,7 +436,7 @@ function checkSpelling() {
     if (challenge || mini) dailyStats.mistakes++;
     markReview();
     renderChallenge();
-    feedback('还不是这个单词。可以点击答案格修改，或撤回再试。', 'error');
+    feedback('还差一点，点拼错的字母就能改。', 'error');
     $('answer-slots').classList.remove('is-shaking');
     void $('answer-slots').offsetWidth;
     $('answer-slots').classList.add('is-shaking');
@@ -417,28 +445,27 @@ function checkSpelling() {
   }
   busy = true;
   recordWordFlow(wordFlow);
-  voyage?.classic(result.word,review,result.won?game.words:null,activeDuration);
+  updateClock();
+  const entry = voyage.classic(result.word,review,result.won?game.words:null,activeDuration);
   saveProgress();
   hintId = null;
-  playSound(result.won ? 'win' : 'correct');
-  const flowNote = wordFlow.current > 1 ? `连对 ${wordFlow.current} 词！` : '';
-  feedback(`${flowNote}${result.word.displayWord || result.word.word}，${result.word.meaning}。拼对了！`, 'success');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (const id of picked) {
+  playSound(forgot ? 'tap' : result.won ? 'win' : 'correct');
+  const title = forgot ? '一起记住它' : wordFlow.current > 1 ? `连对 ${wordFlow.current} 词！` : '拼对了';
+  feedback(title, 'success');
+  const reducedMotion = forgot || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !voyage.motion;
+  if (!reducedMotion) for (const id of picked) {
     const tile = $('board').querySelector(`[data-tile-id="${id}"]`);
     tile?.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -14px' }], { duration: reducedMotion ? 0 : 260, fill: 'forwards' });
   }
-  $('submit-button').disabled = true;
+  const completedGame = game;
   pending = setTimeout(() => {
+    if (game !== completedGame) return;
     busy = false;
     render();
-    if (result.won) {
-      feedback('所有单词都拼对了，棋盘已清空。', 'success');
-      if (focused && !document.hidden) showWin();
-    } else if (mini) feedback(`${flowNote}${miniIsland(mini).finds[Number(result.word.id.slice(5))]}！收获 ${game.completed} / 3 · 下一词：${getActiveWord().meaning}${result.rescued ? ' · 已免费整理余牌' : ''}`, 'success');
-    else if (result.rescued) feedback(`${flowNote}拼对了！余牌已免费整理，已完成的词保留。`, 'success');
-    else feedback(`${flowNote}${result.word.displayWord || result.word.word} ✓ 已消除。下一词：${getActiveWord().meaning}`, 'success');
-  }, reducedMotion ? 0 : 280);
+    waitingWord = { completedGame, entry, title };
+    feedback(result.won ? '本组已完成' : wordFlow.current>1? title : result.rescued ? '已整理余牌，继续拾词吧' : '点已填的字母可以修改');
+    showWaitingWord();
+  }, reducedMotion ? 0 : 270);
 }
 
 function pickTile(id) {
@@ -446,7 +473,7 @@ function pickTile(id) {
   hintId = null;
   const result = selectTile(game, id);
   if (result.status === 'blocked') {
-    feedback('这张卡片还被压住，哪怕只重叠一点，也要先消除上层。', 'error');
+    feedback('先拼亮色的牌，就能露出下面的字母。', 'error');
     const button = $('board').querySelector(`[data-tile-id="${id}"]`);
     button?.classList.remove('is-shaking');
     if (button) { void button.offsetWidth; button.classList.add('is-shaking'); }
@@ -459,7 +486,7 @@ function pickTile(id) {
   renderAnswer();
   saveProgress();
   playSound();
-  feedback(result.status === 'deselected' ? '已撤销这个字母，继续按顺序拼写。' : '选中的卡片留在原位，拼对整词才会一起消除。');
+  feedback(game.gaps.length ? '下一张牌会填到空出来的位置' : '点已填的字母可以修改');
   if (game.selected.length === letters(getActiveWord().word).length) checkSpelling();
 }
 
@@ -469,7 +496,7 @@ $('board').addEventListener('click', event => {
 });
 $('answer-slots').addEventListener('click', event => {
   const slot = event.target.closest('[data-selection-index]');
-  if (slot) pickTile(game.selected[Number(slot.dataset.selectionIndex)]);
+  if (slot) pickTile(selectionSlots(game)[Number(slot.dataset.selectionIndex)]);
 });
 $('word-list').addEventListener('click', event => {
   const row = event.target.closest('[data-word-id]');
@@ -480,16 +507,16 @@ $('word-list').addEventListener('click', event => {
   hintId = null;
   render();
   saveProgress();
-  feedback(findSpelling(game, game.activeWordId) ? '已切换词义，按顺序拾取字母吧。' : '这词还有字母被压住，可以先拼词单里标记「可拼」的词。');
+  feedback(findSpelling(game, game.activeWordId) ? '换好词了，按顺序点亮色字母。' : '有的字母被盖住了，先选词单里标着「可拼」的词。');
 });
-$('submit-button').addEventListener('click', checkSpelling);
+$('forget-button').addEventListener('click', () => checkSpelling(true));
 $('undo-button').addEventListener('click', () => {
   if (busy || !game.selected.length) return;
   undoSelection(game);
   hintId = null;
   renderBoard(); renderAnswer();
   saveProgress();
-  feedback('已撤回最后一个字母。');
+  feedback('点已填的字母可以修改');
 });
 $('clear-button').addEventListener('click', () => {
   if (busy) return;
@@ -497,7 +524,7 @@ $('clear-button').addEventListener('click', () => {
   hintId = null;
   renderBoard(); renderAnswer();
   saveProgress();
-  feedback('已清空拼写，所有字母都还在原位。');
+  feedback('按顺序选字母，拼完整后自动检查');
 });
 $('shuffle-button').addEventListener('click', () => {
   if (busy || !getActiveWord()) return;
@@ -520,11 +547,11 @@ $('hint-button').addEventListener('click', () => {
   interruptWordFlow(wordFlow);
   if (challenge || mini) dailyStats.hints++;
   markReview();
-  if (!letters(word.word).join('').startsWith(selectedText())) {
+  if (!selectionFits(game,word)) {
     clearSelection(game);
     feedback('刚才的顺序不太对，已帮你清空。沿着金色边框从头拼吧。');
   } else feedback('金色边框是下一个字母，点击它继续拼。');
-  const next = letters(word.word)[game.selected.length];
+  const next = letters(word.word)[nextLetterIndex(game)];
   hintId = getAvailableTiles(game).sort((a, b) => b.z - a.z).find(tile => tile.char === next && !game.selected.includes(tile.id))?.id || null;
   renderBoard(); renderAnswer();
   renderChallenge();
@@ -547,23 +574,29 @@ $('review-button').addEventListener('click', () => {
 });
 $('help-button').addEventListener('click', () => openScreen('help-dialog'));
 $('home-help-button').addEventListener('click', () => openScreen('help-dialog'));
-$('settings-button').addEventListener('click', () => openScreen('settings-dialog'));
-$('pause-settings').addEventListener('click', () => openScreen('settings-dialog'));
+$('settings-button').addEventListener('click', () => voyage.settings());
+$('pause-settings').addEventListener('click', () => {
+  setFocus(false);
+  voyage.settings(()=>{setFocus(true);openScreen('pause-dialog');});
+});
 $('islands-button').addEventListener('click', () => openScreen('islands-dialog'));
 $('learn-button').addEventListener('click', () => openScreen('learn-dialog'));
-$('resume-button').addEventListener('click', () => { closeScreens(); updateClock(); if (game.completed === game.words.length) showWin(); });
+$('resume-button').addEventListener('click', () => {
+  closeScreens();
+  updateClock();
+  if (!busy && !waitingWord && game.completed === game.words.length) showWin();
+});
 $('home-button').addEventListener('click', () => setFocus(false));
 $('play-home').addEventListener('click', () => setFocus(false));
 $('win-home').addEventListener('click', () => setFocus(false));
 $('learn-resume').addEventListener('click', () => setFocus(true));
 $('free-start').addEventListener('click', () => randomGame());
 $('pause-new').addEventListener('click', () => challenge || mini ? leaveDaily() : randomGame());
-$('pause-share').addEventListener('click', () => shareDaily());
 $('focus-button').addEventListener('click', () => setFocus(true));
 $('pause-button').addEventListener('click', () => openScreen('pause-dialog'));
 $('switch-word').addEventListener('click', () => openScreen('word-list-dialog'));
 $('meaning-details').addEventListener('click', () => openScreen('meaning-dialog'));
-$('result-button').addEventListener('click', showWin);
+$('result-button').addEventListener('click', () => { if (!busy && !waitingWord) showWin(); });
 function openImport() {
   $('word-input').value = readPreference('ciyu-word-list') || game.words.map(word => `${word.displayWord || word.word} ${word.meaning}`).join('\n');
   $('import-error').textContent = '';
@@ -588,8 +621,12 @@ document.querySelectorAll('[data-close]').forEach(button => button.addEventListe
 setupScreens();
 document.addEventListener('ciyu-screenchange', updateClock);
 document.addEventListener('ciyu-screenchange', notifyHost);
+document.addEventListener('ciyu-screenchange', () => {
+  if (waitingWord) queueMicrotask(showWaitingWord);
+});
 window.addEventListener('competition-visibility', event => {
   competitionOpen = Boolean(event.detail?.open);
+  if (!competitionOpen) showWaitingWord();
   updateClock();
   notifyHost();
 });
@@ -600,6 +637,7 @@ $('sound-button').addEventListener('click', () => {
   savePreference('ciyu-sound', String(soundEnabled));
   renderSound();
   playSound();
+  voyage?.paint();
 });
 document.addEventListener('keydown', event => {
   if (!focused || document.hidden || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -612,7 +650,7 @@ document.addEventListener('visibilitychange', () => {
     saveProgress();
     if (focused && !document.querySelector('dialog[open]')) openScreen('pause-dialog');
     voyage?.host.sound.fx.stop();
-  }
+  } else showWaitingWord();
   updateClock();
 });
 window.addEventListener('pagehide', saveProgress);
@@ -650,7 +688,7 @@ function restoreRecord(saved) {
 function startDaily(day, replay = false, focus = true) {
   const island = dailyIsland(day);
   if (invitedMini || invitedDay && invitedDay !== day) clearIslandInvitation();
-  clearTimeout(pending); busy = false; hintId = null;
+  clearTimeout(pending); waitingWord = null; busy = false; hintId = null;
   challenge = day; practice = null; review = [];
   mini = null;
   dailyStats = { hints: 0, shuffles: 0, mistakes: 0 };
@@ -673,7 +711,7 @@ function startDaily(day, replay = false, focus = true) {
 function startMini(id, replay = false, focus = true) {
   const island = miniIsland(id);
   if (invitedDay || invitedMini && invitedMini !== id) clearIslandInvitation();
-  clearTimeout(pending); busy = false; hintId = null;
+  clearTimeout(pending); waitingWord = null; busy = false; hintId = null;
   mini = id; challenge = null; practice = null; review = [];
   dailyStats = { hints: 0, shuffles: 0, mistakes: 0 };
   savePreference('ciyu-active-mini', id); savePreference('ciyu-active-daily', '');
@@ -693,7 +731,7 @@ function startMini(id, replay = false, focus = true) {
 function leaveDaily() {
   saveProgress();
   freeMode();
-  clearTimeout(pending); busy = false; hintId = null;
+  clearTimeout(pending); waitingWord = null; busy = false; hintId = null;
   document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
   try { restoreRecord(JSON.parse(readPreference('ciyu-progress'))); setFocus(false); }
   catch { randomGame(false); }
@@ -707,7 +745,7 @@ async function shareDaily(useMini = true) {
   const sharedMini = useMini && mini;
   const link = sharedMini ? miniUrl(location, mini) : challengeUrl(location, day);
   const text = sharedMini ? `一起来玩词屿「${miniIsland(mini).name}」三词小岛，拾满三份收获！` : challenge && game.completed === game.words.length
-    ? `我清空了 ${day} 的词屿每日词岛：提示 ${dailyStats.hints} 次、重排 ${dailyStats.shuffles} 次、拼错 ${dailyStats.mistakes} 次。你也来试试同一座岛！`
+    ? `我清空了 ${day} 的词屿每日词岛：提示 ${dailyStats.hints} 次、重排 ${dailyStats.shuffles} 次、需巩固 ${dailyStats.mistakes} 次。你也来试试同一座岛！`
     : `一起来玩 ${day} 的词屿每日词岛，试试零提示清空！`;
   if (navigator.share) {
     sharePending = true;

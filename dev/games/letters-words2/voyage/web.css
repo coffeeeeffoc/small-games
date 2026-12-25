@@ -210,3 +210,5 @@ body.is-playing #voyage-guide {
     max-height: 970px;
   }
 }
+
+#voyage .voyage-controls { position:absolute;inset:0; }

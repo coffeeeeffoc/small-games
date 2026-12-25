@@ -56,6 +56,13 @@ export function available(game, char) {
   return (game.remaining.get(char) || 0) - game.draft.filter((letter) => letter === char).length;
 }
 
+// Slot positions are kept separately from the dense draft submitted for scoring.
+export function draftSlots(game) {
+  const order = game.draft.map((_, i) => i);
+  for (const gap of game.gaps || []) order.splice(gap, 0, null);
+  return order;
+}
+
 export function pick(game, char, tileId) {
   if (
     game.completed.has(game.target) ||
@@ -63,6 +70,7 @@ export function pick(game, char, tileId) {
     available(game, char) <= 0
   )
     return false;
+  const at = game.gaps?.[0] ?? game.draft.length;
   if (game.overlap) {
     const tile = game.tiles.find(
       (tile) =>
@@ -73,9 +81,10 @@ export function pick(game, char, tileId) {
         !isBlocked(tile, game.tiles),
     );
     if (!tile) return false;
-    game.selected.push(tile.id);
+    game.selected.splice(at, 0, tile.id);
   }
-  game.draft.push(char);
+  game.gaps?.shift();
+  game.draft.splice(at, 0, char);
   game.moves += 1;
   return true;
 }
@@ -86,12 +95,17 @@ export function undo(game) {
 
 export function removeDraft(game, index) {
   if (!Number.isInteger(index) || index < 0 || index >= game.draft.length) return false;
+  const slots = draftSlots(game);
+  slots[slots.indexOf(index)] = null;
+  while (slots.length && slots.at(-1) === null) slots.pop();
+  game.gaps = slots.flatMap((id, at) => (id === null ? [at] : []));
   game.draft.splice(index, 1);
   game.selected.splice(index, 1);
   return true;
 }
 
 export function clearDraft(game) {
+  game.gaps = [];
   game.draft.length = 0;
   game.selected.length = 0;
 }
@@ -106,7 +120,11 @@ export function checkAnswer(game, index = game.target) {
   )
     return 'incorrect';
   const answer = letters(game.entries[index].word).join('');
-  if (!game.draft.length || (game.ordered && game.draft.length < answer.length))
+  if (
+    game.gaps?.length ||
+    !game.draft.length ||
+    (game.ordered && game.draft.length < answer.length)
+  )
     return 'incomplete';
   if (game.draft.join('') !== answer) return 'incorrect';
   if (game.overlap) {
@@ -126,7 +144,30 @@ export function checkAnswer(game, index = game.target) {
       game.tiles[id].removed = true;
     });
   }
-  for (const char of game.draft) game.remaining.set(char, game.remaining.get(char) - 1);
+  return finishEntry(game, index);
+}
+
+export function revealTarget(game) {
+  const index = game.target;
+  if (!game.entries[index] || game.completed.has(index)) return;
+  if (game.overlap) {
+    const pool = game.tiles.filter((t) => !t.removed).sort((a, b) => b.z - a.z);
+    const found = [];
+    for (const char of letters(game.entries[index].word)) {
+      const i = pool.findIndex((t) => t.char === char);
+      if (i < 0) return;
+      found.push(pool.splice(i, 1)[0]);
+    }
+    found.forEach((t) => {
+      t.removed = true;
+    });
+  }
+  return finishEntry(game, index);
+}
+
+function finishEntry(game, index) {
+  for (const char of letters(game.entries[index].word))
+    game.remaining.set(char, game.remaining.get(char) - 1);
   game.completed.add(index);
   clearDraft(game);
   if (game.completed.size === game.entries.length) return 'finished';
@@ -145,10 +186,11 @@ export function hint(game) {
   if (!game.ordered) return undefined;
   if (game.completed.has(game.target)) return undefined;
   const answer = letters(game.entries[game.target].word);
-  if (!answer.join('').startsWith(game.draft.join(''))) clearDraft(game);
+  if (!draftSlots(game).every((i, pos) => i === null || answer[pos] === game.draft[i]))
+    clearDraft(game);
   if (game.draft.length === answer.length) return undefined;
   game.hints += 1;
-  return answer[game.draft.length];
+  return answer[game.gaps?.[0] ?? game.draft.length];
 }
 
 export function isBlocked(tile, tiles) {

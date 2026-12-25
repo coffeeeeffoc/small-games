@@ -76,7 +76,7 @@ function arrangeTiles(game, rng) {
       });
     });
   }
-  game.selected = [];
+  clearSelection(game);
   chooseNextWord(game);
 }
 
@@ -129,18 +129,47 @@ export function chooseWord(game, wordId) {
   clearSelection(game);
 }
 
+// Preserve the positions of letters to the right when a player edits the middle.
+// selected stays a dense list of actual tile ids for v1 saves and scoring.
+export function selectionSlots(game) {
+  const slots = [...game.selected];
+  for (const gap of game.gaps || []) slots.splice(gap, 0, null);
+  return slots;
+}
+
+function storeSlots(game, slots) {
+  while (slots.length && !slots.at(-1)) slots.pop();
+  game.gaps = [];
+  game.selected = [];
+  slots.forEach((id, i) => id ? game.selected.push(id) : game.gaps.push(i));
+}
+
+export function selectionFits(game, word) {
+  const target = letters(word.word);
+  return selectionSlots(game).every((id, index) => !id ||
+    game.tiles.find(tile => tile.id === id)?.char === target[index]);
+}
+
+export function nextLetterIndex(game) {
+  return game.gaps?.[0] ?? game.selected.length;
+}
+
 export function selectTile(game, tileId) {
   const tile = game.tiles.find(tile => tile.id === tileId && !tile.removed);
   const word = game.words.find(word => word.id === game.activeWordId && !word.done);
   if (!tile || !word) return { status: 'ignored' };
   const selectedIndex = game.selected.indexOf(tileId);
   if (selectedIndex !== -1) {
-    game.selected.splice(selectedIndex, 1);
+    const slots = selectionSlots(game);
+    slots[slots.indexOf(tileId)] = null;
+    storeSlots(game, slots);
     return { status: 'deselected' };
   }
   if (isBlocked(tile, game.tiles)) return { status: 'blocked' };
   if (game.selected.length >= letters(word.word).length) return { status: 'full' };
-  game.selected.push(tileId);
+  const slots = selectionSlots(game);
+  slots[nextLetterIndex(game)] = tileId;
+  storeSlots(game, slots);
   return { status: 'selected' };
 }
 
@@ -151,6 +180,25 @@ export function submitWord(game, rng = Math.random) {
   if (new Set(game.selected).size !== tiles.length
     || tiles.some(tile => !tile || tile.removed || isBlocked(tile, game.tiles))
     || tiles.map(tile => tile.char).join('') !== letters(word.word).join('')) return { status: 'incorrect' };
+  return consumeWord(game, word, tiles, rng);
+}
+
+// Classic solo play only. A revealed answer is a miss, even if all its tiles
+// were already selectable. A player can also reveal a clue under another layer.
+export function forgetWord(game, rng = Math.random) {
+  const word = game.words.find(item => item.id === game.activeWordId && !item.done);
+  if (!word) return { status: 'ignored' };
+  const pool = game.tiles.filter(tile => !tile.removed).sort((a,b) => b.z - a.z);
+  const tiles = [];
+  for (const char of letters(word.word)) {
+    const i = pool.findIndex(tile => tile.char === char);
+    if (i < 0) return { status: 'ignored' };
+    tiles.push(pool.splice(i, 1)[0]);
+  }
+  return { ...consumeWord(game, word, tiles, rng), status: 'forgot' };
+}
+
+function consumeWord(game, word, tiles, rng) {
   tiles.forEach(tile => { tile.removed = true; });
   word.done = true;
   game.completed++;
@@ -163,10 +211,14 @@ export function submitWord(game, rng = Math.random) {
 }
 
 export function undoSelection(game) {
-  return game.selected.pop();
+  const slots = selectionSlots(game);
+  const id = slots.pop();
+  storeSlots(game, slots);
+  return id;
 }
 
 export function clearSelection(game) {
+  game.gaps = [];
   game.selected = [];
 }
 
@@ -190,6 +242,12 @@ export function restoreProgress(entries, completed, rng = Math.random, board = n
     game.boardHeight = board.boardHeight;
     game.activeWordId = board.activeWordId;
     game.selected = [...board.selected];
+    const gaps = board.gaps;
+    const span = game.selected.length + (Array.isArray(gaps) ? gaps.length : 0);
+    const active = game.words.find(word => word.id === game.activeWordId);
+    if (active && Array.isArray(gaps) && span <= letters(active.word).length &&
+        gaps.every((i, j) => Number.isInteger(i) && i >= 0 && i < span - 1 &&
+          (j === 0 || i > gaps[j - 1]))) game.gaps = gaps.slice();
   }
   return game;
 }
