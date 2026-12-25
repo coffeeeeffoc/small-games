@@ -199,7 +199,17 @@ try {
     const result = await snap();
     assert.equal(result.screen, 'result');
     assert.equal(result.state.mission.id, id);
-    if (result.state.status === 'won') assert.ok(result.controls.some((c) => c.id === 'next'));
+    if (result.state.status === 'won') {
+      assert.equal(
+        result.controls.some((c) => c.id === 'next'),
+        i + 1 < ids.length,
+      );
+      for (const action of ['home', 'restart'])
+        assert.ok(
+          result.controls.some((c) => c.id === action),
+          action,
+        );
+    }
     await shot('result-' + id);
     report.runs.push({
       mission: id,

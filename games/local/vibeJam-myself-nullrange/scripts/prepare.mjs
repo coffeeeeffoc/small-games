@@ -107,7 +107,11 @@ export async function prepare() {
     const meta = { ver, importer, imported: true, uuid, files: [], subMetas: {}, userData: {} };
     if (ext === '.png' || ext === '.jpg') {
       meta.files = ['.json', ext];
-      meta.userData = { type: 'texture', hasAlpha: false, redirect: uuid + '@6c48a' };
+      meta.userData = {
+        type: 'texture',
+        hasAlpha: ['insignia.png', 'equipment.png'].includes(entry.name),
+        redirect: uuid + '@6c48a',
+      };
       meta.subMetas['6c48a'] = {
         ver: '1.0.22',
         importer: 'texture',

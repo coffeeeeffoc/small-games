@@ -1,6 +1,6 @@
 {
-  "verified": "2026-12-25",
-  "sourceHash": "7743e036f4e8e8e0b3068cfe94c2fe0b8859b33295d8b06d8b3d1b3e5c05c7bc",
+  "verified": "2026-12-26",
+  "sourceHash": "b009155d3f38374da1c3a87a1dc4d1f2aec169f4501850f40bedf2d0e2329395",
   "scope": "Current files are named in current. All other file records are historical.",
   "current": [
     "copy/introduction.md",
@@ -25,67 +25,67 @@
   "gameplay": "Continuous dawn-patrol mission",
   "clips": {
     "gameplay/screenshots/sortie-01-pursuit.png": {
-      "source": "n-cpu-v2",
-      "t": 13.05
+      "source": "n-cpu-28",
+      "t": 4.13
     },
     "gameplay/screenshots/sortie-02-pass.png": {
-      "source": "n-single-release",
-      "t": 4.8
+      "source": "n-single-28",
+      "t": 5.36
     },
     "gameplay/screenshots/sortie-03-intercept.png": {
-      "source": "n-tour-v2",
-      "t": 29.6
+      "source": "n-tour-28",
+      "t": 19.08
     },
     "gameplay/screenshots/sortie-04-lock.png": {
-      "source": "n-single-release",
-      "t": 14.8
+      "source": "n-single-28",
+      "t": 6.62
     },
     "gameplay/screenshots/sortie-05-ridge.png": {
-      "source": "n-single-release",
-      "t": 6.73
+      "source": "n-cpu-28",
+      "t": 9.14
     },
     "gameplay/videos/sortie-combat.mp4": [
       [
-        "n-single-release",
-        0.18,
-        24.45
+        "n-single-28",
+        0.09,
+        19.05
       ]
     ],
     "promo/videos/sortie-trailer.mp4": [
       [
-        "n-tour-v2",
-        0.05,
-        1.77
+        "n-tour-28",
+        0.1,
+        1.7
       ],
       [
-        "n-tour-v2",
-        7.8,
-        1.76
+        "n-cpu-28",
+        2.35,
+        3.8
       ],
       [
-        "n-tour-v2",
-        13.6,
-        4.25
+        "n-tour-28",
+        6.57,
+        3.2
       ],
       [
-        "n-cpu-v2",
-        2,
-        4.8
+        "n-single-28",
+        4.3,
+        4.5
       ],
       [
-        "n-tour-v2",
-        20.25,
-        4.6
+        "n-tour-28",
+        17.9,
+        4.2
       ],
       [
-        "n-cpu-v2",
-        11.68,
-        3.5
+        "n-cpu-28",
+        11.25,
+        3.8
       ],
       [
-        "n-tour-v2",
-        33.44,
-        4.95
+        "n-single-28",
+        14.4,
+        4.67
       ]
     ]
   },
@@ -134,40 +134,40 @@
     },
     {
       "path": "gameplay/screenshots/sortie-01-pursuit.png",
-      "bytes": 926477,
-      "sha256": "f4d62c39bd7d547ff9e30b5cc8f3b2fd271700de7c3d63053b00544ed65c64ce",
+      "bytes": 707480,
+      "sha256": "c7af0c049f690add09f210f56c2187d80953079c99fcf805d31ec9b913abcbd8",
       "width": 1280,
       "height": 720,
       "pngColorType": 2
     },
     {
       "path": "gameplay/screenshots/sortie-02-pass.png",
-      "bytes": 764998,
-      "sha256": "d2462cd8756a72bad570829f832a6f5099490c7aeea98ead2c0902318aaeada1",
+      "bytes": 820277,
+      "sha256": "cb4b1c7136bc7d0133e4d16e85998d0570ec8101d6398087151352006ba7a57a",
       "width": 1280,
       "height": 720,
       "pngColorType": 2
     },
     {
       "path": "gameplay/screenshots/sortie-03-intercept.png",
-      "bytes": 767428,
-      "sha256": "40db376a611a82b6bdd784040833de6ddc5967a8da08cce0b533de30e964e216",
+      "bytes": 831003,
+      "sha256": "9f959d9922db5bd9603a9b31fb205c72cee1490d6703540319536db7212d8a45",
       "width": 1280,
       "height": 720,
       "pngColorType": 2
     },
     {
       "path": "gameplay/screenshots/sortie-04-lock.png",
-      "bytes": 901491,
-      "sha256": "17593e159aa6da1a2a89c13ac3a45421ff344238be1bce67193851eea31dd55c",
+      "bytes": 899555,
+      "sha256": "64aa8c45e47a14cf152a28f4e4812ee6cddf1486071ecf45d2c8dab8234ce3c7",
       "width": 1280,
       "height": 720,
       "pngColorType": 2
     },
     {
       "path": "gameplay/screenshots/sortie-05-ridge.png",
-      "bytes": 864984,
-      "sha256": "afde70c0e9b16c9014b2efef7d80e9f0cf9a316be950e94cc98fe04a06b83e55",
+      "bytes": 875512,
+      "sha256": "ef57ce033bdcf8eb874cd25b05d0c0267a0149ff7a56ebb426da8516a917dd06",
       "width": 1280,
       "height": 720,
       "pngColorType": 2
@@ -194,11 +194,11 @@
     },
     {
       "path": "gameplay/videos/sortie-combat.mp4",
-      "bytes": 16383069,
-      "sha256": "97198dd8c1a0fa404fe1d1e99bbeaa58f471f54fcda05833a6ea4ae9ecea7785",
+      "bytes": 12899600,
+      "sha256": "453085bc6feae190a5622abbe6fb9a57355712edf9025d8cabff7ddf9ffed127",
       "width": 1280,
       "height": 720,
-      "duration": 24.466667,
+      "duration": 19.066667,
       "video": "h264",
       "audio": "aac",
       "pix_fmt": "yuv420p",
@@ -269,11 +269,11 @@
     },
     {
       "path": "promo/videos/sortie-trailer.mp4",
-      "bytes": 15939685,
-      "sha256": "28cd3918d638a254ec7c3b09911021f278d8fcc6ae388f16c14e8df5b4eb1b04",
+      "bytes": 15635037,
+      "sha256": "2e77d18667f45fc33fc8b05ddde7a8d46e65cc8a331965413c767a34c6fe22b5",
       "width": 1280,
       "height": 720,
-      "duration": 25.7,
+      "duration": 25.966667,
       "video": "h264",
       "audio": "aac",
       "pix_fmt": "yuv420p",

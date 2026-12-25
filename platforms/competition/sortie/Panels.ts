@@ -28,7 +28,7 @@ const firstSteps: Record<string, [string, string]> = {
   'pause-match': ['resume', '联机时计时继续，点这里返回'],
   'duel-end': ['page:ranks', '去排行查看战绩'],
 };
-const guide: Record<string, [string, string]> = {
+export const guide: Record<string, [string, string]> = {
   station: ['作战基地', '任务与签到可获取金币，外观不会提升对战属性。左上返回主画面。'],
   online: ['双人对战', '陪练可独自开始。同机两人轮流向同一个对手挑战。联网后可组房或匹配。'],
   alias: ['更换呼号', '用词组和尾号组合呼号。编号保持不变，战绩、资产和战友都会保留。'],
@@ -562,24 +562,11 @@ function wheel(d: Deck) {
     );
     return;
   }
-  const cx = d.w * 0.263,
-    cy = 178,
-    r = 87;
   const f = o.spinning ? Math.min(1, (Date.now() - o.spinStart) / 1550) : 1;
   const selected = o.spinning
     ? Math.floor((24 + o.spinStop) * (1 - Math.pow(1 - f, 3))) % 8
     : o.spinStop;
-  d.disk(cx, cy, r + 26, '#0a101de3', '#9ab9cc');
-  d.disk(cx, cy, 45, '#163345', '#4b7089');
-  items.forEach((g: any, i) => {
-    const angle = i * Math.PI * 0.25 - Math.PI / 2;
-    const x = cx + r * Math.cos(angle),
-      y = cy + r * Math.sin(angle);
-    const pick = i === selected;
-    d.panel(x - 27, y - 20, 54, 40, pick ? d.accent : '#183044', pick ? white : '#5b7f91');
-    d.text(g.coins || '装扮', x - 24, y, 48, 16, pick ? '#031522' : white, 1, true);
-  });
-  d.emblem(cx, cy, 23, 'wheel', gold);
+  d.dial(items, selected);
   const left = d.w * 0.535,
     width = d.w - left;
   d.text(free ? '今日免费补给' : '金币补给', left, 106, width, 21, gold, 1, true);
@@ -1026,11 +1013,14 @@ function privacy(d: Deck) {
   const chapters = [
     [
       '本机档案',
-      '设置、关卡、道具和练习战绩保存在设备上，用于恢复进度。选本机模式可玩单人任务和陪练，不登录游戏服务器，不加载激励广告。清除应用或网站数据可能使本机进度和访客身份无法找回。',
+      o.front
+        ? '设置、关卡、道具和练习战绩保存在设备上，用于恢复进度。选本机模式可玩单人任务和陪练，不登录游戏服务器，不加载激励广告。清除应用或网站数据可能使本机进度和访客身份无法找回。'
+        : '设备保存声音、动态效果、操作灵敏度和本机任务进度，用于续玩。清除应用或网站数据可能使本机进度和访客身份无法找回。',
     ],
     [
       '联机和进度',
-      '选择联网后，游戏服务器生成访客编号，设备保存登录凭据。我们处理网络地址以提供连接及限制异常访问，保存进度、任务、钱包与兑换记录以便续玩。上传对局操作与得分用于同步、回放校验及排行榜。',
+      (o.front ? '选择联网后，' : '联网版启动时默认连接，') +
+        '游戏服务器生成访客编号，设备保存登录凭据。我们处理网络地址以提供连接及限制异常访问，保存进度、任务、钱包与兑换记录以便续玩。上传对局操作与得分用于同步、回放校验及排行榜。',
     ],
     [
       '昵称和战友',
@@ -1049,7 +1039,10 @@ function privacy(d: Deck) {
     ],
     [
       '选择与管理',
-      '在首页打开隐私政策可撤回联网同意并切回本机。已上传的进度、消息与兑换记录不会随切换自动删除。需要查询、更正或删除时，请通过' +
+      (o.front
+        ? '在首页打开隐私政策可撤回联网同意并切回本机。'
+        : '从飞行员档案切回本机可停止同步在线进度。') +
+        '已上传的进度、消息与兑换记录不会随切换自动删除。需要查询、更正或删除时，请通过' +
         platform +
         '游戏反馈渠道联系开发者并说明游戏编号，不要公开个人信息。请遵守平台适龄与防沉迷要求。',
     ],
@@ -1067,7 +1060,14 @@ function privacy(d: Deck) {
   d.line(left, 12, left + 68, 12, d.accent, 4);
   d.emblem(x + 13, 42, 13, 'profile');
   d.text(game + '  /  ' + header, x + 36, 42, w - 36, 22, white, 0, true);
-  d.text(company + '     ·     2026.12.25', x, 73, w, 14, muted);
+  d.text(
+    company + (o.front ? '     ·     2026.12.25' : '     ·     2026.12.26'),
+    x,
+    73,
+    w,
+    14,
+    muted,
+  );
   d.line(x, 91, x + w, 91, '#92bcca61');
   if (reading) {
     const index = Math.min(chapters.length - 1, p.index);
@@ -1214,6 +1214,10 @@ export function paint(d: Deck) {
     default:
       simple(d);
   }
+  transition(d);
+}
+export function transition(d: Deck) {
+  const o = d.op;
   if (o.intro) {
     const width = d.w * 0.5 * (1 - Math.min(1, (Date.now() - o.shutter) / 410)) ** 2;
     if (width > 2)

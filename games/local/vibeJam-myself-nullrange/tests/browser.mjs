@@ -85,8 +85,36 @@ try {
       timeout: 60000,
     },
   );
-  const snap = () => page.evaluate(() => __nullrange.snapshot());
+  const snap = () => page.evaluate(() => SmallGamesDev.inspect().game);
   const world = (await snap()).world;
+  await page.waitForFunction(() => __nullrange.snapshot().insigniaReady);
+  const launch = await snap();
+  assert.equal(launch.screen, 'home');
+  assert.equal(launch.operations.networkChoice, null);
+  assert.ok(!launch.operations.page);
+  for (const id of [
+    'start',
+    'missions',
+    'online',
+    'prepare',
+    'page:orders',
+    'page:wheel',
+    'page:shop',
+    'page:friends',
+    'page:mail',
+    'page:ranks',
+    'page:bag',
+    'page:profile',
+    'station',
+    'privacy',
+    'settings',
+    'help',
+  ]) {
+    assert.ok(
+      launch.controls.some((c) => c.id === id && !c.disabled),
+      'direct entry ' + id,
+    );
+  }
   assert.equal(world.modelsLoaded, 21);
   assert.equal(world.texturesLoaded, 6);
   assert.deepEqual(world.errors, []);
@@ -140,6 +168,7 @@ try {
     }
   };
   for (const [width, height] of [
+    [568, 320],
     [667, 375],
     [844, 390],
     [932, 430],
@@ -168,6 +197,10 @@ try {
     await tap('missions');
     await layout();
     await shot(`mission-${width}x${height}`);
+    assert.equal(
+      (await snap()).controls.filter((c) => c.id.startsWith('mission:')).length,
+      width === 1024 ? 6 : 3,
+    );
     await tap('mission:dawn-patrol');
     await tap('prepare');
     assert.equal((await snap()).screen, 'prepare');
@@ -355,7 +388,34 @@ try {
   await tap('settings');
   await tap('sound');
   await tap('reduced');
-  await tap('sensitivity');
+  const slider = (await snap()).controls.find((c) => c.id === 'sensitivity');
+  const drag = async (type, fraction) => {
+    const coords = await point(slider.x + 12 + (slider.w - 24) * fraction, slider.y + slider.h / 2);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: fraction === undefined ? [] : [{ ...coords, id: 8 }],
+    });
+    await page.waitForTimeout(95);
+  };
+  await drag('touchStart', 0.31);
+  await drag('touchMove', 1.04);
+  assert.equal((await snap()).slider, 1.5);
+  await drag('touchMove', -0.04);
+  assert.equal((await snap()).slider, 0.5);
+  await drag('touchCancel');
+  assert.equal((await snap()).slider, 1, 'cancel restores current setting');
+  await drag('touchStart', 0.19);
+  await drag('touchMove', 0.67);
+  assert.equal((await snap()).slider, 1.17);
+  assert.equal((await snap()).progress.sensitivity, 1, 'preview never writes the archive');
+  await drag('touchEnd');
+  assert.equal((await snap()).progress.sensitivity, 1.17);
+  await tap('reset-sensitivity');
+  assert.equal((await snap()).progress.sensitivity, 1);
+  await drag('touchStart', 0.77);
+  await drag('touchEnd');
+  assert.equal((await snap()).progress.sensitivity, 1.27);
+  check('slider: pointer capture, clamp, cancel, reset, tap-to-set and live drag');
   await shot('settings');
   await tap('back');
   await page.waitForFunction(() => __nullrange.snapshot().screen === 'paused');
@@ -382,8 +442,45 @@ try {
   await tap('back');
   await shot('portrait-cold-boot');
   check('portrait cold boot and touch mapping');
+  // Test the shipped hit targets in portrait fallback without the floating development tools.
+  await page.goto(base + '?dev=0');
+  await page.waitForFunction(
+    () => SmallGamesDev.inspect().game?.world?.ready && SmallGamesDev.inspect().game?.insigniaReady,
+  );
+  assert.equal(await page.evaluate(() => SmallGamesDev.isEnabled()), false);
+  // Exercise each one-tap entry without navigating via the station.
+  for (const id of [
+    'page:profile',
+    'page:orders',
+    'page:wheel',
+    'page:shop',
+    'page:bag',
+    'page:friends',
+    'page:mail',
+    'page:ranks',
+    'station',
+    'privacy',
+    'prepare',
+  ]) {
+    await tap(id);
+    const destination = await snap();
+    assert.equal(
+      destination.operations.page || destination.screen,
+      id === 'privacy' ? 'policy' : id.replace('page:', ''),
+      id,
+    );
+    await layout();
+    await tap('back');
+    assert.equal((await snap()).screen, 'home', id + ' returns to home');
+  }
+  await tap('start');
+  assert.equal((await snap()).screen, 'playing');
+  await tap('pause');
+  await tap('home');
+  check('home shortcuts open directly, return in one tap, and support immediate flight');
   // Both readers see the same physical safe area, like an actual notched Web device.
   for (const [width, height] of [
+    [568, 320],
     [667, 375],
     [844, 390],
     [932, 430],
@@ -403,9 +500,9 @@ try {
           ? { left: 7, top: 13, right: 19, bottom: 31 }
           : { left: 31, top: 7, right: 13, bottom: 19 };
     assert.ok(Math.abs(s.safe.left - 18 - expected.left / s.scale) < 0.1);
-    assert.ok(Math.abs(s.safe.top - 12 - expected.top / s.scale) < 0.1);
+    assert.ok(Math.abs(s.safe.top - 4 - expected.top / s.scale) < 0.1);
     assert.ok(Math.abs(s.width - s.safe.right - 18 - expected.right / s.scale) < 0.1);
-    assert.ok(Math.abs(s.height - s.safe.bottom - 12 - expected.bottom / s.scale) < 0.1);
+    assert.ok(Math.abs(s.height - s.safe.bottom - 8 - expected.bottom / s.scale) < 0.1);
     await layout();
     await shot(`safe-home-${width}x${height}`);
     for (const id of ['settings', 'help', 'online']) {
@@ -432,7 +529,7 @@ try {
     await tap('home');
   }
   check(
-    'four viewports: measured asymmetric CSS insets, transformed bounds, every page has separate >=44px touch regions',
+    'five viewports: measured asymmetric CSS insets, transformed bounds, every page has separate >=44px touch regions',
   );
   await page.evaluate(() => {
     for (const side of ['top', 'right', 'bottom', 'left'])

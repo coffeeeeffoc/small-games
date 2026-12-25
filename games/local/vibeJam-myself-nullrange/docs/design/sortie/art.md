@@ -9,6 +9,10 @@
 | 地表 | 俯视针叶林和岩面纹理，随坡度、高度和河道混合。飞行高度、遮挡和触地检测跟随机体及实际高度场。       | [林地](../../../assets/resources/textures/alpine.jpg)、[世界](../../../assets/scripts/World.ts) |
 | 战机 | 保留项目 21 个三维模型和独立机体轮廓。用金属高光、尾焰、翼尖凝迹、破盾和烟雾呈现姿态、速度与受损。 | [模型来源](../../../art/README.md)、[翼尖凝迹](../../../assets/scripts/WingVortices.ts)         |
 
+[军需物品图集](../../../assets/resources/textures/equipment.png)由 ImageGen 绘制，两种涂装、两种主题色、夜航、尾迹、机库门、贴纸和金币各用独立图像。涂装兑换前仍用游戏内三维机体预览，缩略图不代替真实机体。
+
+新增 [九枚中队徽章](../../../assets/resources/textures/insignia.png)。ImageGen 绘制银翼星章、任务清单、军需箱、背包、转盘、双盔、信封、奖杯与俯视战机。透明图集按实际轮廓分区，Cocos 按需要显示对应帧。金属高光、深色珐琅和橙色锁扣对应机身与出击操作。
+
 出击主图、天空、林地、[图标](../../../publishing/icon/sortie-1024.png)及[横版宣传图](../../../publishing/promo/images/sortie-1920x1080.jpg)用 ImageGen 创作。旧图和任务卡源文件留在 `art/source/`，运行时仅装载所需纹理。商店实机图直接采自 Creator 场景。
 
 Sound 生成非音乐效果素材，剪辑为[十个 WAV](../../../art/sounds/)。开火、命中、击毁、受损、回收、导弹、扫描、风声和胜负由不同事件触发。未加入背景音乐，减弱动态设置不改变飞行模拟。

@@ -18,6 +18,11 @@ export type Progress = {
 const key = 'nullrange-progress-v1';
 const score = (v: unknown) =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 10000000 ? v : 0;
+const validSensitivity = (v: unknown): v is number => typeof v === 'number' && v >= 0.5 && v <= 1.5;
+
+export const sliderValue = (fraction: number) =>
+  (50 + Math.round(Math.min(1, Math.max(0, fraction)) * 100)) / 100;
+
 const defaults = (): Progress => ({
   version: 2,
   best: 0,
@@ -54,7 +59,7 @@ function load(storage?: StoragePort, p = defaults()) {
     p.best = Math.max(p.best, score(data.best));
     if (typeof data.muted === 'boolean') p.muted = data.muted;
     if (typeof data.reduced === 'boolean') p.reduced = data.reduced;
-    if ([0.7, 1, 1.3].includes(data.sensitivity)) p.sensitivity = data.sensitivity;
+    if (validSensitivity(data.sensitivity)) p.sensitivity = data.sensitivity;
     if (data.version === 2) {
       for (const m of MISSIONS) {
         const r = Object.hasOwn(data.completed || {}, m.id) ? data.completed[m.id] : null;
@@ -103,7 +108,7 @@ export function saveProgress(
     if (field === 'best') latest.best = Math.max(latest.best, score(p.best));
     else if ((field === 'muted' || field === 'reduced') && typeof p[field] === 'boolean')
       latest[field] = p[field];
-    else if (field === 'sensitivity' && [0.7, 1, 1.3].includes(p.sensitivity))
+    else if (field === 'sensitivity' && validSensitivity(p.sensitivity))
       latest.sensitivity = p.sensitivity;
     else if (field === 'selectedCraft' && craftUnlocked(latest, p.selectedCraft))
       latest.selectedCraft = p.selectedCraft;

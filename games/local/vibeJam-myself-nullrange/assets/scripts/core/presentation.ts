@@ -23,9 +23,9 @@ export function logicalInsets(physical: Insets, rotated: boolean, scale: number)
 export function safeBounds(width: number, height: number, web: Insets, native: Insets) {
   const edge = (a: number, b: number, limit: number) => Math.min(limit * 0.25, Math.max(0, a, b));
   const left = edge(web.left, native.left, width) + 18;
-  const top = edge(web.top, native.top, height) + 12;
+  const top = edge(web.top, native.top, height) + 4;
   const right = width - edge(web.right, native.right, width) - 18;
-  const bottom = height - edge(web.bottom, native.bottom, height) - 12;
+  const bottom = height - edge(web.bottom, native.bottom, height) - 8;
   return { left, top, right, bottom, width: right - left, height: bottom - top };
 }
 // Heading-up radar: screen-up is the aircraft's actual forward vector, not world north.

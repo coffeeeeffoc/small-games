@@ -267,6 +267,22 @@ export class Deck {
       );
   }
   // Hand-drawn squad marks share the visual grammar of each game's HUD.
+  dial(items: { coins?: number }[], selected: number) {
+    const cx = this.w * 0.263,
+      cy = 178,
+      r = 87;
+    this.disk(cx, cy, r + 26, '#0a101de3', '#9ab9cc');
+    this.disk(cx, cy, 45, '#163345', '#4b7089');
+    items.forEach((g: any, i) => {
+      const angle = i * Math.PI * 0.25 - Math.PI / 2;
+      const x = cx + r * Math.cos(angle),
+        y = cy + r * Math.sin(angle);
+      const pick = i === selected;
+      this.panel(x - 27, y - 20, 54, 40, pick ? this.accent : '#183044', pick ? white : '#5b7f91');
+      this.text(g.coins || '装扮', x - 24, y, 48, 16, pick ? '#031522' : white, 1, true);
+    });
+    this.emblem(cx, cy, 23, 'wheel', gold);
+  }
   emblem(x: number, y: number, r: number, kind: string, color = this.accent) {
     const stroke = (a: number, b: number, c: number, d: number) =>
       this.line(x + a * r, y + b * r, x + c * r, y + d * r, color, Math.max(1.25, r * 0.11));

@@ -353,12 +353,13 @@ async function exercise(fixture, game) {
       await a.tap('leave', 'confirm');
       await a.tap('confirm', 'home');
     } else await a.tap('home', 'home');
-    await a.tap('station', 'station');
+    if (front) await a.tap('station', 'station');
     await a.tap('page:profile', 'profile');
     await a.tap('local-profile', 'confirm');
     await a.tap('confirm', 'profile');
     await a.wait((s) => !s.operations.connected && s.operations.balance === 0);
     await a.snap('local-account');
+    if (!front) await a.tap('back', 'home');
     await a.page.reload();
     await a.wait((s) => s?.operations && (s.ready || s.world?.ready), 45000);
     assert.equal((await a.read()).operations.connected, false);
@@ -368,26 +369,58 @@ async function exercise(fixture, game) {
     assert.equal((await a.read()).operations.status, callsign);
     await a.snap('account-restored');
     await a.tap('back', 'home');
-    await a.tap('privacy', 'privacy');
-    await a.tap('privacy-local', 'home');
-    await a.wait((s) => !s.operations.connected && s.operations.networkChoice === false);
+    if (front) {
+      await a.tap('privacy', 'privacy');
+      await a.tap('privacy-local', 'home');
+      await a.wait((s) => !s.operations.connected && s.operations.networkChoice === false);
+    } else {
+      // Simulate the persisted opt-out from V-20261225-2. No automatic login
+      // is permitted on upgrade for these accounts.
+      await a.page.evaluate(
+        async () =>
+          new Promise((resolve, reject) => {
+            const request = indexedDB.open('vibeJam-myself-nullrange-sortie', 1);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const db = request.result,
+                tx = db.transaction('progress', 'readwrite');
+              tx.objectStore('progress').put('false', 'network-choice-v1');
+              tx.oncomplete = () => {
+                db.close();
+                resolve();
+              };
+              tx.onabort = () => reject(tx.error);
+            };
+          }),
+      );
+    }
     let calls = 0;
     a.page.on('request', (req) => {
       if (new URL(req.url()).pathname.startsWith('/api/competition/')) calls++;
     });
     await a.page.reload();
     await a.wait((s) => s?.operations && (s.ready || s.world?.ready), 45000);
-    await a.tap('station', 'station');
-    await a.tap('reconnect', 'privacy');
-    await a.tap('policy', 'policy');
+    if (front) {
+      await a.tap('station', 'station');
+      await a.tap('reconnect', 'privacy');
+      await a.tap('policy', 'policy');
+    } else {
+      assert.equal((await a.read()).operations.networkChoice, false);
+      assert.equal((await a.read()).operations.connected, false);
+      await a.tap('privacy', 'policy');
+    }
     for (let i = 1; i < 5; i++) {
       await a.tap('policy-next', 'policy');
       assert.equal((await a.read()).operations.index, i);
     }
     await a.snap('policy-rights');
-    await a.tap('back-cancel', 'privacy');
+    await a.tap('back-cancel', front ? 'privacy' : 'home');
     assert.equal(calls, 0, 'network was contacted before renewed consent');
-    await a.tap('privacy-online');
+    if (front) await a.tap('privacy-online');
+    else {
+      await a.tap('page:profile', 'profile');
+      await a.tap('reconnect');
+    }
     await a.wait((s) => s.operations.connected && s.operations.balance === 30);
     assert(calls > 0);
     await a.page.evaluate((value) => sessionStorage.setItem('launchCard', value), sceneParam);

@@ -205,7 +205,23 @@ export async function pilotPage(
   await page.goto(url);
   await wait((s) => s?.operations && (front ? s.ready : s.world?.ready), 40000);
   await expect(page.locator(front ? '#ashfall-loading' : '#nullrange-loading')).toBeHidden();
-  if (connected) {
+  if (connected && !front) {
+    const state = await read();
+    assert.equal(
+      state.operations.networkChoice,
+      null,
+      'guest boot never records privacy authorization',
+    );
+    assert.ok(!state.controls.some((c) => c.id === 'privacy-online'));
+    await wait((s) => s.operations.connected);
+    page.off('request', track);
+    assert(beforeConsent > 0, 'the air game connects without a mode prompt');
+    if (!(await read()).operations.page) {
+      await tap('privacy', 'policy');
+      await snap('policy');
+      await tap('back', 'home');
+    }
+  } else if (connected) {
     const opening = await read();
     assert.equal(opening.operations.page, 'privacy');
     assert.equal(opening.operations.connected, false);

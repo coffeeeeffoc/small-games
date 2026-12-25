@@ -109,8 +109,15 @@ export class Operations {
       !!(host.wx && host.SmallGamesRewardAds?.available)
     );
   }
+  // The air game starts a game-only guest session. This is not an authorization
+  // result. Keep a previous explicit refusal until the pilot requests a connection.
+  get needsChoice() {
+    return (
+      this.needsPrivacy && (this.front ? this.privacyChoice !== true : this.privacyChoice === false)
+    );
+  }
   get rewardsAllowed() {
-    return !this.needsPrivacy || this.privacyChoice === true;
+    return !this.needsChoice;
   }
   constructor(storage: Archive, engine: Engine, levels: readonly { id: string }[], bridge: Bridge) {
     this.bridge = bridge;
@@ -131,7 +138,7 @@ export class Operations {
     if (!cold && !this.bridge.canBind()) return;
     this.invite = code;
     if (cold || (this.current && !['online', 'station'].includes(this.current.name))) return;
-    if (this.needsPrivacy && this.privacyChoice !== true) this.push('privacy');
+    if (this.front && this.needsChoice) this.push('privacy');
     else this.open('online');
   }
   get current() {
@@ -231,8 +238,8 @@ export class Operations {
   }
   async connect(boot = false) {
     const t = this.team;
-    if (this.needsPrivacy && this.privacyChoice !== true) {
-      if (this.current?.name !== 'privacy') this.push('privacy');
+    if (this.needsChoice) {
+      if (this.front && this.current?.name !== 'privacy') this.push('privacy');
       return;
     }
     if (!t.api) {
@@ -256,13 +263,31 @@ export class Operations {
           this.bridge.canBind() &&
           (!boot ||
             (!this.busy &&
-              (!this.current || ['station', 'online', 'invitation'].includes(this.current.name)))),
+              (!this.current ||
+                ['station', 'online', 'invitation'].includes(this.current.name) ||
+                (!this.front &&
+                  [
+                    'policy',
+                    'profile',
+                    'friends',
+                    'mail',
+                    'ranks',
+                    'rooms',
+                    'records',
+                    'shop',
+                    'orders',
+                    'wheel',
+                    'bag',
+                    'loadout',
+                  ].includes(this.current.name))))),
         bind,
       );
     } finally {
       bind();
     }
     if (t.online && t.storage.read('prefer-local')) await t.storage.write('prefer-local', false);
+    if (boot && !this.front && t.online && ['ranks', 'rooms'].includes(this.current?.name))
+      this.refresh();
   }
   private enableRewards() {
     if (!host.SmallGamesEnableRewards || !this.rewardsAllowed) return;
@@ -324,8 +349,9 @@ export class Operations {
       this.stopInvites = watchInvites(this.team.gameId, (code, cold) =>
         this.offerInvite(code, cold),
       );
-    if (this.needsPrivacy && this.privacyChoice !== true) {
-      if (this.privacyChoice === null || this.invite) this.push('privacy');
+    if (this.needsChoice) {
+      if (this.front && (this.privacyChoice === null || this.invite)) this.push('privacy');
+      else if (!this.front && this.invite) this.open('online');
       return;
     }
     this.enableRewards();
@@ -338,7 +364,8 @@ export class Operations {
   open(name: string) {
     this.stack = [page(name)];
     this.shutter = this.gear['转场'] === 'shutter' && !this.bridge.reduced() ? Date.now() : 0;
-    if (name === 'online' && this.invite) this.stack.push(page('invitation', this.invite));
+    if (name === 'online' && this.invite && !this.needsChoice)
+      this.stack.push(page('invitation', this.invite));
     else if (name === 'online' && this.team.room?.status === 'waiting')
       this.stack.push(page('room'));
     this.bridge.menu(name);
@@ -518,7 +545,7 @@ export class Operations {
       begin(Math.floor(Math.random() * 4294967296));
       return;
     }
-    await this.work('正在领取作战编号', async () => {
+    await this.work(this.front ? '正在领取作战编号' : '准备起飞…', async () => {
       let log;
       try {
         log = await h.launch(level, craft);
@@ -621,6 +648,15 @@ export class Operations {
     const [cmd, key, extra] = id.split(':');
     this.tip = '';
     this.refreshed = true;
+    if (
+      !this.front &&
+      h.connecting &&
+      !h.online &&
+      /^(trade|apply|gear|rename|verify|alias-save|local-profile)(:|$)/.test(id)
+    ) {
+      this.say('正在同步档案，请稍候');
+      return;
+    }
     if (p.name === 'policy') {
       if (id === 'back' || id === 'back-cancel') this.back();
       else if (id === 'policy-next') p.index++;
@@ -672,7 +708,10 @@ export class Operations {
     if (id === 'local-switch' && h.online) {
       void this.work('切换档案', async () => {
         this.useLocalArchive();
-        this.stack = [page('station'), page('profile')];
+        this.stack =
+          !this.front && this.stack.length === 1
+            ? [page('profile')]
+            : [page('station'), page('profile')];
         await h.storage.write('prefer-local', true);
         this.say('已切换至本机档案');
       });
@@ -711,8 +750,15 @@ export class Operations {
     }
     if (id === 'reconnect') {
       void this.work('正在连接', async () => {
+        if (!this.front && this.privacyChoice === false) {
+          // Only the explicit Connect action resets an old local-only preference.
+          await h.storage.write('network-choice-v1', null);
+          this.privacyChoice = null;
+          this.enableRewards();
+        }
         await this.connect();
-        await this.load(p);
+        if (!this.front && this.invite && h.online && p.name === 'online') this.open('online');
+        else await this.load(p);
       });
       return;
     }
@@ -951,8 +997,8 @@ export class Operations {
       this.bridge.refresh();
     }
   }
-  paint(ui: any) {
-    paint(new Deck(this, ui));
+  paint(ui: any, deck = new Deck(this, ui)) {
+    paint(deck);
   }
   overlay(ui: any) {
     if (this.fight?.active) paintBattle(new Deck(this, ui));

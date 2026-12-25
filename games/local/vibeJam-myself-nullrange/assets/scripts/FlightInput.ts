@@ -1,4 +1,5 @@
 import { EventKeyboard, EventMouse, EventTouch, Input, KeyCode, input } from 'cc';
+import { sliderValue } from './core/progress';
 import { neutral, clamp } from './core/rules';
 import type { Controls } from './core/rules';
 import type { UI, Control } from './UI';
@@ -12,6 +13,7 @@ export class FlightInput {
     private ui: UI,
     private action: (id: string) => void,
     private playing: () => boolean,
+    private setSensitivity: (value: number) => void,
   ) {
     input.on(Input.EventType.TOUCH_START, this.touchStart, this);
     input.on(Input.EventType.TOUCH_MOVE, this.touchMove, this);
@@ -30,7 +32,7 @@ export class FlightInput {
       return;
     this.pointers.set(id, { control, active: true, x, y });
     this.ui.pressed.add(control.id);
-    if (control.id === 'stick') this.move(id, x, y);
+    if (control.id === 'stick' || control.id === 'sensitivity') this.move(id, x, y);
   }
   private move(id: number | null, x: number, y: number) {
     if (id === null) return;
@@ -38,6 +40,12 @@ export class FlightInput {
     if (!p) return;
     p.x = x;
     p.y = y;
+    // Keep pointer ownership across the whole drag, including either end stop.
+    if (p.control.id === 'sensitivity') {
+      const { x: left, w } = p.control;
+      this.ui.previewSensitivity = sliderValue((x - left - 12) / (w - 24));
+      return;
+    }
     if (p.control.id === 'stick') {
       const dx = (x - p.control.x - p.control.w / 2) / 45,
         dy = -(y - p.control.y - p.control.h / 2) / 45,
@@ -56,6 +64,12 @@ export class FlightInput {
     if (!p) return;
     this.pointers.delete(id);
     this.ui.pressed.delete(p.control.id);
+    if (p.control.id === 'sensitivity') {
+      const value = this.ui.previewSensitivity;
+      this.ui.previewSensitivity = undefined;
+      if (!cancel && value !== undefined) this.setSensitivity(value);
+      return;
+    }
     if (p.control.id === 'stick') {
       this.ui.stick = { x: 0, y: 0 };
       return;
@@ -142,6 +156,7 @@ export class FlightInput {
   }
   clear() {
     this.pointers.clear();
+    this.ui.previewSensitivity = undefined;
     this.keys.clear();
     this.pending = { missile: false, scan: false };
     this.ui.pressed.clear();

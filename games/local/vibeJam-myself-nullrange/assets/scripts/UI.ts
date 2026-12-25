@@ -1,3 +1,5 @@
+import { cockpit } from './Cockpit';
+import { FlightDeck } from './FlightDeck';
 import { menuBottom } from './sortie/Deck';
 import { MISSILE_RANGE } from './core/content';
 import { WATER_LEVEL } from './core/terrain';
@@ -23,14 +25,11 @@ import {
 import { DT, distance, targetInCone, terrainHeight } from './core/rules';
 import type { State, Point } from './core/rules';
 import type { Progress } from './core/progress';
-import { missionUnlocked, craftUnlocked } from './core/progress';
-import { MISSIONS, CRAFTS, totalEnemies } from './core/content';
 import {
   logicalInsets,
   safeBounds,
   ZERO_INSETS,
   radarContacts,
-  missionRating,
   objectiveText,
   navigationTarget,
   engagementHint,
@@ -87,6 +86,50 @@ export class UI {
   cards: Sprite[] = [];
   cover: Sprite;
   atlasReady = false;
+  insigniaReady = false;
+  private symbols: SpriteFrame[] = [];
+  private badgeAtlas(path: string, index: number, rects: number[][]) {
+    resources.load('textures/' + path + '/texture', Texture2D, (error, texture) => {
+      if (error || this.disposed) return;
+      for (const [x, y, width, height] of rects) {
+        const frame = new SpriteFrame();
+        frame.texture = texture;
+        frame.rect = new Rect(x, y, width, height);
+        this.symbols[index++] = frame;
+      }
+      this.insigniaReady = !!this.symbols[0] && !!this.symbols[9];
+    });
+  }
+  private badges: Sprite[] = [];
+  private used = 0;
+  previewSensitivity?: number;
+  capsule = 0;
+  headerRight = 826;
+  get touch() {
+    return Math.max(46, 44 / this.scale);
+  }
+  get accent() {
+    return C.amber;
+  }
+  badge(index: number, x: number, y: number, size: number) {
+    if (!this.symbols[index]) return;
+    let icon = this.badges[this.used++];
+    if (!icon) {
+      const n = new Node('Insignia');
+      n.layer = Layers.Enum.UI_2D;
+      this.root.addChild(n);
+      n.addComponent(UITransform);
+      icon = n.addComponent(Sprite);
+      icon.sizeMode = Sprite.SizeMode.CUSTOM;
+      this.badges.push(icon);
+    }
+    icon.node.active = true;
+    icon.spriteFrame = this.symbols[index];
+    const rect = icon.spriteFrame.rect;
+    const factor = size / Math.max(rect.width, rect.height);
+    icon.node.getComponent(UITransform)!.setContentSize(rect.width * factor, rect.height * factor);
+    icon.node.setPosition(x - this.width / 2, this.height / 2 - y);
+  }
   private disposed = false;
   labels = new Map<string, Label>();
   seen = new Set<string>();
@@ -153,6 +196,29 @@ export class UI {
       });
       this.atlasReady = true;
     });
+    // Use actual art bounds, including bright wing tips and engine glow.
+    this.badgeAtlas('insignia', 0, [
+      [5, 34, 207, 141],
+      [239, 4, 145, 190],
+      [429, 25, 188, 159],
+      [18, 214, 181, 183],
+      [221, 208, 185, 193],
+      [417, 229, 205, 161],
+      [13, 445, 179, 134],
+      [211, 411, 202, 196],
+      [422, 406, 192, 220],
+    ]);
+    this.badgeAtlas('equipment', 9, [
+      [19, 22, 179, 190],
+      [226, 22, 180, 192],
+      [446, 27, 166, 178],
+      [25, 221, 168, 179],
+      [215, 230, 202, 155],
+      [430, 218, 200, 180],
+      [7, 421, 205, 174],
+      [216, 421, 198, 168],
+      [424, 427, 201, 171],
+    ]);
     this.resize();
   }
   resize() {
@@ -186,8 +252,23 @@ export class UI {
         left: n.x,
         bottom: n.y,
         right: this.width - n.x - n.width,
-        top: Math.max(menuBottom(this.height), this.height - n.y - n.height),
+        top: this.height - n.y - n.height,
       });
+    }
+    // Only reserve the capsule in the right corner. Never displace the entire page.
+    this.capsule = physical ? 0 : menuBottom(this.height);
+    this.headerRight = this.safe.right;
+    if (this.capsule > this.safe.top) {
+      const wx = (globalThis as any).wx;
+      const menu = wx.getMenuButtonBoundingClientRect?.();
+      const screen = wx.getWindowInfo?.() || wx.getSystemInfoSync?.();
+      this.headerRight = Math.min(
+        this.headerRight,
+        Math.max(
+          this.width * 0.6,
+          Math.floor((menu?.left / screen?.windowWidth) * this.width - 6) || this.width - 128,
+        ),
+      );
     }
     this.root.getComponent(UITransform)!.setContentSize(this.width, this.height);
     this.root.setPosition(this.width / 2, this.height / 2);
@@ -299,18 +380,35 @@ export class UI {
       l.useSystemFont = true;
       l.fontFamily = 'Arial, Microsoft YaHei, sans-serif';
       l.overflow = Label.Overflow.CLAMP;
-      l.enableWrapText = true;
       this.labels.set(id, l);
     }
     l.node.active = true;
+    l.enableWrapText = false;
     l.string = value;
+    // Explicit line breaks only. Leave room for the final glyph and its bold stroke.
+    const units = Math.max(
+      1,
+      ...value
+        .split('\n')
+        .map((row) =>
+          Array.from(row).reduce(
+            (sum, c) => sum + (c === ' ' ? 0.3 : /[\x00-\x7F]/.test(c) ? 0.62 : 1),
+            0,
+          ),
+        ),
+    );
+    size = Math.min(size, Math.max(1, w - 2) / units);
+    // A higher source resolution keeps labels sharp when scaled by the Canvas.
+    const res = this.scale > 1.07 ? Math.min(this.scale, 2) : 1;
+    size *= res;
+    l.node.setScale(1 / res, 1 / res, 1);
     l.fontSize = size;
     l.lineHeight = size * 1.45;
     l.color = color(fill);
     l.isBold = bold;
     l.horizontalAlign = align;
     l.verticalAlign = Label.VerticalAlign.CENTER;
-    l.node.getComponent(UITransform)!.setContentSize(w, size * 1.6 * lines);
+    l.node.getComponent(UITransform)!.setContentSize(w * res, size * 1.6 * lines);
     l.node.setPosition(x + w / 2 - this.width / 2, this.height / 2 - y);
   }
   icon(id: string, x: number, y: number, size = 20, ink = C.white) {
@@ -476,46 +574,61 @@ export class UI {
     icon = '',
     disabled = false,
   ) {
-    const down = this.pressed.has(id),
-      ink = disabled ? C.muted : accent ? C.navy : C.white;
     this.hot(id, label, x, y, w, h, disabled);
-    this.plate(
-      x,
-      y,
-      w,
-      h,
-      disabled
-        ? '#10253899'
-        : accent
-          ? down
-            ? '#ffdda4'
-            : C.amber
-          : down
-            ? '#345461f2'
-            : '#091e2bdf',
-      accent ? C.amber : C.edge,
-      12,
-    );
-    if (accent) this.line(x + 16, y + 3, x + w - 4, y + 3, '#ffe1a8');
-    if (icon) this.icon(icon, x + 28, y + h / 2, 22, ink);
-    this.text(
-      'button:' + id,
-      label,
-      x + (icon ? 42 : 12),
-      y + h / 2,
-      17,
-      ink,
-      w - (icon ? 72 : 38),
-      center,
-      true,
-    );
-    this.icon('chevron', x + w - 18, y + h / 2, 17, ink);
+    this.keycap(id, label, x, y, w, h, accent, icon, disabled);
   }
-  lightButton(id: string, label: string, x: number, y: number, w = 110) {
-    this.hot(id, label, x, y, w, 46);
-    if (this.pressed.has(id)) this.plate(x, y, w, 46, '#102538bb');
-    this.icon(id, x + 20, y + 23, 20);
-    this.text('button:' + id, label, x + 42, y + 23, 15, C.white, w - 42);
+  keycap(
+    id: string,
+    label: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    primary = false,
+    icon = '',
+    disabled = false,
+    fs = 17,
+  ) {
+    const pressed = !disabled && this.pressed.has(id);
+    const ink = disabled ? '#91a7bb' : primary ? '#121e2d' : '#f2faff';
+    const fill = disabled
+      ? '#142839dd'
+      : pressed
+        ? primary
+          ? '#ffe59d'
+          : '#27547a'
+        : primary
+          ? C.amber
+          : '#102b43f2';
+    const cut = Math.min(10, w * 0.12, h * 0.23);
+    const top = y + (pressed ? 3 : 1),
+      bottom = y + h - 2;
+    const shape = [
+      [x, top],
+      [x + w, top],
+      [x + w, bottom - cut],
+      [x + w - cut, bottom],
+      [x, bottom],
+    ];
+    this.polygon(shape, fill, disabled ? '#3a5060' : primary ? '#ffe5b9cf' : '#83b1ce92');
+    if (!disabled) {
+      this.polygon(
+        [
+          [x + 1, top + 1],
+          [x + w - 1, top + 1],
+          [x + w - 1, top + h * 0.22],
+          [x + 1, top + h * 0.55],
+        ],
+        primary ? '#ffffd433' : '#cfebff0e',
+      );
+      this.line(x + 1, top + 1, x + w - 1, top + 1, primary ? '#fff0c499' : '#c3e8ff44', 1.6);
+      this.line(x + 1, bottom - 1, x + w - cut - 1, bottom - 1, '#050f202d', 1.8);
+    }
+    const drawIcon = icon && w > 114;
+    const d = drawIcon ? 30 : 0;
+    const yy = (top + bottom) * 0.5;
+    if (drawIcon) this.icon(icon, x + 22, yy, 21, ink);
+    this.text('button:' + id, label, x + 7 + d, yy, fs, ink, w - 14 - d, center, true);
   }
   hit(x: number, y: number) {
     return this.controls.find(
@@ -540,36 +653,6 @@ export class UI {
       );
     }
   }
-  header(title: string, back = 'home', dim = true) {
-    const a = this.safe;
-    this.rect(0, 0, this.width, this.height, dim ? '#071b2bdc' : '#071b2b22');
-    if (!dim) this.rect(0, 0, this.width, a.top + 58, '#071b2be8');
-    this.hot(back, '返回', a.left, a.top, 46, 46);
-    this.icon('back', a.left + 22, a.top + 23, 22, C.amber);
-    this.text(
-      'title',
-      title,
-      a.left + 58,
-      a.top + 23,
-      24,
-      C.white,
-      260,
-      Label.HorizontalAlign.LEFT,
-      true,
-    );
-    this.text(
-      'small-brand',
-      '零域  /  NULL RANGE',
-      a.right - 210,
-      a.top + 23,
-      13,
-      C.muted,
-      210,
-      right,
-    );
-    this.line(a.left, a.top + 51, a.right, a.top + 51, C.edge);
-    this.line(a.left, a.top + 51, a.left + 74, a.top + 51, C.amber, 2);
-  }
   actionCircle(
     id: string,
     label: string,
@@ -581,6 +664,7 @@ export class UI {
     accent = false,
   ) {
     const ink = disabled ? C.muted : C.white;
+    r = Math.max(r, this.touch / 2);
     this.hot(id, label, x - r, y - r, 2 * r, 2 * r, disabled, true);
     this.circle(
       x,
@@ -590,36 +674,27 @@ export class UI {
       accent ? C.amber : disabled ? '#8aa7b566' : C.white,
       accent ? 2.4 : 1.2,
     );
-    this.circle(x, y, r - 4, '', '#8aa7b536');
-    this.icon(id, x, y - 7, r * 0.78, ink);
-    this.text('button:' + id, label, x - r, y + r * 0.48, 11, ink, r * 2, center);
-    if (amount > 0) this.arc(x, y, r + 3, amount, disabled ? C.muted : C.amber, 2.5);
-  }
-  diagram(x: number, y: number, w: number, h: number) {
-    this.plate(x, y, w, h, '#071b2b88', C.edge, 10);
-    const sy = y + h * 0.64,
-      sx = x + 30;
-    this.circle(sx, sy, 20, '#a9c3ce19', C.muted);
-    this.circle(sx, sy, 7, '#a9c3ce66', C.white);
-    this.line(sx - 8, sy, sx + 8, sy, C.white);
-    this.line(sx, sy - 8, sx, sy + 8, C.white);
-    for (const [id, dx, dy] of [
-      ['scan', -58, -29],
-      ['boost', -24, -37],
-      ['missile', -62, 9],
-      ['fire', -24, 7],
-    ] as const) {
-      this.circle(x + w + dx, sy + dy, 14, '#102538aa', C.muted);
-      this.icon(id, x + w + dx, sy + dy, 14);
+    this.circle(
+      x,
+      y,
+      r - 4,
+      accent ? '#e8942524' : '',
+      disabled ? '#8291aa33' : accent ? '#ffce805d' : '#bbebff44',
+    );
+    if (!disabled) {
+      for (const dir of [-1, 1])
+        this.line(x + dir * (r - 5), y, x + dir * (r + 1), y, accent ? C.amber : '#bfdde7', 1.4);
     }
-    this.text('diagram-label', '左侧驾驶  ·  右侧武器', x, y + h + 17, 12, C.muted, w, center);
+    this.icon(id, x, y - 7, r * 0.78, ink);
+    this.text('button:' + id, label, x - r, y + r * 0.475, 12, ink, r * 2, center, true);
+    if (amount > 0) this.arc(x, y, r + 3, amount, disabled ? C.muted : C.amber, 2.5);
   }
   hud(s: State, practice: boolean, reduced: boolean) {
     const a = this.safe,
       x = a.left,
       y = a.top,
       w = a.width;
-    const mid = x + w / 2;
+    const mid = x + Math.max(320, w / 2);
     this.plate(x, y, 202, 76, '#051929df', '#93ccde85', 6);
     this.line(x + 6, y + 1, x + 72, y + 1, C.cyan, 2);
     this.plate(mid - 112, y, 224, 44, '#061a2cdb', '#93ccde65', 6);
@@ -697,15 +772,15 @@ export class UI {
       duel
         ? '命中伤害    ' + duel.scores.join('    /    ')
         : `${Math.round(s.player.speed * 3.6)} km/h  ·  海拔 ${Math.round(s.player.y)}m`,
-      x + w / 2 - 105,
+      mid - 105,
       y + 11,
       12,
       C.white,
       210,
       center,
     );
-    const rx = a.right - 99,
-      ry = y + 47,
+    const rx = a.right - this.touch - 52,
+      ry = Math.max(y, this.capsule) + 45,
       rr = 43;
     this.circle(rx, ry, rr, '#071e2bba', '#73b6c2', 1.2);
     for (const r of [14, 28]) this.circle(rx, ry, r, '', '#5ed5ce45');
@@ -727,9 +802,19 @@ export class UI {
       );
     }
     this.icon('plane', rx, ry, 11, C.white);
-    this.hot('pause', '暂停', a.right - 46, y, 46, 46);
-    this.plate(a.right - 44, y + 1, 42, 40, '#102538a8', C.edge, 5);
-    this.icon('pause', a.right - 23, y + 21, 22);
+    const edge = this.touch,
+      py = Math.max(y, this.capsule);
+    this.hot('pause', '暂停', a.right - edge, py, edge, edge);
+    this.plate(
+      a.right - edge + 2,
+      py + 2,
+      edge - 4,
+      edge - 4,
+      this.pressed.has('pause') ? '#337da2' : '#091c2dc5',
+      C.edge,
+      6,
+    );
+    this.icon('pause', a.right - edge / 2, py + edge / 2, 22);
     const target = targetInCone(s, 25, MISSILE_RANGE),
       cx = x + w / 2,
       cy = this.height * 0.46;
@@ -960,7 +1045,7 @@ export class UI {
     this.text(
       'clearance',
       `离地 ${Math.max(0, Math.round(s.player.y - Math.max(WATER_LEVEL, terrainHeight(s.player.x, s.player.z))))}m`,
-      cx - 70,
+      mid - 70,
       y + 31,
       11,
       C.white,
@@ -1004,23 +1089,20 @@ export class UI {
         ? engagementHint(s, nav.point)
         : s.noticeTime > 0
           ? s.notice
-          : s.tick * DT < 5
-            ? '左侧驾驶 · 右侧开火 · 松手回平'
-            : '';
+          : '';
     if (message) {
       this.plate(cx - 156, a.bottom - 55, 312, 25, '#102538dc', '', 4);
       this.text('notice', message, cx - 153, a.bottom - 43, 12, C.white, 306, center);
     }
-    if (practice) this.text('practice', '试玩', x + 218, y + 60, 11, C.muted, 40);
+    if (practice) {
+      this.plate(x, y + 79, 52, 20, '#081a2cdc', '', 4);
+      this.text('practice', '练习', x, y + 89, 12, C.cyan, 52, center, true);
+    }
   }
   draw(screen: Screen, s: State, p: Progress, practice: boolean) {
-    const a = this.safe,
-      x = a.left,
-      y = a.top,
-      w = a.width,
-      h = a.height,
-      b = a.bottom;
     this.controls = [];
+    this.used = 0;
+    for (const b of this.badges) b.node.active = false;
     this.seen.clear();
     this.graphics.clear();
     const o = this.ops;
@@ -1028,7 +1110,9 @@ export class UI {
       ({ polar: '#79dbff', copper: '#ffcb5b' } as Record<string, string>)[o.gear['主题色']] ||
       '#ffb34f';
     this.cover.node.active =
-      (screen === 'home' || !!o.current) && !o.inspecting && !!this.cover.spriteFrame;
+      (['home', 'settings', 'help', 'missions'].includes(screen) || !!o.current) &&
+      !o.inspecting &&
+      !!this.cover.spriteFrame;
     if (this.cover.node.active) {
       const ratio = 2.196;
       const width = Math.max(this.width, this.height * ratio);
@@ -1037,567 +1121,19 @@ export class UI {
     }
     for (const card of this.cards) card.node.active = false;
     if (o.current) {
-      if (!o.inspecting) this.rect(0, 0, this.width, this.height, o.current.name === 'privacy' ? '#05192442' : '#051924c7');
-      o.paint(this);
-    } else if (screen === 'playing') this.hud(s, practice, p.reduced);
-    else if (screen === 'home') {
-      const left = x + 17,
-        col = Math.min(265, w * 0.455),
-        ph = Math.max(46, 44 / this.scale);
-      const row = b - 3 * ph - 26;
-      this.shade('left', 0.47);
-      this.icon('plane', left + 13, row - 135, 22, C.cyan);
-      this.text(
-        'latin',
-        'N U L L    R A N G E',
-        left + 36,
-        row - 135,
-        15,
-        C.cyan,
-        210,
-        Label.HorizontalAlign.LEFT,
-        true,
-      );
-      this.text(
-        'brand',
-        '零 域',
-        left,
-        row - 83,
-        67,
-        C.white,
-        258,
-        Label.HorizontalAlign.LEFT,
-        true,
-      );
-      this.labels.get('brand')!.isItalic = true;
-      this.line(left + 3, row - 26, left + 31, row - 26, C.amber, 3);
-      this.text(
-        'subtitle',
-        '破云截击   /   ' + Object.keys(p.completed).length + '  ·  06',
-        left + 42,
-        row - 26,
-        14,
-        '#dceefa',
-        230,
-      );
-      this.button('missions', '任务出击', left, row, col, ph, true, 'missions');
-      this.button('online', '空中对决', left, row + ph + 9, col, ph, false, 'online');
-      this.button(
-        'station',
-        o.unread ? '中队 · 新消息' : '中队基地',
-        left,
-        row + 2 * ph + 18,
-        col,
-        ph,
-        false,
-        'shield',
-      );
-      for (const [i, id, label] of [
-        [0, 'settings', '设置'],
-        [1, 'help', '指引'],
-      ] as const) {
-        const xx = a.right - 2 * ph - 12 + i * (ph + 10);
-        this.hot(id, label, xx, y + 4, ph, ph);
-        this.plate(xx, y + 4, ph, ph, this.pressed.has(id) ? '#23768c' : '#071a2ade', '#c7eefe80');
-        this.icon(id, xx + ph / 2, y + 4 + ph / 2, 21);
-      }
-      if (o.needsPrivacy) this.button('privacy', '隐私政策', a.right - 118, y + ph + 12, 116, ph);
-      const identityW = Math.min(w * 0.42, 218);
-      this.plate(a.right - identityW, b - 38, identityW, 33, '#061a2edb', C.edge, 4);
-      this.text(
-        'online-status',
-        o.status + '    ◈ ' + o.team.wallet.balance,
-        a.right - identityW + 8,
-        b - 22,
-        14,
-        C.white,
-        identityW - 16,
-        right,
-      );
-      if (p.best > 0) {
-        this.plate(a.right - 148, b - 74, 148, 30, '#061a2edb', C.edge, 4);
-        this.text(
-          'best',
-          (o.team.online ? '中队纪录   ' : '本机纪录   ') + p.best,
-          a.right - 140,
-          b - 59,
-          13,
-          C.white,
-          128,
-          right,
-        );
-      }
-    } else if (screen === 'paused') {
-      this.controls = [];
-      this.rect(0, 0, this.width, this.height, '#04131cb0');
-      const pw = 238,
-        ph = 278,
-        px = x + (w - pw) / 2,
-        py = y + (h - ph) / 2;
-      this.plate(px, py, pw, ph, '#081c29eb', C.edge, 8);
-      this.text('title', '暂  停', px, py + 34, 27, C.white, pw, center, true);
-      this.line(px + 24, py + 60, px + pw - 24, py + 60, C.edge);
-      this.button('resume', '继续行动', px + 24, py + 77, pw - 48, 48, true);
-      this.button('settings', '设置', px + 24, py + 137, this.adReady ? 80 : pw - 48, 46);
-      if (this.adReady) this.button('supply', '广告补给', px + 111, py + 137, 103, 46);
-      this.button('home', '返回机库', px + 24, py + 195, pw - 48, 46);
-    } else if (screen === 'missions') {
-      this.header('任务选择', 'home');
-      const selected = Math.max(
-          0,
-          MISSIONS.findIndex((m) => m.id === s.mission.id),
-        ),
-        page = Math.floor(selected / 3);
-      const top = y + 67,
-        cw = (w - 24) / 3,
-        ch = h - 146;
-      for (let i = 0; i < 3; i++) {
-        const index = page * 3 + i,
-          m = MISSIONS[index],
-          cx = x + i * (cw + 12),
-          unlocked = practice || missionUnlocked(p, m.id),
-          active = index === selected;
-        this.plate(cx, top, cw, ch, '#0a2438ee', active ? C.amber : C.edge, 4);
-        const image = this.cards[index],
-          ih = Math.min(ch - 70, ((cw - 4) * 384) / 683);
-        image.node.active = this.atlasReady;
-        image.node.getComponent(UITransform)!.setContentSize(cw - 4, ih);
-        image.node.setPosition(cx + cw / 2 - this.width / 2, this.height / 2 - top - 2 - ih / 2);
-        this.text(
-          'mission-title' + i,
-          m.title,
-          cx + 12,
-          top + ch - 48,
-          20,
-          unlocked ? C.white : C.muted,
-          cw - 24,
-          Label.HorizontalAlign.LEFT,
-          true,
-        );
-        this.text(
-          'mission-meta' + i,
-          unlocked
-            ? `${totalEnemies(m)} 架 · ${m.objective.kind === 'recover' ? '扫描回收' : m.objective.kind === 'escort' ? '守护航程' : m.objective.kind === 'intercept' ? '优先截击' : m.objective.kind === 'elite' ? '三阶段精英' : '清除波次'}`
-            : '完成上一任务解锁',
-          cx + 12,
-          top + ch - 22,
-          12,
-          C.muted,
-          cw - 24,
-        );
-        const medal = p.completed[m.id]?.medal || 0;
-        this.text(
-          'mission-rating' + i,
-          medal ? '★'.repeat(medal) : String(index + 1).padStart(2, '0'),
-          cx + cw - 69,
-          top + ch - 48,
-          12,
-          C.amber,
-          56,
-          right,
-        );
-        this.hot('mission:' + m.id, m.title, cx, top, cw, ch);
-      }
-      this.text(
-        'mission-brief',
-        s.mission.briefing,
-        x,
-        b - 67,
-        11,
-        C.muted,
-        w,
-        Label.HorizontalAlign.LEFT,
-        false,
-        1,
-      );
-      this.button('mission-page', page ? '前 3 关' : '后 3 关', x, b - 50, 118, 48, false);
-      this.button('prepare', '机体准备', x + 130, b - 50, 146, 48, false, 'plane');
-      this.button(
-        'start',
-        missionUnlocked(p, s.mission.id) || practice ? '部署任务' : '任务未解锁',
-        a.right - 194,
-        b - 50,
-        194,
-        48,
-        true,
-        '',
-        !practice && !missionUnlocked(p, s.mission.id),
-      );
-    } else if (screen === 'prepare') {
-      this.shade('right', 0.94);
-      this.plate(x, y, w * 0.52, 48, '#031a2ac9', C.edge);
-      this.plate(x + w * 0.55, y + 49, w * 0.45, 218, '#02182bc2', '#91b3c655');
-      this.plate(x, b - 57, w * 0.52, 51, '#041728c5', C.edge);
-      this.hot('back', '返回任务', x, y, 46, 46);
-      this.icon('back', x + 23, y + 23, 22, C.amber);
-      this.text(
-        'prep-title',
-        '机体准备',
-        x + 59,
-        y + 23,
-        24,
-        C.white,
-        220,
-        Label.HorizontalAlign.LEFT,
-        true,
-      );
-      const dx = x + w * 0.56,
-        dw = w * 0.44;
-      this.text('craft-id', s.craft.id.toUpperCase(), dx, y + 77, 14, C.amber, dw);
-      this.text(
-        'craft-name',
-        s.craft.name,
-        dx,
-        y + 112,
-        34,
-        C.white,
-        dw,
-        Label.HorizontalAlign.LEFT,
-        true,
-      );
-      this.text('craft-role', s.craft.role, dx, y + 149, 14, C.muted, dw);
-      this.line(dx, y + 172, a.right, y + 172, C.edge);
-      this.text(
-        'loadout',
-        `导弹 ${s.craft.missiles} / 护盾 ${s.craft.shield} / 机体 ${s.craft.hull}\n巡航 ${s.craft.speed} / 加速 ${s.craft.boost} m/s\n转向 ${s.craft.turn.toFixed(2)} / 热量 ${s.craft.heat}`,
-        dx,
-        y + 220,
-        15,
-        C.white,
-        dw,
-        Label.HorizontalAlign.LEFT,
-        false,
-        3,
-      );
-      this.text(
-        'prep-mission',
-        '出击任务 · ' + s.mission.title,
-        x + 12,
-        b - 24,
-        14,
-        C.white,
-        w * 0.52,
-      );
-      const sw = (w * 0.52 - 20) / 3;
-      for (const [i, c] of CRAFTS.entries()) {
-        const unlocked = practice || craftUnlocked(p, c.id);
-        this.button(
-          'craft:' + c.id,
-          c.name,
-          x + i * (sw + 6),
-          b - 112,
-          sw,
-          48,
-          c.id === s.craft.id,
-          '',
-          !unlocked,
-        );
-        if (!unlocked) {
-          this.button('trial:' + c.id, '试飞', x + i * (sw + 6), b - 186, sw, 46);
-        }
-        this.plate(x + i * (sw + 6), b - 138, sw, 25, '#021725e5', '', 4);
-        this.text(
-          'craft-unlock' + i,
-          unlocked ? '已解锁' : `通过第 ${c.id === 'kestrel' ? 2 : 4} 关`,
-          x + i * (sw + 6),
-          b - 125,
-          12,
-          C.white,
-          sw,
-          center,
-        );
-      }
-      this.button(
-        'start',
-        o.assist || o.gearTrial ? '开始特训' : '部署任务',
-        dx,
-        b - 53,
-        dw,
-        50,
-        true,
-        'plane',
-        !practice && !missionUnlocked(p, s.mission.id),
-      );
-    } else if (screen === 'result') {
-      this.shade('right', 0.97);
-      const dx = x + w * 0.57,
-        dw = w * 0.43,
-        won = s.status === 'won',
-        k = Math.min(1, h / 366);
-      this.text(
-        'result-title',
-        won ? '任务完成' : '行动结束',
-        dx,
-        y + 33 * k,
-        29,
-        won ? C.white : C.red,
-        dw,
-        center,
-        true,
-      );
-      const stars = missionRating(s);
-      for (let i = 0; i < 3; i++) {
-        const cx = dx + dw / 2 + (i - 1) * 43,
-          cy = y + 80 * k,
-          pts = [];
-        for (let j = 0; j < 10; j++) {
-          const r = j % 2 ? 7 : 16,
-            an = -Math.PI / 2 + (j * Math.PI) / 5;
-          pts.push([cx + Math.cos(an) * r, cy + Math.sin(an) * r]);
-        }
-        this.polygon(pts, i < stars ? C.amber : '#10253899', i < stars ? C.amber : C.muted);
-      }
-      this.text('reason', s.reason, dx, y + 116 * k, 13, won ? C.muted : C.red, dw, center);
-      for (const [i, label, value] of [
-        [0, '任务评分', s.score],
-        [1, '击落敌机', s.kills],
-        [2, '残骸回收', s.recovered],
-        [
-          3,
-          '飞行时间',
-          `${Math.floor((s.tick * DT) / 60)
-            .toString()
-            .padStart(2, '0')}:${Math.floor((s.tick * DT) % 60)
-            .toString()
-            .padStart(2, '0')}`,
-        ],
-      ] as const) {
-        const yy = y + (153 + i * 29) * k;
-        this.text('stat-label' + i, label, dx, yy, 14, C.muted, dw * 0.55);
-        this.text(
-          'stat' + i,
-          String(value),
-          dx + dw * 0.55,
-          yy,
-          17,
-          C.white,
-          dw * 0.45,
-          right,
-          true,
-        );
-        this.line(dx, yy + 14, a.right, yy + 14, C.edge);
-      }
-      this.text(
-        'rating-note',
-        won ? '星级：完成任务、机体 ≥50% / ≥80%' : '保持高度，避开山体再试一次。',
-        dx,
-        y + 282 * k,
-        11,
-        C.muted,
-        dw,
-        center,
-      );
-      this.text(
-        'result-practice',
-        practice
-          ? '试玩或辅助 · 不记录成绩与解锁'
-          : s.status === 'won'
-            ? o.settlement ||
-              `已记录 ${s.mission.title} · ${p.completed[s.mission.id]?.medal || 0} 星`
-            : '失败不解锁 · 可立即重试',
-        x + 10,
-        b - 23,
-        12,
-        C.white,
-        w * 0.49,
-      );
-      const bw = (dw - 10) / 2;
-      this.button(won ? 'next' : 'home', won ? '下一任务' : '机库', dx, b - 49, bw, 48);
-      this.button('restart', '再出击', dx + bw + 10, b - 49, bw, 48, true);
-    } else if (screen === 'settings') {
-      this.header('设置', 'back');
-      const top = y + 68,
-        dh = h - 81,
-        nav = Math.min(133, w * 0.18),
-        middle = w * 0.45,
-        dx = x + nav + 14;
-      this.plate(x, top, nav, dh, '#071b2ba8');
-      this.plate(x + 5, top + 8, nav - 10, 45, '#51432db0', C.amber, 4);
-      this.icon('settings', x + 23, top + 30, 19, C.amber);
-      this.text('settings-category', '飞行偏好', x + 43, top + 30, 14, C.amber, nav - 45);
-      this.icon('plane', x + nav / 2, top + 119, 38, C.muted);
-      this.text(
-        'settings-note',
-        '随时调整\n返回后继续',
-        x,
-        top + 176,
-        12,
-        C.muted,
-        nav,
-        center,
-        false,
-        2,
-      );
-      this.plate(dx, top, middle, dh, '#071b2bbd');
-      for (const [id, label, on, i] of [
-        ['sound', '音效', !p.muted, 0],
-        ['reduced', '减弱动态', p.reduced, 1],
-      ] as const) {
-        const yy = top + 19 + i * 79;
-        this.hot(id, label, dx + 12, yy, middle - 24, 56);
-        this.icon(id, dx + 30, yy + 25, 20);
-        this.text(id + 'label', label, dx + 50, yy + 25, 15, C.white, middle - 130);
-        const tx = dx + middle - 67;
-        this.plate(tx, yy + 12, 48, 25, on ? '#258b9b' : '#364a54', on ? C.cyan : C.edge, 12);
-        this.circle(tx + (on ? 35 : 13), yy + 24.5, 9, C.white, '');
-        this.text(
-          id + 'desc',
-          id === 'sound' ? (on ? '已开启战斗与引擎音效' : '已静音') : '降低镜头与场景动态',
-          dx + 20,
-          yy + 56,
-          11,
-          C.muted,
-          middle - 40,
-        );
-      }
-      const sy = top + 181;
-      this.hot('sensitivity', '操纵灵敏度', dx + 12, sy, middle - 24, 58);
-      this.text('sensitivity-label', '操纵灵敏度', dx + 20, sy + 10, 14, C.white, middle - 40);
-      const opts = [0.7, 1, 1.3],
-        sliderW = middle - 104,
-        sx = dx + 26;
-      this.line(sx, sy + 39, sx + sliderW, sy + 39, C.muted, 3);
-      for (let i = 0; i < 3; i++) this.circle(sx + (i * sliderW) / 2, sy + 39, 3, C.muted, '');
-      this.circle(sx + (opts.indexOf(p.sensitivity) * sliderW) / 2, sy + 39, 7, C.white, C.cyan);
-      this.text(
-        'sensitivity-value',
-        p.sensitivity.toFixed(1) + '×',
-        dx + middle - 62,
-        sy + 39,
-        14,
-        C.cyan,
-        44,
-        right,
-      );
-      const rx = dx + middle + 14,
-        rw = a.right - rx;
-      this.plate(rx, top, rw, dh, '#071b2ba8');
-      this.text('operation-title', '操纵示意', rx + 12, top + 22, 14, C.white, rw - 24);
-      this.diagram(rx + 12, top + 54, rw - 24, 100);
-      this.text(
-        'operation-help',
-        '左摇杆转向 / 升降\n长按开火 / 加速\n点按导弹 / 扫描',
-        rx + 12,
-        top + 221,
-        12,
-        C.muted,
-        rw - 24,
-        Label.HorizontalAlign.LEFT,
-        false,
-        3,
-      );
-    } else if (screen === 'help') {
-      this.header('飞行手册', 'back');
-      const top = y + 72,
-        cw = w * 0.44,
-        dx = x + cw + 26,
-        dw = w - cw - 26;
-      this.plate(x, top, cw, h - 83, '#071b2ba8');
-      this.text(
-        'help-lead',
-        '驾驶与武器',
-        x + 18,
-        top + 26,
-        20,
-        C.white,
-        cw - 36,
-        Label.HorizontalAlign.LEFT,
-        true,
-      );
-      this.diagram(x + 22, top + 58, cw - 44, 100);
-      this.text(
-        'help-thumb',
-        '左侧驾驶，松手回平。触地即坠毁。\n右侧长按开火或加速。',
-        x + 18,
-        top + 215,
-        15,
-        C.white,
-        cw - 36,
-        Label.HorizontalAlign.LEFT,
-        false,
-        2,
-      );
-      for (const [i, icon, title, body] of [
-        [0, 'missile', '锁定与导弹', `前方 25° / ${MISSILE_RANGE / 1000} km 内锁定。`],
-        [1, 'fire', '热量与护盾', '机炮过热会冷却；护盾不能抵挡撞山。'],
-        [2, 'scan', '扫描回收', '吸引残骸，补充护盾、能量并获得分数。'],
-      ] as const) {
-        const yy = top + 19 + i * 71;
-        this.icon(icon, dx + 12, yy + 1, 20, C.amber);
-        this.text(
-          'help-title' + i,
-          title,
-          dx + 34,
-          yy,
-          16,
-          C.white,
-          dw - 34,
-          Label.HorizontalAlign.LEFT,
-          true,
-        );
-        this.text(
-          'help-body' + i,
-          body,
-          dx,
-          yy + 32,
-          13,
-          C.muted,
-          dw,
-          Label.HorizontalAlign.LEFT,
-          false,
-          2,
-        );
-      }
-      this.text(
-        'keyboard',
-        'WASD / 方向键 · 空格开火\nShift 加速 · E 导弹 · Q 扫描 · Esc 暂停',
-        dx,
-        b - 26,
-        12,
-        C.cyan,
-        dw,
-        Label.HorizontalAlign.LEFT,
-        false,
-        2,
-      );
-    } else if (screen === 'supply') {
-      this.rect(0, 0, this.width, this.height, '#02121cbf');
-      const pw = Math.min(450, w - 26),
-        px = x + (w - pw) / 2,
-        py = y + h * 0.5 - 119;
-      this.plate(px, py, pw, 238, '#071c2bf5', C.edge);
-      this.text('supply-title', '空中补给', px + 17, py + 39, 25, C.amber, pw - 34, center, true);
-      this.text(
-        'supply-help',
-        '完整观看一次广告，获得 40 护盾和 2 枚导弹。\n本局限一次，使用后不解锁任务或计入排名。',
-        px + 15,
-        py + 108,
-        15,
-        C.white,
-        pw - 30,
-        center,
-        false,
-        2,
-      );
-      this.button('cancel', '返回暂停', px + 14, py + 163, pw / 2 - 20, 52);
-      this.button(
-        'claim',
-        this.adBusy ? '正在播放' : '观看广告',
-        px + pw / 2 + 6,
-        py + 163,
-        pw / 2 - 20,
-        52,
-        true,
-        '',
-        this.adBusy,
-      );
+      if (!o.inspecting) this.rect(0, 0, this.width, this.height, '#041526bc');
+      new FlightDeck(o, this).draw();
+    } else {
+      if (screen === 'playing') this.hud(s, practice, p.reduced);
+      else cockpit(this, screen, s, p, practice);
+      if (o.battle) o.overlay(this);
     }
-    if (!o.current) o.overlay(this);
     for (const [id, l] of this.labels) if (!this.seen.has(id)) l.node.active = false;
   }
   dispose() {
     this.disposed = true;
     this.cover.spriteFrame?.destroy();
+    for (const f of this.symbols) f?.destroy();
     for (const c of this.cards) c.spriteFrame?.destroy();
     this.root.destroy();
     this.camera.node.destroy();

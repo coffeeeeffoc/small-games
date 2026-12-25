@@ -103,7 +103,12 @@ try {
   await a.waitForFunction(() => globalThis.lockAcquired);
   await tap(a, 'sound');
   await tap(a, 'reduced');
-  await tap(b, 'sensitivity');
+  const pane = await snap(b);
+  const slider = pane.controls.find((c) => c.id === 'sensitivity');
+  await b.touchscreen.tap(
+    (slider.x + 12 + (slider.w - 24) * 0.8) * pane.scale,
+    (slider.y + slider.h / 2) * pane.scale,
+  );
   assert.equal((await saved(a)).version, 1, 'blocked callbacks do not bypass the lock');
   await tap(a, 'back');
   assert.equal(

@@ -99,7 +99,7 @@ export class NullRange extends Component {
       },
       menu: (name) => {
         this.returnScreen = 'home';
-        this.change(name as Screen);
+        this.change(name === 'online' ? 'online' : 'station');
       },
       enter: (state) => {
         this.state = state;
@@ -108,7 +108,9 @@ export class NullRange extends Component {
       },
       resume: () => this.change('playing'),
       bind: () => this.syncAccount(),
-      canBind: () => ['home', 'online', 'station'].includes(this.screen),
+      canBind: () =>
+        ['home', 'online', 'station', 'missions', 'prepare'].includes(this.screen) ||
+        (['settings', 'help'].includes(this.screen) && this.returnScreen === 'home'),
       reduced: () => this.progress.reduced,
       practice: () => !!web.SmallGamesDev?.isEnabled(),
       ready: () => this.world?.ready,
@@ -146,6 +148,7 @@ export class NullRange extends Component {
       this.ui,
       (id) => this.action(id),
       () => this.screen === 'playing' && this.state.status === 'running',
+      (value) => this.setSensitivity(value),
     );
     game.on(Game.EVENT_HIDE, this.hide, this);
     view.on('canvas-resize', this.resize, this);
@@ -180,6 +183,8 @@ export class NullRange extends Component {
         safe: this.ui.safe,
         controls: this.ui.controls,
         atlasReady: this.ui.atlasReady,
+        insigniaReady: this.ui.insigniaReady,
+        slider: this.ui.previewSensitivity ?? this.progress.sensitivity,
         audio: {
           muted: this.progress.muted,
           engine: this.engine.playing,
@@ -279,7 +284,13 @@ export class NullRange extends Component {
     this.progress.best = best;
     const chosen = h.storage.read(h.key('craft'), 'falcon');
     this.progress.selectedCraft = craftUnlocked(this.progress, chosen) ? chosen : 'falcon';
-    if (['home', 'online', 'station'].includes(this.screen)) this.selectNext();
+    if (['home', 'online', 'station', 'help', 'settings'].includes(this.screen)) this.selectNext();
+    else if (this.screen === 'missions' || this.screen === 'prepare') {
+      // An early tap can beat guest login. Keep a valid choice and never send
+      // an old local-only craft or locked mission into a cloud run.
+      if (!missionUnlocked(this.progress, this.state.mission.id)) this.selectNext();
+      else this.state = createRun(this.state.mission, craftById(this.progress.selectedCraft));
+    }
   }
   begin(trial?: string) {
     const o = this.ops;
@@ -358,6 +369,17 @@ export class NullRange extends Component {
       }
     }
   }
+  setSensitivity(value: number) {
+    if (
+      this.screen !== 'settings' ||
+      this.archive.closingSettings ||
+      this.progress.sensitivity === value
+    )
+      return;
+    this.progress.sensitivity = value;
+    this.persistField('sensitivity');
+    this.draw();
+  }
   action(id: string) {
     if (this.archive.closingSettings) return;
     const o = this.ops;
@@ -381,8 +403,13 @@ export class NullRange extends Component {
       return;
     }
     if (id === 'privacy' && this.screen === 'home') {
-      o?.push('privacy');
-      this.draw();
+      o.open('policy');
+      return;
+    }
+    if (this.screen === 'home' && id.startsWith('page:')) {
+      const section = id.slice(5);
+      o.open(section);
+      if (['friends', 'mail', 'profile', 'ranks'].includes(section) && o.team.online) o.refresh();
       return;
     }
     if (id === 'station' || id === 'online') {
@@ -438,7 +465,7 @@ export class NullRange extends Component {
     }
 
     if (id === 'prepare' || id === 'prepare-detail') {
-      this.returnScreen = 'missions';
+      this.returnScreen = this.screen === 'home' ? 'home' : 'missions';
       this.change('prepare');
       return;
     }
@@ -460,6 +487,8 @@ export class NullRange extends Component {
     if (id === 'pause') {
       if (this.screen === 'playing') this.change('paused');
       else if (this.screen === 'paused') this.change('playing');
+      else if (['settings', 'help', 'prepare'].includes(this.screen)) this.action('back');
+      else if (this.screen === 'missions') this.action('home');
       return;
     }
     if (id === 'resume' && this.screen === 'paused') {
@@ -468,6 +497,8 @@ export class NullRange extends Component {
     }
     if (id === 'home') {
       o.cancel();
+      if (!missionUnlocked(this.progress, this.state.mission.id) || this.screen === 'result')
+        this.selectNext();
       if (this.practice) {
         o.gearTrial = '';
         this.selectNext();
@@ -496,7 +527,8 @@ export class NullRange extends Component {
       return;
     }
     if (this.screen !== 'settings') return;
-    let changed: 'muted' | 'reduced' | 'sensitivity';
+    if (id === 'reset-sensitivity') return this.setSensitivity(1);
+    let changed: 'muted' | 'reduced';
     if (id === 'sound') {
       changed = 'muted';
       this.progress.muted = !this.progress.muted;
@@ -505,10 +537,6 @@ export class NullRange extends Component {
     } else if (id === 'reduced') {
       changed = 'reduced';
       this.progress.reduced = !this.progress.reduced;
-    } else if (id === 'sensitivity') {
-      changed = 'sensitivity';
-      const options = [0.7, 1, 1.3];
-      this.progress.sensitivity = options[(options.indexOf(this.progress.sensitivity) + 1) % 3];
     } else return;
     this.persistField(changed);
     this.draw();
