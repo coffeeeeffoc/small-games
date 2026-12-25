@@ -437,6 +437,71 @@ export function isReviewedMossIconReplacement({
   }
 }
 
+// The 2.3 audio repack is four partial renames plus a new bank. The ten
+// retired store assets are replaced together. Pin both complete directories
+// and their indexes; leave all paths in ordinary consumer selection.
+export function reviewedCiyuReplacements(removed, catalog, tree) {
+  const source = 'games/local/letters-words2';
+  const changes = removed.filter(({ paths }) => paths.some((p) => p.startsWith(source + '/')));
+  if (changes.length !== 14) return new Set();
+  const games = catalog.standaloneGames.filter(
+    (g) => g.id === 'letters-words2' || g.source === source,
+  );
+  if (
+    games.length !== 1 ||
+    games[0].id !== 'letters-words2' ||
+    games[0].source !== source ||
+    catalog.gameSources.filter((s) => s === source).length !== 1
+  )
+    return new Set();
+  // Exact git diff --find-renames --diff-filter=DR, including scores and both paths.
+  const rows = changes.map(({ status, paths }) => JSON.stringify([status, ...paths])).sort();
+  if (
+    createHash('sha256').update(JSON.stringify(rows)).digest('hex') !==
+    'dbf8eada447c5b1c7e5cfbfc2033c0e0974ea79c60c09b7ed98898878ab47d0d'
+  )
+    return new Set();
+  const entries = [
+    [
+      'assets/voice-banks',
+      '040000 tree',
+      '5fe38b9ae4c09dd3c4dbe4934c1fac1e6355ca27',
+      'fca7f51014f8d500bde8e2057e8b3ef5aa8e4c9d',
+    ],
+    [
+      'voyage/web-banks.js',
+      '100644 blob',
+      '1b81e4b8f45d91d55bbf29818814e82dcd853165',
+      'df0e79f1eeaad467894c676cdd1ada9b8c9cb5c4',
+    ],
+    [
+      'publishing/gameplay',
+      '040000 tree',
+      '72dab3aca15840dd781713651224f5e1af599a15',
+      '92d638ab2276259d5262252dfc3a625f5205755d',
+    ],
+    [
+      'publishing/SHA256SUMS',
+      '100644 blob',
+      '1248c7c67b9d4f3d66c618e02d310fff5ead5e1a',
+      'f469c67837113c683322b12d654b532c9116a7f8',
+    ],
+  ];
+  try {
+    for (const [name, mode, before, after] of entries) {
+      const file = source + '/' + name;
+      if (
+        tree.readBaseEntry(file) !== mode + ' ' + before + '\t' + file + '\n' ||
+        tree.readHeadEntry(file) !== mode + ' ' + after + '\t' + file + '\n'
+      )
+        return new Set();
+    }
+    return new Set(changes);
+  } catch {
+    return new Set();
+  }
+}
+
 export function isGameSource(value) {
   return typeof value === 'string' && GAME_SOURCE.test(value);
 }
@@ -854,10 +919,12 @@ export async function main(env = process.env, root = ROOT, fetchFn = fetch) {
         ...localRetirementFileScopes(retirementContext),
         ...gameRenameFileScopes(retirementContext),
       ]);
+      const ciyuReplacements = reviewedCiyuReplacements(removed, catalog, retirementContext);
       if (
         removed.some(
           (change) =>
             change.paths.some((file) => !isDocumentation(file) && !isKnownNonPagesPath(file)) &&
+            !ciyuReplacements.has(change) &&
             !isReviewedCleanupDeletion({
               change,
               ...catalog,

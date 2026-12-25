@@ -5,6 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { chromium, browserOptions, savedValue } from './browser-helpers.mjs';
 import { modes, spelling, listening, keyFor, tileModes } from '../voyage/lesson.js';
 import { entriesOf } from '../voyage/lexicon.js';
+import { findSpelling, restoreProgress } from '../engine.js';
 import { openAtlas, unpackTextbook } from '../voyage/school.js';
 import atlas from '../voyage/atlas-id.js';
 import { fileURLToPath } from 'node:url';
@@ -93,6 +94,171 @@ const selectAmount = async (p, n) => {
   await tap(p, '完成');
 };
 const finish = '查看收获  →';
+async function tide() {
+  const p = await phone();
+  const snap = async (name) => {
+    await shot(p, 'tide-' + name);
+    if (errors.length) throw Error(errors.join('\n'));
+  };
+  const tile = (id) => p.locator('[data-tile-id="' + id + '"]');
+  const saved = async () => JSON.parse(await read(p, 'ciyu-progress'));
+  const contents = () => p.locator('.voyage-reader').textContent();
+  await snap('home');
+  await tap(p, '设置');
+  assert.equal(await p.locator('#settings-dialog').count(), 1);
+  assert.equal(await by(p, '设置').count(), 0);
+  await snap('settings');
+  await tap(p, '返回', '学习日历');
+  await snap('calendar');
+  await tap(p, '调整计划');
+  await snap('plan');
+  await tap(p, '增加新学次数');
+  assert.equal((await profile(p)).learnHits, 4);
+  await tap(p, '减少新学次数', '查看学习日历', '安排 wave');
+  await snap('word');
+  await tap(p, '查看单词');
+  await snap('detail');
+  await tap(p, '返回', '返回', '返回', '学习');
+  await snap('learn');
+  await tap(p, '首页', p.locator('#focus-button'));
+  const initial = await saved();
+  const game = restoreProgress(initial.entries, initial.completed, Math.random, initial.board);
+  const path = findSpelling(game, game.activeWordId);
+  const chosen = game.words.find((e) => e.id === game.activeWordId);
+  const prefix = path.slice(0, Math.min(3, path.length - 1));
+  for (const id of prefix) await tap(p, tile(id));
+  await snap('play');
+  await tap(p, p.locator('#pause-button'));
+  await snap('pause');
+  await tap(p, p.locator('#pause-settings'), '返回');
+  await p.locator('#pause-dialog[open]').waitFor();
+  await tap(p, p.locator('#pause-dialog [data-close]').first());
+  if (prefix.length === 3) {
+    await tap(p, p.locator('[data-selection-index="1"]'));
+    assert.equal(await p.locator('.answer-slot').nth(2).textContent(), chosen.word[2]);
+    assert.deepEqual((await saved()).board.gaps, [1]);
+    await tap(p, tile(prefix[1]));
+  }
+  for (const id of path.slice(prefix.length)) await tap(p, tile(id));
+  await screen(p, 'catch');
+  await snap('reveal');
+  assert.ok((await contents()).includes(chosen.word));
+  assert.match(await contents(), /名词|缩写/);
+  await tap(p, '播放读音', '收藏');
+  await by(p, '已收藏').waitFor();
+  await tap(p, '查看复习日期');
+  await screen(p, 'timeline');
+  await tap(p, '返回');
+  await screen(p, 'catch');
+  assert.equal((await saved()).completed.length, 1);
+  await p.touchscreen.tap(180, 300);
+  await p.locator('#board').waitFor({ state: 'visible' });
+  await tap(p, p.locator('#forget-button'));
+  await screen(p, 'catch');
+  await snap('forgot');
+  const after = await saved();
+  assert.equal(after.completed.length, 2);
+  assert.equal(after.wordFlow.current, 0);
+  assert.equal(after.review.length, 1);
+  assert.ok((await contents()).startsWith(after.review[0].word));
+  await tap(p, '轻触继续');
+  await tap(p, p.locator('#play-home'));
+  await screen(p, 'home');
+  await p.context().close();
+  console.log(
+    'Tide UI verified a single settings page, calendar, schedule, positional edit, reveal and forgotten card',
+  );
+}
+async function dailyPlan() {
+  const p = await phone();
+  await tap(p, '学习日历', '调整计划', '5 词', '查看学习日历', '开始今日学习');
+  await screen(p, 'practice');
+  const deck = await read(p, 'bag');
+  let s = await run(p);
+  assert.equal(deck.length, 5);
+  assert.equal(s.total, 15);
+  assert.equal(s.daily.intro.length, 5);
+  await shot(p, 'tide-intro');
+  await tap(p, '下一张', '跳过预习');
+  s = await run(p);
+  assert.equal(s.daily.intro.length, 0);
+  assert.equal(s.done, 0);
+  assert.equal(s.daily.day, Math.floor((Date.now() + 8 * 3600000) / 86400000));
+  let missed = false;
+  for (let i = 0; i < 24; i++) {
+    const e = deck[s.order[s.done]];
+    if (!missed) {
+      await tap(p, '忘了');
+      missed = true;
+    } else if (spelling.includes(s.type)) {
+      for (const ch of keyFor(s, e)) await tap(p, '输入 ' + ch);
+      await tap(p, '检查拼写');
+    } else {
+      const j = s.choices.findIndex((o) => o.word === e.word);
+      assert(j >= 0);
+      await tap(p, p.locator('[data-voyage^="' + 'ABCD'[j] + ' "]').first());
+    }
+    s = await run(p);
+    assert.equal(s.done, i + 1);
+    if (i === 0) {
+      assert.equal(s.total, 16);
+      await shot(p, 'tide-retry');
+      await tap(p, '查看复习日期', '返回');
+      assert.equal((await run(p)).done, 1);
+    }
+    if (s.settled) {
+      await tap(p, finish);
+      break;
+    }
+    await tap(p, '继续  →');
+    if (i === 3) {
+      await tap(p, '暂停', '返回首页');
+      await p.reload();
+      await screen(p, 'home');
+      await tap(p, '继续练习');
+    }
+    s = await run(p);
+  }
+  await screen(p, 'summary');
+  assert.equal(s.correct, 15);
+  await shot(p, 'tide-summary');
+  await tap(p, '学习日历');
+  await shot(p, 'tide-complete');
+  assert.equal(await by(p, '开始今日学习').count(), 0);
+  // Four missed dates must be visible in the rescheduled word's original date.
+  const completedDay = s.daily.day;
+  await p.clock.setFixedTime(new Date((completedDay + 5) * 86400000));
+  await p.reload();
+  await screen(p, 'home');
+  await tap(p, '学习日历');
+  const reader = p.locator('.voyage-reader');
+  assert.match(await reader.textContent(), /复习 5.*补学/);
+  await tap(p, '安排 ' + deck[0].word);
+  const due = new Date((completedDay + 1) * 86400000);
+  const expected = (due.getUTCMonth() + 1) + ' 月 ' + due.getUTCDate() + ' 日';
+  assert((await reader.textContent()).includes('原定 ' + expected + '复习，今天接着练。'));
+  assert.match(await reader.textContent(), /今天，复习 1 · 0\/2/);
+  await shot(p, 'tide-make-up');
+  await p.context().close();
+  console.log(
+    'Daily review verified mixed questions, forgotten card requeue, pause, reload and 5 completed words',
+  );
+}
+async function planCopy() {
+  const p = await phone(320, 568);
+  const reader = p.locator('.voyage-reader');
+  await tap(p, '学习日历', '调整计划', '增加新学次数', '增加新学次数', '增加复习次数');
+  assert.match(await reader.textContent(), /新学独立答对 5 次，每轮复习独立答对 3 次/);
+  await p.reload();
+  await screen(p, 'home');
+  await tap(p, '前往错词本');
+  assert.match(await reader.textContent(), /移出错词本。新词独立答对 5 次算初步掌握。每轮复习独立答对 3 次/);
+  await tap(p, '已初步掌握');
+  assert.match(await reader.textContent(), /已初步掌握.*新词独立答对 5 次/);
+  assert.doesNotMatch(await reader.textContent(), /移出错词本|连续三次/);
+  await shot(p, 'tide-targets');
+  await p.context().close();
+}
 async function playAll() {
   const p = await phone(320, 568, async (p) => {
     await p.addInitScript(() => {
@@ -108,7 +274,7 @@ async function playAll() {
   await shot(p, 'compact-home');
   await tap(p, '学习');
   await selectAmount(p, 1);
-  await tap(p, '今日');
+  await tap(p, '首页');
   for (const [mode, [name]] of Object.entries(modes)) {
     const cat = tileModes.includes(mode) ? '游乐' : '学习';
     await tap(p, cat);
@@ -135,7 +301,9 @@ async function playAll() {
       if (type === 'cards') {
         assert(state.reverse);
         assert.equal(await by(p, '播放读音').count(), 0);
-        await tap(p, '想好了，翻看英文', '记得');
+        await p.touchscreen.tap(160, 211);
+        await by(p, '记得').waitFor();
+        await tap(p, '记得');
       } else if (type === 'pair') {
         const index = state.pairs.left.find((i) => !state.pairs.done.includes(i));
         const item = deck[state.order[state.batchStart + index]];
@@ -177,7 +345,7 @@ async function playAll() {
     await tap(p, finish);
     await screen(p, 'summary');
     assert.equal(await by(p, '额外领取 10 金币').count(), 0, 'ads hidden on unsupported hosts');
-    await tap(p, '返回今日');
+    await tap(p, '返回首页');
     await screen(p, 'home');
     console.log('Touch', mode, state.correct);
   }
@@ -253,10 +421,10 @@ async function library() {
   await screen(p, 'practice');
   await p.reload();
   await screen(p, 'home');
-  await tap(p, '继续练习', '暂时想不起来', finish);
+  await tap(p, '继续练习', '忘了', finish);
   await screen(p, 'summary');
   assert.equal((await run(p)).wrong[0], 'hamburger');
-  await tap(p, '返回今日', '我的', '离线缓存');
+  await tap(p, '返回首页', '我的', '离线缓存');
   await by(p, '清理全部下载缓存').waitFor();
   await shot(p, 'cache');
   const dl = p.waitForEvent('download');
@@ -436,7 +604,7 @@ async function personal() {
       };
     }),
   );
-  await tap(p, '编辑  ›', '收起首页游戏区', '单词卡', '语境填空', '记忆方法', '完成');
+  await tap(p, '编辑常用', '收起首页游戏区', '单词卡', '语境填空', '记忆方法', '完成');
   await p.reload();
   await screen(p, 'home');
   assert.equal(await p.locator('#focus-button').isVisible(), false);
@@ -468,7 +636,7 @@ async function personal() {
   await offer('completed');
   assert.equal((await profile(p)).wallet.balance, 20);
   assert.equal(await by(p, '额外领取 10 金币').count(), 0);
-  await tap(p, '返回今日', '我的', '前往签到任务', '签到 +30 金币');
+  await tap(p, '返回首页', '我的', '前往签到任务', '签到 +30 金币');
   assert.equal((await profile(p)).wallet.balance, 50);
   await tap(p, '去小铺', '转场', '扬帆', '购买 · 20 金币', '确认', '立即装备', '结束预览');
   await tap(p, '音效', '水滴', '购买 · 15 金币', '确认', '立即装备', '结束预览');
@@ -505,21 +673,21 @@ async function dataSafety() {
   watch(q);
   await q.goto(base);
   await screen(q, 'home');
-  await tap(p, '每日计划', '30 词');
+  await tap(p, '学习日历', '调整计划', '30 词');
   assert.equal((await profile(p)).goal, 30);
-  await tap(q, '每日计划', '100 词', '返回');
+  await tap(q, '学习日历', '调整计划', '100 词', '返回', '返回');
   await screen(q, 'home');
   assert.equal((await profile(q)).goal, 30, 'other tab cannot overwrite a newer save');
   await shot(q, 'stale-tab');
   await q.reload();
   await screen(q, 'home');
-  await tap(q, '我的', '设置 ›');
+  await tap(q, '设置');
   assert.equal(await by(q, '开发试玩').count(), 0);
   await p.context().close();
 
   const r = await phone(390, 844, null, base + '?dev=1');
-  await tap(r, '我的', '设置 ›', '开发试玩', '1 词', '金色星屑', '第 23 站', '开始练习');
-  await tap(r, r.locator('[data-voyage^="B "]').first(), finish, '返回今日');
+  await tap(r, '设置', '开发试玩', '1 词', '金色星屑', '第 23 站', '开始练习');
+  await tap(r, r.locator('[data-voyage^="B "]').first(), finish, '返回首页');
   await screen(r, 'home');
   assert.equal(await read(r, 'run'), null);
   assert.equal((await profile(r))?.wallet.balance || 0, 0);
@@ -586,6 +754,11 @@ async function launchChoice() {
   const modal = p.locator('#voyage-privacy');
   const online = () => p.evaluate(() => !!globalThis.serviceEnabled);
   const action = (text) => modal.getByRole('button', { name: text, exact: true });
+  assert.equal(await modal.isVisible(), false);
+  assert.equal(await online(), false);
+  assert.equal(await p.locator('[data-voyage*="隐私"]').count(), 0);
+  await shot(p, 'first-open');
+  await tap(p, '我的', '前往海岛社区', '进入在线社区');
   await modal.waitFor({ state: 'visible' });
   await shot(p, 'launch-choice');
   assert.equal(await online(), false);
@@ -596,7 +769,7 @@ async function launchChoice() {
   assert.match(await modal.textContent(), /访客标识/);
   assert.match(await modal.textContent(), /好友关系、邀请和消息/);
   assert.match(await modal.textContent(), /在线钱包/);
-  await tap(p, action('返回'), action('仅本机学习'));
+  await tap(p, action('返回'), action('仅本机学习'), '返回', '首页');
   await tap(
     p,
     '选词库',
@@ -614,7 +787,7 @@ async function launchChoice() {
   await shot(p, 'privacy-home');
   assert.ok(!(await modal.isVisible()));
   assert.equal(await online(), false);
-  await tap(p, '隐私政策', action('返回'), action('同意并开启联网'));
+  await tap(p, '设置', '隐私政策与联网选择', action('同意并开启联网'), '返回');
   await p.waitForFunction(() => globalThis.serviceEnabled);
   function mockService(social) {
     const requests = [];
@@ -668,14 +841,22 @@ async function launchChoice() {
   await p.reload();
   await screen(p, 'home');
   await p.waitForFunction(() => globalThis.serviceEnabled);
-  await tap(p, '隐私政策', action('返回'));
+  await tap(p, '设置', '隐私政策与联网选择');
   await Promise.all([p.waitForEvent('load'), action('撤回同意，仅本机学习（将刷新）').tap()]);
   await screen(p, 'home');
   assert.equal(await online(), false);
   assert.ok((await read(p, 'activeDeck')).some((e) => e.word === 'teenage'));
   await p.context().close();
   const old = await phone(390, 844, start);
-  await tap(old, old.getByRole('button', { name: '同意并开启联网' }));
+  await tap(
+    old,
+    '我的',
+    '前往海岛社区',
+    '进入在线社区',
+    old.getByRole('button', { name: '同意并开启联网' }),
+    '返回',
+    '首页',
+  );
   await old.waitForFunction(() => globalThis.serviceEnabled);
   await old.evaluate(mockService, false);
   await tap(old, '我的', '个人资料', '修改本机称呼');
@@ -774,7 +955,7 @@ async function alternateDictation() {
   assert.equal(s.result.entry.word, 'litre');
   assert.equal(s.result.alternative, 'liter');
   await shot(p, 'litre-liter');
-  await tap(p, finish, '返回今日', '学习', '前往查词与选练', '查看 litre');
+  await tap(p, finish, '返回首页', '学习', '前往查词与选练', '查看 litre');
   await screen(p, 'detail');
   await shot(p, 'litre-detail');
   await p.context().close();
@@ -1109,6 +1290,9 @@ async function mirrorOffline() {
 try {
   const only = process.env.CIYU_ONLY?.split(',').filter(Boolean);
   for (const f of [
+    tide,
+    dailyPlan,
+    planCopy,
     playAll,
     library,
     textbooks,

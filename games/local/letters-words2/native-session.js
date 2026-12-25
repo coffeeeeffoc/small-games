@@ -1,6 +1,6 @@
 import {
   createGame, restoreProgress, validateEntries, parseWordList, letters, findSpelling,
-  chooseWord, selectTile, submitWord, undoSelection, clearSelection, reshuffle,
+  chooseWord, selectTile, submitWord, forgetWord, selectionFits, nextLetterIndex, undoSelection, clearSelection, reshuffle,
   getAvailableTiles,
 } from './engine.js';
 import { collections, miniIslands, miniIsland, dailyIsland, seededRandom, validDay } from './challenge.js';
@@ -28,7 +28,7 @@ export function createNativeSession(storage, { now = Date.now, random = Math.ran
     write(mini ? 'ciyu-mini-v1' : daily ? 'ciyu-daily-v1' : 'ciyu-progress', JSON.stringify({
       entries: validateEntries(game.words), completed: game.words.filter(word => word.done).map(word => word.word),
       name, practice, review, elapsedMs: time(), ...(mini ? { mini, dailyStats: stats } : daily ? { challenge: daily, dailyStats: stats } : {}),
-      board: { tiles: game.tiles, boardHeight: game.boardHeight, activeWordId: game.activeWordId, selected: game.selected },
+      board: { tiles: game.tiles, boardHeight: game.boardHeight, activeWordId: game.activeWordId, selected: game.selected, gaps: game.gaps },
     }));
   }
   function restore(record) {
@@ -132,14 +132,22 @@ export function createNativeSession(storage, { now = Date.now, random = Math.ran
       if (!word || !findSpelling(game, word.id)) return null;
       if (mini || daily) stats.hints++;
       markReview();
-      const spelling = letters(word.word).join('');
-      const selected = game.selected.map(id => game.tiles.find(tile => tile.id === id).char).join('');
-      if (!spelling.startsWith(selected)) clearSelection(game);
-      const next = letters(word.word)[game.selected.length];
+      if (!selectionFits(game, word)) clearSelection(game);
+      const next = letters(word.word)[nextLetterIndex(game)];
       hint = getAvailableTiles(game).sort((a, b) => b.z - a.z).find(tile => tile.char === next && !game.selected.includes(tile.id))?.id || null;
       save(); return hint;
     },
     submit,
+    forget() {
+      if (!active()) return { status: 'ignored' };
+      markReview();
+      if (mini || daily) stats.mistakes++;
+      const result = forgetWord(game, rng(`clear:${game.completed}`));
+      hint = null;
+      if (result.won) pause();
+      else save();
+      return result;
+    },
     replay() {
       if (mini) return startIsland('mini', mini, true);
       if (daily) return startIsland('daily', daily, true);

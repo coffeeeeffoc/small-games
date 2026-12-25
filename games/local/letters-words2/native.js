@@ -1,13 +1,14 @@
 import { createNativeSession } from './native-session.js';
 import { createNativeLibrary, nativeToday, readNativeIsland, nativeIslandInvitation } from './native-platform.js';
-import { BOARD, letters, isBlocked, findSpelling } from './engine.js';
+import { drawIcon } from './voyage/icons.js';
+import { BOARD, letters, isBlocked, findSpelling, selectionSlots, nextLetterIndex } from './engine.js';
 import { collections, miniIslands } from './challenge.js';
 import { practiceBatches } from './library.js';
 import {nativeVoyage} from './voyage/native.js';
 import { createRenderer } from './competition-renderer.js';
 
-const C = { bg: '#f6f3e9', ink: '#244e48', muted: '#77877b', orange: '#f28d58', orangeBottom: '#cd7043',
-  mint: '#cde4c4', paper: '#fffdf7', line: '#e2e3d5', tile: '#edf2d9', tileBottom: '#acc49c', blocked: '#a9bbab' };
+const C = { bg: '#f7f3e8', ink: '#153d47', muted: '#516c6c', main: '#096b69', strong: '#074d51',
+  mint: '#dbefe7', paper: '#fffdf6', line: '#ded8c6', tile: '#edf2d9', tileBottom: '#acc49c', blocked: '#a9bbab' };
 
 // Native Canvas pages use the same rules, words and saves as the independent H5 game.
 export function startNativeLettersGame(sdk, config, startNativeCompetition) {
@@ -58,30 +59,37 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
   function start(run) { run(); play(); }
   function soundFeedback() {
     if (soundEnabled) app.fx(app.look['音效']||'wood',true);
-    safe(() => sdk.vibrateShort?.({ type: 'light' }));
+    if(app.p.haptic)safe(() => sdk.vibrateShort?.({ type: 'light' }));
+  }
+  function showCaught(result) {
+    if(!result.word)return;
+    const { game, review, elapsedMs } = session.state;
+    const entry=app.classic(result.word,review,result.won?game.words:null,elapsedMs);
+    if(result.status==='correct')soundFeedback();
+    message=result.rescued?'已整理余牌，继续拾词吧':'点已填的字母可以修改';
+    boardScroll=answerScroll=resultPage=0;
+    change('home');
+    app.revealClassic(entry,result.status==='forgot'?'一起记住它':'拼对了',
+      `${game.completed} / ${game.words.length}`,()=>change('play'));
+  }
+  // Keep five positions visible at 320px and six at 360px without shrinking a hit area.
+  function answerLayout(available, count) {
+    const gap = count < 2 ? 5 : Math.min(5, Math.max(2, Math.floor((available - 44 * count) / (count - 1))));
+    const size = Math.min(47, Math.max(44, (available - Math.max(0, count - 1) * gap) / Math.max(1, count)));
+    return { size, step: size + gap, gap };
   }
   function picked(id) {
     const result = session.pick(id);
     if (result.status === 'blocked') message = '这张牌被压住了，先消除上层字母。';
-    else if (result.status === 'full') message = '答案已满，可以撤回或点击答案格修改。';
-    else if (result.status === 'incorrect') message = '还不是这个单词，撤回再试试。';
-    else if (result.status === 'correct') {
-      app.classic(result.word,session.state.review,result.won?session.state.game.words:null,session.state.elapsedMs);
-      soundFeedback(); message = `${result.word.displayWord || result.word.word} ✓ ${result.rescued ? '已免费整理余牌' : '拼对了！'}`;
-      boardScroll = 0; answerScroll = 0;
-      if (result.won) { resultPage = 0; change('result'); }
-    } else if (result.status !== 'ignored') {
-      soundFeedback(); message = result.status === 'deselected' ? '已撤销这个字母。' : '字母留在原位，拼对整词再一起消除。';
+    else if (result.status === 'full') message = '填满了，点需要修改的字母。';
+    else if (result.status === 'incorrect') message = '还差一点，点拼错的字母就能改。';
+    else if (result.status === 'correct') return showCaught(result);
+    else if (result.status !== 'ignored') {
+      soundFeedback(); message = session.state.game.gaps.length?'下一张牌会填到空出来的位置':'点已填的字母可以修改';
       const count = letters(session.activeWord?.word || '').length, available = boardArea?.answer?.w || viewportWidth - 94;
-      const size = Math.min(47, Math.max(44, (available - Math.max(0, count - 1) * 5) / Math.max(1, count)));
-      answerScroll = Math.max(0, session.state.game.selected.length * (size + 5) - available);
+      const { step, gap } = answerLayout(available, count);
+      answerScroll = Math.max(0, (nextLetterIndex(session.state.game) + 1) * step - gap - available);
     }
-    draw();
-  }
-  function check() {
-    const result = session.submit();
-    if (result.status === 'correct') { app.classic(result.word,session.state.review,result.won?session.state.game.words:null,session.state.elapsedMs); soundFeedback(); boardScroll = 0; answerScroll = 0; message = '拼对了！'; if (result.won) change('result'); }
-    else message = result.status === 'incomplete' ? '还差几个字母，完整拼出再检查。' : '还不是这个单词，撤回再试试。';
     draw();
   }
   function home() { session.pause(); change('home'); }
@@ -222,10 +230,10 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     const down = pressed && pressed.x >= x && pressed.x <= x + w && pressed.y >= y && pressed.y <= y + h;
     const actualY = y + (down ? 3 : 0);
     if (!quiet) {
-      rounded(x, actualY + (down ? 1 : primary ? 5 : 3), w, h, 18, primary ? C.orangeBottom : '#becbb6');
-      rounded(x, actualY, w, h, 18, !enabled ? '#e4e6dc' : fill || (primary ? C.orange : '#e4ecd8'), primary ? undefined : '#c5d1be');
+      rounded(x, actualY + (down ? 1 : primary ? 5 : 3), w, h, 18, primary ? C.strong : '#e8e0cf');
+      rounded(x, actualY, w, h, 18, !enabled ? '#e4e6dc' : fill || (primary ? C.main : C.paper), primary ? undefined : C.line);
     }
-    text(label, x + w / 2, actualY + h / 2, primary ? 18 : 14, enabled ? (quiet ? C.muted : C.ink) : '#9aa28e', 650, 'center');
+    text(label, x + w / 2, actualY + h / 2, primary ? 18 : 14, enabled ? (primary ? C.paper : quiet ? C.muted : C.ink) : '#9aa28e', 650, 'center');
     if (enabled) hit(x, y, w, h, action, id || label);
   }
   function icon(name, x, y, action, label = name) {
@@ -298,11 +306,19 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
   const voyage=nativeVoyage(sdk,config,library,{
     classicLabel:()=>hadProgress ? session.completed ? '看看本岛收获 →' : '继续拾词 →' : '开始拾词 →',
     hasFriend:()=>typeof startNativeCompetition==='function',
+    gameSound:()=>soundEnabled,
+    toggleSound:()=>{
+      soundEnabled=!soundEnabled;session.savePreference('ciyu-sound',String(soundEnabled));
+      if(soundEnabled)soundFeedback();else app.host.sound.fx.stop();
+      draw();
+    },
+    channelSettings:sdk.channelEntry?()=>change('channel'):null,
     legacy(id){
       if(id==='focus-button')return play();
       if(id==='daily-start')return start(()=>session.startDaily(nativeToday()));
       if(id==='friend-button')return openPK();
-      change({'learn-button':'learn','home-help-button':'help','settings-button':'settings','islands-button':'islands'}[id]||'home');
+      if(id==='settings-button')return app.settings();
+      change({'learn-button':'learn','home-help-button':'help','islands-button':'islands'}[id]||'home');
     },
     invalidate(){if(page==='home')draw();},
     changed(){gesture=pressed=null;}
@@ -349,38 +365,50 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
   function drawPlay() {
     const state = session.state, game = state.game, word = session.activeWord;
     const landscape = width > height && width >= 600;
+    const slots = selectionSlots(game);
     const hudX = landscape ? Math.round(viewportWidth * .54) : 18;
     const hudWidth = landscape ? viewportWidth - hudX - 18 : viewportWidth - 36;
     icon('back', 18, top, home, '返回首页'); icon('pause', viewportWidth - 62, top, () => change('pause'), '暂停');
     const shortName = state.mini ? miniIslands.find(island => island.id === state.mini).name : state.daily ? '每日词岛' : state.practice ? '教材练习' : state.name;
-    text(`${shortName}  ${game.completed} / ${game.words.length}`, viewportWidth / 2, top + 22, 13, C.ink, 650, 'center');
-    const clueY = top + 59, clueH = landscape ? 78 : height < 650 ? 98 : 122;
-    rounded(hudX, clueY, hudWidth, clueH, 22, C.paper, '#e0e2d3');
-    text('这一词，怎么拼？', hudX + 20, clueY + (landscape ? 20 : 26), 12, '#82917e');
-    wrap(word?.meaning || '本岛已完成', hudX + 20, clueY + (landscape ? 47 : 59), hudWidth - 124, 25, C.ink, landscape ? 1 : 2, 800);
-    button('换词义 ↗', hudX + hudWidth - 88, clueY + (landscape ? 27 : 36), 78, () => { wordPage = 0; change('words', 'play'); }, { h: 44, fill: '#eaf0df' });
-    if (clueH === 122) text(`${letters(word?.word || '').length} 个字母 · ${word && findSpelling(game, word.id) ? '字母都已露出' : '先揭开上层'}`, hudX + 20, clueY + 103, 12, '#819079');
-    if ((word?.meaning.length || 0) > 18) hit(hudX + 10, clueY + 30, hudWidth - 116, Math.max(44, clueH - 40), () => change('meaning', 'play'), '完整词义');
-    const boardY = landscape ? top + 59 : clueY + clueH + 15, hudHeight = 178;
-    const boardH = Math.max(100, landscape ? height - bottom - boardY : Math.min(370, height - bottom - boardY - hudHeight));
+    wrap(shortName, 66, top+22, viewportWidth-185, 15, C.ink, 1, 700);
+    text(`${game.completed} / ${game.words.length}`,viewportWidth-70,top+22,14,C.ink,650,'right');
+    rounded(66,top+40,viewportWidth-132,4,2,'#e7dfcd');
+    if(game.completed)rounded(66,top+40,(viewportWidth-132)*game.completed/game.words.length,4,2,'#08716c');
+    const clueY = top + 53, clueH = landscape ? 70 : height < 650 ? 74 : 92;
+    rounded(hudX, clueY, hudWidth, clueH, 19, C.paper, '#e4d9c4');
+    wrap(word?.meaning || '本组已完成',hudX+14,clueY+clueH/2-10,hudWidth-81,word?.meaning.length>8?18:24,C.ink,1,800);
+    const buttonY=clueY+clueH/2-22;
+    rounded(hudX+hudWidth-54,buttonY,44,44,13,'#dceee3');
+    drawIcon(ctx,'list',hudX+hudWidth-32,buttonY+22,22,'#096e69');
+    hit(hudX+hudWidth-54,buttonY,44,44,()=>{wordPage=0;change('words','play');},'切换单词');
+    wrap(`${letters(word?.word||'').length} 个字符 · ${word&&findSpelling(game,word.id)?'选亮色的牌':'先换一个词'}`,hudX+14,clueY+clueH/2+16,hudWidth-73,12,'#456962',1);
+    if((word?.meaning.length||0)>6)hit(hudX+8,clueY+6,hudWidth-66,clueH-12,()=>change('meaning','play'),'完整词义');
+    const boardY=landscape?top+53:clueY+clueH+12, hudHeight=186;
+    const boardH=Math.max(100,landscape?height-bottom-boardY:Math.min(480,height-bottom-boardY-hudHeight));
     const boardWidth = landscape ? hudX - 36 : viewportWidth - 36;
     boardArea = { x: 18, y: boardY, w: boardWidth, h: boardH };
-    rounded(18, boardY, boardWidth, boardH, 28, '#e3ead6', '#d5dfc7');
-    const scale = Math.max(44 / BOARD.tileSize, (boardWidth - 18) / BOARD.width);
+    rounded(18,boardY,boardWidth,boardH,24,'#a9ded5');
+    rounded(35,boardY+5,43,43,21,'#f9ecbe');
+    rounded(32,boardY+14,boardWidth-28,boardH-28,Math.min(boardWidth,boardH)*.45,'#a9ded5','#d9f2ed');
+    const scale = Math.max(44 / BOARD.tileSize, Math.min((boardWidth - 18) / BOARD.width, game.boardHeight > 600 ? 1 : (boardH-16)/game.boardHeight));
     const boardX = 18 + (boardWidth - BOARD.width * scale) / 2;
     const scrollMax = Math.max(0, game.boardHeight * scale + 16 - boardH);
     boardScroll = Math.max(0, Math.min(boardScroll, scrollMax));
     ctx.save(); ctx.beginPath(); ctx.rect(20, boardY + 2, boardWidth - 4, boardH - 4); ctx.clip();
     tileTargets = [];
     for (const tile of [...game.tiles].filter(tile => !tile.removed).sort((a, b) => a.z - b.z)) {
-      const x = boardX + tile.x * scale, y = boardY + tile.y * scale - boardScroll, size = tile.size * scale;
+      const x = boardX + tile.x * scale, y = boardY + Math.max(0, (boardH - game.boardHeight * scale)/2) + tile.y * scale - boardScroll, size = tile.size * scale;
       if (y + size < boardY || y > boardY + boardH) continue;
       const blocked = isBlocked(tile, game.tiles), selected = game.selected.includes(tile.id);
-      rounded(x, y + 5, size, size, 13, blocked ? '#91a68f' : selected ? '#d8b06a' : C.tileBottom);
-      rounded(x, y, size, size, 13, blocked ? C.blocked : selected ? '#f7d58b' : C.tile, state.hint === tile.id ? '#dcac49' : blocked ? '#b6c7b4' : '#fbfcef');
-      text(tile.char, x + size / 2, y + size / 2, Math.min(32, size * .5), blocked ? '#698270' : selected ? '#84652e' : '#315c4d', 800, 'center');
-      if (selected) text(game.selected.indexOf(tile.id) + 1, x + size - 9, y + 10, 10, '#84652e', 700, 'center');
-      const target = { x, y: Math.max(boardY + 2, y), w: size, h: Math.max(0, Math.min(boardY + boardH - 2, y + size) - Math.max(boardY + 2, y)), action: () => picked(tile.id), id: tile.id };
+      rounded(x, y + 5, size, size, 13, blocked ? '#528e88' : selected ? '#c98331' : '#bea880');
+      rounded(x, y, size, size, 13, blocked ? '#86bbb6' : selected ? '#ffd17a' : '#fffcef', state.hint === tile.id ? '#be550e' : blocked ? '#98ccc4' : '#fff');
+      text(tile.char, x + size / 2, y + size / 2, Math.min(32, size * .5), blocked ? '#326664' : '#153d47', 800, 'center');
+      if (selected) text(slots.indexOf(tile.id) + 1, x + size - 9, y + 10, 10, '#84652e', 700, 'center');
+      // Subtract only the clipped parts. Subtracting the two screen positions
+      // can round a fully visible 44px card down below the minimum touch size.
+      const cropTop = Math.max(0, boardY + 2 - y);
+      const cropBottom = Math.max(0, y + size - (boardY + boardH - 2));
+      const target = { x, y: y + cropTop, w: size, h: Math.max(0, size - cropTop - cropBottom), action: () => picked(tile.id), id: tile.id };
       // Partial cards absorb taps but need to be fully in view before they can be picked.
       if (target.h > 0) hits.push({ ...target, action: blocked || target.h < 44 ? () => { message = blocked ? '这张牌还被压住，先消除上层。' : '上下滑动，让字母牌完整露出再拾取。'; draw(); } : target.action });
       if (!blocked && target.h >= 44) tileTargets.push({ id: tile.id, char: tile.char, x, y, w: size, h: size });
@@ -392,82 +420,81 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
       rounded(18 + boardWidth - 6, boardY + 10 + (boardH - 20 - thumb) * boardScroll / scrollMax, 3, thumb, 2, '#91ab80');
     }
     const answerY = landscape ? clueY + clueH + 7 : boardY + boardH + 18;
-    text('把答案拼在这里', hudX + 3, answerY + 7, 12, '#7e8e77'); text(`${game.selected.length} / ${letters(word?.word || '').length}`, hudX + hudWidth - 3, answerY + 7, 12, '#7e8e77', 400, 'right');
-    const count = letters(word?.word || '').length, availableW = hudWidth - 58, slotSize = Math.min(47, Math.max(44, (availableW - Math.max(0, count - 1) * 5) / Math.max(1, count)));
-    const slotsWidth = count * (slotSize + 5) - 5, maxAnswer = Math.max(0, slotsWidth - availableW);
+    text('拼写', hudX + 3, answerY + 7, 12, '#7e8e77'); text(`${game.selected.length} / ${letters(word?.word || '').length}`, hudX + hudWidth - 3, answerY + 7, 12, '#7e8e77', 400, 'right');
+    const count = letters(word?.word || '').length, undoWidth = hudWidth < 344 ? 44 : 51;
+    const availableW = hudWidth - undoWidth - (undoWidth === 44 ? 4 : 7);
+    const { size: slotSize, step, gap: slotGap } = answerLayout(availableW, count);
+    const slotsWidth = count * step - slotGap, maxAnswer = Math.max(0, slotsWidth - availableW);
     answerScroll = Math.max(0, Math.min(answerScroll, maxAnswer));
     ctx.save(); ctx.beginPath(); ctx.rect(hudX, answerY + 25, availableW, 53); ctx.clip();
     for (let i = 0; i < count; i++) {
-      const x = hudX + i * (slotSize + 5) - answerScroll, selectedId = game.selected[i];
+      const x = hudX + i * step - answerScroll, selectedId = slots[i];
       if (x + slotSize < hudX || x > hudX + availableW) continue;
-      rounded(x, answerY + 25, slotSize, 47, 10, selectedId ? '#f8e3b3' : '#fffdf6', selectedId ? '#e9d0a2' : '#ced7bd');
+      rounded(x,answerY+25,slotSize,47,11,selectedId?'#ffd17a':'#fffdf6',i===nextLetterIndex(game)?'#08716c':'#b7c9bf');
       if (selectedId) { text(game.tiles.find(tile => tile.id === selectedId)?.char || '', x + slotSize / 2, answerY + 49, 24, C.ink, 750, 'center');
-        if (x >= hudX && x + slotSize <= hudX + availableW) hit(x, answerY + 25, slotSize, 47, () => picked(selectedId), `answer-${i}`); }
+        if (x >= hudX - 0.001 && x + slotSize <= hudX + availableW + 0.001) hit(x, answerY + 25, slotSize, 47, () => picked(selectedId), `answer-${i}`); }
     }
     ctx.restore();
-    button('✓', hudX + hudWidth - 51, answerY + 25, 51, check, { h: 47, primary: true });
-    if (maxAnswer > 0) {
-      hit(hudX, answerY + 25, availableW, 47, () => { answerScroll = Math.min(maxAnswer, answerScroll + availableW); if (answerScroll >= maxAnswer && game.selected.length === 0) answerScroll = 0; draw(); }, '长答案');
-      // Put the filled answer targets above the scroll surface.
-      for (let i = 0; i < game.selected.length; i++) { const x = hudX + i * (slotSize + 5) - answerScroll; if (x >= hudX && x + slotSize <= hudX + availableW) hit(x, answerY + 25, slotSize, 47, () => picked(game.selected[i]), `answer-${i}`); }
+    function tool(label,symbol,x,y,w,h,fn,enabled=true) {
+      const main=!symbol;
+      rounded(x,y+3,w,h,14,main?'#064847':'#e4d9c4');
+      rounded(x,y,w,h,14,main?'#096e69':C.paper,main?'#096e69':'#e4d9c4');
+      if(symbol)drawIcon(ctx,symbol,x+w/2,y+h/2,22,enabled?'#153d47':'#9bb2ab');
+      else text(label,x+w/2,y+h/2,16,'#fff',700,'center');
+      if(enabled)hit(x,y,w,h,fn,label);
     }
-    wrap(message || (scrollMax ? '上下滑动棋盘，拾取完全露出的字母。' : '点选字母牌，按顺序拼出答案。'), hudX + 4, answerY + 91, hudWidth - 8, 11, C.muted, 1);
-    const toolsY = answerY + (landscape ? 100 : 110), gap = 8, toolW = (hudWidth - 3 * gap) / 4;
-    ['撤回', '清空', '重排', '提示'].forEach((label, index) => button(label, hudX + index * (toolW + gap), toolsY, toolW, () => {
-      if (index === 0) { session.undo(); message = '已撤回最后一个字母。'; }
-      if (index === 1) { session.clear(); answerScroll = 0; message = '已清空拼写，字母还在原位。'; }
-      if (index === 2) { session.shuffle(); boardScroll = 0; answerScroll = 0; message = '重新排列好了，已完成的词保留。'; }
-      if (index === 3) {
-        const hintId = session.hint();
-        message = hintId ? '金色边框是下一个字母。' : '先拼能露出的词，或重排继续。';
-        if (hintId) {
-          const tile = game.tiles.find(tile => tile.id === hintId);
-          boardScroll = Math.max(0, Math.min(boardArea.maxScroll, (tile.y + tile.size / 2) * scale - boardArea.h / 2));
-        }
+    tool('撤回','remove',hudX+hudWidth-undoWidth,answerY+25,undoWidth,47,()=>{session.undo();message='点已填的字母可以修改';},game.selected.length>0);
+    wrap(message || '按顺序选字母，拼完整后自动检查',hudX+4,answerY+91,hudWidth-8,12,'#456962',1);
+    const toolsY=answerY+(landscape?102:110),gap=6,toolW=(hudWidth-3*gap)/4,h=landscape?44:48;
+    const xs=i=>hudX+i*(toolW+gap);
+    tool('清空','clear',xs(0),toolsY,toolW,h,()=>{session.clear();answerScroll=0;message='重新拼一次吧';},game.selected.length>0);
+    tool('重排','shuffle',xs(1),toolsY,toolW,h,()=>{session.shuffle();boardScroll=answerScroll=0;message='字母已重排';});
+    tool('提示','hint',xs(2),toolsY,toolW,h,()=>{
+      const hintId=session.hint();
+      message=hintId?'试试金色边框的字母':'先换一个词，或重排字母';
+      if(hintId){
+        const tile=game.tiles.find(tile=>tile.id===hintId);
+        boardScroll=Math.max(0,Math.min(boardArea.maxScroll,(tile.y+tile.size/2)*scale-boardArea.h/2));
       }
-      draw();
-    }, { h: landscape ? 44 : 50, fill: '#eeefdf', enabled: index > 1 || game.selected.length > 0 }));
+    });
+    tool('忘了',null,xs(3),toolsY,toolW,h,()=>showCaught(session.forget()));
     boardArea.maxScroll = scrollMax;
     boardArea.answer = { x: hudX, y: answerY + 25, w: availableW, h: 47, maxScroll: maxAnswer };
   }
   function drawPause() {
-    header('休息一下', play);
-    rounded(viewportWidth / 2 - 58, top + 89, 116, 116, 58, '#e1ead5');
-    ctx.fillStyle = '#527555'; ctx.fillRect(viewportWidth / 2 - 17, top + 128, 11, 39); ctx.fillRect(viewportWidth / 2 + 6, top + 128, 11, 39);
-    text('小岛会等你。', viewportWidth / 2, top + 234, 27, C.ink, 800, 'center');
-    text(`${session.state.game.completed} / ${session.state.game.words.length} 词 · 进度自动保存`, viewportWidth / 2, top + 270, 13, C.muted, 400, 'center');
-    let y = top + 314;
-    button('继续拾词 →', 24, y, viewportWidth - 48, play, { h: 58, primary: true }); y += 76;
-    button(session.state.mini || session.state.daily ? '同题再练一遍' : '换一组单词', 24, y, viewportWidth - 48, () => start(() => session.replay())); y += 65;
-    if (session.state.mini || session.state.daily) { button('邀请朋友同题', 24, y, viewportWidth - 48, share, { fill: C.paper }); y += 65; }
-    button('回到首页', 24, y, viewportWidth - 48, home, { fill: C.paper }); y += 70;
-    if (session.state.mini || session.state.daily) { button('回到自由拾词', 24, y, viewportWidth - 48, () => { session.leaveIsland(); home(); }, { quiet: true, h: 44 }); y += 50; }
-    button('拾词指南', 24, y, (viewportWidth - 61) / 2, () => change('help', 'pause'), { h: 44, quiet: true });
-    button('设置', viewportWidth / 2 + 6, y, (viewportWidth - 61) / 2, () => change('settings', 'pause'), { h: 44, quiet: true });
-    y += 62;
-    maxPageScroll = Math.max(0, y + 25 - (height - bottom));
-  }
-  let channelSettingsBack = 'home';
-  function drawSettings() {
-    header('设置'); title('按自己的节奏。', '声音与反馈');
-    const y = top + 161;
-    rounded(24, y, viewportWidth - 48, 102, 22, C.paper, C.line);
-    text('游戏音效', 44, y + 38, 16, C.ink, 700);
-    text('字母轻响，拼对有回应', 44, y + 67, 13, C.muted);
-    rounded(viewportWidth - 89, y + 29, 44, 44, 15, '#e8eedb');
-    lineIcon('speaker', viewportWidth - 79, y + 39, 24);
-    hit(24, y, viewportWidth - 48, 102, () => {
-      soundEnabled = !soundEnabled; session.savePreference('ciyu-sound', String(soundEnabled));
-      if (soundEnabled) soundFeedback(); else safe(() => sound?.stop()); draw();
-    }, '游戏音效');
-    footer('不计时 · 不限次数');
-    if (sdk.channelEntry) button('B站入口', 24, y + 126, viewportWidth - 48, () => { channelSettingsBack = previous; change('channel', 'settings'); }, { h: 48 });
-    if(previous==='home')button('学习与界面设置',24,y+(sdk.channelEntry?190:126),viewportWidth-48,()=>{home();app.go('prefs');},{h:50,primary:true});
-    maxPageScroll = Math.max(0, y + (sdk.channelEntry ? 267 : 201) - (height - bottom));
+    const {game,mini,daily,practice,name}=session.state;
+    const shortName=mini ? miniIslands.find(i=>i.id===mini).name : daily ? '每日词岛' : practice ? '教材练习' : name;
+    const x=19,w=viewportWidth-x*2, h=height<650?98:Math.min(164,Math.floor(w*.46));
+    icon('back', 10, top, play, '返回');
+    text('已暂停',55,top+22,22,C.ink,800);
+    voyage.banner(ctx,{w:viewportWidth,h:height,top,bottom},x,top+56,w,h);
+    let y=top+56+h;
+    wrap(shortName,x+12,y+23,w-112,17,C.ink,1,750);
+    text(`${game.completed} / ${game.words.length} 词`,viewportWidth-x-12,y+23,16,C.main,700,'right');
+    y+=46;
+    button('继续拾词 →',x,y,w,play,{ h:50,primary:true });y+=63;
+    button(mini||daily?'同题再练一遍':'换一组单词',x,y,w,()=>start(()=>session.replay()),{h:50});y+=63;
+    button('返回首页',x,y,w,home,{h:50});y+=63;
+    const width=(w-10)/2;
+    const options=[
+      ['拾词指南','help',()=>change('help','pause')],
+      ['设置','settings',()=>{home();app.settings(()=>change('pause'));}]
+    ];
+    for (const [i,[label,symbol,action]] of options.entries()){
+      const left=x+i*(width+10);
+      button('',left,y,width,action,{h:50,id:label});
+      drawIcon(ctx,symbol,left+width/2,y+25,23,C.ink);
+    }
+    y+=63;
+    if (mini||daily) {
+      button('邀请朋友同题',x,y,w,share,{quiet:true,h:44});y+=50;
+      button('回到自由拾词',x,y,w,()=>{ session.leaveIsland(); home(); },{quiet:true,h:44});y+=50;
+    }
+    maxPageScroll=Math.max(0,y+12-(height-bottom));
   }
   function drawChannel() {
     const channel = sdk.channelEntry, snapshot = channel.getSnapshot();
-    header('B站入口', () => change('settings', channelSettingsBack)); title(`收藏签 ${snapshot.count || 0} 枚`);
+    header('B站入口', home); title(`收藏签 ${snapshot.count || 0} 枚`);
     channel.menuActions.forEach((action, i) => button(action.label, 24, top + 180 + i * 62, viewportWidth - 48, () => {
       if (action.available === false) { message = '宿主暂不支持此入口'; draw(); return; }
       message = ''; Promise.resolve().then(() => action.run()).catch(error => { message = error.message; }).finally(draw);
@@ -529,12 +556,12 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     maxPageScroll = Math.max(0, top + (message ? 798 : 730) - (height - bottom));
   }
   function drawWords() {
-    header('选择中文词义', play); title('先拼哪一个？', '亮色字母完全露出，就可以拾取。');
+    header('选择要拼的词', play); title('先拼哪一个？', '亮色字母完全露出，就可以拾取。');
     const words = session.state.game.words, size = Math.max(1, Math.floor((height - top - bottom - 225) / 87));
     wordPage = Math.min(wordPage, Math.max(0, Math.ceil(words.length / size) - 1));
     words.slice(wordPage * size, (wordPage + 1) * size).forEach((word, index) => {
       const available = !word.done && Boolean(findSpelling(session.state.game, word.id));
-      card(word.meaning, word.done ? '已完成 ✓' : available ? '字母已露出 · 可以拾取' : '仍有字母被压住', 24, top + 161 + index * 87, viewportWidth - 48, 74, () => { if (!word.done) { session.choose(word.id); boardScroll = 0; answerScroll = 0; message = available ? '已切换词义。' : '这个词还有字母被压住，先揭开上层。'; play(); } }, word.done ? '#e4e7dd' : C.paper);
+      card(word.meaning, word.done ? '已完成 ✓' : available ? '字母已露出 · 可以拾取' : '仍有字母被压住', 24, top + 161 + index * 87, viewportWidth - 48, 74, () => { if (!word.done) { session.choose(word.id); boardScroll = 0; answerScroll = 0; message = available ? '换好词了，开始拼写吧。' : '这个词还有字母被压住，先揭开上层。'; play(); } }, word.done ? '#e4e7dd' : C.paper);
     });
     button('上一页', 24, height - bottom - 56, (viewportWidth - 61) / 2, () => { wordPage--; draw(); }, { h: 44, enabled: wordPage > 0 }); button('下一页', viewportWidth / 2 + 6, height - bottom - 56, (viewportWidth - 61) / 2, () => { wordPage++; draw(); }, { h: 44, enabled: (wordPage + 1) * size < words.length });
   }
@@ -554,7 +581,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     header('拾词指南', () => change(previous)); title('三步，点亮一座岛。', '不计时，不限次数，慢慢来。');
     const offset=previous==='home'?60:0;
     if(offset)button('查看全部玩法与学习指南',24,top+155,viewportWidth-48,()=>{home();app.go('handbook');},{h:46,quiet:true});
-    const help = [['看词义，选目标', '先看中文词义。想换一个目标，点「换词义」查看本局词单。'], ['拾起完全露出的字母', '按拼写顺序点击亮色字母牌。被压住的牌，等上层消失后就能拾起。长棋盘可以上下滑动。'], ['拼对整词，消除一层', '填满答案会自动检查。点答案格可撤销，也能清空、重排或查看提示。长答案可以左右滑动。']];
+    const help = [['看词义，选目标', '先看中文提示。点右侧的词单图标，可以换一个词。'], ['拾起完全露出的字母', '按拼写顺序点击亮色字母牌。被压住的牌，等上层消失后就能拾起。长棋盘可以上下滑动。'], ['拼对后看词卡', '点已填的字母就能修改。想不起来，点「忘了」看词卡。听过读音，轻触词卡继续。']];
     help.forEach(([label, detail], i) => { const y = top + 162 + i * 143+offset; rounded(24, y, viewportWidth - 48, 128, 22, C.paper, C.line); rounded(44, y + 22, 29, 29, 10, '#e2eacb'); text(`0${i + 1}`, 59, y + 37, 13, C.ink, 700, 'center'); text(label, 87, y + 32, 16, C.ink, 700); wrap(detail, 87, y + 63, viewportWidth - 130, 13, C.muted, 3); });
     button('知道了，去拾词 →', 24, top + 617+offset, viewportWidth - 48, play, { h: 58, primary: true });
     maxPageScroll = Math.max(0, top + 705+offset - (height - bottom));
@@ -583,7 +610,6 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     else if (page === 'learn') drawLearn();
     else if (page === 'play') drawPlay();
     else if (page === 'pause') drawPause();
-    else if (page === 'settings') drawSettings();
     else if (page === 'channel') drawChannel();
     else if (page === 'result') drawResult();
     else if (page === 'library') drawLibrary();
@@ -652,7 +678,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
   let query = {}; safe(() => { query = sdk.getLaunchOptionsSync?.()?.query || {}; }); acceptInvitation(query); draw();
   return {
     canvas,
-    get state() { return { page,voyagePage:page==='home'?app.page:null, ...session.state }; },
+    get state() { return { page:page==='home'&&app.page==='prefs'?'settings':page,voyagePage:page==='home'?app.page:null, ...session.state }; },
     getLayout() { return { width, height, originX, top, bottom, page, ...(page==='home'?{voyagePage:app.page,start:region.start,limit:region.limit}:{}), boardScroll, answerScroll, pageScroll, maxPageScroll,
       board: boardArea && { ...boardArea }, tiles: tileTargets.map(tile => ({ ...tile, x: tile.x + originX })),
       targets: hits.map(({ action, ...target }) => target) }; },

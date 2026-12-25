@@ -1,5 +1,6 @@
 // Measured, scrollable Canvas stationery for both hosts. The hit list also drives
 // keyboard and assistive technology on H5. Handlers capture the visible entry, not a row index.
+import { drawIcon } from './icons.js';
 export const palettes = {
   coast: {
     bg: '#f7f3e8',
@@ -152,18 +153,24 @@ export class Paper {
     const result = [];
     for (const line of String(value).split('\n')) {
       let current = '';
-      for (const letter of line
-        .split(/([a-zA-Z]+['’-]?[a-zA-Z]*)/)
-        .flatMap((token) =>
-          this.measure(token) > w || !/^[a-z]/i.test(token) ? [...token] : [token],
-        )) {
-        if (current && this.measure(current + letter) > w) {
-          result.push(current);
+      // Break between words, keeping closing punctuation on the same line.
+      // A long headword may still have to wrap inside the word on a narrow phone.
+      const tokens =
+        line.match(
+          /[（「“《(]?(?:[a-zA-Z]+(?:['’-][a-zA-Z]+)*|\d+(?:[.:]\d+)*|.)[.,!?;:，。！？：；、）)」”》…]*/gu,
+        ) || [];
+      const append = (chunk) => {
+        if (current && this.measure(current + chunk) > w) {
+          result.push(current.trimEnd());
           current = '';
         }
-        current += letter;
+        if (current || chunk.trim()) current += chunk;
+      };
+      for (const token of tokens) {
+        if (this.measure(token) <= w) append(token);
+        else for (const part of token.match(/.[.,!?;:，。！？：；、）)」”》…]*/gu)) append(part);
       }
-      if (current) result.push(current);
+      if (current) result.push(current.trimEnd());
     }
     return result.length ? result : [''];
   }
@@ -186,6 +193,9 @@ export class Paper {
       this.y += size + 7;
     }
     this.y += after;
+  }
+  icon(name, x, y, size = 22, color = this.c.ink, fill = false) {
+    drawIcon(this.ctx, name, x, y, size, color, fill);
   }
   stamp(id, cx, cy, size) {
     if (!Number.isInteger(id)) return;
@@ -263,6 +273,11 @@ export class Paper {
         chosen ? c.main : negative ? c.bad : c.line,
         fn ? 2 : 0,
       );
+    if (o.symbol) {
+      this.icon(o.symbol, x + w / 2, y + h / 2, o.size || 22, o.color || color, !!o.fill);
+      this.hit(id, x, y, w, h, fn, { legacy: o.legacy });
+      return;
+    }
     const large = Number.isInteger(icon);
     const size = large ? Math.min(w * 0.32, h - 12, 51) : 0;
     if (large) this.stamp(icon, x + size / 2 + 9, y + h / 2, size);
@@ -357,7 +372,14 @@ export class Paper {
   head(title, right, fn) {
     const y = this.top;
     this.button(
-      { label: '‹', size: 30, id: '返回', fn: () => this.app.back(), kind: 'plain' },
+      {
+        label: '返回',
+        symbol: 'back',
+        size: 22,
+        id: '返回',
+        fn: () => this.app.back(),
+        kind: 'plain',
+      },
       4,
       y,
       46,
@@ -400,7 +422,7 @@ export class Paper {
       y = this.limit,
       h = this.navSize;
     this.rect(0, y, this.w, h + this.bottom, c.sheet, 0, c.line);
-    ['今日', '学习', '游乐', '我的'].forEach((name, i) => {
+    ['首页', '学习', '游乐', '我的'].forEach((name, i) => {
       const page = ['home', 'learn', 'games', 'me'][i];
       const x = (this.w / 4) * (i + 0.5),
         focus = active === page;

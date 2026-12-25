@@ -140,7 +140,7 @@ async function challenge(p) {
     assert(top.me && top.me.value > 0, board);
     if (board === 'level-score') assert.equal(top.me.value, 600);
   }
-  await tap(p, '返回今日');
+  await tap(p, '返回首页');
   console.log('Online level 1 replay and three campaign boards passed');
 }
 async function oneWord(p, code) {
@@ -205,7 +205,7 @@ async function play(a, b) {
   const wins = await api(a, 'rankings', { board: 'win-rate' });
   assert.equal(wins.me.value, 100);
   assert.equal((await api(b, 'rankings', { board: 'win-rate' })).me.value, 0);
-  await Promise.all([a, b].map((p) => tap(p, '回到游乐', '今日')));
+  await Promise.all([a, b].map((p) => tap(p, '回到游乐', '首页')));
   console.log(
     'Public room, join, ready, reload and owner recovery, word input, finish and two duel boards passed',
   );
@@ -259,7 +259,7 @@ async function purchase(p, other) {
   await entered(p, '还原默认', '/wallet');
   assert(!(await api(p, 'wallet')).wallet.equipped['音效']);
   assert(!(await api(other, 'wallet')).wallet.owned.includes('drop'));
-  await tap(p, '结束预览', '切换钱包', '返回', '今日');
+  await tap(p, '结束预览', '切换钱包', '返回', '首页');
   console.log(
     'Lost purchase receipt, reload, single debit, separate bags, equip and restore passed',
   );
@@ -285,7 +285,7 @@ async function social(a, b) {
   await entered(b, '前往信箱', '/club', 'GET');
   await b.locator('[data-voyage]').filter({ visible: true }).count();
   await shot(b, 'inbox');
-  await tap(b, '返回', '今日');
+  await tap(b, '返回', '首页');
   console.log('Account-isolated sign, duplicate receipt, friends and private inbox passed');
 }
 async function locked(a, b) {
@@ -336,7 +336,7 @@ async function locked(a, b) {
   assert.equal(await by(a, '准备').count(), 0, 'private room closed when the other player left');
   await tap(a, '回到游乐');
   await heading(a, 'games');
-  await Promise.all([a, b].map((p) => tap(p, '今日')));
+  await Promise.all([a, b].map((p) => tap(p, '首页')));
   console.log(
     'Private room link, explicit join, separate password prompt, no public posting and two clean exits passed',
   );

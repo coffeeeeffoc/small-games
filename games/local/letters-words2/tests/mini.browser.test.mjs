@@ -1,3 +1,4 @@
+import { advanceClassic } from './browser-helpers.mjs';
 import { savedValue } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, browserOptions, continueGame, pauseGame, goHome, activate } from './browser-helpers.mjs';
@@ -32,6 +33,7 @@ try{
    const record=await mini(page),game=restoreProgress(record.entries,record.completed,Math.random,record.board),path=findSpelling(game,game.activeWordId);assert.ok(path);
    for(const id of path)await page.locator(`[data-tile-id="${id}"]`).tap();
    await page.waitForFunction(count=>Number(document.querySelector('#completed-count').textContent)>count,record.completed.length);
+      await advanceClassic(page);
   }
   await page.locator('#win-dialog').waitFor({state:'visible'});assert.match(await page.locator('#win-summary').innerText(),/三份收获.*独立拾词/);
   assert.equal(await page.locator('#mini-progress .collected').count(),3);

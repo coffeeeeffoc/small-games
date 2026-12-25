@@ -1,3 +1,4 @@
+import { advanceClassic } from './browser-helpers.mjs';
 import { savedValue } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
@@ -6,7 +7,7 @@ import { restoreProgress, findSpelling } from '../engine.js';
 import { continueGame } from './browser-helpers.mjs';
 const env=await browserEvidence();const {page,base,shot}=env;
 const record=async key=>JSON.parse(await savedValue(page,key));
-async function solve(key){const saved=await record(key),game=restoreProgress(saved.entries,saved.completed,Math.random,saved.board);const path=findSpelling(game,game.activeWordId);assert.ok(path);for(const id of path)await page.locator(`[data-tile-id="${id}"]`).tap();await expect.poll(async()=>(await record(key)).completed.length).toBe(saved.completed.length+1);await page.waitForTimeout(100);}
+async function solve(key){const saved=await record(key),game=restoreProgress(saved.entries,saved.completed,Math.random,saved.board);const path=findSpelling(game,game.activeWordId);assert.ok(path);for(const id of path)await page.locator(`[data-tile-id="${id}"]`).tap();await expect.poll(async()=>(await record(key)).completed.length).toBe(saved.completed.length+1);await advanceClassic(page);}
 try {
  await page.goto(base);await shot('home');await continueGame(page);await solve('ciyu-progress');await solve('ciyu-progress');
  await expect(page.locator('#feedback')).toContainText('连对 2 词');await shot('flow-playing');

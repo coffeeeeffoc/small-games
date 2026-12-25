@@ -2,6 +2,7 @@ import { letters } from '../engine.js';
 import { seededRandom } from '../challenge.js';
 import { stations } from './campaign.js';
 import { titleOf, starter, examples, entriesOf, drawOrder } from './lexicon.js';
+import { memoryOf, targetHits, studyDay } from './memory-plan.js';
 import { grade, complete } from './progress.js';
 import { verbs, formLabels } from './verbs.js';
 import supplement from './supplement.js';
@@ -174,11 +175,66 @@ export function eligible(deck, mode, canRead) {
       .map((e) => ({ ...e, meaning: verbs.get(e.word).meaning }));
   return deck;
 }
+// Daily rounds separate recalls with other words, and switch the direction
+// before asking for active spelling. Never change a room, level or duel order.
+export function dailyOrder(deck, p, records, now) {
+  const order = [],
+    types = [],
+    retries = deck.map(() => 0);
+  const rows = deck.map((e) => {
+    const { stage, hits } = memoryOf(records[e.word]);
+    return { stage, hits, remaining: targetHits(p, stage, hits) - hits };
+  });
+  for (let round = 0; round < 5; round++)
+    rows.forEach(({ stage, hits, remaining }, i) => {
+      if (round >= remaining) return;
+      order.push(i);
+      types.push(recallMode(deck[i], stage, hits + round, remaining - round));
+    });
+  const intro = deck.flatMap((e, i) => (records[e.word]?.attempts ? [] : [i]));
+  return { order, daily: { day: studyDay(now), types, retries, intro, initial: intro.length } };
+}
+function recallMode(entry, stage, hits, remaining) {
+  if (remaining === 1) return entry.word.length > 16 ? 'gap' : 'spell';
+  return (hits + (stage ? 1 : 0)) % 2 ? 'zh' : 'en';
+}
+function adjustDaily(s, p, record, e, now) {
+  const i = s.order[s.done - 1],
+    { types, retries } = s.daily;
+  const { stage, hits } = memoryOf(record);
+  let want = record.due > now && !hits ? 0 : targetHits(p, stage, hits) - hits;
+  // A delayed alternative plan still needs successful recalls during this round.
+  if (record.mistake && !hits) want = targetHits(p, stage);
+  let queued = 0;
+  for (let j = s.done; j < s.order.length; j++) {
+    if (s.order[j] !== i) continue;
+    if (queued >= want) {
+      s.order.splice(j, 1);
+      types.splice(j--, 1);
+    } else {
+      types[j] = recallMode(e, stage, hits + queued, want - queued);
+      queued++;
+    }
+  }
+  // Repeated difficulty leaves the word due for the next short round.
+  while (queued < want && retries[i] < 3) {
+    retries[i]++;
+    s.order.push(i);
+    types.push(recallMode(e, stage, hits + queued, want - queued));
+    queued++;
+  }
+  s.total = s.order.length;
+}
 export function lesson(deck, mode, settings, records, options = {}) {
   if (!Object.hasOwn(modes, mode)) throw new Error('请选择练习方式');
   if (!deck.length) throw new Error('该范围暂无适用词条，请换词库或题型');
   const { random = Math.random, now = Date.now(), duel, level = 0 } = options;
-  const order = options.online?.order || drawOrder(deck, settings, records, random, now);
+  const schedule =
+    options.daily && !options.online && !duel && !level && mode === 'mix' && deck.length <= 8
+      ? dailyOrder(deck, settings, records, now)
+      : null;
+  const order =
+    schedule?.order || options.online?.order || drawOrder(deck, settings, records, random, now);
   if (mode === 'pair' && order.length < 2) throw new Error('配对至少需要两个不同的词，请增加数量');
   const s = {
     mode,
@@ -186,6 +242,7 @@ export function lesson(deck, mode, settings, records, options = {}) {
     reverse: !!options.reverse,
     id: now.toString(36) + '-' + Math.floor(random() * 1e12).toString(36),
     order,
+    ...(schedule ? { daily: schedule.daily } : {}),
     done: 0,
     total: order.length,
     correct: 0,
@@ -199,6 +256,12 @@ export function lesson(deck, mode, settings, records, options = {}) {
   };
   prepare(s, deck);
   return s;
+}
+export function finishIntro(s, skip = false) {
+  if (!s?.daily?.intro?.length || s.done || s.settled || s.result) return false;
+  if (skip) s.daily.intro.length = 0;
+  else s.daily.intro.shift();
+  return true;
 }
 export function target(s, deck) {
   return deck[s.order[s.done]];
@@ -251,7 +314,30 @@ export function reviveRun(saved, deck) {
     saved.done > saved.total ||
     !Object.hasOwn(modes, saved.mode) ||
     saved.order.some((i) => !Number.isSafeInteger(i) || !deck[i]?.word || !deck[i]?.meaning) ||
-    new Set(saved.order).size !== saved.total
+    (saved.daily
+      ? saved.online ||
+        saved.duel ||
+        saved.level ||
+        saved.mode !== 'mix' ||
+        deck.length > 8 ||
+        !Number.isInteger(saved.daily.day) ||
+        !Array.isArray(saved.daily.types) ||
+        saved.total > deck.length * 8 ||
+        saved.daily.types.length !== saved.total ||
+        saved.daily.types.some((t) => !['zh', 'en', 'spell', 'gap'].includes(t)) ||
+        (saved.daily.intro !== undefined &&
+          (!Array.isArray(saved.daily.intro) ||
+            saved.daily.intro.some((i) => !Number.isInteger(i) || !deck[i]) ||
+            new Set(saved.daily.intro).size !== saved.daily.intro.length ||
+            !Number.isInteger(saved.daily.initial) ||
+            saved.daily.initial > deck.length ||
+            saved.daily.initial < saved.daily.intro.length ||
+            (saved.done > 0 && saved.daily.intro.length))) ||
+        !Array.isArray(saved.daily.retries) ||
+        saved.daily.retries.length !== deck.length ||
+        saved.daily.retries.some((n) => !Number.isInteger(n) || n < 0 || n > 3) ||
+        new Set(saved.order).size !== deck.length
+      : new Set(saved.order).size !== saved.total)
   )
     throw new Error('上次练习的词单已变化，请重新开始');
   return saved.board
@@ -268,7 +354,11 @@ export function reviveRun(saved, deck) {
 export function prepare(s, deck) {
   if (s.done === s.total) return;
   const rand = seededRandom(s.id + ':' + s.done);
-  s.type = s.mode === 'mix' ? ['en', 'zh', 'spell', 'gap'][s.done % 4] : s.mode;
+  s.type = s.daily
+    ? s.daily.types[s.done]
+    : s.mode === 'mix'
+      ? ['en', 'zh', 'spell', 'gap'][s.done % 4]
+      : s.mode;
   s.result = null;
   s.hint = false;
   s.input = '';
@@ -356,15 +446,25 @@ export function questionText(s, entry) {
 function update(s, p, records, e, rating, now, mistaken) {
   s.done++;
   if (rating >= 2) s.correct++;
-  else s.wrong.push(e.word);
-  if (!s.duel && !s.preview) grade(p, records, e, rating, now, mistaken);
+  else if (!s.wrong.includes(e.word)) s.wrong.push(e.word);
+  if (!s.duel && !s.preview) {
+    const r = grade(p, records, e, rating, now, mistaken);
+    if (s.daily) adjustDaily(s, p, r, e, now);
+  }
   if (s.done === s.total) {
     if (s.preview) s.settled = true;
     else complete(p, s, now);
   }
 }
 export function answer(s, p, records, deck, value, now = Date.now()) {
-  if (s.result || s.settled || isBoard(s.type) || s.type === 'pair' || s.duel?.passing)
+  if (
+    s.result ||
+    s.settled ||
+    s.daily?.intro?.length ||
+    isBoard(s.type) ||
+    s.type === 'pair' ||
+    s.duel?.passing
+  )
     return false;
   const e = target(s, deck);
   let rating = 0,
@@ -449,7 +549,19 @@ export function match(s, p, records, deck, side, index, now = Date.now()) {
   return true;
 }
 export function checkBoard(s, p, records, deck, index = s.board.target, now = Date.now()) {
-  if (s.result || s.settled || !s.board.entries[index]) return;
+  if (s.result || s.settled) return;
+  if (index === 'skip') {
+    if (s.duel || s.online) return;
+    const i = s.board.target;
+    const status = tiles.revealTarget(s.board);
+    if (!status) return;
+    const entry = deck[s.order[s.batchStart + i]];
+    s.assisted = true;
+    update(s, p, records, entry, 0, now);
+    s.result = { entry, rating: 0, forgot: true, more: status !== 'finished' };
+    return status;
+  }
+  if (!s.board.entries[index]) return;
   if (!s.board.ordered) {
     const label = gloss(s.board.entries[index]);
     const same = s.board.entries.findIndex(

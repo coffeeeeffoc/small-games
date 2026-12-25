@@ -102,7 +102,9 @@ function duel(v, a, c) {
   v.sub('在线 · 同题拼字');
   if (c.roomCode) v.action('回到对局 ' + c.roomCode, () => c.reconnect());
   if (c.invite) v.action('查看好友邀请', () => a.go('invite'), 'hot');
-  if (c.multiplayer) {
+  if (c.optIn) {
+    v.action('在线同题赛', a.host.privacy.request, 'main', 9);
+  } else if (c.multiplayer) {
     v.notice(
       '限时 120 秒，同一套 18 词。排名先比独立拼对的词数，再比正确率与用时。使用提示的词不计入排名。',
       10,
@@ -356,6 +358,7 @@ function rank(v, a, c) {
     local: '本机记录',
   };
   const board = c.available ? c.board : 'local';
+  if (c.optIn) v.action('查看在线排名', a.host.privacy.request, 'main', 10);
   if (c.available)
     v.grid(
       Object.entries(boards)
@@ -655,7 +658,24 @@ export function drawCommunity(v, a) {
     );
   } else if (a.page === 'rank') rank(v, a, c);
   else if (!c.available) {
-    v.notice('离线版可使用本机学习、背包、个人记录和同机对战。社区需要连接游戏服务。');
+    if (c.optIn) {
+      v.notice(
+        a.page === 'invite'
+          ? '同意联网后可以查看邀请，再决定是否加入。'
+          : '在这里可以找伙伴、收发消息，约一场同题赛。',
+        9,
+      );
+      v.action(a.page === 'invite' ? '查看在线邀请' : '进入在线社区', a.host.privacy.request);
+      if (a.page === 'invite')
+        v.action(
+          '忽略邀请',
+          () => {
+            c.dismissInvite();
+            a.back();
+          },
+          'plain',
+        );
+    } else v.notice('当前版本可使用本机学习、背包、个人记录和同机对战。');
     v.action('去本机对战', () => a.go('duel'));
   } else if (a.page === 'rooms') rooms(v, a, c);
   else if (a.page === 'room') room(v, a, c);

@@ -1,3 +1,4 @@
+import { advanceClassic } from './browser-helpers.mjs';
 import { savedValue } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -129,6 +130,19 @@ try {
     await continueGame(page);
     assert.deepEqual(await boardSnapshot(page), selected, 'reload preserves the selected tile and positions');
 
+    await importWords(page, viewport.width === 320 ? 'apple 苹果\nwhale 鲸鱼' : 'potato 土豆\nrabbit 兔子');
+    const saved = await savedGame(page);
+    const editBoard = restoreProgress(saved.entries, saved.completed, Math.random, saved.board);
+    const answer = findSpelling(editBoard, editBoard.activeWordId);
+    assert.equal(answer.length, viewport.width === 320 ? 5 : 6);
+    for (const id of [...answer.slice(1), answer[0]]) await page.locator('[data-tile-id="' + id + '"]').tap();
+    const tray = page.locator('#answer-slots');
+    assert(await tray.evaluate(node => node.scrollWidth <= node.clientWidth), 'no scrolling for common lengths');
+    const right = page.locator('.answer-slot.filled').last();
+    assert.ok((await right.boundingBox()).width >= 44);
+    await right.tap();
+    assert.equal(await page.locator('.answer-slot.filled').count(), answer.length - 1);
+
     const longWord = 'a'.repeat(79);
     await importWords(page, `${longWord} 长词测试\nI 我`);
     await activate(page, '#switch-word');
@@ -155,13 +169,15 @@ try {
       await importWords(page, 'I 我\nMs 女士');
       const count = await solveActive(page);
       await page.waitForFunction(completed => document.querySelectorAll('.word-row.done').length === completed, count);
+      await advanceClassic(page);
       await solveActive(page);
       await activate(page, '#pause-button');
       await page.waitForTimeout(400);
       assert.equal(await page.locator('#pause-dialog').isVisible(), true, 'delayed celebration keeps the pause page in front');
       assert.equal(await page.locator('#win-dialog').isVisible(), false, 'result does not interrupt pause');
       await activate(page, '#resume-button');
-      if (!(await page.locator('#win-dialog').isVisible())) await activate(page, '#result-button');
+      await advanceClassic(page);
+      await page.locator('#win-dialog').waitFor({state:'visible'});
       assert.deepEqual(await page.locator('#win-words span').allTextContents(), ['I · 我', 'Ms · 女士']);
       await screenshot(page, 'results', viewport);
     }

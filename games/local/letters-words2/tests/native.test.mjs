@@ -23,6 +23,32 @@ function launch(options = {}, competition) {
   } };
 }
 
+// A full 44px card can straddle a floating-point boundary: subtracting the
+// two screen coordinates loses a fraction of a pixel and used to reject taps.
+{
+  const run = launch({width:320,height:568,launchQuery:{game:'letters-words2', mini:'dawn', v:'1'}});
+  try {
+    await flushNative();
+    const {fixture,instance}=run;
+    const top=instance.getLayout().board.y;
+    const tile=instance.state.game.tiles.reduce((a,b)=>a.z>b.z?a:b);
+    const scale=44/64;
+    for(let dy=2;dy<=105;dy+=.01){
+      tile.y=dy/scale;
+      const y=top+tile.y*scale;
+      if((y+44)-y<44)break;
+    }
+    const y=top+tile.y*scale;
+    assert((y+44)-y<44,'fixture reproduces the precision boundary');
+    fixture.resize(320,568,2);
+    await flushNative();
+    const hit=instance.getLayout().tiles.find(t=>t.id===tile.id);
+    assert.equal(hit?.h,44,'fully visible minimum-size card can be picked');
+    fixture.tap(hit.x+22,hit.y+22);
+    assert(instance.state.game.selected.includes(tile.id));
+  } finally { await run.close(); }
+}
+
 // The actual native shell completes all three islands through real TouchStart/End gestures.
 for (const [index, mini] of miniIslands.entries()) {
   const run = launch({ launchQuery: { game: 'letters-words2', mini: mini.id, v: '1', token: 'private', dev: '1' } });
@@ -140,7 +166,9 @@ for (const [index, mini] of miniIslands.entries()) {
     await tapNativeTarget(fixture, instance, '用这组词开始');
     assert.equal(instance.state.game.tiles.length, letters(word).length + 3);
     assert.match(instance.state.storageNotice, /本次仍可继续/);
-    assert.ok(instance.getLayout().board.maxScroll > 800);
+    const longBoard=instance.getLayout().board;
+    assert.ok(longBoard.maxScroll>longBoard.h,'a long word still spans multiple screens');
+    assert.ok(longBoard.h+longBoard.maxScroll>=instance.state.game.boardHeight*instance.getLayout().tiles[0].w/64,'the last row is reachable at the displayed tile size');
     const before = snapshotNative(instance.state.game);
     nativeSwipe(fixture, instance, 180);
     assert.deepEqual(instance.state.game, before);
@@ -184,7 +212,7 @@ for (const [index, mini] of miniIslands.entries()) {
     rejectShare(new Error('late failure')); await flushNative();
     assert.equal(instance.state.page, 'pause');
     assert.equal(fixture.labels.some(item => item.text.includes('分享未完成')), false, 'late share rejection cannot repaint the new page');
-    await tapNativeTarget(fixture, instance, '回到首页'); await tapNativeTarget(fixture, instance, '学习入口'); await tapNativeTarget(fixture, instance, '我的词单');
+    await tapNativeTarget(fixture, instance, '返回首页'); await tapNativeTarget(fixture, instance, '学习入口'); await tapNativeTarget(fixture, instance, '我的词单');
     let pendingPaste;
     fixture.sdk.getClipboardData = input => { pendingPaste = input; };
     await tapNativeTarget(fixture, instance, '粘贴词单');

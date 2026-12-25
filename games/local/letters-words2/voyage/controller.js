@@ -1,3 +1,4 @@
+import { studyDay, todayPlan } from './memory-plan.js';
 import { Radio } from './radio.js';
 import { filterDefaults } from './school.js';
 import {
@@ -33,6 +34,7 @@ import {
   proceed,
   packRun,
   reviveRun,
+  finishIntro,
   eligible,
   listening,
   target,
@@ -119,16 +121,26 @@ export class Voyage {
   get motion() {
     return !this.p.reduce && !this.host.reduced?.();
   }
+  get introducing() {
+    return this.run?.daily?.intro?.length > 0;
+  }
   get current() {
+    if (this.introducing) return this.bag[this.run.daily.intro[0]];
     return this.run?.result?.entry || target(this.run, this.bag);
   }
   get canResume() {
-    return this.run && !this.run.settled && !this.run.preview;
+    return (
+      this.run &&
+      !this.run.settled &&
+      !this.run.preview &&
+      (!this.run.daily || this.run.daily.day === studyDay(this.clock()))
+    );
   }
   get busy() {
     return !!(this.wait || this.saving || this.adPending);
   }
   profileChanged() {
+    this.calendarCache = null;
     this.today = activity(this.p, this.clock());
     this.due = shelves(this.records, 'due', this.clock()).length;
     this.errors = shelves(this.records, 'errors').length;
@@ -156,12 +168,22 @@ export class Voyage {
   paint() {
     if (this.live && !this.hidden) this.host.invalidate();
   }
+  // Daily questions are generated from current records. If the plan changes,
+  // rebuild only that queue and keep every completed answer in the journal.
+  resetDailyQueue() {
+    this.calendarCache = null;
+    if (this.run?.daily && !this.run.settled) {
+      this.run = null;
+      this.bag = [];
+      this.since = null;
+    }
+  }
   classic(word, review, finished, ms = 0) {
-    const { word: key, meaning, phonetic, displayWord } = word;
-    const entry = { word: key, meaning, phonetic, displayWord };
+    const [entry] = entriesOf([word]);
+    if (this.run?.daily && this.bag.some((e) => e.word === entry.word)) this.resetDailyQueue();
     const now = this.clock(),
       missed = (w) => review.some((item) => item.word === w.word);
-    grade(this.p, this.records, entry, missed(entry) ? 0 : 2, now);
+    grade(this.p, this.records, entry, missed(word) ? 0 : 2, now);
     if (finished)
       complete(
         this.p,
@@ -178,6 +200,20 @@ export class Voyage {
       );
     this.profileChanged();
     this.save({}, [entry]);
+    return entry;
+  }
+  revealClassic(entry, title, progress, onContinue) {
+    this.caught = { entry, title, progress, onContinue };
+    this.stack = [];
+    this.transition('catch');
+    if (this.p.autoRead && recording(entry)) this.speak(entry);
+  }
+  advanceCatch() {
+    if (this.page !== 'catch' || !this.caught || this.saving) return;
+    const { onContinue } = this.caught;
+    this.caught = null;
+    this.tab('home');
+    onContinue();
   }
   draw(ctx, area) {
     return drawVoyage(ctx, area, this);
@@ -224,12 +260,24 @@ export class Voyage {
     this.animate(this.look['转场'] || 'fade');
     this.club.onPage(page);
   }
+  settings(exit = null) {
+    this.settingsExit = exit;
+    this.go('prefs');
+  }
   go(page) {
     this.stack.push({ page: this.page, scroll: this.scroll });
     this.transition(page);
   }
   back() {
     if (this.saving) return;
+    if (this.page === 'catch') return this.advanceCatch();
+    if (this.page === 'prefs' && this.settingsExit) {
+      const fn = this.settingsExit;
+      this.settingsExit = null;
+      this.tab('home');
+      fn();
+      return;
+    }
     if (this.page === 'practice') {
       this.pause();
       return;
@@ -260,6 +308,7 @@ export class Voyage {
       this.run = this.savedRun;
       this.bag = this.savedBag;
     }
+    this.settingsExit = null;
     this.stack = [];
     this.transition(page);
   }
@@ -275,6 +324,11 @@ export class Voyage {
     }
   }
   change(key, value) {
+    if (
+      this.p[key] !== value &&
+      ['plan', 'goal', 'learnHits', 'reviewHits', 'reviewLimit'].includes(key)
+    )
+      this.resetDailyQueue();
     this.p[key] = value;
     this.save();
     this.paint();
@@ -414,6 +468,7 @@ export class Voyage {
   }
   async useDeck(deck, source) {
     this.deck = deck;
+    this.resetDailyQueue();
     this.p.source = source;
     this.p.offset = 0;
     const extra = { activeDeck: deck };
@@ -639,6 +694,45 @@ export class Voyage {
       },
     );
   }
+  calendar(day = studyDay(this.clock())) {
+    this.selectedDay = day;
+    this.calendarOffset = 0;
+    if (this.page === 'plan' && this.stack.at(-1)?.page === 'calendar') return this.back();
+    this.go('calendar');
+  }
+  scheduleWord(entry) {
+    if (
+      this.page === 'detail' &&
+      this.stack.at(-1)?.page === 'timeline' &&
+      this.scheduledWord?.word === entry.word
+    )
+      return this.back();
+    this.scheduledWord = entry;
+    this.go('timeline');
+  }
+  startDay() {
+    if (this.busy) return;
+    if (this.canResume && this.run.daily) return this.resume();
+    const start = () => {
+      const deck = todayPlan(this)
+        .tasks.slice(0, 6)
+        .map((t) => t.entry);
+      if (!deck.length) {
+        if (this.page !== 'calendar') this.calendar();
+        return this.message('今天的计划已完成，可以自由练习或换词库');
+      }
+      this.request = { mode: 'mix', deck, daily: true, name: '今日学习' };
+      this.nextScope = deck;
+      return this.begin();
+    };
+    if (this.canResume)
+      return this.confirm(
+        '开始今日学习？',
+        '当前练习会结束，已答过的题和单词进度都会保留。',
+        start,
+      );
+    return start();
+  }
   plan(mode, override) {
     if (!Object.hasOwn(modes, mode) || (override?.preview && !this.host.development)) return;
     this.request = { mode, ...override };
@@ -685,6 +779,7 @@ export class Voyage {
       const s = lesson(this.nextScope, q.mode, options, this.records, {
         now: this.clock(),
         duel: q.duel,
+        daily: q.daily,
         level: q.level,
         online,
         formChoice: this.p.formChoice,
@@ -731,6 +826,7 @@ export class Voyage {
       this.transition('summary');
       return;
     }
+    if (this.run.daily && !this.canResume) return this.startDay();
     this.transition(this.run.duel?.passing ? 'pass' : 'practice');
     this.since = this.run.duel?.passing ? null : this.clock();
     this.autoRead();
@@ -763,8 +859,23 @@ export class Voyage {
       }
     }
   }
+  nextIntro(skip = false) {
+    if (this.page !== 'practice' || this.busy || !finishIntro(this.run, skip)) return;
+    this.host.sound.stop();
+    this.speaking = '';
+    this.speechRequest = null;
+    this.scroll = 0;
+    this.toast = '';
+    this.save();
+    this.animate('fade');
+    this.autoRead();
+  }
   autoRead() {
     const s = this.run;
+    if (this.introducing && this.page === 'practice') {
+      if (this.p.autoRead && recording(this.current)) this.speak(this.current);
+      return;
+    }
     if (!s?.result && this.page === 'practice' && listening.includes(s.type)) {
       if (this.p.autoRead) this.speak(this.current);
       return;
@@ -786,7 +897,7 @@ export class Voyage {
   }
   submit(value) {
     const s = this.run;
-    if (this.busy || this.page !== 'practice' || s.result || s.settled) return;
+    if (this.busy || this.introducing || this.page !== 'practice' || s.result || s.settled) return;
     this.stopWatch();
     let changed;
     if (s.type === 'pair') {
@@ -814,6 +925,7 @@ export class Voyage {
       this.scroll = 0;
       if (s.settled && s.continueSerial && !s.preview)
         this.p.offset = (s.offset + s.total) % this.bag.length;
+      this.calendarCache = null;
       this.feedback(s.result.rating >= 2);
       if (!s.result.repeat) this.autoRead();
     }
@@ -829,8 +941,10 @@ export class Voyage {
     this.paint();
   }
   next() {
-    if (this.busy || !this.run.result) return;
+    if (this.page !== 'practice' || this.busy || !this.run.result) return;
     this.host.sound.stop();
+    this.speaking = '';
+    this.speechRequest = null;
     if (this.run.settled) {
       this.transition('summary');
       return;
@@ -845,7 +959,14 @@ export class Voyage {
   }
   enter(char) {
     const s = this.run;
-    if (this.page !== 'practice' || s.result || !spelling.includes(s.type) || this.busy) return;
+    if (
+      this.page !== 'practice' ||
+      this.introducing ||
+      s.result ||
+      !spelling.includes(s.type) ||
+      this.busy
+    )
+      return;
     if (char === 'submit') return this.submit(s.input);
     if (char === 'undo') s.input = s.input.slice(0, -1);
     else if (char === 'clear') s.input = '';
@@ -1037,6 +1158,7 @@ export class Voyage {
     this.downloadingVoices = false;
     this.radio.pause();
     this.hidden = true;
+    this.speaking = '';
     this.host.sound.stop();
     this.host.sound.fx.stop();
     this.host.cancelRead?.();

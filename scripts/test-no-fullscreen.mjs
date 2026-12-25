@@ -5,8 +5,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+// The tracked path list exceeds Node's default 1 MiB, even before submodules.
 const tracked = (cwd) =>
-  execFileSync('git', ['ls-files', '-z'], { cwd, encoding: 'utf8' }).split('\0').filter(Boolean);
+  execFileSync('git', ['ls-files', '-z'], { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+    .split('\0')
+    .filter(Boolean);
 const files = tracked(root);
 const chess = 'games/submodules/xiangqi-five';
 files.push(...tracked(path.join(root, chess)).map((file) => `${chess}/${file}`));

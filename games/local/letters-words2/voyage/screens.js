@@ -1,3 +1,5 @@
+import { drawCalendar } from './calendar.js';
+import { todayPlan } from './memory-plan.js';
 import { Paper } from './paper.js';
 import { modes, chapters, tileModes, listening, shortPhone } from './lesson.js';
 import { drawStudy } from './study-pages.js';
@@ -13,6 +15,7 @@ const tools = {
   radio: ['随身听', 5],
   cache: ['离线缓存', 0],
   methods: ['记忆方法', 14],
+  calendar: ['学习日历', 6],
   lookup: ['查词与选练', 0],
   library: ['选词库', 0],
   duel: ['对战码头', 9],
@@ -38,6 +41,7 @@ function tool(a, id) {
     else if (['errors', 'due', 'stars', 'notes', 'records'].includes(id))
       a.log(id === 'records' ? 'all' : id);
     else if (id === 'lookup') a.lookup();
+    else if (id === 'calendar') a.calendar();
     else if (id === 'radio') a.radio.open();
     else if (id === 'cache') a.cache();
     else if (id === 'library') a.library();
@@ -65,11 +69,13 @@ export function guide(v, a, key, note) {
 }
 export function section(v, a, id, title, items, h = 62) {
   const hidden = a.p.fold.includes(id);
-  v.sub(title, hidden ? '展开 ＋' : '收起 －', () => a.fold(id));
+  v.sub(title);
+  v.icon(hidden ? 'down' : 'up', v.w - v.pad - 21, v.y - 23, 18, v.c.main);
+  v.hit((hidden ? '展开' : '收起') + title, v.pad, v.y - 45, v.span, 44, () => a.fold(id));
   if (!hidden) v.grid(items, 2, h);
 }
 function home(v, a) {
-  const { p, today, host } = a,
+  const { p, host } = a,
     c = v.c,
     x = v.pad,
     w = v.span;
@@ -77,62 +83,77 @@ function home(v, a) {
     avatar = a.look['头像'];
   v.stamp(avatar === 'boat' ? 8 : avatar === 'compass' ? 2 : 15, x + 20, y + 22, 42);
   v.text('词屿', x + 48, y + 21, 25, c.ink, 800);
-  v.text(
-    host.privacy ? '12+  ·  隐私' : today.streak ? '连续 ' + today.streak + ' 天' : '海岛手记',
-    x + 108,
-    y + 24,
-    12,
-    c.soft,
-    550,
-    'left',
-    v.w - x - 225,
-  );
-  if (host.privacy)
-    v.hit('隐私政策', x + 98, y, Math.min(88, v.w - x * 2 - 192), 44, host.privacy.open);
+  if (host.privacy) {
+    v.rect(x + 108, y + 9, 38, 26, c.light, 7, c.main);
+    v.text('12+', x + 127, y + 22, 15, c.ink, 800, 'center');
+  } else if (a.today.streak)
+    v.text('连续 ' + a.today.streak + ' 天', x + 108, y + 23, 13, c.soft, 600, 'left', w - 210);
   v.button(
-    { ...legacy(a, '?', 'home-help-button', null, '帮助'), kind: 'plain', size: 19 },
-    v.w - x - 91,
+    { ...legacy(a, '帮助', 'home-help-button'), symbol: 'help', kind: 'plain' },
+    v.w - x - 90,
     y,
     44,
     44,
   );
   v.button(
-    { ...legacy(a, '设置', 'settings-button'), kind: 'plain', size: 14 },
-    v.w - x - 46,
+    { ...legacy(a, '设置', 'settings-button'), symbol: 'settings', kind: 'plain' },
+    v.w - x - 44,
     y,
-    48,
+    44,
     44,
   );
-  v.y += v.compact ? 47 : 55;
+  v.y += v.compact ? 48 : 54;
   v.begin(true);
-  const pic = Math.max(86, Math.min(w / 2, v.limit - v.start - (v.compact ? 327 : 450)));
+  const plan = todayPlan(a),
+    finished = plan.done.length,
+    count = plan.tasks.length;
+  const pic = Math.max(89, Math.min(w * 0.47, v.limit - v.start - (v.compact ? 345 : 470)));
   const top = v.y,
-    extra = v.compact ? 105 : 123;
+    extra = v.compact ? 133 : 152;
   v.paper(x, top, w, pic + extra, c.sheet, 20);
   v.ctx.save();
   v.path(x, top, w, pic + extra, 20);
   v.ctx.clip();
   v.artBox(x, top, w, pic, undefined, 0);
   v.ctx.restore();
-  const y1 = top + pic + (v.compact ? 18 : 24);
-  v.text('今日已学', x + 16, y1, 14, c.soft, 550);
-  v.text(today.today.words + ' / ' + p.goal + ' 词', x + 85, y1, 17, c.ink, 750, 'left', w - 180);
-  v.text('计划 ›', x + w - 16, y1, 13, c.accent, 650, 'right');
-  v.hit('每日计划', x + w - 89, y1 - 22, 86, 44, () => a.go('plan'));
-  v.bar(x + 16, y1 + 16, w - 32, today.today.words / p.goal);
-  const by = y1 + (v.compact ? 29 : 36),
-    bw = Math.min(112, w * 0.34);
-  v.button({ label: '选词库', id: '选词库', fn: () => a.library(), size: 15 }, x + 13, by, bw, 46);
-  const due = !a.canResume && a.due && p.sequence === 'smart';
+  const y1 = top + pic + 22;
+  v.text('今日学习', x + 16, y1, 18, c.ink, 750);
+  v.icon('calendar', x + w - 95, y1, 18, c.main);
+  v.text('学习日历', x + w - 77, y1, 14, c.main, 700);
+  v.icon('next', x + w - 15, y1, 13, c.main);
+  v.hit('学习日历', x + w - 116, y1 - 22, 116, 44, () => a.calendar());
+  const metrics = [
+    ['复习', plan.review],
+    ['新学', plan.learn],
+    ['已完成', finished],
+  ];
+  metrics.forEach(([l, n], i) =>
+    v.text(
+      l + ' ' + n + ' 词',
+      x + 16 + (i * (w - 21)) / 3,
+      y1 + (v.compact ? 22 : 27),
+      14,
+      c.soft,
+      600,
+      'left',
+      (w - 29) / 3,
+    ),
+  );
+  v.bar(
+    x + 16,
+    y1 + (v.compact ? 37 : 45),
+    w - 32,
+    finished / Math.max(1, finished + count + plan.waiting),
+  );
+  const by = top + pic + extra - 60,
+    bw = Math.min(112, w * 0.33);
+  v.button({ label: '选词库', fn: () => a.library(), size: 15 }, x + 13, by, bw, 46);
+  const launch = a.canResume ? '继续练习' : count ? '开始学习' : '自由练习';
   v.button(
     {
-      label: a.canResume
-        ? '继续练习  ' + a.run.done + '/' + a.run.total
-        : due
-          ? '复习 ' + a.due + ' 词  →'
-          : '开始学习  →',
-      id: a.canResume ? '继续练习' : due ? '到期复习' : '开始学习',
-      fn: () => (a.canResume ? a.resume() : due ? a.log('due') : a.plan(p.lastMode)),
+      label: launch + (a.canResume ? '  ' + a.run.done + '/' + a.run.total : '  →'),
+      id: launch,
+      fn: () => (a.canResume ? a.resume() : count ? a.startDay() : a.tab('learn')),
       kind: 'main',
     },
     x + 23 + bw,
@@ -142,7 +163,7 @@ function home(v, a) {
   );
   v.y = top + pic + extra + (v.compact ? 11 : 16);
   if (a.store.notice) v.notice(a.store.notice, 12);
-  if (host.offline) v.notice('离线练习中 · 联网后重新打开可参加同题赛', 8);
+  if (host.offline) v.notice('离线练习中 · 进度会保存在本机', 8);
   if (!p.quiet) {
     const main = host.classicLabel();
     const cells = [
@@ -161,7 +182,21 @@ function home(v, a) {
     });
     v.y += bh + 5;
   }
-  v.sub('我的常用', '编辑  ›', () => a.go('shortcuts'));
+  v.sub('常用');
+  v.button(
+    {
+      id: '编辑常用',
+      symbol: 'edit',
+      fn: () => a.go('shortcuts'),
+      kind: 'plain',
+      color: c.accent,
+      size: 19,
+    },
+    v.w - x - 44,
+    v.y - 45,
+    44,
+    44,
+  );
   if (p.favorite.length)
     v.grid(
       p.favorite.map((id) => tool(a, id)),
@@ -173,18 +208,25 @@ function home(v, a) {
     v.grid([legacy(a, '好友同题', 'friend-button', 9), tool(a, 'rank')], 2, 50);
   if (a.club.invite) v.action('查看好友邀请  ›', () => a.club.open('invite'));
   if (a.club.roomCode) v.action('回到在线对局', () => a.club.reconnect());
-  if (!p.quiet) {
-    v.sub('今日航程', a.wallet.lastSign === dayOf(a.clock()) ? '我的任务  ›' : '去签到  ›', () =>
-      a.go('tasks'),
+  if (!p.quiet && !p.favorite.includes('tasks')) {
+    const signed = a.wallet.lastSign === dayOf(a.clock());
+    const label = signed ? '查看任务' : '去签到';
+    v.paper(x, v.y + 6, w, 60);
+    v.stamp(6, x + 28, v.y + 36, 40);
+    v.text('每日任务', x + 55, v.y + 36, 16, c.ink, 720);
+    v.text(
+      signed ? '已签到' : '签到领 30 金币',
+      x + w - 34,
+      v.y + 36,
+      14,
+      signed ? c.soft : c.accent,
+      650,
+      'right',
+      w - 162,
     );
-    v.grid(
-      [
-        { label: a.due + ' 词待复习', icon: 2, fn: () => a.log('due') },
-        { label: a.errors + ' 个错词', icon: 6, fn: () => a.log('errors') },
-      ],
-      2,
-      54,
-    );
+    v.icon('next', x + w - 16, v.y + 36, 16, c.main);
+    v.hit(label, x, v.y + 6, w, 60, () => a.go('tasks'));
+    v.y += 76;
   }
   v.end();
   v.tabs('home');
@@ -196,9 +238,10 @@ function mainTab(v, a) {
   v.text({ learn: '学习', games: '游乐', me: '我的' }[page], v.pad + 48, v.y + 23, 24, c.ink, 750);
   v.button(
     {
-      label: page === 'learn' ? '换词库 ›' : page === 'games' ? '排行榜 ›' : '设置 ›',
+      label: page === 'learn' ? '换词库 ›' : page === 'games' ? '排行榜 ›' : '学习日历',
+      symbol: page === 'me' ? 'calendar' : undefined,
       fn: () =>
-        page === 'learn' ? a.library() : page === 'games' ? a.club.open('rank') : a.go('prefs'),
+        page === 'learn' ? a.library() : page === 'games' ? a.club.open('rank') : a.calendar(),
       kind: 'plain',
       size: 14,
     },
@@ -233,7 +276,7 @@ function mainTab(v, a) {
       v,
       a,
       'recall',
-      '认读与回忆',
+      '词义练习',
       ['cards', 'en', 'zh', 'mix'].map((id) => tool(a, id)),
     );
     section(
@@ -420,7 +463,7 @@ function extra(v, a) {
         ],
         [
           '把常用入口放在首页',
-          '今日页点编辑，按使用顺序选最多六项。可以收起首页游戏区，也能折叠各页中较少用的分组。',
+          '点首页「常用」旁的铅笔，按顺序选最多六项。游戏区和不常用的分组都可以收起。',
           '编辑常用',
           () => a.go('shortcuts'),
         ],
@@ -560,6 +603,7 @@ function extra(v, a) {
       return;
   }
   if (
+    drawCalendar(v, a) === false &&
     drawStudy(v, a) === false &&
     drawCollection(v, a) === false &&
     drawMemory(v, a) === false &&
@@ -638,6 +682,7 @@ export function drawVoyage(ctx, area, a) {
   }
   return {
     hits: v.hits,
+    spoken: v.spoken,
     start: v.start,
     limit: v.limit,
     max: v.max,

@@ -1840,6 +1840,92 @@ test('accurate base/head admin lock additions select only admin checks and block
     });
 });
 
+test('Ciyu repack binds the exact recording and publishing trees, indexes and diff', async () => {
+  const { reviewedCiyuReplacements: review } = await import('./pages-test-scope.mjs');
+  const cwd = fileURLToPath(new URL('../', import.meta.url));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  const source = 'games/local/letters-words2';
+  const game = { id: 'letters-words2', source };
+  const catalog = { standaloneGames: [game], gameSources: [source] };
+  const base = 'a4475c7db26816b8cd0dafe18bdde093ed393cf6';
+  const head = 'e49d0cf4ea5c0dbeedc4282f98a71fe043606227';
+  const entries = (ref) => {
+    const lines = git(
+      '--literal-pathspecs',
+      'ls-tree',
+      ref,
+      '--',
+      ...[
+        'assets/voice-banks',
+        'voyage/web-banks.js',
+        'publishing/gameplay',
+        'publishing/SHA256SUMS',
+      ].map((p) => source + '/' + p),
+    )
+      .trimEnd()
+      .split('\n');
+    assert.equal(lines.length, 4);
+    return new Map(lines.map((line) => [line.split('\t')[1], line + '\n']));
+  };
+  const before = entries(base);
+  const after = entries(head);
+  const tree = { readBaseEntry: (p) => before.get(p), readHeadEntry: (p) => after.get(p) };
+  const changes = git(
+    'diff',
+    '--no-ext-diff',
+    '--name-status',
+    '--find-renames',
+    '--diff-filter=DR',
+    base,
+    head,
+    '--',
+  )
+    .trimEnd()
+    .split('\n')
+    .map((line) => {
+      const [status, ...paths] = line.split('\t');
+      return { status, paths };
+    });
+  assert.equal(changes.filter((c) => c.status === 'D').length, 10);
+  assert.equal(changes.filter((c) => c.status.startsWith('R')).length, 4);
+  const unrelated = { status: 'D', paths: ['games/local/other/old.png'] };
+  const reviewed = review([unrelated, ...changes].reverse(), catalog, tree);
+  assert.deepEqual(reviewed, new Set(changes));
+  for (const [i, change] of changes.entries()) {
+    const others = changes.filter((_, index) => index !== i);
+    assert.equal(review(others, catalog, tree).size, 0);
+    assert.equal(review([...others, { ...change, status: 'R100' }], catalog, tree).size, 0);
+    for (const p of change.paths) {
+      const paths = change.paths.map((path) => (path === p ? path + '.changed' : path));
+      assert.equal(review([...others, { ...change, paths }], catalog, tree).size, 0);
+    }
+  }
+  for (const key of Object.keys(tree)) {
+    for (const file of before.keys()) {
+      const broken = { ...tree, [key]: (p) => (p === file ? '' : tree[key](p)) };
+      assert.equal(review(changes, catalog, broken).size, 0);
+    }
+    assert.equal(
+      review(changes, catalog, {
+        ...tree,
+        [key]: () => {
+          throw Error('missing tree');
+        },
+      }).size,
+      0,
+    );
+  }
+  for (const extra of [
+    { gameSources: [] },
+    { gameSources: [source, source] },
+    { standaloneGames: [] },
+    { standaloneGames: [game, game] },
+    { standaloneGames: [{ ...game, id: 'other' }] },
+    { standaloneGames: [{ ...game, source: 'games/local/other' }] },
+  ])
+    assert.equal(review(changes, { ...catalog, ...extra }, tree).size, 0);
+});
+
 test('Moss publishing replacement binds both assets, publication records and unique retained identity', async () => {
   const { isReviewedMossIconReplacement: replacement } = await import('./pages-test-scope.mjs');
   const source = 'games/local/game-moss-garden';

@@ -262,12 +262,24 @@ const coast = [
 export const examples = new Map(
   coast.map(([word, meaning, , example, tip]) => [word, { meaning, example, tip }]),
 );
+// These notebook entries have no textbook field. Use the pronunciation for
+// the meaning practised here, including the final stress in the verb replay.
+const notebookPhones = new Map([
+  ['replay', 'ˌriːˈpleɪ'],
+  ['reopen', 'ˌriːˈəʊpən'],
+  ['washable', 'ˈwɒʃəbəl'],
+]);
 export const notebooks = memoryUnits.map((unit) => {
   for (const entry of unit.entries) examples.set(entry.word, entry);
   return {
     ...unit,
     entries: entriesOf(
-      unit.entries.map((e) => (e.word === 'earth' ? { ...e, displayWord: 'Earth' } : e)),
+      unit.entries.map((e) => {
+        if (e.word === 'earth') return { ...e, displayWord: 'Earth' };
+        if (notebookPhones.has(e.word))
+          return { ...e, phonetic: notebookPhones.get(e.word), supplemental: 'editorial' };
+        return e;
+      }),
     ),
   };
 });

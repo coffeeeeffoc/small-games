@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createNativeSession } from '../native-session.js';
 import { restoreProgress, findSpelling } from '../engine.js';
-import { chromium, browserOptions } from './browser-helpers.mjs';
+import { chromium, browserOptions, advanceClassic } from './browser-helpers.mjs';
 
 const base = process.env.GAME_URL || 'http://127.0.0.1:4175/';
 const browser = await chromium.launch(browserOptions);
@@ -116,7 +116,13 @@ try {
   await celebrating.waitForTimeout(350);
   assert.deepEqual(await screen(celebrating), ['pause-dialog'], 'delayed win keeps the player’s pause page');
   await tap(celebrating, '#resume-button');
-  assert.deepEqual(await screen(celebrating), ['win-dialog'], 'completed round opens result when resumed');
+  const lastCard = celebrating.locator('#voyage[data-page="catch"]');
+  await lastCard.waitFor({ state: 'visible' });
+  assert.match(await lastCard.locator('.voyage-reader').textContent(), /cat/);
+  assert.deepEqual(await screen(celebrating), [], 'last card stays readable until the player continues');
+  await advanceClassic(celebrating);
+  await celebrating.locator('#win-dialog[open]').waitFor();
+  assert.deepEqual(await screen(celebrating), ['win-dialog'], 'completed round opens result after its final word card');
   assert.deepEqual(errors, []);
   console.log('Mobile navigation, stale share/clipboard callbacks, result return chain and delayed celebration passed.');
 } finally {

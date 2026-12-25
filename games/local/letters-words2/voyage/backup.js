@@ -1,15 +1,25 @@
 // Local learning archive. Keep account, wallet and pending network operations out of portable data.
 import { entriesOf } from './lexicon.js';
+import { defaults, validTargets, checkMemory } from './memory-plan.js';
 import { plans } from './progress.js';
 import { validPlan } from './school.js';
 
 export const archiveLimit = 32 * 1024 * 1024;
 export function makeArchive(app) {
-  const { goal, plan, sequence, amount } = app.p;
+  const { goal, plan, sequence, amount, learnHits, reviewHits, reviewLimit } = app.p;
   return {
     format: 'ciyu-learning',
     version: 2,
-    preferences: { goal, plan, sequence, amount, timetable: app.p.timetable },
+    preferences: {
+      goal,
+      plan,
+      sequence,
+      amount,
+      learnHits,
+      reviewHits,
+      reviewLimit,
+      timetable: app.p.timetable,
+    },
     records: Object.values(app.records),
     deck: app.deck,
     custom: app.custom,
@@ -25,6 +35,8 @@ export function readArchive(text, local) {
   check(bundle?.format === 'ciyu-learning' && bundle.version === 2);
   const { goal, plan, sequence, amount } = bundle.preferences || {};
   const timetable = bundle.preferences?.timetable;
+  const { learnHits, reviewHits, reviewLimit } = { ...defaults, ...bundle.preferences };
+  check(validTargets({ learnHits, reviewHits, reviewLimit }));
   check(timetable === undefined || validPlan(timetable));
   check([5, 10, 20, 30, 50, 100].includes(goal) && Object.hasOwn(plans, plan));
   check(
@@ -65,6 +77,11 @@ export function readArchive(text, local) {
       mistake: data.mistake === true,
       confusion: typeof data.confusion === 'string' ? data.confusion.slice(0, 100) : '',
     };
+    if (data.memory !== undefined) {
+      check(checkMemory(data.memory));
+      const { stage, hits, history } = data.memory;
+      incoming.memory = { stage, hits, history };
+    }
     const old = local[word];
     // Protect a newer local review and locally written notes in conflicts.
     records[word] = {
@@ -77,6 +94,15 @@ export function readArchive(text, local) {
     records,
     deck,
     custom,
-    preferences: { goal, plan, amount, sequence, ...(timetable ? { timetable } : {}) },
+    preferences: {
+      goal,
+      plan,
+      amount,
+      sequence,
+      learnHits,
+      reviewHits,
+      reviewLimit,
+      ...(timetable ? { timetable } : {}),
+    },
   };
 }

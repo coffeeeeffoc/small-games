@@ -22,10 +22,12 @@ export async function tapNativeTarget(fixture, instance, name) {
     const hit = layout.targets.find(item => item.id === name) || layout.targets.find(item => item.id.includes(name));
     assert.ok(hit, `native ${layout.page} has target ${name}`);
     const y = hit.y + hit.h / 2;
-    if (y >= layout.top && y + hit.h / 2 <= layout.height - layout.bottom) {
+    const sheet=layout.page==='home'&&!hit.fixed;
+    const top=sheet?layout.start:layout.top, bottom=sheet?layout.limit:layout.height-layout.bottom;
+    if (y >= top && y < bottom && (hit.h>bottom-top||y + hit.h / 2 <= bottom+1)) {
       fixture.tap(hit.x + hit.w / 2, y); await flushNative(); return;
     }
-    nativeSwipe(fixture, instance, hit.y + hit.h > layout.height - layout.bottom ? 300 : -300, null);
+    nativeSwipe(fixture, instance, hit.y + hit.h > bottom ? 240 : -240, null);
   }
   assert.fail(`native target ${name} cannot be scrolled into the safe viewport`);
 }
@@ -55,6 +57,9 @@ export async function finishNativeWord(fixture, instance) {
   assert.ok(path?.length, 'native board exposes a real spelling');
   for (const id of path) await tapNativeTile(fixture, instance, id);
   assert.equal(instance.state.game.completed, before + 1, 'physical native tile touches spell and submit a real word');
+  assert.equal(instance.state.voyagePage,'catch');
+  assert.ok(instance.state.paused,'reading a card pauses classic play');
+  await tapNativeTarget(fixture,instance,'轻触继续');
 }
 
 export async function finishNativeIsland(fixture, instance) {
