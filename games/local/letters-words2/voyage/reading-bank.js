@@ -7,13 +7,11 @@ const preview = import.meta.url.startsWith(
 )
   ? document.querySelector('meta[name="ciyu-dev-banks"]')?.content.match(/^([0-9a-f]{40}):(\d+)$/)
   : null;
-const local = new URL('../assets/voice-banks/', import.meta.url);
+const local = '../assets/voice-banks/';
 const archive = preview
-  ? new URL(
-      'https://raw.githubusercontent.com/coffeeeeffoc/small-games/' +
-        preview[1] +
-        '/games/local/letters-words2/assets/voice-banks/',
-    )
+  ? 'https://raw.githubusercontent.com/coffeeeeffoc/small-games/' +
+    preview[1] +
+    '/games/local/letters-words2/assets/voice-banks/'
   : null;
 
 // At most four recent segments in RAM. Persist just the requested clips in
@@ -59,7 +57,7 @@ export async function clipFromBank(key, signal) {
   const { id, base, start, end } = slot;
   let bytes = recent.get(id);
   if (!bytes) {
-    const res = await fetch(new URL(id + '.bin', base), {
+    const res = await fetch(new URL(base + id + '.bin', import.meta.url), {
       signal,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
