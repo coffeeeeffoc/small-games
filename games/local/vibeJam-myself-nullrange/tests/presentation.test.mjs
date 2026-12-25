@@ -13,6 +13,7 @@ import {
 } from '../assets/scripts/core/presentation.ts';
 import { createRun } from '../assets/scripts/core/rules.ts';
 import { MISSIONS } from '../assets/scripts/core/content.ts';
+import { dogfight } from '../assets/scripts/core/duel.ts';
 import { readCue, cues } from '../scripts/sound-bank.mjs';
 test('asymmetric physical safe areas rotate once into Cocos logical space', () => {
   const physical = { left: 31, top: 7, right: 13, bottom: 19 };
@@ -63,6 +64,15 @@ test('radar follows real relative enemy coordinates, heading and live targets', 
   const r = radarContacts(s, 900);
   assert.ok(Math.abs(r[0].x + 0.5) < 1e-12);
   assert.ok(Math.abs(r[1].y + 1) < 1e-12);
+});
+test('dogfight navigation identifies the opposing pilot on both sides of the merge', () => {
+  const arena = dogfight.initial(17);
+  for (const seat of [0, 1]) {
+    const s = dogfight.seat(arena, seat);
+    const nav = navigationTarget(s);
+    assert.equal(nav.label, '对手');
+    assert.equal(nav.point, s.enemies[0]);
+  }
 });
 test('interception distinguishes beacon progress, enemy range and required action', () => {
   const s = createRun(MISSIONS[1]);

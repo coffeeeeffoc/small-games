@@ -102,7 +102,10 @@ export function navigationTarget(s: State) {
   if (s.mission.objective.kind === 'recover' && s.pickups.length)
     return { point: nearest(s.pickups)!, label: '回收残骸' };
   const priority = s.enemies.find((e) => e.priority);
-  if (priority) return { point: priority, label: '主目标·信标机' };
+  if (priority) {
+    const label = s.mission.objective.kind === 'intercept' ? '主目标·信标机' : '对手';
+    return { point: priority, label };
+  }
   if (s.transport) return { point: s.transport, label: '友方运输机' };
   const e = nearest(s.enemies);
   return e ? { point: e, label: '敌方目标' } : null;

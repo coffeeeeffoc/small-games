@@ -779,7 +779,7 @@ export class UI {
       if (!reduced) this.arc(mx, my, 18, Math.min(1, (s.tick % 72) / 36), C.amber, 1);
       this.text(
         'lock',
-        `${target.priority ? '主目标' : '敌机'} ${distanceText(distance(target, s.player))} ${target.y - s.player.y > 80 ? '↑' : target.y - s.player.y < -80 ? '↓' : ''}`,
+        `${duel ? '对手' : target.priority ? '主目标' : '敌机'} ${distanceText(distance(target, s.player))} ${target.y - s.player.y > 80 ? '↑' : target.y - s.player.y < -80 ? '↓' : ''}`,
         labelX,
         labelY,
         12,
@@ -884,8 +884,10 @@ export class UI {
         a.left + 121,
         Math.min(a.right - 163 - labelWidth, nx - labelWidth * 0.5),
       );
-      const top = Math.min(a.bottom - 84, cy + 74);
-      this.navigationBox = { x: left, y: top, w: labelWidth, h: 20 };
+      // Leave a gap below the reticle and keep the caption above the aircraft nose.
+      const top = Math.min(a.bottom - 84, cy + 34);
+      const labelHeight = 20;
+      this.navigationBox = { x: left, y: top, w: labelWidth, h: labelHeight };
       this.polygon(
         [
           [nx, top - 13],
@@ -897,12 +899,12 @@ export class UI {
         navColor,
         1.5,
       );
-      this.rect(left, top, labelWidth, 20, '#102538dc');
+      this.rect(left, top, labelWidth, labelHeight, '#102538dc');
       this.text(
         'navigation',
         `${heading < -0.3 ? '‹ ' : heading > 0.3 ? '› ' : ''}${nav.label} ${distanceText(distance(nav.point, s.player))} ${nav.point.y - s.player.y > 80 ? '↑' : nav.point.y - s.player.y < -80 ? '↓' : ''}`,
         left,
-        top,
+        top + labelHeight / 2,
         11,
         navColor,
         labelWidth,

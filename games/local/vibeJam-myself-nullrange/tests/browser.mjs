@@ -267,6 +267,11 @@ try {
       );
     if (state.status !== 'running') break;
     const lock = sample.targetMarker;
+    if (sample.navigationBox) {
+      const { y, h } = sample.navigationBox;
+      assert.ok(y + h <= sample.height * 0.6, 'navigation stays clear of the aircraft nose');
+      assert.ok(y - 13 > sample.height * 0.46 + 16, 'direction marker clears the reticle');
+    }
     for (const label of [
       sample.navigationBox,
       lock && { x: lock.labelX, y: lock.labelY - 10, w: 140, h: 20 },
