@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词屿 2.3 · 交互图与实际画面</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0; color:#173e45; background:#edf2e9; font:16px/1.65 system-ui,sans-serif}
+main {max-width:852px; margin:32px auto 96px; padding:0 22px}
+p {margin:0 0 14px}
+nav {display:flex; gap:8px 18px; flex-wrap:wrap; padding:16px 0}
+a {color:#086965; text-underline-offset:4px}
+section {margin:42px 0; border-top:1px solid #bbd0c2; scroll-margin:12px}
+h2 {margin:20px 0 8px}
+div {display:grid; grid-template-columns:repeat(2,minmax(0,390px)); gap:22px; justify-content:center}
+figure {margin:0}
+figcaption {font-weight:700; margin-bottom:8px}
+figure:last-child figcaption {color:#a44928}
+img {max-width:100%; height:auto; display:block; box-shadow:0 6px 24px #22493918}
+@media (max-width:620px){div{grid-template-columns:minmax(0,390px)}}
+</style>
+<main>
+<h1>词屿 2.3 · 画面对照</h1>
+<p>2026 年 12 月 25 日。每组来自<a href="atlas.html">设计时的交互总图</a>和解压后的竖屏发行包 <code>af74d656e75e6a3d</code>。实际画面用 Chromium 模拟触摸，在 390 × 844 视口中操作采集。设计图的单词、日期和数量为示意，右图使用实际存档。点图片看原尺寸。</p>
+<nav><a href="#home">首页</a><a href="#learn">学习</a><a href="#play">拾词</a><a href="#reveal">拼对了</a><a href="#forgot">忘记时</a><a href="#pause">暂停</a><a href="#calendar">学习日历</a><a href="#plan">调整计划</a><a href="#word">单词安排</a><a href="#summary">结束一组</a><a href="#settings">设置</a></nav>
+<section id="home"><h2>01　首页</h2><p>日历跟着今天的学习量走。右上角留给帮助和唯一的设置入口，保留适龄标记。常用项可编辑，每日任务在下方。</p><div><figure><figcaption>交互总图</figcaption><a href="design/home.png"><img width="390" height="844" alt="首页 · 交互总图" src="design/home.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/home.png"><img width="390" height="844" alt="首页 · H5 正式包实拍" src="actual/home.png"></a></figure></div></section>
+<section id="learn"><h2>02　学习</h2><p>顶部的词库卡可调顺序和数量。玩法按用途折叠，首次说明可以收起。</p><div><figure><figcaption>交互总图</figcaption><a href="design/learn.png"><img width="390" height="844" alt="学习 · 交互总图" src="design/learn.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/learn.png"><img width="390" height="844" alt="学习 · H5 正式包实拍" src="actual/learn.png"></a></figure></div></section>
+<section id="play"><h2>03　拾词</h2><p>亮牌可选，暗牌被压。选中的牌有数字，拼写格能就地改错，保留文字明确的「忘了」。题目由实际棋盘决定。</p><div><figure><figcaption>交互总图</figcaption><a href="design/play.png"><img width="390" height="844" alt="拾词 · 交互总图" src="design/play.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/play.png"><img width="390" height="844" alt="拾词 · H5 正式包实拍" src="actual/play.png"></a></figure></div></section>
+<section id="reveal"><h2>04　拼对了</h2><p>自动停在词卡。收听、收藏、笔记和日期各自响应，点其余内容继续。</p><div><figure><figcaption>交互总图</figcaption><a href="design/reveal.png"><img width="390" height="844" alt="拼对了 · 交互总图" src="design/reveal.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/reveal.png"><img width="390" height="844" alt="拼对了 · H5 正式包实拍" src="actual/reveal.png"></a></figure></div></section>
+<section id="forgot"><h2>05　忘记时</h2><p>提示改成「一起记住它」。给出完整答案和仍需答对的次数，记入复习，后续不额外发放连对奖励。</p><div><figure><figcaption>交互总图</figcaption><a href="design/forgot.png"><img width="390" height="844" alt="忘记时 · 交互总图" src="design/forgot.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/forgot.png"><img width="390" height="844" alt="忘记时 · H5 正式包实拍" src="actual/forgot.png"></a></figure></div></section>
+<section id="pause"><h2>06　暂停</h2><p>继续、换词和返回首页是主操作。帮助和设置用图标，可以回到原本的暂停页。</p><div><figure><figcaption>交互总图</figcaption><a href="design/pause.png"><img width="390" height="844" alt="暂停 · 交互总图" src="design/pause.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/pause.png"><img width="390" height="844" alt="暂停 · H5 正式包实拍" src="actual/pause.png"></a></figure></div></section>
+<section id="calendar"><h2>07　学习日历</h2><p>选中日期列出该天的单词、释义和次数。新增未完成标记，月历和列表共用同一份预估。</p><div><figure><figcaption>交互总图</figcaption><a href="design/calendar.png"><img width="390" height="844" alt="学习日历 · 交互总图" src="design/calendar.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/calendar.png"><img width="390" height="844" alt="学习日历 · H5 正式包实拍" src="actual/calendar.png"></a></figure></div></section>
+<section id="plan"><h2>08　调整计划</h2><p>点顶部的复习方法可切换。新学、复习分开限制，目标次数在同一页调整。</p><div><figure><figcaption>交互总图</figcaption><a href="design/plan.png"><img width="390" height="844" alt="调整计划 · 交互总图" src="design/plan.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/plan.png"><img width="390" height="844" alt="调整计划 · H5 正式包实拍" src="actual/plan.png"></a></figure></div></section>
+<section id="word"><h2>09　单词安排</h2><p>时间轴采用完整日期，区分实际与预计。点击下方按钮查单词，再返回同一条学习轨迹。</p><div><figure><figcaption>交互总图</figcaption><a href="design/word.png"><img width="390" height="844" alt="单词安排 · 交互总图" src="design/word.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/word.png"><img width="390" height="844" alt="单词安排 · H5 正式包实拍" src="actual/word.png"></a></figure></div></section>
+<section id="summary"><h2>10　结束一组</h2><p>保留原图中的回看入口。按实际独立答对次数、剩余任务、逐词的下次复习日显示结果。</p><div><figure><figcaption>交互总图</figcaption><a href="design/summary.png"><img width="390" height="844" alt="结束一组 · 交互总图" src="design/summary.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/summary.png"><img width="390" height="844" alt="结束一组 · H5 正式包实拍" src="actual/summary.png"></a></figure></div></section>
+<section id="settings"><h2>11　设置</h2><p>每个开关都在本页操作。读音、音效、常用入口、离线管理、隐私和资料集中到同一页。</p><div><figure><figcaption>交互总图</figcaption><a href="design/settings.png"><img width="390" height="844" alt="设置 · 交互总图" src="design/settings.png"></a></figure><figure><figcaption>H5 正式包实拍</figcaption><a href="actual/settings.png"><img width="390" height="844" alt="设置 · H5 正式包实拍" src="actual/settings.png"></a></figure></div></section>
+<a href="#">回到开头</a>
+</main>
+</html>
