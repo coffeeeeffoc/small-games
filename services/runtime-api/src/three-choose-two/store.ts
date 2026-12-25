@@ -210,6 +210,7 @@ export function createThreeChooseTwoStore(
       const policy = await gamePolicy(control, tx, 'three-choose-two');
       await assertResourceAuth(tx, auth, 'three-choose-two', now());
       const session = await locked(tx, id, playerId);
+      if (session.status === 'active') assertGameControl(policy, session.killEpoch ?? 0);
       await expire(tx, session, policy);
       const actionHash = hash(input);
       const duplicate = await tx.execute(
@@ -220,7 +221,6 @@ export function createThreeChooseTwoStore(
         return view(session, tx);
       }
       if (session.status !== 'active') return view(session, tx);
-      assertGameControl(policy, session.killEpoch ?? 0);
       if (session.version !== engine.RULE_VERSION)
         throw new CompetitionError('RULE_VERSION_CHANGED');
       if (input.seq !== session.seq + 1) throw new CompetitionError('SEQUENCE_CONFLICT');

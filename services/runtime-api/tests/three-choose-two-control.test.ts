@@ -68,7 +68,7 @@ function fixture(pending = false) {
   const memory = controlDatabase((text, params) => {
     if (text.startsWith('select p.id,p.platform')) return [{ id: owner, platform: 'wechat' }];
     if (text.startsWith('select 1 from runtime.player_game_access')) return [{ ok: 1 }];
-    if (text.startsWith('select id from runtime.three_choose_two_sessions'))
+    if (text.startsWith('select s.id from runtime.three_choose_two_sessions'))
       return [...sessions.values()]
         .filter((session) => session.status === 'active')
         .map((session) => ({ id: session.id }));
@@ -80,7 +80,10 @@ function fixture(pending = false) {
       return session ? [{ data: structuredClone(session) }] : [];
     }
     if (text.startsWith('update runtime.three_choose_two_sessions')) {
-      const session = JSON.parse(String(params[1])) as RankedSession;
+      const session = JSON.parse(String(params[2])) as RankedSession;
+      expect(params[0]).toBe(session.status);
+      expect(params[1]).toBe(session.expiresAt);
+      expect(params[3]).toBe(session.id);
       sessions.set(session.id, session);
       return [];
     }
@@ -163,4 +166,15 @@ it('draining rejects a new run and disabled timeout/action paths stop before rep
   await expect(f.store.finish(owner, id)).rejects.toMatchObject({ code: 'GAME_DISABLED' });
   expect(f.finish).not.toHaveBeenCalled();
   expect(f.create).not.toHaveBeenCalled();
+});
+
+it('rejects an overdue placement from a previous epoch before replay or settlement', async () => {
+  const f = fixture();
+  f.gate.set('enabled', 1);
+  await expect(
+    f.store.action(owner, id, { seq: 1, group: 0, slot: 0, x: 0, y: 0 }),
+  ).rejects.toMatchObject({ code: 'GAME_CANCELLED' });
+  expect(f.finish).not.toHaveBeenCalled();
+  expect(f.create).not.toHaveBeenCalled();
+  expect(f.queries.some((q) => /^(insert|update|delete)/.test(q.sql))).toBe(false);
 });
