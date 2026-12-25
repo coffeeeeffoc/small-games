@@ -4,7 +4,9 @@
 
 ## 12 月 25 日操作与任务版
 
-- **13:39 已提交审核**。[版本记录](https://developer.taptap.cn/v3/492506/app/1000882/store/version-records)中 V-20261225 显示「审核中」，分别有 13:36 创建新版本和 13:39 更新游戏、提交审核两条记录。提交时的线上 H5 版本为 `955127`。
+- **V-20261225 已于北京时间 13:48 审核通过并自动上线。** [版本记录](https://developer.taptap.cn/v3/492506/app/1000882/store/version-records)显示 13:36 创建新版本，13:39 更新游戏、提交审核，13:48 依次记录审核通过和游戏上线。
+- 13:49 核对[包体库](https://developer.taptap.cn/v3/492506/app/1000882/store/packages/h5)，当前线上版本为 `971563`，文件名含 `72319d7a`，上一版 `955127` 已转为历史版本。[玩家页](https://www.taptap.cn/app/1000882?os=android)显示「测试」、12+、六张截图及「打开 APP 试玩」入口。
+- 提审记录所在提交 `cf2264a363881d45d96f7be2ad05fa75f8537b34` 相对 `37972394bdbd4a52be6ad48f3dedd215c15f0625` 的本地增量验证通过。范围仅含子弹花园，覆盖类型、187 项游戏测试、独立触屏入口、大厅嵌入和返回。
 - [包体库](https://developer.taptap.cn/v3/492506/app/1000882/store/packages/h5)已上传 `bullet-garden-feedback-72319d7a-taptap-h5-production.zip`，包体 ID `373567`，H5 版本 `971563`，竖屏，6.134 MB，最低库版本 2.4.0。草稿最初选中旧包，改选新包后重新载入，确认单核对了编号、文件名、方向、小游戏广告开启、12 周岁以上和简体中文。首次预审后仍是新草稿，确认未提交再操作，日志仅出现一次提交。
 - 本版加入跟手方向盘、技能点按说明和任务进度，见[操作验证](../docs/design/dew/validation.md)。复核八类上架资料的 14 个文件，文本和媒体哈希与[原清单](dew-media.json)一致，图像及两段视频通过解码。沿用已通过的 4 项资质、图标、文案、2 张宣传图、6 张截图和 2 条视频。原录屏未展示新增方向盘。
 - 在仅含本次改动的干净工作树 `8add935c7b408aadc3e1a6a836a2212ef217e7c3` 上使用 `bullet-garden` 预设，校验 Creator 3.8.8 成品与源码指纹 `5834384784123c233dd38534f0e79bedd87dcd4a547a1fe6d56e891616176c78` 后执行 `pnpm build:games --target taptap-h5 --build-type production`。批次 `20261225T053145874Z-db99cc`，6,432,239 字节，SHA-256 为 `72319d7a43e9ac6153cb1cefaaeae08afcd1ced53a25af255d34c5bd751fea68`。归档、固定副本、上传文件一致，入口 `dist/index.html`，66 个文件与清单逐项匹配。开发模式和业务服务关闭，无后端变更。
