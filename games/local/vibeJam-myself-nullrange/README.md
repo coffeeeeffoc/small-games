@@ -1,8 +1,10 @@
 # 零域 · NULL RANGE
 
-当前为 **连续山地空域与真实撞毁版本**：六个单机任务，三类普通 AI 与三阶段精英，Falcon / Kestrel / Warden 三种实际三维机体及正常解锁。真实 Cocos Creator 3.8.8 渲染，固定 60Hz 纯规则，`RULE_VERSION=nullrange-airspace-v2`。[本轮设计与验收](docs/design/airspace-2026-10-30.md)记录空间、碰撞和视觉调整。
+在连续山地空域驾驶三种战机。六个单人任务训练追击、回收、护航和精英战。「空中对决」提供陪练、同机轮流和 90 秒联网交锋。「中队基地」连接战友、通信、榜单、战绩、任务、每日补给和涂装。首次进入有操作提示。
 
-[单机目标图](docs/design/target-mobile-v2.png)和[对战目标图](docs/design/target-online-v2.png)保持原样。任务卡片使用主会话提供的六格插画；它不是玩法截图。[B3历史证据](docs/design/b3-scene/README.md)保留；自然林海、山谷构图、机体材质与空气层次仍未达到最终视觉要求。B5真实双人权威对战、B6完整视觉/素材验收继续由主会话推进，当前没有假房间、假网络成绩或生产后端改动。
+[本轮方案](docs/design/sortie/README.md) · [交互总图](docs/design/sortie/atlas.html) · [实战验收](docs/design/sortie/validation.md) · [发布记录](publishing/STATUS.md)
+
+![山地空战](publishing/gameplay/screenshots/sortie-01-pursuit.png)
 
 Game ID `vibeJam-myself-nullrange`、包名 `null-range-mobile-cn`、独立入口 `/games/vibeJam-myself-nullrange/index.html` 和 `dist/` 保持。旧 Vite/Three 原型可从 `8c4c821addb627e4196ccdc0b9437475e4b60f47` 找回，不是生产入口。
 
@@ -33,7 +35,7 @@ Game ID `vibeJam-myself-nullrange`、包名 `null-range-mobile-cn`、独立入�
 - 三类 AI 分别追击后脱离、侧向绕飞、蓄能重机通场；18°前射角限制，精英三阶段齐射。动态波次的新生目标使用安全的前后位置，死亡敌机不再移动/射击。
 - 扫描6秒/冷却10秒，900m内吸引残骸，回收补盾20、能量25与分数50。任务HUD展示真实回收数/逃逸百分比/运输机血量与航程/精英阶段，导航菱形指向实际对象。
 - 命中十字、破盾、销毁碎片、回收光点、重机蓄能、近地提示与加速视角均来自真实事件。复用10类原创音效；固定32个FX节点，弹丸/敌机/残骸复用池。减弱动态关闭镜头偏移、FOV变化和命中闪烁，不改变规则、计时或暂停。
-- 正常胜利记录任务最高分、最高星级与最快ticks，并解锁下一关及对应机型；失败/开发试玩不写成长。最高分、星级与最快时间按幂等极值合并，没有货币、重复领取或广告必经门槛。免费即时重试已覆盖本批失败恢复需求，未增加可选广告收益或PvP优势。
+- 正常胜利记录任务最高分、星级与最快用时，解锁后续任务和机体。金币、签到与装扮由独立账户管理。本机和联机不合并余额。单人补给在渠道支持时可自愿观看激励，获得护盾和导弹后切换为练习。练习、开发试玩和失败均不解锁成长。
 - 保留 `nullrange-progress-v1` 键，schema升级为2；v1/旧best与muted只迁移合法数据，不从旧分数发明胜场。每次写入重新读取并只修改明确字段，Web Locks串行跨页写入；损坏/未来版本/读取失败拒绝覆盖，存储不可用时本次会话仍可推进。
 - 手机横屏，竖持旋转完整画布与触控；Web CSS物理安全区只映射一次，原生使用系统安全区。双指取消、拖出、旋转、失焦/后台暂停、设置返回及退出清理保持。没有浏览器全屏入口。
 - [统一开发模式](../../../docs/game-dev-mode.md)默认关闭，启用可自由预览/试玩六关三机型，`__nullrange.snapshot()`仅返回脱离状态的只读数据。正式模式的诊断可通过既有 `SmallGamesDev.inspect().game`读取，不改变开关或游戏状态。
@@ -58,11 +60,11 @@ node tests/campaign.browser.mjs
 ## 实现与资源归属
 
 - `core/content.ts`：唯一任务/机体目录、目标union、条件波次与配置校验；没有按任务ID写六份规则。
-- `core/rules.ts`：单机组合与固定步进；导出的`advanceFlight`、`advanceWeapons`、`consumeMissile`、`sweptDistance`等不依赖AI或引擎，可供B5单一权威Duel复用，不把两份solo互相模拟当联机。
+- `core/rules.ts` 提供飞行、开火与碰撞规则。`core/duel.ts` 和服务端复用同一套对战模拟，按输入推进双方，战绩由服务确认。
 - `core/progress.ts`：v2迁移/显式字段写入/解锁/幂等；`presentation.ts`：安全区、雷达、导航、目标文案与星级。
 - `NullRange.ts`：页面、正常模式门禁、存档写锁、音频、生命周期；`FlightInput.ts`：保留既有双拇指与键盘取消逻辑；`UI.ts`：原生Sprite图卡/Graphics/Label；`World.ts`：Prefab、摄像机、地形与池化反馈。
 - 21个GLB总65,920面/6,640,468字节。新Kestrel3272面、Warden3816面，三机型有独立外形、喷口和8点碰撞采样。原19模型及其树林LOD、岩壁/NASA月面均保留。实际GPU计数见报告，不能当作手机FPS结论。
 - [art/README.md](art/README.md)及manifest保存原创Blender生成器/可编辑源/哈希，运行GLB只存在`assets/resources/models`；Creator唯一路径仍为`models/<name>/<name>`。Hyper3D未下载。
-- `scripts/prepare.mjs`生成场景、PCM与缺失meta；声音生成器仍是唯一10音库。library/temp/build/dist/cc.d.ts/reports为生成物，不提交伪造引擎内容。
+- `art/sounds/` 保留十种原始音效。`scripts/sound-bank.mjs` 校验采样与音量，`scripts/prepare.mjs` 准备场景和资源。地形、金属、尾焰与翼尖凝迹见[美术来源](docs/design/sortie/art.md)。
 
-[当前上架资料](publishing/STATUS.md)登记当前八类基础素材与采集环境；本地通过不代表真机、平台上传、CI/Pages或远端联机通过。
+TapTap 发布从仓库根目录指定 `SMALL_GAMES_BUILD_PROFILE=vibeJam-myself-nullrange` 后运行 `pnpm build:games --target taptap-h5 --build-type production`。包和参数记录位于 `outputs/platform-packages/taptap-h5/`。微信联调改用 `--target wechat-minigame --build-type test`。

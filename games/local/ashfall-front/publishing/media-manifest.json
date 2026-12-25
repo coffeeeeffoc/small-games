@@ -1,24 +1,39 @@
 {
-  "verified": "2026-10-27",
-  "scope": "Current and historical publishing file identity; current deliverables are selected by STATUS.md and media-info.json, not by manifest membership.",
+  "verified": "2026-12-25",
+  "sourceHash": "d0965d0fd9480a5d7fa8127445799b80a945be5ee676bb3eb4473b530b9f3c4e",
+  "scope": "Current files are named in current. All other file records are historical.",
+  "current": [
+    "copy/introduction.md",
+    "copy/tagline.md",
+    "copy/developer-note.md",
+    "icon/sortie-1024.png",
+    "promo/images/sortie-1920x1080.jpg",
+    "gameplay/screenshots/sortie-01-detonation.png",
+    "gameplay/screenshots/sortie-02-relay.png",
+    "gameplay/screenshots/sortie-03-tunnel.png",
+    "gameplay/screenshots/sortie-04-flame.png",
+    "gameplay/screenshots/sortie-05-scatter.png",
+    "gameplay/videos/sortie-combat.mp4",
+    "promo/videos/sortie-trailer.mp4"
+  ],
   "files": [
     {
       "path": "copy/developer-note.md",
-      "bytes": 899,
-      "sha256": "f1f75de98e1d73674bb3a2e48b931c4e4401fd3247ff3c4bc1fc503207142fdd",
-      "encoding": "UTF-8 with LF line endings, matching Git text blobs"
+      "bytes": 384,
+      "sha256": "9e8a70b17182ea72a030914ff97dfbeab78395bba0fd4709651ec41887e81722",
+      "encoding": "UTF-8 LF"
     },
     {
       "path": "copy/introduction.md",
-      "bytes": 684,
-      "sha256": "73f64c9b431b9832383bffdd2cc65a8263a90d96971c1426935be1cfd20fe712",
-      "encoding": "UTF-8 with LF line endings, matching Git text blobs"
+      "bytes": 628,
+      "sha256": "2020a954ddcf822ca6f83e5fe12deaa6449a809d916b0a7d72cd2e0d11268767",
+      "encoding": "UTF-8 LF"
     },
     {
       "path": "copy/tagline.md",
-      "bytes": 78,
-      "sha256": "56de09f2afa10569770460dd66b108e8168037de3a1f9171cb45e141eba93e4a",
-      "encoding": "UTF-8 with LF line endings, matching Git text blobs"
+      "bytes": 58,
+      "sha256": "5f287d84fd1c919b23f4741af1b5d928db3019167f2912c5039c385d6ab3ad5b",
+      "encoding": "UTF-8 LF"
     },
     {
       "path": "gameplay/screenshots/combat-844x390.png",
@@ -71,6 +86,46 @@
       "sha256": "277a4873eb726ff306aee83312b9b6e657084bbabbff335b39dc53c3b895c6e9"
     },
     {
+      "path": "gameplay/screenshots/sortie-01-detonation.png",
+      "bytes": 1112250,
+      "sha256": "ec00d9a0d3a8bbee8599dda325fc06ce1e4f3b344ead6a0e619dddf3f86b2f8c",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
+      "path": "gameplay/screenshots/sortie-02-relay.png",
+      "bytes": 961505,
+      "sha256": "e57953c7c73da9acc5292a28e48e3846acc50dd6c6a9104f619e2f8d3a3ed64e",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
+      "path": "gameplay/screenshots/sortie-03-tunnel.png",
+      "bytes": 1154275,
+      "sha256": "3229a2144bf517ed950df4b7cadb9d9e3515e6b62559f5437ad0f977dd17b570",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
+      "path": "gameplay/screenshots/sortie-04-flame.png",
+      "bytes": 1010947,
+      "sha256": "83582ad509438e9c56791bc03c9ade57dfc08b8805141e822b506418cae95e97",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
+      "path": "gameplay/screenshots/sortie-05-scatter.png",
+      "bytes": 1076657,
+      "sha256": "bf585a0a59da314ac3be6c3e64ce19c27be76f9c888a79d57519916ab14983a4",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
       "path": "gameplay/screenshots/surface-normal-1280x720.png",
       "bytes": 390850,
       "sha256": "2dc744402ae720251f273ce2033d9501b705d6ad8609d41d8619c3f825004997"
@@ -102,14 +157,41 @@
       "usage": "historical"
     },
     {
+      "path": "gameplay/videos/sortie-combat.mp4",
+      "bytes": 24847604,
+      "sha256": "88b3598f7b0db941642983dba764dccf06481508bcfee5c234cad97450ef7ec2",
+      "width": 1280,
+      "height": 720,
+      "duration": 39.5,
+      "video": "h264",
+      "audio": "aac",
+      "pix_fmt": "yuv420p",
+      "fps": 30
+    },
+    {
       "path": "icon/ashfall-front-512.png",
       "bytes": 386265,
       "sha256": "1cb1625627c19caed0d61a6c4aa5cad75eea13ff46bbb75af19848dd5b54822c"
     },
     {
+      "path": "icon/sortie-1024.png",
+      "bytes": 1917669,
+      "sha256": "6d234a95d8acafab17c6cb616a98c661ec03373c75425d782a91d89fef445467",
+      "width": 1024,
+      "height": 1024,
+      "pngColorType": 2
+    },
+    {
       "path": "promo/images/combat-expansion-keyart.png",
       "bytes": 1971391,
       "sha256": "7bb0c03af95f4a6c4030ab3b77cd45994ceb8f9ed82df0a144473266deadf7d4"
+    },
+    {
+      "path": "promo/images/sortie-1920x1080.jpg",
+      "bytes": 533900,
+      "sha256": "b2926212036155b2d3f89e2e4efd70e55f3d74ad92e52763428aff1e117c8b86",
+      "width": 1920,
+      "height": 1080
     },
     {
       "path": "promo/images/two-thumb-controls.png",
@@ -127,6 +209,18 @@
       "bytes": 1312430,
       "sha256": "11150ba54ccd4ad0e560ec3f2d5a6207ba8d6438ce0f9ca39003f28b2da0a8b8",
       "usage": "historical"
+    },
+    {
+      "path": "promo/videos/sortie-trailer.mp4",
+      "bytes": 17672932,
+      "sha256": "7c00df0367eb676c9f1ca661c0e7a09716bdc86f9af18160461514ec3459a1c0",
+      "width": 1280,
+      "height": 720,
+      "duration": 25.766667,
+      "video": "h264",
+      "audio": "aac",
+      "pix_fmt": "yuv420p",
+      "fps": 30
     }
   ]
 }
