@@ -39,8 +39,8 @@ export async function registerCompetition(
   env: Record<string, string | undefined>,
   threeChooseTwo?: ReturnType<typeof createThreeChooseTwoStore>,
   carrom?: ReturnType<typeof createCarromStore>,
-  ranked?: Omit<ReturnType<typeof createRankedStore>, 'sweepNightRuns'> &
-    Partial<Pick<ReturnType<typeof createRankedStore>, 'sweepNightRuns'>>,
+  ranked?: Omit<ReturnType<typeof createRankedStore>, 'sweepIdleRuns'> &
+    Partial<Pick<ReturnType<typeof createRankedStore>, 'sweepIdleRuns'>>,
   control?: CompetitionControl,
 ) {
   // Independent jobs keep slow solo checkpoints off other games' turn clocks.
@@ -61,8 +61,10 @@ export async function registerCompetition(
     });
   };
   if (store.sweepRooms) schedule(5000, () => store.sweepRooms(), 'Competition room sweep failed');
-  const solo = ranked?.sweepNightRuns;
-  if (solo) schedule(30000, solo, 'Night idle run sweep failed');
+  if (threeChooseTwo?.expireDue)
+    schedule(30_000, threeChooseTwo.expireDue, 'Placement session sweep failed');
+  const solo = ranked?.sweepIdleRuns;
+  if (solo) schedule(30000, solo, 'Idle run sweep failed');
   const cors = readCompetitionCors(env);
   const platforms = platformConfigSchema.parse(JSON.parse(env.COMPETITION_PLATFORM_CONFIG ?? '[]'));
   const internalKey = env.COMPETITION_INTERNAL_KEY;

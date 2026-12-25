@@ -116,6 +116,8 @@ integration(
       expect(Number(counts[0]!.actions)).toBe(1);
       const next = await request('/session', a, {});
       expect(next.id).not.toBe(first.id);
+      expect(next.expiresAt).toBe(time + 300_000);
+      time += 299_999;
       const confirmedInput = { seq: 1, group: 1, ...legal(next.state) };
       const confirmed = await request(`/session/${next.id}/actions`, a, confirmedInput);
       // Pin only this test's private server seed, then send every move through the real HTTP path.
@@ -182,6 +184,9 @@ integration(
       expect((await request('/board', c)).me.achievedAt).toBe(scored.settlement.finishedAt);
       await request('/session', guest, {}, 401);
       await request('/board', guest, undefined, 401);
+      expect(confirmed.expiresAt).toBe(time + 300_000);
+      time += 300_000;
+      const expired = await request(`/session/${next.id}/actions`, a, confirmedInput);
       time += 86_400_001;
       // This probe expires the game run, not the player's authentication.
       for (const credential of [a, b, c]) {
@@ -197,7 +202,6 @@ integration(
         expect(renewed.userId).toBe(credential.playerId);
         Object.assign(credential, renewed);
       }
-      const expired = await request(`/session/${next.id}`, a);
       expect(expired.status).toBe('finished');
       expect(expired.settlement.reason).toBe('SESSION_EXPIRED');
       expect(expired.seq).toBe(1);

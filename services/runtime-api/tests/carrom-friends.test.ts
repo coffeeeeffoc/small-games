@@ -134,6 +134,38 @@ it('lost shot replies are idempotent and disconnects preserve state, transfer ho
   expect(original.hostId).toBe('b');
   expect(original.seq).toBe(1);
 });
+it('expires old and new rooms before a stale seat, invite or matching shot can renew them', async () => {
+  const waiting = setup();
+  const { code } = await waiting.store.create('a');
+  waiting.rooms.get(code)!.deadline += 7_200_000;
+  waiting.advance(300_000);
+  await expect(waiting.store.action('b', code, 'join')).rejects.toMatchObject({
+    code: 'MATCH_CLOSED',
+  });
+  expect(await waiting.store.action('a', code, 'get')).toMatchObject({ status: 'expired' });
+  const { store, room, advance } = await started('colors', 3);
+  advance(299_999);
+  const shot = {
+    seq: 1,
+    round: 1,
+    expectedTurnNumber: 2,
+    shot: { position: 500, dx: 0, dy: -1, power: 0.3 },
+  };
+  expect(await store.action('b', room.code, 'shoot', shot)).toMatchObject({
+    status: 'playing',
+    seq: 1,
+  });
+  advance(299_999);
+  expect(await store.action('b', room.code, 'shoot', shot)).toMatchObject({
+    status: 'playing',
+    seq: 1,
+  });
+  advance(1);
+  await expect(store.action('b', room.code, 'shoot', shot)).rejects.toMatchObject({
+    code: 'MATCH_CLOSED',
+  });
+  expect(await store.action('a', room.code, 'get')).toMatchObject({ status: 'expired' });
+});
 it('leaving transfers waiting ownership; leaving a match ends it without fabricating a winner', async () => {
   const waiting = setup();
   let room = await waiting.store.create('a');

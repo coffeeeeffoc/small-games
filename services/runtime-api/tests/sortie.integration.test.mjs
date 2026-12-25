@@ -186,13 +186,17 @@ for (const [engine, duel, solo, stage, locked] of [
         expect((await call(run + '/actions', a, { seq: 1, frames }, 422)).error).toBe(
           'RUN_AHEAD_OF_TIME',
         );
-        at += play.time;
+        const started = at;
+        let ticks = 0;
         let seq = 0;
         for (const batch of play.batches) {
+          ticks += batch.reduce((sum, frame) => sum + frame.ticks, 0);
+          at = started + Math.round((ticks * 1000) / 120);
           const body = { seq: ++seq, frames: batch };
           await call(run + '/actions', a, body);
           if (seq === 1) expect((await call(run + '/actions', a, body)).seq).toBe(1);
         }
+        expect(at - started).toBe(play.time);
         const finish = await call(run + '/finish', a, { seq });
         expect(finish).toMatchObject({ accepted: true, score: 1, secondary: play.time });
         expect(await call(run + '/finish', a, { seq })).toEqual(finish);

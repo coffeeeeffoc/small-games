@@ -1,7 +1,14 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Engine, Input, Level, Repository, Room } from './types.js';
 import { assertGameScope, playerIdOf, type PlayerAuth } from '../competition/auth.js';
-import { classicProtocol, createRoomSetup, passwordKey, reject, roomMs } from './room-setup.js';
+import {
+  carromDeadline,
+  classicProtocol,
+  createRoomSetup,
+  passwordKey,
+  reject,
+  roomMs,
+} from './room-setup.js';
 
 export const offlineMs = 15_000;
 const hostGraceMs = 45_000;
@@ -30,11 +37,6 @@ export function createCarromRooms(
     }
   }
   function advance(room: Room) {
-    if (now() >= room.deadline && !['expired', 'abandoned'].includes(room.status)) {
-      room.status = 'expired';
-      room.reason = 'room-expired';
-      room.revision++;
-    }
     const host = room.players.find((p) => p.id === room.hostId);
     if (host && now() - host.lastSeen >= hostGraceMs) {
       const replacement = room.players.find((p) => now() - p.lastSeen < offlineMs);
@@ -114,6 +116,16 @@ export function createCarromRooms(
         )
           reject('RULE_VERSION_CHANGED');
         if (operation === 'get' && room.status === 'finished') return view(room, playerId);
+        if (operation !== 'leave' && (room.status === 'expired' || now() >= carromDeadline(room))) {
+          if (operation !== 'get') reject('MATCH_CLOSED');
+          if (room.status !== 'expired') {
+            room.deadline = carromDeadline(room);
+            room.status = 'expired';
+            room.reason = 'room-expired';
+            room.revision++;
+          }
+          return view(room, playerId);
+        }
         if (
           operation === 'shoot' &&
           member &&
@@ -165,7 +177,11 @@ export function createCarromRooms(
         // board using the build that is actually present at each seat.
         if (room.status === 'waiting' && operation !== 'leave')
           member.rulesRevision = rulesRevision;
-        member.lastSeen = now();
+        if (operation !== 'leave') {
+          member.lastSeen = now();
+          if (room.status === 'waiting' || room.status === 'playing')
+            room.deadline = member.lastSeen + roomMs;
+        }
         if (operation === 'get' || operation === 'join') return view(room, playerId);
         if (operation === 'leave') {
           if (room.status === 'playing') {

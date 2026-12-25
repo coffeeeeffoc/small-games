@@ -125,7 +125,7 @@ describe('Night ranked run lifecycle', () => {
       }),
     ).rejects.toMatchObject({ code: 'RUN_AHEAD_OF_TIME' });
   });
-  it('Night resume keeps the creation deadline and settled results remain readable', async () => {
+  it('Night resume does not renew idle time and settled results remain readable', async () => {
     const fixture = setup(night);
     const run = await fixture.service.create('member', night, 'endless', undefined, 'v1');
     await fixture.service.actions('member', night, run.id, {
@@ -133,10 +133,10 @@ describe('Night ranked run lifecycle', () => {
       frames: [{ ticks: 120, input: {} }],
     });
     const before = structuredClone(fixture.runs.get(run.id)!);
-    fixture.advance(23 * 3600000);
+    fixture.advance(299_999);
     expect((await fixture.service.resume('member', night, run.id)).expiresAt).toBe(run.expiresAt);
     expect(fixture.runs.get(run.id)).toEqual(before);
-    fixture.advance(3600000);
+    fixture.advance(1);
     const next = { seq: 2, frames: [{ ticks: 120, input: {} }] };
     await expect(fixture.service.actions('member', night, run.id, next)).rejects.toMatchObject({
       code: 'RUN_EXPIRED',

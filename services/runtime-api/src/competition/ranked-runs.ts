@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Ranked lifecycle keeps owner, receipt, and rule gates together. */
+import { gameIdleMs } from './inactivity.js';
 import { retainedRule, type NightRelease } from './night-release.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { CompetitionError } from './types.js';
@@ -17,7 +18,14 @@ export function rankedRunDeadline(run: Pick<RankedRun, 'createdAt' | 'expiresAt'
     ? Math.min(run.expiresAt, run.createdAt + lifetime)
     : 0;
 }
-const view = (run: RankedRun): RunView => ({
+// Archival/replay limits stay independent of the much shorter online window.
+function playDeadline(run: RankedRun) {
+  const cap = rankedRunDeadline(run);
+  if (run.offline || run.status !== 'active') return cap;
+  const last = run.lastActionAt ?? run.createdAt;
+  return Number.isSafeInteger(last) ? Math.min(cap, last + gameIdleMs) : 0;
+}
+const view = (run: RankedRun, at?: number): RunView => ({
   ...(run.loadout ? { loadout: run.loadout } : {}),
   // Retained terminal runs keep their settlement but no longer have a replay.
   ...(run.game === 'skybound-odyssey' && run.state != null
@@ -30,9 +38,9 @@ const view = (run: RankedRun): RunView => ({
   seed: run.seed,
   levelId: run.levelId,
   seq: run.seq,
-  status: run.status,
+  status: at !== undefined && playDeadline(run) <= at ? 'finished' : run.status,
   stepHz: 120,
-  expiresAt: rankedRunDeadline(run),
+  expiresAt: playDeadline(run),
 });
 // Canonical object key order makes retries independent of JSON property ordering.
 const canonical = (value: unknown): unknown =>
@@ -75,7 +83,7 @@ export function createRankedRuns(
   }
   function assertActive(run: RankedRun) {
     if (run.status !== 'active') throw new CompetitionError('RUN_FINISHED');
-    if (rankedRunDeadline(run) <= now()) throw new CompetitionError('RUN_EXPIRED');
+    if (playDeadline(run) <= now()) throw new CompetitionError('RUN_EXPIRED');
     ruleFor(run.game, run.version);
   }
   return {
@@ -165,7 +173,7 @@ export function createRankedRuns(
         !!stored.offline !== !!offline
       )
         throw new CompetitionError('REQUEST_ID_CONFLICT');
-      return view(stored);
+      return view(stored, now());
     },
     get(auth: PlayerAuth, game: string, id: string) {
       const playerId = playerIdOf(auth);
@@ -175,7 +183,7 @@ export function createRankedRuns(
         async ({ run, assertControl }) => {
           assertOwner(run, playerId, game);
           if (!run.settlement && run.status === 'active') await assertControl?.();
-          return { ...view(run), settlement: run.settlement ?? null };
+          return { ...view(run, now()), settlement: run.settlement ?? null };
         },
         auth,
       );
@@ -192,7 +200,7 @@ export function createRankedRuns(
             await assertControl?.();
             assertActive(run);
           }
-          return { ...view(run), settlement: run.settlement ?? null };
+          return { ...view(run, now()), settlement: run.settlement ?? null };
         },
         auth,
       );
@@ -205,6 +213,11 @@ export function createRankedRuns(
         async (tx) => {
           const run = tx.run;
           assertOwner(run, playerId, game);
+          // A replay of a receipt must not appear to reopen an expired attempt.
+          if (!run.settlement && playDeadline(run) <= now())
+            throw new CompetitionError('RUN_EXPIRED');
+          if (!run.settlement && run.status === 'finished')
+            throw new CompetitionError('RUN_FINISHED');
           const hash = createHash('sha256')
             .update(JSON.stringify(canonical(input)))
             .digest('hex');
@@ -235,6 +248,7 @@ export function createRankedRuns(
           run.seq = input.seq;
           if (ticks > 0) await tx.consumeLoadout?.();
           run.ticks += ticks;
+          if (!run.offline) run.lastActionAt = now();
           const response = view(run);
           await tx.saveReceipt(input.seq, { hash, response });
           return response;
@@ -297,7 +311,7 @@ export function createRankedRuns(
       );
     },
     /** Trusted maintenance only: no HTTP route; recheck inside the repository row lock. */
-    retireExpired(owner: string, game: string, id: string, checkNightIdle = false) {
+    retireExpired(owner: string, game: string, id: string, sweepIdle = false) {
       return repository.mutate(
         id,
         async (tx) => {
@@ -312,22 +326,18 @@ export function createRankedRuns(
             !retainedRule(rules, game, tx.run.version, release?.ranked)
           )
             throw new CompetitionError('RULE_VERSION_CHANGED');
-          const idle = checkNightIdle && game === 'night-overwatch' && (await tx.nightIdle?.());
-          if (
-            idle ||
-            rankedRunDeadline(tx.run) <= now() ||
-            !retainedRule(rules, game, tx.run.version, release?.ranked)
-          ) {
+          const expired = playDeadline(tx.run) <= now();
+          if (sweepIdle && (!expired || !(await tx.idle?.())))
+            return { ...view(tx.run), settlement: null };
+          if (expired || !retainedRule(rules, game, tx.run.version, release?.ranked)) {
             if (!tx.run.loadoutStarted) await tx.releaseLoadout?.();
-            tx.run.expiresAt = idle
-              ? Math.min(now(), rankedRunDeadline(tx.run))
-              : rankedRunDeadline(tx.run);
+            tx.run.expiresAt = playDeadline(tx.run);
             tx.run.status = 'finished';
           }
           return { ...view(tx.run), settlement: tx.run.settlement ?? null };
         },
         owner,
-        checkNightIdle ? 'night-idle' : undefined,
+        sweepIdle ? 'idle' : undefined,
       );
     },
   };

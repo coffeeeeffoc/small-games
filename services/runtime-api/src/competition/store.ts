@@ -1,6 +1,15 @@
 /* eslint-disable max-lines -- Room transactions and settlement share lock ordering; keep them visible in one store. */
 import { syncTurnClock } from './turn-clock.js';
-import { expireWaiting, monotoneDuelTime, nightIdleMs, waitingDeadline } from './night-idle.js';
+import { monotoneDuelTime } from './night-idle.js';
+import {
+  gameIdleMs,
+  expireWaiting,
+  waitingDeadline,
+  expireRoom,
+  touchRoom,
+  roomExpiry,
+  sweepIdleRooms,
+} from './inactivity.js';
 import { publishedNightRelease, retainedRule, type NightRelease } from './night-release.js';
 import {
   createHash,
@@ -313,7 +322,8 @@ export function createCompetitionStore(
         },
       ],
       createdAt: now(),
-      deadline: now() + (game === 'night-overwatch' ? nightIdleMs : 15 * 60_000),
+      ...(!rule.lobby ? { lastActivityAt: now() } : {}),
+      deadline: now() + gameIdleMs,
     };
     for (let attempt = 0; attempt < 20; attempt++) {
       const inserted = await executor.execute(
@@ -582,6 +592,8 @@ export function createCompetitionStore(
         : rule.lobby
           ? 1200
           : 0);
+    if (rule.turnClock || rule.lobby) delete room.lastActivityAt;
+    else room.lastActivityAt = room.startedAt;
     room.deadline = rule.noTimeLimit ? Number.MAX_SAFE_INTEGER : room.startedAt + rule.durationMs;
     room.firstRole =
       room.initiative === 'random' ? rule.roles?.[randomInt(rule.roles.length)] : room.initiative;
@@ -639,6 +651,8 @@ export function createCompetitionStore(
       and exists(select 1 from jsonb_array_elements(data->'players') p where p->>'id'=${playerId} and coalesce((p->>'takenOver')::boolean,false)=false)
       order by data->>'createdAt' desc limit 1 for update`);
     const room = rows[0]?.data as Room | undefined;
+    // Only lobby/turn-clock rules use this occupancy check. An unknown build
+    // must continue to occupy its active seat until its own lease ends.
     return room && !expireWaiting(room, now()) ? room : undefined;
   }
   async function password(room: Room, supplied?: string) {
@@ -782,6 +796,7 @@ export function createCompetitionStore(
           order by (data->'players' @> ${json([{ id: playerId }])}::jsonb) desc,
             (data->>'createdAt')::bigint,code limit 1 for update`);
         let ticket = hit?.data as Room | undefined;
+        if (ticket && (await expireRoom(tx, ticket, rule, now()))) ticket = undefined;
         if (ticket?.players.some((p) => p.id === playerId)) {
           if (rule.turnClock && ticket.status === 'playing') {
             await updateClock(tx, ticket, rule, playerId);
@@ -823,7 +838,7 @@ export function createCompetitionStore(
           ticket.players[0]!.ready = true;
         }
         await tx.execute(
-          sql`update runtime.competition_rooms set data=${json(ticket)}::jsonb,expires_at=${ticket.deadline} where code=${ticket.code}`,
+          sql`update runtime.competition_rooms set data=${json(ticket)}::jsonb,expires_at=${roomExpiry(ticket)} where code=${ticket.code}`,
         );
         return view(ticket, playerId, tx);
       }
@@ -845,7 +860,7 @@ export function createCompetitionStore(
           assertGameControl(policy, room.killEpoch ?? 0);
           await advanceLobby(room, tx);
           await tx.execute(
-            sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
+            sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${room.code}`,
           );
         }
         if (
@@ -882,7 +897,7 @@ export function createCompetitionStore(
         delete room.players.find((p) => p.id === playerId)!.previousLeaseId;
         room.deadline = waitingDeadline(room);
         await tx.execute(
-          sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
+          sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${room.code}`,
         );
         return view(room, playerId, tx, room.players.find((p) => p.id === playerId)?.leaseId);
       }
@@ -892,6 +907,7 @@ export function createCompetitionStore(
         and data->'players' @> ${json([{ id: playerId }])}::jsonb
         order by data->>'createdAt' desc limit 1 for update`);
       let room = own[0]?.data as Room | undefined;
+      if (room && (await expireRoom(tx, room, rule, now()))) room = undefined;
       if (room && room.version !== rule.version) throw new CompetitionError('RULE_VERSION_CHANGED');
       assertGameControl(
         policy,
@@ -907,7 +923,7 @@ export function createCompetitionStore(
             ) ?? room.players[0]!.state;
         await finish(room, tx, now() >= room.deadline);
         await tx.execute(
-          sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
+          sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${room.code}`,
         );
         return view(room, playerId, tx);
       }
@@ -940,7 +956,7 @@ export function createCompetitionStore(
         } else room = await create(auth, game, { mode: 'match', buildId }, tx);
       }
       await tx.execute(
-        sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
+        sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${room.code}`,
       );
       return view(room, playerId, tx);
     });
@@ -966,7 +982,7 @@ export function createCompetitionStore(
     room.id = randomUUID();
     room.seed = randomInt(1, 2147483647);
     room.status = 'waiting';
-    room.deadline = now() + nightIdleMs;
+    room.deadline = now() + gameIdleMs;
     delete room.startedAt;
     delete room.settledAt;
     delete room.results;
@@ -1215,7 +1231,7 @@ export function createCompetitionStore(
         room.players = room.players.filter((player) => player.id !== playerId);
         room.status = 'waiting';
         delete room.startedAt;
-        room.deadline = now() + (room.game === 'night-overwatch' ? nightIdleMs : 15 * 60_000);
+        room.deadline = now() + gameIdleMs;
         for (const player of room.players) {
           player.ready = false;
           player.state = null;
@@ -1223,7 +1239,7 @@ export function createCompetitionStore(
         }
         if (room.players.length) {
           await tx.execute(
-            sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
+            sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${room.code}`,
           );
         } else await tx.execute(sql`delete from runtime.competition_rooms where code=${room.code}`);
         return { code: room.code, left: true };
@@ -1317,7 +1333,7 @@ export function createCompetitionStore(
         member.seenAt = now();
         room.deadline = waitingDeadline(room);
         await tx.execute(
-          sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
+          sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${room.code}`,
         );
         return { ...(await view(room, playerId, tx, member.leaseId)), rematch: room.code };
       }
@@ -1391,7 +1407,7 @@ export function createCompetitionStore(
     }
     room.deadline = waitingDeadline(room);
     await tx.execute(
-      sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
+      sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${room.code}`,
     );
     return view(room, playerId, tx, exposeLease);
   }
@@ -1526,6 +1542,14 @@ export function createCompetitionStore(
       }
       if (room.version !== rule.version) throw new CompetitionError('RULE_VERSION_CHANGED');
       if (rule.lobby) return lobbyAction(room, playerId, operation, input, tx, policy);
+      if (await expireRoom(tx, room, rule, now())) {
+        if (operation !== 'get' || !room.players.some((p) => p.id === playerId))
+          throw new CompetitionError('INVITATION_NOT_FOUND', 404);
+        await tx.execute(
+          sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${code}`,
+        );
+        return view(room, playerId, tx);
+      }
       const heartbeat =
         !!rule.turnClock &&
         !invalid &&
@@ -1548,7 +1572,7 @@ export function createCompetitionStore(
         } else if (room.status === 'waiting' || room.status === 'playing')
           room.status = 'abandoned';
         await tx.execute(
-          sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${code}`,
+          sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${code}`,
         );
         return view(room, playerId, tx);
       }
@@ -1582,7 +1606,6 @@ export function createCompetitionStore(
             player.state;
         await finish(room, tx);
       }
-      if (now() >= room.deadline && room.status === 'waiting') room.status = 'expired';
       if (room.status === 'playing' && now() >= room.deadline) {
         if (!rule.duel)
           for (const player of room.players) {
@@ -1680,6 +1703,7 @@ export function createCompetitionStore(
             throw new CompetitionError('ILLEGAL_ACTION', 422);
           }
           member.seq = input.seq;
+          touchRoom(room, rule, now());
           if (rule.turnClock && !rule.result(owner.state, seat).finished)
             syncTurnClock(room, rule.turnClock, now(), playerId);
           await tx.execute(
@@ -1712,8 +1736,9 @@ export function createCompetitionStore(
           room.rematch = next.code;
         }
       }
+      if (operation !== 'actions') touchRoom(room, rule, now());
       await tx.execute(
-        sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${code}`,
+        sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${code}`,
       );
       return view(room, playerId, tx);
     });
@@ -1824,9 +1849,10 @@ export function createCompetitionStore(
     roomAction,
     match,
     async sweepRooms() {
+      await sweepIdleRooms(db, rules, now());
       if (rules.has('night-overwatch'))
         await db.execute(sql`delete from runtime.night_presence where player_id in
-          (select player_id from runtime.night_presence where seen_at<=${now() - nightIdleMs}
+          (select player_id from runtime.night_presence where seen_at<=${now() - gameIdleMs}
            order by seen_at limit 500 for update skip locked)`);
       const sweepRules = new Map(
         [...rules.values(), ...(release?.multiplayer.values() ?? [])].map((rule) => [
@@ -1878,7 +1904,7 @@ export function createCompetitionStore(
             )
               await advanceLobby(room, tx);
             await tx.execute(
-              sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
+              sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${room.code}`,
             );
           }
         });
@@ -1904,10 +1930,11 @@ export function createCompetitionStore(
         const rooms = [];
         for (const row of rows) {
           const room = row.data as Room;
+          if (await expireRoom(tx, room, rule, now())) continue;
           if (rule.lobby) {
             await advanceLobby(room, tx);
             await tx.execute(
-              sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${room.deadline} where code=${room.code}`,
+              sql`update runtime.competition_rooms set data=${json(room)}::jsonb,expires_at=${roomExpiry(room)} where code=${room.code}`,
             );
           }
           if (!['waiting', 'playing'].includes(room.status)) continue;

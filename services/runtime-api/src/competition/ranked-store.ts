@@ -14,7 +14,7 @@ import { sql } from 'drizzle-orm';
 import type { openDatabase } from '@coffeeeeffoc/service-kit';
 import { CompetitionError } from './types.js';
 import { createRankedRuns } from './ranked-runs.js';
-import { idleUnderLock, withNightIdleSweep } from './night-idle.js';
+import { idleUnderLock, loadLastAction, withIdleSweep } from './night-idle.js';
 import type { RankedRule, RankedRun, Receipt, RunRepository } from './ranked-types.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from './control.js';
 import { assertResourceAuth, playerIdOf } from './auth.js';
@@ -51,6 +51,7 @@ export function createRankedStore(
           const stored = existing[0].data as RankedRun;
           if (stored.status === 'active' && !stored.settlement)
             assertGameControl(policy, stored.killEpoch ?? 0);
+          await loadLastAction(tx, stored);
           return stored;
         }
         assertGameControl(policy, policy?.killEpoch, true);
@@ -96,7 +97,7 @@ export function createRankedStore(
       id: string,
       change: (tx: import('./ranked-types.js').RunTransaction) => Promise<T>,
       auth?: import('./auth.js').PlayerAuth,
-      maintenance?: 'night-idle',
+      maintenance?: 'idle',
     ) {
       const outcome = await db.transaction(async (tx) => {
         let policy: Awaited<ReturnType<typeof gamePolicy>>;
@@ -123,12 +124,13 @@ export function createRankedStore(
               ? 'GAME_CANCELLED'
               : undefined;
         if (maintenance && invalid) throw new CompetitionError(invalid);
+        await loadLastAction(tx, run);
         const original = JSON.stringify(run);
         let result: T;
         try {
           result = await change({
             run,
-            nightIdle: () => idleUnderLock(tx, run, now()),
+            idle: () => idleUnderLock(tx, run, now()),
             async consumeLoadout() {
               const progression = current?.progression;
               if (run.loadout && !run.loadoutStarted && progression) {
@@ -286,5 +288,5 @@ export function createRankedStore(
     },
   };
   const runs = createRankedRuns(repository, rules, identity, now, release);
-  return withNightIdleSweep(db, runs, now);
+  return withIdleSweep(db, runs, now);
 }

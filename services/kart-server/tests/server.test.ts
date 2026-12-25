@@ -223,6 +223,36 @@ test('failed lease acknowledgement cannot extend tick/input/settlement authority
     await server.app.close();
   }
 });
+test('five minutes idle invalidates an open lobby and its resume token even before the next tick', async () => {
+  let clock = 10_000;
+  const server = createKartServer({ autoTick: false, now: () => clock });
+  await server.app.listen({ host: '127.0.0.1', port: 0 });
+  const { port } = server.app.server.address() as { port: number };
+  const url = 'ws://127.0.0.1:' + port + '/kart';
+  const a = await peer(url),
+    b = await peer(url);
+  try {
+    a.send(create);
+    const joined = await a.wait('joined');
+    a.send({ type: 'prepared', revision: 1 });
+    await a.wait('room', (m) => m.room.members[0]?.loadedRevision === 1);
+    clock += 299_999;
+    a.send({ type: 'ready', ready: true });
+    await a.wait('room', (m) => m.room.members[0]?.ready === true);
+    clock += 299_999;
+    server.step();
+    assert.equal(server.rooms.size, 1);
+    clock++;
+    b.send({ type: 'resume', version: 2, code: joined.room.code, token: joined.token });
+    assert.equal((await b.wait('error')).fatal, true);
+    assert.equal(server.rooms.size, 0);
+  } finally {
+    a.socket.terminate();
+    b.socket.terminate();
+    await server.app.close();
+  }
+});
+
 test('a member leaving while resume awaits control cannot be reattached', async () => {
   let pause = false,
     release: (() => void) | undefined,

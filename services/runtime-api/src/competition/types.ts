@@ -94,6 +94,7 @@ export type Room = {
   players: Member[];
   createdAt: number;
   startedAt?: number;
+  lastActivityAt?: number;
   wakeAt?: number;
   deadline: number;
   results?: unknown;

@@ -61,6 +61,20 @@ integration('Flick Arena rooms over real HTTP and PostgreSQL', () => {
     return { players, room };
   }
 
+  it('uses the last valid seat request while keeping a long match clock independent', async () => {
+    const { players, room } = await started();
+    const url = '/rooms/' + room.code;
+    time += 299_999;
+    const playing = await request(url, players[0]);
+    expect(playing.status).toBe('playing');
+    expect(playing.deadline).toBe(room.deadline);
+    time += 300_000;
+    await request(url + '/ready', players[0], {}, 404);
+    await request('/rooms/join', players[1], { code: room.code }, 404);
+    await request(url + '/rematch', players[0], {}, 404);
+    expect((await request(url, players[1])).status).toBe('expired');
+  });
+
   beforeEach(async () => {
     if (!databaseUrl || new URL(databaseUrl).pathname !== '/competition_test')
       throw new Error('Use the isolated competition_test database');

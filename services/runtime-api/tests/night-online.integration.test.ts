@@ -1223,7 +1223,7 @@ integration('Night real HTTP and PostgreSQL', () => {
     expect(after.players.every((p) => p.settlement?.points === 0)).toBe(true);
   });
 
-  it('retires only idle solo runs and rechecks online and last action times under lock', async () => {
+  it('retires idle runs by last accepted input, independently of unrelated player presence', async () => {
     const [idle, live, active] = await Promise.all([player(), player(), player()]);
     const version = (await request(path, idle)).version;
     const create = (p: Player) =>
@@ -1240,25 +1240,22 @@ integration('Night real HTTP and PostgreSQL', () => {
       seq: 1,
       frames: [{ ticks: 120, input: {} }],
     });
-    await ranked.sweepNightRuns();
+    await ranked.sweepIdleRuns();
     expect((await request(path + '/runs/' + a.id, idle)).status).toBe('active');
     time++;
-    await Promise.all([ranked.sweepNightRuns(), ranked.sweepNightRuns()]);
+    await Promise.all([ranked.sweepIdleRuns(), ranked.sweepIdleRuns()]);
     expect(await request(path + '/runs/' + a.id, idle)).toMatchObject({
       status: 'finished',
       expiresAt: time,
       settlement: null,
     });
     await request(path + '/runs/' + a.id + '/finish', idle, { seq: 0 }, 409);
-    for (const [player, run] of [
-      [live, b],
-      [active, c],
-    ] as const)
-      expect(
-        (await ranked.retireExpired(player.playerId, 'night-overwatch', run.id, true)).status,
-      ).toBe('active');
+    expect((await request(path + '/runs/' + b.id, live)).status).toBe('finished');
+    expect(
+      (await ranked.retireExpired(active.playerId, 'night-overwatch', c.id, true)).status,
+    ).toBe('active');
     time += 299_999;
-    await ranked.sweepNightRuns();
+    await ranked.sweepIdleRuns();
     expect((await request(path + '/runs/' + b.id, live)).status).toBe('finished');
     expect((await request(path + '/runs/' + c.id, active)).status).toBe('finished');
   });

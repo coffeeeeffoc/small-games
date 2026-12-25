@@ -1,3 +1,5 @@
+import { gameIdleMs, roomExpiry, waitingDeadline } from '../competition/inactivity.js';
+import type { Room as CompetitionRoom } from '../competition/types.js';
 import { carromModes } from './types.js';
 import { publicCarromRoom } from './view.js';
 import { randomBytes, randomInt, scrypt } from 'node:crypto';
@@ -13,7 +15,17 @@ const deriveKey = promisify(scrypt);
 export async function passwordKey(password: string, code: string) {
   return (await deriveKey(password, 'carrom:' + code, 32)) as Buffer;
 }
-export const roomMs = 2 * 60 * 60_000;
+export const roomMs = gameIdleMs;
+export function carromDeadline(room: Room) {
+  if (room.status !== 'waiting' && room.status !== 'playing') return room.deadline;
+  return Math.min(room.deadline, Math.max(0, ...room.players.map((p) => p.lastSeen)) + roomMs);
+}
+export function clubRoomClosed(room: Room | CompetitionRoom, at: number) {
+  if (room.status === 'expired') return true;
+  if ('settings' in room) return carromDeadline(room) <= at;
+  return (room.status === 'waiting' ? waitingDeadline(room) : roomExpiry(room)) <= at;
+}
+
 export function reject(code: string, status = 409): never {
   throw new CompetitionError(code, status);
 }

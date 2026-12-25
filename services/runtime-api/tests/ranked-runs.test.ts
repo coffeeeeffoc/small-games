@@ -118,14 +118,47 @@ describe('shared ranked run lifecycle', () => {
   it('allows bounded batches without extending the creation deadline', async () => {
     const fixture = setup();
     const run = await fixture.service.create('member', 'sample', 'endless', undefined, 'v1');
-    for (let seq = 1; seq <= 12; seq++) {
+    const hard = fixture.runs.get(run.id)?.expiresAt;
+    for (let seq = 1; seq <= 24; seq++) {
       fixture.advance(20000);
       await fixture.service.actions('member', 'sample', run.id, {
         seq,
         frames: [{ ticks: 2400, input: {} }],
       });
     }
-    expect(fixture.runs.get(run.id)?.ticks).toBe(28800);
-    expect(fixture.runs.get(run.id)?.expiresAt).toBe(run.expiresAt);
+    expect(fixture.runs.get(run.id)?.ticks).toBe(57600);
+    expect(fixture.runs.get(run.id)?.expiresAt).toBe(hard);
+    expect((await fixture.service.get('member', 'sample', run.id)).expiresAt).toBe(
+      run.expiresAt + 480_000,
+    );
+  });
+
+  it('applies five minutes to a new game at the exact boundary, even before the sweep', async () => {
+    const f = setup('future-game');
+    const run = await f.service.create('member', 'future-game', 'endless', undefined, 'v1');
+    const args = ['member', 'future-game', run.id] as const;
+    const first = { seq: 1, frames: [{ ticks: 120, input: {} }] };
+    f.advance(299_999);
+    const receipt = await f.service.actions(...args, first);
+    expect(receipt.expiresAt).toBe(run.expiresAt + 299_999);
+    f.advance(299_999);
+    expect(await f.service.actions(...args, first)).toEqual(receipt);
+    await expect(f.service.actions(...args, { ...first, seq: 3 })).rejects.toMatchObject({
+      code: 'SEQUENCE_CONFLICT',
+    });
+    expect(await f.service.get(...args)).toMatchObject({
+      status: 'active',
+      expiresAt: receipt.expiresAt,
+    });
+    f.advance(1);
+    const restart = f.build();
+    expect(await restart.get(...args)).toMatchObject({ status: 'finished', settlement: null });
+    for (const seq of [1, 2])
+      await expect(restart.actions(...args, { ...first, seq })).rejects.toMatchObject({
+        code: 'RUN_EXPIRED',
+      });
+    await expect(restart.finish(...args, 1)).rejects.toMatchObject({ code: 'RUN_EXPIRED' });
+    expect(await restart.retireExpired(...args)).toMatchObject({ status: 'finished', seq: 1 });
+    expect(f.results.size).toBe(0);
   });
 });

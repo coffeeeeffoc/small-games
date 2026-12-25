@@ -4,6 +4,7 @@ import type { openDatabase } from '@coffeeeeffoc/service-kit';
 import { CompetitionError } from '../competition/types.js';
 import { createClubStore } from './community.js';
 import { createRankings, recordDuelRound } from './rankings.js';
+import { roomMs } from './room-setup.js';
 import { createCarromRooms, offlineMs } from './rooms.js';
 import type { Engine, Level, Repository, Room } from './types.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
@@ -59,6 +60,7 @@ export function createCarromStore(
             where data->>'game'='carrom-club' and data->>'version'=${String(engine.multiplayerVersion)}
               and data->>'quickMatch'='true' and data->>'status' in ('waiting','playing') and expires_at>${now()}
               and coalesce((data->>'killEpoch')::bigint,0)=${policy?.killEpoch ?? 0}
+              and exists (select 1 from jsonb_array_elements(data->'players') p where (p->>'lastSeen')::bigint > ${now() - roomMs})
               and data->'players' @> ${JSON.stringify([{ id: playerId, matched: true }])}::jsonb
             limit 1 for update`);
           if (previous[0]) code = String(previous[0].code);

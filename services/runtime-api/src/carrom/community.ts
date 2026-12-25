@@ -1,3 +1,4 @@
+import { clubRoomClosed } from './room-setup.js';
 import { clubBoard } from './rankings.js';
 import { createCarromWallet, assertCarromSticker, bulletinCoins } from './wallet.js';
 import type { CarromAnnouncement, ClubGame } from '@coffeeeeffoc/service-kit';
@@ -44,7 +45,7 @@ export function createClubStore(
     if (room?.game !== game || !room.players.some((p) => p.id === playerIdOf(auth)))
       throw new CompetitionError('NOT_A_MEMBER', 403);
     assertGameControl(policy, room.killEpoch ?? 0);
-    if (room.deadline <= now()) throw new CompetitionError('MATCH_CLOSED');
+    if (clubRoomClosed(room, now())) throw new CompetitionError('MATCH_CLOSED');
     return room;
   }
   const person = (row: Record<string, unknown>) => ({

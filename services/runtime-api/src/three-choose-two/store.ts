@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { gameIdleMs } from '../competition/inactivity.js';
 import { CompetitionError } from '../competition/types.js';
 import { createRankedLedger } from './ledger.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
@@ -35,7 +36,7 @@ export function createThreeChooseTwoStore(
   const ledger = createRankedLedger(db, engine, now, reviewScore);
   async function save(tx: Transaction, session: RankedSession) {
     await tx.execute(
-      sql`update runtime.three_choose_two_sessions set status=${session.status},data=${JSON.stringify(session)}::jsonb where id=${session.id}`,
+      sql`update runtime.three_choose_two_sessions set status=${session.status},expires_at=${session.expiresAt},data=${JSON.stringify(session)}::jsonb where id=${session.id}`,
     );
   }
   async function eligible(playerId: string, executor: Database | Transaction = db) {
@@ -79,6 +80,19 @@ export function createThreeChooseTwoStore(
         : null,
     };
   }
+  async function idleLimit(tx: Transaction, session: RankedSession) {
+    if (session.status !== 'active') return;
+    // Old sessions had a 24 h deadline. Derive their actual activity while the
+    // session is locked. A duplicate, GET or re-open is not a placement.
+    let last = session.createdAt;
+    if (session.seq > 0) {
+      const receipt = await tx.execute(sql`select created_at from runtime.three_choose_two_actions
+        where session_id=${session.id} and seq=${session.seq}`);
+      if (!receipt[0]) throw new CompetitionError('SEQUENCE_CONFLICT');
+      last = Math.max(last, Number(receipt[0].created_at));
+    }
+    session.expiresAt = Math.min(session.expiresAt, last + gameIdleMs);
+  }
   async function locked(tx: Transaction, id: string, playerId?: string) {
     const rows = await tx.execute(
       sql`select data from runtime.three_choose_two_sessions where id=${id} for update`,
@@ -86,6 +100,7 @@ export function createThreeChooseTwoStore(
     if (!rows[0]) throw new CompetitionError('SESSION_NOT_FOUND', 404);
     const session = rows[0].data as RankedSession;
     if (playerId && session.playerId !== playerId) throw new CompetitionError('NOT_A_MEMBER', 403);
+    await idleLimit(tx, session);
     return session;
   }
   async function storedSession(tx: Transaction, id: string) {
@@ -146,7 +161,10 @@ export function createThreeChooseTwoStore(
           active.status = 'finished';
           active.cancelled = true;
           await save(tx, active);
-        } else await expire(tx, active, policy);
+        } else {
+          await idleLimit(tx, active);
+          await expire(tx, active, policy);
+        }
         if (active.status === 'active') return view(active, tx);
       }
       const session: RankedSession = {
@@ -162,7 +180,7 @@ export function createThreeChooseTwoStore(
         seq: 0,
         status: 'active',
         createdAt: now(),
-        expiresAt: now() + 86_400_000,
+        expiresAt: now() + gameIdleMs,
         eligible: canRank,
         state: {} as RankedSession['state'],
         settlement: null,
@@ -192,6 +210,7 @@ export function createThreeChooseTwoStore(
       const policy = await gamePolicy(control, tx, 'three-choose-two');
       await assertResourceAuth(tx, auth, 'three-choose-two', now());
       const session = await locked(tx, id, playerId);
+      await expire(tx, session, policy);
       const actionHash = hash(input);
       const duplicate = await tx.execute(
         sql`select action_hash from runtime.three_choose_two_actions where session_id=${id} and seq=${input.seq}`,
@@ -202,8 +221,6 @@ export function createThreeChooseTwoStore(
       }
       if (session.status !== 'active') return view(session, tx);
       assertGameControl(policy, session.killEpoch ?? 0);
-      await expire(tx, session, policy);
-      if (session.status !== 'active') return view(session, tx);
       if (session.version !== engine.RULE_VERSION)
         throw new CompetitionError('RULE_VERSION_CHANGED');
       if (input.seq !== session.seq + 1) throw new CompetitionError('SEQUENCE_CONFLICT');
@@ -212,8 +229,10 @@ export function createThreeChooseTwoStore(
       if (next === session.state) throw new CompetitionError('ILLEGAL_ACTION', 422);
       session.state = next;
       session.seq = input.seq;
+      const acceptedAt = now();
+      session.expiresAt = Math.min(session.createdAt + 86_400_000, acceptedAt + gameIdleMs);
       await tx.execute(sql`insert into runtime.three_choose_two_actions(session_id,seq,action_hash,action,created_at)
-        values(${id},${input.seq},${actionHash},${JSON.stringify(input)}::jsonb,${now()})`);
+        values(${id},${input.seq},${actionHash},${JSON.stringify(input)}::jsonb,${acceptedAt})`);
       if (next.status !== 'playing') await ledger.settle(tx, session);
       await save(tx, session);
       return view(session, tx);
@@ -235,7 +254,11 @@ export function createThreeChooseTwoStore(
   }
   async function expireDue() {
     const rows = await db.execute(
-      sql`select id from runtime.three_choose_two_sessions where status='active' and expires_at<=${now()} order by expires_at limit 100`,
+      sql`select s.id from runtime.three_choose_two_sessions s where s.status='active'
+        and (s.expires_at<=${now()} or (s.created_at<=${now() - gameIdleMs}
+          and not exists (select 1 from runtime.three_choose_two_actions a
+            where a.session_id=s.id and a.created_at>${now() - gameIdleMs})))
+        order by s.expires_at limit 100`,
     );
     for (const row of rows) {
       await db.transaction(async (tx) => {

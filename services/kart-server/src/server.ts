@@ -357,11 +357,28 @@ export function createKartServer(options: ServerOptions = {}) {
       room.state.hostId =
         room.members.find((m) => m.public.connected)?.public.id ?? room.state.hostId;
   };
+  // Recheck synchronously on the message path too: neither a join nor an
+  // asynchronous credential refresh may revive a room between ticks.
+  function retireIdle(room: Room) {
+    const idle = now() - room.touched;
+    if (idle < 5 * 60_000 && (idle < 30_000 || room.members.some((m) => m.public.connected)))
+      return false;
+    if (rooms.get(room.state.code) === room) {
+      rooms.delete(room.state.code);
+      for (const member of room.members) {
+        if (!member.socket) continue;
+        bindings.delete(member.socket);
+        member.socket.close(4000, 'Room expired');
+      }
+    }
+    return true;
+  }
   function disconnect(socket: WebSocket, departed = false) {
     const binding = bindings.get(socket);
     bindings.delete(socket);
     if (!binding || binding.member.socket !== socket) return;
     const { room, member } = binding;
+    if (retireIdle(room)) return;
     member.socket = undefined;
     member.public.connected = member.public.ready = false;
     member.disconnectedAt = now();
@@ -451,7 +468,7 @@ export function createKartServer(options: ServerOptions = {}) {
         rooms.set(roomCode, room);
       } else {
         const found = rooms.get(message.code);
-        if (!found) throw new Error('房间不存在或已结束');
+        if (!found || retireIdle(found)) throw new Error('房间不存在或已结束');
         room = found;
         assertControl(room, true);
         if (room.state.ranked && !identity) throw new Error('排位赛需要有效玩家身份');
@@ -502,9 +519,9 @@ export function createKartServer(options: ServerOptions = {}) {
         (m) =>
           m.token === message.token &&
           !m.departed &&
-          (m.public.connected || now() - m.disconnectedAt <= 30000),
+          (m.public.connected || now() - m.disconnectedAt < 30_000),
       );
-      if (!room || !member) {
+      if (!room || retireIdle(room) || !member) {
         send(socket, { type: 'error', message: '重连已过期，请重新加入房间', fatal: true });
         return;
       }
@@ -515,9 +532,10 @@ export function createKartServer(options: ServerOptions = {}) {
       }
       if (
         rooms.get(room.state.code) !== room ||
+        retireIdle(room) ||
         !room.members.includes(member) ||
         member.departed ||
-        (!member.public.connected && now() - member.disconnectedAt > 30000) ||
+        (!member.public.connected && now() - member.disconnectedAt >= 30_000) ||
         socket.readyState !== WebSocket.OPEN ||
         bindings.has(socket)
       )
@@ -536,7 +554,7 @@ export function createKartServer(options: ServerOptions = {}) {
     if (['start', 'ready', 'rematch', 'loaded'].includes(message.type))
       for (const participant of room.members) await refreshMember(participant);
     if (['start', 'ready', 'rematch', 'loaded'].includes(message.type)) await refreshControl();
-    if (bindings.get(socket) !== binding || member.socket !== socket)
+    if (bindings.get(socket) !== binding || member.socket !== socket || retireIdle(room))
       throw new Error('GAME_CANCELLED');
     assertControl(
       room,
@@ -555,12 +573,12 @@ export function createKartServer(options: ServerOptions = {}) {
         return;
       member.seq = message.seq;
       member.input = message.input;
-      member.inputAt = now();
+      member.inputAt = room.touched = now();
       return;
     }
-    room.touched = now();
     if (message.type === 'loaded') {
-      if (message.raceId !== room.state.raceId) return;
+      if (message.raceId !== room.state.raceId || room.state.phase !== 'loading') return;
+      room.touched = now();
       member.loaded = true;
       if (
         room.state.phase === 'loading' &&
@@ -576,6 +594,7 @@ export function createKartServer(options: ServerOptions = {}) {
     }
     if (message.type === 'rematch') {
       if (!owner || room.state.phase !== 'finished') throw new Error('比赛结束后由房主再开一场');
+      room.touched = now();
       room.state.phase = 'lobby';
       room.state.roster = [];
       room.race = undefined;
@@ -669,6 +688,7 @@ export function createKartServer(options: ServerOptions = {}) {
         m.input = stopped;
       });
     }
+    room.touched = now();
     broadcast(room);
   }
   function step() {
@@ -678,6 +698,7 @@ export function createKartServer(options: ServerOptions = {}) {
       });
     }
     for (const [roomCode, room] of rooms) {
+      if (retireIdle(room)) continue;
       if (room.state.settlement === 'pending' && options.competition?.saved(room.matchId)) {
         room.state.settlement = 'saved';
         broadcast(room);
@@ -752,23 +773,9 @@ export function createKartServer(options: ServerOptions = {}) {
         room.state.settlement = 'failed';
         broadcast(room);
       }
-      if (
-        (!room.members.some((m) => m.public.connected) && now() - room.touched > 30000) ||
-        (room.state.phase === 'lobby' && now() - room.touched > 30 * 60000) ||
-        (room.state.phase === 'finished' && now() - room.touched > 5 * 60000)
-      ) {
-        for (const member of room.members) {
-          if (member.socket) {
-            bindings.delete(member.socket);
-            member.socket.close(4000, 'Room expired');
-          }
-        }
-        rooms.delete(roomCode);
-        continue;
-      }
       if (room.state.phase === 'lobby') {
         const active = room.members.filter(
-          (m) => m.public.connected || (!m.departed && now() - m.disconnectedAt <= 30000),
+          (m) => m.public.connected || (!m.departed && now() - m.disconnectedAt < 30_000),
         );
         if (active.length !== room.members.length) {
           room.members = active;

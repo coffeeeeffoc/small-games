@@ -1,5 +1,5 @@
 import { publishedNightRelease, type NightRelease } from './night-release.js';
-import { waitingDeadline } from './night-idle.js';
+import { waitingDeadline } from './inactivity.js';
 import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';

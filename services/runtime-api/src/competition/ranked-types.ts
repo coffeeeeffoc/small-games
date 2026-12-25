@@ -68,6 +68,8 @@ export type RankedRun = {
   ticks: number;
   state: unknown;
   createdAt: number;
+  /** Last newly accepted input on the server clock. Reads and retries never renew a run. */
+  lastActionAt?: number;
   expiresAt: number;
   status: 'active' | 'finished';
   settlement?: Settlement;
@@ -88,7 +90,7 @@ export type RunView = {
 };
 export type Receipt = { hash: string; response: RunView };
 export type RunTransaction = {
-  nightIdle?(): Promise<boolean>;
+  idle?(): Promise<boolean>;
   consumeLoadout?(): Promise<void>;
   releaseLoadout?(): Promise<void>;
   reward?(result: Settlement): Promise<void>;
@@ -108,7 +110,7 @@ export type RunRepository = {
     id: string,
     change: (tx: RunTransaction) => Promise<T>,
     auth?: PlayerAuth,
-    maintenance?: 'night-idle',
+    maintenance?: 'idle',
   ): Promise<T>;
 };
 import type { PlayerAuth } from './auth.js';
