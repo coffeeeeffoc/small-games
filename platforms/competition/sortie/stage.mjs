@@ -28,7 +28,12 @@ export async function stageSortie(root) {
   await mkdir(dir, { recursive: true });
   for (const [name, file] of Object.entries(modules)) {
     const raw = await readFile(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
+    // Creator treats array spread as concat, including for Set, strings and URL iterators.
     const source = raw
+      .replaceAll('[...candidate.searchParams.keys()]', 'Array.from(candidate.searchParams.keys())')
+      .replaceAll('[...volatile,', '[...Array.from(volatile),')
+      .replaceAll('[...scopes]', 'Array.from(scopes)')
+      .replaceAll('[...value].reduce', 'Array.from(value).reduce')
       .replaceAll('../game-services.js', './game-services.js')
       .replaceAll('../../../games/local/carrom-club/src/club-wallet.mjs', './club-wallet.js')
       .replace(/(from ['"]\.\/\w+)\.ts(['"])/g, '$1$2');

@@ -249,8 +249,105 @@ const courtyardRevisions = Object.freeze({
     'fb8e67ed5a1d7a2be9f650800f08d31229fe055d4f2186a7257c2bd1ffe1ce0e',
   'scripts/club-preview.mjs': '712cfd401e15b6e2c5e3d2ba7711fdff9e9a5fac1bd56bc5fbbde3ea01efca0d',
 });
+// The two landscape games share the preview proxy, channel tooling and a
+// single control migration. Require the exact before/after pair for each tool.
+const sortieInputs = Object.freeze({
+  'scripts/platform.mjs': {
+    group: 'sortieServices',
+    before: 'e785631e8e3cf8bdc9187becfc881de4529c0ce0c48cca2034682a8a66f3b5ea',
+    after: '8632391c2bdb2218cc0e81cd086167edfbfc62ee8c7e73a922d41c4014a62a9d',
+  },
+  'scripts/competition.mjs': {
+    group: 'sortieServices',
+    before: 'ae3ef90293803ce9833cdf3b984cd481455b39c87220f32722f25029669e53ae',
+    after: '2e333395b5362da11f64644ea6851067485b1b3e3edd7d286c66fccd0dd85e10',
+  },
+  'scripts/deploy-tencent.mjs': {
+    group: 'sortieServices',
+    before: 'b44fbe897c39c8428bbbcd783405164d832864fff28d11e3abd1501189316df8',
+    after: '3745a0766afc634546df90eebd787e9c91e390aed8543f62c4681b078f9416a2',
+  },
+  'infra/admin-console/migrations/011-sortie-control.sql': {
+    group: 'sortieServices',
+    before: null,
+    after: '7f294a7d3abbae2a2736649a8b612f2116378a4e63932c8327dbbff91b38144b',
+  },
+  'infra/migrations/032-sortie-club.sql': {
+    group: 'sortieServices',
+    before: null,
+    after: '1cf000333eff3dc2f2c746ebfa123031aeefb817f7c32904ec88e14908ef9d90',
+  },
+  'infra/docker/carrom-preview.conf': {
+    group: 'sortiePreview',
+    before: 'fb8e67ed5a1d7a2be9f650800f08d31229fe055d4f2186a7257c2bd1ffe1ce0e',
+    after: '76394dfca3eec67c4314061f8b9161c9320f0f803940f14647015886d011378e',
+  },
+  'scripts/club-preview.mjs': {
+    group: 'sortiePreview',
+    before: '712cfd401e15b6e2c5e3d2ba7711fdff9e9a5fac1bd56bc5fbbde3ea01efca0d',
+    after: '344573f52cdba0418fb417d8131a81517f672ea2585f59d2d8304c9a574c92c7',
+  },
+  'scripts/competition-gateway.mjs': {
+    group: 'sortiePreview',
+    before: '99c7b5fdba88436289305f9c64b62b2257f1f4ab6efe691107ad1778abf27f5c',
+    after: '169962c7e372476ade305214f607bd1d0f6fc97e2c1011b728336987ef3e94f4',
+  },
+  'scripts/build-games.mjs': {
+    group: 'builder',
+    before: '81368d18477e936d14dd15fd6c1ad06dcc61365a8944985355b748a39de5e137',
+    after: 'c5f0cd9ef0f0d3d07a0ce8f7b262b0c44380a0c7abd7e153abb99b74cf2f01e5',
+  },
+  'game-build.local.mjs': {
+    group: 'builder',
+    before: 'ae35db774d283401531570b071562a5e28a39cede214c8d4b1191e1ff4a732df',
+    after: 'cc622fca692dfeba9dfcac0b1f66e7b50e811a0dea37f86fa3f42b25d9a7a842',
+  },
+  'scripts/h5-ad-config.mjs': {
+    group: 'h5',
+    before: '51bdbf0d2419409c7020e814e383e70e4af71117407ebcb10496388112dc3cda',
+    after: '169d5bc7e63c55fbdba51690cfdc0bed1b5b42c98a65d21f5da550d4416ad69d',
+  },
+  'scripts/h5-game-build.mjs': {
+    group: 'h5',
+    before: 'dd22d06dd2ed0565f76e595aa933be77d7e6355a57b7ca9a310f6669787ec79e',
+    after: '9ef6a0ea98f891e82112c230d9e6d05d20e028e4c081da5ff7a97658da6830d7',
+  },
+  'scripts/h5-game-services.mjs': {
+    group: 'h5',
+    before: '7ea6ebeca74f5b8762bd50038bd21f786f9ea3e9c4a88ab69cdfbe16781c5e66',
+    after: '3b8678dfd85ffb1db840db0ce74c50dd89055a91eea1df37b8bed663ab99bc17',
+  },
+  'scripts/h5-taptap-build.mjs': {
+    group: 'h5',
+    before: 'f898c8ca273c7c58c3750ca02b8ff385660bd7ae1796aa39d7146c207533f71f',
+    after: 'f79b66e1947aa34a310301a51077ceb6f79505572102251e92673c6b9f54664b',
+  },
+  'scripts/h5-taptap-matrix.mjs': {
+    group: 'h5',
+    before: 'c5191b1796273d552a79c42fb5e95a723ab0fe18d5f3b9dceb6a047f3059ff63',
+    after: 'ae8599060aab2094e7edb5c3719d452e05dd36bb32bdd2b55233b03d219eee81',
+  },
+  'turbo.json': {
+    group: 'sortie',
+    before: '1a0558d102c0b73f0daaef7268c330cddd91fdb8da6fdd66f96f23a39ab64230',
+    after: '02607e79d98254a53a78db972da90dd81064499602a5d6a14aa4d50b1ba55deb',
+  },
+});
+const sortieModules = new Set(
+  ['Archive.ts', 'Deck.ts', 'Fight.ts', 'Operations.ts', 'Panels.ts', 'Squadron.ts', 'stage.mjs']
+    .map((name) => 'platforms/competition/sortie/' + name)
+    .concat('scripts/sortie-browser.mjs'),
+);
+const sortieSimulation = new Set([
+  'platforms/competition/sortie/arena.ts',
+  'scripts/sortie-integration.mjs',
+]);
 const pagesEntry = 'scripts/pages-creator-club.mjs';
 export const isClubInput = (file) =>
+  Object.hasOwn(sortieInputs, file) ||
+  sortieModules.has(file) ||
+  sortieSimulation.has(file) ||
+  file === 'scripts/sortie-wechat.mjs' ||
   Object.hasOwn(courtyardMigrations, file) ||
   Object.hasOwn(courtyardRevisions, file) ||
   file === pagesEntry ||
@@ -260,6 +357,19 @@ export const isClubInput = (file) =>
   Object.hasOwn(localPreviewReviews, file);
 const digest = (text) => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
 export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
+  if (sortieModules.has(file)) return 'sortie';
+  if (sortieSimulation.has(file)) return 'sortieSimulation';
+  if (file === 'scripts/sortie-wechat.mjs') return 'sortieWechat';
+  if (Object.hasOwn(sortieInputs, file)) {
+    const input = sortieInputs[file];
+    if (digest(readHead(file)) === input.after) {
+      const expected =
+        input.before === null
+          ? readBaseEntry?.(file) === ''
+          : digest(readBase(file)) === input.before;
+      return expected ? input.group : null;
+    }
+  }
   if (Object.hasOwn(courtyardMigrations, file)) {
     return readBaseEntry?.(file) === '' && digest(readHead(file)) === courtyardMigrations[file]
       ? 'courtyardServices'

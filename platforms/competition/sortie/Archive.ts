@@ -14,6 +14,37 @@ export class Archive {
   identity = '';
   volatile = false;
   closed = false;
+  // Returning from settings is a visible save boundary. A reload immediately
+  // after that transition must see both rapid taps, even under slow IndexedDB.
+  private pendingSettings = new Set<Promise<unknown>>();
+  closingSettings = false;
+  trackSettings(write: Promise<unknown>) {
+    this.pendingSettings.add(write);
+    const done = () => this.pendingSettings.delete(write);
+    void write.then(done, done);
+  }
+  finishSettings(back: (delayed: boolean) => void) {
+    if (this.closingSettings) return;
+    if (!this.pendingSettings.size) {
+      back(false);
+      return;
+    }
+    this.closingSettings = true;
+    let completed = false;
+    const finish = (delayed: boolean) => {
+      if (completed) return;
+      completed = true;
+      this.closingSettings = false;
+      if (!this.closed) back(delayed);
+    };
+    const timer = setTimeout(() => finish(true), 2500);
+    // Creator 3.8's legacy target lowers iterable spread to [].concat(set).
+    const pending = Array.from(this.pendingSettings, (write) => write.catch(() => undefined));
+    void Promise.all(pending).then(() => {
+      clearTimeout(timer);
+      finish(false);
+    });
+  }
   async open() {
     try {
       if (host.wx?.getStorageSync) {

@@ -373,7 +373,7 @@ try {
     assert.equal((await snapshot(page)).progress.reducedMotion, false);
     await capture(page, `settings-${width}x${height}`);
     await input.tap('back');
-    assert.equal((await snapshot(page)).screen, 'paused');
+    await expect.poll(async () => (await snapshot(page)).screen).toBe('paused');
     await input.tap('help');
     await bounds();
     await capture(page, `help-${width}x${height}`);
@@ -578,6 +578,7 @@ try {
     await input.tap('sound');
     await input.tap('motion');
     await input.tap('back');
+    await expect.poll(async () => (await snapshot(page)).screen).toBe('home');
     await page.reload();
     await expect.poll(async () => (await snapshot(page))?.ready, { timeout: 60000 }).toBe(true);
     assert.equal((await snapshot(page)).progress.sound, false, 'sound persisted after refresh');

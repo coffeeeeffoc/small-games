@@ -352,7 +352,7 @@ try {
   await tap('sensitivity');
   await shot('settings');
   await tap('back');
-  assert.equal((await snap()).screen, 'paused');
+  await page.waitForFunction(() => __nullrange.snapshot().screen === 'paused');
   const preferences = (await snap()).progress;
   await page.reload();
   await page.waitForFunction(() => globalThis.__nullrange?.snapshot().world.ready);

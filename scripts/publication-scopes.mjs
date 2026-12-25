@@ -1164,6 +1164,7 @@ function assertSixH5(games, packages, readHead) {
   const extraIds = [
     'porcelain-puzzle',
     'ashfall-front',
+    'vibeJam-myself-nullrange',
     'carrom-club',
     'merge-front',
     'tetracube',
@@ -2568,6 +2569,40 @@ const chaseRules = new Set(
 );
 const extraClubGames = ['games/local/tetracube', 'games/local/cage-rescue', skyboundSource];
 const currentClubGames = [...extraClubGames, chaseSource];
+const sortieSources = ['games/local/ashfall-front', 'games/local/vibeJam-myself-nullrange'];
+const sortieRules = new Map([
+  ...['core', 'duel', 'levels', 'weapons'].map((f) => [
+    sortieSources[0] + '/src/' + f + '.mjs',
+    sortieSources[0],
+  ]),
+  ...['content', 'duel', 'flight-geometry', 'rules', 'terrain'].map((f) => [
+    sortieSources[1] + '/assets/scripts/core/' + f + '.ts',
+    sortieSources[1],
+  ]),
+]);
+function assertSortieConsumers(games, packages, readHead) {
+  const common = 'platforms/competition/sortie/stage.mjs';
+  const extra = literalDeclaration(readHead('scripts/h5-ad-config.mjs'), 'additionalH5Games');
+  const basic = literalDeclaration(readHead('scripts/h5-game-services.mjs'), 'h5BasicServiceGames');
+  const wx = literalDeclaration(readHead('scripts/sortie-wechat.mjs'), 'sortieGames');
+  assert.deepEqual(wx, ['ashfall-front', 'vibeJam-myself-nullrange']);
+  for (const [i, source] of sortieSources.entries()) {
+    const id = wx[i];
+    const entries = games.filter((g) => g.id === id || g.source === source);
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].id, id);
+    assert.equal(entries[0].source, source);
+    assert.equal(entries[0].output, 'dist');
+    const targets = packages.filter((p) => p.dir === source);
+    assert.equal(targets.length, 1);
+    assert.equal(targets[0].creator?.version, '3.8.8');
+    for (const ids of [basic, extra]) assert.equal(ids.filter((game) => game === id).length, 1);
+    for (const tool of ['artifact', 'prepare'])
+      assert(
+        importsModule(readHead(source + '/scripts/' + tool + '.mjs'), '../../../../' + common),
+      );
+  }
+}
 function assertChaseSource(games, packages) {
   const bindings = games.filter((game) => game.id === 'chase-thief' || game.source === chaseSource);
   assert.equal(bindings.length, 1);
@@ -2649,7 +2684,10 @@ function clubServiceConsumers(games, readHead) {
   assert(Array.isArray(registered));
   if (registered.includes('chase-thief')) {
     assertChaseBundle(readHead);
-    return currentClubGames;
+    return [
+      ...currentClubGames,
+      ...sortieSources.filter((source) => registered.includes(source.split('/').at(-1))),
+    ];
   }
   const digest = (file) =>
     createHash('sha256')
@@ -5382,6 +5420,25 @@ function creatorClubFileScopes({
     ];
     const extraPreviewGames = ['games/local/carding-car', 'games/local/my-orchard'];
     const targets = {
+      sortie: sortieSources,
+      sortieWechat: [...sortieSources, 'platforms/wechat'],
+      sortieSimulation: [...sortieSources, 'services/runtime-api'],
+      sortieServices: [
+        ...services,
+        ...currentClubGames,
+        bundSource,
+        courtyardSource,
+        ...sortieSources,
+      ],
+      sortiePreview: [
+        ...skyProxy,
+        chaseSource,
+        bundSource,
+        courtyardSource,
+        ...sortieSources,
+        ...extraPreviewGames,
+        'services/kart-server',
+      ],
       shell: [web],
       creator: [
         web,
@@ -5428,14 +5485,28 @@ function creatorClubFileScopes({
       h5: [web],
       builder: [web, native, 'platforms/wechat', 'platforms/taptap'],
     };
-    let h5;
+    let h5,
+      checkedSortie = false;
     for (const [file, group] of files) {
       try {
         const consumers = [
-          ...(['creator', 'h5', 'builder'].includes(group) ? adapters : trio),
+          ...(['creator', 'h5', 'builder'].includes(group)
+            ? adapters
+            : ['sortie', 'sortieWechat', 'sortieSimulation'].includes(group)
+              ? []
+              : trio),
           ...targets[group],
         ];
-        const courtyard = group === 'courtyardServices' || group === 'courtyardPreview';
+        if (group.startsWith('sortie') && !checkedSortie) {
+          assertSortieConsumers(games, packages, readHead);
+          checkedSortie = true;
+        }
+        const courtyard = [
+          'courtyardServices',
+          'courtyardPreview',
+          'sortieServices',
+          'sortiePreview',
+        ].includes(group);
         if (courtyard) assert(adapters.includes(courtyardSource));
         const bund = group === 'bundServices' || group === 'bundPreview';
         if (bund || courtyard) assertBundSource(games, packages, readHead);
@@ -5459,6 +5530,7 @@ function creatorClubFileScopes({
             group === 'localPreview' ||
             group === 'chasePreview' ||
             group === 'courtyardPreview' ||
+            group === 'sortiePreview' ||
             group === 'bundPreview'
               ? [...extraClubGames, ...extraPreviewGames]
               : extraClubGames;
@@ -5548,6 +5620,16 @@ export function reviewedSharedFileScopes({
   });
   for (const file of changedPaths) {
     try {
+      if (sortieRules.has(file)) {
+        const source = sortieRules.get(file);
+        assert.equal(
+          games.filter((g) => g.source === source && g.id === source.split('/').at(-1)).length,
+          1,
+        );
+        assert.equal(packages.filter((p) => p.dir === 'services/runtime-api').length, 1);
+        scopes.set(file, [source, 'services/runtime-api']);
+        continue;
+      }
       if (file === bundSource + '/src/night/trail.mjs') {
         assertBundSource(games, packages, readHead);
         assert(packages.some((p) => p.dir === 'services/runtime-api'));
@@ -5611,6 +5693,7 @@ export function reviewedSharedFileScopes({
           'games/local/tetracube',
           ...competitionServiceIds.map((id) => competitionConsumers[id]),
           ...(games.some((g) => g.source === courtyardSource) ? [courtyardSource] : []),
+          ...sortieSources.filter((source) => games.some((g) => g.source === source)),
         ];
         for (const dir of consumers)
           assert.equal(games.filter((game) => game.source === dir).length, 1);
@@ -6721,7 +6804,7 @@ export function reviewedSharedFileScopes({
           competitionServiceIds,
         );
         const sources = [...adapters, ...assertSixH5(games, packages, readHead)];
-        assert.equal(sources.length, adapters.length + 28);
+        assert.equal(sources.length, adapters.length + 29);
         assert.equal(new Set(sources).size, sources.length);
         for (const source of sources) {
           const entries = games.filter((game) => game.source === source);

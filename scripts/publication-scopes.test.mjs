@@ -1287,6 +1287,7 @@ test('fourth Creator classification works in a bare planner with only Prettier a
 const rewardH5Extras = [
   'porcelain-puzzle',
   'ashfall-front',
+  'vibeJam-myself-nullrange',
   'carrom-club',
   'merge-front',
   'tetracube',
@@ -1390,6 +1391,8 @@ test('six H5 tools declare exact consumers and preserve fail-closed configuratio
               (g) =>
                 (file !== 'infra/builds/six-taptap-h5.mjs' || g.id !== 'homebound-station') &&
                 (!rewardH5Extras.includes(g.id) ||
+                  (file === 'scripts/h5-game-services.mjs' &&
+                    ['ashfall-front', 'vibeJam-myself-nullrange'].includes(g.id)) ||
                   ([
                     'scripts/h5-game-services.mjs',
                     'platforms/competition/legacy-polyfills.js',
@@ -6868,7 +6871,7 @@ test('Nullrange lock migration replaces only its actual Three/Vite importer with
   );
 });
 
-test('build-type producer reaches all 32 H5 consumers and rejects missing identities or wiring', () => {
+test('build-type producer reaches all 33 H5 consumers and rejects missing identities or wiring', () => {
   const file = 'scripts/h5-build-type.mjs';
   const games = [
     ...['cops-robbers', 'cops-robbers-realtime', 'xiangqi-five'].map((id) => ({
@@ -6884,7 +6887,7 @@ test('build-type producer reaches all 32 H5 consumers and rejects missing identi
   const context = { changedPaths: [file], games, packages, readHead, readSource: readHead };
   const fileScopes = reviewedSharedFileScopes(context),
     sources = games.map((game) => game.source);
-  assert.equal(sources.length, 32);
+  assert.equal(sources.length, 33);
   assert.deepEqual(fileScopes.get(file), sources);
   const plan = incrementalPlan({ ...context, fileScopes });
   assert.equal(plan.h5_build_type_checks, true);
@@ -7313,10 +7316,40 @@ test('Skybound club migrations, shared preview and replay preserve service and g
     assert.deepEqual(scopes.get(file), ['games/local/skybound-odyssey', 'services/runtime-api']);
 });
 
+// Historical migration assertions are byte-bound to the last validated
+// pre-sortie proxy/build files. The current delta is tested separately below.
+const beforeSortie = 'd8f00c79b6835cbf64095c93d88a4fd3e5333323';
+const preSortieFiles = new Set([
+  'scripts/platform.mjs',
+  'scripts/competition.mjs',
+  'scripts/deploy-tencent.mjs',
+  'infra/docker/carrom-preview.conf',
+  'scripts/club-preview.mjs',
+  'scripts/competition-gateway.mjs',
+  'scripts/build-games.mjs',
+  'game-build.local.mjs',
+  'scripts/h5-ad-config.mjs',
+  'scripts/h5-game-build.mjs',
+  'scripts/h5-game-services.mjs',
+  'scripts/h5-taptap-build.mjs',
+  'scripts/h5-taptap-matrix.mjs',
+  'turbo.json',
+]);
+const preSortieCache = new Map();
+function historicalClubInput(file) {
+  if (!preSortieFiles.has(file))
+    return readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  if (!preSortieCache.has(file))
+    preSortieCache.set(
+      file,
+      execFileSync('git', ['show', beforeSortie + ':' + file], { encoding: 'utf8' }),
+    );
+  return preSortieCache.get(file);
+}
 test('rescue service registrations and TapTap release preflight keep reviewed consumers', async () => {
   const { workspacePackages } = await import('./validation-plan.mjs');
   const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
-  const readHead = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const readHead = historicalClubInput;
   const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
   const tap = 'scripts/build-tap-club.mjs';
   const files = [
@@ -7391,8 +7424,7 @@ test('chase-thief gameplay, gateway and replay changes select their registered c
   const { clubInputGroup } = await import('./creator-club-scope.mjs');
   const { workspacePackages } = await import('./validation-plan.mjs');
   const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
-  const readHead = (file) =>
-    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const readHead = historicalClubInput;
   const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
   const preview = [
     'scripts/club-preview.mjs',
@@ -7491,7 +7523,7 @@ test('Bund service inputs keep the pinned preview and replay consumers, with ext
   const { clubInputGroup } = await import('./creator-club-scope.mjs');
   const { workspacePackages } = await import('./validation-plan.mjs');
   const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
-  const readHead = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const readHead = historicalClubInput;
   const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
   const pinned = [
     'scripts/competition.mjs',
@@ -7541,8 +7573,7 @@ test('Bund service inputs keep the pinned preview and replay consumers, with ext
 test('courtyard registration validates its Creator consumer and rejects workflow or registry drift', async () => {
   const { workspacePackages } = await import('./validation-plan.mjs');
   const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
-  const readHead = (file) =>
-    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const readHead = historicalClubInput;
   const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
   const files = [
     ...['ci', 'mobile', 'pages-validate', 'carding-car'].map(
@@ -7613,8 +7644,7 @@ test('courtyard deployments select real consumers and reject changes outside the
   const { clubInputGroup } = await import('./creator-club-scope.mjs');
   const { workspacePackages } = await import('./validation-plan.mjs');
   const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
-  const readHead = (file) =>
-    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const readHead = historicalClubInput;
   const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
   const base = 'a039a02b7fc2d101cc32d170d1dd00d6dd14c6cc';
   const sql = [
@@ -7658,4 +7688,64 @@ test('courtyard deployments select real consumers and reject changes outside the
       : { readBase: (f) => readBase(f) + '\nextra' };
     assert.equal(clubInputGroup(file, { ...context, ...extra }), null);
   }
+});
+
+test('sortie shared modules select both games, the server simulator and checked tooling only', async () => {
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const { clubInputGroup } = await import('./creator-club-scope.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = (file) =>
+    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const ids = ['ashfall-front', 'vibeJam-myself-nullrange'];
+  const consumers = ids.map((id) => 'games/local/' + id);
+  const schemas = [
+    'infra/migrations/032-sortie-club.sql',
+    'infra/admin-console/migrations/011-sortie-control.sql',
+  ];
+  const shared = 'platforms/competition/sortie/';
+  const changedPaths = [
+    ...preSortieFiles,
+    ...schemas,
+    'scripts/sortie-wechat.mjs',
+    'scripts/sortie-browser.mjs',
+    'scripts/sortie-integration.mjs',
+    shared + 'Panels.ts',
+    shared + 'arena.ts',
+  ];
+  const context = {
+    games,
+    packages,
+    readHead,
+    readBase: historicalClubInput,
+    readBaseEntry: (file) => (schemas.includes(file) ? '' : 'present'),
+    changedPaths,
+  };
+  const selected = reviewedSharedFileScopes(context);
+  for (const file of changedPaths) {
+    for (const game of consumers) assert(selected.get(file)?.includes(game), file + ' -> ' + game);
+    if (schemas.includes(file) || file.endsWith('arena.ts'))
+      assert(selected.get(file).includes('services/runtime-api'));
+    if (schemas.includes(file) || preSortieFiles.has(file)) {
+      assert.equal(
+        clubInputGroup(file, { ...context, readHead: (key) => readHead(key) + '\n// unknown' }),
+        null,
+        file,
+      );
+      const edit = schemas.includes(file)
+        ? { readBaseEntry: () => 'existing' }
+        : { readBase: (k) => historicalClubInput(k) + '\n// unknown' };
+      assert.equal(clubInputGroup(file, { ...context, ...edit }), null, file);
+    }
+  }
+  const unexpected = shared + 'unused.ts';
+  assert(!reviewedSharedFileScopes({ ...context, changedPaths: [unexpected] }).has(unexpected));
+  for (const id of ids)
+    assert(
+      !reviewedSharedFileScopes({
+        ...context,
+        changedPaths: [shared + 'arena.ts'],
+        games: games.filter((g) => g.id !== id),
+      }).has(shared + 'arena.ts'),
+    );
 });

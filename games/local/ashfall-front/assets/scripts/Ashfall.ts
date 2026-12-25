@@ -337,8 +337,10 @@ export class Ashfall extends Component {
         this.message = '进度只保留至关闭页面';
         this.messageLeft = 5;
       });
+    if (field) this.archive.trackSettings(this.saveQueue);
   }
   action(id: string) {
+    if (this.archive.closingSettings) return;
     if ((this.adLocked && id !== 'cancel') || !this.ready || !this.ui.ready || this.ui.error)
       return;
     const o = this.ops;
@@ -397,8 +399,14 @@ export class Ashfall extends Component {
     else if (id === 'help' || id === 'settings') {
       this.helpReturn = this.screen;
       this.setScreen(id);
-    } else if (id === 'back') this.setScreen(this.helpReturn);
-    else if (id === 'sound') {
+    } else if (id === 'back') {
+      if (this.screen !== 'settings') this.setScreen(this.helpReturn);
+      else
+        this.archive.finishSettings((delayed) => {
+          if (delayed) this.ops?.say('存档尚未完成，请稍后再刷新');
+          this.setScreen(this.helpReturn);
+        });
+    } else if (id === 'sound') {
       this.progress.sound = !this.progress.sound;
       if (!this.progress.sound) this.audio.stop();
       this.save('sound');
@@ -963,7 +971,11 @@ export class Ashfall extends Component {
       u.panel(140, top, 564, panelH);
       heading(
         settings ? '行动设置' : '操作指引',
-        settings ? '调整立即生效，并保存在本机' : '点射、连射与机动推进',
+        settings
+          ? this.archive.closingSettings
+            ? '正在保存设置…'
+            : '调整立即生效，并保存在本机'
+          : '点射、连射与机动推进',
         top + 20,
         166,
         512,

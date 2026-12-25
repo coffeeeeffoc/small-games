@@ -105,7 +105,14 @@ try {
   await tap(a, 'reduced');
   await tap(b, 'sensitivity');
   assert.equal((await saved(a)).version, 1, 'blocked callbacks do not bypass the lock');
+  await tap(a, 'back');
+  assert.equal(
+    (await snap(a)).screen,
+    'settings',
+    'wait for setting writes before navigating away',
+  );
   await a.evaluate(() => releaseProgressLock());
+  await a.waitForFunction(() => window.SmallGamesDev.inspect().game.screen === 'home');
   const deadline = Date.now() + 12000;
   let migrated;
   do {
@@ -130,7 +137,6 @@ try {
     'two stale real pages, held Web Lock, three queued field-specific changes preserved; v1 migrated without wins',
   );
   await b.close();
-  await tap(a, 'back');
   const dev = await open(true);
   await tap(dev, 'missions');
   await tap(dev, 'mission-page');

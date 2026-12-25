@@ -339,6 +339,7 @@ export class NullRange extends Component {
     }
   }
   action(id: string) {
+    if (this.archive.closingSettings) return;
     const o = this.ops;
     if (o.current) {
       o.action(id === 'pause' ? 'back' : id);
@@ -457,7 +458,12 @@ export class NullRange extends Component {
       return;
     }
     if (id === 'back') {
-      this.change(this.returnScreen);
+      if (this.screen !== 'settings') this.change(this.returnScreen);
+      else
+        this.archive.finishSettings((delayed) => {
+          if (delayed) o.say('存档尚未完成，请稍后再刷新');
+          this.change(this.returnScreen);
+        });
       return;
     }
     if (id === 'missions') {
@@ -525,6 +531,7 @@ export class NullRange extends Component {
       typeof navigator !== 'undefined' && navigator.locks
         ? navigator.locks.request('nullrange-progress-v2', work)
         : work();
+    if (['muted', 'reduced', 'sensitivity'].includes(field)) this.archive.trackSettings(persisted);
     void persisted.catch(() => o.say('本次变更未写入，请检查存储'));
   }
   sound(name: string) {
