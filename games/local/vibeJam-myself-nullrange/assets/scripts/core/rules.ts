@@ -561,7 +561,9 @@ export function step(s: State, input: Partial<Controls> = {}) {
     tell(s, '空域上限 · 降低高度');
   }
   if (s.status !== 'running') return;
-  if (s.damageAgo > 5) p.shield = Math.min(s.craft.shield, p.shield + 7 * DT);
+  // Training and supply confer a one-off overshield, not a higher recharge cap.
+  if (s.damageAgo > 5 && p.shield < s.craft.shield)
+    p.shield = Math.min(s.craft.shield, p.shield + 7 * DT);
   const d = direction(p.yaw, p.pitch),
     muzzle = { x: p.x + d.x * 15, y: p.y + d.y * 15, z: p.z + d.z * 15 };
   if (advanceWeapons(s, s.craft, input.fire === true)) {
@@ -657,7 +659,7 @@ export function step(s: State, input: Partial<Controls> = {}) {
       item.life = 0;
       s.recovered++;
       s.score += 50;
-      p.shield = Math.min(s.craft.shield, p.shield + 20);
+      if (p.shield < s.craft.shield) p.shield = Math.min(s.craft.shield, p.shield + 20);
       p.energy = Math.min(100, p.energy + 25);
       s.events.push('pickup');
       impact(s, 'pickup', item);

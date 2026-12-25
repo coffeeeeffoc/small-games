@@ -3,7 +3,80 @@ import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { createOwnedRuntime } from './h5-taptap-runtime.mjs';
 import { serveGame, pilotPage } from './sortie-browser.mjs';
+import { Archive } from '../platforms/competition/sortie/Archive.ts';
+import { Squadron } from '../platforms/competition/sortie/Squadron.ts';
 const games = ['ashfall-front', 'vibeJam-myself-nullrange'];
+
+async function nativeIdentity(fixture, game) {
+  // The same native store, two separate wx objects just as on a cold launch.
+  const data = new Map();
+  let guests = 0,
+    charges = 0,
+    full = false;
+  const api = fixture.descriptor.api;
+  assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(api).hostname));
+  globalThis.__COMPETITION_CONFIG__ = {
+    game,
+    competitionEnabled: true,
+    platform: 'wechat',
+    apiUrl: api,
+  };
+  async function boot() {
+    globalThis.wx = {
+      getStorageSync: (key) => data.get(key) || '',
+      setStorageSync: (key, value) => {
+        if (full) throw Error('QuotaExceededError');
+        data.set(key, value);
+      },
+      removeStorageSync: (key) => data.delete(key),
+      async request({ url, method, header, data: body, success, fail }) {
+        if (url.endsWith('/sessions/guest')) guests++;
+        if (url.endsWith('/wallet') && body?.action) charges++;
+        try {
+          const r = await fetch(url, {
+            method,
+            headers: header,
+            body: body === undefined ? undefined : JSON.stringify(body),
+          });
+          success({ statusCode: r.status, data: await r.json() });
+        } catch (e) {
+          fail(e);
+        }
+      },
+    };
+    const store = await new Archive(game).open();
+    const team = new Squadron(store, { id: game }, [], () => {});
+    assert(!team.availableGoods.some((g) => g.id === 'tea-stickers'));
+    await team.connect();
+    assert.equal(team.online, true);
+    return team;
+  }
+  try {
+    const one = await boot(),
+      owner = one.owner;
+    await one.trade('sign');
+    assert.equal(one.wallet.balance, 30);
+    one.close();
+    const two = await boot();
+    assert.equal(guests, 1);
+    assert(two.owner === owner);
+    assert.equal(two.wallet.balance, 30);
+    assert.equal(charges, 1);
+    full = true;
+    await assert.rejects(two.storage.write('read-flag', true));
+    await assert.rejects(two.trade('purchase', 'aurora'));
+    assert.equal(charges, 1);
+    full = false;
+    await two.trade('purchase', 'aurora');
+    assert.equal(charges, 2);
+    assert.equal(two.wallet.balance, 5);
+    two.close();
+    console.log(game, 'PASS native identity, restart and durable wallet requests');
+  } finally {
+    delete globalThis.__COMPETITION_CONFIG__;
+    delete globalThis.wx;
+  }
+}
 async function exercise(fixture, game) {
   const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
   const server = await serveGame(game, { api: fixture.descriptor.api });
@@ -98,6 +171,62 @@ async function exercise(fixture, game) {
     await b.wait((s) => s.operations.tab === 1 && !s.operations.notice);
     await b.snap('history');
     await b.tap('back', 'online');
+    await a.wait((s) => s.screen === 'home');
+    await a.tap('online', 'online');
+    await b.tap('room:match', 'room');
+    assert(!(await b.read()).controls.some((c) => c.id === 'room:ready'));
+    await b.snap('searching');
+    await a.tap('room:match');
+    for (const p of [a, b]) await p.wait((s) => s.operations?.tick > 1);
+    await a.tap('pause', 'pause-match');
+    await a.tap('leave', 'confirm');
+    await a.tap('confirm', 'home');
+    await b.wait((s) => s.operations?.page === 'duel-end');
+    await b.tap('again', 'room');
+    await b.snap('rematched');
+    assert(!(await b.read()).controls.some((c) => c.id === 'room:ready'));
+    await b.tap('leave', 'confirm');
+    await b.tap('confirm', 'home');
+    // Force just the campaign allocation request offline. All other requests
+    // must continue to succeed. No score or reward should cross account scopes.
+    assert.deepEqual(a.errors, []);
+    const offline = '**/runs';
+    let denied = 0;
+    await a.page.route(offline, (route) => {
+      denied++;
+      return route.abort('internetdisconnected');
+    });
+    const front = game === 'ashfall-front';
+    if (!front) await a.tap('missions');
+    await a.tap('start', 'practice-offer');
+    assert(denied > 0);
+    await a.snap('offline-offer');
+    await a.page.unroute(offline);
+    assert(
+      a.errors.every((e) => e.includes('ERR_INTERNET_DISCONNECTED')),
+      JSON.stringify(a.errors),
+    );
+    a.errors.length = 0;
+    await a.tap('practice-offline', 'playing');
+    assert.equal(front ? (await a.read()).trial : (await a.read()).practice, true);
+    await a.tap('pause', 'paused');
+    if (front) {
+      await a.tap('leave', 'confirm');
+      await a.tap('confirm', 'home');
+    } else await a.tap('home', 'home');
+    await a.tap('station', 'station');
+    await a.tap('page:profile', 'profile');
+    await a.tap('local-profile', 'confirm');
+    await a.tap('confirm', 'profile');
+    await a.wait((s) => !s.operations.connected && s.operations.balance === 0);
+    await a.snap('local-account');
+    await a.page.reload();
+    await a.wait((s) => s?.operations && (s.ready || s.world?.ready), 45000);
+    assert.equal((await a.read()).operations.connected, false);
+    await a.tap('station', 'station');
+    await a.tap('reconnect');
+    await a.wait((s) => s.operations.connected && s.operations.balance === 30);
+    await a.snap('account-restored');
     for (const p of [a, b]) {
       assert.deepEqual(p.errors, []);
       assert.deepEqual(p.checks, []);
@@ -115,6 +244,7 @@ try {
     if (process.argv[2] && process.argv[2] !== game) continue;
     try {
       await exercise(fixture, game);
+      await nativeIdentity(fixture, game);
     } catch (e) {
       console.error(
         game,

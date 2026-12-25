@@ -334,7 +334,7 @@ const sortieInputs = Object.freeze({
   'scripts/h5-taptap-build.mjs': {
     group: 'h5',
     before: '6176545906e20733c63849b7a0a3b7a6336674c84c2ebbe4542efe176d21bf42',
-    after: '936c55ac8d7a60621e72b01a449e05e8eb1b955158137921798d67838a6d8709',
+    after: 'e9d2dcf6c6aed68e18ba36a46082afaa484bc3eee9db76dbd5c43d28bff6c0cb',
   },
   'scripts/h5-taptap-matrix.mjs': {
     group: 'h5',
@@ -344,7 +344,7 @@ const sortieInputs = Object.freeze({
   'turbo.json': {
     group: 'sortie',
     before: '1a0558d102c0b73f0daaef7268c330cddd91fdb8da6fdd66f96f23a39ab64230',
-    after: '02607e79d98254a53a78db972da90dd81064499602a5d6a14aa4d50b1ba55deb',
+    after: 'eaed945205a469240e2a52897ed2b0faf0b448f547bd160370a3435dfa05fde3',
   },
 });
 const sortieModules = new Set(

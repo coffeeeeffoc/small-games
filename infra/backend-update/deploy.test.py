@@ -54,7 +54,7 @@ class BackendContracts(unittest.TestCase):
         versions = {'blocked': 0, 'rooms': ['night-duel-v12'], 'runs': ['night-input-replay-v18']}
         selected = {key: item(key) for key in ('runtime', 'kart')}
         images = {'runtime': item('runtime','b')['image']}
-        with patch.object(backend, 'guard_control_schema', return_value=10), patch.object(backend,'inventory',return_value={'id':'pg'}), \
+        with patch.object(backend, 'guard_control_schema', return_value=10) as schema, patch.object(backend,'inventory',return_value={'id':'pg'}), \
              patch.object(backend, 'guard_games') as guard, patch.object(backend,'idle_night_versions',return_value=versions) as idle, \
              patch.object(backend, 'authority_module') as authority:
             probe = authority.return_value.owned_probe_output
@@ -67,6 +67,12 @@ class BackendContracts(unittest.TestCase):
             self.assertEqual(traffic.call_count, 2)
             self.assertEqual([c.args[0] for c in probe.call_args_list], [selected['runtime']['image'], images['runtime']])
             self.assertEqual(idle.call_count, 2)
+            schema.return_value = 11
+            backend.guard_update(selected, images, True)
+            schema.return_value = 12
+            with self.assertRaisesRegex(backend.Stopped, 'BACKEND_SELECTION'):
+                backend.guard_update(selected, images, True)
+            schema.return_value = 11
             probe.return_value = '{}'
             with self.assertRaisesRegex(backend.Stopped, 'ACTIVE_GAME'):
                 backend.guard_update(selected, images, True)

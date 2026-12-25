@@ -146,11 +146,18 @@ export class Archive {
       tx.onabort = () => reject(tx.error);
     });
   }
+  async durable(k: string, value: any) {
+    if (this.volatile || this.closed) throw Error('无法写入本机，请检查设备空间');
+    await this.write(k, value);
+    if (this.volatile || this.closed || this.getItem(k) !== JSON.stringify(value))
+      throw Error('未能保存凭据，请检查设备空间');
+  }
   async write(k: string, value: any) {
     try {
       await this.compareAndSet(k, undefined, value === null ? null : JSON.stringify(value));
     } catch {
-      this.volatile = true;
+      // A rejected write does not mean the database should be replaced by a
+      // memory cache. A later order must still obtain a durable receipt.
       throw Error('存档失败，请检查设备剩余空间');
     }
   }

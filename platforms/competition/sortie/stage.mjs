@@ -13,6 +13,7 @@ const modules = {
   'club-wallet.js': '../../../games/local/carrom-club/src/club-wallet.mjs',
   'game-services.js': '../game-services.js',
   'client.js': '../client.js',
+  'legacy-polyfills.js': '../legacy-polyfills.js',
 };
 
 // The two projects have independent Creator AssetDBs. Their actual common source and its

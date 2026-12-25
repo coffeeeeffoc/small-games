@@ -40,6 +40,7 @@ const Ashfall = runInNewContext(stripTypeScriptTypes(source) + '\nAshfall;', {
 });
 function controller() {
   const game = new Ashfall();
+  game.archive = { closingSettings: false };
   game.run = core.createRun(0, { seed: 1 });
   game.progress = readProgress(null);
   game.ready = true;

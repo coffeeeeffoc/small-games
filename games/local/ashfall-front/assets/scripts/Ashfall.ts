@@ -1,3 +1,4 @@
+import './sortie/legacy-polyfills.js';
 import {
   _decorator,
   Component,
@@ -266,7 +267,10 @@ export class Ashfall extends Component {
   }
   syncAccount() {
     const h = this.ops.team;
-    if (!h.online) return;
+    if (!h.online) {
+      this.progress = this.local;
+      return;
+    }
     this.progress = readProgress({
       ...this.local,
       bestTime: null,
@@ -279,7 +283,7 @@ export class Ashfall extends Component {
     const online = !!o?.team.online;
     const assisted = !!(o?.assist || o?.gearTrial);
     const practice = trial || assisted || !!web.SmallGamesDev?.isEnabled() || (online && campaign);
-    const begin = (seed: number) => {
+    const begin = (seed: number, offline = false) => {
       this.run = createRun(index, {
         singleLevel: singleLevel || (online && !campaign) || assisted,
         seed,
@@ -290,14 +294,16 @@ export class Ashfall extends Component {
       }
       if (o?.assist === 'power') this.run.stats.rateMultiplier = 0.75;
       this.savedRooms = 0;
-      this.trial = practice;
+      this.trial = practice || offline;
       this.effects = [];
       this.impact = 0;
-      this.message = assisted
-        ? '特训 · 本局不计榜'
-        : online && campaign
-          ? '连续战役 · 本次为练习'
-          : '';
+      this.message = offline
+        ? '离线练习 · 不计榜'
+        : assisted
+          ? '特训 · 本局不计榜'
+          : online && campaign
+            ? '连续战役 · 本次为练习'
+            : '';
       this.messageLeft = this.message ? 3 : 0;
       this.setScreen('playing');
     };

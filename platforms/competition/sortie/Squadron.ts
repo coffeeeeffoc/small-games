@@ -167,7 +167,10 @@ export class Squadron {
         this.api = createGameServices({
           gameId: this.gameId,
           ruleVersion: this.version,
-          storage,
+          // A native session must use wx.getStorageSync and wx.setStorageSync
+          // with the same identity key. Only H5 uses IndexedDB compare-and-set.
+          storage:
+            host.__COMPETITION_CONFIG__.platform === 'wechat' && host.wx ? undefined : storage,
         } as any);
       } catch (e: any) {
         this.fault = reason(e);
@@ -186,8 +189,11 @@ export class Squadron {
   get gear() {
     return equippedGoods(this.wallet, this.time, this.goods);
   }
+  get availableGoods() {
+    return this.online ? this.goods : this.goods.filter((item: any) => item.id !== 'tea-stickers');
+  }
   get prizes() {
-    return wheelPrizes(this.wallet, this.time, this.goods);
+    return wheelPrizes(this.wallet, this.time, this.availableGoods);
   }
   get book() {
     return this.ledger.book;
@@ -249,7 +255,7 @@ export class Squadron {
     this.guard();
     return data;
   }
-  async connect(canBind: () => boolean = () => true) {
+  async connect(canBind: () => boolean = () => true, bound: () => void = () => {}) {
     if (this.connecting || !this.api || this.closed || this.busy) return;
     if (this.online) {
       await Promise.all([this.refreshMail(), this.refreshWallet(), this.retry()]);
@@ -284,6 +290,7 @@ export class Squadron {
       this.serviceClosed = false;
       this.fault = '';
       this.binding++;
+      bound();
       this.nextPing = Date.now() + 10000;
       await this.retry();
     } catch (e: any) {
@@ -346,14 +353,15 @@ export class Squadron {
           const message =
             action === 'task'
               ? claimClubTask(w, id, this.time)
-              : transact(w, action, id, this.day, Math.random, this.time, this.goods);
+              : transact(w, action, id, this.day, Math.random, this.time, this.availableGoods);
           return { message, prize: w.lastPrize === prev ? null : w.lastPrize };
         });
       }
+      if (this.storage.volatile) throw Error('请恢复设备存储后再交易');
       const repeat = !!this.order;
       if (!repeat) {
         const cmd = { action, id, requestId: requestId() };
-        await this.storage.write(this.key('order'), cmd);
+        await this.storage.durable(this.key('order'), cmd);
         this.order = cmd;
       }
       let result;
@@ -442,7 +450,7 @@ export class Squadron {
     if (!log || log.level !== clear.level || this.pending) throw Error('本次未开始计分，请重试');
     this.syncMessage = '正在核验战绩';
     this.pending = { ...log, stats: clear };
-    await this.storage.write(this.key('clear'), this.pending);
+    await this.storage.durable(this.key('clear'), this.pending);
     await this.verify();
   }
   verifying: any = null;
@@ -557,7 +565,7 @@ export class Squadron {
       else if (op === 'join') response = await this.api.joinRoom({ code, password });
       else if (op === 'match') {
         this.returning = { match: true };
-        await this.storage.write(this.key('seat'), this.returning);
+        await this.storage.durable(this.key('seat'), this.returning);
         response = await this.api.match({ mode: this.engine.mode });
       } else if (op === 'recover')
         response =
@@ -643,6 +651,20 @@ export class Squadron {
           this.polling = false;
         });
     }
+  }
+  localAccount() {
+    if (
+      this.closed ||
+      this.changing ||
+      this.busy ||
+      this.connecting ||
+      this.verifying ||
+      active(this.room)
+    )
+      throw Error('请完成当前操作或离开对战房');
+    this.closed = true;
+    this.roomSerial++;
+    return new Squadron(this.storage, this.engine, this.levels, this.dirty);
   }
   close() {
     this.closed = true;

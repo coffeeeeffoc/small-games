@@ -30,6 +30,25 @@ export function display(value: string, n: number) {
   return lines.length > 1 ? lines[0].slice(0, -1) + '…' : lines[0] || '';
 }
 
+// Creator design units can differ from both backing pixels and wx window pixels.
+export function menuBottom(height: number) {
+  try {
+    const wx = (globalThis as any).wx,
+      box = wx?.getMenuButtonBoundingClientRect?.();
+    if (!box) return 0;
+    const info = wx.getWindowInfo?.() || wx.getSystemInfoSync?.();
+    if (
+      info?.windowWidth < info?.windowHeight ||
+      !Number.isFinite(info?.windowHeight) ||
+      !(info.windowHeight > 0) ||
+      !(box.bottom > 0 && box.bottom <= info.windowHeight / 4)
+    )
+      return 0;
+    return Math.ceil(((box.bottom + 3) * height) / info.windowHeight);
+  } catch {
+    return 0;
+  }
+}
 export class Deck {
   op: Operations;
   ui: any;
@@ -43,6 +62,7 @@ export class Deck {
   accent: string;
   ink: string;
   next = 0;
+  highlight = '';
   constructor(op: Operations, ui: any) {
     this.op = op;
     this.ui = ui;
@@ -141,6 +161,17 @@ export class Deck {
     const s = this.scale;
     const height = Math.min(this.h, Math.max(h, this.min)),
       top = Math.min(this.h - height, Math.max(0, y + (h - height) * 0.5));
+    if (!disabled && this.highlight && id.startsWith(this.highlight)) {
+      // Corner brackets stay outside labels, icons and hit targets.
+      for (const [a, b, k] of [
+        [x + 2, y + 5, 1],
+        [x + w - 2, y + h - 5, -1],
+      ]) {
+        this.line(a, b, a + 14 * k, b, gold, 2.5);
+        this.line(a, b, a, b + 11 * k, gold, 2.5);
+      }
+      this.highlight = '';
+    }
     this.ui.controls.push({
       id,
       label,
@@ -298,7 +329,7 @@ export class Deck {
     this.panel(-4, -2, this.w + 8, 58, '#051420ed', '#98bdce70');
     this.button('back', '返回', 0, 0, 70, 54);
     this.text(title, 84, 17, this.w - 290, 21, white, 0, true);
-    this.text(brief, 84, 40, this.w - 179, 13, muted);
+    this.text(brief, 84, 40, this.w - 179, 13, this.highlight ? gold : muted);
     this.text(
       (team.online ? '在线' : '本机') + '    ◈  ' + team.wallet.balance,
       this.w - 199,

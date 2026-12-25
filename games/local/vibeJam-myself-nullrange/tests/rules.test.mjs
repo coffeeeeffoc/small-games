@@ -121,3 +121,28 @@ test('missile cooldown and action input validate without mutating content', () =
   assert.ok(Number.isFinite(s.player.yaw));
   assert.equal(JSON.stringify(MISSIONS), content);
 });
+
+test('extra shield survives recharge and salvage but does not extend normal repair or the next sortie', () => {
+  const s = createRun();
+  const max = s.craft.shield;
+  s.player.shield += 40;
+  s.pickups.push({ id: 123, ...s.player, life: 3 });
+  step(s, {});
+  assert.equal(s.recovered, 1);
+  assert.equal(s.player.shield, max + 40);
+  damagePlayer(s, 10, '护盾命中');
+  for (let i = 0; i < 330; i++) {
+    s.shots = [];
+    step(s, {});
+  }
+  assert.equal(s.status, 'running');
+  assert.equal(s.player.shield, max + 30);
+  damagePlayer(s, 32, '护盾命中');
+  s.damageAgo = 6;
+  for (let i = 0; i < 25; i++) {
+    s.shots = [];
+    step(s, {});
+  }
+  assert.equal(s.player.shield, max);
+  assert.equal(createRun().player.shield, max);
+});

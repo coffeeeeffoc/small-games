@@ -77,6 +77,8 @@ export function compilerEnvironment(env = process.env, games = []) {
           (name) =>
             allowed.test(name) ||
             tapCompilerKeys.has(name.toUpperCase()) ||
+            (games.includes('ashfall-front') && name === 'ASHFALL_FRONT_PREBUILT_DIR') ||
+            (games.includes('vibeJam-myself-nullrange') && name === 'NULLRANGE_PREBUILT_DIR') ||
             (games.includes('letters-words2') &&
               ['CIYU_ASSET_URL', 'CIYU_BOOK_MIRROR'].includes(name)),
         )

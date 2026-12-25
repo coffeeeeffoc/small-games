@@ -161,7 +161,7 @@ function step(g: Dogfight, inputs: Input[], tick: number) {
     if (sweptDistance(old, b, before[seat], p) > (b.missile ? 24 : 14)) return true;
     if (p.hull <= 0 || s.invulnerable > 0) return false;
     const was = p.shield + p.hull;
-    damagePlayer(s, b.missile ? 41 : 9, b.missile ? '遭到导弹命中' : '遭到机炮命中');
+    damagePlayer(s, b.missile ? 27 : 4, b.missile ? '遭到导弹命中' : '遭到机炮命中');
     s.invulnerable = 0.075;
     attacker.score += Math.round(was - p.shield - p.hull);
     const kind = p.hull > 0 ? 'hit' : 'kill';
@@ -213,12 +213,19 @@ function bot(g: Dogfight, seat: number, difficulty: number, tick: number) {
   const home = Math.hypot(p.x, p.z) > 4050;
   const pitch = climbing ? 0.62 : Math.atan2(target.y - p.y, n);
   const turn = home ? angleDelta(Math.atan2(-p.x, p.z), p.yaw) : yaw;
+  // Break across a close head-on pass. Occasionally fly straight to separate
+  // fighters that are chasing each other around the same turning circle.
+  const facing = Math.abs(angleDelta(Math.atan2(-dx, dz), target.yaw));
+  const merge = !home && n < [0, 680, 900][difficulty] && facing < 0.62 && Math.abs(yaw) < 1.35;
+  const extend =
+    !home && n < 1160 && Math.abs(yaw) > 0.7 && tick > 420 && (tick + 127 * seat) % 620 < 121;
   return {
-    x: clamp(turn * 2.2 + wobble, -1, 1),
-    y: clamp((pitch - p.pitch + wobble * 0.26) * 3, -1, 1),
+    x: merge ? (yaw > 0 ? -1 : 1) : extend ? 0 : clamp(turn * 2.2 + wobble, -1, 1),
+    y:
+      merge && p.y < 2400 && !climbing ? 0.63 : clamp((pitch - p.pitch + wobble * 0.26) * 3, -1, 1),
     fire: Math.abs(yaw) < 0.32 && n < 1750 && tick % 85 < [31, 54, 76][difficulty],
     special: Math.abs(yaw) < 0.32 && n < 2850 && tick % [460, 271, 108][difficulty] === 0,
-    boost: n > 1800 && Math.abs(yaw) < 0.45,
+    boost: extend || (n > 1800 && Math.abs(yaw) < 0.45),
     scan:
       difficulty > 0 &&
       g.rounds.some(

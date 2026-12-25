@@ -333,7 +333,7 @@ def guard_update(selected, images, retain_idle_night=False):
     if not retain_idle_night:
         guard_games(selected)
         return None
-    require(set(selected) == {'runtime', 'kart'} and guard_control_schema() == 10, 'BACKEND_SELECTION')
+    require(set(selected) == {'runtime', 'kart'} and guard_control_schema() in (10, 11), 'BACKEND_SELECTION')
     guard_recent_traffic()
     pg = inventory('small-games', 'postgres')['id']
     versions = idle_night_versions(pg)

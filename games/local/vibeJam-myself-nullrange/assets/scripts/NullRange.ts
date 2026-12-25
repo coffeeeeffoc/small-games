@@ -1,3 +1,4 @@
+import './sortie/legacy-polyfills.js';
 import {
   _decorator,
   AudioClip,
@@ -221,6 +222,7 @@ export class NullRange extends Component {
     if (!this.ui) return;
     this.ui.adReady =
       !!(web as any).SmallGamesRewardAds?.available &&
+      this.state?.status === 'running' &&
       !this.adTaken &&
       !this.ops.battle &&
       !this.testFlight;
@@ -255,7 +257,11 @@ export class NullRange extends Component {
   }
   syncAccount() {
     const h = this.ops.team;
-    if (!h.online) return;
+    if (!h.online) {
+      this.progress = readProgress({ getItem: (k) => this.archive.getItem(k), setItem: () => {} });
+      this.selectNext();
+      return;
+    }
     const completed: Progress['completed'] = {};
     let best = 0;
     for (const [i, m] of MISSIONS.entries()) {
@@ -281,14 +287,19 @@ export class NullRange extends Component {
     const mission = trial ? MISSIONS[0] : this.state.mission;
     this.testFlight = !!trial;
     this.practice = !!web.SmallGamesDev?.isEnabled() || !!trial || !!o.assist || !!o.gearTrial;
-    const launch = () => {
+    const launch = (_seed?: number, offline = false) => {
+      if (offline) this.practice = true;
       this.adSerial++;
       this.adTaken = false;
       this.state = createRun(mission, craft);
       if (o.assist === 'guard') this.state.player.shield += 40;
       if (o.assist === 'power') this.state.missiles += 2;
       if (this.practice && !web.SmallGamesDev?.isEnabled()) {
-        this.state.notice = trial ? '试飞 · 仅限本局' : '特训 · 本局不计榜';
+        this.state.notice = offline
+          ? '离线练习 · 不计榜'
+          : trial
+            ? '试飞 · 仅限本局'
+            : '特训 · 本局不计榜';
         this.state.noticeTime = 3;
       }
       this.change('playing');
@@ -301,7 +312,14 @@ export class NullRange extends Component {
   async supply() {
     const state = this.state,
       ads = (web as any).SmallGamesRewardAds;
-    if (!this.ui.adReady || !ads?.available || this.screen !== 'supply' || this.adBusy) return;
+    if (
+      state.status !== 'running' ||
+      !this.ui.adReady ||
+      !ads?.available ||
+      this.screen !== 'supply' ||
+      this.adBusy
+    )
+      return;
     const token = ++this.adSerial;
     this.adBusy = true;
     this.draw();
@@ -314,6 +332,7 @@ export class NullRange extends Component {
         !this.isValid ||
         token !== this.adSerial ||
         state !== this.state ||
+        state.status !== 'running' ||
         this.screen !== 'supply'
       )
         return;

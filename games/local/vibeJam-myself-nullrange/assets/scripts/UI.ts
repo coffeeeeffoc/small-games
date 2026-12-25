@@ -1,3 +1,4 @@
+import { menuBottom } from './sortie/Deck';
 import { MISSILE_RANGE } from './core/content';
 import { WATER_LEVEL } from './core/terrain';
 import {
@@ -159,8 +160,11 @@ export class UI {
     const f = view.getFrameSize(),
       short = Math.min(f.width, f.height),
       long = Math.max(f.width, f.height);
-    this.width = (390 * long) / short;
-    this.scale = short / 390;
+    // On 4:3 tablets grow the logical height instead of crushing the radar,
+    // heading strip and damage panel into less than their combined width.
+    this.width = Math.max(Math.min(710, long), (390 * long) / short);
+    this.height = (this.width * short) / long;
+    this.scale = short / this.height;
     view.setDesignResolutionSize(this.width, this.height, ResolutionPolicy.SHOW_ALL);
     const host = (
         globalThis as typeof globalThis & {
@@ -182,7 +186,7 @@ export class UI {
         left: n.x,
         bottom: n.y,
         right: this.width - n.x - n.width,
-        top: this.height - n.y - n.height,
+        top: Math.max(menuBottom(this.height), this.height - n.y - n.height),
       });
     }
     this.root.getComponent(UITransform)!.setContentSize(this.width, this.height);
@@ -647,7 +651,7 @@ export class UI {
       this.plate(
         x + 61,
         y + dy - 4,
-        Math.min(91, Math.max(3, (91 * value) / max)),
+        Math.min(91, Math.max(0, (91 * value) / max)),
         7,
         id === 'shield' ? C.cyan : '#8adce4',
         '',
@@ -655,7 +659,7 @@ export class UI {
       );
       this.text(
         id + '%',
-        Math.ceil((value / max) * 100) + '%',
+        value > max ? '+' + Math.ceil(value - max) : Math.ceil((value / max) * 100) + '%',
         x + 154,
         y + dy,
         11,

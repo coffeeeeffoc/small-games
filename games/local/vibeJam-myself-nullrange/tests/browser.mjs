@@ -143,6 +143,7 @@ try {
     [667, 375],
     [844, 390],
     [932, 430],
+    [1024, 768],
     [390, 844],
   ]) {
     await page.setViewportSize({ width, height });

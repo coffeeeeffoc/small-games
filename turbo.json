@@ -294,6 +294,7 @@
         "$TURBO_ROOT$/platforms/competition/client.js",
         "$TURBO_ROOT$/platforms/competition/game-services.js",
         "$TURBO_ROOT$/platforms/competition/sortie/**",
+        "$TURBO_ROOT$/platforms/competition/legacy-polyfills.js",
         "$TURBO_ROOT$/games/local/carrom-club/src/club-wallet.mjs",
         "$TURBO_ROOT$/scripts/h5-ad-config.mjs"
       ]
@@ -315,6 +316,7 @@
         "$TURBO_ROOT$/platforms/competition/client.js",
         "$TURBO_ROOT$/platforms/competition/game-services.js",
         "$TURBO_ROOT$/platforms/competition/sortie/**",
+        "$TURBO_ROOT$/platforms/competition/legacy-polyfills.js",
         "$TURBO_ROOT$/games/local/carrom-club/src/club-wallet.mjs"
       ]
     }

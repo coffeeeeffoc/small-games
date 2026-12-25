@@ -572,7 +572,7 @@ class ControlContracts(unittest.TestCase):
             self.assertIn("data->>'expiresAt'", query)
             self.assertIn('runtime.three_choose_two_sessions', query)
             self.assertNotIn('admission-v1', query)
-        with patch.object(control, 'runtime_idle') as idle, patch.object(control, 'support', return_value=SimpleNamespace(psql=Mock(return_value='0'), guard_games=Mock())):
+        with patch.object(control, 'runtime_idle') as idle, patch.object(control, 'support', return_value=SimpleNamespace(psql=Mock(return_value='0'), guard_games=Mock(), idle_night_versions=Mock(), guard_recent_traffic=Mock())):
             control.active_guards(facts())
             control.stopped_writers(facts()['postgres']['id'])
             self.assertEqual(idle.call_count, 2)
@@ -605,11 +605,29 @@ class ControlContracts(unittest.TestCase):
         with patch.object(control, 'support', return_value=SimpleNamespace(psql=Mock(return_value='1'))), patch.object(control, 'retained_night_runs') as retained:
             control.runtime_idle('pg', candidate_image=IMAGE)
             retained.assert_called_once_with('pg', IMAGE)
-        with patch.object(control, 'runtime_idle') as idle, patch.object(control, 'support', return_value=SimpleNamespace(psql=Mock(return_value='0'), guard_games=Mock())):
+        with patch.object(control, 'runtime_idle') as idle, patch.object(control, 'support', return_value=SimpleNamespace(psql=Mock(return_value='0'), guard_games=Mock(), idle_night_versions=Mock(), guard_recent_traffic=Mock())):
             control.active_guards(facts(), False, IMAGE)
             control.stopped_writers('pg', False, IMAGE)
             self.assertEqual(idle.call_count, 2)
             idle.assert_called_with('pg', False, candidate_image=IMAGE)
+
+    def test_control_checks_recent_traffic_before_stopping_and_activity_at_every_barrier(self):
+        backend = SimpleNamespace(psql=Mock(return_value='0'), guard_games=Mock(),
+                                  idle_night_versions=Mock(), guard_recent_traffic=Mock())
+        with patch.object(control, 'support', return_value=backend):
+            control.active_guards(facts(), False, IMAGE)
+            control.active_guards(facts(), False, IMAGE, True)
+            control.stopped_writers('pg', False, IMAGE)
+            backend.guard_recent_traffic.assert_called_once_with()
+            self.assertEqual(backend.idle_night_versions.call_count, 3)
+            backend.guard_recent_traffic.side_effect = RuntimeError()
+            with self.assertRaisesRegex(control.Stopped, 'ACTIVE_GAME'):
+                control.active_guards(facts(), False, IMAGE)
+            backend.idle_night_versions.side_effect = RuntimeError()
+            with self.assertRaisesRegex(control.Stopped, 'ACTIVE_GAME'):
+                control.active_guards(facts(), False, IMAGE, True)
+            with self.assertRaisesRegex(control.Stopped, 'ACTIVE_GAME'):
+                control.stopped_writers('pg', False, IMAGE)
 
     def test_idle_night_rooms_require_candidate_rules_and_no_connected_members(self):
         versions = ['night-duel-v12']
@@ -640,7 +658,7 @@ class ControlContracts(unittest.TestCase):
                 control.guard_public_rooms('pg')
             control.guard_public_rooms('pg', IMAGE)
             retained.assert_called_once_with('pg', IMAGE)
-        with patch.object(control, 'support', return_value=SimpleNamespace(psql=Mock(return_value='0'), guard_games=Mock())) as support, patch.object(control, 'guard_public_rooms') as rooms, patch.object(control, 'runtime_idle'):
+        with patch.object(control, 'support', return_value=SimpleNamespace(psql=Mock(return_value='0'), guard_games=Mock(), idle_night_versions=Mock(), guard_recent_traffic=Mock())) as support, patch.object(control, 'guard_public_rooms') as rooms, patch.object(control, 'runtime_idle'):
             control.active_guards(facts(), False, IMAGE)
             support.return_value.guard_games.assert_called_once_with({'kart': facts()['kart']})
             rooms.assert_called_once_with(facts()['postgres']['id'], IMAGE)

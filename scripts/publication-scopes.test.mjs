@@ -1391,13 +1391,13 @@ test('six H5 tools declare exact consumers and preserve fail-closed configuratio
               (g) =>
                 (file !== 'infra/builds/six-taptap-h5.mjs' || g.id !== 'homebound-station') &&
                 (!rewardH5Extras.includes(g.id) ||
-                  (file === 'scripts/h5-game-services.mjs' &&
-                    ['ashfall-front', 'vibeJam-myself-nullrange'].includes(g.id)) ||
                   ([
                     'scripts/h5-game-services.mjs',
                     'platforms/competition/legacy-polyfills.js',
                   ].includes(file) &&
                     [
+                      'ashfall-front',
+                      'vibeJam-myself-nullrange',
                       'carrom-club',
                       'tetracube',
                       'chase-thief',

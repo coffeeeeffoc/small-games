@@ -1,3 +1,4 @@
+import { menuBottom } from './sortie/Deck';
 import { WEAPONS } from './core/weapons.js';
 import {
   Camera,
@@ -145,7 +146,7 @@ export class FrontView {
     this.safe = {
       left: Math.max(0, area.x),
       right: Math.min(this.W, area.x + area.width),
-      top: Math.max(0, this.H - area.y - area.height),
+      top: Math.max(menuBottom(this.H), this.H - area.y - area.height),
       bottom: Math.min(this.H, this.H - area.y),
     };
   }
@@ -765,14 +766,18 @@ export class FrontView {
     }
   }
   hit(x: number, y: number, includeDisabled = false) {
-    return this.controls.findLast(
-      (b) =>
+    for (let i = this.controls.length - 1; i >= 0; i--) {
+      const b = this.controls[i];
+      if (
         (includeDisabled || !b.disabled) &&
         x >= b.x &&
         x <= b.x + b.w &&
         y >= b.y &&
-        y <= b.y + b.h,
-    );
+        y <= b.y + b.h
+      )
+        return b;
+    }
+    return undefined;
   }
   dispose() {
     this.disposed = true;

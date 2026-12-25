@@ -3,6 +3,29 @@ import { difficultyNames } from './Fight.ts';
 import { SPIN_COST, MAX_PAID_SPINS } from '../../../games/local/carrom-club/src/club-wallet.mjs';
 type Button = [string, string, boolean?, boolean?];
 const white = '#eef8ff';
+const firstSteps: Record<string, [string, string]> = {
+  station: ['page:orders', '从任务领取首次签到金币'],
+  profile: ['page:records', '查看本机训练和联机战绩'],
+  online: ['cpu', '先与陪练交手，再和战友对战'],
+  orders: ['trade:sign', '每天签到可领 30 金币'],
+  shop: ['gear:', '点装备预览，不会立即购买'],
+  item: ['trial', '试穿只影响下一次单人练习'],
+  bag: ['gear:', '点已有装备即可更换'],
+  wheel: ['page:odds', '先看概率，每天首转免费'],
+  odds: ['back', '奖励会随已拥有的装备变化'],
+  history: ['back', '可查最近八次补给'],
+  friends: ['tab:1', '点战友呼号可以发出约战'],
+  peer: ['page:mail', '约战口令请另行告知好友'],
+  rooms: ['room:create', '开房后可邀请战友'],
+  room: ['room:ready', '双方都准备后自动开战'],
+  mail: ['tab:2', '切到私信看战友留言'],
+  detail: ['trade:claim', '领取前请确认补偿截止时间'],
+  ranks: ['tab:1', '切换榜单查看各关成绩'],
+  records: ['tab:1', '联机战绩与本机记录分开'],
+  loadout: ['assist:guard', '重甲增加 40 点防护，不计榜'],
+  'pause-match': ['resume', '联机时计时继续，点这里返回'],
+  'duel-end': ['page:ranks', '去排行查看战绩'],
+};
 const guide: Record<string, [string, string]> = {
   station: ['作战基地', '任务与签到可获取金币，外观不会提升对战属性。左上返回主画面。'],
   online: ['双人对战', '陪练可独自开始。同机两人轮流向同一个对手挑战。联网后可组房或匹配。'],
@@ -26,6 +49,7 @@ const guide: Record<string, [string, string]> = {
   loadout: ['单人特训', '任选一种增援参加单人练习。练习不解锁新关卡，不计入排行和任务。'],
   'pause-match': ['作战菜单', '本机暂停会冻结现场。联机暂停只收起操控，服务器倒计时继续。'],
   'duel-end': ['对战报告', '在线开战后选择离开按弃权结算。本机挑战成绩只保留在本机。'],
+  'practice-offer': ['切换至离线练习', '练习不会影响在线记录、本机进度或金币。'],
   confirm: ['确认操作', '确认后执行，点返回取消。'],
   help: ['行动指引', '各页面都可随时查看指引，返回后继续操作。'],
 };
@@ -196,8 +220,12 @@ function waiting(d: Deck) {
       242,
       54,
     );
+  if (r.quickMatch) {
+    d.row([['leave', '取消匹配', true, h.changing]]);
+    return;
+  }
   d.row([
-    ['leave', r.quickMatch ? '取消匹配' : '离开房间'],
+    ['leave', '离开房间'],
     ['room:ready', r.players[r.you].ready ? '取消准备' : '准备出战', true, h.changing],
   ]);
 }
@@ -227,7 +255,13 @@ function finish(d: Deck) {
       (f.online ? f.message || '联机结算' : '本机训练'),
     207,
   );
-  const retry = f.online ? '邀请再战' : o.handoff ? '交给二号玩家' : '再来一局';
+  const retry = f.online
+    ? o.team.room?.quickMatch
+      ? '重新匹配'
+      : '邀请再战'
+    : o.handoff
+      ? '交给二号玩家'
+      : '再来一局';
   d.hint(
     o.handoff
       ? '交换设备，二号将面对相同的对手与场景。'
@@ -277,6 +311,7 @@ function profile(d: Deck) {
     264,
   );
   d.row([
+    ...(t.online ? [['local-profile', '切回本机'] as Button] : []),
     ['rename', '修改呼号', false, !t.online],
     ['page:records', '交锋记录'],
     t.pending
@@ -867,6 +902,15 @@ function simple(d: Deck) {
     t = o.team,
     p = o.current;
   switch (p.name) {
+    case 'practice-offer':
+      d.title('暂时无法开始计分局', 126);
+      d.hint(p.data.body, 184);
+      d.hint('也可在基地的档案页切回本机进度。', 231);
+      d.row([
+        ['home', '返回主页'],
+        ['practice-offline', '离线练习', true],
+      ]);
+      break;
     case 'confirm':
       d.title(p.data.title, 123);
       d.hint(p.data.body, 196);
@@ -903,7 +947,10 @@ function simple(d: Deck) {
       const msg = topic[1] + (duel ? ' ' + t.engine.rules : '');
       const lines = wrap(msg, Math.floor((d.w - 50) / 16));
       lines.forEach((line, i) => d.text(line, 20, 143 + 24 * i, d.w - 40, 16, white, 1));
-      d.row([['back-cancel', '知道了', true]]);
+      d.row([
+        ['hints-toggle', o.hints.all ? '开启新手提示' : '跳过新手提示'],
+        ['back-cancel', '知道了', true],
+      ]);
       break;
     }
     case 'loadout':
@@ -946,7 +993,28 @@ export function paint(d: Deck) {
           ? o.status + '    /    云端档案'
           : o.status + '    /    ' + (o.front ? '熔炉行动' : '破云截击')
         : fallback[1];
-  d.header(title, o.toast || display(caption, Math.floor((d.w - 183) / 13)));
+  const locked = !h.online && ['friends', 'mail', 'rooms'].includes(key);
+  const step: [string, string] | undefined =
+    o.hints.all || o.hints[key] || o.toast
+      ? undefined
+      : locked
+        ? ['reconnect', '联网后解锁此功能']
+        : key === 'room' && h.room?.quickMatch
+          ? ['leave', '匹配成功后自动开战']
+          : key === 'item' && h.owned(p.data.id)
+            ? ['apply:', '装配后在出击时生效']
+            : key === 'item' && p.data.slot !== '皮肤'
+              ? ['back', '点返回可继续挑选外观']
+              : key === 'detail' && !p.data.compensation
+                ? ['back', '点返回可阅读其他消息']
+                : key === 'online' && o.inRoom
+                  ? ['room:recover', '先返回上一次的房间']
+                  : firstSteps[key];
+  d.highlight = step?.[0] || '';
+  d.header(
+    title,
+    o.toast || display(step ? '指引  ' + step[1] : caption, Math.floor((d.w - 183) / 13)),
+  );
   if (!h.online && ['friends', 'mail', 'rooms'].includes(key)) {
     d.title(h.serviceClosed ? '联机暂未开放' : '连接后使用' + title, 141);
     d.hint(h.configured ? o.status : '此版本支持单人和同机挑战，未配置联机。', 218);

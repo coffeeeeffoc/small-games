@@ -45,6 +45,7 @@ export class Operations {
   gearTrial = '';
   assist = '';
   localHistory: any[] = [];
+  hints: Record<string, boolean> = {};
   constructor(storage: Archive, engine: Engine, levels: readonly { id: string }[], bridge: Bridge) {
     this.bridge = bridge;
     this.front = engine.id === FRONT;
@@ -52,6 +53,8 @@ export class Operations {
       this.refreshed = true;
     });
     this.localHistory = storage.read('practice-records', []);
+    const saved = storage.read('base-hints', null);
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) this.hints = saved;
     if (!Array.isArray(this.localHistory)) this.localHistory = [];
     try {
       const params = host.wx?.getLaunchOptionsSync?.().query;
@@ -145,21 +148,36 @@ export class Operations {
       this.refreshed = true;
     }
   }
-  async connect() {
+  async connect(boot = false) {
     const t = this.team;
     if (!t.api) {
       this.say(t.fault || '此版本未配置联机，可进行本机挑战');
       return;
     }
-    await t.connect(() => !this.fight && this.bridge.canBind());
-    if (t.binding !== this.binding) {
+    const bind = () => {
+      if (t !== this.team || t.closed || !t.online || !this.bridge.canBind()) return;
       this.binding = t.binding;
       this.bridge.bind();
+    };
+    try {
+      await t.connect(
+        () =>
+          !this.fight &&
+          t === this.team &&
+          this.bridge.canBind() &&
+          (!boot ||
+            (!this.busy &&
+              (!this.current || ['station', 'online', 'invitation'].includes(this.current.name)))),
+        bind,
+      );
+    } finally {
+      bind();
     }
+    if (t.online && t.storage.read('prefer-local')) await t.storage.write('prefer-local', false);
   }
   boot() {
-    if (this.team.configured)
-      void this.connect().catch(() => {
+    if (this.team.configured && (!this.team.storage.read('prefer-local') || this.invite))
+      void this.connect(true).catch(() => {
         this.refreshed = true;
       });
     if (this.invite) this.open('online');
@@ -271,7 +289,7 @@ export class Operations {
       return;
     }
     this.invite = '';
-    if (op === 'rematch') this.fight = null;
+    if (op === 'rematch' || op === 'match') this.fight = null;
     if (h.room?.status === 'finished') {
       this.begin('network');
       if (this.fight) this.finish();
@@ -338,7 +356,7 @@ export class Operations {
     if (this.log) this.team.cancel(this.log);
     this.log = null;
   }
-  async launch(level: number, craft: string, begin: (seed: number) => void) {
+  async launch(level: number, craft: string, begin: (seed: number, offline?: boolean) => void) {
     const h = this.team;
     if (this.busy) return;
     this.cancel();
@@ -348,7 +366,25 @@ export class Operations {
       return;
     }
     await this.work('正在领取作战编号', async () => {
-      const log = await h.launch(level, craft);
+      let log;
+      try {
+        log = await h.launch(level, craft);
+      } catch (error: any) {
+        if (h.closed || this.team !== h) return;
+        if (
+          active(h.room) ||
+          ['INVALID_LEVEL', 'LEVEL_LOCKED', 'INVALID_INPUT'].includes(error?.code)
+        )
+          throw error;
+        this.stack = [
+          page('practice-offer', {
+            body: h.pending ? '上局仍待核验，联网后可重试。' : reason(error),
+            begin,
+          }),
+        ];
+        this.bridge.menu('station');
+        return;
+      }
       if (h.closed) {
         h.cancel(log);
         return;
@@ -410,6 +446,18 @@ export class Operations {
     await copyText(code);
     this.say('已复制房间码，请另行发送口令');
   }
+  quote(id: string) {
+    const h = this.team;
+    return JSON.stringify([
+      h.scope,
+      h.day,
+      h.wallet.paidSpins,
+      h.wallet.lastDraw,
+      h.wallet.balance,
+      id,
+      h.goods.find((x: any) => x.id === id)?.price,
+    ]);
+  }
   async trade(action: string, id = '') {
     const h = this.team;
     const result = await h.trade(action, id);
@@ -427,6 +475,17 @@ export class Operations {
     const [cmd, key, extra] = id.split(':');
     this.tip = '';
     this.refreshed = true;
+    if (id === 'hints-toggle') {
+      this.hints.all = !this.hints.all;
+      void h.storage.write('base-hints', this.hints).catch(() => {});
+      this.back();
+      this.say(this.hints.all ? '已跳过新手提示，仍可点击指引' : '已开启新手提示');
+      return;
+    }
+    if (!this.hints.all && !this.hints[p.name] && p.name !== 'help' && p.name !== 'confirm') {
+      this.hints[p.name] = true;
+      void h.storage.write('base-hints', this.hints).catch(() => {});
+    }
     if (id === 'back' || id === 'back-cancel') {
       this.back();
       return;
@@ -435,8 +494,41 @@ export class Operations {
       this.push('help', p.name);
       return;
     }
+    if (id === 'practice-offline' && p.name === 'practice-offer') {
+      this.stack = [];
+      p.data.begin(Math.floor(Math.random() * 4294967296), true);
+      return;
+    }
+    if (id === 'local-profile' && h.online) {
+      this.push('confirm', {
+        title: '切回本机档案',
+        body: '保留在线进度和待核验记录。再次连接可切回在线档案。',
+        action: 'local-switch',
+      });
+      return;
+    }
+    if (id === 'local-switch' && h.online) {
+      void this.work('切换档案', async () => {
+        if (this.fight || this.log) throw Error('请先结束当前对局');
+        this.team = h.localAccount();
+        this.binding = 0;
+        this.gearTrial = this.assist = '';
+        this.spinStop = -1;
+        this.spinStart = 0;
+        this.spinResult = '';
+        this.bridge.bind();
+        this.stack = [page('station'), page('profile')];
+        await h.storage.write('prefer-local', true);
+        this.say('已切换至本机档案');
+      });
+      return;
+    }
     if (id === 'confirm') {
       this.stack.pop();
+      if (p.data.quote && p.data.quote !== this.quote(p.data.item)) {
+        this.say('档案或价格已变化，请重新确认');
+        return;
+      }
       this.action(p.data.action);
       return;
     }
@@ -502,7 +594,8 @@ export class Operations {
       return;
     }
     if (id === 'again' && this.fight) {
-      if (this.fight.online) void this.work('准备再战', () => this.room('rematch'));
+      if (this.fight.online)
+        void this.work('准备再战', () => this.room(h.room?.quickMatch ? 'match' : 'rematch'));
       else this.begin(this.fight.mode, true);
       return;
     }
@@ -543,6 +636,8 @@ export class Operations {
             key === 'drawPaid'
               ? '消耗 30 枚游戏金币再转一次，每日最多三次。'
               : '将花费 ' + p.data.price + ' 枚游戏金币，获得永久外观。',
+          item: extra || '',
+          quote: this.quote(extra || ''),
           action: 'apply:' + key + ':' + (extra || ''),
         });
       } else void this.work('确认中', () => this.trade(key, extra));

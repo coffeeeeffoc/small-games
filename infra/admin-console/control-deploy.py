@@ -571,10 +571,23 @@ def check_protected(items, pointers):
     require(all(Path(file).resolve(strict=True) == Path(target) for file, target in pointers.items()), 'PROTECTED_POINTER_CHANGED')
 
 
-def active_guards(items, allow_night_v8_cutover=False, candidate_image=None):
+def check_control_idle(pg, *, live=False):
+    # Compatible checkpoints alone do not prove inactivity. Recheck seated
+    # players, presence and ranked actions both sides of the ingress barrier.
+    backend = support('backend-context.py')
+    try:
+        if live:
+            backend.guard_recent_traffic()
+        backend.idle_night_versions(pg)
+    except Exception:
+        raise Stopped('ACTIVE_GAME') from None
+
+
+def active_guards(items, allow_night_v8_cutover=False, candidate_image=None, barrier_closed=False):
     if candidate_image is None or allow_night_v8_cutover:
         support('backend-context.py').guard_games({name: items[name] for name in ('runtime', 'kart')})
     else:
+        check_control_idle(items['postgres']['id'], live=not barrier_closed)
         support('backend-context.py').guard_games({'kart': items['kart']})
         guard_public_rooms(items['postgres']['id'], candidate_image)
     return (runtime_idle(items['postgres']['id'], allow_night_v8_cutover) if candidate_image is None
@@ -706,6 +719,8 @@ COMMIT;"""))
 def stopped_writers(pg, allow_night_v8_cutover=False, candidate_image=None):
     tools = support('legacy-tools.py')
     require(tools.psql(pg, "BEGIN TRANSACTION READ ONLY; SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type='client backend'; COMMIT;") == '0', 'UNKNOWN_DATABASE_WRITER')
+    if candidate_image is not None and not allow_night_v8_cutover:
+        check_control_idle(pg)
     guard_public_rooms(pg, None if allow_night_v8_cutover else candidate_image)
     return (runtime_idle(pg, allow_night_v8_cutover) if candidate_image is None
             else runtime_idle(pg, allow_night_v8_cutover, candidate_image=candidate_image))
@@ -1078,7 +1093,7 @@ def adopt(release, manifest, caddy, recover=False, root_precondition=False, allo
             if allow_night_v8_cutover:
                 active_guards(items, True)
             else:
-                active_guards(items, False, image)
+                active_guards(items, False, image, True)
             for name in ('management', 'kart', 'runtime'):
                 journal['stopped'].append(name)
                 save_journal(release, journal)

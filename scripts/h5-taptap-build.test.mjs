@@ -268,3 +268,16 @@ test('Tetracube H5 compiler preserves its explicit artifact and advertisement co
   assert.equal(env.H5_ADS_ENABLED, '1');
   assert.equal(env.PRIVATE_TOKEN, undefined);
 });
+
+test('landscape builds only pass the verified prebuilt for the selected game', () => {
+  const both = { ASHFALL_FRONT_PREBUILT_DIR: '/a', NULLRANGE_PREBUILT_DIR: '/n' };
+  for (const [game, key] of [
+    ['ashfall-front', 'ASHFALL_FRONT_PREBUILT_DIR'],
+    ['vibeJam-myself-nullrange', 'NULLRANGE_PREBUILT_DIR'],
+  ]) {
+    const one = compilerEnvironment(both, [game]);
+    for (const field of Object.keys(both))
+      assert.equal(one[field], field === key ? both[field] : undefined);
+  }
+  for (const key of Object.keys(both)) assert.equal(compilerEnvironment(both)[key], undefined);
+});
