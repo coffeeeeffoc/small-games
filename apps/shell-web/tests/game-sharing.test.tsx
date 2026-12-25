@@ -6,6 +6,7 @@ import { GameShare } from '../src/GameShare.js';
 import { gameShareUrl, publicGameQuery } from '../src/game-sharing.js';
 import { gameRouteHash, parseGameRoute } from '../src/game-route.js';
 import { standaloneGameEntry } from '../src/standalone-entry.js';
+import { fullOrchardCards } from './orchard-cards.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const entry = 'https://example.com/small-games/games/letters-words2/index.html';
@@ -274,44 +275,32 @@ it('preserves validated Night invitations and mission IDs without development or
 });
 
 it('only passes one well-formed orchard postcard to the visitor', () => {
-  const card = 'v10000' + '35s' + '000'.repeat(7);
-  const params = 'visit=' + card;
-  expect(publicGameQuery('my-orchard', params + '&dev=1&coins=3000')).toBe(params);
-  expect(publicGameQuery('my-orchard', params + '&' + params)).toBe('');
-  expect(publicGameQuery('my-orchard', 'visit=not-a-card')).toBe('');
-  expect(standaloneGameEntry('my-orchard', params)).toContain('index.html?' + params);
-  expect(publicGameQuery('my-orchard', params + '&grove=A')).toBe('');
-  expect(publicGameQuery('my-orchard', params + '&cultivars=' + 'A'.repeat(42))).toBe('');
-  const short = 'visit=v2xxxxxxxxxx&cultivars=' + 'A'.repeat(42);
-  expect(publicGameQuery('my-orchard', short)).toBe(short);
-  expect(publicGameQuery('my-orchard', short + 'a')).toBe('');
-  expect(publicGameQuery('my-orchard', short + '&cultivars=' + 'A'.repeat(42))).toBe('');
+  const id = 'my-orchard';
+  const card = 'visit=v1000035s' + '000'.repeat(7);
+  const extra = '&cultivars=' + 'A'.repeat(42);
+  const short = 'visit=v2xxxxxxxxxx' + extra;
+  expect(publicGameQuery(id, card + '&dev=1&coins=3000')).toBe(card);
+  expect(standaloneGameEntry(id, card)).toContain('index.html?' + card);
+  expect(publicGameQuery(id, short)).toBe(short);
+  for (const suffix of ['&' + card, '&grove=A', extra]) {
+    expect(publicGameQuery(id, card + suffix)).toBe('');
+  }
+  expect(publicGameQuery(id, 'visit=not-a-card')).toBe('');
+  expect(publicGameQuery(id, short + 'a')).toBe('');
+  expect(publicGameQuery(id, short + extra)).toBe('');
 });
 
-it('routes a full orchard as a single public snapshot across both URL fields', () => {
+it('routes a full orchard as a single public snapshot with and without the cultivar extension', () => {
   const id = 'my-orchard';
-  // 168 mature trees, the last tree selected. Two bytes per tree plus header and checksum.
-  const bytes = [169, 167, 0, 0];
-  for (let i = 0; i < 168; i++) bytes.push(i % 8 << 5, 6);
-  bytes.push(...Array(16).fill(1), 101, 124, 138, 142);
-  bytes.push(bytes.reduce((n, b) => (n * 31 + b) & 255, 0));
-  const code = 'v2' + Buffer.from(bytes).toString('base64url');
-  const query = 'visit=' + code.slice(0, 250) + '&grove=' + code.slice(250);
-  const bits = Array(42).fill(1);
-  bits.push([...bytes, ...bits].reduce((n, b) => (n * 31 + b) & 255, 0));
-  const extended = query + '&cultivars=' + Buffer.from(bits).toString('base64url');
-  const path = standaloneGameEntry(
-    id,
-    parseGameRoute(gameRouteHash(id, extended + '&dev=1'))!.search,
-  );
-  expect(new URL(gameShareUrl(id, new URL(path, entry).href)).search).toBe('?' + extended);
-  expect(publicGameQuery(id, extended + 'a')).toBe('');
-  const hash = gameRouteHash(id, query + '&dev=1&session=private&coins=100');
-  expect(hash).toBe('#/games/' + id + '?' + query);
-  const route = parseGameRoute(hash)!;
-  const url = new URL(standaloneGameEntry(id, route.search), entry);
-  expect(new URL(gameShareUrl(id, url.href)).search).toBe('?' + query);
+  const { query, extended } = fullOrchardCards();
+  for (const snapshot of [query, extended]) {
+    const hash = gameRouteHash(id, snapshot + '&dev=1&session=private&coins=100');
+    expect(hash).toBe('#/games/' + id + '?' + snapshot);
+    const url = new URL(standaloneGameEntry(id, parseGameRoute(hash)!.search), entry);
+    expect(new URL(gameShareUrl(id, url.href)).search).toBe('?' + snapshot);
+  }
   for (const invalid of [
+    extended + 'a',
     'grove=extra',
     'visit=v2xxxxxxxxxx&grove=extra',
     query + '&grove=extra',
