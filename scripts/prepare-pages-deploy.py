@@ -155,6 +155,47 @@ def omit_dev_bund_native_mirror(site):
     print(f"Pages dev: omitted {len(models)} duplicate travel-bund native files")
 
 
+DEV_LOCAL_VOICE_BANKS = 768
+
+
+def share_dev_voice_banks(dev):
+    # The game orders its content-addressed banks by study frequency. Retain
+    # the hot set in dev, and all original files in the saved branch snapshot.
+    game = dev / "games/letters-words2"
+    reader = game / "voyage/reading-bank.js"
+    if not reader.is_file() or b'ciyu-dev-banks' not in reader.read_bytes():
+        return
+    revision = json.loads((dev / "deployment.json").read_bytes())
+    sha = revision["sha"]
+    if revision["branch"] != "dev" or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("Invalid dev voice bank revision")
+    manifest = (game / "voyage/web-banks.js").read_text(encoding="utf-8")
+    banks = json.loads(manifest.partition("export default ")[2].strip().removesuffix(";"))
+    keep = DEV_LOCAL_VOICE_BANKS
+    if len(banks) <= keep:
+        return
+    folder = game / "assets/voice-banks"
+    verified = set()
+    for digest, entries in banks:
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or digest in verified:
+            raise ValueError("Invalid dev voice bank name")
+        data = (folder / (digest + ".bin")).read_bytes()
+        if len(data) != sum(length for _, length in entries) or hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError("Invalid dev voice bank content")
+        verified.add(digest)
+    entry = game / "index.html"
+    html = entry.read_bytes()
+    if html.count(b"<head>") != 1 or b'ciyu-dev-banks' in html:
+        raise ValueError("Unexpected dev voice bank entry")
+    # Use the saved dev revision even when a later main/test push assembles
+    # the site. The original offline kit and all signed modules stay intact.
+    tag = f'<meta name="ciyu-dev-banks" content="{sha}:{keep}">'.encode()
+    entry.write_bytes(html.replace(b"<head>", b"<head>" + tag))
+    for digest, _ in banks[keep:]:
+        (folder / (digest + ".bin")).unlink()
+    print(f"Pages dev: {keep} local and {len(banks) - keep} on-demand voice banks")
+
+
 def prepare(source, state, site, branch, sha):
     if branch not in BRANCHES or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise ValueError("Expected main/dev/test and a full commit SHA")
@@ -203,6 +244,7 @@ def prepare(source, state, site, branch, sha):
     share_dev_engines(site / "dev")
     share_dev_web_runtime(site / "dev")
     omit_dev_bund_native_mirror(site)
+    share_dev_voice_banks(site / "dev")
     size = sum(p.stat().st_size for p in files(site))
     if size > MAX_SITE_BYTES:
         raise ValueError(f"Combined Pages site exceeds 1 GiB: {size} bytes")

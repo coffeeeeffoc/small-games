@@ -885,6 +885,73 @@ async function bulkAudio() {
     expected.length + ' unit recordings saved across offline, quota, cancellation and reload',
   );
 }
+// Intercept every request, including the pinned repository URLs. A missing or
+// invalid preview marker must never opt a standalone package into remote audio.
+async function pagesAudio() {
+  const origin = 'https://coffeeeeffoc.github.io';
+  const revision = 'b'.repeat(40);
+  const marker = revision + ':1';
+  const remote =
+    'https://raw.githubusercontent.com/coffeeeeffoc/small-games/' +
+    revision +
+    '/games/local/letters-words2/';
+  const banks = (await import('../voyage/web-banks.js')).default.slice(0, 2);
+  for (const [env, value, split] of [
+    ['dev', marker, true],
+    ['dev', '', false],
+    ['dev', '../unsafe:1', false],
+    ['test', marker, false],
+  ]) {
+    const root = origin + '/small-games/' + env + '/games/letters-words2/';
+    const p = await browser.newPage();
+    const requests = [];
+    await p.route('**/*', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url === root)
+        return route.fulfill({
+          contentType: 'text/html',
+          body: value ? '<meta name="ciyu-dev-banks" content="' + value + '">' : '<head></head>',
+        });
+      for (const name of ['voyage/reading-bank.js', 'voyage/web-banks.js']) {
+        if (url === root + name)
+          return route.fulfill({
+            contentType: 'text/javascript',
+            body: await readFile(new URL('../' + name, import.meta.url)),
+          });
+      }
+      const file = 'assets/voice-banks/' + url.split('/').at(-1);
+      if (!banks.some(([id]) => file === 'assets/voice-banks/' + id + '.bin')) return route.abort();
+      requests.push([url, req.headers().referer]);
+      const body = await readFile(new URL('../' + file, import.meta.url));
+      return route.fulfill({ headers: { 'Access-Control-Allow-Origin': origin }, body });
+    });
+    await p.goto(root);
+    const sizes = await p.evaluate(
+      async (keys) => {
+        const { clipFromBank } = await import('./voyage/reading-bank.js');
+        const result = [];
+        for (const key of keys)
+          result.push((await clipFromBank(key, new AbortController().signal)).size);
+        return result;
+      },
+      banks.map(([, items]) => items[0][0]),
+    );
+    assert.deepEqual(
+      sizes,
+      banks.map(([, items]) => items[0][1]),
+    );
+    assert.deepEqual(
+      requests,
+      banks.map(([id], i) => [
+        (split && i ? remote : root) + 'assets/voice-banks/' + id + '.bin',
+        undefined,
+      ]),
+    );
+    await p.close();
+  }
+}
+
 async function packagedAudio() {
   const segments = [];
   const p = await phone(390, 844, async (p) => {
@@ -1054,6 +1121,7 @@ try {
     launchChoice,
     alternateDictation,
     bulkAudio,
+    pagesAudio,
     packagedAudio,
     distinctReadings,
     radio,
