@@ -1,17 +1,23 @@
 # 子弹花园 · 晨露温室上架资料
 
-2026-12-24，北京时间。游戏 `bullet-garden`，TapTap H5，竖屏。[店铺提审页](https://developer.taptap.cn/v3/492506/app/1000882/store/update)对应上海能工智人科技有限公司的应用 1000882。页面版本 V-20261224，沿用 Android、iOS、试玩和过审后立即发布的原有设置。
+2026-12-25，北京时间。游戏 `bullet-garden`，TapTap H5，竖屏。[店铺提审页](https://developer.taptap.cn/v3/492506/app/1000882/store/update)对应上海能工智人科技有限公司的应用 1000882。V-20261225 沿用 Android、iOS、试玩和过审后立即发布的设置。
+
+## 12 月 25 日操作与任务版
+
+- **13:39 已提交审核**。[版本记录](https://developer.taptap.cn/v3/492506/app/1000882/store/version-records)中 V-20261225 显示「审核中」，分别有 13:36 创建新版本和 13:39 更新游戏、提交审核两条记录。提交时的线上 H5 版本为 `955127`。
+- [包体库](https://developer.taptap.cn/v3/492506/app/1000882/store/packages/h5)已上传 `bullet-garden-feedback-72319d7a-taptap-h5-production.zip`，包体 ID `373567`，H5 版本 `971563`，竖屏，6.134 MB，最低库版本 2.4.0。草稿最初选中旧包，改选新包后重新载入，确认单核对了编号、文件名、方向、小游戏广告开启、12 周岁以上和简体中文。首次预审后仍是新草稿，确认未提交再操作，日志仅出现一次提交。
+- 本版加入跟手方向盘、技能点按说明和任务进度，见[操作验证](../docs/design/dew/validation.md)。复核八类上架资料的 14 个文件，文本和媒体哈希与[原清单](dew-media.json)一致，图像及两段视频通过解码。沿用已通过的 4 项资质、图标、文案、2 张宣传图、6 张截图和 2 条视频。原录屏未展示新增方向盘。
+- 在仅含本次改动的干净工作树 `8add935c7b408aadc3e1a6a836a2212ef217e7c3` 上使用 `bullet-garden` 预设，校验 Creator 3.8.8 成品与源码指纹 `5834384784123c233dd38534f0e79bedd87dcd4a547a1fe6d56e891616176c78` 后执行 `pnpm build:games --target taptap-h5 --build-type production`。批次 `20261225T053145874Z-db99cc`，6,432,239 字节，SHA-256 为 `72319d7a43e9ac6153cb1cefaaeae08afcd1ced53a25af255d34c5bd751fea68`。归档、固定副本、上传文件一致，入口 `dist/index.html`，66 个文件与清单逐项匹配。开发模式和业务服务关闭，无后端变更。
+- 本应用的广告状态和接入指南均返回竖屏激励位 `1065042`。从上传 ZIP 解压运行任务与技能反馈、滑动、多指、演练、390×844 下 34 个界面状态及激励回调测试。无 SDK 时可免费结算。模拟 SDK 下补给、复苏、提前关闭、重复回调、切后台和取消等待均通过。未在手机 TapTap 宿主验证库存、播放或到账。
+
+## 12 月 24 日滑动操作版
 
 - 基本闭环已成立。玩家选关，滑动屏幕走位，点按闪电按钮冲刺，花枪自动射击，升级选择植物或弹芯，拖动释放技能。清场后结算，失败可重试。可返回营地培养能力，或用相同装备比一次 30 秒花枪挑战。见[操作与验证](../docs/design/dew/validation.md)。
 - 每局开场默认显示「滑动屏幕移动，松手停下」。首次移动或 5 秒后提示收起，在设置里关闭新手提示可不再显示。本版重新拍摄六张截图及两段视频，采集所用 Creator 3.8.8 web-mobile 源指纹为 `e15b8e02e7a3c7988ac4ce00db15c9bc3f14ef1e509f2ced98b10b2dcee42909`。文件大小、SHA-256、平台素材编号及拍摄场次见[逐项清单](dew-media.json)，文本按 Git 中的 UTF-8、LF 字节计算。
-- **滑动操作版已于北京时间 13:31 审核通过并自动上线**。[版本记录](https://developer.taptap.cn/v3/492506/app/1000882/store/version-records)显示 V-20261224 已上线，当前线上 H5 版本号 `955127`。上一版 V-20261025 于 12:01 审核通过并自动上线，H5 版本号 953718，见[首版上线记录](https://github.com/coffeeeeffoc/small-games/blob/b86ffe58e52f330f8f08960887abb15777b8e810/games/local/bullet-garden/publishing/STATUS.md)。
+- **滑动操作版已于北京时间 13:31 审核通过并自动上线**。[版本记录](https://developer.taptap.cn/v3/492506/app/1000882/store/version-records)显示 V-20261224 已上线，H5 版本号 `955127`。上一版 V-20261025 于 12:01 审核通过并自动上线，H5 版本号 953718，见[首版上线记录](https://github.com/coffeeeeffoc/small-games/blob/b86ffe58e52f330f8f08960887abb15777b8e810/games/local/bullet-garden/publishing/STATUS.md)。
 - 下一步可在手机 TapTap 内核对广告库存、完整播放和奖励到账。此项需宿主的实际广告回调，网页模拟不能确认。
 
-## 12 月 25 日本地改动
-
-本地 web-mobile 预览已加入跟手方向盘、技能点按说明和任务进度。操作与界面对照见[验证记录](../docs/design/dew/validation.md)。本次复核八类上架资料的 14 个文件，规范化文本和媒体哈希与原清单一致，图像及两段视频均通过解码。下表保留版本 955127 的实际提审素材，原录屏不展示本次新增的方向盘。本地改动尚未上传或提审。
-
-## 本版八类资料
+## 两版沿用的八类资料
 
 | 类别 | 状态 | 文件与规格 | 2026-12-24 核验 |
 | --- | --- | --- | --- |
@@ -30,7 +36,7 @@
 - 两个 MP4 均是 H.264、30 fps、双声道 AAC 48 kHz。已用 ffprobe 核对规格，用 FFmpeg 完整解码、检查黑屏与音量并逐秒检查画面。两段视频分别为 780 帧和 1245 帧。图像来源见[原画指令](../docs/design/dew/prompts.md)。
 - 温室首版的截图与视频可从版本库追溯。历史版本、旧文件与校验依据见[2026-10-26 记录](https://github.com/coffeeeeffoc/small-games/blob/c0252cc9d5d738e21d5972c38ff605fd2de927a0/games/local/bullet-garden/publishing/STATUS.md)。
 
-## TapTap 记录
+## 12 月 24 日 TapTap 记录
 
 - [版本发布页](https://developer.taptap.cn/v3/492506/app/1000882/store/update)生成 V-20261224，四项资质已通过。沿用原有的适龄 12+、简体中文和无版号试玩设置。商店的游戏名称、一句话推荐、图标、宣传横图与方图沿用首版。
 - 竖屏激励视频位 `1065042` 经本应用的 `check_ads_status` 和 `get_ad_integration_guide` 核实。接入与审核说明见[广告接入记录](../../../../docs/operations/taptap-rewarded-ads.md)。
@@ -39,7 +45,7 @@
 - 13:31 版本记录依次新增「审核通过」和「游戏上线」。[包体库](https://developer.taptap.cn/v3/492506/app/1000882/store/packages/h5)显示 `955127` 为当前线上版本，核对文件名含 `bec6b056`、竖屏、6.132 MB 和最低库版本 2.4.0。`953718` 与 `369468` 均转入历史版本。
 - 13:39 刷新公开玩家页，简介显示「滑动屏幕就能穿过怪群，松手停下」，开发者的话说明如何把技能和冲刺换到左侧。六张截图、宣传片、实机画面和「打开 APP 试玩」入口均可见，显示「测试」和适用年龄 12+。
 
-## 生产包与广告
+## 12 月 24 日生产包与广告
 
 - 13:13:15 创建竖屏 H5 版本 `955127`，包体 ID `364895`，最低库版本 2.4.0。提交页已核对方向、版本、广告开启及原有的过审后立即发布设置。
 - 构建时工作树干净，Git 提交 `1ccf2276cccf861e3b7ddc6be325fa2373167d4c`。根目录以 `SMALL_GAMES_BUILD_PROFILE=bullet-garden` 和通过指纹校验的 Creator 成品执行 `pnpm build:games`。生产环境关闭开发入口与业务服务，不需要部署后端。
