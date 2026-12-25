@@ -1,4 +1,4 @@
-import { Archive, ask, copyText } from './Archive.ts';
+import { Archive, ask, copyText, shareRoom, watchInvites } from './Archive.ts';
 import { Squadron, active, stickers, reason } from './Squadron.ts';
 import type { Clear } from './Squadron.ts';
 import { FRONT } from './arena.ts';
@@ -89,6 +89,7 @@ export class Operations {
   until = 0;
   difficulty = 1;
   invite = '';
+  private stopInvites?: () => void;
   binding = 0;
   refreshed = true;
   stamp = 0;
@@ -123,13 +124,15 @@ export class Operations {
     const saved = storage.read('base-hints', null);
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) this.hints = saved;
     if (!Array.isArray(this.localHistory)) this.localHistory = [];
-    try {
-      const params = host.wx?.getLaunchOptionsSync?.().query;
-      const code = params?.room || new URL(host.location.href).searchParams.get('room') || '';
-      if (/^[A-F0-9]{12}$/i.test(code)) this.invite = code.toUpperCase();
-    } catch {
-      /* No browser URL on native hosts. */
-    }
+  }
+  private offerInvite(code: string, cold: boolean) {
+    if (this.team.closed || this.inRoom || this.fight || this.log || this.busy || this.invite)
+      return;
+    if (!cold && !this.bridge.canBind()) return;
+    this.invite = code;
+    if (cold || (this.current && !['online', 'station'].includes(this.current.name))) return;
+    if (this.needsPrivacy && this.privacyChoice !== true) this.push('privacy');
+    else this.open('online');
   }
   get current() {
     return this.stack[this.stack.length - 1];
@@ -238,6 +241,10 @@ export class Operations {
     }
     const bind = () => {
       if (t !== this.team || t.closed || !t.online || !this.bridge.canBind()) return;
+      if (this.inRoom && this.current?.name === 'invitation') {
+        this.back();
+        this.say('已有未结束的对局，请先返回原房间');
+      }
       this.binding = t.binding;
       this.bridge.bind();
     };
@@ -306,13 +313,17 @@ export class Operations {
     this.enableRewards();
     this.stack.pop();
     if (!this.current) this.bridge.exit();
-    if (this.invite && !this.current) this.open('online');
+    if (this.invite) this.open('online');
     if (this.team.configured) {
       await this.connect();
       if (this.current) await this.load(this.current);
     }
   }
   boot() {
+    if (this.team.configured && !this.stopInvites)
+      this.stopInvites = watchInvites(this.team.gameId, (code, cold) =>
+        this.offerInvite(code, cold),
+      );
     if (this.needsPrivacy && this.privacyChoice !== true) {
       if (this.privacyChoice === null || this.invite) this.push('privacy');
       return;
@@ -576,20 +587,10 @@ export class Operations {
       code = h.room?.code;
     if (!code || h.room.quickMatch || h.room.status !== 'waiting') throw Error('请先创建好友房');
     const title = '一起参加' + h.engine.title + ' · ' + code;
-    if (host.wx?.shareAppMessage) {
-      host.wx.shareAppMessage({ title, query: 'room=' + code });
-      return;
-    }
-    if (host.navigator?.share) {
-      try {
-        await host.navigator.share({ title, text: '房间码 ' + code });
-        return;
-      } catch (e: any) {
-        if (e.name === 'AbortError') return;
-      }
-    }
-    await copyText(code);
-    this.say('已复制房间码，请另行发送口令');
+    await shareRoom(h.gameId, code, title, (message) => {
+      if (this.team === h && !h.closed && h.room?.code === code && h.room.status === 'waiting')
+        this.say(message);
+    });
   }
   quote(id: string) {
     const h = this.team;
@@ -997,6 +998,7 @@ export class Operations {
     };
   }
   close() {
+    this.stopInvites?.();
     this.cancel();
     if (this.fight) this.fight.stopped = true;
     this.team.close();

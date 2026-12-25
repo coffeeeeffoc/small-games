@@ -3,7 +3,7 @@ import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { createOwnedRuntime } from './h5-taptap-runtime.mjs';
 import { serveGame, pilotPage } from './sortie-browser.mjs';
-import { Archive } from '../platforms/competition/sortie/Archive.ts';
+import { Archive, shareRoom, watchInvites } from '../platforms/competition/sortie/Archive.ts';
 import { Squadron } from '../platforms/competition/sortie/Squadron.ts';
 const games = ['ashfall-front', 'vibeJam-myself-nullrange'];
 
@@ -54,6 +54,35 @@ async function nativeIdentity(fixture, game) {
   try {
     const one = await boot(),
       owner = one.owner;
+    const room = 'ABCDEF123456',
+      received = [];
+    let card, show;
+    Object.assign(globalThis.wx, {
+      shareAppMessage: (data) => {
+        card = data;
+      },
+      getLaunchOptionsSync: () => ({ query: { room } }),
+      onShow: (callback) => {
+        show = callback;
+      },
+      offShow: (callback) => {
+        assert.equal(callback, show);
+        show = undefined;
+      },
+    });
+    const unsubscribe = watchInvites(game, (code, cold) => received.push([code, cold]));
+    await shareRoom(game, room, '好友房', assert.fail);
+    assert.deepEqual(card, { title: '好友房', query: 'game=' + game + '&room=' + room });
+    show({ query: { room } });
+    show({ query: { game: 'other', room: 'AAAA12345678' } });
+    show({ query: { game, room: ['AAAA12345678', room] } });
+    show({ query: { game, room: 'abcdef987654' } });
+    assert.deepEqual(received, [
+      [room, true],
+      ['ABCDEF987654', false],
+    ]);
+    unsubscribe();
+    assert.equal(show, undefined);
     await one.trade('sign');
     assert.equal(one.wallet.balance, 30);
     one.close();
@@ -83,7 +112,23 @@ async function exercise(fixture, game) {
   const dir = path.resolve('outputs/sortie/network', game);
   try {
     const open = (who) =>
-      pilotPage(browser, game, server.url, path.join(dir, who), { connected: true });
+      pilotPage(browser, game, server.url, path.join(dir, who), {
+        connected: true,
+        setup: (page) =>
+          page.addInitScript(() => {
+            window.tap = {
+              showShareboard: ({ templateId, sceneParam }) => {
+                window.card = { templateId, sceneParam };
+              },
+              onShow: (callback) => {
+                window.showCard = callback;
+              },
+              getLaunchOptionsSync: () => ({
+                query: { sceneParam: sessionStorage.getItem('launchCard') },
+              }),
+            };
+          }),
+      });
     async function select(p, prefix, target) {
       const choice = (s) => s.controls.find((c) => c.id.startsWith(prefix));
       await p.wait((s) => choice(s) && !s.operations.notice.includes('同步'));
@@ -159,6 +204,25 @@ async function exercise(fixture, game) {
     await b.tap('back', 'online');
     await a.tap('room:create', 'room');
     const code = (await a.read()).operations.room.code;
+    await a.tap('share');
+    const { templateId, sceneParam } = await a.page.evaluate(() => window.card);
+    assert.match(templateId, /^ST[A-Z0-9]+$/);
+    assert.equal(sceneParam, game + ':' + code);
+    const offer = (p, text) =>
+      p.page.evaluate((value) => window.showCard({ query: { sceneParam: value } }), text);
+    await offer(b, 'other:' + code);
+    await offer(b, sceneParam + '&room=' + code);
+    assert.equal((await b.read()).operations.page, 'online');
+    await offer(b, sceneParam);
+    await b.wait(
+      (s) =>
+        s.operations.page === 'invitation' && s.controls.some((c) => c.id === 'room:join:' + code),
+    );
+    assert.equal((await b.read()).operations.room, null);
+    await b.snap('share-card');
+    await b.tap('back-cancel', 'online');
+    await offer(b, sceneParam);
+    assert.equal((await b.read()).operations.page, 'online');
     await b.tap('page:rooms', 'rooms');
     await b.wait((s) => s.controls.some((c) => c.id === 'room:join:' + code));
     await b.snap('public');
@@ -177,6 +241,9 @@ async function exercise(fixture, game) {
     await b.snap('invitation');
     await b.tap('room:join:' + code, 'room');
     await a.wait((s) => s.operations.room?.ready?.length === 2);
+    await offer(a, game + ':A1B2C3D4E5F6');
+    assert.equal((await a.read()).operations.page, 'room');
+    assert.equal((await a.read()).operations.room.code, code);
     await a.snap('lobby');
     await a.tap('room:ready');
     await b.tap('room:ready');
@@ -184,6 +251,8 @@ async function exercise(fixture, game) {
       await p.wait((s) => s.operations?.tick > 1);
       await p.snap('match');
     }
+    await offer(b, game + ':123456ABCDEF');
+    assert.equal((await b.read()).screen, 'playing');
     const tick = (await a.read()).operations.tick;
     await a.page.reload();
     await a.wait((s) => s?.operations?.connected && (s.ready || s.world?.ready), 45000);
@@ -293,6 +362,32 @@ async function exercise(fixture, game) {
     await a.tap('privacy-online');
     await a.wait((s) => s.operations.connected && s.operations.balance === 30);
     assert(calls > 0);
+    await a.page.evaluate((value) => sessionStorage.setItem('launchCard', value), sceneParam);
+    await a.page.reload();
+    await a.wait(
+      (s) =>
+        s?.operations?.connected &&
+        s.operations.page === 'invitation' &&
+        (s.ready || s.world?.ready),
+      45000,
+    );
+    assert((await a.read()).controls.some((c) => c.id === 'room:join:' + code));
+    await a.tap('back-cancel', 'online');
+    for (const suffix of ['&room=' + code, '&game=other']) {
+      await a.page.evaluate(() => sessionStorage.removeItem('launchCard'));
+      await a.page.goto(server.url + '?game=' + game + '&room=' + code + suffix);
+      await a.wait((s) => s?.operations?.connected && (s.ready || s.world?.ready), 45000);
+      assert.equal((await a.read()).screen, 'home');
+    }
+    await a.page.goto(server.url + '?game=' + game + '&room=' + code);
+    await a.wait(
+      (s) =>
+        s?.operations?.connected &&
+        s.operations.page === 'invitation' &&
+        (s.ready || s.world?.ready),
+      45000,
+    );
+    await a.tap('back-cancel', 'online');
     for (const p of [a, b]) {
       assert.deepEqual(p.errors, []);
       assert.deepEqual(p.checks, []);

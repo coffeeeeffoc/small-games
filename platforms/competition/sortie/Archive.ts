@@ -225,3 +225,120 @@ export async function copyText(text: string) {
   if (!host.navigator?.clipboard?.writeText) throw Error('请长按或手动记录房间码');
   return host.navigator.clipboard.writeText(text);
 }
+
+// App-scoped invitation cards only carry the game and the 12-digit room code.
+// Never forward an existing search string, a private room password or a device ID.
+const tapCards: Record<string, string> = {
+  'ashfall-front': 'ST1798212389681AIJUWLEV8',
+  'vibeJam-myself-nullrange': 'ST17982123945320JM2RE4ZW',
+};
+function roomCode(value: unknown) {
+  return typeof value === 'string' && /^[0-9a-f]{12}$/i.test(value) ? value.toUpperCase() : '';
+}
+function inviteQuery(game: string, code: string) {
+  return 'game=' + encodeURIComponent(game) + '&room=' + code;
+}
+function nativeInvite(game: string, query: any, wechat: boolean) {
+  // Older WeChat cards were already scoped to the app but only sent room.
+  if (wechat && (query?.game === undefined || query.game === game)) return roomCode(query?.room);
+  const value = query?.sceneParam;
+  return !wechat && typeof value === 'string' && value.startsWith(game + ':')
+    ? roomCode(value.slice(game.length + 1))
+    : '';
+}
+function webInvite(game: string) {
+  if (!host.location?.href) return '';
+  const params = new URL(host.location.href).searchParams;
+  if (
+    params.getAll('game').length !== 1 ||
+    params.get('game') !== game ||
+    params.getAll('room').length !== 1
+  )
+    return '';
+  return roomCode(params.get('room'));
+}
+export function watchInvites(game: string, receive: (code: string, cold: boolean) => void) {
+  const wechat = host.__COMPETITION_CONFIG__?.platform === 'wechat';
+  const app = wechat ? host.wx : host.tap;
+  let last = '',
+    closed = false;
+  try {
+    const query = (app?.getEnterOptionsSync?.() || app?.getLaunchOptionsSync?.())?.query;
+    last =
+      nativeInvite(game, query, wechat) || (!wechat && !query?.sceneParam ? webInvite(game) : '');
+  } catch {
+    // Partial host bridges must not prevent offline startup.
+  }
+  if (last) receive(last, true);
+  const show = (entry: any) => {
+    if (closed) return;
+    const code = nativeInvite(game, entry?.query, wechat);
+    if (code && code !== last) receive(code, false);
+    last = code;
+  };
+  try {
+    app?.onShow?.(show);
+  } catch {
+    // Some WebViews implement launch options only.
+  }
+  return () => {
+    closed = true;
+    try {
+      app?.offShow?.(show);
+    } catch {
+      // A disposed host may no longer accept bridge calls.
+    }
+  };
+}
+export async function shareRoom(
+  game: string,
+  code: string,
+  title: string,
+  notify: (msg: string) => void,
+) {
+  if (!roomCode(code) || !Object.prototype.hasOwnProperty.call(tapCards, game))
+    throw Error('房间码无效');
+  if (host.__COMPETITION_CONFIG__?.platform === 'wechat' && host.wx?.shareAppMessage) {
+    host.wx.shareAppMessage({ title, query: inviteQuery(game, code) });
+    return;
+  }
+  if (typeof host.tap?.showShareboard === 'function') {
+    try {
+      // The callback confirms the panel opened, not that an invite was sent.
+      host.tap.showShareboard({
+        templateId: tapCards[game],
+        sceneParam: game + ':' + code,
+        fail: () => notify('分享面板未打开，可点「复制房间码」'),
+      });
+      return;
+    } catch {
+      // The system share sheet and manual code remain available.
+    }
+  }
+  if (host.navigator?.share) {
+    try {
+      const payload: { title: string; text: string; url?: string } = {
+        title,
+        text: '房间码 ' + code,
+      };
+      const page = host.location?.href && new URL(host.location.href);
+      // A TapTap asset URL or a local preview is not a public game link.
+      if (
+        page?.protocol === 'https:' &&
+        !page.username &&
+        !page.password &&
+        !/(^|\.)(localhost|tapimg\.com)$/i.test(page.hostname) &&
+        !/^([\d.]+|\[)/.test(page.hostname) &&
+        (page.pathname.endsWith('/' + game + '/') ||
+          page.pathname.endsWith('/' + game + '/index.html'))
+      ) {
+        payload.url = page.origin + page.pathname + '?' + inviteQuery(game, code);
+      }
+      await host.navigator.share(payload);
+      return;
+    } catch (e: any) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  notify('请点「复制房间码」后发给好友，口令另发');
+}

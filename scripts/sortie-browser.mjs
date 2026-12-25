@@ -69,7 +69,7 @@ export async function pilotPage(
   game,
   url,
   folder,
-  { width = 844, height = 390, connected = false } = {},
+  { width = 844, height = 390, connected = false, setup } = {},
 ) {
   await mkdir(folder, { recursive: true });
   const front = game === games[0];
@@ -195,6 +195,7 @@ export async function pilotPage(
       }
     }
   };
+  if (setup) await setup(page);
   let beforeConsent = 0;
   const track = (req) => {
     if (/\/(?:api\/competition|small-games)\/v1\//.test(new URL(req.url()).pathname))
