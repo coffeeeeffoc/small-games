@@ -1,6 +1,6 @@
 # 词屿的词库、录音和存储
 
-2.3.0 · 2026-12-25 核对。[游戏入口](../../../README.md) · [逐册依据与限制](../../../data/school/README.md) · [验证记录](validation.md)
+2.3.1 · 2026-12-26 核对。[游戏入口](../../../README.md) · [逐册依据与限制](../../../data/school/README.md) · [验证记录](validation.md)
 
 ## 选词与版本
 
