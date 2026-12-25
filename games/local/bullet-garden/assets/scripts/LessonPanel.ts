@@ -27,6 +27,7 @@ export class LessonPanel {
     leftHanded: boolean,
     reduced: boolean,
     trail: string,
+    skillHint: string,
   ) {
     const l = this.lesson!,
       { state: s, kind, mode } = l;
@@ -82,13 +83,15 @@ export class LessonPanel {
     const y = u.landscape ? top + 108 : (edge + foot - 48) / 2;
     const leftSide = leftHanded;
     const x = walk ? cx - 28 : leftSide ? left + 38 : w - right - 38;
-    const message = l.acted
-      ? results[kind]
-      : walk
-        ? '滑动屏幕移动，松手停下'
-        : dash
-          ? '点闪电，向右冲出'
-          : '拖向芽怪，松开施放';
+    const message =
+      skillHint ||
+      (l.acted
+        ? results[kind]
+        : walk
+          ? '滑动屏幕移动，松手停下'
+          : dash
+            ? '点闪电，向右冲出'
+            : '按住技能，拖向芽怪松手');
     const txtWidth = walk
       ? Math.min(260, w - 44)
       : u.landscape
@@ -113,6 +116,7 @@ export class LessonPanel {
         !ready && !demo,
         true,
       );
+    if (skillHint && ready) u.skillFocus(x, y, true, s.time);
     if (demo && !l.acted && s.time > 0.21) {
       const t = Math.min(1, (s.time - 0.21) / 0.95);
       const startY = walk ? b.y + b.h * 0.63 : y;

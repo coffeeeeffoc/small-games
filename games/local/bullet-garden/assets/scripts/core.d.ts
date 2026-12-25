@@ -51,7 +51,18 @@ declare module '*generated/core.js' {
   export function dayLabel(index: number): string;
   export function readTicket(code: string): { level: string; seed: number; kills: number } | null;
   export function courseForDay(day: number): any;
-  export function tasks(p: any): any[];
+  export type GardenTask = {
+    id: string;
+    name: string;
+    scope: 'day' | 'week' | 'all';
+    icon: string;
+    prize: number;
+    goal: number;
+    value: number;
+    claimed: boolean;
+    available: boolean;
+  };
+  export function tasks(p: any): GardenTask[];
   export function claim(p: any, id: string): number | false;
   export function equip(p: any, id: string): boolean;
   export function purchaseGood(p: any, id: string): boolean;

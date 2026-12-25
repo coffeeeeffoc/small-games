@@ -25,11 +25,13 @@ try {
     await tap(p, 'start');
     const initial = await snapshot(p);
     assert(!initial.buttons.some((b) => b.id === 'move'), 'the fixed stick has no touch target');
+    assert.equal(initial.controls.swipeOrigin, null);
     assert.equal(initial.controls.swipeHint, '滑动屏幕移动，松手停下');
     const area = initial.viewport.battle;
     const j = { x: width * 0.5, y: area.y + area.h - 31 };
     let before = initial.state.player;
     await s.touch('touchStart', 1, j);
+    assert.deepEqual((await snapshot(p)).controls.swipeOrigin, j);
     await s.touch('touchMove', 1, { x: j.x + 2, y: j.y + 1 });
     await advance(0.1);
     assert.deepEqual(
@@ -43,6 +45,7 @@ try {
     let a = await snapshot(p);
     observations.push({ width, kind: 'drag-through-opening-tip', dx: a.state.player.x - before.x });
     assert(a.state.player.x > before.x + 15, 'drag over opening text moves the character');
+    assert.equal(a.controls.swipeOrigin.x, width - 12 - 18, 'the dial follows a long swipe');
     assert.equal(a.controls.swipeHint, '');
     before = a.state.player;
     await s.touch('touchMove', 1, { x: width - 52, y: j.y });
@@ -50,6 +53,7 @@ try {
     a = await snapshot(p);
     assert(a.state.player.x < before.x - 15, 'reverses without returning across the initial point');
     await s.touch('touchEnd', 1);
+    assert.equal((await snapshot(p)).controls.swipeOrigin, null);
     assert.deepEqual((await snapshot(p)).controls.move, { x: 0, y: 0 });
     for (const [x, y, dx, dy] of [
       [20, 22, 0, 28],
@@ -67,6 +71,7 @@ try {
         'wrong direction at ' + JSON.stringify({ width, x, y, move }),
       );
       await s.touch('touchCancel', 1);
+      assert.equal((await snapshot(p)).controls.swipeOrigin, null);
       assert.deepEqual((await snapshot(p)).controls.move, { x: 0, y: 0 });
       observations.push({ width, x, y, move });
     }
@@ -86,6 +91,7 @@ try {
     await p.evaluate(() => window.dispatchEvent(new Event('blur')));
     a = await snapshot(p);
     assert.equal(a.screen, 'paused');
+    assert.equal(a.controls.swipeOrigin, null);
     assert.deepEqual(a.controls.move, { x: 0, y: 0 });
     await p.keyboard.up('ArrowUp');
     await p.evaluate(() => window.dispatchEvent(new Event('focus')));

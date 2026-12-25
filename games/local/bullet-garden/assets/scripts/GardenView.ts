@@ -18,6 +18,7 @@ import {
   view,
 } from 'cc';
 import {
+  type GardenTask,
   getRunLevel,
   skillTarget,
   SKILLS,
@@ -351,6 +352,79 @@ export class GardenView {
       this.ui.stroke();
     }
   }
+  // Draw beneath buttons and labels. Only the picture is inset at screen edges,
+  // never the moving input origin or the player's velocity.
+  directionDial(
+    origin: { x: number; y: number },
+    move: { x: number; y: number },
+    travel: number,
+    bottomInset: number,
+  ) {
+    const g = this.effects,
+      b = this.battle;
+    const pad = 48;
+    let x = Math.max(this.left + pad, Math.min(this.w - this.right - pad, origin.x));
+    const dash = this.landscape && this.controls.find((c) => c.id === 'dash')?.rect;
+    if (dash)
+      x =
+        dash.x < this.w / 2
+          ? Math.max(x, dash.x + dash.w + pad + 10)
+          : Math.min(x, dash.x - pad - 10);
+    const y = Math.max(b.y + pad, Math.min(b.y + b.h - pad - bottomInset, origin.y));
+    this.circle(g, x, y, 37, '#013f48', 92);
+    this.circle(g, x, y, 36, '#033f48', 205, 4);
+    this.circle(g, x, y, 36, '#fff0bb', 230, 1.5);
+    for (let i = 0; i < 8; i++) {
+      const angle = (Math.PI * i) / 4,
+        dx = Math.cos(angle),
+        dy = Math.sin(angle);
+      this.circle(g, x + dx * 30, y + dy * 30, i % 2 ? 1.5 : 2.5, CREAM, 210);
+    }
+    const length = Math.hypot(move.x, move.y);
+    const tx = x + move.x * travel,
+      ty = y + move.y * travel;
+    if (length) {
+      const dx = move.x / length,
+        dy = move.y / length;
+      this.line(g, x, y, tx, ty, CREAM, 4, 180);
+      // The chevron extends beyond the fingertip even when the stick is at full travel.
+      for (const width of [8, 4]) {
+        for (const side of [-1, 1]) {
+          this.line(
+            g,
+            x + dx * 33 - side * dy * 10,
+            y + dy * 33 + side * dx * 10,
+            x + dx * 44,
+            y + dy * 44,
+            width === 8 ? GREEN : GOLD,
+            width,
+          );
+        }
+      }
+    }
+    this.circle(g, tx, ty + 1, 13, GREEN, 230);
+    this.circle(g, tx, ty, 11, CREAM, 248);
+    this.circle(g, tx, ty, 9, length ? '#ffa52c' : '#19b6a3', 246);
+    this.circle(g, tx - 2, ty - 3, 4, CREAM, 146);
+  }
+  skillFocus(x: number, y: number, ready: boolean, clock: number) {
+    this.circle(this.glints, x, y, 29, ready ? CREAM : '#8df4e6', 240, 2);
+    if (!ready) return;
+    const dx = this.landscape ? (x < this.w / 2 ? 1 : -1) : 0;
+    const dy = this.landscape ? 0 : -1;
+    const length = this.reduced ? 43 : 43 + Math.sin(clock * 6) * 3;
+    for (const side of [-1, 1]) {
+      this.line(
+        this.glints,
+        x + dx * (length - 7) - side * dy * 8,
+        y + dy * (length - 7) + side * dx * 8,
+        x + dx * length,
+        y + dy * length,
+        GOLD,
+        4,
+      );
+    }
+  }
   line(
     g: Graphics,
     x: number,
@@ -509,6 +583,10 @@ export class GardenView {
     this.controls.push({ id, label, rect: { x: x - w / 2, y: y - h / 2, w, h }, disabled });
     return this.pressed.has(id) && !disabled ? 3 : 0;
   }
+  rewardDot(x: number, y: number) {
+    this.circle(this.ui, x, y, 7, GOLD);
+    this.circle(this.ui, x, y, 5.5, '#ed453a');
+  }
   panel(x: number, y: number, w: number, h: number, paper = false, r = 20) {
     this.box(this.ui, x, y + 4, w, h, '#062d37', r, 176);
     this.box(this.ui, x, y, w, h, paper ? '#fff4ce' : '#054b53', r, paper ? 255 : 242);
@@ -633,6 +711,50 @@ export class GardenView {
     } else if (icon === 'pause') {
       for (const dx of [-7, 2]) this.box(this.ui, x + dx, y - 11, 6, 20, CREAM, 1);
     } else this.decal(icon, x, y - 1, r * 1.57, r * 1.57, disabled ? 135 : 255);
+  }
+  taskCard(task: GardenTask, x: number, y: number, w: number, h: number) {
+    const { id, name, value, goal, available, claimed, icon, prize } = task;
+    const progress = value + ' / ' + goal;
+    const status = claimed ? '已领取' : available ? '领取' : '未达成 ' + progress;
+    const label = name + '，' + prize + ' 金币，' + status;
+    const d = this.target('claim:' + id, label, x + w / 2, y + h / 2, w, h, !available);
+    const mid = y + h / 2,
+      pic = Math.min(56, h - 14, w * 0.16);
+    const left = x + 19 + pic,
+      width = w - pic - 128;
+    const offset = Math.min(16, h * 0.19),
+      size = Math.min(18, h * 0.3);
+    this.panel(x, y, w, h, true, 16);
+    this.decal(icon, x + 11 + pic / 2, mid, pic, pic, claimed ? 168 : 255);
+    const title = this.heading(name, left + width / 2, mid - offset, size, width, GREEN);
+    title.horizontalAlign = Label.HorizontalAlign.LEFT;
+    const coinSpace = icon === 'coin' ? 0 : 24;
+    if (coinSpace) this.decal('coin', left + 10, mid + offset, Math.min(22, h * 0.36));
+    const reward = this.heading(
+      prize + ' 金币',
+      left + coinSpace + (width - coinSpace) / 2,
+      mid + offset,
+      Math.min(15, size),
+      width - coinSpace,
+      '#8a4b0e',
+    );
+    reward.horizontalAlign = Label.HorizontalAlign.LEFT;
+    const cx = x + w - 56;
+    if (available) {
+      this.pill(cx, mid + d, 84, Math.min(44, h - 10), true, false, d);
+      this.heading('领取', cx, mid + d, 18, 76, '#603108');
+    } else if (claimed) {
+      this.circle(this.ui, cx - 29, mid, 10, '#187568');
+      this.line(this.ui, cx - 34, mid, cx - 30, mid + 4, CREAM, 2.5);
+      this.line(this.ui, cx - 30, mid + 4, cx - 24, mid - 4, CREAM, 2.5);
+      this.heading('已领取', cx + 11, mid, 16, 56, '#226454');
+    } else {
+      const gap = Math.min(16, h * 0.28);
+      this.heading('未达成', cx, mid - gap, 13, 82, '#476264');
+      this.heading(progress, cx, mid + 2, 15, 82, GREEN);
+      this.box(this.ui, cx - 40, mid + gap, 80, 6, '#c4d6c6', 3);
+      this.box(this.ui, cx - 40, mid + gap, (80 * value) / goal, 6, '#0c9382', 3);
+    }
   }
   card(
     id: string,

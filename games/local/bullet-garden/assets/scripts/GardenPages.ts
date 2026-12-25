@@ -50,8 +50,8 @@ const hints: Record<string, string> = {
   profile: '点编辑昵称，组合两个词',
   rename: '两边翻词，选好后保存',
   records: '使用补给不计最佳纪录',
-  'task-day': '点今日签到领金币',
-  'task-week': '周一零点更新周常',
+  'task-day': '冒险结算后更新进度',
+  'task-week': '冒险结算后更新进度',
   'task-all': '通关后回来领成长奖励',
   wheel: '点奖池查看每格概率',
   'spin-confirm': '确认前先看花费和余额',
@@ -93,12 +93,27 @@ const modes: Record<string, string> = {
   letter: '花签约战',
 };
 const help: Card[] = [
-  ['', '守护庭院', '滑动屏幕移动，松手停下。花枪自动瞄准。守到时间结束，再清理剩下的敌人。', 'map'],
+  [
+    '',
+    '守护庭院',
+    '按住屏幕滑动，方向盘跟手移动，松手停下。花枪自动瞄准，时间到后清理余敌。',
+    'map',
+  ],
   ['', '闪避危险', '红圈是落点，箭头标出冲撞方向。按闪电向当前方向冲刺，短暂免伤。', 'bolt'],
   ['', '战斗成长', '击退敌人积攒经验，选一种强化。植物会自动生长，战斗结束后重选。', 'sunflower'],
-  ['', '拖放技能', '守园人 2 级起解锁技能。充满后，拖到战场松手释放，拖回底栏取消。', 'potion'],
-  ['', '营地强化', '用战斗、签到和委托获得的金币升级，下一局冒险生效。图鉴可以查能力。', 'camp'],
-  ['', '领取委托', '完赛后结算进度。每日零点更新，每周一更新周常，按北京时间计算。', 'quests'],
+  [
+    '',
+    '拖放技能',
+    '守园人 2 级解锁。点技能看用法，充满后按住图标，拖进战场松手释放，拖回取消。',
+    'potion',
+  ],
+  ['', '营地强化', '用冒险和任务获得的金币升级，下一局冒险生效。图鉴可以查能力。', 'camp'],
+  [
+    '',
+    '任务',
+    '冒险结算后更新进度。点「领取」收下金币。每日和每周任务记得在刷新前领取。',
+    'quests',
+  ],
   ['', '幸运花盘', '每日首转免费，额外两次消耗金币。奖池和最近十二次结果都能查看。', 'wheel'],
   ['', '试穿搭配', '先预览再购买。背包可以随时换战场、弹道和头像，属性保持相同。', 'bag'],
   [
@@ -221,14 +236,14 @@ export class GardenPages {
           : this.s.screen;
     return hints[key] && !this.app.guided(key) && !this.spinning && !this.s.pending ? key : '';
   }
-  title(title: string, back = true) {
+  title(title: string, back = true, hintText?: string) {
     const { u, cx, w } = this,
       y = u.top + 25;
     u.panel(cx - w / 2, y - 25, w, 50, false, 26);
     if (back) u.badge('back', '返回', 'back', cx - w / 2 + 26, y, 22, !!this.s.pending);
     if (this.hint && !this.app.message) {
       u.heading(title, cx, y - 10, 18, w - 115);
-      u.heading(hints[this.hint], cx, y + 11, 13, w - 110, GOLD);
+      u.heading(hintText ?? hints[this.hint], cx, y + 11, 13, w - 110, GOLD);
       u.target('skip-hint', '关闭此提示', cx + w / 2 - 27, y, 46, 44);
       u.heading('知道了', cx + w / 2 - 30, y, 13, 45, GOLD);
     } else if (!this.app.message) u.heading(title, cx, y, Math.min(23, w / 13), w - 104);
@@ -443,7 +458,7 @@ export class GardenPages {
     const cell = (w - 4 * 8) / 5;
     const available = tasks(p).some((t) => t.available);
     ['camp', 'quests', 'wheel', 'shop', 'bag'].forEach((id, i) => {
-      const label = ['营地', '委托', '花盘', '小铺', '背包'][i];
+      const label = ['营地', '任务', '花盘', '小铺', '背包'][i];
       const bx = xx + cell / 2 + (cell + 8) * i,
         d = u.target(id, label, bx, navY, cell, navH);
       const by = navY + d;
@@ -451,8 +466,7 @@ export class GardenPages {
       u.decal(id, bx, by - 10, Math.min(cell - 5, navH - 21, 54));
       u.heading(label, bx, by + navH / 2 - 15, 15, cell - 4);
       if ((id === 'quests' && available) || (id === 'wheel' && !j.spins)) {
-        u.circle(u.ui, bx + cell / 2 - 6, by - navH / 2 + 5, 7, '#ffd77e');
-        u.circle(u.ui, bx + cell / 2 - 6, by - navH / 2 + 5, 5.5, '#ed453a');
+        u.rewardDot(bx + cell / 2 - 6, by - navH / 2 + 5);
       }
     });
     if (this.app.dev())
@@ -604,35 +618,61 @@ export class GardenPages {
     }
   }
   quests() {
-    const { p } = this;
-    this.title('花园委托');
-    const cards: Card[] = tasks(p)
-      .filter((t) => t.scope === this.scope)
-      .map((t) => [
-        'claim:' + t.id,
-        t.name + '  ·  ' + costText(t.prize),
-        t.claimed
-          ? '已领取'
-          : t.available
-            ? '已完成，点此领取'
-            : t.value + ' / ' + t.goal + '  ·  结算冒险后更新',
-        t.claimed ? 'book' : t.icon,
-        !t.available,
-      ]);
-    this.list(
-      cards,
+    const { p, u, w, cx, top, foot } = this;
+    const all = tasks(p),
+      visible = all.filter((t) => t.scope === this.scope);
+    this.title(
+      '任务',
+      true,
+      visible.some((t) => t.available)
+        ? '点「领取」收下金币'
+        : visible.every((t) => t.claimed)
+          ? '本组奖励已全部领取'
+          : undefined,
+    );
+    const note =
       this.scope === 'day'
         ? '每天零点刷新，未领失效（北京时间）'
         : this.scope === 'week'
           ? '周一零点刷新，未领失效（北京时间）'
-          : '成长委托可领取一次',
-      [['wheel', '去幸运花盘']],
-      [
-        ['task:day', '每日'],
-        ['task:week', '每周'],
-        ['task:all', '成长'],
-      ],
-      'task:' + this.scope,
+          : '每项成长奖励只能领一次';
+    const compact = foot - top < 332;
+    const inlineWheel = compact && !this.wide;
+    const tabs: Entry[] = [
+      ['task:day', '每日'],
+      ['task:week', '每周'],
+      ['task:all', '成长'],
+    ];
+    if (inlineWheel) tabs.push(['wheel', '花盘']);
+    const y = top + (compact ? 22 : 68);
+    this.row(tabs, y, 'task:' + this.scope);
+    for (const [id] of tabs) {
+      if (!all.some((t) => t.available && id === 'task:' + t.scope)) continue;
+      const { rect } = u.controls.find((b) => b.id === id)!;
+      u.rewardDot(rect.x + rect.w - 10, rect.y + 6);
+    }
+    if (inlineWheel) {
+      this.notice(note, foot - 12, cx, w, 24);
+    } else if (compact) {
+      this.notice(note, foot - 22, cx - 61, w - 122, 44);
+      u.button('wheel', '去幸运花盘', cx + w / 2 - 56, foot - 22, 112, 44, false, false, '', 15);
+    } else {
+      this.notice(note);
+      this.row([['wheel', '去幸运花盘']], foot - 22);
+    }
+    const columns = this.wide ? 2 : 1,
+      rows = Math.ceil(visible.length / columns);
+    const start = y + (inlineWheel ? 30 : 34),
+      cell = (w + 10) / columns - 10;
+    const stride = Math.min(114, (foot - (inlineWheel ? 22 : 46) - start) / rows);
+    visible.forEach((t, i) =>
+      u.taskCard(
+        t,
+        cx - w / 2 + (i % columns) * (cell + 10),
+        start + Math.floor(i / columns) * stride,
+        cell,
+        stride - (inlineWheel ? 5 : 8),
+      ),
     );
   }
   profile() {
@@ -1497,7 +1537,7 @@ export class GardenPages {
         this.save();
         return;
       case 'quests':
-        this.scope = 'day';
+        this.scope = tasks(p).find((t) => t.available)?.scope ?? 'day';
         this.open(action);
         return;
       case 'task':
@@ -1507,9 +1547,9 @@ export class GardenPages {
       case 'claim': {
         const n = claim(p, arg);
         if (n) {
-          app.notify('获得 ' + costText(n));
+          app.notify((arg === 'sign' ? '签到成功，获得 ' : '已领取 ') + costText(n));
           this.save();
-        }
+        } else app.notify('任务状态已更新，请查看当前进度');
         return;
       }
       case 'spin':

@@ -6,6 +6,11 @@
 main{display:grid;gap:18px;padding:18px;grid-template-columns:repeat(auto-fill,390px);justify-content:center}section{width:390px;height:844px;position:relative;border-radius:24px;overflow:hidden;background:linear-gradient(#002b3b42,#002c34a6),url(../../../assets/resources/art/home.png) center/cover;box-shadow:0 8px 30px #031f27}h2{margin:14px 14px 22px;font-size:23px;padding:12px;text-align:center;border-radius:25px;background:#064858f5;border:2px solid #f7ce76}small{display:block;font-size:14px;line-height:1.6;color:#536a63;margin-top:7px}
 button,a{cursor:pointer}button{font:bold 18px "Microsoft YaHei";min-height:47px;border-radius:24px;background:linear-gradient(#159593,#066470);box-shadow:0 4px #033942,0 6px 6px #00253770,inset 0 2px #b9ffe6;border:2px solid #ffe098}button:active{transform:translateY(3px)}.start{font-size:23px;background:linear-gradient(#ffdc72,#ff962e);color:#603315;border:3px solid #fff5c3;box-shadow:0 5px #b65724,inset 0 2px white}
 i{display:block;background:url(../../../assets/resources/art/badges.png);background-size:400% 400%;width:48px;height:48px;flex-shrink:0}.hero{background-image:url(../../../assets/resources/art/poses.png);background-size:200%}.actor{background-image:url(../../../assets/resources/art/actors.png)}
+.ability{background-image:url(../../../assets/resources/art/abilities.png)}
+#quests h2{margin-bottom:8px}#quests .note{margin:8px 14px;padding:6px}#quests aside:nth-of-type(1) button{width:112px}
+.dial{width:74px;height:74px;border-radius:50%;background:#06485862;border:2px solid #064858;box-shadow:inset 0 0 0 1px #fff4c5}
+.dial::before,.dial::after{content:"";position:absolute;left:13px;top:11px;width:20px;height:20px;border:2px solid #fff4c5;border-radius:50%;background:#ffa52c;box-shadow:0 0 0 2px #064858}
+.dial::after{left:4px;top:4px;width:14px;height:14px;border:solid #064858;border-width:5px 0 0 5px;border-radius:3px;background:none;box-shadow:none}
 #home{background:url(../../../assets/resources/art/home-battle.png) center/100% 100%}#levels{background:url(../../../assets/resources/art/levels.png) center/100% 100%}
 #playing{background:#064858}aside{position:absolute;left:0;width:100%;display:flex;justify-content:space-evenly;align-items:center}aside button{display:flex;gap:6px;align-items:center;justify-content:center}.tile{background:#064655ed;flex-direction:column;width:68px;border-radius:20px;gap:0;font-size:14px}.paper{display:flex;background:#fff5d7;color:#13454b;gap:14px;text-align:left;align-items:center;border:3px solid #f7be5b;border-radius:18px;margin:14px auto;padding:14px;width:350px;min-height:88px;box-shadow:inset 0 0 0 2px #fffeec,0 5px #704e38a6}
 .note{margin:14px 18px;padding:10px;background:#083e4bf5;border-radius:18px;text-align:center;line-height:1.65;font-size:15px;color:#ffecae}
@@ -27,7 +32,7 @@ const screens={
  profile:['守园手记','本机档案 · 等级 2',0,'编辑昵称|name','个人纪录|records','我的背包|bag'],
  name:['选择昵称','两枚词签组合你的名字。编号随存档保留',0,'晨露|name','花匠|name','保存|profile'],
  records:['个人纪录','按关记录击退、用时与生命，本机保存',null,'失落庭院|levels|19 击退 · 60.0 秒|12','复苏花径|levels|尚未通关|1'],
- quests:['花园委托','每天零点刷新，周一开启新一周',null,'今日签到|quests|签到可得金币|9','日常 · 击退 10 只|quests|已完成，点这里领取|3','周常 · 守护 5 次|quests|2 / 5|3','成长 · 首次通关|quests|已领取|12','幸运花盘|wheel'],
+ quests:['任务','每天零点刷新，未领失效（北京时间）',null],
  wheel:['幸运花盘','每日免费一次，可以金币加转两次。',null,'免费转一次|spin','奖池与记录|history'],
  spin:['花盘收获','抽中的金币已经放入背包',1,'查看记录|history','返回花盘|wheel'],
  history:['奖池与记录','每格显示概率，额外转动先确认花费',null,'金币奖池|wheel|10、20、40、80 金币|9','最近收获|wheel|今日 · 免费一次|4'],
@@ -44,7 +49,7 @@ const screens={
  verdict:['挑战结果','击退 14 比 12 · 你赢了',1,'再来一次|duel','返回挑战|contest'],
  settings:['设置','保存在本机，随时可以更改',null,'音乐 · 开|settings','音效 · 开|settings','震动 · 开|settings','减弱动态 · 关|settings','左手技能 · 关|settings','重看引导|help'],
  lesson:['演练场'],
- help:['守园手册','滑动屏幕移动，松手停下。击退敌人升级。',3,'操作演练|lesson','滑动走位|playing|进入射程自动开火，走位躲开红色预警|11','拖出技能|playing|松开释放，拖回取消。|2','倒计时结束|result|还需清空余敌，才能前往下一关。|12']
+ help:['守园手册','滑动屏幕移动，松手停下。击退敌人升级。',3,'操作演练|lesson','滑动走位|playing|进入射程自动开火，走位躲开红色预警|11','拖放技能|playing|点图标看用法，按住拖进战场松手释放，拖回取消。|2','倒计时结束|result|还需清空余敌，才能前往下一关。|12']
 }
 const icon=(n,s=46,k='')=>{let d=k==='hero'?2:4;return '<i class="'+k+'" style="width:'+s+'px;height:'+s+'px;background-position:'+n%d*100/(d-1)+'% '+Math.floor(n/d)*100/(d-1)+'%"></i>'}
 const btn=(s,id,css='',style='')=>'<button class="'+css+'" style="'+style+'" onclick="location.hash=\''+id+'\'">'+s+'</button>'
@@ -56,10 +61,11 @@ for(const [id,[title,note,pose,...items]] of Object.entries(screens)){
  let main='<h2>'+title+'</h2>'+pos(20,18,btn('‹','home','','width:47px;font-size:26px'))
  if(id==='home')main=row(15,btn('<img src="'+art+'icon.png" width="40" style="border-radius:20px"> Lv.2','profile')+btn(icon(9,29)+' 128','quests')+btn(icon(7,33),'help')+btn(icon(8,33),'settings'))+
  row(567,btn('继续冒险','playing','start','width:290px;height:65px'))+row(650,btn(icon(1,38)+'花园旅程','levels','','width:171px')+btn(icon(2,38)+'花枪挑战','contest','','width:171px'))+
- row(732,['营地','委托','花盘','小铺','背包'].map((n,i)=>btn(icon([0,3,4,5,6][i])+n,['camp','quests','wheel','shop','bag'][i],'tile')).join(''))
+ row(732,['营地','任务','花盘','小铺','背包'].map((n,i)=>btn(icon([0,3,4,5,6][i])+n,['camp','quests','wheel','shop','bag'][i],'tile')).join(''))
+ else if(id==='quests')main+='<div class="note">'+note+'</div>'+row(120,btn('每日','quests','start')+btn('每周','quests')+btn('成长','quests'))+[[9,'今日签到',30,'✓ 已领取'],[2,'击退 10 只怪物',20,'未达成 8/10<progress style="display:block;width:86px;accent-color:#0c9382" value="8" max="10"></progress>'],[0,'守护成功 1 次',25,btn('领取','quests','start')]].map(([n,label,value,status],i)=>row(180+i*112,'<div class="paper">'+icon(n,50)+'<b style="flex:1">'+label+'<small>'+value+' 金币</small></b><b>'+status+'</b></div>')).join('')+row(778,btn('去幸运花盘','wheel'))
  else if(id==='levels')main+=[[70,120],[227,190],[67,301],[228,411],[80,556]].map(([x,y],i)=>pos(x,y,btn(i>1?icon(15,28):i+1,'levels',i===0?'start':'','height:60px;width:60px;border-radius:50%'))).join('')+row(650,btn('上页','levels')+'1 / 3'+btn('下页','levels'))+row(711,'<div class="paper"><b>失落庭院<small>守住 60 秒 · 清理余敌</small></b>'+btn('出发','playing','start','width:120px')+'</div>')
- else if(id==='lesson')main=row(14,btn('返回','help')+'花火爆破 · 拖出技能，松开施放')+pos(0,88,'<img src="'+art+'ground.png" width="390">')+[[145,370,0],[215,220,1],[245,241,1],[218,261,2]].map(([x,y,n])=>pos(x,y,icon(n,55,'actor'))).join('')+pos(193,197,'<div style="width:125px;height:125px;border:3px solid #d2950f;border-radius:70px;background:#ffe36133"></div>')+row(652,btn('拖到目标区','lesson')+btn(icon(13),'lesson','start'))+row(755,btn('上一招','lesson')+btn('重播','lesson')+btn('下一招','lesson'))
- else if(id==='playing')main=row(14,icon(10,31)+'100 / 100　 0:47　 击退 4'+btn('暂停','paused'))+pos(0,98,'<img src="'+art+'ground.png" width="390">')+[[159,309,0],[85,244,1],[281,181,3],[258,391,2],[30,491,1]].map(([x,y,n])=>pos(x,y,icon(n,55,'actor'))).join('')+pos(214,354,'<b style="color:#ef8713">●　●</b>')+row(663,'<b style="background:#064858ed;padding:10px 18px;border-radius:22px;color:#fff4c5">滑动屏幕移动，松手停下</b>')+row(748,btn('遇敌自动射击','upgrade')+btn(icon(13),'failed')+btn(icon(11),'result','start'))
+ else if(id==='lesson')main=row(14,btn('返回','help')+'练习 · 回旋大风')+pos(0,88,'<img src="'+art+'ground.png" width="390">')+[[145,370,0],[215,220,1],[245,241,1],[218,261,2]].map(([x,y,n])=>pos(x,y,icon(n,55,'actor'))).join('')+pos(193,197,'<div style="width:125px;height:125px;border:3px solid #d2950f;border-radius:70px;background:#ffe36133"></div>')+row(652,'按住回旋大风，拖到目标处松手'+btn(icon(1,40,'ability'),'lesson','start'))+row(755,btn('上一招','lesson')+btn('重播','lesson')+btn('下一招','lesson'))
+ else if(id==='playing')main=row(14,icon(10,31)+'100 / 100　 0:47　 击退 4'+btn('暂停','paused'))+pos(0,98,'<img src="'+art+'ground.png" width="390">')+[[159,309,0],[85,244,1],[281,181,3],[258,391,2],[30,491,1]].map(([x,y,n])=>pos(x,y,icon(n,55,'actor'))).join('')+pos(214,354,'<b style="color:#ef8713">●　●</b>')+pos(76,474,'<div class="dial"></div>')+row(672,'<b style="background:#064858ed;padding:10px 18px;border-radius:22px;color:#fff4c5">按住回旋大风，拖到目标处松手</b>')+row(748,btn('复苏花径','upgrade')+btn(icon(1,40,'ability'),'lesson','','outline:2px solid #ffdc72;outline-offset:3px')+btn(icon(2,40,'ability'),'failed')+btn(icon(11,40),'result','start'))
  else{
  if(pose!==null)main+=row(96,icon(pose,216,'hero'))+'<div style="height:235px"></div>'
  if(id==='wheel')main+=row(125,icon(4,240))+'<div style="height:300px"></div>'

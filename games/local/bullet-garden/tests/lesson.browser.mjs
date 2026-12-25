@@ -53,15 +53,20 @@ try {
     await touch('touchStart', 1, j);
     await touch('touchMove', 1, { x: j.x + 32, y: j.y - 5 });
     await p.waitForTimeout(410);
+    assert((await snapshot(p)).controls.swipeOrigin);
     await touch('touchEnd', 1);
     assert.equal((await snapshot(p)).lesson.mode, 'trying');
     await go(p, 'next-lesson', 'try', 'dash');
     assert((await snapshot(p)).lesson.acted);
     await go(p, 'next-lesson', 'try');
     const icon = await point(p, 'skill:0');
+    await tap(p, 'skill:0');
+    assert.match((await snapshot(p)).controls.skillHint, /按住花火爆破，拖到目标处松手/);
+    assert.equal((await snapshot(p)).lesson.casts, 0);
     await touch('touchStart', 1, icon);
     await touch('touchMove', 1, { x: width / 2, y: height * 0.35 });
     await touch('touchCancel', 1);
+    assert.equal((await snapshot(p)).controls.skillHint, '');
     assert(!(await snapshot(p)).lesson.acted);
     await touch('touchStart', 1, icon);
     await touch('touchMove', 1, { x: width / 2, y: height * 0.35 });
@@ -88,6 +93,25 @@ try {
     assert((await snapshot(p)).state.time > original.state.time);
     await go(p, 'pause', 'abandon', 'camp', 'weapons', 'lesson:blast');
     assert.equal((await snapshot(p)).lesson.kind, 'blast');
+    if (width === 390) {
+      // With demonstrations off, switching lessons must clear the previous tap's hint.
+      for (const [kind, name, action] of [
+        ['blast', '花火爆破', '拖到目标处松手'],
+        ['gale', '回旋大风', '拖到目标处松手'],
+        ['cart', '冲锋花车', '朝敌人拖动后松手'],
+        ['horse', '踏风战马', '朝敌人拖动后松手'],
+        ['laser', '日光射线', '朝敌人拖动后松手'],
+      ]) {
+        if (kind !== 'blast') await tap(p, 'next-lesson');
+        const before = await snapshot(p);
+        assert.equal(before.lesson.kind, kind);
+        assert.equal(before.controls.skillHint, '');
+        await tap(p, 'skill:0');
+        const tip = await snapshot(p);
+        assert.equal(tip.controls.skillHint, `按住${name}，${action}`);
+        assert.equal(tip.lesson.casts, 0);
+      }
+    }
     await go(p, 'back');
     assert.equal((await snapshot(p)).screen, 'catalog');
     await f.close();

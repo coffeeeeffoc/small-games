@@ -105,6 +105,12 @@ try {
   for (const button of skills) {
     assert(button.disabled, 'adventure skill is charging');
     const r = button.clientRect;
+    await phone.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
+    await phone.waitForFunction(
+      (name) => window.__bulletGarden.snapshot().controls.skillHint.startsWith(name + '充能中'),
+      button.label,
+    );
+    assert.equal((await snapshot(phone)).state.stats.skillCasts, 0);
     await touch('touchStart', 3, { x: r.x + r.w / 2, y: r.y + r.h / 2 });
     await touch('touchMove', 3, { x: 169, y: 239 });
     const held = await snapshot(phone);
@@ -113,6 +119,7 @@ try {
       'charging skill does not start a walk or aim',
     );
     await touch('touchEnd', 3);
+    assert.equal((await snapshot(phone)).controls.skillHint, '', 'dragging is not a tap');
   }
   await touch('touchStart', 4, { x: 296, y: 447 });
   await touch('touchMove', 4, { x: 259, y: 447 });
