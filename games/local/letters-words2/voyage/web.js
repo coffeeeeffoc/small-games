@@ -286,6 +286,7 @@ export function mountVoyage(store, notify) {
       (a.page === 'catch' && spokenCard(a.caught?.entry)) ||
       (a.page === 'detail' && spokenCard(a.entry)) ||
       (a.page === 'practice' && spokenCard(a.run?.result?.entry)) ||
+      layout.spoken ||
       '';
     if (reader.textContent !== status) reader.textContent = status;
   }

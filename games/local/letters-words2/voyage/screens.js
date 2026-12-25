@@ -682,6 +682,7 @@ export function drawVoyage(ctx, area, a) {
   }
   return {
     hits: v.hits,
+    spoken: v.spoken,
     start: v.start,
     limit: v.limit,
     max: v.max,

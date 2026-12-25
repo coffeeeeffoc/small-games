@@ -444,20 +444,18 @@ function records(v, a) {
   );
   v.head('学习手记', '本周 ›', () => a.go('journal'));
   v.begin();
-  v.grid(
-    Object.entries(labels).map(([id, label]) => ({
-      label,
-      kind: kind === id ? 'yes' : '',
-      fn: () => {
-        a.logsKind = id;
-        a.index = 0;
-        a.paint();
-      },
-    })),
-    4,
-    44,
-    6,
-  );
+  const filters = Object.entries(labels).map(([id, label]) => ({
+    id: label,
+    label: id === 'mastered' ? '初步掌握' : label,
+    kind: kind === id ? 'yes' : '',
+    fn: () => {
+      a.logsKind = id;
+      a.index = 0;
+      a.paint();
+    },
+  }));
+  v.grid(filters.slice(0, 4), 4, 44, 6);
+  v.grid(filters.slice(4), 3, 44, 6);
   v.grid(
     [
       {
@@ -510,7 +508,11 @@ function records(v, a) {
     }
     paging(v, a, list.length);
   }
-  v.paragraph('独立答对两次移出错词本，连续三次记为已掌握。');
+  const rule =
+    '新词独立答对 ' + a.p.learnHits + ' 次算初步掌握。每轮复习独立答对 ' + a.p.reviewHits + ' 次。';
+  const help = kind === 'errors' ? '连续独立答对 2 次会移出错词本。' + rule : rule;
+  v.paragraph(help);
+  v.spoken = labels[kind] + '，共 ' + list.length + ' 词。' + help;
   v.end();
 }
 export function drawCollection(v, a) {

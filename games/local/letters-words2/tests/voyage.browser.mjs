@@ -225,10 +225,39 @@ async function dailyPlan() {
   await tap(p, '学习日历');
   await shot(p, 'tide-complete');
   assert.equal(await by(p, '开始今日学习').count(), 0);
+  // Four missed dates must be visible in the rescheduled word's original date.
+  const completedDay = s.daily.day;
+  await p.clock.setFixedTime(new Date((completedDay + 5) * 86400000));
+  await p.reload();
+  await screen(p, 'home');
+  await tap(p, '学习日历');
+  const reader = p.locator('.voyage-reader');
+  assert.match(await reader.textContent(), /复习 5.*补学/);
+  await tap(p, '安排 ' + deck[0].word);
+  const due = new Date((completedDay + 1) * 86400000);
+  const expected = (due.getUTCMonth() + 1) + ' 月 ' + due.getUTCDate() + ' 日';
+  assert((await reader.textContent()).includes('原定 ' + expected + '复习，今天接着练。'));
+  assert.match(await reader.textContent(), /今天，复习 1 · 0\/2/);
+  await shot(p, 'tide-make-up');
   await p.context().close();
   console.log(
     'Daily review verified mixed questions, forgotten card requeue, pause, reload and 5 completed words',
   );
+}
+async function planCopy() {
+  const p = await phone(320, 568);
+  const reader = p.locator('.voyage-reader');
+  await tap(p, '学习日历', '调整计划', '增加新学次数', '增加新学次数', '增加复习次数');
+  assert.match(await reader.textContent(), /新学独立答对 5 次，每轮复习独立答对 3 次/);
+  await p.reload();
+  await screen(p, 'home');
+  await tap(p, '前往错词本');
+  assert.match(await reader.textContent(), /移出错词本。新词独立答对 5 次算初步掌握。每轮复习独立答对 3 次/);
+  await tap(p, '已初步掌握');
+  assert.match(await reader.textContent(), /已初步掌握.*新词独立答对 5 次/);
+  assert.doesNotMatch(await reader.textContent(), /移出错词本|连续三次/);
+  await shot(p, 'tide-targets');
+  await p.context().close();
 }
 async function playAll() {
   const p = await phone(320, 568, async (p) => {
@@ -1263,6 +1292,7 @@ try {
   for (const f of [
     tide,
     dailyPlan,
+    planCopy,
     playAll,
     library,
     textbooks,

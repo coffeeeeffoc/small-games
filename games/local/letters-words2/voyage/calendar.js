@@ -22,6 +22,13 @@ function plan(v, a) {
   v.head('学习计划');
   v.begin(false, 64);
   const [title, copy] = plans[p.plan];
+  v.spoken = [
+    title,
+    '每天新学 ' + p.goal + ' 词',
+    p.reviewLimit ? '每天最多复习 ' + p.reviewLimit + ' 词' : '每天复习不限量',
+    '新学独立答对 ' + p.learnHits + ' 次',
+    '每轮复习独立答对 ' + p.reviewHits + ' 次',
+  ].join('，') + '。' + copy;
   v.paper(v.pad, v.y, v.span, 110);
   v.stamp(2, v.pad + 32, v.y + 29, 40);
   v.text(title, v.pad + 59, v.y + 28, 17, v.c.ink, 750, 'left', v.span - 102);
@@ -257,6 +264,7 @@ function calendar(v, a) {
   const entries = [...tasks, ...(b?.later || []), ...started, ...done],
     offset = Math.min(a.calendarOffset || 0, Math.max(0, Math.ceil(entries.length / 8) - 1) * 8);
   const visible = entries.slice(offset, offset + 8);
+  v.spoken = name + '。' + caption + '。';
   if (visible.length) {
     v.paper(v.pad, v.y, v.span, visible.length * 58 + 4);
     v.y += 2;
@@ -269,6 +277,7 @@ function calendar(v, a) {
         selected === today && item.at > a.clock()
           ? dueTime(item.at) + ' 再练'
           : (!past && item.due < selected ? '补学' : label) + ' · ' + count;
+      v.spoken += titleOf(entry) + '，' + tag + '。';
       const width = v.span - 146;
       v.text(titleOf(entry), v.pad + 14, v.y + 18, 16, v.c.ink, 750, 'left', width);
       v.text(entry.meaning, v.pad + 14, v.y + 40, 12, v.c.soft, 500, 'left', width);
@@ -371,8 +380,23 @@ function timeline(v, a) {
     (row) => row.date !== now || row.done || !dates.some((t) => t.date === now),
   );
   const nodes = [...history.slice(-3), ...dates];
-  if (deferred) v.notice('按当前的学习量，未来一年暂时排不到这个词。可调整计划，或先单独练习。');
-  else if (!nodes.length) v.notice('还未加入当前计划。先选入词库，或练习一次这个词。');
+  v.spoken = titleOf(e) + '，' + e.meaning + '。复习安排。';
+  const next = dates[0];
+  if (next && next.due < next.date) {
+    const reason = next.hits
+      ? dateLabel(next.due) + '还没练完'
+      : '原定 ' + dateLabel(next.due) + (next.stage ? '复习' : '学习');
+    const shift = reason + '，' + (next.date === now ? '今天接着练。' : '已顺延到 ' + dateLabel(next.date) + '。');
+    v.paragraph(shift, { size: 14, color: c.accent, after: 10 });
+    v.spoken += shift;
+  }
+  if (deferred || !nodes.length) {
+    const reason = deferred
+      ? '按当前的学习量，未来一年暂时排不到这个词。可调整计划，或先单独练习。'
+      : '还未加入当前计划。先选入词库，或练习一次这个词。';
+    v.notice(reason);
+    v.spoken += reason;
+  }
   if (nodes.length) {
     const h = 52;
     v.paper(v.pad, v.y, v.span, nodes.length * h + 14);
@@ -405,6 +429,7 @@ function timeline(v, a) {
       );
       if (done) v.icon('check', x, y, 11, '#fff');
       const date = active ? '今天' : dayKey(row.date).replaceAll('-', '.');
+      v.spoken += (active ? '今天' : dateLabel(row.date)) + '，' + status + '。';
       v.text(
         date,
         x + 18,
