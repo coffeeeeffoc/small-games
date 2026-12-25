@@ -276,4 +276,43 @@ with tempfile.TemporaryDirectory() as directory:
             assert (site / "dev" / game / name).read_bytes() == b"published"
         path.write_bytes(b"published")
 
+# Select remote banks by the signed index order, not by sorted file names.
+# A publish to another branch must continue to use dev's saved commit.
+with tempfile.TemporaryDirectory() as directory, patch.dict(
+    prepare.__globals__, {"DEV_LOCAL_VOICE_BANKS": 1}
+):
+    root = pathlib.Path(directory)
+    source, state, site = (root / name for name in ("build", "state", "site"))
+    game = pathlib.Path("games/letters-words2")
+    banks = game / "assets/voice-banks"
+    (source / game / "voyage").mkdir(parents=True)
+    (source / banks).mkdir(parents=True)
+    (source / "index.html").write_bytes(b"arcade")
+    entry = game / "index.html"
+    (source / entry).write_bytes(b"<head></head>")
+    (source / game / "voyage/reading-bank.js").write_bytes(b"ciyu-dev-banks")
+    index = []
+    for raw in (b"common", b"rare"):
+        digest = hashlib.sha256(raw).hexdigest()
+        (source / banks / (digest + ".bin")).write_bytes(raw)
+        index.append([digest, [[raw.decode(), len(raw)]]])
+    common, rare = (banks / (digest + ".bin") for digest, _ in index)
+    manifest = source / game / "voyage/web-banks.js"
+    manifest.write_text("export default " + json.dumps(index) + ";", encoding="utf-8")
+    prepare(source, state, site, "main", "a" * 40)
+    prepare(source, state, site, "dev", "b" * 40)
+    prepare(source, state, site, "test", "c" * 40)
+    assert ('content="' + 'b' * 40 + ':1"').encode() in (site / "dev" / entry).read_bytes()
+    assert (site / "dev" / common).read_bytes() == b"common"
+    assert not (site / "dev" / rare).exists()
+    for target in (source, state / "dev", site, site / "test"):
+        assert (target / rare).read_bytes() == b"rare"
+        assert (target / entry).read_bytes() == b"<head></head>"
+    with zipfile.ZipFile(site / "mobile/web.zip") as archive:
+        assert archive.read(rare.as_posix()) == b"rare"
+    (source / rare).write_bytes(b"oops")
+    rejected(lambda: prepare(source, state, site, "dev", "d" * 40), "voice bank content")
+    assert (site / "dev" / rare).exists()
+    assert (site / "dev" / entry).read_bytes() == b"<head></head>"
+
 print("Pages bootstrap, isolation, deployment revision, live verification, native bundle and size checks passed")

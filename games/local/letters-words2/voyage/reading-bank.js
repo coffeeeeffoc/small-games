@@ -1,13 +1,30 @@
 import segments from './web-banks.js';
 
+// Only the assembled Pages dev preview can move the less frequent banks to
+// this repository's immutable source revision. Never accept a host from HTML.
+const preview = import.meta.url.startsWith(
+  'https://coffeeeeffoc.github.io/small-games/dev/games/letters-words2/',
+)
+  ? document.querySelector('meta[name="ciyu-dev-banks"]')?.content.match(/^([0-9a-f]{40}):(\d+)$/)
+  : null;
+const local = new URL('../assets/voice-banks/', import.meta.url);
+const archive = preview
+  ? new URL(
+      'https://raw.githubusercontent.com/coffeeeeffoc/small-games/' +
+        preview[1] +
+        '/games/local/letters-words2/assets/voice-banks/',
+    )
+  : null;
+
 // At most four recent segments in RAM. Persist just the requested clips in
 // IndexedDB. No word, note, school selection or profile is sent in requests.
 const lookup = new Map();
 const sizes = new Map();
-for (const [id, items] of segments) {
+for (const [index, [id, items]] of segments.entries()) {
+  const base = archive && index >= Number(preview[2]) ? archive : local;
   let start = 0;
   for (const [key, len] of items) {
-    lookup.set(key, { id, start, end: start + len });
+    lookup.set(key, { id, base, start, end: start + len });
     start += len;
   }
   sizes.set(id, start);
@@ -39,10 +56,10 @@ export function bankPlan(keys) {
 export async function clipFromBank(key, signal) {
   const slot = lookup.get(key);
   if (!slot) return;
-  const { id, start, end } = slot;
+  const { id, base, start, end } = slot;
   let bytes = recent.get(id);
   if (!bytes) {
-    const res = await fetch(new URL('../assets/voice-banks/' + id + '.bin', import.meta.url), {
+    const res = await fetch(new URL(id + '.bin', base), {
       signal,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
