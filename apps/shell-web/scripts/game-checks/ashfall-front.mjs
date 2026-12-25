@@ -2,6 +2,36 @@ import { expect } from '@playwright/test';
 
 export const snapshot = (frame) =>
   frame.locator('body').evaluate(() => globalThis.Ashfall?.snapshot());
+
+// Standalone snapshots already account for Creator's own rotation. In an embedded
+// portrait window the shell rotates the landscape iframe, including the hit boxes.
+function hitBox(state, b, bounds) {
+  if (bounds.width < bounds.height && state.width > state.height)
+    return {
+      x: bounds.x + bounds.width - b.y - b.h,
+      y: bounds.y + b.x,
+      w: b.h,
+      h: b.w,
+      rotated: true,
+    };
+  return { x: bounds.x + b.x, y: bounds.y + b.y, w: b.w, h: b.h, rotated: state.rotated };
+}
+
+async function checkCatalogBounds(frame, state) {
+  const body = frame.locator('body');
+  const exit = body.page().getByRole('button', { name: '返回目录', exact: true });
+  await expect(exit).toBeVisible();
+  const nav = await exit.boundingBox();
+  const bounds = await body.boundingBox();
+  for (const control of state.controls) {
+    const { x, y, w, h } = hitBox(state, control, bounds);
+    expect(
+      x + w <= nav.x || x >= nav.x + nav.width || y + h <= nav.y || y >= nav.y + nav.height,
+      'Shell exit covers ' + control.id,
+    ).toBe(true);
+  }
+}
+
 export async function ashfallInput(frame, mobile = false) {
   const page = frame.locator('canvas').page();
   const cdp = mobile ? await page.context().newCDPSession(page) : null;
@@ -12,10 +42,11 @@ export async function ashfallInput(frame, mobile = false) {
       b = s.controls.find((c) => c.id === (movement ? 'move' : id) && !c.disabled);
     expect(b, `available Creator control ${id}`).toBeTruthy();
     const bounds = await frame.locator('body').boundingBox();
-    const offset = movement ? (id === 'right' ? 1 : -1) * (s.rotated ? b.h : b.w) * 0.32 : 0;
+    const box = hitBox(s, b, bounds);
+    const offset = movement ? (id === 'right' ? 1 : -1) * (box.rotated ? box.h : box.w) * 0.32 : 0;
     return {
-      x: bounds.x + b.x + b.w / 2 + (s.rotated ? 0 : offset),
-      y: bounds.y + b.y + b.h / 2 + (s.rotated ? offset : 0),
+      x: box.x + box.w / 2 + (box.rotated ? 0 : offset),
+      y: box.y + box.h / 2 + (box.rotated ? offset : 0),
     };
   }
   async function press(ids) {
@@ -78,7 +109,20 @@ export async function assertAshfallGameplay(frame, mobile = false) {
   await expect(frame.locator('#GameCanvas')).toBeVisible();
   const input = await ashfallInput(frame, mobile);
   try {
-    if ((await snapshot(frame)).screen === 'home') await input.tap('start');
+    if ((await snapshot(frame)).screen === 'home') {
+      if (frame.owner) {
+        await checkCatalogBounds(frame, await snapshot(frame));
+        for (const id of ['online', 'station']) {
+          await input.tap(id);
+          const panel = async () => (await snapshot(frame)).operations?.page;
+          await expect.poll(panel).toBe(id);
+          await checkCatalogBounds(frame, await snapshot(frame));
+          await input.tap('back');
+          await expect.poll(panel).toBeFalsy();
+        }
+      }
+      await input.tap('start');
+    }
     await expect.poll(async () => (await snapshot(frame)).screen).toBe('playing');
     const before = (await snapshot(frame)).run.player.x;
     await input.press(['right']);
