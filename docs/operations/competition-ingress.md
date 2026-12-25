@@ -31,6 +31,8 @@ Runtime 需要 `TRUST_PROXY=1` 与严格 `RUNTIME_TRUSTED_PROXY_IP` 成对配置
 
 `/opt/small-games/ingress-managed` 阻止旧 Tencent 部署接管 Nginx。预先存在 marker 时，本地 preflight 在构建/上传前拒绝；服务器在服务/build/迁移前再次检查，并在获得游戏锁后复查。跨阶段不一直持锁，并发出现 marker 时可能已生成 staging，但不能激活旧栈。不要手动删除失败事务 marker 或执行历史整栈 Compose。
 
-实际缓存镜像 `nginx -t`/`caddy validate`、真 TLS、真实来源头防伪造及受控无认证 `/me` 突发 429 仍需主会话验收。Windows mock 单元不替代这些检查。前后须核对官网 release、Runtime/Kart/PG、卷与 backend/static 指针。当前 Origin 仅 `http://localhost:8080`；不扩大 CORS，因此 TLS 成功不等于公开跨域 H5 可用。真实平台登录、广告与真机验收仍独立。
+实际缓存镜像 `nginx -t`/`caddy validate`、真 TLS、真实来源头防伪造及受控无认证 `/me` 突发 429 仍需主会话验收。Windows mock 单元不替代这些检查。前后须核对官网 release、Runtime/Kart/PG、卷与 backend/static 指针。生产 CORS 由[管理配置接管时的 Runtime 配置](../../infra/admin-console/control-deploy.py)和已发布策略共同决定。单独更新代理不会修改来源清单。TLS、跨域访问、实际宿主登录和激励广告须分别验证。
+
+2026-12-26 以 `1fa0eaa548d8` 更新生产入口。复核实际 Nginx 与 Caddy 配置、管理站 CSP、旧版指针及回退备份。对 `https://ma-h5-al.tapimg.com`、`https://coffeeeeffoc.github.io` 和 `http://localhost:8080` 三个来源，两个公共 API 前缀下的灰烬防线和零域均验证了 `club`、`rooms`、`runs` 与 `runs/{id}/cancel`。共 48 项 OPTIONS 请求返回 204，来源、方法和允许请求头符合预期。
 
 首次管理站证书请求有有限重试；持续 ACME/TLS 失败仍触发原事务回滚，不能通过跳过证书验证提交指针。实际管理站验收同时核对构建后的 HTML、JS/CSS 原始字节与缺失资源响应，并将匿名 401 与服务未接通 503 区分记录，始终单独记录真实 GitHub 登录是否完成。

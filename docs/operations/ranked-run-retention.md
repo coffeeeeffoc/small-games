@@ -22,6 +22,14 @@ infra/backend-update/ranked-retention.py 是首次手动和每小时运行的同
 
 [Runtime 测试](../../services/runtime-api/tests/ranked-retention.integration.test.ts) 在无数据库环境下也会将实际维护协议交给 Python 校验。真实数据库验证使用带 `io.small-games.ranked-retention-test=isolated-competition-test` 标签、名称前缀 `codex-ranked-retention-` 的独立 PostgreSQL 和 `competition_test` 数据库。设置 `RANKED_RETENTION_TEST_CONTAINER` 后执行 `ranked-retention.test.py --postgres`。Runtime 集成测试只接受 `COMPETITION_TEST_DATABASE_URL` 指向的 `/competition_test` 数据库。生产执行结果单独记录。
 
+## 2026-12-26 全局失活规则生产核验
+
+- 部署 `1fa0eaa548d8` 前，用最新完整备份隔离恢复，核对旧版有效操作回执，演练终止与重复执行。再次确认全站无游戏请求、无活跃对局，仅终止一局已闲置超过六小时的旧版无界滑行排位。原有夜航离线补交记录保留。
+- 升级后的 Runtime 与 Kart 已启用五分钟上限。灰烬防线与零域各用一局停止操作，约 315 秒和 314 秒后重试。两局都已结束，服务端拒绝新动作，返回 `409 RUN_EXPIRED`，未产生结算。业务表保留的 24 小时到期字段用于归档，不延长在线恢复时间。
+- 两个正式包分别创建一间口令房，在等待中直接关闭页面。两间房的到期时间都比最后活动时间晚 300000 毫秒。约 314 秒后点「返回房间」，服务端只返回 `expired` 终态，没有恢复座位。再启动时入口消失。两间房均未开战，复查两款的有效房间数与进行中的单人局数均为零。
+- 小时任务在 05:01 检测到部署锁，按预期跳过。05:02 核对新服务返回的协议 v2 和 13 款游戏的规则集合，保留旧脚本及摘要，原子替换维护脚本。沿用现有定时器。
+- 北京时间 06:00:06 到 06:00:12，新版小时任务正常执行。服务状态 `success`，退出码 0，处理 5 条到期记录和 139 条操作回执，跳过 0 条。此前两条仍在上传期内的夜航离线记录均保留完整状态。房间、单人和放置会话的后台回收未报错。另查两款各 3 条生产验证单人局均已结束，未产生结算。
+
 ## 2026-12-25 夜航回收验证
 
 - 服务端源码为 `55a37d711a48908facd42845f1f6509d23f322e7`，房间规则仍为 `night-duel-v12`，排位规则仍为 `night-input-replay-v18`。
