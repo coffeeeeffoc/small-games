@@ -1,3 +1,4 @@
+import { assertClubLevel } from '../carrom/board-rules.js';
 import { configureSkybound, creditSkybound } from '../carrom/wallet.js';
 import { recordRankedClear } from '../carrom/rankings.js';
 import { publishedNightRelease, retainedRule, type NightRelease } from './night-release.js';
@@ -13,6 +14,7 @@ import { sql } from 'drizzle-orm';
 import type { openDatabase } from '@coffeeeeffoc/service-kit';
 import { CompetitionError } from './types.js';
 import { createRankedRuns } from './ranked-runs.js';
+import { idleUnderLock, withNightIdleSweep } from './night-idle.js';
 import type { RankedRule, RankedRun, Receipt, RunRepository } from './ranked-types.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from './control.js';
 import { assertResourceAuth, playerIdOf } from './auth.js';
@@ -59,22 +61,7 @@ export function createRankedStore(
         );
         run.killEpoch = policy?.killEpoch ?? 0;
         const rule = retainedRule(rules, run.game, run.version, release?.ranked)!;
-        const sortie = run.game === 'ashfall-front' || run.game === 'vibeJam-myself-nullrange';
-        if (sortie || run.game === 'chase-thief' || run.game === 'courtyard-chess') {
-          const puzzles = run.game === 'courtyard-chess';
-          const level = puzzles
-            ? (run.state as { number: number }).number
-            : (run.state as { run: { level: number } }).run.level;
-          const required = sortie
-            ? (run.state as { run: { required: number } }).run.required
-            : level - 1;
-          if (required > 0) {
-            const unlocked = await tx.execute(
-              sql`select 1 from runtime.club_clears where game=${run.game} and player_id=${run.playerId} and mode=${puzzles ? 'tactics' : 'campaign'} and level=${required}`,
-            );
-            if (!unlocked.length) throw new CompetitionError('LEVEL_LOCKED', 422);
-          }
-        }
+        await assertClubLevel(tx, run);
         if (run.game === 'skybound-odyssey') await configureSkybound(tx, run.playerId, run.state);
         if (run.game === 'night-overwatch' && rule.progression && rule.configure) {
           run.loadout = run.offline
@@ -109,6 +96,7 @@ export function createRankedStore(
       id: string,
       change: (tx: import('./ranked-types.js').RunTransaction) => Promise<T>,
       auth?: import('./auth.js').PlayerAuth,
+      maintenance?: 'night-idle',
     ) {
       const outcome = await db.transaction(async (tx) => {
         let policy: Awaited<ReturnType<typeof gamePolicy>>;
@@ -120,7 +108,7 @@ export function createRankedStore(
           policy = await gamePolicy(control, tx, (preview[0].data as RankedRun).game);
         }
         const rows = await tx.execute(
-          sql`select data from runtime.competition_matches where id=${`ranked-run:${id}`} for update`,
+          sql`select data from runtime.competition_matches where id=${`ranked-run:${id}`} for update ${maintenance ? sql`skip locked` : sql``}`,
         );
         const run = rows[0]?.data as RankedRun | undefined;
         if (!run || run.kind !== 'ranked-run-v1') throw new CompetitionError('RUN_NOT_FOUND', 404);
@@ -134,11 +122,13 @@ export function createRankedStore(
             : policy && policy.killEpoch !== (run.killEpoch ?? 0)
               ? 'GAME_CANCELLED'
               : undefined;
+        if (maintenance && invalid) throw new CompetitionError(invalid);
         const original = JSON.stringify(run);
         let result: T;
         try {
           result = await change({
             run,
+            nightIdle: () => idleUnderLock(tx, run, now()),
             async consumeLoadout() {
               const progression = current?.progression;
               if (run.loadout && !run.loadoutStarted && progression) {
@@ -295,5 +285,6 @@ export function createRankedStore(
       return outcome.result;
     },
   };
-  return createRankedRuns(repository, rules, identity, now, release);
+  const runs = createRankedRuns(repository, rules, identity, now, release);
+  return withNightIdleSweep(db, runs, now);
 }

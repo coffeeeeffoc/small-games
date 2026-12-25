@@ -20,6 +20,61 @@ def item(name, image='a', revision='candidate'):
 
 
 class BackendContracts(unittest.TestCase):
+    def test_idle_night_snapshot_rejects_active_rooms_and_unknown_values(self):
+        versions = {'blocked': 0, 'rooms': ['night-duel-v12'], 'runs': ['night-input-replay-v18']}
+        with patch.object(backend, 'text', return_value=json.dumps(versions)) as read:
+            self.assertEqual(backend.idle_night_versions('pg'), versions)
+            query = read.call_args.kwargs['input']
+            for field in (b'BEGIN READ ONLY', b'300000', b'runtime.night_presence', b'created_at',
+                          b'ranked-action:', b'spectators', b'reconnectUntil', b'three_choose_two_sessions'):
+                self.assertIn(field, query)
+        for changed in ({'blocked': 1}, {'blocked': False}, {'rooms': ['unrelated']},
+                        {'runs': ['night-input-replay-v18', 'night-input-replay-v18']}, {'extra': 1}):
+            with patch.object(backend, 'text', return_value=json.dumps({**versions, **changed})), self.assertRaisesRegex(backend.Stopped, 'ACTIVE_GAME'):
+                backend.idle_night_versions('pg')
+
+    def test_idle_traffic_guard_checks_both_prefixes_and_rejects_missing_logs(self):
+        with patch.object(backend, 'inventory', return_value=item('nginx')), \
+             patch.object(backend, 'text', return_value='2026-01-01T00:00:00.000Z'), \
+             patch.object(backend.time,'time',return_value=1800000000), patch.object(backend, 'command') as logs:
+            import time
+            history = b'\n'.join(time.strftime('%Y-%m-%dT%H:%M:%S.000Z GET /health 200',
+                time.gmtime(1800000000-i)).encode() for i in range(320,0,-5))
+            logs.return_value = history
+            backend.guard_recent_traffic()
+            for request in (b'', history[500:], history + b'\npeer=x GET /small-games/v1/games/letters-words2 200',
+                            history + b'\n"GET /kart/rooms HTTP/1.1" 200',
+                            history + b'\npeer=x POST /api/competition/v1/games/night-overwatch/presence 200'):
+                logs.return_value = request
+                with self.assertRaisesRegex(backend.Stopped, 'ACTIVE_GAME'):
+                    backend.guard_recent_traffic()
+
+    @patch.object(backend, 'guard_recent_traffic')
+    def test_opt_in_idle_night_proves_both_images_and_rechecks_idle_after_probe(self, traffic):
+        versions = {'blocked': 0, 'rooms': ['night-duel-v12'], 'runs': ['night-input-replay-v18']}
+        selected = {key: item(key) for key in ('runtime', 'kart')}
+        images = {'runtime': item('runtime','b')['image']}
+        with patch.object(backend, 'guard_control_schema', return_value=10), patch.object(backend,'inventory',return_value={'id':'pg'}), \
+             patch.object(backend, 'guard_games') as guard, patch.object(backend,'idle_night_versions',return_value=versions) as idle, \
+             patch.object(backend, 'authority_module') as authority:
+            probe = authority.return_value.owned_probe_output
+            probe.return_value = json.dumps(versions)
+            backend.guard_update(selected, images)
+            guard.assert_called_once_with(selected)
+            probe.assert_not_called()
+            backend.guard_update(selected, images, True)
+            guard.assert_called_with({'kart': selected['kart']})
+            self.assertEqual(traffic.call_count, 2)
+            self.assertEqual([c.args[0] for c in probe.call_args_list], [selected['runtime']['image'], images['runtime']])
+            self.assertEqual(idle.call_count, 2)
+            probe.return_value = '{}'
+            with self.assertRaisesRegex(backend.Stopped, 'ACTIVE_GAME'):
+                backend.guard_update(selected, images, True)
+            probe.return_value = json.dumps(versions)
+            idle.side_effect = [versions, backend.Stopped('ACTIVE_GAME')]
+            with self.assertRaisesRegex(backend.Stopped, 'ACTIVE_GAME'):
+                backend.guard_update(selected, images, True)
+
     def test_deployment_version_is_the_running_image_including_rollback_and_unknown_legacy(self):
         active = {'runtime': item('runtime', 'a')}
         manifest = {'release': 'candidate', 'services': ['runtime'], 'backendVersion': '2.0.0', 'sourceSHA': 'c' * 40}

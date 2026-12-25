@@ -10,6 +10,7 @@ import { retireRankedRuns, retentionContract } from '../src/competition/ranked-m
 import type { Rule } from '../src/competition/types.js';
 import type { RankedRule, RankedRun } from '../src/competition/ranked-types.js';
 
+// The registry loads all retained rules before starting the bounded Python check.
 it('the hourly worker accepts the actual ranked registry and retained Night versions', async () => {
   const contract = await retentionContract();
   const worker = fileURLToPath(
@@ -28,10 +29,11 @@ it('the hourly worker accepts the actual ranked registry and retained Night vers
   );
   expect(JSON.parse(checked)).toEqual(contract.rules);
   expect(contract.rules['night-overwatch']!.length).toBeGreaterThan(1);
+  expect(contract.rules['letters-words2']).toContain('island-route-v1');
   await expect(
     retireRankedRuns([{ game: 'unknown', playerId: randomUUID(), id: randomUUID() }]),
   ).rejects.toMatchObject({ name: 'ZodError' });
-});
+}, 30000);
 
 const url = process.env.COMPETITION_TEST_DATABASE_URL;
 (url ? describe : describe.skip)('trusted ranked maintenance on isolated PostgreSQL', () => {

@@ -82,6 +82,18 @@ test('backend selection is explicit and excludes admin, empty entries and unrela
     assert.throws(() => backendInput(args));
   assert.equal(backendInput(['--help']).mode, 'help');
 });
+test('retained idle night checks require a dedicated runtime update or rollback', () => {
+  const args = ['--services=runtime', '--retain-idle-night'];
+  for (const option of ['--version=1.2.0', '--rollback=release'])
+    assert.equal(backendInput([...args, option]).retainIdleNight, true);
+  for (const extra of [
+    ['--check'],
+    ['--version=1.2.0', '--prepare'],
+    ['--version=1.2.0', '--platform-config-file=private.json'],
+  ])
+    assert.throws(() => backendInput([...args, ...extra]));
+  assert.throws(() => backendInput(['--services=kart', '--retain-idle-night', '--version=1.2.0']));
+});
 test('private platform credentials are a bounded file input for Runtime execution only', async (t) => {
   const config = {
     platform: 'taptap',

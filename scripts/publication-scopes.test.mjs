@@ -7335,6 +7335,18 @@ const preSortieFiles = new Set([
   'scripts/h5-taptap-matrix.mjs',
   'turbo.json',
 ]);
+const beforeLandscapeRelease = '55a37d711a48908facd42845f1f6509d23f322e7';
+const landscapeCache = new Map();
+function landscapeBase(file) {
+  if (!preSortieFiles.has(file))
+    return readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  if (!landscapeCache.has(file))
+    landscapeCache.set(
+      file,
+      execFileSync('git', ['show', beforeLandscapeRelease + ':' + file], { encoding: 'utf8' }),
+    );
+  return landscapeCache.get(file);
+}
 const preSortieCache = new Map();
 function historicalClubInput(file) {
   if (!preSortieFiles.has(file))
@@ -7555,9 +7567,9 @@ test('Bund service inputs keep the pinned preview and replay consumers, with ext
     assert.equal(
       clubInputGroup(file, context),
       pinned.indexOf(file) < 3
-        ? 'courtyardServices'
+        ? 'lettersServices'
         : pinned.indexOf(file) < 5
-          ? 'courtyardPreview'
+          ? 'lettersPreview'
           : 'bundPreview',
     );
     for (const side of ['readBase', 'readHead']) {
@@ -7717,7 +7729,7 @@ test('sortie shared modules select both games, the server simulator and checked 
     games,
     packages,
     readHead,
-    readBase: historicalClubInput,
+    readBase: landscapeBase,
     readBaseEntry: (file) => (schemas.includes(file) ? '' : 'present'),
     changedPaths,
   };
@@ -7734,7 +7746,7 @@ test('sortie shared modules select both games, the server simulator and checked 
       );
       const edit = schemas.includes(file)
         ? { readBaseEntry: () => 'existing' }
-        : { readBase: (k) => historicalClubInput(k) + '\n// unknown' };
+        : { readBase: (k) => landscapeBase(k) + '\n// unknown' };
       assert.equal(clubInputGroup(file, { ...context, ...edit }), null, file);
     }
   }
@@ -7748,4 +7760,76 @@ test('sortie shared modules select both games, the server simulator and checked 
         games: games.filter((g) => g.id !== id),
       }).has(shared + 'arena.ts'),
     );
+});
+
+test('词屿的构建配置、会所迁移和代理只接受已核对的增量与实际接入', async () => {
+  const { clubInputGroup } = await import('./creator-club-scope.mjs');
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = landscapeBase;
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const preset = 'infra/builds/letters-words2.mjs';
+  const seed = 'infra/migrations/031-letters-words2-club.sql';
+  const changedPaths = [
+    'scripts/competition.mjs',
+    'scripts/platform.mjs',
+    'scripts/deploy-tencent.mjs',
+    'infra/docker/carrom-preview.conf',
+    'scripts/club-preview.mjs',
+    seed,
+    preset,
+  ];
+  const base = '244fe6367045092e1fee9d48f4ab2d33223b2be7';
+  const previous = new Map(
+    changedPaths
+      .slice(0, 5)
+      .map((file) => [
+        file,
+        execFileSync('git', ['show', base + ':' + file], { encoding: 'utf8' }),
+      ]),
+  );
+  const readBase = (file) => previous.get(file);
+  const readBaseEntry = (file) => (previous.has(file) ? 'existing' : '');
+  const context = { games, packages, changedPaths, readBase, readBaseEntry, readHead };
+  const scopes = reviewedSharedFileScopes(context);
+  for (const file of changedPaths) {
+    const consumers = scopes.get(file);
+    for (const dir of [
+      'games/local/letters-words2',
+      'games/local/carrom-club',
+      'services/runtime-api',
+      ...(file === preset
+        ? ['platforms/taptap', 'platforms/wechat']
+        : ['apps/admin-web', 'services/management-api', 'games/local/courtyard-chess']),
+    ]) {
+      assert(consumers?.includes(dir), file + ' -> ' + dir);
+    }
+    assert.equal(
+      clubInputGroup(file, { ...context, readHead: (f) => readHead(f) + '\nextra' }),
+      null,
+    );
+    const mutation = previous.has(file)
+      ? { readBase: (f) => readBase(f) + '\nextra' }
+      : { readBaseEntry: () => 'existing' };
+    assert.equal(clubInputGroup(file, { ...context, ...mutation }), null);
+    if (previous.has(file)) {
+      const earlier = execFileSync(
+        'git',
+        ['show', 'a039a02b7fc2d101cc32d170d1dd00d6dd14c6cc:' + file],
+        { encoding: 'utf8' },
+      );
+      assert.equal(
+        clubInputGroup(file, { ...context, readHead: readBase, readBase: () => earlier }),
+        changedPaths.indexOf(file) < 3 ? 'courtyardServices' : 'courtyardPreview',
+      );
+    }
+  }
+  for (const missing of [
+    { games: games.filter((g) => g.id !== 'letters-words2') },
+    { games: [...games, games.find((g) => g.id === 'letters-words2')] },
+    { readHead: (f) => (f.endsWith('/letters-campaign.mjs') ? '' : readHead(f)) },
+  ]) {
+    const scopesWithoutGame = reviewedSharedFileScopes({ ...context, ...missing });
+    for (const file of changedPaths) assert(!scopesWithoutGame.has(file), file);
+  }
 });

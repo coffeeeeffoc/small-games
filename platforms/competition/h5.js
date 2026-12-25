@@ -175,7 +175,11 @@ export function mountCompetition(game, createRenderer) {
     !competitionAvailable()
   )
     return;
-  globalThis.__installCompetition();
+  globalThis.__installCompetition(
+    undefined,
+    undefined,
+    game === 'letters-words2' ? globalThis.__ciyuIdentity : undefined,
+  );
   globalThis.__competition.renderConnectionInfo = renderConnectionInfo;
   globalThis.__competition.renderAvatar = renderAvatar;
   if (game === 'cops-robbers-realtime') return mountStreetCompetition(game, createRenderer);
@@ -199,11 +203,13 @@ export function mountCompetition(game, createRenderer) {
   const roomStorage =
     client.identityMode === 'ephemeral'
       ? client.roomStorage
-      : {
-          getItem: (key) => localStorage.getItem(key),
-          setItem: (key, value) => localStorage.setItem(key, value),
-          removeItem: (key) => localStorage.removeItem(key),
-        };
+      : letters && globalThis.__ciyuIdentity
+        ? globalThis.__ciyuIdentity
+        : {
+            getItem: (key) => localStorage.getItem(key),
+            setItem: (key, value) => localStorage.setItem(key, value),
+            removeItem: (key) => localStorage.removeItem(key),
+          };
   const modeEntry = xiangqi
     ? document.getElementById('mode-online')
     : letters

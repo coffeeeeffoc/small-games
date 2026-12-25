@@ -3,6 +3,7 @@ import { createNativeLibrary, nativeToday, readNativeIsland, nativeIslandInvitat
 import { BOARD, letters, isBlocked, findSpelling } from './engine.js';
 import { collections, miniIslands } from './challenge.js';
 import { practiceBatches } from './library.js';
+import {nativeVoyage} from './voyage/native.js';
 import { createRenderer } from './competition-renderer.js';
 
 const C = { bg: '#f6f3e9', ink: '#244e48', muted: '#77877b', orange: '#f28d58', orangeBottom: '#cd7043',
@@ -16,7 +17,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
   let hadProgress = false;
   try { hadProgress = Boolean(sdk.getStorageSync('ciyu-progress') || sdk.getStorageSync('ciyu-active-mini') || sdk.getStorageSync('ciyu-active-daily')); } catch {}
   const session = createNativeSession({ getItem: key => sdk.getStorageSync(key), setItem: (key, value) => sdk.setStorageSync(key, value) });
-  const library = createNativeLibrary(sdk, config.assetBase || 'assets/english-dict/');
+  const library = createNativeLibrary(sdk, config.assetBase || 'assets/english-dict/',config.loadBooks);
   const canvas = config.canvas || sdk.createCanvas(), ctx = canvas.getContext('2d');
   const subscriptions = [];
   let page = 'home', previous = 'home', stopped = false, hidden = false, serial = 0, pk = null;
@@ -56,7 +57,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
   function play() { hadProgress = true; boardScroll = 0; answerScroll = 0; message = '点选字母牌，按顺序拼出答案。'; change('play'); }
   function start(run) { run(); play(); }
   function soundFeedback() {
-    if (soundEnabled) safe(() => { sound?.stop(); sound?.play(); });
+    if (soundEnabled) app.fx(app.look['音效']||'wood',true);
     safe(() => sdk.vibrateShort?.({ type: 'light' }));
   }
   function picked(id) {
@@ -65,6 +66,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     else if (result.status === 'full') message = '答案已满，可以撤回或点击答案格修改。';
     else if (result.status === 'incorrect') message = '还不是这个单词，撤回再试试。';
     else if (result.status === 'correct') {
+      app.classic(result.word,session.state.review,result.won?session.state.game.words:null,session.state.elapsedMs);
       soundFeedback(); message = `${result.word.displayWord || result.word.word} ✓ ${result.rescued ? '已免费整理余牌' : '拼对了！'}`;
       boardScroll = 0; answerScroll = 0;
       if (result.won) { resultPage = 0; change('result'); }
@@ -78,7 +80,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
   }
   function check() {
     const result = session.submit();
-    if (result.status === 'correct') { soundFeedback(); boardScroll = 0; answerScroll = 0; message = '拼对了！'; if (result.won) change('result'); }
+    if (result.status === 'correct') { app.classic(result.word,session.state.review,result.won?session.state.game.words:null,session.state.elapsedMs); soundFeedback(); boardScroll = 0; answerScroll = 0; message = '拼对了！'; if (result.won) change('result'); }
     else message = result.status === 'incomplete' ? '还差几个字母，完整拼出再检查。' : '还不是这个单词，撤回再试试。';
     draw();
   }
@@ -95,7 +97,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
       pk = startNativeCompetition(sdk, { ...config, canvas, homeLabel: '返回词屿', onExit() {
         pk?.stop(); pk = null; safe(() => sdk.onShareAppMessage?.(mainSharePayload)); resize(); home();
       } }, createRenderer);
-    } catch (error) { pk?.stop(); pk = null; safe(() => sdk.onShareAppMessage?.(mainSharePayload)); message = error.message; change('home'); }
+    } catch (error) { pk?.stop(); pk = null; safe(() => sdk.onShareAppMessage?.(mainSharePayload)); message = error.message; change('home');app.message(message); }
   }
   const selectedBook = () => catalog?.books.find(book => book.id === bookId);
   function fillBooks() {
@@ -186,9 +188,10 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     catch { if (request === serial && !stopped) { message = '复制暂不可用，请使用平台分享。'; draw(); } }
   }
   function acceptInvitation(query) {
+    if(voyage.invite(query))return;
     if (query?.matchId || query?.pk) { openPK(); return; }
     const invitation = readNativeIsland(query);
-    if (invitation.error) { message = '同题邀请无效，已保留本机进度。'; return; }
+    if (invitation.error) { message = '同题邀请无效，已保留本机进度。'; app.message(message);return; }
     if (invitation.mini) start(() => session.startMini(invitation.mini));
     else if (invitation.daily) start(() => session.startDaily(invitation.daily));
   }
@@ -291,23 +294,26 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     text('›', viewportWidth - 46, y + 57, 26, '#8e9c88', 400, 'center');
     hit(24, y, viewportWidth - 48, 114, action, label);
   }
-  function drawHome() {
-    rounded(24, top + 6, 32, 32, 10, C.ink); text('w', 40, top + 22, 26, C.bg, 850, 'center'); text('词屿', 66, top + 22, 16, C.ink, 750);
-    icon('help', viewportWidth - 112, top, () => change('help'), '帮助'); icon('settings', viewportWidth - 68, top, () => change('settings'), '设置');
-    text('词 屿', viewportWidth / 2, top + 107, 48, C.ink, 850, 'center'); text('字 母 叠 叠 乐', viewportWidth / 2, top + 157, 14, '#6b8574', 500, 'center');
-    const artHeight = Math.min(260, Math.max(145, height - top - bottom - 425));
-    hero(16, top + 161, viewportWidth - 32, artHeight);
-    const y = top + 161 + artHeight;
-    text('拾起字母，点亮一座单词小岛。', viewportWidth / 2, y + 10, 13, C.muted, 400, 'center');
-    button(hadProgress ? session.completed ? '看看本岛收获 →' : '继续拾词 →' : '开始拾词 →', 24, y + 35, viewportWidth - 48, play, { h: 58, primary: true });
-    const cw = (viewportWidth - 61) / 2;
-    card('主题词岛', '三个单词，一段小冒险', 24, y + 116, cw, 106, () => change('islands'), '#e6ecd8');
-    card('学习入口', '课本单词，轻松练习', 37 + cw, y + 116, cw, 106, () => change('learn'), '#f5e8d0');
-    button('每日词岛', 24, y + 241, cw, () => start(() => session.startDaily(nativeToday())), { h: 44, fill: C.bg });
-    button('好友同题', 37 + cw, y + 241, cw, openPK, { h: 44, fill: C.bg });
-    text('不计时 · 慢慢来', viewportWidth / 2, Math.max(height - bottom - 11, y + 315), 12, '#909b8c', 400, 'center');
-    maxPageScroll = Math.max(0, y + 338 - (height - bottom));
-    if (message || session.state.storageNotice) notice(Math.max(height - bottom - 45, y + 287));
+  let region;
+  const voyage=nativeVoyage(sdk,config,library,{
+    classicLabel:()=>hadProgress ? session.completed ? '看看本岛收获 →' : '继续拾词 →' : '开始拾词 →',
+    hasFriend:()=>typeof startNativeCompetition==='function',
+    legacy(id){
+      if(id==='focus-button')return play();
+      if(id==='daily-start')return start(()=>session.startDaily(nativeToday()));
+      if(id==='friend-button')return openPK();
+      change({'learn-button':'learn','home-help-button':'help','settings-button':'settings','islands-button':'islands'}[id]||'home');
+    },
+    invalidate(){if(page==='home')draw();},
+    changed(){gesture=pressed=null;}
+  });
+  const app=voyage.app;
+  if(session.state.storageNotice&&!app.store.notice)app.store.notice=session.state.storageNotice;
+  function drawHome(){
+    region=voyage.draw(ctx,{w:viewportWidth,h:height,top,bottom,press:pressed});
+    hits=region.hits;
+    maxPageScroll=region.max;
+    pageScroll=app.scroll;
   }
   function drawIslands() {
     header('主题词岛', home); title('今天，去哪一岛？', '三个单词，收获一份小快乐。');
@@ -330,8 +336,8 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
   }
   function drawLearn() {
     header('学习入口', home); title('把单词，慢慢记住。', '从课本出发，也可以带上自己的词单。');
-    rounded(24, top + 158, viewportWidth - 48, 166, 24, '#e8eddc'); hero(viewportWidth - 206, top + 158, 200, 166);
-    text('每天一小岛', 48, top + 212, 23, C.ink, 750); text('进步一点点', 48, top + 247, 23, C.ink, 750);
+    button('跨册多选词库',24,top+170,viewportWidth-48,()=>{home();app.library();},{h:56,primary:true});
+    button('选择学习模式',24,top+244,viewportWidth-48,()=>{home();app.tab('learn');},{h:56});
     learningCard('教材练习', '选择出版社、年级和单元', top + 341, 'book', () => void openLibrary());
     learningCard('我的词单', '用自己的 2–8 个单词练习', top + 472, 'list', () => { customText = session.savedCustom; message = ''; change('custom', 'learn'); });
     if (session.state.practice) {
@@ -456,7 +462,8 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     }, '游戏音效');
     footer('不计时 · 不限次数');
     if (sdk.channelEntry) button('B站入口', 24, y + 126, viewportWidth - 48, () => { channelSettingsBack = previous; change('channel', 'settings'); }, { h: 48 });
-    maxPageScroll = Math.max(0, y + (sdk.channelEntry ? 200 : 122) - (height - bottom));
+    if(previous==='home')button('学习与界面设置',24,y+(sdk.channelEntry?190:126),viewportWidth-48,()=>{home();app.go('prefs');},{h:50,primary:true});
+    maxPageScroll = Math.max(0, y + (sdk.channelEntry ? 267 : 201) - (height - bottom));
   }
   function drawChannel() {
     const channel = sdk.channelEntry, snapshot = channel.getSnapshot();
@@ -545,10 +552,12 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
   }
   function drawHelp() {
     header('拾词指南', () => change(previous)); title('三步，点亮一座岛。', '不计时，不限次数，慢慢来。');
+    const offset=previous==='home'?60:0;
+    if(offset)button('查看全部玩法与学习指南',24,top+155,viewportWidth-48,()=>{home();app.go('handbook');},{h:46,quiet:true});
     const help = [['看词义，选目标', '先看中文词义。想换一个目标，点「换词义」查看本局词单。'], ['拾起完全露出的字母', '按拼写顺序点击亮色字母牌。被压住的牌，等上层消失后就能拾起。长棋盘可以上下滑动。'], ['拼对整词，消除一层', '填满答案会自动检查。点答案格可撤销，也能清空、重排或查看提示。长答案可以左右滑动。']];
-    help.forEach(([label, detail], i) => { const y = top + 162 + i * 143; rounded(24, y, viewportWidth - 48, 128, 22, C.paper, C.line); rounded(44, y + 22, 29, 29, 10, '#e2eacb'); text(`0${i + 1}`, 59, y + 37, 13, C.ink, 700, 'center'); text(label, 87, y + 32, 16, C.ink, 700); wrap(detail, 87, y + 63, viewportWidth - 130, 13, C.muted, 3); });
-    button('知道了，去拾词 →', 24, top + 617, viewportWidth - 48, play, { h: 58, primary: true });
-    maxPageScroll = Math.max(0, top + 705 - (height - bottom));
+    help.forEach(([label, detail], i) => { const y = top + 162 + i * 143+offset; rounded(24, y, viewportWidth - 48, 128, 22, C.paper, C.line); rounded(44, y + 22, 29, 29, 10, '#e2eacb'); text(`0${i + 1}`, 59, y + 37, 13, C.ink, 700, 'center'); text(label, 87, y + 32, 16, C.ink, 700); wrap(detail, 87, y + 63, viewportWidth - 130, 13, C.muted, 3); });
+    button('知道了，去拾词 →', 24, top + 617+offset, viewportWidth - 48, play, { h: 58, primary: true });
+    maxPageScroll = Math.max(0, top + 705+offset - (height - bottom));
   }
   function drawShare() {
     header('邀请朋友', () => change(previous)); hero(66, top + 67, viewportWidth - 132, 190);
@@ -567,7 +576,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     originX = (width - viewportWidth) / 2;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.fillStyle = C.bg; ctx.fillRect(0, 0, width, height);
     hits = []; tileTargets = []; boardArea = null;
-    ctx.save(); ctx.translate(originX, page === 'play' ? 0 : -pageScroll);
+    ctx.save(); ctx.translate(originX, page === 'play'||page==='home' ? 0 : -pageScroll);
     if (page === 'home') drawHome();
     else if (page === 'islands') drawIslands();
     else if (page === 'free') drawFree();
@@ -586,7 +595,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     else if (page === 'help') drawHelp();
     else if (page === 'share') drawShare();
     ctx.restore();
-    if (page !== 'play') hits = hits.map(item => ({ ...item, y: item.y - pageScroll }));
+    if (page !== 'play'&&page!=='home') hits = hits.map(item => ({ ...item, y: item.y - pageScroll }));
     hits = hits.map(item => ({ ...item, x: item.x + originX }));
     const clampedScroll = Math.max(0, Math.min(pageScroll, maxPageScroll));
     if (clampedScroll !== pageScroll) { pageScroll = clampedScroll; draw(); }
@@ -597,7 +606,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     if (stopped || hidden || page === 'pk' || event.touches?.length > 1) { gesture = null; return; }
     const point = event.changedTouches?.[0]; if (!point) return;
     const p = position(point); gesture = { ...p, page, startX: p.x, startY: p.y, boardScroll, answerScroll, pageScroll, moved: false };
-    pressed = { x: p.x - originX, y: p.y + (page === 'play' ? 0 : pageScroll) }; draw();
+    pressed = { x: p.x - originX, y: p.y + (page === 'play'||page==='home' ? 0 : pageScroll) }; draw();
   });
   subscribe('TouchMove', event => {
     if (!gesture || hidden || stopped || page !== gesture.page || event.touches?.length > 1) { gesture = null; pressed = null; return; }
@@ -608,6 +617,7 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     const local = { x: gesture.startX - originX, y: gesture.startY };
     if (page === 'play' && contains(boardArea?.answer, local)) answerScroll = Math.max(0, Math.min(boardArea.answer.maxScroll, gesture.answerScroll - dx));
     else if (page === 'play' && contains(boardArea, local)) boardScroll = Math.max(0, Math.min(boardArea.maxScroll, gesture.boardScroll - dy));
+    else if(page==='home') app.scroll=Math.max(0,Math.min(maxPageScroll,gesture.pageScroll-dy));
     else if (page !== 'play') pageScroll = Math.max(0, Math.min(maxPageScroll, gesture.pageScroll - dy));
     draw();
   });
@@ -617,36 +627,38 @@ export function startNativeLettersGame(sdk, config, startNativeCompetition) {
     const point = event.changedTouches?.[0]; if (!point) return;
     const p = position(point), start = gesture; gesture = null; pressed = null;
     if (hasTouchStart && (!start || start.id !== p.id || start.page !== page || start.moved || Math.hypot(start.startX - p.x, start.startY - p.y) > 12)) { draw(); return; }
-    const target = [...hits].reverse().find(item => contains(item, p));
+    const target = [...hits].reverse().find(item => contains(item, p)&&(page!=='home'||item.fixed||p.y>=region.start&&p.y<region.limit));
+    if(voyage.editing){voyage.finish(null);return;}
     if (target) { target.action(); draw(); } else draw();
   });
   subscribe('KeyboardInput', event => { if (!stopped && !hidden && page === 'custom' && keyboardOpen) customText = String(event.value || '').slice(0, 5000); });
-  subscribe('KeyboardConfirm', event => { if (stopped || hidden || page !== 'custom' || !keyboardOpen) return; customText = String(event.value || '').slice(0, 5000); keyboardOpen = false; safe(() => sdk.hideKeyboard?.({})); message = '词单已更新，核对后开始。'; draw(); });
-  subscribe('Hide', () => { if (stopped) return; hidden = true; serial++; busy = false; shareBusy = false; gesture = null; pressed = null; keyboardOpen = false; safe(() => sdk.hideKeyboard?.({})); session.pause(); safe(() => sound?.stop()); });
+  subscribe('KeyboardComplete',()=>voyage.finish(null));
+  subscribe('KeyboardConfirm', event => { if(voyage.editing)return voyage.finish(event.value); if (stopped || hidden || page !== 'custom' || !keyboardOpen) return; customText = String(event.value || '').slice(0, 5000); keyboardOpen = false; safe(() => sdk.hideKeyboard?.({})); message = '词单已更新，核对后开始。'; draw(); });
+  subscribe('Hide', () => { if (stopped) return; hidden = true; voyage.hide(); serial++; busy = false; shareBusy = false; gesture = null; pressed = null; keyboardOpen = false; safe(() => sdk.hideKeyboard?.({})); session.pause(); safe(() => sound?.stop()); });
   subscribe('Show', event => {
-    if (stopped) return; hidden = false; gesture = null; pressed = null;
+    if (stopped) return; hidden = false; voyage.app.show(); gesture = null; pressed = null;
     if (page === 'play') page = 'pause';
     if (page === 'library' && !catalog) message = '教材读取已暂停，点击刷新重试。';
     if (page !== 'pk' && event?.query && Object.keys(event.query).length) acceptInvitation(event.query);
     resize();
   });
   subscribe('WindowResize', resize);
-  subscribe('AudioInterruptionBegin', () => safe(() => sound?.stop()));
+  subscribe('AudioInterruptionBegin', () => safe(() => {sound?.stop();app.host.sound.stop();app.host.sound.fx.stop();}));
   subscribe('ShareAppMessage', mainSharePayload);
   if (sdk.channelEntry?.subscribe) subscriptions.push(sdk.channelEntry.subscribe(() => { if (page === 'channel') draw(); }));
-  safe(() => { sound = sdk.createInnerAudioContext?.(); if (sound) { sound.src = 'competition-action.wav'; sound.volume = .45; sound.onError?.(() => {}); } });
   safe(() => { art = sdk.createImage?.(); if (art) { art.onload = () => draw(); art.onerror = () => {}; art.src = 'assets/ui/island.png'; } });
   resize();
+  voyage.load();
   let query = {}; safe(() => { query = sdk.getLaunchOptionsSync?.()?.query || {}; }); acceptInvitation(query); draw();
   return {
     canvas,
-    get state() { return { page, ...session.state }; },
-    getLayout() { return { width, height, originX, top, bottom, page, boardScroll, answerScroll, pageScroll, maxPageScroll,
+    get state() { return { page,voyagePage:page==='home'?app.page:null, ...session.state }; },
+    getLayout() { return { width, height, originX, top, bottom, page, ...(page==='home'?{voyagePage:app.page,start:region.start,limit:region.limit}:{}), boardScroll, answerScroll, pageScroll, maxPageScroll,
       board: boardArea && { ...boardArea }, tiles: tileTargets.map(tile => ({ ...tile, x: tile.x + originX })),
       targets: hits.map(({ action, ...target }) => target) }; },
     stop() {
       if (stopped) return; stopped = true; hidden = true; serial++; gesture = null; pressed = null;
-      session.pause(); safe(() => sdk.hideKeyboard?.({})); pk?.stop(); pk = null;
+      voyage.dispose(); session.pause(); safe(() => sdk.hideKeyboard?.({})); pk?.stop(); pk = null;
       subscriptions.splice(0).forEach(unsubscribe => safe(unsubscribe)); safe(() => sound?.destroy()); library.clear();
       if (art) { art.onload = null; art.onerror = null; }
     },

@@ -4,6 +4,9 @@ import { collections, dailyIsland, seededRandom, validDay, today, parseChallenge
 import { freshWordFlow, restoreWordFlow, recordWordFlow, interruptWordFlow } from './word-flow.js';
 import { openScreen, closeScreen, closeScreens, setupScreens, screenVersion } from './mobile-ui.js';
 
+import { openProgress } from './voyage/cache-web.js';
+const progressStore=await openProgress();
+let voyage;
 document.body.classList.toggle('is-embedded', window.parent !== window);
 
 const $ = id => document.getElementById(id);
@@ -11,11 +14,11 @@ let game;
 let lastCollection = -1;
 let pending;
 let busy = false;
-let audioContext;
+import { mountVoyage } from './voyage/web.js';
 let soundEnabled = false;
 let hintId = null;
 let rewardPending = false, guidedWord = null, guidedGame = null;
-const rewardPort = () => globalThis.SmallGamesRewardAds;
+const rewardPort = () => globalThis.__ciyuPrivacy?.allowed === false ? undefined : globalThis.SmallGamesRewardAds;
 const guideButton = document.createElement('button');
 guideButton.id = 'reward-guidance'; guideButton.className = 'menu-button';
 guideButton.textContent = '逐字提示'; guideButton.hidden = true;
@@ -129,7 +132,7 @@ function notifyHost() {
   if (window.parent === window) return;
   try {
     const origin = document.referrer ? new URL(document.referrer).origin : location.origin;
-    const immersive = focused || competitionOpen || Boolean(document.querySelector('dialog[open]'));
+    const immersive = focused || competitionOpen || voyage?.active() || Boolean(document.querySelector('dialog[open]'));
     window.parent.postMessage({ type: 'small-games:display-state', gameId: 'letters-words2', screen: immersive ? 'playing' : 'home' }, origin);
   } catch { /* An unavailable host never blocks local play. */ }
 }
@@ -166,35 +169,14 @@ function markReview() {
 }
 
 function readPreference(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
+  return progressStore.legacy[key] ?? null;
 }
-function savePreference(key, value) {
-  try { localStorage.setItem(key, value); } catch { /* Private browsing can disable storage; the game still works. */ }
+function savePreference(key,value) {
+  return progressStore.putLegacy(key,value);
 }
 
-function playSound(kind = 'pick') {
-  if (!soundEnabled) return;
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return;
-  try {
-    audioContext ||= new Audio();
-    if (audioContext.state === 'suspended') void audioContext.resume().catch(() => {});
-    const notes = kind === 'win' ? [523, 659, 784, 1047] : kind === 'correct' ? [523, 659, 784] : kind === 'error' ? [196, 165] : [440 + (game?.selected.length || 0) * 45];
-    notes.forEach((frequency, index) => {
-      const time = audioContext.currentTime + index * .09;
-      const oscillator = audioContext.createOscillator();
-      const volume = audioContext.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.value = frequency;
-      volume.gain.setValueAtTime(0, time);
-      volume.gain.linearRampToValueAtTime(.06, time + .012);
-      volume.gain.exponentialRampToValueAtTime(.001, time + .22);
-      oscillator.connect(volume).connect(audioContext.destination);
-      oscillator.start(time);
-      oscillator.stop(time + .24);
-      oscillator.onended = () => { oscillator.disconnect(); volume.disconnect(); };
-    });
-  } catch { /* Unsupported audio must never interrupt a move. */ }
+function playSound(kind='pick') {
+  if(soundEnabled)voyage?.fx(kind==='win'||kind==='correct'?voyage.look['音效']||'drop':kind==='error'?'ink':'wood',true);
 }
 
 function renderSound() {
@@ -435,6 +417,7 @@ function checkSpelling() {
   }
   busy = true;
   recordWordFlow(wordFlow);
+  voyage?.classic(result.word,review,result.won?game.words:null,activeDuration);
   saveProgress();
   hintId = null;
   playSound(result.won ? 'win' : 'correct');
@@ -628,7 +611,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     saveProgress();
     if (focused && !document.querySelector('dialog[open]')) openScreen('pause-dialog');
-    if (audioContext?.state === 'running') void audioContext.suspend().catch(() => {});
+    voyage?.host.sound.fx.stop();
   }
   updateClock();
 });
@@ -739,6 +722,15 @@ async function shareDaily(useMini = true) {
   requestedScreenVersion = screenVersion();
   $('challenge-link').select();
   const dialog = $('share-dialog'), field = $('challenge-link');
+  if (globalThis.__ciyuPrivacy) {
+    $('copy-challenge').textContent = '选中同题链接';
+    $('copy-challenge').onclick = () => {
+      field.focus();
+      field.select();
+      $('share-status').textContent = '请长按选中的链接，在系统菜单中复制。';
+    };
+    return;
+  }
   $('copy-challenge').onclick = async () => {
     const active = () => current() && dialog.open && field.value === link;
     try { await navigator.clipboard.writeText(link); if (active()) $('share-status').textContent = '同题链接已复制。'; }
@@ -761,6 +753,8 @@ else {
   try { restoreRecord(JSON.parse(readPreference('ciyu-progress'))); }
   catch { randomGame(false); }
 }
+voyage=mountVoyage(progressStore,notifyHost);
+if (invitation.error) voyage.message('同题链接的主题、日期或版本无效，已保留自由拾词进度。');
 if (invitation.error) feedback('同题链接的主题、日期或版本无效，已保留自由拾词进度。', 'error');
 notifyHost();
 window.addEventListener('load', notifyHost, { once: true });

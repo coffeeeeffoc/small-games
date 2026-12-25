@@ -249,23 +249,37 @@ const courtyardRevisions = Object.freeze({
     'fb8e67ed5a1d7a2be9f650800f08d31229fe055d4f2186a7257c2bd1ffe1ce0e',
   'scripts/club-preview.mjs': '712cfd401e15b6e2c5e3d2ba7711fdff9e9a5fac1bd56bc5fbbde3ea01efca0d',
 });
+const lettersAdditions = Object.freeze({
+  'infra/migrations/031-letters-words2-club.sql':
+    'b3ef9a88920edfd55e9df6e71a06c5c039e0835e8f879cdcfa40bc612fceb89f',
+  'infra/builds/letters-words2.mjs':
+    '0a4e6bb61761edc68b94b34ebe75674d20039d463368a6461c6d9fb5567809e7',
+});
+const lettersRevisions = Object.freeze({
+  'scripts/competition.mjs': 'b46b6097c348fc2221c3c259319f35a8c96a3317f0f01c9ad63da4f768613756',
+  'scripts/platform.mjs': '69abda1c78ca5ae52baf9dda1b05fe356514112d19dd66dbe46268ee0ea4ec5d',
+  'scripts/deploy-tencent.mjs': '5cb3bbebe38b0319377717688db7540610b76e86f9056de7df2a4b3b707fcb13',
+  'infra/docker/carrom-preview.conf':
+    '375afe903ac297f77bb23b2cf0276e523280cae35740cbd98f4b9a0e7297cecc',
+  'scripts/club-preview.mjs': 'f655b2ffaa0fd4f393e406c03fb61851a27394d93728625fa09d50be19779880',
+});
 // The two landscape games share the preview proxy, channel tooling and a
 // single control migration. Require the exact before/after pair for each tool.
 const sortieInputs = Object.freeze({
   'scripts/platform.mjs': {
     group: 'sortieServices',
-    before: 'e785631e8e3cf8bdc9187becfc881de4529c0ce0c48cca2034682a8a66f3b5ea',
-    after: '8632391c2bdb2218cc0e81cd086167edfbfc62ee8c7e73a922d41c4014a62a9d',
+    before: '69abda1c78ca5ae52baf9dda1b05fe356514112d19dd66dbe46268ee0ea4ec5d',
+    after: 'e0799e424c933af87cf83aafd94e8c3f590f9d2b3dff2e3667960744a5049364',
   },
   'scripts/competition.mjs': {
     group: 'sortieServices',
-    before: 'ae3ef90293803ce9833cdf3b984cd481455b39c87220f32722f25029669e53ae',
-    after: '2e333395b5362da11f64644ea6851067485b1b3e3edd7d286c66fccd0dd85e10',
+    before: 'b46b6097c348fc2221c3c259319f35a8c96a3317f0f01c9ad63da4f768613756',
+    after: '2cd4674b69da8438aa62505aefd03255b988b6b0caca334bb13df8dbde640be5',
   },
   'scripts/deploy-tencent.mjs': {
     group: 'sortieServices',
-    before: 'b44fbe897c39c8428bbbcd783405164d832864fff28d11e3abd1501189316df8',
-    after: '3745a0766afc634546df90eebd787e9c91e390aed8543f62c4681b078f9416a2',
+    before: '5cb3bbebe38b0319377717688db7540610b76e86f9056de7df2a4b3b707fcb13',
+    after: '0283c7271dec668e1a9dad16f95e2cf5f2bccff79a4b8b03ec9b82bd5653ea79',
   },
   'infra/admin-console/migrations/011-sortie-control.sql': {
     group: 'sortieServices',
@@ -279,13 +293,13 @@ const sortieInputs = Object.freeze({
   },
   'infra/docker/carrom-preview.conf': {
     group: 'sortiePreview',
-    before: 'fb8e67ed5a1d7a2be9f650800f08d31229fe055d4f2186a7257c2bd1ffe1ce0e',
-    after: '76394dfca3eec67c4314061f8b9161c9320f0f803940f14647015886d011378e',
+    before: '375afe903ac297f77bb23b2cf0276e523280cae35740cbd98f4b9a0e7297cecc',
+    after: '571fef2f1027b6a5ba570f1628d5e535af220dbdc6ddaecaf1839b6616f6b6b7',
   },
   'scripts/club-preview.mjs': {
     group: 'sortiePreview',
-    before: '712cfd401e15b6e2c5e3d2ba7711fdff9e9a5fac1bd56bc5fbbde3ea01efca0d',
-    after: '344573f52cdba0418fb417d8131a81517f672ea2585f59d2d8304c9a574c92c7',
+    before: 'f655b2ffaa0fd4f393e406c03fb61851a27394d93728625fa09d50be19779880',
+    after: 'eca586d3f96f44dc3625792a34b2d1c240e44f1fa614e655ba3b6638821a1b40',
   },
   'scripts/competition-gateway.mjs': {
     group: 'sortiePreview',
@@ -294,8 +308,8 @@ const sortieInputs = Object.freeze({
   },
   'scripts/build-games.mjs': {
     group: 'builder',
-    before: '81368d18477e936d14dd15fd6c1ad06dcc61365a8944985355b748a39de5e137',
-    after: 'c5f0cd9ef0f0d3d07a0ce8f7b262b0c44380a0c7abd7e153abb99b74cf2f01e5',
+    before: '909d258c1f4a4d85696f64d3dafb2a583102b08366e5781ce07dbe1298bbecb2',
+    after: 'f951ecb8afa01c65984ea28b356cbc6cdce99034e807fdc15c4d477496a82332',
   },
   'game-build.local.mjs': {
     group: 'builder',
@@ -319,8 +333,8 @@ const sortieInputs = Object.freeze({
   },
   'scripts/h5-taptap-build.mjs': {
     group: 'h5',
-    before: 'f898c8ca273c7c58c3750ca02b8ff385660bd7ae1796aa39d7146c207533f71f',
-    after: 'f79b66e1947aa34a310301a51077ceb6f79505572102251e92673c6b9f54664b',
+    before: '6176545906e20733c63849b7a0a3b7a6336674c84c2ebbe4542efe176d21bf42',
+    after: '936c55ac8d7a60621e72b01a449e05e8eb1b955158137921798d67838a6d8709',
   },
   'scripts/h5-taptap-matrix.mjs': {
     group: 'h5',
@@ -348,6 +362,7 @@ export const isClubInput = (file) =>
   sortieModules.has(file) ||
   sortieSimulation.has(file) ||
   file === 'scripts/sortie-wechat.mjs' ||
+  Object.hasOwn(lettersAdditions, file) ||
   Object.hasOwn(courtyardMigrations, file) ||
   Object.hasOwn(courtyardRevisions, file) ||
   file === pagesEntry ||
@@ -370,29 +385,45 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
       return expected ? input.group : null;
     }
   }
+  if (Object.hasOwn(lettersAdditions, file)) {
+    if (readBaseEntry?.(file) !== '' || digest(readHead(file)) !== lettersAdditions[file])
+      return null;
+    return file.startsWith('infra/builds/') ? 'lettersBuild' : 'lettersServices';
+  }
   if (Object.hasOwn(courtyardMigrations, file)) {
     return readBaseEntry?.(file) === '' && digest(readHead(file)) === courtyardMigrations[file]
       ? 'courtyardServices'
       : null;
   }
+  const letters =
+    Object.hasOwn(lettersRevisions, file) && digest(readHead(file)) === lettersRevisions[file];
   if (
-    Object.hasOwn(courtyardRevisions, file) &&
-    digest(readHead(file)) === courtyardRevisions[file]
+    letters ||
+    (Object.hasOwn(courtyardRevisions, file) && digest(readHead(file)) === courtyardRevisions[file])
   ) {
     const base = digest(readBase(file));
+    const previousClub = letters && base === courtyardRevisions[file];
     if (Object.hasOwn(rescueServiceReviews, file))
-      return [
-        bundReviews[file],
-        chaseReviews[file],
-        skyboundReviews[file].after,
-        rescueServiceReviews[file],
-      ].includes(base)
-        ? 'courtyardServices'
+      return previousClub ||
+        [
+          bundReviews[file],
+          chaseReviews[file],
+          skyboundReviews[file].after,
+          rescueServiceReviews[file],
+        ].includes(base)
+        ? letters
+          ? 'lettersServices'
+          : 'courtyardServices'
         : null;
     const index = localPreviewReviews[file].indexOf(base);
     const previous = file === 'infra/docker/carrom-preview.conf' ? [1, 3, 4] : [1, 2];
-    return base === bundReviews[file] || base === chaseReviews[file] || previous.includes(index)
-      ? 'courtyardPreview'
+    return previousClub ||
+      base === bundReviews[file] ||
+      base === chaseReviews[file] ||
+      previous.includes(index)
+      ? letters
+        ? 'lettersPreview'
+        : 'courtyardPreview'
       : null;
   }
   if (file === pagesEntry) {

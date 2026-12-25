@@ -1,3 +1,4 @@
+import { savedValue } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, browserOptions, continueGame, pauseGame, goHome, activate } from './browser-helpers.mjs';
 import { miniIslands } from '../challenge.js';
@@ -6,7 +7,7 @@ const base=process.env.GAME_URL||'http://127.0.0.1:4175/';
 const browser=await chromium.launch(browserOptions);
 const errors=[];
 const board=page=>page.locator('.tile').evaluateAll(tiles=>tiles.map(tile=>({id:tile.dataset.tileId,left:tile.style.left,top:tile.style.top,z:tile.style.zIndex,selected:tile.getAttribute('aria-pressed')})));
-const data=(page,key)=>page.evaluate(key=>localStorage.getItem(key),key);
+const data=savedValue;
 const mini=async page=>JSON.parse(await data(page,'ciyu-mini-v1'));
 try{
  const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});

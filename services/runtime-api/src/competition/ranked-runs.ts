@@ -297,7 +297,7 @@ export function createRankedRuns(
       );
     },
     /** Trusted maintenance only: no HTTP route; recheck inside the repository row lock. */
-    retireExpired(owner: string, game: string, id: string) {
+    retireExpired(owner: string, game: string, id: string, checkNightIdle = false) {
       return repository.mutate(
         id,
         async (tx) => {
@@ -312,19 +312,22 @@ export function createRankedRuns(
             !retainedRule(rules, game, tx.run.version, release?.ranked)
           )
             throw new CompetitionError('RULE_VERSION_CHANGED');
+          const idle = checkNightIdle && game === 'night-overwatch' && (await tx.nightIdle?.());
           if (
-            tx.run.status === 'active' &&
-            !tx.run.settlement &&
-            (rankedRunDeadline(tx.run) <= now() ||
-              !retainedRule(rules, game, tx.run.version, release?.ranked))
+            idle ||
+            rankedRunDeadline(tx.run) <= now() ||
+            !retainedRule(rules, game, tx.run.version, release?.ranked)
           ) {
             if (!tx.run.loadoutStarted) await tx.releaseLoadout?.();
-            tx.run.expiresAt = rankedRunDeadline(tx.run);
+            tx.run.expiresAt = idle
+              ? Math.min(now(), rankedRunDeadline(tx.run))
+              : rankedRunDeadline(tx.run);
             tx.run.status = 'finished';
           }
           return { ...view(tx.run), settlement: tx.run.settlement ?? null };
         },
         owner,
+        checkNightIdle ? 'night-idle' : undefined,
       );
     },
   };

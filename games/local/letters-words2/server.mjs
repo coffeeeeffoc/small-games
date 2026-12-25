@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
 const assets = new Map([
@@ -14,14 +14,23 @@ const assets = new Map([
   ['library.js', 'text/javascript; charset=utf-8'],
   ['competition-renderer.js', 'text/javascript; charset=utf-8'],
   ['favicon.svg', 'image/svg+xml'],
+  ['assets/english-dict/LICENSE-ECDICT.txt', 'text/plain; charset=utf-8'],
+  ['assets/english-dict/LICENSE-SCHOOL.txt', 'text/plain; charset=utf-8'],
   ['assets/ui/island.svg', 'image/svg+xml'],
 ]);
 
+for (const folder of ['voyage','assets/ui','assets/voice','assets/voice-banks']) {
+  const types={js:'text/javascript; charset=utf-8',webp:'image/webp',png:'image/png',mp3:'audio/mpeg',wav:'audio/wav',css:'text/css', bin:'application/octet-stream'};
+  for (const file of await readdir(new URL('./'+folder+'/',import.meta.url))) {
+    const type=types[file.split('.').at(-1)];
+    if(type && /^[a-z0-9-]+\.[a-z0-9]+$/.test(file))assets.set(folder+'/'+file,type);
+  }
+}
 function assetFor(requestPath) {
   const path = decodeURIComponent(requestPath.split('?')[0]);
   const asset = path === '/' ? 'index.html' : path.slice(1);
   // Exact filenames keep traversal, absolute paths and private files outside the public surface.
-  return path.startsWith('/') && (assets.has(asset) || /^assets\/english-dict\/(catalog\.json|books\/[A-Za-z0-9_-]+\.json)$/.test(asset)) ? asset : null;
+  return path.startsWith('/') && (assets.has(asset) || /^assets\/english-dict\/(catalog\.json|senior\.json|school\.json|books\/[A-Za-z0-9_-]+\.json)$/.test(asset)) ? asset : null;
 }
 
 if (process.argv.includes('--check')) {
@@ -51,7 +60,7 @@ if (process.argv.includes('--check')) {
     }
     if (!asset) return sendError(404, 'Not found');
     try {
-      const content = await readFile(new URL(asset, import.meta.url));
+      const content = await readFile(new URL(asset==='voyage/wallet.js'?'../carrom-club/src/club-wallet.mjs':asset, import.meta.url));
       response.writeHead(200, {
         'Content-Type': assets.get(asset) || 'application/json; charset=utf-8',
         'Content-Length': content.length,

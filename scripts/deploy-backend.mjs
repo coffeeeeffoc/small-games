@@ -42,6 +42,7 @@ export function backendInput(args) {
       check: { type: 'boolean' },
       rollback: { type: 'string' },
       'platform-config-file': { type: 'string' },
+      'retain-idle-night': { type: 'boolean' },
       help: { type: 'boolean' },
     },
   });
@@ -55,6 +56,14 @@ export function backendInput(args) {
   );
   assert([values.prepare, values.check, values.rollback].filter(Boolean).length <= 1, 'ARGUMENTS');
   if (values.rollback) assert(/^[a-z0-9-]{1,100}$/.test(values.rollback), 'ARGUMENTS');
+  if (values['retain-idle-night'])
+    assert(
+      values.services === 'runtime' &&
+        !values.check &&
+        !values.prepare &&
+        values['platform-config-file'] === undefined,
+      'ARGUMENTS',
+    );
   if (!values.check && !values.rollback) {
     try {
       releaseVersion(values.version);
@@ -80,6 +89,7 @@ export function backendInput(args) {
           ? 'rollback'
           : 'execute',
     services,
+    ...(values['retain-idle-night'] ? { retainIdleNight: true } : {}),
     ...(!values.check && !values.rollback ? { backendVersion: values.version } : {}),
     release: values.rollback,
     ...(values['platform-config-file']
@@ -401,6 +411,7 @@ export async function main(args = process.argv.slice(2)) {
       timeout: 900000,
       input: await currentRunner('--rollback', {
         release: input.release,
+        ...(input.retainIdleNight ? { retainIdleNight: true } : {}),
         services: input.services,
         caddyDirectory: config.caddyDirectory,
       }),
@@ -476,6 +487,7 @@ export async function main(args = process.argv.slice(2)) {
     timeout: 2700000,
     input: await currentRunner('--execute', {
       release,
+      ...(input.retainIdleNight ? { retainIdleNight: true } : {}),
       sourceSHA: head,
       services: input.services,
       caddyDirectory: config.caddyDirectory,

@@ -1,3 +1,4 @@
+import { lettersCampaign } from './letters-campaign.mjs';
 import { patrolChallenges, chessChallenges, courtyardChallenges } from './club-challenges.mjs';
 import * as rescue from '../../../games/local/cage-rescue/src/core.mjs';
 import * as tower from '../../../games/local/tower-brake/engine.mjs';
@@ -146,4 +147,5 @@ export const rankedRules = [
   patrolChallenges,
   chessChallenges,
   courtyardChallenges,
+  lettersCampaign,
 ];

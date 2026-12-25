@@ -11,6 +11,7 @@ export const clubGames = [
   'chase-thief',
   'travel-bund',
   'courtyard-chess',
+  'letters-words2',
   'ashfall-front',
   'vibeJam-myself-nullrange',
   'cage-rescue',
@@ -27,6 +28,9 @@ export const testApiRoutes = [
   '/games/courtyard-chess',
   '/games/courtyard-chess/club/rankings',
   '/games/courtyard-chess/rooms',
+  '/games/letters-words2',
+  '/games/letters-words2/club/rankings',
+  '/games/letters-words2/rooms',
   '/games/carding-car',
   '/boards/carding-car',
 ];

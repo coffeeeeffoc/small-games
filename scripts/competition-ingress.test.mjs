@@ -227,6 +227,10 @@ test('public paths cover registered game, identity, TCT and carrom endpoints and
     'carrom/club/lessons/finish',
     'carrom/club/rooms/ABCDEF012345/emotes',
     'carrom/club/wallet',
+    'games/letters-words2/club',
+    ...['wallet', 'presence', 'friends', 'rankings', 'messages', 'rooms/ABCDEF012345/emotes'].map(
+      (path) => 'games/letters-words2/club/' + path,
+    ),
     'carrom/rooms/join',
     'carrom/rooms/ABCDEF012345/shoot',
   ])
@@ -235,6 +239,9 @@ test('public paths cover registered game, identity, TCT and carrom endpoints and
   for (const route of [
     '/health',
     '/kart',
+    '/small-games/v1/games/letters-words2/club/lessons/start',
+    '/api/competition/v1/games/letters-words/club/wallet',
+    '/small-games/v1/games/letters-words2/club/wallet/credit',
     '/releases/',
     '/api/runtime/releases/project',
     '/api/competition/v1/games/other/diary',
@@ -418,6 +425,8 @@ test('management stays on its sole origin with finite APIs and no SPA API fallba
     '/api/control/game-announcements/cops-robbers',
     '/api/control/game-announcements/cops-robbers-realtime/draft',
     '/api/control/game-announcements/xiangqi-five/publish',
+    '/api/control/game-announcements/letters-words2/draft',
+    '/api/control/game-announcements/letters-words2/publish',
     '/api/control/game-announcements/my-orchard',
     '/api/control/game-announcements/my-orchard/publish',
     '/api/control/carrom-announcements/publish',

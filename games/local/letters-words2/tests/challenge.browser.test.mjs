@@ -1,3 +1,4 @@
+import { savedValue } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, browserOptions, continueGame, pauseGame } from './browser-helpers.mjs';
 import { restoreProgress, findSpelling } from '../engine.js';
@@ -17,19 +18,19 @@ async function context(options = {}) {
   return result;
 }
 const board = page => page.locator('.tile').evaluateAll(tiles => tiles.map(tile => ({ id: tile.dataset.tileId, char: tile.dataset.char, left: tile.style.left, top: tile.style.top, z: tile.style.zIndex, selected: tile.getAttribute('aria-pressed') })));
-const daily = page => page.evaluate(() => JSON.parse(localStorage.getItem('ciyu-daily-v1')));
+const daily = async page => JSON.parse(await savedValue(page,'ciyu-daily-v1'));
 try {
   const first = await context({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   const page = await first.newPage();
   await page.goto(base);
   await continueGame(page);
   await page.locator('.tile[aria-disabled="false"]').first().tap();
-  const free = await page.evaluate(() => localStorage.getItem('ciyu-progress'));
+  const free = await savedValue(page,'ciyu-progress');
   const freeBoard = await board(page);
   await page.goto(invite.href);
   const initial = await board(page);
   assert.equal((await daily(page)).challenge, '2026-10-01');
-  assert.equal(await page.evaluate(() => localStorage.getItem('ciyu-progress')), free, 'opening an invitation preserves the ordinary partial game');
+  assert.equal(await savedValue(page,'ciyu-progress'), free, 'opening an invitation preserves the ordinary partial game');
   const second = await context({ viewport: { width: 1280, height: 900 } });
   const friend = await second.newPage();
   await friend.goto(invite.href);
@@ -69,7 +70,7 @@ try {
   await page.locator('#pause-button').tap();
   await page.locator('#daily-exit').tap();
   assert.deepEqual(await board(page), freeBoard, 'leaving a daily island restores the original ordinary partial board');
-  assert.equal(await page.evaluate(() => localStorage.getItem('ciyu-progress')), free);
+  assert.equal(await savedValue(page,'ciyu-progress'), free);
   await page.reload();
   assert.deepEqual(await board(page), freeBoard);
   await page.goto(`${base}?daily=2026-02-29&v=1`);
@@ -77,7 +78,7 @@ try {
   assert.deepEqual(await board(page), freeBoard, 'invalid invitations do not discard saved ordinary progress');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
-  const canceled = await context();
+  const canceled = await context({hasTouch:true});
   await canceled.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('cancel', 'AbortError')) }));
   const cancelPage = await canceled.newPage();
   await cancelPage.goto(invite.href);

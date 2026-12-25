@@ -1,4 +1,5 @@
 import { publishedNightRelease, type NightRelease } from './night-release.js';
+import { waitingDeadline } from './night-idle.js';
 import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
@@ -86,7 +87,7 @@ export function createNightChat(
               (!data.rematchMembers || data.rematchMembers.includes(playerIdOf(auth))) &&
               occupants.length > 0 &&
               occupants.length < 2 &&
-              data.deadline > now(),
+              waitingDeadline(data) > now(),
           };
         }
         const profile = publicProfile(row);
@@ -201,7 +202,7 @@ export function createNightChat(
             (policy && (current.killEpoch ?? 0) !== policy.killEpoch) ||
             current.visibility === 'private' ||
             !['waiting', 'finished', 'abandoned'].includes(current.status) ||
-            current.deadline <= now() ||
+            waitingDeadline(current) <= now() ||
             occupants.length >= 2 ||
             occupants.some(
               (member) =>

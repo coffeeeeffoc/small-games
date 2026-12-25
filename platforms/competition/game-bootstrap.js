@@ -19,7 +19,18 @@ export function connectGameServices() {
       }
     }
   };
-  const services = createGameServices({ gameId: config.game, storage, onRequest });
+  const services = createGameServices({
+    gameId: config.game,
+    storage,
+    onRequest,
+    ...(config.game === 'letters-words2'
+      ? {
+          ruleVersion: 'island-route-v1',
+          multiplayerVersion: 'basic-18-v1',
+          storage: globalThis.__ciyuIdentity,
+        }
+      : {}),
+  });
   let status = 'connecting',
     metadata,
     error;
@@ -67,7 +78,12 @@ if (typeof window !== 'undefined') {
   const connect = () => {
     globalThis.SmallGamesServices = connectGameServices();
   };
-  if (globalThis.__COMPETITION_CONFIG__?.game === 'night-overwatch') {
+  if (
+    globalThis.__COMPETITION_CONFIG__?.game === 'letters-words2' &&
+    globalThis.__ciyuIdentityReady
+  ) {
+    void globalThis.__ciyuIdentityReady.then(connect);
+  } else if (globalThis.__COMPETITION_CONFIG__?.game === 'night-overwatch') {
     if (globalThis.__nightStorageReady)
       void globalThis.__nightStorageReady.then(connect).catch(() => {});
   } else if (

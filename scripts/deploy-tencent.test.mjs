@@ -77,6 +77,7 @@ test('the deployment staging loop copies every migration including generic draft
       '028-chase-thief-club.sql',
       '029-travel-bund-club.sql',
       '030-courtyard-chess-club.sql',
+      '031-letters-words2-club.sql',
       '032-sortie-club.sql',
     ];
     assert.deepEqual((await readdir(path.join(directory, 'migrations'))).sort(), expected);

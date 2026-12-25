@@ -39,7 +39,6 @@ it('packages an executable carrom rule with its engine and content, without ship
         'games/local/flick-arena/src/engine.mjs',
         'games/local/carding-car/assets/scripts/main.ts',
         'games/local/cops-robbers-realtime/src/engine.js',
-        'games/local/letters-words2/engine.js',
         'games/local/vibeJam-myself-history-guess/src/engine.js',
         'games/local/vibeJam-myself-history-guess/public/data.json',
       ].map((name) => writeFixture(name)),
@@ -56,6 +55,10 @@ it('packages an executable carrom rule with its engine and content, without ship
     ]);
     for (const name of [
       'services/runtime-api/rules/carrom.mjs',
+      'services/runtime-api/rules/letters-campaign.mjs',
+      'games/local/letters-words2/engine.js',
+      'games/local/letters-words2/challenge.js',
+      'games/local/letters-words2/voyage/campaign.js',
       'services/runtime-api/rules/ranked-games.mjs',
       'services/runtime-api/rules/club-challenges.mjs',
       'games/submodules/xiangqi-five/game.js',
@@ -146,6 +149,7 @@ it('packages an executable carrom rule with its engine and content, without ship
       'cops-robbers',
       'xiangqi-five',
       'courtyard-chess',
+      'letters-words2',
     ]);
     for (const item of rankedRules.filter((rule: { id: string }) =>
       ['cage-rescue', 'tower-brake'].includes(rule.id),

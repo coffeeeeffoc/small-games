@@ -1,3 +1,11 @@
 # Preserve exact downloaded bytes for SHA-256 verification.
 assets/english-dict/**/*.json -text
 assets/english-dict/*.json -text
+assets/voice-banks/*.bin -text
+voyage/atlas-id.js text eol=lf
+voyage/speaker-index.js text eol=lf
+voyage/web-banks.js text eol=lf
+data/school/* text eol=lf
+data/spoken.jsonl text eol=lf
+publishing/SHA256SUMS text eol=lf
+publishing/copy/*.md text eol=lf

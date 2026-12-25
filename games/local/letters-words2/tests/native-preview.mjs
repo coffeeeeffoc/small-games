@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const gameRoot = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
-const mime = { '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.wav': 'audio/wav', '.webp': 'image/webp' };
+const mime = { '.mp3':'audio/mpeg', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.wav': 'audio/wav', '.webp': 'image/webp' };
 
 // Test-only browser adapter: production renderer draws into the real Canvas2D context;
 // pointer events become the same SDK TouchStart/Move/End/Cancel events as native tests.
@@ -55,9 +55,11 @@ export async function startNativePreviewServer({ port = 4321 } = {}) {
     try { pathname = decodeURIComponent(new URL(request.url || '/', 'http://127.0.0.1').pathname); } catch { response.writeHead(400); response.end(); return; }
     if (pathname === '/') { response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); response.end(request.method === 'HEAD' ? undefined : html); return; }
     let file;
-    if (/^\/[A-Za-z0-9._-]+\.(js|png|wav|webp|svg)$/.test(pathname) || /^\/assets\/[A-Za-z0-9_./-]+\.(json|png|svg|webp|wav)$/.test(pathname)) file = path.resolve(gameRoot, '.' + pathname);
-    else if (/^\/platforms\/competition\/(native|client|format)\.js$/.test(pathname) || pathname === '/services/runtime-api/rules/letters.mjs' || pathname === '/games/local/letters-words2/engine.js') file = path.resolve(repositoryRoot, '.' + pathname);
-    const inside = file && (file.startsWith(gameRoot + path.sep) || file.startsWith(path.join(repositoryRoot, 'platforms/competition') + path.sep) || file === path.join(repositoryRoot, 'services/runtime-api/rules/letters.mjs'));
+    if (/^\/(voyage\/)?[A-Za-z0-9._-]+\.(js|png|wav|webp|svg)$/.test(pathname) || /^\/assets\/[A-Za-z0-9_./-]+\.(json|png|svg|webp|wav|mp3)$/.test(pathname)) file = path.resolve(gameRoot, '.' + pathname);
+    else if (/^\/platforms\/competition\/(native|client|format|avatars)\.js$/.test(pathname) || pathname === '/services/runtime-api/rules/letters.mjs' || pathname === '/games/local/letters-words2/engine.js') file = path.resolve(repositoryRoot, '.' + pathname);
+    const wallet=path.join(repositoryRoot,'games/local/carrom-club/src/club-wallet.mjs');
+    if(pathname==='/voyage/wallet.js')file=wallet;
+    const inside = file && (file===wallet||file.startsWith(gameRoot + path.sep) || file.startsWith(path.join(repositoryRoot, 'platforms/competition') + path.sep) || file === path.join(repositoryRoot, 'services/runtime-api/rules/letters.mjs'));
     if (!inside || pathname.includes('..')) { response.writeHead(404); response.end(); return; }
     try { const content = await readFile(file); response.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); response.end(request.method === 'HEAD' ? undefined : content); }
     catch { response.writeHead(404); response.end(); }

@@ -88,6 +88,7 @@ export type RunView = {
 };
 export type Receipt = { hash: string; response: RunView };
 export type RunTransaction = {
+  nightIdle?(): Promise<boolean>;
   consumeLoadout?(): Promise<void>;
   releaseLoadout?(): Promise<void>;
   reward?(result: Settlement): Promise<void>;
@@ -103,6 +104,11 @@ export type RunRepository = {
     auth?: PlayerAuth,
     initialize?: (release?: import('./night-release.js').NightRelease) => Promise<void>,
   ): Promise<RankedRun>;
-  mutate<T>(id: string, change: (tx: RunTransaction) => Promise<T>, auth?: PlayerAuth): Promise<T>;
+  mutate<T>(
+    id: string,
+    change: (tx: RunTransaction) => Promise<T>,
+    auth?: PlayerAuth,
+    maintenance?: 'night-idle',
+  ): Promise<T>;
 };
 import type { PlayerAuth } from './auth.js';

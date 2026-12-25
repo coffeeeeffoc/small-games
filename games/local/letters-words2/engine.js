@@ -24,7 +24,8 @@ export function validateEntries(entries) {
     }
     if (seen.has(word)) throw new Error(`单词「${word}」重复了，请保留一行。`);
     seen.add(word);
-    return { word, meaning, ...(displayWord !== word ? { displayWord } : {}) };
+    const phonetic = typeof entry.phonetic === 'string' ? entry.phonetic.trim().slice(0, 180) : '';
+    return { word, meaning, ...(displayWord !== word ? { displayWord } : {}), ...(phonetic ? { phonetic } : {}) };
   });
   if (normalized.reduce((total, entry) => total + letters(entry.word).length, 0) > 80) {
     throw new Error('这组单词的字母和符号总数不能超过 80 个，请减少几个单词。');

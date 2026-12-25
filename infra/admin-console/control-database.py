@@ -663,6 +663,7 @@ RUNTIME_MIGRATIONS = {
     '028-chase-thief-club.sql': '07c586783ef31a800a5094d8973922f6fc97d6c4f7cfe186ee04bec33fab9c52',
     '029-travel-bund-club.sql': '7c1da3d841ce27e813b2e92e6cd3a5def30e0a8a37521f85789b978aa8ea34ba',
     '030-courtyard-chess-club.sql': '958766680172424a6a99c151222f5f2e73fec325ef0ee380a624dd0c4611f47d',
+    '031-letters-words2-club.sql': 'b3ef9a88920edfd55e9df6e71a06c5c039e0835e8f879cdcfa40bc612fceb89f',
     '032-sortie-club.sql': '1cf000333eff3dc2f2c746ebfa123031aeefb817f7c32904ec88e14908ef9d90',
 }
 
@@ -691,10 +692,21 @@ END $ids$;
 '''
 
 
-def runtime_domain_migration(release):
+def runtime_domain_migration(release, *, historical_proof=False):
     manifest = json_value((release / 'manifest.json').read_bytes())
     bodies = []
+    # A schema10 receipt may predate the bulletin-only additions at 031/032.
+    # Reconstruct the recorded prefix, never a gap or a new partial release.
+    seeds = ('031-letters-words2-club.sql', '032-sortie-club.sql')
+    tail = set()
+    if historical_proof:
+        for seed in reversed(seeds):
+            if 'migrations/' + seed in manifest['files']:
+                break
+            tail.add(seed)
     for name, checksum in RUNTIME_MIGRATIONS.items():
+        if name in tail:
+            continue
         file = release / 'migrations' / name
         require(file.is_file() and file.resolve(strict=True) == file, 'CONTROL_MIGRATION_ARTIFACT')
         raw = file.read_bytes()
@@ -715,7 +727,7 @@ def runtime_domain_migration(release):
 
 def verify_runtime_domain(release, pg, proof=None, *, allow_pending_sessions=False):
     directory = PRIVATE / release.name
-    manifest, checksum, _ = runtime_domain_migration(release)
+    manifest, checksum, _ = runtime_domain_migration(release, historical_proof=proof is None)
     if proof is None:
         completed = directory / 'runtime-domain-complete.json'
         private_metadata(completed)
@@ -750,7 +762,7 @@ def check_runtime_domain(pg):
     # the actual runtime/management role contract before allowing activation.
     require(psql(pg, """BEGIN READ ONLY;
 SELECT (SELECT count(*) FROM carrom_operations.game_bulletins WHERE game IN
- ('cops-robbers','cops-robbers-realtime','xiangqi-five','tetracube','skybound-odyssey','my-orchard','cage-rescue','chase-thief','travel-bund','courtyard-chess','ashfall-front','vibeJam-myself-nullrange'))=12
+ ('cops-robbers','cops-robbers-realtime','xiangqi-five','tetracube','skybound-odyssey','my-orchard','cage-rescue','chase-thief','travel-bund','courtyard-chess','letters-words2','ashfall-front','vibeJam-myself-nullrange'))=13
  AND (SELECT count(*) FROM carrom_operations.bulletins WHERE singleton)=1
  AND has_table_privilege('runtime_app','carrom_operations.game_published','SELECT')
  AND NOT has_table_privilege('runtime_app','carrom_operations.game_bulletins','SELECT')

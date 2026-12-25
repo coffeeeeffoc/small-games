@@ -10,6 +10,7 @@ import { CompetitionError } from '../competition/types.js';
 import type { RankedRun, Settlement } from '../competition/ranked-types.js';
 import type { Room, Shot } from './types.js';
 import { creditClubGame } from './wallet.js';
+import { boardSizes, duelWinRate } from './board-rules.js';
 
 type Database = ReturnType<typeof openDatabase>['db'];
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -68,7 +69,10 @@ export async function recordRankedClear(
   const { game, board, state, playerId } = run;
   let score: number;
   let elapsed: number;
-  if (
+  if (game === 'letters-words2' && board === 'campaign') {
+    score = (state as { correct: number }).correct * 100;
+    elapsed = now() - run.createdAt;
+  } else if (
     (game === 'ashfall-front' ||
       game === 'vibeJam-myself-nullrange' ||
       game === 'chase-thief' ||
@@ -135,26 +139,7 @@ export async function clubBoard(
   raw: unknown,
 ) {
   const { board, mode, level } = gameBoard.parse(raw);
-  const sizes: Record<string, number> =
-    game === 'ashfall-front'
-      ? { campaign: 23 }
-      : game === 'vibeJam-myself-nullrange'
-        ? { campaign: 6 }
-        : game === 'travel-bund'
-          ? { campaign: 12 }
-          : game === 'skybound-odyssey'
-            ? { campaign: 4 }
-            : game === 'cage-rescue'
-              ? { campaign: 30 }
-              : game === 'tetracube' || game === 'chase-thief'
-                ? { campaign: 18 }
-                : game === 'cops-robbers'
-                  ? { campaign: 120, relay: 120, quick: 120 }
-                  : game === 'xiangqi-five'
-                    ? { tactics: 8 }
-                    : game === 'courtyard-chess'
-                      ? { tactics: 16 }
-                      : { challenge: 100, quick: 3 };
+  const sizes = boardSizes(game);
   const duel = board === 'points' || board === 'win-rate';
   if (
     duel
@@ -173,16 +158,13 @@ export async function clubBoard(
       : sql`select player_id,max(level) as value from runtime.club_clears where ${filter} group by player_id`,
     'level-time': sql`select player_id,elapsed_ms as value from runtime.club_clears where ${filter} and level=${level ?? 0}`,
     'level-score': sql`select player_id,score as value from runtime.club_clears where ${filter} and level=${level ?? 0}`,
-    points: sql`select player_id,score as value from runtime.competition_best where board=${duelBoard}`,
-    'win-rate': sql`select (p->>'id')::uuid as player_id,100.0*count(*) filter(where p->'result'->>'score'='3')/count(*) as value,
-        count(*) filter(where p->'result'->>'score'='3') as wins,count(*) as played
-        from runtime.competition_matches m cross join lateral jsonb_array_elements(m.data->'players') p
-        where m.board=${duelBoard} and m.data->>'rated'='true' group by p->>'id'`,
+    points: sql`select player_id,score as value,secondary from runtime.competition_best where board=${duelBoard}`,
+    'win-rate': duelWinRate(game, duelBoard),
   };
   const scores = sources[board],
     direction = board === 'level-time' ? sql`asc` : sql`desc`;
   const rows = await tx.execute(sql`with scores as (${scores}), ranked as (
-    select p.id,p.display_name,p.carrom_public_id,s.*,row_number() over (order by s.value ${direction},p.carrom_public_id) as rank
+    select p.id,p.display_name,p.carrom_public_id,s.*,row_number() over (order by s.value ${direction}${game === 'letters-words2' && board === 'points' ? sql`,s.secondary asc` : sql``},p.carrom_public_id) as rank
     from scores s join runtime.competition_players p on p.id=s.player_id)
     select * from ranked where rank<=200 or id=${owner} order by rank`);
   const entries = rows.map((row) => ({
@@ -191,6 +173,9 @@ export async function clubBoard(
     publicId: String(row.carrom_public_id),
     name: publicProfile(row).nickname,
     value: Math.round(Number(row.value) * 100) / 100,
+    ...(game === 'letters-words2' && board === 'points'
+      ? { elapsedMs: Number(row.secondary) }
+      : {}),
     wins: Number(row.wins ?? 0),
     played: Number(row.played ?? 0),
   }));

@@ -71,6 +71,8 @@ const sources = {
     'games/local/cops-robbers/src',
     'games/local/cops-robbers-realtime/src',
     'games/local/letters-words2/engine.js',
+    'games/local/letters-words2/challenge.js',
+    'games/local/letters-words2/voyage/campaign.js',
     'games/local/vibeJam-myself-history-guess/src',
     'games/local/vibeJam-myself-history-guess/public',
     'games/submodules/xiangqi-five/game.js',

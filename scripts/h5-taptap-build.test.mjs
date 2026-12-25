@@ -240,6 +240,22 @@ test('homebound H5 compiler receives only its explicit Creator artifact and adve
   assert.equal(env.OTHER_PRIVATE_TOKEN, undefined);
 });
 
+test('only the vocabulary game receives its two public mirror settings', () => {
+  const input = {
+    CIYU_ASSET_URL: 'https://static.example.org/ciyu-123',
+    CIYU_BOOK_MIRROR: '1',
+    CIYU_PRIVATE_TOKEN: 'omit',
+    COS_SECRET_KEY: 'omit',
+  };
+  const stage = compilerEnvironment(input, ['letters-words2', 'tetracube']);
+  const env = compilerEnvironment(stage, ['letters-words2']);
+  assert.equal(env.CIYU_ASSET_URL, input.CIYU_ASSET_URL);
+  assert.equal(env.CIYU_BOOK_MIRROR, '1');
+  assert.equal(env.CIYU_PRIVATE_TOKEN, undefined);
+  assert.equal(env.COS_SECRET_KEY, undefined);
+  assert.equal(compilerEnvironment(stage, ['tetracube']).CIYU_ASSET_URL, undefined);
+});
+
 test('Tetracube H5 compiler preserves its explicit artifact and advertisement configuration', () => {
   const env = compilerEnvironment({
     TETRACUBE_PREBUILT_DIR: '/verified/tetracube',

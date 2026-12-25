@@ -11,6 +11,7 @@ export const sharedClubGames = [
   'chase-thief',
   'travel-bund',
   'courtyard-chess',
+  'letters-words2',
   'ashfall-front',
   'vibeJam-myself-nullrange',
 ] as const;
