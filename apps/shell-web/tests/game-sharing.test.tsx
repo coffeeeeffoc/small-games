@@ -281,6 +281,11 @@ it('only passes one well-formed orchard postcard to the visitor', () => {
   expect(publicGameQuery('my-orchard', 'visit=not-a-card')).toBe('');
   expect(standaloneGameEntry('my-orchard', params)).toContain('index.html?' + params);
   expect(publicGameQuery('my-orchard', params + '&grove=A')).toBe('');
+  expect(publicGameQuery('my-orchard', params + '&cultivars=' + 'A'.repeat(42))).toBe('');
+  const short = 'visit=v2xxxxxxxxxx&cultivars=' + 'A'.repeat(42);
+  expect(publicGameQuery('my-orchard', short)).toBe(short);
+  expect(publicGameQuery('my-orchard', short + 'a')).toBe('');
+  expect(publicGameQuery('my-orchard', short + '&cultivars=' + 'A'.repeat(42))).toBe('');
 });
 
 it('routes a full orchard as a single public snapshot across both URL fields', () => {
@@ -292,6 +297,15 @@ it('routes a full orchard as a single public snapshot across both URL fields', (
   bytes.push(bytes.reduce((n, b) => (n * 31 + b) & 255, 0));
   const code = 'v2' + Buffer.from(bytes).toString('base64url');
   const query = 'visit=' + code.slice(0, 250) + '&grove=' + code.slice(250);
+  const bits = Array(42).fill(1);
+  bits.push([...bytes, ...bits].reduce((n, b) => (n * 31 + b) & 255, 0));
+  const extended = query + '&cultivars=' + Buffer.from(bits).toString('base64url');
+  const path = standaloneGameEntry(
+    id,
+    parseGameRoute(gameRouteHash(id, extended + '&dev=1'))!.search,
+  );
+  expect(new URL(gameShareUrl(id, new URL(path, entry).href)).search).toBe('?' + extended);
+  expect(publicGameQuery(id, extended + 'a')).toBe('');
   const hash = gameRouteHash(id, query + '&dev=1&session=private&coins=100');
   expect(hash).toBe('#/games/' + id + '?' + query);
   const route = parseGameRoute(hash)!;

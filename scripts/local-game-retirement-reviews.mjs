@@ -1,6 +1,11 @@
-// The three-dimensional orchard replaces these 2D images from 438ee87a and 82552815.
+// Reviewed orchard image and audio replacements (438ee87a, 82552815, 77f9b7cd).
 // Bind binary assets by their Git blob IDs instead of decoding them as text.
 export const orchardAssetRetirementBlobs = Object.freeze({
+  'games/local/my-orchard/creator/art/warblers.mp3': 'c4c2e1410d199478f284d7fc7b434e87555edfa0',
+  'games/local/my-orchard/publishing/gameplay/screenshots/peach.jpg':
+    '78b89dd593e8cc71103fdd9f138c65b70455c4a6',
+  'games/local/my-orchard/publishing/gameplay/screenshots/stars.jpg':
+    'a0a43c4e6cda8a3d4463513edfd0c5efc63991ac',
   'games/local/my-orchard/creator/art/livestock.png': '4087e7ae60b15fc83aa64d8c05a745c1916285d4',
   'games/local/my-orchard/creator/art/riding.png': '836dc34d3cd745093807cb172032ac14b989a25c',
   'games/local/my-orchard/creator/art/artpet0.png': '591c71210205b69075b96c422a7f1eba7f77c42d',

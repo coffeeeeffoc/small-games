@@ -8,33 +8,44 @@ import {
 } from './local-game-retirement-scope.mjs';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
-test('only reviewed livestock and riding cards retire when the orchard uses skeletal meshes', async () => {
-  const { localRetirementFileScopes } = await import('./local-game-retirement-scope.mjs');
-  const { execFileSync } = await import('node:child_process');
-  const baseCommit = '8255281513ddbff552d9c33cba6ca665c51d23e6';
-  const changedPaths = ['livestock', 'riding'].map(
-    (id) => 'games/local/my-orchard/creator/art/' + id + '.png',
-  );
-  const readBaseEntry = (file) =>
-    execFileSync('git', ['ls-tree', baseCommit, '--', file], {
-      cwd: new URL('../', import.meta.url),
-      encoding: 'utf8',
-    });
-  const context = { baseCommit, changedPaths, readBaseEntry, headHasPath: () => false };
-  const scopes = localRetirementFileScopes(context);
-  for (const file of changedPaths) {
-    assert.deepEqual(scopes.get(file), ['games/local/my-orchard']);
-    assert(isReviewedLocalRetirementDeletion({ status: 'D', paths: [file] }, scopes));
-  }
-  assert.equal(localRetirementFileScopes({ ...context, headHasPath: () => true }).size, 0);
-  assert.equal(
-    localRetirementFileScopes({
-      ...context,
-      readBaseEntry: (file) => readBaseEntry(file).replace(/blob \w+/, 'blob ' + '0'.repeat(40)),
-    }).size,
-    0,
-  );
-});
+for (const [baseCommit, replacements] of [
+  [
+    '8255281513ddbff552d9c33cba6ca665c51d23e6',
+    ['creator/art/livestock.png', 'creator/art/riding.png'],
+  ],
+  [
+    '77f9b7cd7fd9f7cd663424be5fdf8cac17408dd7',
+    [
+      'creator/art/warblers.mp3',
+      'publishing/gameplay/screenshots/peach.jpg',
+      'publishing/gameplay/screenshots/stars.jpg',
+    ],
+  ],
+])
+  test('only exact reviewed orchard media retire at ' + baseCommit.slice(0, 8), async () => {
+    const { localRetirementFileScopes } = await import('./local-game-retirement-scope.mjs');
+    const { execFileSync } = await import('node:child_process');
+    const changedPaths = replacements.map((path) => 'games/local/my-orchard/' + path);
+    const readBaseEntry = (file) =>
+      execFileSync('git', ['ls-tree', baseCommit, '--', file], {
+        cwd: new URL('../', import.meta.url),
+        encoding: 'utf8',
+      });
+    const context = { baseCommit, changedPaths, readBaseEntry, headHasPath: () => false };
+    const scopes = localRetirementFileScopes(context);
+    for (const file of changedPaths) {
+      assert.deepEqual(scopes.get(file), ['games/local/my-orchard']);
+      assert(isReviewedLocalRetirementDeletion({ status: 'D', paths: [file] }, scopes));
+    }
+    assert.equal(localRetirementFileScopes({ ...context, headHasPath: () => true }).size, 0);
+    assert.equal(
+      localRetirementFileScopes({
+        ...context,
+        readBaseEntry: (file) => readBaseEntry(file).replace(/blob \w+/, 'blob ' + '0'.repeat(40)),
+      }).size,
+      0,
+    );
+  });
 
 test('the 3D orchard retires only the exact old images and keeps orchard regression', async () => {
   const { execFileSync } = await import('node:child_process');

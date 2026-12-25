@@ -22,6 +22,10 @@ import {
   currentTree,
   trialGarden,
   catalog,
+  treeItem,
+  treeKind,
+  openOrchard,
+  enterGarden,
   equip,
 } from '../creator/Orchard.ts';
 import {
@@ -36,6 +40,8 @@ import {
   fertilize,
   progress,
   varieties,
+  species,
+  plantPrice,
   advanceTree,
   mature,
 } from '../creator/Crops.ts';
@@ -68,7 +74,7 @@ test('old save retains masks, wallet, clothing, tree, pets and hidden plant. No 
   assert.equal(s.dog, 4);
   assert.equal(s.coins, 95);
   assert.equal(s.outfit, 2);
-  assert.deepEqual(s.basket, v1.basket);
+  assert.deepEqual(s.basket, [...v1.basket, ...Array(22).fill(0)]);
   assert.equal(currentTree(s).kind, 4);
   assert.equal(s.discovered, 1);
   for (const t of s.plots.filter(Boolean)) assert.equal(available(t, now), v1.fruit[t.kind]);
@@ -180,7 +186,7 @@ test('independent repeat crops match stepwise simulation across rest, blooms, wa
 });
 test('catalog, once per position, no double sale, hidden seeds, ownership and switching', () => {
   assert.equal(prices.length, names.length);
-  assert.equal(values.length, 8);
+  assert.equal(values.length, 30);
   assert.deepEqual(
     catalog.flat().sort((a, b) => a - b),
     names.map((_, i) => i),
@@ -345,4 +351,88 @@ test('public snapshot of 168 trees fits two fields, preserves all masks, old cod
     'v2' + 'Z'.repeat(10000),
   ])
     assert.equal(readCard(bad), null);
+});
+
+test('30 cultivars keep their own inventories, prices, item IDs, sales and climates', () => {
+  const s = fresh(now);
+  s.coins = 100000;
+  s.discovered = 3;
+  assert.equal(new Set(species).size, 30);
+  for (const [kind, name] of species.entries()) {
+    const id = treeItem(kind);
+    assert.equal(treeKind(id), kind);
+    assert.equal(names[id], name);
+    const before = s.coins;
+    assert(purchase(s, id));
+    assert(returnSeed(s, kind));
+    assert.equal(s.coins, before);
+    for (const grade of [0, 1, 2]) {
+      const balance = s.coins;
+      assert(purchase(s, id, grade));
+      assert.equal(s.coins, balance - plantPrice(kind, grade));
+      const i = grade * 30 + kind;
+      assert(plant(s, kind, i >= origin ? i + 1 : i, grade));
+      assert.equal(currentTree(s).kind, kind);
+    }
+    assert(pick(s, 1));
+  }
+  assert(s.basket.every((n) => n === 1));
+  assert.equal(
+    sell(s),
+    values.reduce((a, b) => a + b),
+  );
+  assert(valid(restore(s)));
+  assert(!plant(s, 30, 119));
+  assert(!purchase(s, 47));
+  const gift = { ...fresh(now), welcome: true };
+  assert(openOrchard(gift, 2, [29, 22, 14, 28]));
+  assert.equal(currentTree(gift).kind, 29);
+  assert.equal(gift.saplings[22], 1);
+  gift.coins = 5500;
+  assert(enterGarden(gift, 1, 'coins'));
+  const old = fresh(now);
+  old.coins = 5000;
+  assert(enterGarden(old, 1, 'visit'));
+  old.seeds[7] = 3;
+  assert(enterGarden(old, 2, 'coins'));
+  old.basket[1] = 6;
+  for (const garden of [old, ...old.estates])
+    for (const k of ['seeds', 'adults', 'saplings', 'basket']) garden[k].length = 8;
+  const upgraded = restore(old, now);
+  assert.equal(upgraded.basket[1], 6);
+  assert.equal(upgraded.estates[0].seeds[7], 3);
+  assert.equal(upgraded.estates[0].seeds[29], 0);
+  assert.equal(old.seeds.length, 8);
+  old.seeds.length = 7;
+  assert.throws(() => restore(old, now));
+});
+test('new full and sparse postcards extend a readable v2 base without sharing inventory', () => {
+  for (const size of [120, 132, 144, 156, 168])
+    for (const sparse of [true, false]) {
+      const s = fresh(now);
+      s.climate.city = 2;
+      s.plots = Array.from({ length: size }, (_, i) =>
+        sparse && i % 7 === 0 ? null : mature(i % 30, now, i, (i * 7919) & full),
+      );
+      s.tree = 29;
+      const code = postcard(s),
+        parts = shareFields(code);
+      assert(parts.cultivars);
+      assert(Object.values(parts).every((v) => v.length <= 256));
+      assert.equal(joinFields(parts.visit, parts.grove, parts.cultivars), code);
+      const link = 'https://example.org/?' + new URLSearchParams(parts);
+      assert.equal(pasted(link), code);
+      assert(!readCard(pasted(link + '&cultivars=bad')));
+      const decoded = readCard(code, now);
+      assert(valid(decoded));
+      assert.equal(postcard(decoded), code);
+      assert.deepEqual(
+        decoded.plots.map((t) => t && [t.kind, t.picked]),
+        s.plots.map((t) => t && [t.kind, t.picked]),
+      );
+      assert(readCard(joinFields(parts.visit, parts.grove), now));
+      assert(!readCard(code + 'x', now));
+      assert(!readCard(code.slice(0, -2), now));
+      assert(!readCard(code.replace(/~./, '~!'), now));
+    }
 });

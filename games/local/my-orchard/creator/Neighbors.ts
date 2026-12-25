@@ -1,28 +1,24 @@
-import type { Entry } from './Diary';
 import type { Game } from './Game';
-import { postcard, readCard } from './Invite';
+import { postcard, readCard, publicCard } from './Invite';
 import { mid, brown, leaf } from './Board';
 import type { Bulletin, BulletinResponse } from './Bulletins';
 
 type Row = { owner: string; score: number; rank: number };
 type Board = { entries: Row[]; me: string; mine: Row | null; more: boolean };
 type Intent =
-  | { action: 'read-diary' }
-  | { action: 'write-diary'; revision: number; entries: Entry[] }
   | { action: 'weather'; version: number }
   | { action: 'announcements' }
   | { action: 'claim-announcement'; id: string }
   | { action: 'visit' | 'like'; owner: string }
   | { action: 'list'; sort: string; page: number }
-  | { action: 'publish'; card: string }
+  | { action: 'publish'; card: string; cultivars?: string }
   | { action: 'close' };
 export type Network = (
   input: Intent,
   expectedMe?: string,
 ) => Promise<
   Board & {
-    revision?: number;
-    diary?: Entry[];
+    cultivars?: string;
     card?: string;
     liked?: boolean;
     policy?: import('./Climate').Policy;
@@ -129,7 +125,9 @@ export class Neighbors {
         if (this.cache.size >= 6) this.cache.delete(Array.from(this.cache.keys())[0]);
         this.cache.set(key, result);
       } else if (input.action === 'visit') {
-        const card = readCard(result.card);
+        const card = readCard(
+          result.cultivars ? result.card + '~' + result.cultivars : result.card,
+        );
         if (!card) throw Error('invalid');
         this.cache.clear();
         this.owner = input.owner;
@@ -297,7 +295,7 @@ export class Neighbors {
       mine ? 121 : mid,
       y + 524,
       146,
-      () => void this.request(g, { action: 'publish', card: postcard(g.save) }),
+      () => void this.request(g, { action: 'publish', ...publicCard(postcard(g.save)) }),
       this.busy ? 'off' : 'green',
       45,
       16,

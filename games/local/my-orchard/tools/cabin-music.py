@@ -59,30 +59,6 @@ def strings(name, beat, chords, melody, flute):
     render(name, bus, .43)
 
 
-def birds():
-    bus = np.zeros(31*RATE)
-    # Phrases of asymmetric whistles and trills, separated by open air.
-    for offset, pitch, gain in [(1.4,2150,.41),(4.35,2890,.167),(6.61,2410,.26),
-                                (12.9,1790,.37),(14.22,2102,.25),(19.1,2833,.22),
-                                (22.89,1816,.32),(26.66,3026,.128)]:
-        for j in range(int(rng.integers(3,7))):
-            width = rng.uniform(.066,.241)
-            t = np.arange(round(RATE*width))/RATE
-            x = t/width
-            root = pitch*rng.uniform(.81,1.1)
-            freq = root*(1+.23*np.sin(x*3.27)+rng.uniform(-.29,.34)*x+.04*np.sin(t*156))
-            phase = np.cumsum(freq*tau/RATE)
-            signal = (np.sin(phase)+.106*np.cos(phase*2))*np.sin(x*np.pi)**1.37
-            loop(bus, offset, signal*rng.uniform(.73,1)*gain)
-            offset += width+rng.uniform(.023,.139)
-    # A distant low double coo.
-    for offset in (8.9,10.28,17.21,28.4):
-        for when, root in [(0,527),(.38,419)]:
-            t = np.arange(round(.43*RATE))/RATE
-            loop(bus,offset+when,.081*np.sin(tau*(root*t-21*t*t))*np.sin(t*np.pi/.43)**1.87)
-    render("warblers", bus, .158)
-
-
 strings("willow", 1.04, [
     (50,57,64,66,69),(47,54,62,66,62),(43,50,59,62,66),(45,52,61,64,69),
     (47,54,62,69,66),(42,49,57,61,66),(43,50,59,62,69),(45,52,62,64,61)],
@@ -95,4 +71,3 @@ strings("reed", 1.23, [
     [[(.4,67),(2.1,69)],[(0,72),(1.6,76),(2.5,74)],[(.48,72),(2.2,69)],
      [(.11,67)],[(.1,72),(1.28,74),(2.5,79)],[(.22,76),(2.36,72)],
      [(.32,69),(1.65,67),(2.71,64)],[(.02,62),(2,67)]], True)
-birds()

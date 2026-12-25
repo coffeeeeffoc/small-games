@@ -21,6 +21,8 @@ import {
   up,
 } from './Geometry';
 
+import { wardrobe, cord, embroidery, laces } from './Wardrobe';
+
 // The support foot stays in world space. Distance travelled AFTER collision
 // resolution drives the swing, body sway and the alternating footstep sounds.
 export class Walker {
@@ -117,9 +119,8 @@ export class Boots {
   constructor(readonly outfit: number) {
     const g = new Shape('solid'),
       shade = new Shape('shadow');
-    const denim = [0x53765d, 0xb46a72, 0x577795, 0x625989][outfit];
-    const rubber = [0xa4622f, 0xb33e39, 0xbb622c, 0x4c356a][outfit];
-    const trim = 0xefbb65;
+    const { cloth: denim, boot, cuff, toe, trim } = wardrobe[outfit];
+    const lining = 0xffecd0;
     const tube = (rows: number[][]) => {
       const n = 28;
       for (const [j, [h, w, d, z, tint]] of rows.entries()) {
@@ -131,24 +132,29 @@ export class Boots {
           const slope =
             ((prev[1] - next[1]) * x * x + (prev[2] - next[2]) * y * y + (next[3] - prev[3]) * y) /
             (next[0] - prev[0]);
-          const cloth = tint === denim;
+          const cloth = tint === denim || tint === cuff || tint === lining;
           const crease = cloth
             ? 0.0038 * Math.sin(y * 6 + x * 5 + h * 49) * Math.cos(h * 16 + x * 2)
             : 0;
           const a = g.vertex(
             [x * (w + crease), h, y * (d + crease) - z],
             unit([x, slope + crease * 35, y]),
-            rgb(tint),
-            cloth ? Surface.Denim : Surface.Glaze,
+            rgb(
+              tint,
+              0.97 +
+                0.035 * Math.cos(3 * x + h * 25) +
+                (cloth ? 0.024 * Math.cos(28 * x + 4 * h) : 0),
+            ),
+            cloth ? Surface.Denim : tint === trim ? Surface.Glaze : Surface.Matte,
             k / n,
             h,
           );
           if (j && k) g.panel(a - n - 2, a - n - 1, a - 1, a);
         }
       }
-      this.ends.push(g.size * 3);
     };
     for (let i = 0; i < 2; i++) {
+      const sign = i ? 1 : -1;
       tube([
         [-0.064, 0.029, 0.028, 0, denim],
         [-0.032, 0.076, 0.078, 0, denim],
@@ -165,28 +171,99 @@ export class Boots {
         [0.515, 0.105, 0.132, 0, denim],
         [0.53, 0, 0, 0, denim],
       ]);
+      // Side seam and a top-stitched front pocket just above the knee.
+      for (const side of [-1, 1])
+        cord(
+          g,
+          [
+            [side * 0.069, 0.018, -0.047],
+            [side * 0.071, 0.159, -0.056],
+            [side * 0.074, 0.263, -0.065],
+            [side * 0.082, 0.446, -0.062],
+          ],
+          0.0023,
+          cuff,
+        );
+      const pocket: V[] = [
+        [-0.054, 0.176, -0.082],
+        [-0.034, 0.148, -0.086],
+        [0, 0.131, -0.092],
+        [0.034, 0.148, -0.086],
+        [0.054, 0.176, -0.082],
+      ];
+      cord(g, pocket, 0.0025, trim);
+      embroidery(g, outfit, [0, 0.206, -0.104], [0, 0.08, -0.997], 0.036);
+      for (const side of [-1, 1])
+        g.globe(
+          [side * 0.044, 0.237, -0.095],
+          [0.006, 0.006, 0.006],
+          rgb(trim),
+          7,
+          5,
+          Surface.Glaze,
+        );
+      this.ends.push(g.size * 3);
       tube([
-        [-0.044, 0.05, 0.06, 0, rubber],
-        [0.056, 0.063, 0.07, 0, rubber],
-        [0.184, 0.073, 0.081, 0, rubber],
-        [0.19, 0.077, 0.084, 0, trim],
-        [0.205, 0.077, 0.084, 0, trim],
-        [0.208, 0.064, 0.069, 0, denim],
-        [0.224, 0.071, 0.078, 0, denim],
-        [0.25, 0.066, 0.069, 0, denim],
-        [0.35, 0.07, 0.075, 0, denim],
-        [0.445, 0.078, 0.077, 0, denim],
+        [-0.033, 0.047, 0.05, 0, boot],
+        [0.048, 0.058, 0.064, 0, boot],
+        [0.081, 0.064, 0.068, 0, boot],
+        [0.09, 0.067, 0.074, 0, toe],
+        [0.099, 0.067, 0.074, 0, toe],
+        [0.104, 0.067, 0.074, 0, trim],
+        [0.109, 0.069, 0.074, 0, trim],
+        [0.114, 0.072, 0.076, 0, lining],
+        [0.135, 0.074, 0.078, 0, lining],
+        [0.139, 0.059, 0.065, 0, lining],
+        [0.15, 0.057, 0.062, 0, cuff],
+        [0.154, 0.057, 0.062, 0, cuff],
+        [0.159, 0.057, 0.062, 0, lining],
+        [0.169, 0.056, 0.065, 0, lining],
+        [0.179, 0.074, 0.078, 0, cuff],
+        [0.184, 0.08, 0.084, 0, cuff],
+        [0.19, 0.08, 0.084, 0, trim],
+        [0.194, 0.08, 0.084, 0, trim],
+        [0.199, 0.08, 0.084, 0, cuff],
+        [0.224, 0.081, 0.086, 0, cuff],
+        [0.231, 0.078, 0.083, 0, cuff],
+        [0.237, 0.068, 0.073, 0, denim],
+        [0.25, 0.072, 0.078, 0, denim],
+        [0.276, 0.069, 0.073, 0, denim],
+        [0.31, 0.074, 0.08, 0, denim],
+        [0.35, 0.071, 0.075, 0, denim],
+        [0.413, 0.078, 0.081, 0, denim],
+        [0.455, 0.075, 0.077, 0, denim],
       ]);
+      for (const side of [-1, 1])
+        cord(
+          g,
+          [
+            [side * 0.058, 0.243, -0.043],
+            [side * 0.064, 0.31, -0.042],
+            [side * 0.066, 0.427, -0.044],
+          ],
+          0.002,
+          cuff,
+        );
+      embroidery(g, outfit, [0, 0.327, -0.085], [0, 0, -1], 0.034);
+      this.ends.push(g.size * 3);
       tube([
-        [0.002, 0.062, 0.14, 0.065, 0x352b24],
-        [0.018, 0.073, 0.152, 0.069, 0x352b24],
-        [0.03, 0.073, 0.152, 0.069, trim],
-        [0.036, 0.071, 0.15, 0.069, rubber],
-        [0.067, 0.068, 0.145, 0.07, rubber],
-        [0.096, 0.061, 0.123, 0.06, rubber],
-        [0.112, 0.057, 0.094, 0.034, rubber],
-        [0.146, 0.048, 0.055, 0, rubber],
+        [0.002, 0.06, 0.134, 0.063, 0x36261f],
+        [0.008, 0.07, 0.149, 0.068, 0x36261f],
+        [0.018, 0.073, 0.152, 0.069, 0x4a3022],
+        [0.022, 0.074, 0.153, 0.069, trim],
+        [0.027, 0.074, 0.153, 0.069, trim],
+        [0.031, 0.071, 0.151, 0.069, toe],
+        [0.044, 0.072, 0.15, 0.069, toe],
+        [0.057, 0.07, 0.148, 0.069, boot],
+        [0.068, 0.067, 0.143, 0.069, boot],
+        [0.08, 0.066, 0.132, 0.067, boot],
+        [0.095, 0.061, 0.108, 0.049, boot],
+        [0.11, 0.056, 0.088, 0.026, boot],
+        [0.132, 0.053, 0.069, 0.009, boot],
+        [0.15, 0.051, 0.058, 0, boot],
       ]);
+      laces(g, outfit, sign);
+      this.ends.push(g.size * 3);
       shade.disk([0, 0.004, -0.063], 0.128, 0.239, 0.86);
     }
     this.body = g.finish();

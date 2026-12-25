@@ -253,7 +253,7 @@ All three head tops strictly BELOW the top canvas edge, the shoulders fill the d
 
 在游戏目录安装好 NumPy 和 SciPy 后，运行 `python tools/pack-hand.py <right.glb 的路径>`。脚本将手部的 25 个关节调整为握桨、捧食和松手三种姿势，烘焙到 `creator/art/hand.bin`。运行时镜像得到另一只手，按木柄和腕骨位置求解双臂。撒食时从掌心抛出颗粒，再恢复握桨。
 
-新增两首短曲《柳下琴声》《溪边竹笛》和独立鸟鸣声道，均由 [合成脚本](../../tools/cabin-music.py) 制作。用带 NumPy 的 Python 和 FFmpeg 在本地运行。蹄声与木桨水声由 [声音脚本](../../sounds.mjs) 合成。音乐不会写入玩家存档或日记备份。
+两首短曲《柳下琴声》《溪边竹笛》，均由 [合成脚本](../../tools/cabin-music.py) 制作。用带 NumPy 的 Python 和 FFmpeg 在本地运行。蹄声与木桨水声由 [声音脚本](../../sounds.mjs) 合成。音乐不会写入玩家存档或日记。
 
 ### 西门田园构图目标
 
@@ -275,3 +275,23 @@ The scenes are the focus, real perspective and quiet atmosphere. No currency or 
 ```text
 Original cozy Chinese countryside mobile orchard game inventory icons, sprite sheet with TRANSPARENT BACKGROUND for game developer. Landscape 3:2 image with EXACTLY SIX separated floating icons on an invisible perfectly aligned 3 column by 2 row grid. Individual icons centered at x=1/6, 1/2 and 5/6 width, y=1/4 and 3/4 height. Each icon fits inside a square cell and fills 76 percent of cell width, all same apparent size. No objects touch, generously spaced. A crisp premium naturalistic storybook illustration style, rich vibrant hand-painted color and dark warm brown contour outlines, warm sunlight from upper left and volume. Very readable silhouettes at tiny sizes. No text, no letters, no symbols on buildings, no numbers, no logos, no buttons, no background, no panel or border, no shadow outside the objects. Upper row, left to right: (1) a single open cream-colored illustrated botanical encyclopedia, with green covers, pages illustrated with an apple and a leaf. (2) A small red wooden American barn with crossed white door, straw bale in front, NO animals. (3) An oval of bright turquoise pond with two cattails and a red-white koi fish viewed from above. Lower row: (4) a little rustic straw-thatched cottage, honey brown thick thatched roof, one round lit golden window and timber front with wildflowers. (5) a gold championship cup trophy with a red ribbon. (6) A simple wooden leftward return arrow signpost on grass, NO text or other markings. No decorative elements outside each symbol, clean contours, isolated objects with well defined silhouette.
 ```
+
+
+## 2026-12-25 · 新品种及背包、钢笔
+
+内置 imagegen 生成 1024×1536 透明图集，以透明间距拆为 24 个独立图标，先输出 160 像素母版，交付为 128×128 调色板 PNG，保留 alpha，见 [fruit8 至 fruit29、satchel 和 pen](../../creator/art/)。
+
+A single production inventory sprite sheet for a high-quality realistic pastoral game. Vertical 2:3 aspect portrait PNG with real transparent background. EXACTLY four equally spaced columns and six equally spaced rows, total 24 separate objects, in this precise order. Each slot is an invisible equal square. Each object fits within the central 75 percent of its square, with plenty of transparent empty gutter around it. Render each in warm botanical naturalistic gouache with crisp edges and soft dimensional shading, fine glints of afternoon sunlight from the upper left, rich color, visible rind details. A tiny leaf and short stem on each fruit. Only whole fruits, no cut halves. The items must look unmistakably different at small size.
+ROW ONE from left to right: bright yellow pointed lemon; a sprig of three small oval orange kumquats; one pale golden green pear shaped pomelo; a round vivid green lime.
+ROW TWO: orange blush apricot; large golden yellow peach with crease; glowing orange flattened persimmon with prominent green calyx; ruby red pomegranate with spiked crown.
+ROW THREE: pink red bumpy lychees on a twig; light tan round longans on a twig; two deep wine red spiky round Chinese bayberries; golden oval loquats on a stem.
+ROW FOUR: curved golden mango with red blush; pale speckled pear shaped green guava; a whole ripe yellow five ridged starfruit tilted diagonally; red bell shaped wax apple.
+ROW FIVE: dark green pebbled avocado; teardrop shaped purple fig; a drooping purple black mulberry; red brown shiny oval jujubes.
+ROW SIX: single vivid red rambutan with curly soft spines; purple mangosteen with thick green sepals; one cute gardener's warm cognac leather backpack with flap and brass buckles, sprouting green leaves from side pocket; one elegant dark teal fountain pen with shiny gold nib pointing down left, diagonally angled up right.
+All items separate, unboxed, centered on exact grid, no labels, no frames, no text, no lines, no backdrop, no cast shadows or white outlines, no ground plane. Leave transparent margins on all sides.
+
+- 信箱图标 `creator/art/mailbox.png` 使用内置 ImageGen 原创。提示要点为透明底单体、三分之四视角的乡村红色拱顶搪瓷信箱，打开的箱门、米白信封和蜡封、苹果花与绿叶、黄铜铆钉和短木托，无文字或方形底板，缩至 40 像素可读。
+
+## 2026-12-26 · 果园与木屋声音
+
+使用 Sound 生成两段原创无歌词器乐及三段虫声素材，未引入第三方曲库或现成录音。树下的尼龙弦吉他与单簧管（canopy），轻盈的毡钢琴小圆舞曲（orchard-waltz）。轻风中的稀疏虫鸣（crickets）、草地夜色的蟋蟀（meadow-night）与树间高低交替的鸣声（chirrup）。用 FFmpeg 做电平调整、柔和起落和 MP3 编码，配乐 80 kb/s 双声道，虫声 48 kb/s 单声道。实际轮换见 [Soundscape.ts](../../creator/Soundscape.ts)。

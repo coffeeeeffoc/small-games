@@ -30,10 +30,13 @@ export class SaveStore {
       if (
         parsed &&
         (parsed.version === 1 ||
+          parsed.basket?.length === 8 ||
           !parsed.climate ||
           !parsed.estates ||
           garden.climate.policy !== parsed.climate.policy ||
-          garden.estates.some((estate, i) => estate.climate.policy !== parsed.estates[i].climate.policy))
+          garden.estates.some(
+            (estate, i) => estate.climate.policy !== parsed.estates[i].climate.policy,
+          ))
       )
         await this.write(garden);
       return garden;
@@ -77,7 +80,7 @@ export class SaveStore {
   // Diary writes use their own key and compare the last read string in
   // the same transaction as the write. Never trim a garden or a notebook.
   journal(change?: { previous: string; next: string }): Promise<string> {
-    // A late autosave and a diary backup must not each reserve the same
+    // A late autosave and a diary edit must not each reserve the same
     // remaining quota. Read the second estimate after the first commit.
     this.queued = undefined;
     const result = this.pending.then(() => this.accessJournal(change));

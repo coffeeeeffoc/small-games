@@ -44,6 +44,8 @@ const challengeProtocols: Readonly<Record<string, ChallengeProtocol>> = {
       visit: (value) =>
         /^(?:v1[0-7][0-3][0-3][01][a-z0-9]{24}|v2[A-Za-z0-9_-]{10,248})$/.test(value),
       grove: (value) => /^[A-Za-z0-9_-]{1,236}$/.test(value),
+      // Two more cultivar bits per plot, plus the check byte. Every extra row adds four characters.
+      cultivars: (value) => /^[A-Za-z0-9_-]{42}(?:[A-Za-z0-9_-]{4}){0,4}$/.test(value),
     },
     required: ['visit'],
   },
@@ -265,6 +267,12 @@ export function publicGameQuery(gameId: string, search: string): string {
   const protocol = challengeProtocols[gameId];
   if (protocol) {
     if (protocol.required.some((key) => !incoming.has(key))) return '';
+    if (
+      gameId === 'my-orchard' &&
+      incoming.has('cultivars') &&
+      !incoming.get('visit')?.startsWith('v2')
+    )
+      return '';
     // Only the full first chunk of a v2 orchard can have a continuation.
     if (gameId === 'my-orchard' && incoming.has('grove') && incoming.get('visit')?.length !== 250)
       return '';

@@ -84,6 +84,13 @@ CCProgram orchard-vs %{
       v_tint.rgb=vec3(red,green,word-red*65536.-green*256.)/255.;
       v_coat=vec4(a_color.rg,a_texCoord);
     }
+    if(surface==4.)v_coat.xyz=a_color.rgb;
+    if(surface>=13. && surface<13.5){
+      float word=a_color.b,red=floor(word/65536.);
+      float green=floor((word-red*65536.)/256.);
+      v_tint.rgb=vec3(red,green,word-red*65536.-green*256.)/255.;
+      v_coat.xy=a_color.rg;
+    }
     if (surface >= 3.0 && surface < 3.5) {
       float rgb24 = a_color.b;
       float r = floor(rgb24/65536.0);
@@ -92,7 +99,8 @@ CCProgram orchard-vs %{
       v_tint.rgb=vec3(r,g,b)/255.0;
       float breed=floor(v_uv.y*4.0)*4.0+floor(v_uv.x*4.0);
       float tile=breed<4.0?0.0:breed==5.0?3.0:breed==4.0?1.0:2.0;
-      v_coat.xyz=vec3(a_color.rg,tile);
+      float variant=step(16.,a_color.r);
+      v_coat.xyz=vec3(a_color.r-32.*variant,a_color.g,tile+4.*variant);
     }
     if (rooted || surface == 1.0 || surface == 6.0) {
       // A gust crosses a row in about two seconds. Branches lag the ground cover.
@@ -124,9 +132,9 @@ CCProgram orchard-vs %{
         // Reduce travel near the macro lens to keep tiny targets pickable.
         float flex = smoothstep(.28,2.65,d);
         float bend = min(pos.y*pos.y*.0068,.23)*gust;
-        if (surface == 1.0 || surface == 10.0) {
+        if (surface == 1.0 || (surface >= 10.0 && surface < 10.46)) {
           float rustle = sin(4.8*t-3.31*alongWind+pos.y*3.6)+.44*sin(7.2*t+pos.z*9.+pos.y*11.);
-          bend += .009*rustle;
+          bend += (surface>10.04?.0025*v_uv.y:.009)*rustle;
           v_n = normalize(v_n + vec3(.085,.06,-.045)*rustle*flex);
         }
         pos.xz += breeze*(flex*bend);
@@ -409,10 +417,33 @@ CCProgram orchard-fs %{
     vec3 base=v_tint.rgb;
     bool leaf=s==1.0 || s==6.0 || s==10.0;
     if(leaf) {
-      if(texel.a < (s==6.0 ? 0.32 : 0.43)) discard;
+      bool botanical = s==10. && v_tint.w>10.05;
+      if(!botanical && texel.a < (s==6.0 ? 0.32 : 0.43)) discard;
       if(climate.z==1.0 && climate.w>0.0 && dist<climate.w*.76)discard;
       if(dot(viewDir,n)<0.0)n=-n;
-      base*=texel.rgb;
+      if(!botanical)base*=texel.rgb;
+      if (botanical) {
+        // Leaflets and rays carry local cross-blade and base-to-tip UVs.
+        float edge=abs(v_uv.x), tip=v_uv.y;
+        float fade=1.-smoothstep(1.3,6.,dist);
+        if(v_tint.w<10.15) {
+          float vein=exp(-edge*32.)+.26*pow(max(0.,cos(tip*43.-6.*edge-2.1*edge*edge)),18.);
+          base*=.81+.15*edge+.106*tip+.145*vein*fade;
+          base+=vec3(.16,.12,.034)*vein*fade;
+        } else if(v_tint.w<10.28){
+          float row=tip*18.-edge*(3.2+tip)+v_uv.x*.81;
+          float grain=abs(fract(row)-.5)*2.;
+          float lengthMix=.84+.16*sin(floor(row)*4.81);
+          if(edge>lengthMix || grain<edge*(.38+.35*fade)) discard;
+          base*=.85+.18*grain+.34*edge+.1*cos(row*1.81);
+        } else if(v_tint.w<10.4){
+          float fine=sin(17.*v_uv.x+1.7*tip)*sin(29.*v_uv.x-tip);
+          base*=.93+.07*fine*fade+.105*edge;
+          base+=vec3(.054,.027,.013)*fade*tip;
+        } else {
+          base*=.76+.22*sin(41.*tip+v_uv.x*27.)+.18*cos(v_uv.x*13.);
+        }
+      }
     } else if(s==28.){
       float bird=step(4.5,v_coat.w)+1.-step(1.5,v_coat.w);
       float hen=1.-step(.5,v_coat.w);
@@ -524,6 +555,10 @@ CCProgram orchard-fs %{
       vec3 turf=texel.rgb*vec3(0.90,0.915,1.03)+vec3(.022,.016,.01);
       float ripple = sin(1.92*climate.y-dot(p,vec2(.69,-.25)));
       base*=mix(dirt*vec3(1.1,1.13,1.14),turf*(1.+.036*ripple),edge);
+    } else if(s==9. && v_tint.w>9.1) {
+      float shade=.72+.23*max(0.,dot(n,viewDir))+.054*cos(158.*v_uv.y);
+      vec3 litPaper=base*mix(vec3(shade),vec3(1.43,1.11,.705)*shade,night);
+      return vec4(air(litPaper,-viewDir,dist,night),0.);
     } else if(s==9.0) {
       return vec4(air(mix(vec3(.19,.24,.24),vec3(1.,.72,.34),night)*base,-viewDir,dist,night),1.0);
     } else if(s==11.0){
@@ -555,18 +590,53 @@ CCProgram orchard-fs %{
       base=mix(vec3(.075,.247,.214),vec3(.361,.413,.249),shore);
       base*=.99+.08*fleck+.047*sin(p.x*.54+warp.y)+.026*waves;
       base+=vec3(.67,.88,.65)*caustic;
+    } else if(s==13.){
+      float tip=clamp((v_tint.w-13.)/.38,0.,1.);
+      base=mix(base,texel.rgb,v_coat.x);
+      base*=.924+.112*tip+.053*sin(v_coat.y*15.);
+      if(dot(n,viewDir)<0.) n=-n;
     } else if (s==3.0) {
       float mask=clamp((v_tint.w-3.0)/.45,0.0,1.0);
       vec2 st=(1.-abs(1.-mod(v_coat.xy,2.)))*.244+.003;
-      float strand=texture(albedo,st+vec2(v_coat.z*.25,.5)).r;
+      float tile=mod(v_coat.z,4.);
+      float strand=texture(albedo,st+vec2(tile*.25,.5)).r;
       vec3 bump=texture(albedo,st+vec2(.0,.75)).xyz-.5;
       float detail=1.-smoothstep(.75,3.9,dist);
-      float dog=step(.5,v_coat.z);
+      float dog=step(.5,tile);
       // Fibre variation follows the skinned coat. No fixed world-space
       // bump on dogs turning in front of the light.
-      n=normalize(n+vec3(bump.xy,.0)*.11*(1.-dog)*detail*(1.-mask));
-      vec3 coat=base*(1.+(strand-.62)*mix(.64,.47,dog)*(.4+.6*detail));
-      base=mix(coat,texel.rgb,mask);
+      vec2 grainUV=(1.-abs(1.-mod(v_coat.xy*vec2(2.71,1.52)+bump.xy*.12,2.)))*.244+.003;
+      float fine=texture(albedo,grainUV+vec2(tile*.25,.5)).r;
+      // Use the luminance of the groomed face, including the eyelids,
+      // while keeping the individual mask, socks and bib of each mixed breed.
+      if(v_coat.z>3.5) {
+        float luma=dot(texel.rgb,vec3(.299,.587,.114));
+        vec2 uv=fract(v_uv*4.);
+        vec3 textureTint=base*clamp(.08+luma*1.63,.084,1.46);
+        float lip=smoothstep(.44,.59,uv.y)*(1.-smoothstep(.048,.125,abs(uv.x-.5)));
+        texel.rgb=mix(textureTint,texel.rgb,.065+.61*lip);
+      }
+      float sheen=(strand-.62)*mix(1.08,.96,dog)+(fine-.6)*.73*detail;
+      float strands=sin(822.*(st.x+.21*st.y+.007*sin(st.y*93.))+11.*bump.g);
+      sheen+=detail*.051*strands;
+      vec3 tangent=normalize(vec3(.016,-.71,-.65)-n*dot(n,vec3(.016,-.71,-.65))+.001);
+      n=normalize(n+(vec3(bump.xy,.0)*.27+tangent*sheen*.32)*detail*(1.-.83*mask));
+      vec3 coat=base*(1.+sheen*(.4+.6*detail));
+      base=mix(coat,texel.rgb*(1.+.12*sheen),smoothstep(.02,.98,mask)*.96);
+
+    } else if (s==15. && v_tint.w>15.1) {
+      // Reuse the peel atlas for pores and speckles without borrowing another fruit's colour.
+      float grain=max(texel.r,max(texel.g,texel.b));
+      base*=.71+.38*grain;
+    } else if (s==14. && v_tint.w>14.34) {
+      // Planar soil samples with a second broken-up scale at the grass boundary.
+      vec2 t=v_uv*vec2(1.18,.97);
+      vec3 dirt=texture(albedo,vec2(.252,.004)+.492*vec2(.5,1.)*abs(1.-mod(t,2.))).rgb;
+      vec3 grit=texture(albedo,vec2(.252,.004)+.492*vec2(.5,1.)*abs(1.-mod(t.yx*3.4,2.))).rgb;
+      vec3 grass=texture(albedo,vec2(.002,.004)+.492*vec2(.5,1.)*abs(1.-mod(t,2.))).rgb;
+      float edge=smoothstep(.35,.51,length(v_uv-.5)+.22*(grit.g-.49)+.16*(dirt.g-.47));
+      n=normalize(n+vec3(dirt.r-.54,.04,grit.g-.46)*.53);
+      base=mix(base*dirt*(.60+.82*grit.g),grass*.84,edge);
     } else if (s==14. && v_tint.w>14.1){
       vec2 p=v_world.xz+vec2(.81,-.64)*v_world.y;
       vec2 st=.003+.244*(1.-abs(1.-mod(p*1.63,2.)))+vec2(.25,0.);
@@ -584,8 +654,56 @@ CCProgram orchard-fs %{
         vec3 border=mix(dirt*vec3(1.1,1.13,1.14),turf,smoothstep(.22,.66,trail));
         base=mix(base,border,smoothstep(.18,1.,v_uv.y+.68*(grit.g-.55)));
       }
-    } else if(s==4.0||s==16.0){
-      base=texel.rgb;
+    } else if(s==4.) {
+      // The iris lives in each eyeball's local plane. Retain the original
+      // limbus and lid texture as the eyelid closes over the cornea.
+      vec2 q=v_coat.xy;
+      float breed=v_coat.z;
+      float cat=1.-step(3.5,breed)+step(7.5,breed)*(1.-step(9.5,breed));
+      vec3 iris=vec3(.47,.257,.112);
+      if(breed<.5||abs(breed-8.)<.45)iris=vec3(.69,.565,.19);
+      if(abs(breed-1.)<.45||abs(breed-7.)<.45)iris=vec3(.45,.69,.842);
+      if(abs(breed-2.)<.45||abs(breed-9.)<.45)iris=vec3(.826,.443,.135);
+      if(abs(breed-3.)<.45)iris=vec3(.61,.671,.295);
+      float r=length(q), a=atan(q.y,q.x+.00001);
+      float spokes=sin(57.*a+2.*r)+.5*sin(97.*a-4.*r);
+      float pupil=length(q*vec2(1.+.83*cat,1.));
+      vec3 black=vec3(.026,.02,.022);
+      iris*=clamp(.832+.128*spokes-.31*q.y,.46,1.26);
+      iris=mix(black,iris,smoothstep(.46,.54,pupil));
+      iris=mix(iris,black,smoothstep(.6,.83,r));
+      float high=1.-smoothstep(.061,.144,length(q-vec2(-.181,.236)));
+      high+=.45*(1.-smoothstep(.02,.092,length(q-vec2(.239,-.221))));
+      iris+=vec3(.87,.939,1.)*high;
+      base=mix(texel.rgb,iris,(1.-v_coat.w)*(.72-.14*cat)*(1.-smoothstep(.76,1.,r)));
+    } else if(s==16.) {
+      float pores=sin(8792.*v_uv.x)*cos(7349.*v_uv.y+sin(5203.*v_uv.x));
+      base=texel.rgb*(.97+.091*pores);
+      n=normalize(n+.053*vec3(pores,.62*pores,0.));
+    } else if(s==18. && v_tint.w>18.03){
+      vec3 p=v_world*vec3(184.,247.,191.);
+      float grain=fract(sin(dot(floor(p),vec3(1.17,2.73,7.31)))*3141.26)-.5;
+      float fleck=sin(p.y+sin(p.z))*.41+cos(p.x-sin(p.y))*.35;
+      float blend=1.-smoothstep(2.1,6.,dist);
+      if(v_tint.w<18.12){
+        float a=6.283185*v_uv.x;
+        float groove=10.*a;
+        // Warp the normal around each rib, shading the narrow hollows.
+        float pole=sin(3.141593*v_uv.y);
+        n=normalize(n+.506*vec3(cos(a),0.,-sin(a))*sin(groove)*pole+.071*grain);
+        base*=.92+.11*pole-.272*pow(.5-.5*cos(groove),4.)+.122*blend*(grain+fleck);
+        base+=vec3(.067,.038,.015)*pow(.5+.5*cos(31.*a+1.43*cos(4.*v_uv.y)),11.);
+      }else if(v_tint.w<18.21){
+        float edge=smoothstep(.318,.516,v_uv.y);
+        base=mix(base*(.92+.078*fleck*blend),vec3(.93,.716,.44),.46*edge);
+        base*=1.+.14*grain*blend+.075*sin(311.*v_uv.x)*edge;
+      }else if(v_tint.w<18.32) {
+        base*=.79+.12*cos(v_uv.x*75.398)+.134*grain*blend;
+        base=mix(base,vec3(.174,.31,.26),.19*smoothstep(.05,.65,grain+fleck));
+      }else {
+        base=mix(base,vec3(.79,.889,.98),.18-.13*n.y);
+        n=normalize(n+.171*blend*vec3(fleck,-.31*grain,grain));
+      }
     } else if(s==21.0){
       // Twill, fading at the knees and a double row of topstitching.
       vec2 cloth = v_uv * vec2(.58,1.);
@@ -594,7 +712,9 @@ CCProgram orchard-fs %{
       float thread = (1.-smoothstep(.001,.004,abs(seam-.004)))*smoothstep(-.2,.3,sin(cloth.y*630.));
       base = mix(base*(1.+.081*weave+.17*exp(-abs(v_uv.y-.034)*11.)),vec3(.86,.77,.49),thread*.71);
     } else if(s==17.0){
-      base=mix(base,vec3(.87,.42,.48),.75);
+      float groove=exp(-abs(v_uv.x)*218.);
+      base=mix(base,vec3(.757,.306,.346),.81)*(.76+.78*v_uv.y-.14*groove);
+      base+=.032*vec3(sin(v_uv.y*275.)*cos(v_uv.x*693.));
     } else if(s!=0.0 && s!=15.0 && s!=18.0 && s!=20.0 && s<25.){
       base*=texel.rgb;
     }
@@ -623,6 +743,10 @@ CCProgram orchard-fs %{
       // Thin translucent lamina, cooler reflected skylight on the underside.
       sunlight+=vec3(0.79,0.67,0.30)*max(-ndl,0.0)+vec3(.115,.15,.067);
       sunlight+=vec3(.23,.22,.10)*rim;
+      if(s==10.0&&v_tint.w>10.05) {
+        float ray=step(10.3,v_tint.w);
+        sunlight=mix(sunlight,vec3(.93,.91,.82),.19+.23*ray);
+      }
       if(s==6.0)sunlight=mix(sunlight,vec3(1.12,1.07,.95),.67);
     }
     float facing=max(0.0,dot(viewDir,n));
@@ -635,7 +759,7 @@ CCProgram orchard-fs %{
       if(s==28.)lobes*=.42;
       if(s==11. && v_world.x < -28.)lobes*=.09;
       if(s==16.0||s==17.0)lobes*=.24;
-      if(s==18.)lit+=base*.22;
+      if(s==18.){lit+=base*(v_tint.w>18.03?.089:.22);if(v_tint.w>18.03)lobes*=v_tint.w>18.22&&v_tint.w<18.34?.72:.19;}
       vec3 sky=vec3(.50,.72,.95)*smoothstep(.15,.8,reflect(-viewDir,n).y);
       lit+=lobes+sky*(.078+rim*.29);
       vec3 refl=reflect(-viewDir,n);
@@ -702,16 +826,20 @@ CCProgram orchard-fs %{
     if(s==16.0||s==4.0)lit=mix(lit,base,.48);
     if(s==17.0)lit=mix(lit,base*.84,.63);
     if(s==3.0) {
-      lit=mix(lit,base*vec3(.97,.94,.92),.32+.45*(v_tint.w-3.0));
+      lit=mix(lit,base*vec3(.98,.96,.95),.21+.56*(v_tint.w-3.0));
+      lit+=vec3(.16,.139,.094)*pow(1.-abs(dot(n,normalize(lightDir+viewDir))),4.)*.31;
       lit+=vec3(.94,.78,.55)*rim*(.021+.033*diffuse);
       lit+=base*0.085;
+    }
+    if(s==13.) {
+      lit=mix(lit,base,.37)+base*(.042+.112*rim+.076*max(0.,-ndl));
     }
     if(s==1.0)lit+=vec3(.9,1.,.85)*(.105*pow(spec,26.0));
     float nearLight=min(1.6,climate.z)*(1.0-smoothstep(.45,4.4,dist));
     vec3 moon=vec3(.155,.217,.315)+vec3(.046,.065,.11)*max(n.y,0.0);
     moon+=vec3(.39,.34,.285)*nearLight;
     if(s==4.0)moon+=vec3(.25);
-    if(s==3.0||s==16.0||s==17.0)moon+=vec3(.235,.184,.125)*min(1.,climate.z);
+    if(s==3.0||s==13.0||s==16.0||s==17.0)moon+=vec3(.235,.184,.125)*min(1.,climate.z);
     if(s==7.0)moon*=.72;
     if(abs(v_world.x-7.45)<4.18 && abs(v_world.z+28.904)<3.02 && v_world.y<4.48){
       vec3 warm=v_world-vec3(8.414,1.012,-30.064);

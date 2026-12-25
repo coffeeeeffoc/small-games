@@ -515,19 +515,27 @@ function meadow(plants: Shape, x: number, z: number, plots: unknown[]) {
       (slot === 10 ? 0.86 : 1.14) *
       sparse *
       (west && Math.abs(px + 38) < 7.7 && pz > -12 && pz < 0.7 ? 0.35 : 1);
-    const width = clump * (slot === 10 ? 1.38 : 1.08);
+    // Reserve the planting hole even on an empty parcel. Patches are cached
+    // across planting and must never stick through the topsoil afterwards.
+    const hole = Math.hypot(
+      px - Math.round(px / spacing) * spacing,
+      pz - Math.round(pz / spacing) * spacing,
+    );
+    const height = west ? clump : Math.min(clump, Math.max(0, hole - 0.38) * 0.49);
+    const width = height * (slot === 10 ? 1.38 : 1.08);
     const dx = Math.round((px - 0.93) / spacing),
       dz = Math.round((pz + 0.63) / spacing);
     const shadow = plots[origin + dz * columns + dx]
       ? clamp(1 - Math.hypot(px - 0.93 - dx * spacing, pz + 0.63 - dz * spacing) * 0.5)
       : 0;
     const c = (0.7 + rng() * 0.39) * (1 - 0.65 * shadow);
+    if (height < 0.038) continue;
     for (let j = 0; j < (kind > 0.9 ? 2 : 1); j++) {
       const w = rad(a + j * pi * 0.5, width);
       plants.quad(
         along([px, -0.015, pz], w, -0.5),
         w,
-        rad(a + pi * 0.5, 0.026, clump),
+        rad(a + pi * 0.5, 0.018, height),
         lifeUV(slot),
         gray(c * 0.57),
         Surface.Grass,
@@ -577,7 +585,7 @@ export class Meadow {
       instance(land >= 4 ? this.secondSky : this.day, v.eye),
       instance(this.lawn),
       ...this.scenery,
-      ...this.plantings.draw(layout),
+      ...this.plantings.draw(layout, v.eye, visible),
       ...this.boundary.map((g) => instance(g)),
       ...this.bowl.map((g) => instance(g, bowl)),
     ];

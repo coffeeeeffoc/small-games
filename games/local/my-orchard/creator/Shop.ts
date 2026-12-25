@@ -2,6 +2,7 @@ import type { Game } from './Game';
 import { brown, leaf, mid } from './Board';
 import {
   stock,
+  treeKind,
   companionItem,
   petItem,
   petId,
@@ -22,7 +23,7 @@ import {
   unlocked,
   values,
 } from './Orchard';
-import { grades, plantPrice, canFeed, columns, varieties } from './Crops';
+import { species, grades, plantPrice, canFeed, columns, varieties } from './Crops';
 
 export function market(g: Game) {
   const { save: s, p } = g;
@@ -31,7 +32,7 @@ export function market(g: Game) {
     'gallery',
     '花园图鉴 · 装饰 / 天气 / 时光',
     mid,
-    y + 551,
+    y + 555,
     298,
     () => g.planner.gallery(g, 0),
     'green',
@@ -94,20 +95,27 @@ export function market(g: Game) {
         15,
       ),
     );
-  const list = catalog[g.tab];
+  const all = catalog[g.tab];
+  const list = g.tab ? all : all.slice(g.shopPage * 8, g.shopPage * 8 + 8);
+  if (!g.tab)
+    g.pager('shop', g.shopPage, Math.ceil(all.length / 8), y + 501, (page) => {
+      g.shopPage = page;
+      g.quantity = 1;
+    });
   list.forEach((n, j) => {
     const x = mid + (j % 2 ? 83 : -83);
-    const seed = n < 8,
+    const kind = treeKind(n),
+      seed = kind >= 0,
       pet = companionItem(n);
-    const secret = seed && !unlocked(s, n);
+    const secret = seed && !unlocked(s, kind);
     const id = 'item-' + n,
-      cy = y + (seed ? 224 : pet ? 203 : 231) + Math.floor(j / 2) * (seed ? 84 : pet ? 121 : 184);
+      cy = y + (seed ? 218 : pet ? 203 : 231) + Math.floor(j / 2) * (seed ? 74 : pet ? 121 : 184);
     const has = owned(s, n);
     const active = pet ? has : n === 16 + s.outfit;
     const label = secret ? '隐藏树' : names[n] + (seed ? grades[g.grade] : '');
-    const cost = seed ? plantPrice(n, g.grade) : prices[n];
-    const have = seed ? stock(s, g.grade)[n] : 0;
-    const size = seed ? 78 : pet ? 114 : 174;
+    const cost = seed ? plantPrice(kind, g.grade) : prices[n];
+    const have = seed ? stock(s, g.grade)[kind] : 0;
+    const size = seed ? 70 : pet ? 114 : 174;
     g.rect(x, cy + 2, 155, size, '#bd8a56', 16);
     g.rect(
       x,
@@ -123,7 +131,7 @@ export function market(g: Game) {
     else if (pet) p.image(icon(n), x, cy - 21, 90, 64);
     else p.image(icon(n), seed ? x - 43 : x, cy - (seed ? 0 : 29), seed ? 57 : 111);
     const cx = seed ? x + 29 : x,
-      ty = cy + (seed ? -16 : pet ? 14 : 46);
+      ty = cy + (seed ? -18 : pet ? 14 : 46);
     g.text(label, cx, ty, seed ? 14 : 16, brown, seed ? 94 : 138);
     if (has || secret)
       g.text(
@@ -144,7 +152,7 @@ export function market(g: Game) {
       p.image('art9', cx - 19, ty + 24, 19);
       g.text(cost, cx + 10, ty + 24, 15, '#8c5019', 44);
     }
-    if (seed && !secret && have) g.text('已有 ' + have, cx, ty + 43, 12, leaf, 88);
+    if (seed && !secret && have) g.text('已有 ' + have, cx, ty + 41, 12, leaf, 88);
     g.hit(
       id,
       label + (has ? '，已拥有' : secret ? '' : '，' + cost + '金币'),
@@ -187,15 +195,16 @@ export function market(g: Game) {
 export function detail(g: Game) {
   const n = g.selected,
     s = g.save,
-    seed = n < 8,
-    secret = seed && !unlocked(s, n),
+    kind = treeKind(n),
+    seed = kind >= 0,
+    secret = seed && !unlocked(s, kind),
     pet = companionItem(n),
     feed = n === 20 || n === 21;
   const has = owned(s, n),
     room = seed ? seedRoom(s) : 99,
     packed = seed && !secret && !room,
     empty = s.plots.length - plantCount(s),
-    unit = seed ? plantPrice(n, g.grade) : prices[n],
+    unit = seed ? plantPrice(kind, g.grade) : prices[n],
     inventory = stock(s, g.grade),
     unitName = seed && g.grade ? ' 棵' : ' 袋',
     canBuy = s.coins >= unit * g.quantity && g.quantity <= room;
@@ -216,14 +225,16 @@ export function detail(g: Game) {
   } else {
     const top = g.panel(label, 482, close);
     if (secret) g.text('?', mid, top + 144, 105, '#af8044');
-    else if (seed && inventory[n]) g.p.image(icon(n), mid - 57, top + 143, 158);
+    else if (seed && inventory[kind]) g.p.image(icon(n), mid - 57, top + 143, 158);
     else g.p.image(icon(n), mid, top + 141, 172);
     const desc = secret
       ? '累计摘 ' + (n === 6 ? 36 : 72) + ' 颗果子，送一袋种子'
       : seed
         ? g.grade === 2
           ? '立即结果 · 查看成长日历'
-          : '成熟 ' + (varieties[n].days - (g.grade === 1 ? varieties[n].sapling : 0)) + ' 天  ›'
+          : '成熟 ' +
+            (varieties[kind].days - (g.grade === 1 ? varieties[kind].sapling : 0)) +
+            ' 天  ›'
         : feed
           ? n === 20
             ? '缩短 15% 等待，最多省 6 小时'
@@ -236,7 +247,7 @@ export function detail(g: Game) {
         mid,
         top + 237,
         239,
-        () => g.planner.calendar(g, n),
+        () => g.planner.calendar(g, kind),
         'milk',
         42,
         16,
@@ -246,7 +257,11 @@ export function detail(g: Game) {
       secret
         ? '已摘 ' + s.picked + ' 颗' + (n === 6 ? '，有机会提前发现' : '')
         : seed
-          ? '每颗 ' + values[n] + ' 金币 · 盛果期每 ' + varieties[n].period / 3600000 + ' 小时一轮'
+          ? '每颗 ' +
+            values[kind] +
+            ' 金币 · 盛果期每 ' +
+            varieties[kind].period / 3600000 +
+            ' 小时一轮'
           : feed
             ? '每轮施一次 · 已有 ' + s.feed[n - 20] + ' 袋'
             : has
@@ -256,8 +271,8 @@ export function detail(g: Game) {
       top + 281,
       15,
     );
-    if (seed && !secret && inventory[n]) {
-      g.text('背包 ' + inventory[n] + unitName, mid + 90, top + 109, 14, brown, 122);
+    if (seed && !secret && inventory[kind]) {
+      g.text('背包 ' + inventory[kind] + unitName, mid + 90, top + 109, 14, brown, 122);
       if (!g.grade)
         g.button(
           'return-seed',
@@ -267,7 +282,7 @@ export function detail(g: Game) {
           119,
           () => {
             void g.trade(
-              (next) => returnSeed(next, n),
+              (next) => returnSeed(next, kind),
               () => {
                 g.audio('coin');
                 g.message('已退回 1 袋，收回 ' + prices[n] + ' 金币');
@@ -400,7 +415,7 @@ export function detail(g: Game) {
         () => {
           g.audio('magic');
           if (seed) {
-            g.map(n);
+            g.map(kind);
             g.message(grades[g.grade] + '已收好，请在地图选择空地');
           } else if (feed) {
             if (g.camera.mode === 'tree' && canFeed(currentTree(s), s.now)) g.go('feed');
@@ -426,7 +441,7 @@ export function detail(g: Game) {
 export function feedPage(g: Game) {
   const s = g.save,
     t = currentTree(s);
-  const y = g.panel('给' + names[t.kind] + '树施肥', 353, () => g.play());
+  const y = g.panel('给' + species[t.kind] + '树施肥', 353, () => g.play());
   g.text(
     canFeed(t, s.now) ? '选一种肥料，每轮只用一次' : '本轮无需施肥，肥料可留到下次',
     mid,

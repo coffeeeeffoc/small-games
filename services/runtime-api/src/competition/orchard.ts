@@ -29,7 +29,7 @@ export const orchardClimate = {
 };
 // Public appearance only. Match the bounded postcard wire format in my-orchard/creator/Invite.
 // No owner-provided name, score, timestamp, player id, or wallet is accepted.
-export function validPostcard(code: string) {
+export function validPostcard(code: string, cultivars?: string) {
   if (!/^v2[A-Za-z0-9_-]{10,484}$/.test(code)) return false;
   const bytes = Buffer.from(code.slice(2), 'base64url');
   if (bytes.toString('base64url') !== code.slice(2) || bytes.length % 2 !== 1) return false;
@@ -38,6 +38,17 @@ export function validPostcard(code: string) {
   const [flag = 0, focus = 255, pets = 0, meta = 0] = data;
   const size = flag - (flag % 12);
   if (size < 120 || size > 168 || flag - size > 9 || focus >= size) return false;
+  const high = Buffer.from(cultivars ?? '', 'base64url');
+  if (cultivars !== undefined) {
+    if (high.length !== size / 4 + 1 || high.toString('base64url') !== cultivars) return false;
+    const fields = high.subarray(0, -1);
+    if (
+      !fields.some(Boolean) ||
+      high.at(-1) !== [...bytes, ...fields].reduce((v, b) => (v * 31 + b) & 255, 0)
+    )
+      return false;
+  }
+  const upper = (plot: number) => ((high[plot >> 2] ?? 0) >> (2 * (plot % 4))) & 3;
   const extra = flag - size - 2;
   if (extra > 0) {
     const mask = pets | (extra << 8),
@@ -102,9 +113,11 @@ export function validPostcard(code: string) {
     const a = data[i]!,
       b = data[i + 1]!;
     if (a === 255) {
-      if (!b) return false;
+      if (!b || plot + b > size) return false;
+      for (let k = 0; k < b; k++) if (upper(plot + k)) return false;
       plot += b;
     } else {
+      if ((a >> 5) + 8 * upper(plot) >= 30) return false;
       const state = (a & 31) * 256 + b;
       if (state >= 6620 && state <= 6627) {
         if (plot === focus) selected = true;
@@ -133,8 +146,13 @@ export const orchardAction = z.discriminatedUnion('action', [
     })
     .strict(),
   z
-    .object({ action: z.literal('publish'), card: z.string().max(486).refine(validPostcard) })
-    .strict(),
+    .object({
+      action: z.literal('publish'),
+      card: z.string().max(486),
+      cultivars: z.string().min(42).max(58).optional(),
+    })
+    .strict()
+    .refine(({ card, cultivars }) => validPostcard(card, cultivars)),
   z.object({ action: z.literal('close') }).strict(),
   z.object({ action: z.literal('visit'), owner: z.string().uuid() }).strict(),
   z.object({ action: z.literal('like'), owner: z.string().uuid() }).strict(),
@@ -257,7 +275,10 @@ export function createOrchard(db: Database, now: () => number, control?: Competi
           policy: input.version === orchardClimate.version ? undefined : orchardClimate,
         };
       if (input.action === 'publish' || input.action === 'close') {
-        const data = input.action === 'publish' ? { owner: me, card: input.card } : { owner: me };
+        const data =
+          input.action === 'publish'
+            ? { owner: me, card: input.card, cultivars: input.cultivars }
+            : { owner: me };
         await tx.execute(sql`insert into runtime.competition_matches(id,board,data,created_at)
         values(${'orchard:card:' + me},'orchard:card',${JSON.stringify(data)}::jsonb,${now()})
         on conflict(id) do update set data=excluded.data,created_at=excluded.created_at`);
@@ -267,7 +288,7 @@ export function createOrchard(db: Database, now: () => number, control?: Competi
         const owner = input.owner;
         if (me === owner) throw new CompetitionError('OWN_GARDEN', 403);
         const card =
-          await tx.execute(sql`select data->>'card' as card from runtime.competition_matches
+          await tx.execute(sql`select data->>'card' as card, data->>'cultivars' as cultivars from runtime.competition_matches
         where id=${'orchard:card:' + owner} for share`);
         if (!card[0]?.card) throw new CompetitionError('GARDEN_CLOSED', 404);
         const id = 'orchard:visit:' + owner + ':' + me;
@@ -284,7 +305,11 @@ export function createOrchard(db: Database, now: () => number, control?: Competi
         const visit = await tx.execute(
           sql`select data->'liked' as liked from runtime.competition_matches where id=${id}`,
         );
-        return { card: card[0].card, liked: visit[0]?.liked };
+        return {
+          card: card[0].card,
+          cultivars: card[0].cultivars ?? undefined,
+          liked: visit[0]?.liked,
+        };
       }
       const metric = { likes: sql`likes`, guests: sql`guests`, trips: sql`trips` }[input.sort];
       // Aggregate incoming and outgoing edges separately to avoid multiplying counts.

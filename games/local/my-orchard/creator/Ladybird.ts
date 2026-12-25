@@ -14,6 +14,7 @@ export class Ladybird {
     private side: V,
     private up: V,
     private forward: V,
+    private phaseOffset = 0,
   ) {
     const body = new Shape('solid'),
       dark = rgb(0x16121a);
@@ -62,7 +63,7 @@ export class Ladybird {
     if (tick === this.tick) return;
     this.tick = tick;
     const t = tick / 30;
-    const phase = 0.78 * t - 0.42 * Math.sin(1.86 * t);
+    const phase = this.phaseOffset + 0.78 * t - 0.42 * Math.sin(1.86 * t);
     const angle = Math.atan2(-0.62 * Math.sin(phase), Math.cos(phase));
     const forward = add(mul(this.forward, Math.cos(angle)), mul(this.side, Math.sin(angle)));
     const right = add(mul(this.side, Math.cos(angle)), mul(this.forward, -Math.sin(angle)));

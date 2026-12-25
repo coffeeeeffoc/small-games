@@ -123,7 +123,7 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
     const garden = o.fresh(now);
     garden.coins = 185;
     garden.guided = true;
-    if (mode === 'country' || mode === 'lake') {
+    if (['country', 'lake', 'updates', 'orchard-wide'].includes(mode)) {
       garden.climate.city = 0;
       garden.collection.owned.push(125);
       garden.collection.layout[18] = 125;
@@ -238,6 +238,55 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
       close: () => p.context().close(),
     };
   };
+  if (mode === 'updates') {
+    const branch = await landscape(false, 29);
+    await branch.locate();
+    await branch.turn('seek');
+    await branch.sweep(-95, 39, 940);
+    await shot(branch.p, 'photo-mangosteen');
+    await branch.close();
+    const garden = await landscape(false, 15, true, true);
+    await pause(1800);
+    await shot(garden.p, 'photo-sun');
+    await garden.press('cabin', 2200);
+    await garden.press('rest', 2100);
+    await shot(garden.p, 'photo-quilt');
+    await garden.press('diary');
+    await garden.press('diary-write');
+    await garden.p
+      .locator('#note-body')
+      .fill('今天摘下了第一颗石榴。\n麦穗还在追那只小瓢虫，\n天都快黑了。');
+    await shot(garden.p, 'photo-journal');
+    await garden.close();
+    const sky = await landscape(false, 0, false, true);
+    await sky.press('light');
+    await sky.sweep(0, 134, 1120);
+    await pause(2200);
+    await shot(sky.p, 'photo-moon');
+    await sky.close();
+    return;
+  }
+  if (mode === 'orchard-wide') {
+    const orchard = await landscape(true, 22);
+    await orchard.locate();
+    await orchard.turn('seek');
+    await orchard.film('starfruit', async () => {
+      await pause(340);
+      await orchard.sweep(-132, 46, 1970);
+      await orchard.press('pick-0', 1120);
+    });
+    await orchard.close();
+    const sky = await landscape(true, 4, false, true);
+    await sky.press('light');
+    await sky.sweep(-63, 66);
+    await sky.quiet();
+    await sky.film('moon', async () => {
+      await sky.sweep(148, 51, 4070);
+      await pause(690);
+    });
+    await sky.close();
+    return;
+  }
   if (mode === 'lake') {
     const { p, press, film, sweep, close } = await landscape(false, 0, true, true);
     await press('pond', 2530);
@@ -332,8 +381,7 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
     await press('show');
     await press('return-garden');
     await press('cabin', 2500);
-    await press('cabin-music');
-    await press('birds', 2700);
+    await press('cabin-next', 2700);
     await shot(p, 'photo-country-cabin');
     await film('resting', async () => {
       await pause(1125);

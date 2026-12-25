@@ -117,7 +117,7 @@ export function district(land: number, back: number) {
   ][land];
   for (let i = 0; i < 2; i++) {
     const id = border[i],
-      m = planting(byId(id));
+      m = planting(byId(id), false);
     for (const side of [-1, 1])
       for (let j = 0; j < 7; j++) {
         models.push(
@@ -134,7 +134,7 @@ export function district(land: number, back: number) {
         );
       }
   }
-  const flowers = planting(byId([19, 17, 27, 50, 34, 42, 36, 45][land]));
+  const flowers = planting(byId([19, 17, 27, 50, 34, 42, 36, 45][land]), false);
   for (const side of [-1, 1])
     for (let j = 0; j < 6; j++) {
       const x = 2.34 + side * (0.23 + rng() * 0.14);

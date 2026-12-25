@@ -1,7 +1,10 @@
 import type { Game } from './Game';
 import { brown, leaf, mid } from './Board';
-import { linesOf, maxEntries, maxText } from './Diary';
-const tracks = ['音乐关', '柳下琴声', '溪边竹笛'];
+const tracks: Record<string, string> = {
+  willow: '柳下琴声',
+  reed: '溪边竹笛',
+  'orchard-waltz': '午后琴曲',
+};
 
 export function cabinActions(g: Game) {
   const y = g.h - 60;
@@ -19,36 +22,55 @@ export function cabinActions(g: Game) {
     48,
     16,
   );
+  const s = g.soundscape;
+  const music = g.save.music && s.music,
+    chirp = g.save.sound && s.ambience;
   g.button(
     'cabin-music',
-    tracks[g.cabinTrack] + ' ›',
-    mid - 116,
+    music ? tracks[s.room] || '音乐开' : '音乐关',
+    mid - 133,
     y,
-    114,
+    97,
     () => {
-      g.cabinTrack = (g.cabinTrack + 1) % tracks.length;
+      if (!g.save.music) return g.message('请先在设置里打开背景音乐');
+      s.music = !s.music;
       g.bg();
-      g.message(g.cabinTrack ? tracks[g.cabinTrack] + ' · 再点换曲' : '音乐已关闭');
     },
-    g.cabinTrack ? 'green' : 'milk',
+    music ? 'green' : 'milk',
     47,
     15,
   );
   g.button(
-    'birds',
-    g.birds ? '鸟鸣开' : '鸟鸣关',
-    mid,
+    'cabin-next',
+    '换一首',
+    mid - 39,
     y,
-    92,
+    74,
     () => {
-      g.birds = !g.birds;
+      if (!g.save.music) return g.message('请先在设置里打开背景音乐');
+      s.nextRoom();
       g.bg();
     },
-    g.birds ? 'green' : 'milk',
+    'milk',
     47,
     15,
   );
-  g.button('diary', '写日记', mid + 113, y, 102, () => g.openDiary(), 'milk', 47, 16);
+  g.button(
+    'insects',
+    chirp ? '虫鸣开' : '虫鸣关',
+    mid + 46,
+    y,
+    79,
+    () => {
+      if (!g.save.sound) return g.message('请先在设置里打开游戏音效');
+      s.ambience = !s.ambience;
+      g.bg();
+    },
+    chirp ? 'green' : 'milk',
+    47,
+    15,
+  );
+  g.button('diary', '写日记', mid + 139, y, 87, () => g.openDiary(), 'milk', 47, 16);
 }
 function date(at: number) {
   const d = new Date(at);
@@ -56,78 +78,53 @@ function date(at: number) {
 }
 export function notebook(g: Game) {
   const d = g.diary,
-    op = d.confirm;
-  const close = () => d.close(g);
+    op = d.confirm,
+    close = () => d.close(g);
+  if (d.inputting && g.host.editText?.overlay) return;
   if (op) {
-    const titles = {
-      discard: '放弃草稿',
-      delete: '删除日记',
-      backup: '备份到云端',
-      restore: '取回日记',
-      clear: '清空云端',
-    };
-    const y = g.panel(titles[op], 344, close);
-    if (op === 'discard' || op === 'delete') {
-      g.text(
-        op === 'delete' ? '删除本机的这一篇日记？' : '放弃这次修改？',
-        mid,
-        y + 107,
-        19,
-        brown,
-        306,
-      );
-      g.text(op === 'delete' ? '不会改动云端备份' : '尚未保存的文字会丢失', mid, y + 158, 15, leaf);
-    } else {
-      g.text('当前账号 · ' + d.cloud!.me.slice(0, 6).toUpperCase(), mid, y + 72, 17, brown);
-      g.text(
-        '本机 ' + d.entries.length + ' 篇     云端 ' + d.cloud!.entries.length + ' 篇',
-        mid,
-        y + 114,
-        18,
-        brown,
-      );
-      g.text(
-        op === 'restore'
-          ? '会替换本机全部日记'
-          : op === 'clear'
-            ? '会清空云端日记，本机不变'
-            : '会将本机日记上传并替换云端备份',
-        mid,
-        y + 162,
-        16,
-        brown,
-        309,
-      );
-      g.text('访客不可见 · 请勿记录敏感信息', mid, y + 199, 14, leaf);
-    }
-    g.button('no', '取消', mid - 73, y + 272, 114, close, 'milk');
-    g.button('yes', titles[op], mid + 68, y + 272, 142, () => void d.accept(g), 'green', 48, 16);
-    return;
-  }
-  const y = g.panel('田园日记', 566, close);
-  if (d.busy || d.failed) {
-    g.text(d.failed ? '无法读取本机日记，原内容已保留' : '请稍候…', mid, y + 223, 17, brown, 294);
-    if (d.failed) g.button('retry-diary', '重新读取', mid, y + 322, 162, () => g.openDiary());
+    const del = op === 'delete';
+    const y = g.panel(del ? '删除日记' : '放弃草稿', 264, close);
+    g.text(del ? '确定删除这一篇日记吗？' : '放弃这次修改吗？', mid, y + 106, 18, brown);
+    g.button('no', '取消', mid - 73, y + 194, 114, close, 'milk');
+    g.button('yes', del ? '删除' : '放弃', mid + 68, y + 194, 126, () => void d.accept(g), 'green');
     return;
   }
   const entry = d.entries[d.index],
-    content = d.editing ? d.draft : entry?.text || '';
-  const pages = linesOf(content);
-  const count = Math.ceil(pages.length / 9);
+    content = d.editing ? d.draft : entry?.text || '',
+    lines = d.lines(content),
+    per = d.inputting ? 5 : 7,
+    count = Math.ceil(lines.length / per),
+    height = d.inputting ? 236 : d.editing ? 476 : 420,
+    y = d.inputting ? Math.round(g.h * 0.12) : Math.min(g.h - height - 26, Math.round(g.h * 0.42));
+  // Thin laid paper leaves the window and the desk visible above it.
+  g.rect(mid, y + height / 2 + 6, 352, height, '#48220c4d', 25);
+  g.rect(mid, y + height / 2, 352, height, '#fff2d4db', 23, '#fef8da', 2);
+  g.rect(mid, y + height / 2, 340, height - 12, '#fff9e519', 19, '#aa774048');
+  g.p.image('pen', mid - 134, y + 32, 38);
+  g.text('田 园 日 记', mid, y + 32, 20, brown);
+  g.button('close', '×', mid + 139, y + 32, 45, close, 'milk', 44, 23);
+  if (d.failed || (d.busy && !d.inputting)) {
+    g.text(d.failed ? '这次没能打开日记，原内容已保留' : '请稍候…', mid, y + 173, 16, brown, 294);
+    if (d.failed) g.button('retry-diary', '重新读取', mid, y + 260, 162, () => g.openDiary());
+    return;
+  }
+  if (!d.editing && !entry) {
+    g.p.image('book', mid, y + 173, 122);
+    g.text('今天的田园，有什么想记住的？', mid, y + 266, 16, leaf, 294);
+    g.button('diary-write', '写一篇', mid, y + 359, 171, () => d.begin(g, true));
+    return;
+  }
   const location = g.save.climate.policy.regions.find((r) => r.id === entry?.city)?.name;
-  const title = d.editing
-    ? (d.creating ? '新日记' : '修改日记') + '   ' + Array.from(d.draft).length + ' / ' + maxText
-    : entry
-      ? date(entry.at) + '   ' + (location || '田园')
-      : '本机日记';
-  g.text(title, mid, y + 69, 16, brown, 241);
+  const title =
+    d.editing && d.creating ? date(Date.now()) : date(entry.at) + '   ' + (location || '田园');
+  g.text(title, mid, y + 83, 16, brown, 223);
   if (!d.editing && d.entries.length > 1) {
     for (const dir of [-1, 1])
       g.button(
         dir < 0 ? 'diary-prev' : 'diary-next',
         dir < 0 ? '‹' : '›',
-        mid + dir * 133,
-        y + 69,
+        mid + dir * 139,
+        y + 83,
         46,
         () => {
           d.index = (d.index + dir + d.entries.length) % d.entries.length;
@@ -138,151 +135,77 @@ export function notebook(g: Game) {
         23,
       );
   }
-  if (!d.editing && !entry) {
-    g.p.image('book', mid, y + 184, 108);
-    g.text('今天的田园，有什么想记住的？', mid, y + 271, 16, leaf, 293);
-  } else {
-    g.rect(mid, y + 207, 307, 218, '#fff9eb', 13, '#dac198', 1);
-    for (let j = 0; j < 9; j++) {
-      g.rect(mid, y + 127 + j * 22, 273, 1, '#bea68362', 0);
-      g.text(pages[d.sheet * 9 + j] || '', mid, y + 117 + j * 22, 15, brown, 276);
+  if (d.inputting) d.sheet = count - 1;
+  for (let j = 0; j < per; j++) {
+    const row = j + d.sheet * per,
+      line = lines[row] || '';
+    const top = y + 120 + j * 24;
+    g.rect(mid, top + 11, 296, 1, '#98734c63', 0);
+    g.p.text(line, mid - 146, top, 16, '#1e3439', 292, false, 'left', '');
+    if (d.inputting && row === lines.length - 1) {
+      const length = Array.from(line).reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 16 : 9), 0);
+      g.p.image('pen', mid - 128 + length, top - 12, 40);
     }
-    if (d.editing && !content) g.text('点下方输入文字，写完再保存', mid, y + 185, 15, leaf);
-    if (d.editing && g.host.editText)
-      g.hit('draft', '编辑正文', mid, y + 205, 290, 202, () => void d.input(g));
   }
-  if (count > 1) {
-    g.button(
-      'diary-sheet',
-      '翻页   ' + (d.sheet + 1) + ' / ' + count,
-      mid,
-      y + 345,
-      136,
-      () => {
-        d.sheet = (d.sheet + 1) % count;
-      },
-      'milk',
-      42,
-      15,
-    );
-  } else if (!d.editing) {
-    g.text(
-      entry
-        ? '第 ' + (d.index + 1) + ' 篇 · 共 ' + d.entries.length + ' 篇'
-        : '最多 ' + maxEntries + ' 篇，每篇 ' + maxText + ' 字',
-      mid,
-      y + 342,
-      14,
-      leaf,
-    );
-  }
+  if (d.inputting) return;
+  if (d.editing && !content) g.text('点这里，继续写日记', mid, y + 188, 16, leaf);
+  if (d.editing && g.host.editText)
+    g.hit('draft', '编辑正文', mid, y + 189, 296, 163, () => void d.input(g));
+  if (count > 1)
+    g.pager('diary-sheet', d.sheet, count, y + 306, (page) => {
+      d.sheet = page;
+    });
+  else if (!d.editing)
+    g.text('第 ' + (d.index + 1) + ' 篇 · 共 ' + d.entries.length + ' 篇', mid, y + 306, 14, leaf);
+  const row = y + 369;
   if (d.editing) {
     const keyboard = !!g.host.editText,
       clipboard = !!g.host.pasteNote;
     if (keyboard)
       g.button(
         'input',
-        '输入文字',
+        '继续写',
         mid - (clipboard ? 69 : 0),
-        y + 403,
+        row,
         127,
         () => void d.input(g),
         'milk',
-        44,
-        16,
       );
     if (clipboard)
       g.button(
         'paste',
         '粘贴',
         mid + (keyboard ? 69 : 0),
-        y + 403,
+        row,
         127,
         () => void d.input(g, true),
         'milk',
-        44,
-        16,
       );
-    if (!keyboard && !clipboard) g.text('当前设备暂不支持文字输入', mid, y + 403, 16, brown);
+    if (!keyboard && !clipboard) g.text('当前设备暂不支持文字输入', mid, row, 16, brown);
     g.button(
       'diary-save',
-      g.trial ? '存入试用副本' : '保存到本机',
+      '保存日记',
       mid,
-      y + 489,
-      212,
+      row + 59,
+      202,
       () => void d.commit(g),
       content.trim() ? 'green' : 'off',
     );
-    return;
-  }
-  g.button(
-    'diary-write',
-    '写一篇',
-    entry ? mid - 94 : mid,
-    y + 406,
-    entry ? 102 : 165,
-    () => d.begin(g, true),
-    'green',
-    47,
-    16,
-  );
-  if (entry) {
-    g.button('diary-edit', '修改', mid + 9, y + 406, 84, () => d.begin(g, false), 'milk', 44, 15);
+  } else {
+    g.button('diary-write', '写一篇', mid - 100, row, 103, () => d.begin(g, true), 'green', 46, 16);
+    g.button('diary-edit', '修改', mid + 5, row, 87, () => d.begin(g, false), 'milk', 46, 16);
     g.button(
       'diary-delete',
       '删除',
-      mid + 103,
-      y + 406,
-      82,
+      mid + 104,
+      row,
+      85,
       () => {
         d.confirm = 'delete';
       },
       'milk',
-      44,
-      15,
+      46,
+      16,
     );
   }
-  if (g.host.network && !g.trial) {
-    g.text('默认仅本机 · 访客不可见', mid, y + 455, 14, leaf);
-    g.button(
-      'backup',
-      '备份',
-      mid - 99,
-      y + 507,
-      88,
-      () => void d.prepare(g, 'backup'),
-      'milk',
-      44,
-      15,
-    );
-    g.button(
-      'restore',
-      '取回',
-      mid,
-      y + 507,
-      88,
-      () => void d.prepare(g, 'restore'),
-      'milk',
-      44,
-      15,
-    );
-    g.button(
-      'clear-cloud',
-      '清空云端',
-      mid + 100,
-      y + 507,
-      99,
-      () => void d.prepare(g, 'clear'),
-      'milk',
-      44,
-      14,
-    );
-  } else
-    g.text(
-      g.trial ? '试用副本 · 不保存到设备或云端' : '当前离线，仅保存在这台设备',
-      mid,
-      y + 487,
-      15,
-      leaf,
-    );
 }

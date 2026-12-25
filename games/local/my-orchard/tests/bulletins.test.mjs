@@ -114,6 +114,8 @@ test('interrupted and unsaved claims can be recovered after the announcement exp
   tap('bulletin-retry');
   await tick();
   assert.equal(attempts, 2);
+  g.draw(paint, 740, 0, true);
+  assert(!g.hits.some((h) => h.id === 'bulletin-refresh'));
   assert.equal(g.save.coins, 0); // unsuccessful local commit cannot credit the wallet
   assert.deepEqual(g.save.bulletinPending, [key]);
   tap('bulletin-retry');
@@ -121,6 +123,8 @@ test('interrupted and unsaved claims can be recovered after the announcement exp
   assert.equal(attempts, 3);
   assert.equal(g.save.coins, 120);
   assert.deepEqual(saved.bulletinPending, []);
+  g.draw(paint, 740, 0, true);
+  assert(!g.hits.some((h) => h.id === 'bulletin-refresh'));
   assert.deepEqual(saved.bulletinReceipts, [key]);
   active = true;
   g.go('journal');
@@ -201,4 +205,130 @@ test('weather replies and autosaves cannot overwrite an in-flight bulletin commi
   assert.equal(g.save.coins, receipt.coins);
   assert.deepEqual(writes.at(-1).bulletinReceipts, [key]);
   assert.equal(restore(writes.at(-1)).coins, receipt.coins);
+});
+
+test('only populated home has a moving ticker, mailbox opens the pictured letter or next grant', async () => {
+  const titles = ['雨过天晴', '新苗到家'];
+  const announcements = titles.map((title, i) => ({
+    id: 'post' + i,
+    title,
+    body: '欢迎',
+    coins: i ? 50 : 0,
+    claimed: false,
+  }));
+  const requests = [];
+  const g = new Game(
+    fresh(),
+    { write: async () => true, close() {} },
+    {
+      music() {},
+      sound() {},
+      async network(input) {
+        requests.push(input.action);
+        return input.action === 'announcements' ? { me, announcements } : { me, version: 1 };
+      },
+    },
+  );
+  const lines = [],
+    paint = {
+      text(...args) {
+        lines.push(args);
+      },
+      image() {},
+      box() {},
+    };
+  const draw = () => {
+    lines.length = 0;
+    g.draw(paint, 740, 0, true);
+    return g.hits.map((h) => h.id);
+  };
+  assert(!draw().includes('bulletin-ticker'));
+  await tick();
+  assert(draw().includes('bulletin-ticker'));
+  assert(draw().includes('mailbox'));
+  assert(draw().includes('backpack'));
+  assert(g.bulletins.hasGrant(g));
+  const x = lines.find((p) => p[0] === '雨')[1];
+  g.clock += 1.1;
+  draw();
+  assert(lines.find((p) => p[0] === '雨')[1] < x);
+  assert.deepEqual(requests, ['weather', 'announcements']);
+  g.activate('bulletin-ticker');
+  await tick();
+  assert(!draw().includes('bulletin-claim'));
+  assert(lines.some((p) => p[0] === titles[0]));
+  assert(!g.playing);
+  g.activate('close');
+  assert.equal(g.page, 'home');
+  draw();
+  g.activate('mailbox');
+  await tick();
+  assert(draw().includes('bulletin-claim'));
+  assert(lines.some((p) => p[0] === titles[1]));
+  g.activate('close');
+  g.save.reduced = true;
+  g.clock += 6.1;
+  draw();
+  assert(g.hits.find((h) => h.id === 'bulletin-ticker').label.includes(titles[1]));
+  g.dispose();
+});
+
+test('empty inbox is final, a failed request is recoverable and stale mail cannot reappear', async () => {
+  let reply,
+    attempt = 0;
+  const g = new Game(
+    fresh(),
+    { write: async () => true, close() {} },
+    {
+      music() {},
+      sound() {},
+      async network(input) {
+        if (input.action === 'weather') return { me, version: 1 };
+        attempt++;
+        if (attempt === 1) return new Promise((resolve) => (reply = resolve));
+        if (attempt === 2) throw Error('unavailable');
+        return { me, announcements: [] };
+      },
+    },
+  );
+  const labels = [],
+    paint = {
+      text(v) {
+        labels.push(v);
+      },
+      image() {},
+      box() {},
+    };
+  const draw = () => {
+    labels.length = 0;
+    g.draw(paint, 648, 0, true);
+    return g.hits.map((h) => h.id);
+  };
+  assert(draw().includes('mailbox'));
+  g.activate('mailbox');
+  await tick();
+  assert(draw().includes('bulletin-refresh'));
+  g.activate('bulletin-refresh');
+  await tick();
+  reply({
+    me,
+    announcements: [{ id: 'old', title: '旧来信', body: '旧内容', coins: 1, claimed: false }],
+  });
+  await tick();
+  assert(!draw().includes('bulletin-refresh'));
+  assert(labels.includes('暂无来信'));
+  assert(!labels.includes('重新读取'));
+  g.activate('close');
+  assert.equal(g.page, 'home');
+  for (let i = 0; i < 5; i++) assert(!draw().includes('bulletin-ticker'));
+  assert(!g.bulletins.hasGrant(g));
+  assert.equal(attempt, 3);
+  g.play();
+  assert(draw().includes('mailbox'));
+  g.activate('mailbox');
+  await tick();
+  assert(!draw().includes('bulletin-refresh'));
+  g.activate('close');
+  assert.equal(g.page, 'play');
+  g.dispose();
 });

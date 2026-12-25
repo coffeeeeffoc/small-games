@@ -2,8 +2,7 @@
 // share one origin budget between IndexedDB and their private file system.
 export const gardenKey = 'my-orchard-v1';
 export const journalKey = 'my-orchard-diary-v1';
-const saveLimit = 768 * 1024,
-  diaryLimit = 56 * 1024;
+const saveLimit = 768 * 1024;
 export function storageBytes(text: string) {
   // Count UTF-8 including astral characters on mini-game runtimes without TextEncoder.
   let n = 0;
@@ -66,9 +65,7 @@ async function storageInfo(sdk: any) {
   });
 }
 
-const sizeLimit = (name: string) => (name === gardenKey ? saveLimit : diaryLimit);
 async function checkRoom(sdk: any, value: string, previous: string) {
-  if (sdk && value.length > 496 * 1024) throw tooLarge();
   const bytes = storageBytes(value);
   const info = await storageInfo(sdk);
   if (!info || !(info.limitSize > 0) || !(info.currentSize >= 0)) return;
@@ -168,6 +165,7 @@ function channel(sdk: any, versioned: boolean): Medium {
     async put(name, last, next) {
       // Preserve plain JSON for legacy runtimes without a filesystem.
       const raw = versioned || last.rev ? frame(next) : next.value;
+      if (name === gardenKey && raw.length > 496 * 1024) throw tooLarge();
       await checkRoom(sdk, raw, last.rev ? frame(last) : last.value);
       if (!same(read(name), last)) throw stale(name);
       sdk.setStorageSync(name, raw);
@@ -180,7 +178,7 @@ function browserFiles(root: any): Medium {
   async function read(name: string) {
     try {
       const file = await (await root.getFileHandle(name + '.dat')).getFile();
-      if (file.size > sizeLimit(name) + 128) throw tooLarge();
+      if (name === gardenKey && file.size > saveLimit + 128) throw tooLarge();
       return unpack(await file.text());
     } catch (e) {
       if (missing(e)) return empty();
@@ -336,7 +334,7 @@ export class SaveMedia {
     return best.snapshot.value;
   }
   async write(name: string, expected: string, value: string) {
-    if (storageBytes(value) > sizeLimit(name)) throw tooLarge();
+    if (name === gardenKey && storageBytes(value) > saveLimit) throw tooLarge();
     const commit = async () => {
       const { best, choices } = await this.scan(name);
       if (best.snapshot.value !== expected) throw stale(name);

@@ -2,8 +2,8 @@ import type { Game } from './Game';
 import {
   stock,
   availableStock,
-  icon,
-  names,
+  unlocked,
+  treeItem,
   plantCount,
   total,
   expansionPrice,
@@ -11,7 +11,18 @@ import {
   sowingRow,
   dryRow,
 } from './Orchard';
-import { grades, columns, maxRows, phase, phases, rowName, count, available } from './Crops';
+import {
+  species,
+  fruitArt,
+  grades,
+  columns,
+  maxRows,
+  phase,
+  phases,
+  rowName,
+  count,
+  available,
+} from './Crops';
 import { clamp } from './Geometry';
 import { brown, leaf, mid } from './Board';
 
@@ -110,7 +121,7 @@ export function mapPage(g: Game) {
       if (plot) {
         const stage = phase(plot, s.now);
         p.image(
-          dry.includes(index) ? 'watercan' : stage <= 2 ? 'art10' : icon(plot.kind),
+          dry.includes(index) ? 'watercan' : stage <= 2 ? 'art10' : fruitArt(plot.kind),
           x,
           v - (big ? 6 : 0),
           d * (big ? 0.64 : 0.91),
@@ -132,7 +143,7 @@ export function mapPage(g: Game) {
       else if (big) g.text(rowName(index), x, v, 12, '#fff4d1', d - 1, '#614029');
       g.hit(
         'plot-' + index,
-        rowName(index) + ' ' + (plot ? names[plot.kind] + phases[phase(plot, s.now)] : '空地'),
+        rowName(index) + ' ' + (plot ? species[plot.kind] + phases[phase(plot, s.now)] : '空地'),
         x,
         v,
         d,
@@ -176,15 +187,15 @@ export function mapPage(g: Game) {
     }
   }
   const value = item
-    ? names[item.kind] +
+    ? species[item.kind] +
       '树 · ' +
       (phase(item, s.now) === 6 && !available(item, s.now)
         ? '本批已摘完'
         : phases[phase(item, s.now)])
     : g.seed >= 0
-      ? '准备种' + names[g.seed] + grades[g.grade]
+      ? '准备种' + species[g.seed] + grades[g.grade]
       : '空地';
-  const selection = preview ? '准备种 ' + row.length + ' 棵' + names[g.seed] : value;
+  const selection = preview ? '准备种 ' + row.length + ' 棵' + species[g.seed] : value;
   g.text(rowName(g.plot) + '  ' + selection, mid, y + 446, 17, brown, 312);
   if (!locked) {
     g.button(
@@ -193,7 +204,7 @@ export function mapPage(g: Game) {
       88,
       y + 507,
       101,
-      () => g.go('seeds'),
+      () => g.openBag(),
       'milk',
       43,
       15,
@@ -247,7 +258,7 @@ export function mapPage(g: Game) {
     () => {
       if (item) g.inspect(g.plot, true);
       else if (sow) g.sow();
-      else if (!locked) g.go('seeds');
+      else if (!locked) g.openBag();
     },
     !item && locked ? 'off' : 'green',
     47,
@@ -274,7 +285,7 @@ export function mapPage(g: Game) {
 }
 export function seedsPage(g: Game) {
   const { save: s } = g,
-    y = g.panel('种植背包', 535, () => g.go('map'));
+    y = g.panel('种植背包', 570, () => g.go(g.bagBack));
   grades.forEach((label, i) =>
     g.button(
       'bag-' + i,
@@ -284,6 +295,7 @@ export function seedsPage(g: Game) {
       96,
       () => {
         g.grade = i;
+        g.bagPage = 0;
         g.seed = -1;
       },
       g.grade === i ? 'green' : 'milk',
@@ -291,14 +303,21 @@ export function seedsPage(g: Game) {
       15,
     ),
   );
-  for (let j = 0; j < 8; j++) {
-    const x = mid + (j % 2 ? 81 : -81),
-      cy = y + 129 + 74 * Math.floor(j / 2),
+  // Keep owned items on the first pages even for late cultivars.
+  const list = species
+    .map((_, i) => i)
+    .sort((a, b) => Number(!!stock(s, g.grade)[b]) - Number(!!stock(s, g.grade)[a]));
+  g.pager('bag', g.bagPage, Math.ceil(list.length / 8), y + 415, (page) => {
+    g.bagPage = page;
+  });
+  for (const [slot, j] of list.slice(g.bagPage * 8, g.bagPage * 8 + 8).entries()) {
+    const x = mid + (slot % 2 ? 81 : -81),
+      cy = y + 129 + 74 * Math.floor(slot / 2),
       n = availableStock(s, g.grade, j);
-    const hide = j >= 6 && !(s.discovered & (1 << (j - 6)));
+    const hide = !unlocked(s, j);
     g.rect(x, cy, 151, 67, n ? '#fffbef' : '#e7d9ba', 15, n ? '#93ad5a' : '#cbaf7a');
-    if (!hide) g.p.image(icon(j), x - 42, cy, 49);
-    g.text(hide ? '隐藏树' : names[j], x + 25, cy - 12, 15, brown, 85);
+    if (!hide) g.p.image(fruitArt(j), x - 42, cy, 49);
+    g.text(hide ? '隐藏树' : species[j], x + 25, cy - 12, 15, brown, 85);
     g.text(
       n
         ? !g.grade && s.wildSeeds
@@ -312,16 +331,19 @@ export function seedsPage(g: Game) {
       14,
       n ? leaf : '#8c6343',
     );
-    g.hit('seed-' + j, (hide ? '隐藏树' : names[j]) + grades[g.grade] + n, x, cy, 151, 67, () => {
+    g.hit('seed-' + j, (hide ? '隐藏树' : species[j]) + grades[g.grade] + n, x, cy, 151, 67, () => {
       if (n) {
-        g.seed = j;
-        g.go('map');
+        if (g.bagBack === 'map') {
+          g.seed = j;
+          g.go('map');
+        } else g.map(j);
       } else if (!hide) {
         g.shopBack = 'seeds';
         g.formerGrade = g.grade;
         g.tab = 0;
         g.quantity = 1;
-        g.selected = j;
+        g.selected = treeItem(j);
+        g.shopPage = Math.floor(j / 8);
         g.go('detail');
       } else g.message('再摘一些果子就有机会发现');
     });
@@ -331,11 +353,11 @@ export function seedsPage(g: Game) {
       ? '通用种子 ' + s.wildSeeds + ' 袋 · 专属用完后自动使用'
       : '选品种后点地图上的空地',
     mid,
-    y + 418,
+    y + 464,
     15,
     leaf,
   );
-  g.button('buy-seed', '去商店买' + grades[g.grade], mid, y + 471, 214, () => g.shop());
+  g.button('buy-seed', '去商店买' + grades[g.grade], mid, y + 514, 214, () => g.shop());
 }
 export function extension(g: Game) {
   const s = g.save,

@@ -6,21 +6,47 @@ export const origin = columns * 4 + 5;
 export const spacing = 4.8;
 export const full = (1 << 12) - 1;
 export const phases = ['等浇水', '萌芽', '幼树', '花苞', '开花', '青果', '成熟', '采完'];
-export const species = ['红苹果', '蜜桃', '甜橙', '青梨', '樱桃', '紫李', '月光晶果', '星蜜果'];
-// Day milestones measured from the first watering. A nursery sapling
-// starts at the first milestone, a bought tree bears immediately.
+// Stable save IDs. The first eight entries and their prices predate the expanded nursery.
+// Name, seed cost, single fruit, sapling/first crop/mature days, repeat hours, rest minutes, wave seconds.
+const cultivars: [string, number, number, number, number, number, number, number, number][] = [
+  ['红苹果', 18, 6, 1, 2, 3, 24, 50, 4],
+  ['蜜桃', 24, 7, 1, 2.5, 4, 24, 55, 5],
+  ['甜橙', 32, 8, 1.5, 3, 5, 26, 70, 5],
+  ['青梨', 40, 9, 2, 4, 7, 28, 80, 6],
+  ['樱桃', 48, 10, 1.5, 3, 6, 26, 60, 3],
+  ['紫李', 60, 11, 2, 3.5, 6, 26, 65, 7],
+  ['月光晶果', 80, 13, 2.5, 4, 8, 30, 90, 6],
+  ['星蜜果', 100, 15, 3, 5, 10, 32, 95, 7],
+  ['柠檬', 30, 8, 1.5, 3, 4.5, 25, 50, 4],
+  ['金桔', 21, 6, 1, 2, 3.5, 20, 40, 3],
+  ['蜜柚', 62, 12, 2.5, 5, 8, 31, 80, 6],
+  ['青柠', 29, 7, 1, 2.5, 4, 22, 45, 4],
+  ['金杏', 38, 9, 1.5, 3, 5, 25, 48, 4],
+  ['黄桃', 42, 9, 1.5, 3.5, 5.5, 26, 60, 4],
+  ['甜柿', 56, 11, 2, 4, 7, 28, 66, 6],
+  ['石榴', 58, 11, 2, 4.5, 7, 27, 68, 6],
+  ['荔枝', 68, 12, 2, 4, 7.5, 30, 80, 4],
+  ['龙眼', 53, 10, 2, 3.5, 6.5, 26, 56, 5],
+  ['杨梅', 46, 10, 1.5, 3.5, 6, 25, 55, 3],
+  ['枇杷', 39, 9, 1.5, 3, 5.5, 24, 60, 5],
+  ['芒果', 66, 12, 2.5, 4.5, 7, 30, 70, 6],
+  ['番石榴', 37, 8, 1, 2.5, 4.5, 23, 46, 4],
+  ['杨桃', 47, 10, 1.5, 3, 6, 27, 60, 5],
+  ['莲雾', 44, 9, 1.5, 3.5, 5, 25, 52, 4],
+  ['牛油果', 74, 13, 2.5, 5, 8, 32, 92, 7],
+  ['无花果', 51, 10, 2, 3.5, 6, 25, 58, 5],
+  ['桑葚', 25, 7, 1, 2, 3, 21, 38, 3],
+  ['红枣', 34, 8, 1, 2.5, 4, 24, 48, 4],
+  ['红毛丹', 72, 13, 2.5, 4.5, 8, 33, 86, 6],
+  ['山竹', 88, 14, 3, 5.5, 9, 35, 94, 7],
+];
+export const species = cultivars.map(([name]) => name);
+export const seedPrices = cultivars.map(([, price]) => price);
+export const fruitValues = cultivars.map(([, , value]) => value);
+export const fruitArt = (kind: number) => (kind < 8 ? 'art' : 'fruit') + kind;
 export const dayMs = 86400000;
 export const grades = ['种子', '树苗', '成树'];
-export const varieties = [
-  [1, 2, 3, 24, 50, 4],
-  [1, 2.5, 4, 24, 55, 5],
-  [1.5, 3, 5, 26, 70, 5],
-  [2, 4, 7, 28, 80, 6],
-  [1.5, 3, 6, 26, 60, 3],
-  [2, 3.5, 6, 26, 65, 7],
-  [2.5, 4, 8, 30, 90, 6],
-  [3, 5, 10, 32, 95, 7],
-].map(([sapling, bearing, days, hours, minutes, wave]) => ({
+export const varieties = cultivars.map(([, , , sapling, bearing, days, hours, minutes, wave]) => ({
   sapling,
   bearing,
   days,
@@ -44,14 +70,12 @@ export type Tree = {
   picked: number;
 };
 export type Plot = Tree | null;
-export const seedPrices = [18, 24, 32, 40, 48, 60, 80, 100];
-export const fruitValues = [6, 7, 8, 9, 10, 11, 13, 15];
 export function plantPrice(n: number, grade: number) {
   return grade === 0
     ? seedPrices[n]
     : grade === 1
       ? seedPrices[n] * 3
-      : fruitValues[n] * 12 * (4 + Math.floor(n / 3));
+      : fruitValues[n] * 12 * (4 + Math.floor((n < 8 ? n : fruitValues[n] - 5) / 3));
 }
 export const total = (a: number[]) => a.reduce((sum, n) => sum + n, 0);
 export const plantCount = (s: { plots: Plot[] }) => s.plots.reduce((n, p) => n + Number(!!p), 0);
@@ -227,7 +251,7 @@ export const uint = (n: number, max = 1e9) => Number.isSafeInteger(n) && n >= 0 
 export function validTree(t: Tree, now: number) {
   return (
     !!t &&
-    uint(t.kind, 7) &&
+    uint(t.kind, species.length - 1) &&
     (t.nursery === undefined || t.nursery === 1 || t.nursery === 2) &&
     uint(t.seed, 0xffffffff) &&
     uint(t.cycle) &&

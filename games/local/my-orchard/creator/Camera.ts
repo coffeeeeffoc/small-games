@@ -209,7 +209,7 @@ export class CameraRig {
       this.savedWalk = { feet: this.feet, yaw: this.yaw, pitch: this.pitch };
       this.feet = add(bed, [0, 0, -0.838]);
       this.yaw = pi + 0.084;
-      this.pitch = 0.052;
+      this.pitch = -0.038;
     } else if (this.savedWalk) {
       Object.assign(this, this.savedWalk);
       this.savedWalk = undefined;
@@ -368,7 +368,8 @@ export class CameraRig {
     this.mode = 'tree';
     this.watching = -1;
     this.azimuth = Math.atan2(this.feet[0] - target[0], this.feet[2] - target[2]);
-    this.elevation = 0.048;
+    const stage = phase(currentTree(s), s.now);
+    this.elevation = stage === 0 ? 0.738 : stage === 1 ? 0.49 : stage === 2 ? 0.236 : 0.048;
     this.anchor = undefined;
     this.zoom = 1;
     this.offset = zero;
@@ -435,7 +436,7 @@ export class CameraRig {
     if (this.mode !== 'tree') this.tree(s, true);
     if (stage < 2) {
       this.zoom = stage === 0 ? 2.6 : 1.8;
-      this.elevation = 0.38;
+      this.elevation = stage === 0 ? 0.81 : 0.435;
       this.transition(reduced);
       return;
     }
@@ -465,7 +466,7 @@ export class CameraRig {
   }
   insect(s: Save, grove: Grove, reduced: boolean) {
     const t = currentTree(s),
-      bug = grove.tree(t, s.tree, 0, s.now).crown.insect;
+      bug = grove.nextLadybird(t, s.tree, s.now);
     if (!bug) return;
     const k = treeSize(t, s.now),
       d = sub(bug.eye, bug.look);
@@ -668,10 +669,11 @@ export class CameraRig {
       v.eye = this.walk(s, dt, reduced);
       // Lean over the boots without pushing the eye through a nearby trunk.
       const lean =
-        this.mount || this.boat || this.area === 'cabin'
-          ? 0
-          : 0.305 * smooth((-this.pitch - 0.54) / 0.95);
-      if (lean) v.eye = this.footpoint(add(v.eye, rad(-this.yaw, -lean)), s, 0.19, true);
+        this.mount || this.boat || this.lying ? 0 : 0.305 * smooth((-this.pitch - 0.54) / 0.95);
+      if (lean) {
+        const p = this.footpoint(add(v.eye, rad(-this.yaw, -lean)), s, 0.19, true);
+        v.eye = [p[0], v.eye[1], p[2]];
+      }
       if (this.lying) this.pitch = clamp(this.pitch, -0.51, 1.54);
       if (this.boatThird) {
         this.pitch = clamp(this.pitch, -1.22, -0.11);
@@ -705,7 +707,7 @@ export class CameraRig {
       }
     } else if (this.mode === 'tree' && !preview) {
       const base = trunkHeight(t, s.now),
-        center = along(atPlot(s.tree), up, p === 0 ? 0.074 : base * 0.51);
+        center = along(atPlot(s.tree), up, p === 0 ? 0.037 : base * 0.51);
       const factor = smooth((this.zoom - 1) / 1.44);
       const size = treeSize(t, s.now);
       if (this.anchor && this.anchor.site >= 0 && p !== this.anchor.stage) {

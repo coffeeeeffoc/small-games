@@ -10,6 +10,7 @@ import {
   phase,
   seedling,
   varieties,
+  species,
 } from './Crops';
 import { Save, fresh, night, restore, valid, asVisitor, catIds, dogIds } from './Orchard';
 
@@ -65,6 +66,9 @@ export function postcard(s: Save) {
       0,
       ids.indexOf(preferred >= 0 ? preferred : (ids.find((i) => s.pets & (1 << i)) ?? -1)),
     );
+  // Keep the v2 stream independently readable. Four plots share one extra
+  // byte, with a checksum covering both streams. Original gardens stay byte-identical.
+  const high = Array<number>(s.plots.length / 4).fill(0);
   const bytes = [
     s.plots.length,
     s.tree,
@@ -97,7 +101,8 @@ export function postcard(s: Save) {
       const wave = Math.floor((s.now - t.ripeAt) / varieties[t.kind].wave);
       state = (wave === 0 ? waveOne : wave === 1 ? waveTwo : 6) + t.picked;
     }
-    bytes.push((t.kind << 5) | (state >> 8), state & 255);
+    high[i >> 2] |= (t.kind >> 3) << (2 * (i % 4));
+    bytes.push(((t.kind & 7) << 5) | (state >> 8), state & 255);
   }
   // Plot counts are multiples of 12. A remainder of one marks 20 visible slots.
   // Remainder two packs the 20 layout values in 16 bytes. Keeping
@@ -133,13 +138,18 @@ export function postcard(s: Save) {
     bytes.push(...s.collection.layout);
   }
   bytes.push(check(bytes));
-  return encode(bytes);
+  const card = encode(bytes);
+  if (!high.some(Boolean)) return card;
+  high.push(check([...bytes, ...high]));
+  return card + '~' + encode(high).slice(2);
 }
 export function readCard(code: unknown, now = Date.now()): Save | null {
   if (typeof code !== 'string') return null;
   if (/^v1[0-7][0-3][0-3][01][a-z0-9]{24}$/.test(code)) {
     const v = fresh(now);
-    const fruit = v.basket.map((_, i) => parseInt(code.slice(6 + i * 3, 9 + i * 3), 36) - 1);
+    const fruit = v.basket
+      .slice(0, 8)
+      .map((_, i) => parseInt(code.slice(6 + i * 3, 9 + i * 3), 36) - 1);
     try {
       return asVisitor(
         restore(
@@ -160,9 +170,17 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
       return null;
     }
   }
-  if (!/^v2[A-Za-z0-9_-]{10,484}$/.test(code)) return null;
-  const bytes = decode(code);
-  if (encode(bytes) !== code) return null;
+  if (!/^v2[A-Za-z0-9_-]{10,484}(?:~[A-Za-z0-9_-]{42,58})?$/.test(code)) return null;
+  const [base, extension] = code.split('~');
+  const bytes = decode(base);
+  if (encode(bytes) !== base) return null;
+  const high = extension ? decode('v2' + extension) : [];
+  if (extension) {
+    if (encode(high).slice(2) !== extension) return null;
+    const sum = high.pop();
+    if (!high.some(Boolean) || sum !== check([...bytes, ...high])) return null;
+  }
+  const upper = (plot: number) => (high[plot >> 2] >> (2 * (plot % 4))) & 3;
   const tail = bytes.pop();
   if (tail !== check(bytes) || bytes.length % 2) return null;
   const flag = bytes[0] % columns;
@@ -174,6 +192,7 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
   if (decorated) bytes[0]--;
   const [size, index, animals, meta] = bytes;
   if (
+    (extension && high.length !== size / 4) ||
     size < columns * initialRows ||
     size > columns * maxRows ||
     size % columns ||
@@ -238,12 +257,16 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
     if (plots.length >= size) return null;
     if (bytes[i] === 255) {
       if (!bytes[i + 1] || plots.length + bytes[i + 1] > size) return null;
-      for (let n = 0; n < bytes[i + 1]; n++) plots.push(null);
+      for (let n = 0; n < bytes[i + 1]; n++) {
+        if (upper(plots.length)) return null;
+        plots.push(null);
+      }
       continue;
     }
-    const kind = bytes[i] >> 5,
+    const kind = (bytes[i] >> 5) | (upper(plots.length) << 3),
       raw = ((bytes[i] & 31) << 8) | bytes[i + 1],
       state = raw >= 6600 ? raw - 6600 : raw;
+    if (kind >= species.length) return null;
     const plot = plots.length;
     if (raw >= 6620 && raw <= 6627) {
       const t = seedling(kind, now - 80000, plot);
@@ -277,22 +300,30 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
   s.plots = plots;
   return plots.length === size && valid(s) ? asVisitor(s) : null;
 }
-// Each H5 public share field is capped at 256 characters. Native launch queries
-// accept the same pair and pasting the concatenated code also works offline.
-export function shareFields(code: string) {
-  return code.length > 250
-    ? { visit: code.slice(0, 250), grove: code.slice(250) }
-    : { visit: code };
+// Each H5 public share field is capped at 256 characters. Older builds can
+// still open the base garden, ignoring the additional cultivar information.
+export function publicCard(code: string) {
+  const [card, cultivars] = code.split('~');
+  return cultivars ? { card, cultivars } : { card };
 }
-export function joinFields(first: unknown, rest?: unknown) {
+export function shareFields(code: string) {
+  const { card, cultivars } = publicCard(code);
+  return {
+    visit: card.slice(0, 250),
+    ...(card.length > 250 ? { grove: card.slice(250) } : {}),
+    ...(cultivars ? { cultivars } : {}),
+  };
+}
+export function joinFields(first: unknown, rest?: unknown, cultivars?: unknown) {
   if (typeof first !== 'string') return '';
-  if (rest == null) return first;
-  return typeof rest === 'string' &&
-    first.length === 250 &&
-    first.startsWith('v2') &&
-    rest.length > 0
-    ? first + rest
-    : 'invalid';
+  if (
+    rest != null &&
+    (typeof rest !== 'string' || !rest || first.length !== 250 || !first.startsWith('v2'))
+  )
+    return 'invalid';
+  if (cultivars != null && (typeof cultivars !== 'string' || !cultivars || !first.startsWith('v2')))
+    return 'invalid';
+  return first + (rest || '') + (cultivars ? '~' + cultivars : '');
 }
 export function pasted(text: string) {
   const s = text.trim();
@@ -301,6 +332,9 @@ export function pasted(text: string) {
   const fields = (name: string) =>
     parts.filter((x) => x.startsWith(name + '=')).map((x) => x.slice(name.length + 1));
   const visits = fields('visit'),
-    rest = fields('grove');
-  return visits.length === 1 && rest.length < 2 ? joinFields(visits[0], rest[0]) : 'invalid';
+    rest = fields('grove'),
+    cultivars = fields('cultivars');
+  return visits.length === 1 && rest.length < 2 && cultivars.length < 2
+    ? joinFields(visits[0], rest[0], cultivars[0])
+    : 'invalid';
 }

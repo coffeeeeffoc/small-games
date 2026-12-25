@@ -18,6 +18,7 @@ import {
   seedPrices,
   plantPrice,
   fruitValues,
+  fruitArt,
   seedRoom,
   total,
   plantCount,
@@ -69,15 +70,19 @@ export const models = [
 ];
 export const outfits = ['小园丁', '草莓兔', '橘猫帽', '星夜魔法师'];
 export const fertilizers = ['有机肥', '花果肥'];
+// Shop IDs 8..24 are already used for pets, clothes and fertilizer.
+export const treeItem = (kind: number) => (kind < 8 ? kind : kind + 17);
+export const treeKind = (item: number) => (item < 8 ? item : item >= 25 ? item - 17 : -1);
 export const names = [
-  ...species,
+  ...species.slice(0, 8),
   ...breeds.slice(0, 8),
   ...outfits,
   ...fertilizers,
   ...breeds.slice(8),
+  ...species.slice(8),
 ];
 export const prices = [
-  ...seedPrices,
+  ...seedPrices.slice(0, 8),
   95,
   125,
   150,
@@ -95,19 +100,20 @@ export const prices = [
   90,
   120,
   135,
+  ...seedPrices.slice(8),
 ];
 export const values = fruitValues;
 export const tabs = ['果树', '加速', '小猫', '小狗', '装扮'];
 export const catalog = [
-  [0, 1, 2, 3, 4, 5, 6, 7],
+  species.map((_, kind) => treeItem(kind)),
   [20, 21],
   [8, 9, 10, 11, 22, 23],
   [12, 13, 14, 15, 24],
   [16, 17, 18, 19],
 ];
 export const icon = (i: number) =>
-  i < 8
-    ? 'art' + i
+  treeKind(i) >= 0
+    ? fruitArt(treeKind(i))
     : companionItem(i)
       ? 'breed' + petId(i)
       : i < 20
@@ -116,9 +122,9 @@ export const icon = (i: number) =>
 export { total, plantCount, seedRoom };
 export const canExpand = (s: Save) => s.plots.length < columns * maxRows;
 export function returnSeed(s: Save, kind: number) {
-  if (!uint(kind, 7) || !s.seeds[kind] || !unlocked(s, kind)) return false;
+  if (!uint(kind, species.length - 1) || !s.seeds[kind] || !unlocked(s, kind)) return false;
   s.seeds[kind]--;
-  s.coins += prices[kind];
+  s.coins += seedPrices[kind];
   return true;
 }
 export const expansionPrice = 180;
@@ -278,8 +284,18 @@ export const copySave = (s: Save): Save => ({
   feed: [...s.feed],
   basket: [...s.basket],
 });
-const counts = (list: number[], length = 8) =>
+const counts = (list: number[], length = species.length) =>
   Array.isArray(list) && list.length === length && list.every((n) => uint(n));
+// Upgrade only complete eight-slot inventories. Do not mask truncated saves.
+function expandInventory<T extends Estate>(record: T): T {
+  const expanded = { ...record };
+  for (const key of ['seeds', 'saplings', 'adults', 'basket'] as const) {
+    const list = record?.[key];
+    if (Array.isArray(list) && list.length === 8)
+      expanded[key] = [...list, ...Array(species.length - 8).fill(0)];
+  }
+  return expanded;
+}
 function common(s: Save) {
   return (
     !!s &&
@@ -360,7 +376,7 @@ export const legacyPlots = [
 // Preserve the old 12 fruit locations as bit identities. Old saves crossed
 // midnight under the old rule before the orchard acquired a local timeline.
 export function restore(raw: unknown, now = Date.now()): Save {
-  const s = raw as Save & { fruit: number[] };
+  const s = expandInventory(raw as Save & { fruit: number[] });
   if (s?.version === 2) {
     const upgraded = {
       livestock: newStock(),
@@ -376,8 +392,9 @@ export function restore(raw: unknown, now = Date.now()): Save {
       adults: species.map(() => 0),
       collection: blankCollection(),
       rewards: rewards(s.now),
-      ...(raw as object),
+      ...(s as object),
     } as Save;
+    if (Array.isArray(upgraded.estates)) upgraded.estates = upgraded.estates.map(expandInventory);
     if (!s.climate && valid(upgraded)) {
       // A former weather purchase becomes one ticket. An active preset
       // keeps its first 24 hours from migration, not from the last play.
@@ -484,7 +501,8 @@ export function renew(s: Save, now = Date.now()) {
   s.now = now;
   return changed;
 }
-export const unlocked = (s: Save, n: number) => n < 6 || !!(s.discovered & (1 << (n - 6)));
+export const unlocked = (s: Save, n: number) =>
+  uint(n, species.length - 1) && (n < 6 || n >= 8 || !!(s.discovered & (1 << (n - 6))));
 export const owned = (s: Save, n: number) =>
   companionItem(n)
     ? !!(s.pets & (1 << petId(n)))
@@ -537,7 +555,7 @@ export function openOrchard(s: Save, region: number, selection: number[]) {
   if (
     !s.welcome ||
     selection.length !== 4 ||
-    !selection.every((n) => uint(n, 5)) ||
+    !selection.every((n) => uint(n, species.length - 1) && n !== 6 && n !== 7) ||
     !relocate(s, region)
   )
     return false;
@@ -549,24 +567,18 @@ export function openOrchard(s: Save, region: number, selection: number[]) {
   return true;
 }
 export function purchase(s: Save, n: number, grade = 0) {
-  if (n < 8 && grade !== 0) {
-    if (
-      !uint(grade, 2) ||
-      !uint(n, 7) ||
-      !unlocked(s, n) ||
-      !seedRoom(s) ||
-      s.coins < plantPrice(n, grade)
-    )
-      return false;
-    stock(s, grade)[n]++;
-    s.coins -= plantPrice(n, grade);
+  if (!uint(n, names.length - 1) || owned(s, n)) return false;
+  const kind = treeKind(n);
+  if (kind >= 0) {
+    if (!uint(grade, 2) || !unlocked(s, kind) || !seedRoom(s)) return false;
+    const price = plantPrice(kind, grade);
+    if (s.coins < price) return false;
+    stock(s, grade)[kind]++;
+    s.coins -= price;
     return true;
   }
-  if (!uint(n, names.length - 1) || owned(s, n) || s.coins < prices[n]) return false;
-  if (n < 8) {
-    if (!unlocked(s, n) || !seedRoom(s)) return false;
-    s.seeds[n]++;
-  } else if (n === 20 || n === 21) s.feed[n - 20]++;
+  if (s.coins < prices[n]) return false;
+  if (n === 20 || n === 21) s.feed[n - 20]++;
   else if (companionItem(n)) {
     s.pets |= 1 << petId(n);
     equip(s, n);
@@ -579,7 +591,7 @@ export const availableStock = (s: Save, grade: number, kind: number) =>
 export function plant(s: Save, kind: number, plot: number, grade = 0) {
   if (
     !uint(grade, 2) ||
-    !uint(kind, 7) ||
+    !uint(kind, species.length - 1) ||
     !availableStock(s, grade, kind) ||
     !uint(plot, s.plots.length - 1) ||
     s.plots[plot]
@@ -596,7 +608,8 @@ export function plant(s: Save, kind: number, plot: number, grade = 0) {
 // an aisle or starting the next row always needs another player choice.
 export function sowingRow(s: Save, kind: number, start: number, grade = 0) {
   const plots: number[] = [];
-  if (!uint(start, s.plots.length - 1) || s.plots[start] || !uint(kind, 7)) return plots;
+  if (!uint(start, s.plots.length - 1) || s.plots[start] || !uint(kind, species.length - 1))
+    return plots;
   const end = start + columns - (start % columns);
   for (let i = start; i < end && plots.length < availableStock(s, grade, kind); i++)
     if (!s.plots[i]) plots.push(i);
@@ -674,11 +687,11 @@ export function trialGarden(now = Date.now()) {
     dog: 5,
     pets: 255,
     discovered: 3,
-    seeds: species.map(() => 1),
+    seeds: species.map((_, i) => Number(i < 8)),
     feed: [80, 80],
   };
   s.plots = s.plots.map((_, i) => {
-    const kind = i === origin ? 4 : (i + Math.floor(i / columns) * 3) % 8;
+    const kind = i === origin ? 4 : (i + Math.floor(i / columns) * 3) % species.length;
     const t = mature(kind, now, i);
     if (i !== origin && i % 5 === 0) {
       t.start = t.wateredAt = t.plantedAt = now - ((i % 3) + 2) * 120000;

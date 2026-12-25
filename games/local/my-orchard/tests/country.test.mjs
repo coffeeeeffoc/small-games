@@ -5,7 +5,8 @@ import { fresh, enterGarden, valid } from '../creator/Orchard.ts';
 import { mature } from '../creator/Crops.ts';
 import { postcard } from '../creator/Invite.ts';
 import { SaveStore, storageBytes } from '../creator/SaveStore.ts';
-import { validEntries, maxEntries, maxText } from '../creator/Diary.ts';
+import { validEntries, linesOf } from '../creator/Diary.ts';
+import { Soundscape, indoors, outdoors, insects } from '../creator/Soundscape.ts';
 import { Game } from '../creator/Game.ts';
 import { CameraRig } from '../creator/Camera.ts';
 import { nativeEditor } from '../creator/Keyboard.ts';
@@ -25,7 +26,7 @@ const herd = new HerdLibrary(
       : undefined,
   ),
 );
-const entry = { at: now, city: 1, text: '🍎'.repeat(maxText) };
+const entry = { at: now, city: 1, text: '🍎'.repeat(360) };
 
 function sdk() {
   const records = new Map();
@@ -59,23 +60,23 @@ test('15 full-sized orchards and an emoji notebook fit in separate storage slots
   };
   for (let id = 0; id < 15; id++) {
     assert(enterGarden(s, id, id ? 'coins' : 'visit'));
-    s.plots = Array.from({ length: 168 }, (_, i) => mature(i % 8, s.now, i));
+    s.plots = Array.from({ length: 168 }, (_, i) => mature(i % 30, s.now, i));
   }
   assert(valid(s));
   assert.equal(s.estates.length, 14);
   const packed = JSON.stringify(s);
-  const notes = Array(maxEntries).fill(entry);
+  const notes = Array(85).fill(entry);
   assert(validEntries(notes));
   const diary = JSON.stringify(notes);
-  assert(!validEntries([...notes, entry]));
-  assert(!validEntries([{ ...entry, text: entry.text + 'x' }]));
+  assert(validEntries([...notes, entry]));
+  assert(validEntries([{ ...entry, text: entry.text + 'x' }]));
   assert(!validEntries([{ ...entry, text: '\ud800' }]));
   assert(!validEntries([{ ...entry, text: ' \n ' }]));
-  assert(storageBytes(packed) < 768 * 1024 && storageBytes(diary) < 56 * 1024);
+  assert(storageBytes(packed) < 768 * 1024 && storageBytes(diary) > 56 * 1024);
   for (const text of [packed, diary, 'a\u007f\u0080中🐮\ud800!\udfff']) {
     assert.equal(storageBytes(text), Buffer.byteLength(text));
   }
-  console.log('MAX_ORCHARD_AND_DIARY_BYTES', storageBytes(packed), storageBytes(diary));
+  console.log('FULL_ORCHARD_AND_LONG_DIARY_BYTES', storageBytes(packed), storageBytes(diary));
   assert(await store.write(s));
   await store.journal({ previous: '', next: diary });
   assert.equal(device.records.size, 2);
@@ -106,10 +107,11 @@ test('preflight, write-time quota errors, stale tabs and oversized records leave
   assert.equal((await new SaveStore(device).open()).coins, 125);
   device.used = 21;
   await assert.rejects(store.journal({ previous: '', next: '[]' }), /STALE_DIARY/);
-  await assert.rejects(
-    store.journal({ previous: saved, next: '🐈'.repeat(16000) }),
-    /STORAGE_FULL/,
-  );
+  const large = JSON.stringify([{ ...entry, text: '猫🐈'.repeat(180000) }]);
+  assert(validEntries(JSON.parse(large)));
+  await store.journal({ previous: saved, next: large });
+  assert.equal(await store.journal(), large);
+  await store.journal({ previous: large, next: saved });
   assert.equal(await store.write({ ...s, extra: 'x'.repeat(800 * 1024) }), false);
   assert.equal(device.records.get('my-orchard-v1'), original);
   const failing = new SaveStore({
@@ -127,78 +129,67 @@ test('preflight, write-time quota errors, stale tabs and oversized records leave
   assert.equal(await store.journal(), saved);
 });
 
-test('local diary stays off the postcard, requires confirmation for cloud transfers and keeps drafts on storage failure', async () => {
+test('the notebook survives upgrades, preserves long drafts and never sends entries', async () => {
   const dev = sdk(),
     store = new SaveStore(dev);
   await store.open();
   const save = fresh(now);
   save.climate.city = 0;
-  let remote = [],
-    rev = 0,
-    owner = 'alice';
+  const calls = [];
   const game = new Game(save, store, {
     sound() {},
     music() {},
-    network: async (input, who) => {
-      if (input.action === 'weather') return {};
-      if (who && who !== owner) throw Error('SESSION_CHANGED');
-      if (input.action === 'write-diary') {
-        if (input.revision !== rev) throw Error('DIARY_CONFLICT');
-        remote = input.entries;
-        rev++;
-      }
-      return { diary: remote, me: owner, revision: rev };
+    network: async (input) => {
+      calls.push(input);
+      return {};
     },
   });
+  const old = { ...entry, text: '今日赏花。\n🍃' };
+  await store.journal({ previous: '', next: JSON.stringify([old]) });
   game.visit('cabin');
   const d = game.diary,
     code = postcard(save);
   await d.open(game);
+  assert.equal(d.entries[0].text, old.text);
+  const note = '  春种一株杏 🌳\n'.repeat(5200);
+  assert(linesOf(note).length === 5201);
   d.begin(game, true);
-  d.draft = '今日赏花。\n🍃';
-  await d.commit(game);
-  assert.equal(d.entries.length, 1);
-  assert.equal(remote.length, 0);
-  assert.equal(postcard(game.save), code);
-  await d.prepare(game, 'backup');
-  assert.equal(rev, 0);
-  await d.accept(game);
-  assert.equal(remote.length, 1);
-  d.confirm = 'delete';
-  await d.accept(game);
-  assert.equal(d.entries.length, 0);
-  await d.prepare(game, 'restore');
-  assert.equal(d.entries.length, 0);
-  await d.accept(game);
-  assert.equal(d.entries[0].text, '今日赏花。\n🍃');
-  d.begin(game, false);
-  d.draft = '🦋'.repeat(45);
+  d.draft = note;
   dev.used = 10239;
   await d.commit(game);
-  assert(d.editing && d.draft.length === 90);
-  assert.equal(d.entries[0].text, '今日赏花。\n🍃');
+  assert(d.editing && d.draft === note);
+  assert.equal(d.entries.length, 1);
   dev.used = 12;
   await d.commit(game);
-  await d.prepare(game, 'backup');
-  rev++;
+  assert.equal(d.entries.length, 2);
+  assert.equal(postcard(game.save), code);
+  d.close(game);
+  await d.open(game);
+  assert.equal(d.entries[0].text, note);
+  d.begin(game, false);
+  d.draft += '变化';
+  d.close(game);
+  assert.equal(d.confirm, 'discard');
   await d.accept(game);
-  assert.equal(remote[0].text, '今日赏花。\n🍃');
-  await d.prepare(game, 'clear');
-  owner = 'bob';
+  assert.equal(d.entries[0].text, note);
+  d.confirm = 'delete';
   await d.accept(game);
-  assert.equal(remote.length, 1);
-  owner = 'alice';
-  await d.prepare(game, 'clear');
-  await d.accept(game);
-  assert.equal(remote.length, 0);
-  assert.equal(d.entries.length, 1);
+  assert.deepEqual(d.entries, [old]);
+  d.begin(game, false);
+  d.draft = '蝴蝶';
+  await store.journal({ previous: JSON.stringify([old]), next: JSON.stringify([entry]) });
+  await d.commit(game);
+  assert(d.editing && d.draft === '蝴蝶');
+  assert.equal(JSON.parse(await store.journal())[0].text, entry.text);
+  assert(
+    !calls.some((c) => JSON.stringify(c).includes('赏花') || String(c.action).includes('diary')),
+  );
   game.trial = true;
   await d.open(game);
   assert.equal(d.entries.length, 0);
   d.begin(game, true);
   d.draft = 'trial';
   await d.commit(game);
-  await d.prepare(game, 'backup');
   assert.equal(d.confirm, undefined);
   assert(!(await store.journal()).includes('trial'));
   game.trial = false;
@@ -214,6 +205,7 @@ test('native keyboard completes once and unregisters its listener, including fai
     showKeyboard(opt) {
       assert.equal(opt.defaultValue, '田园');
       assert.equal(opt.multiple, true);
+      assert.equal(opt.maxLength, -1);
     },
     onKeyboardComplete(fn) {
       listeners.add(fn);
@@ -222,7 +214,7 @@ test('native keyboard completes once and unregisters its listener, including fai
       listeners.delete(fn);
     },
   };
-  const draft = nativeEditor(api)('田园', 240);
+  const draft = nativeEditor(api)('田园', () => {}, false);
   assert.equal(listeners.size, 1);
   for (const f of listeners) f({ value: '落雨\n🍎' });
   assert.equal(await draft, '落雨\n🍎');
@@ -233,7 +225,7 @@ test('native keyboard completes once and unregisters its listener, including fai
       showKeyboard(o) {
         o.fail();
       },
-    })('', 240),
+    })('', () => {}, false),
   );
   assert.equal(listeners.size, 0);
   assert.equal(nativeEditor({}), undefined);
@@ -517,22 +509,33 @@ test('native draft survives backgrounding and SDKs with only confirm or promise 
     };
   }
   const edit = nativeEditor(sdk);
-  const first = edit('春', 240);
+  let shown = '';
+  const first = edit(
+    '春',
+    (text) => {
+      shown = text;
+    },
+    false,
+  );
   listeners.get('Input')({ value: '春暖花开' });
+  assert.equal(shown, '春暖花开');
   edit.cancel();
   assert.equal(await first, '春暖花开');
   assert.equal(listeners.size, 0);
-  const next = edit('春', 240);
+  const next = edit('春', () => {}, false);
   listeners.get('Confirm')({ value: '雨后' });
   assert.equal(await next, '雨后');
   sdk.showKeyboard = () => Promise.reject(Error('no keyboard'));
-  await assert.rejects(edit('', 240), /UNAVAILABLE/);
+  await assert.rejects(
+    edit('', () => {}, false),
+    /UNAVAILABLE/,
+  );
   assert.equal(listeners.size, 0);
 });
 
 test('a notebook write racing the last autosave cannot spend its quota twice', async () => {
   const device = sdk();
-  const value = JSON.stringify(Array.from({ length: maxEntries }, () => entry));
+  const value = JSON.stringify(Array.from({ length: 85 }, () => entry));
   const initial = Math.ceil(Math.max(value.length * 2, storageBytes(value)) / 1024) + 16;
   let free = initial;
   const checked = [];
@@ -577,5 +580,33 @@ test('a grazing mount can ride out of the trough and leave a safe landing on the
     const feet = g.dismount(i, pos, 0);
     for (const o of g.herd) assert(len(sub(o.pos, feet)) >= o.radius + 0.289);
     assert.deepEqual(onPasture(feet, 0.29), feet);
+  }
+});
+
+test('music and insects shuffle independently, with fresh defaults on entering the cabin', () => {
+  const sound = new Soundscape();
+  for (let i = 0; i < 32; i++) {
+    const previous = { ...sound };
+    sound.nextOutdoor();
+    assert.ok(outdoors.includes(sound.garden));
+    assert.notEqual(sound.garden, previous.garden);
+    sound.enterRoom();
+    assert.ok(sound.music && sound.ambience);
+    assert.ok(indoors.includes(sound.room) && insects.includes(sound.insect));
+    assert.notEqual(sound.room, sound.garden);
+    assert.notEqual(sound.room, previous.room);
+    assert.notEqual(sound.insect, previous.insect);
+    const { room, insect, garden } = sound;
+    assert.equal(sound.ended(garden, true), false);
+    assert.ok(sound.ended(insect, true));
+    assert.notEqual(sound.insect, insect);
+    assert.equal(sound.room, room);
+    assert.ok(sound.ended(room, true));
+    assert.notEqual(sound.room, room);
+    sound.music = sound.ambience = false;
+    assert.equal(sound.ended(sound.room, true), false);
+    assert.equal(sound.ended(sound.insect, true), false);
+    assert.ok(sound.ended(garden, false));
+    assert.notEqual(sound.garden, garden);
   }
 });
