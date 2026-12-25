@@ -314,7 +314,7 @@ const sortieInputs = Object.freeze({
   'game-build.local.mjs': {
     group: 'builder',
     before: 'ae35db774d283401531570b071562a5e28a39cede214c8d4b1191e1ff4a732df',
-    after: 'cc622fca692dfeba9dfcac0b1f66e7b50e811a0dea37f86fa3f42b25d9a7a842',
+    after: '3eff18c6b323e1998c752c99d47d45f839d9ae4491697ca963da0ce1567de3b8',
   },
   'scripts/h5-ad-config.mjs': {
     group: 'h5',

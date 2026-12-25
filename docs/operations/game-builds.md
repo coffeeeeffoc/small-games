@@ -213,7 +213,7 @@ pnpm build:games --package-local path/to/manifest.json
 
 先执行 pnpm build:games --dry-run 检查选择、广告有效开关与后端关闭状态，再执行 pnpm build:games。需要只编译一款时缩减配置中的 games；每款 ID 必须由该应用的 MCP 返回。此次新增游戏不支持 backend:true。原有六款/五款预设成员保持原样。
 
-灰烬防线 `ashfall-front` 与零域 `vibeJam-myself-nullrange` 均为 Creator 3.8.8 横屏游戏。以游戏 ID 作为 `SMALL_GAMES_BUILD_PROFILE`，运行 `pnpm build:games --target taptap-h5 --build-type production` 或 `pnpm build:games --target wechat-minigame --build-type test`。两者支持联机，测试包默认使用联调入口，生产包使用正式 API。单机战役与陪练可在本机玩。未获得本应用的正式广告位时关闭广告。
+灰烬防线 `ashfall-front` 与零域 `vibeJam-myself-nullrange` 均为 Creator 3.8.8 横屏游戏。以游戏 ID 作为 `SMALL_GAMES_BUILD_PROFILE`，运行 `pnpm build:games --target taptap-h5 --build-type production` 或 `pnpm build:games --target wechat-minigame --build-type test`。两者支持联机，测试包默认使用联调入口，生产包使用正式 API。单机战役与陪练可在本机玩。两个预设分别使用[已核实的横屏 H5 激励位](taptap-rewarded-ads.md)。微信只读取各自的微信广告位，缺省关闭。
 
 配置前缀依次是 `ASHFALL_FRONT` 和 `NULLRANGE`。追加 `_PREBUILT_DIR` 指向包含同源 Web Mobile 的 `dist/`、`cc.d.ts` 的目录。编译器只传入所选游戏的路径。构建前验证源码、共享模块与产物摘要。追加 `_TAPTAP_H5_AD_UNIT_ID`、`_WECHAT_APP_ID` 或 `_WECHAT_AD_UNIT_ID` 设置对应渠道参数，微信正式包须有本游戏的合法 AppID。追加 `_OFFLINE=1` 可出单机包。正式包参数和候选证据见各游戏的 `publishing/STATUS.md`。
 

@@ -60,8 +60,8 @@ const nightBuild = {
         'chase-thief': '1054324', // MCP verified 2026-12-22; App 1003107, portrait.
         'moss-garden': '1054324', // MCP verified 2026-10-27; App 1000893, portrait.
         'cage-rescue': '1054324', // MCP verified 2026-12-22; App 1000885, portrait.
-        'ashfall-front': process.env.ASHFALL_FRONT_TAPTAP_H5_AD_UNIT_ID || '',
-        'vibeJam-myself-nullrange': process.env.NULLRANGE_TAPTAP_H5_AD_UNIT_ID || '',
+        'ashfall-front': '1065044', // MCP 2026-12-25, App 1000862, landscape.
+        'vibeJam-myself-nullrange': '1065044', // MCP 2026-12-25, App 1206035, landscape.
       },
       tapServices: {
         'cops-robbers': {
@@ -599,7 +599,7 @@ for (const [game, key] of [
         platform: 'taptap',
         type: 'h5',
         ads: 'configured',
-        adUnits: { [game]: process.env[key + '_TAPTAP_H5_AD_UNIT_ID'] || '' },
+        adUnits: { [game]: nightBuild.targets[0].adUnits[game] },
       },
     ],
   };
