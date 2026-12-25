@@ -102,7 +102,7 @@ export class Ashfall extends Component {
       });
     this.rewards = createRewards({
       current: () => this.run,
-      port: () => web.SmallGamesRewardAds,
+      port: () => this.rewardPort,
       locked: (v: boolean) => {
         this.adLocked = v;
         this.clearInput();
@@ -360,6 +360,11 @@ export class Ashfall extends Component {
       if (id === 'pause') o.pause();
       return;
     }
+    if (id === 'privacy' && this.screen === 'home') {
+      o?.push('privacy');
+      this.draw();
+      return;
+    }
     if (id === 'station' || id === 'online') {
       o.open(id);
       return;
@@ -440,6 +445,9 @@ export class Ashfall extends Component {
       this.rewards.cancel();
       this.setScreen(this.rewardReturn);
     } else if (id === 'claim') void this.claim();
+  }
+  get rewardPort() {
+    return this.ops?.rewardsAllowed ? web.SmallGamesRewardAds : undefined;
   }
   async claim() {
     const current = this.run;
@@ -794,9 +802,19 @@ export class Ashfall extends Component {
     }
     u.pressed = new Set(Array.from(this.pointers.values()).map((p) => p.id));
     u.begin();
+    // A first visit or an invitation can render a panel before the home screen.
+    const loading = web.document?.getElementById('ashfall-loading');
+    if (u.error && loading && !loading.querySelector('button')) {
+      loading.setAttribute('role', 'alert');
+      loading.querySelector('span').textContent = u.error;
+      const retry = web.document.createElement('button');
+      retry.textContent = '重新加载';
+      retry.onclick = () => web.location.reload();
+      loading.appendChild(retry);
+    } else if (this.ready && u.ready && !u.error) loading?.remove();
     if (o?.current) {
       u.cover();
-      u.backdrop(o.inspecting ? '#051423dd' : '#071220c6');
+      u.backdrop(o.current.name === 'privacy' ? '#07122043' : o.inspecting ? '#051423dd' : '#071220c6');
       o.paint(u);
       u.end();
       return;
@@ -850,6 +868,7 @@ export class Ashfall extends Component {
       const row = top + 153;
       if (o) {
         const right = u.safe.right - 222;
+        if (o.needsPrivacy) u.button('privacy', '隐私政策', right + 76, u.safe.top + 62, 128, h);
         u.panel(right, u.safe.top + 16, 204, 37, '#061421ce', '#abc5d479');
         u.text(
           'account',
@@ -1157,7 +1176,7 @@ export class Ashfall extends Component {
         const sector = `${this.run.level.name} · 阵地 ${this.run.waveIndex + 1}/${this.run.wavesTotal}`;
         if (this.screen === 'paused') {
           heading('行动暂停', sector, top + 22);
-          const supply = !!web.SmallGamesRewardAds?.available && rewardEligible(this.run, 'supply');
+          const supply = !!this.rewardPort?.available && rewardEligible(this.run, 'supply');
           u.button('resume', '继续战斗  →', 198, row, supply ? 218 : 448, h, true);
           if (supply) u.button('supply', '广告补给 · 生命+40 / 机关枪', 428, row, 218, h);
           u.button('restart', '重试本关', 198, row + pitch, 218, h);
@@ -1214,7 +1233,7 @@ export class Ashfall extends Component {
           );
           u.text(
             'reward-note',
-            web.SmallGamesRewardAds?.available
+            this.rewardPort?.available
               ? '辅助行动可解锁关卡，不计最佳时间'
               : this.rewardKind === 'overdrive'
                 ? '广告暂不可用 · 返回可选免费增益'
@@ -1229,7 +1248,7 @@ export class Ashfall extends Component {
             'claim',
             this.adLocked
               ? '等待广告关闭…'
-              : web.SmallGamesRewardAds?.available
+              : this.rewardPort?.available
                 ? '观看并领取'
                 : '广告暂不可用',
             198,
@@ -1237,7 +1256,7 @@ export class Ashfall extends Component {
             448,
             h,
             true,
-            this.adLocked || !web.SmallGamesRewardAds?.available,
+            this.adLocked || !this.rewardPort?.available,
           );
           u.button('cancel', '取消 · 返回', 284, row + pitch * 2, 276, h, false, false, true);
         } else if (this.screen === 'upgrade') {
@@ -1294,7 +1313,7 @@ export class Ashfall extends Component {
           );
           if (next) u.button('next-sector', '下一战区  →', 428, row + pitch, 218, h, true);
           const revive =
-            !won && !!web.SmallGamesRewardAds?.available && rewardEligible(this.run, 'revive');
+            !won && !!this.rewardPort?.available && rewardEligible(this.run, 'revive');
           u.button(
             'home',
             '返回主页',
@@ -1319,15 +1338,6 @@ export class Ashfall extends Component {
     if (o && !this.ui.error) o.overlay(u);
     if (this.ui.error) u.text('error', this.ui.error, 100, H / 2, 644, 26);
     u.end();
-    const loading = web.document?.getElementById('ashfall-loading');
-    if (u.error && loading && !loading.querySelector('button')) {
-      loading.setAttribute('role', 'alert');
-      loading.querySelector('span').textContent = u.error;
-      const retry = web.document.createElement('button');
-      retry.textContent = '重新加载';
-      retry.onclick = () => web.location.reload();
-      loading.appendChild(retry);
-    } else if (this.ready && u.ready && !u.error) loading?.remove();
   }
   snapshot() {
     const rotated =
@@ -1356,7 +1366,7 @@ export class Ashfall extends Component {
       controls,
       trial: this.trial,
       adLocked: this.adLocked,
-      rewardAvailable: !!web.SmallGamesRewardAds?.available,
+      rewardAvailable: !!this.rewardPort?.available,
       progress: structuredClone(this.progress),
       run: {
         phase: this.run.phase,

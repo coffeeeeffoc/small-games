@@ -1035,7 +1035,7 @@ export class UI {
     }
     for (const card of this.cards) card.node.active = false;
     if (o.current) {
-      if (!o.inspecting) this.rect(0, 0, this.width, this.height, '#051924c7');
+      if (!o.inspecting) this.rect(0, 0, this.width, this.height, o.current.name === 'privacy' ? '#05192442' : '#051924c7');
       o.paint(this);
     } else if (screen === 'playing') this.hud(s, practice, p.reduced);
     else if (screen === 'home') {
@@ -1099,6 +1099,7 @@ export class UI {
         this.plate(xx, y + 4, ph, ph, this.pressed.has(id) ? '#23768c' : '#071a2ade', '#c7eefe80');
         this.icon(id, xx + ph / 2, y + 4 + ph / 2, 21);
       }
+      if (o.needsPrivacy) this.button('privacy', '隐私政策', a.right - 118, y + ph + 12, 116, ph);
       const identityW = Math.min(w * 0.42, 218);
       this.plate(a.right - identityW, b - 38, identityW, 33, '#061a2edb', C.edge, 4);
       this.text(

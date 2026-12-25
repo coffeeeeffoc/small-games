@@ -19,7 +19,9 @@ main a:first-child{color:#091621;background:#ffd27a;border-top:.25cqw solid #ffd
 <main></main><nav></nav>
 <script>
 const pages={
-home:['零域','01   /   晨雾巡航　·　战隼','开始行动:levels 玩家对战:duel 联队机库:hub 设置:settings 帮助:help'],
+home:['零域','01   /   晨雾巡航　·　战隼','开始行动:levels 玩家对战:duel 联队机库:hub 设置:settings 帮助:help 隐私政策:privacy'],
+privacy:['选择游戏模式','本机游玩不登录服务器。联网后可使用战绩、对战和好友功能。','隐私政策全文:policy 仅在本机玩:home 同意并联网:home'],
+policy:['隐私政策','本机档案、联机进度、呼号与战友、邀请和平台服务、选择与管理。','返回选择:privacy'],
 levels:['任务选择','清除六架敌机，扫描并回收残骸','晨雾巡航:prepare 山脊截击:locked 回声回收:locked 任务简报:help'],
 locked:['未解锁','先完成前一任务，或去机库试飞。','返回选关:levels 免费试飞:practice'],
 prepare:['出击整备','战隼   /   均衡机体　240 m/s　导弹 × 6','起飞:play 红隼:practice 守望:practice'],
@@ -41,9 +43,11 @@ share:['发送邀请','对方打开后确认加入，口令另行告知。','复
 join:['确认入房','核对游戏和房号，私密房需另输口令。','加入:room 房间已关闭:rooms 取消:duel'],
 versus:['正在交战','01:04　/　锁定前方敌机','行动:win 断线:recover 战败:loss'],
 recover:['联机中断','正在恢复身份和原有座位。比赛时间继续流逝。','重新连接:versus 已经结束:loss'],
-profile:['我的名片','呼号　回声　 /　编号 0217　 /　积分 1210','修改呼号:profile 战绩:ranks 资产:bag'],
+alias:['更换呼号','选取前缀、代号与尾号。编号、战绩和好友不受影响。','随机生成:alias 使用呼号:profile 取消:profile'],
+radio:['战术通信','确认收件人，选择游戏内短语。','发送私信:mail 取消:card'],
+profile:['我的名片','呼号　回声　 /　编号 0217　 /　积分 1210','修改呼号:alias 战绩:ranks 资产:bag'],
 friends:['在线与好友','同名玩家可核对编号，私信只有两人可见。','发出申请:card 撤回申请:friends 同意:card 拒绝:friends'],
-card:['队员名片','苍鹰　 /　编号 0913　 /　空闲','私信:mail 约战:create 解除好友:friends'],
+card:['队员名片','苍鹰　 /　编号 0913　 /　空闲','私信:radio 约战:create 解除好友:friends'],
 chat:['公共频道','这里发送的消息所有在线玩家都能看到。','发言:chat 表情:chat 公开约战:create'],
 mail:['信箱','公告、补给与玩家消息分栏。','私信:card 邀请:join 公告:mail 领取补偿:receipt'],
 ranks:['行动排行','按通关、得分、用时或对战表现查看。','进度:ranks 得分:ranks 速通:ranks 积分:ranks 胜率:ranks'],

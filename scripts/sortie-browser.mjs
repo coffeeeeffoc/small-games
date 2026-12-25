@@ -138,6 +138,8 @@ export async function pilotPage(
           '正在同步',
           '正在连接',
           '发送中',
+          '切换档案',
+          '更新呼号',
           '同步好友',
           '正在离开',
           '准备再战',
@@ -193,9 +195,29 @@ export async function pilotPage(
       }
     }
   };
+  let beforeConsent = 0;
+  const track = (req) => {
+    if (/\/(?:api\/competition|small-games)\/v1\//.test(new URL(req.url()).pathname))
+      beforeConsent++;
+  };
+  if (connected) page.on('request', track);
   await page.goto(url);
   await wait((s) => s?.operations && (front ? s.ready : s.world?.ready), 40000);
-  if (connected) await wait((s) => s.operations.connected);
+  await expect(page.locator(front ? '#ashfall-loading' : '#nullrange-loading')).toBeHidden();
+  if (connected) {
+    const opening = await read();
+    assert.equal(opening.operations.page, 'privacy');
+    assert.equal(opening.operations.connected, false);
+    assert.equal(opening.operations.networkChoice, null);
+    await snap('network-choice');
+    await tap('policy', 'policy');
+    await snap('policy');
+    await tap('back', 'privacy');
+    page.off('request', track);
+    assert.equal(beforeConsent, 0, 'competition API was contacted before consent');
+    await tap('privacy-online');
+    await wait((s) => s.operations.connected);
+  }
   await page.waitForTimeout(340);
   return { page, read, wait, tap, point, snap, errors, checks };
 }

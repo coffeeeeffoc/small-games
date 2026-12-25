@@ -221,6 +221,7 @@ export class NullRange extends Component {
   draw() {
     if (!this.ui) return;
     this.ui.adReady =
+      this.ops.rewardsAllowed &&
       !!(web as any).SmallGamesRewardAds?.available &&
       this.state?.status === 'running' &&
       !this.adTaken &&
@@ -377,6 +378,11 @@ export class NullRange extends Component {
     if (o.busy || this.adBusy) return;
     if (o.battle) {
       if (id === 'pause') o.pause();
+      return;
+    }
+    if (id === 'privacy' && this.screen === 'home') {
+      o?.push('privacy');
+      this.draw();
       return;
     }
     if (id === 'station' || id === 'online') {

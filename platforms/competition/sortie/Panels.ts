@@ -5,6 +5,8 @@ type Button = [string, string, boolean?, boolean?];
 const white = '#eef8ff';
 const firstSteps: Record<string, [string, string]> = {
   station: ['page:orders', '从任务领取首次签到金币'],
+  alias: ['shuffle', '可逐项更改，也可随机生成'],
+  radio: ['phrase:', '选择短语后再点发送'],
   profile: ['page:records', '查看本机训练和联机战绩'],
   online: ['cpu', '先与陪练交手，再和战友对战'],
   orders: ['trade:sign', '每天签到可领 30 金币'],
@@ -29,6 +31,8 @@ const firstSteps: Record<string, [string, string]> = {
 const guide: Record<string, [string, string]> = {
   station: ['作战基地', '任务与签到可获取金币，外观不会提升对战属性。左上返回主画面。'],
   online: ['双人对战', '陪练可独自开始。同机两人轮流向同一个对手挑战。联网后可组房或匹配。'],
+  alias: ['更换呼号', '用词组和尾号组合呼号。编号保持不变，战绩、资产和战友都会保留。'],
+  radio: ['战术通信', '先选短语，再确认接收对象。公开发言会在大厅显示，私信仅对方可见。'],
   profile: ['身份档案', '本机存档与联机账号各自独立。呼号与编号供本游戏内的其他玩家识别。'],
   orders: ['出勤任务', '完成单人战役或有效联机对战累计场次。任务按北京时间刷新。'],
   shop: ['军需仓库', '点选物品预览。消费游戏金币，无现金购买。装扮不影响对战数值。'],
@@ -970,12 +974,145 @@ function simple(d: Deck) {
       break;
   }
 }
+function alias(d: Deck) {
+  const parts = d.op.aliasParts;
+  d.title(parts.join(''), 96);
+  const pitch = (d.w + 8) / 3;
+  parts.forEach((word, i) => {
+    const x = i * pitch,
+      w = pitch - 8;
+    d.button('part:' + i + ':prev', '−', x, 130, w, 57);
+    d.text(word, x, 209, w, 20, d.accent, 1, true);
+    d.button('part:' + i + ':next', '＋', x, 230, w, 57);
+  });
+  d.row([
+    ['shuffle', '随机生成'],
+    ['alias-save', '使用呼号', true, parts.join('') === d.op.me],
+  ]);
+}
+function radioPanel(d: Deck) {
+  const o = d.op,
+    draft = o.current.data;
+  const peer = draft.peer,
+    delay = o.team.messageDelay;
+  d.hint(peer ? '私信给  ' + display(peer.name, 16) : '公开大厅  /  全体玩家可见', 86);
+  d.list(
+    o.phrases,
+    112,
+    296,
+    (line, x, y, w, h, i) => {
+      d.button('phrase:' + i, line, x, y, w, h - 2, i === draft.choice);
+    },
+    '',
+    [
+      ['back-cancel', '取消'],
+      [
+        'transmit',
+        delay ? '稍候 ' + delay + ' 秒' : peer ? '发送私信' : '公开发送',
+        true,
+        !!delay || !o.phrases[draft.choice],
+      ],
+    ],
+    2,
+  );
+}
+function privacy(d: Deck) {
+  const o = d.op,
+    p = o.current;
+  const game = o.front ? '灰烬防线' : '零域';
+  const native = !!(globalThis as any).wx;
+  const platform = native ? '微信' : 'TapTap';
+  const company = '上海能工智人科技有限公司';
+  const chapters = [
+    [
+      '本机档案',
+      '设置、关卡、道具和练习战绩保存在设备上，用于恢复进度。选本机模式可玩单人任务和陪练，不登录游戏服务器，不加载激励广告。清除应用或网站数据可能使本机进度和访客身份无法找回。',
+    ],
+    [
+      '联机和进度',
+      '选择联网后，游戏服务器生成访客编号，设备保存登录凭据。我们处理网络地址以提供连接及限制异常访问，保存进度、任务、钱包与兑换记录以便续玩。上传对局操作与得分用于同步、回放校验及排行榜。',
+    ],
+    [
+      '昵称和战友',
+      '游戏内呼号、编号、在线状态与战绩可能向其他玩家展示。服务器保存游戏内战友关系、房间与消息，用于约战和通信。大厅消息公开，私信发给指定玩家。' +
+        (native
+          ? '请勿填写真实姓名、联系方式或其他隐私。'
+          : '呼号由游戏内词组组合，通信使用预设短语与贴纸。'),
+    ],
+    [
+      '邀请和平台服务',
+      '只有点复制时才把邀请写入剪贴板，不读取剪贴板内容。不会读取' +
+        platform +
+        '好友列表、头像或昵称。若渠道支持激励视频，联网后可向' +
+        platform +
+        '预加载广告。自愿观看后按平台返回的完播状态发奖。平台自身服务适用其隐私规则。',
+    ],
+    [
+      '选择与管理',
+      '在首页打开隐私政策可撤回联网同意并切回本机。已上传的进度、消息与兑换记录不会随切换自动删除。需要查询、更正或删除时，请通过' +
+        platform +
+        '游戏反馈渠道联系开发者并说明游戏编号，不要公开个人信息。请遵守平台适龄与防沉迷要求。',
+    ],
+  ];
+  const reading = p.name === 'policy';
+  const box = Math.min(d.w - 8, reading ? 634 : 530);
+  const left = reading ? (d.w - box) / 2 : Math.max(4, (d.w - box) * 0.16);
+  const x = left + 20,
+    w = box - 40,
+    gap = 10;
+  const line = Math.max(d.min, 53);
+  const bottom = 338 - line;
+  const header = reading ? '隐私政策' : '选择游戏模式';
+  d.panel(left, 10, box, 340, o.front ? '#121b20f3' : '#071e31f3', d.accent);
+  d.line(left, 12, left + 68, 12, d.accent, 4);
+  d.emblem(x + 13, 42, 13, 'profile');
+  d.text(game + '  /  ' + header, x + 36, 42, w - 36, 22, white, 0, true);
+  d.text(company + '     ·     2026.12.25', x, 73, w, 14, muted);
+  d.line(x, 91, x + w, 91, '#92bcca61');
+  if (reading) {
+    const index = Math.min(chapters.length - 1, p.index);
+    const [title, body] = chapters[index];
+    d.text(title, x, 112, w - 92, 19, d.accent, 0, true);
+    d.text(index + 1 + '  /  ' + chapters.length, x + w - 88, 112, 88, 16, muted, 2);
+    const rows = wrap(body, Math.floor((w - 4) / 16));
+    const pitch = Math.min(24, (bottom - 140) / rows.length);
+    rows.forEach((row, i) => d.text(row, x, 143 + i * pitch, w, 16, white));
+    const c = (w - 2 * gap) / 3;
+    d.button('back', '返回', x, bottom, c, line);
+    d.button('policy-prev', '上一页', x + c + gap, bottom, c, line, false, !index);
+    if (index + 1 === chapters.length)
+      d.button('back-cancel', '读完返回', x + 2 * (c + gap), bottom, c, line, true);
+    else d.button('policy-next', '下一页', x + 2 * (c + gap), bottom, c, line, true);
+  } else {
+    const online = o.privacyChoice === true;
+    d.text('本机游玩', x, 117, 90, 17, d.accent, 0, true);
+    d.text('单人任务和陪练，进度保存在这台设备。', x + 90, 117, w - 90, 16);
+    d.text('联网游玩', x, 155, 90, 17, d.accent, 0, true);
+    d.text('保存访客编号、呼号、进度与游戏内好友。', x + 90, 155, w - 90, 16);
+    d.text('可参与对战、排行，自选激励视频。', x + 90, 180, w - 90, 16);
+    d.button('policy', '查看《隐私政策》全文', x, bottom - line - 10, w, line);
+    const c = (w - gap) / 2;
+    d.button('privacy-local', online ? '撤回同意，转本机' : '仅在本机玩', x, bottom, c, line);
+    d.button(
+      online ? 'back' : 'privacy-online',
+      online ? '保持当前设置' : '同意并联网',
+      x + c + gap,
+      bottom,
+      c,
+      line,
+      true,
+    );
+  }
+  if (o.toast) notices(d);
+}
+
 export function paint(d: Deck) {
   const o = d.op,
     p = o.current;
   if (!p) return;
   const h = o.team,
     key = p.name;
+  if (key === 'privacy' || key === 'policy') return privacy(d);
   const fallback = guide[key] || guide.station;
   const title =
     key === 'station'
@@ -1025,6 +1162,12 @@ export function paint(d: Deck) {
     return;
   }
   switch (key) {
+    case 'alias':
+      alias(d);
+      break;
+    case 'radio':
+      radioPanel(d);
+      break;
     case 'station':
       station(d);
       break;

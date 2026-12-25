@@ -22,6 +22,60 @@ type Bridge = {
   ready: () => boolean;
 };
 const host = globalThis as any;
+const prefixes = [
+  '黎明',
+  '暗夜',
+  '极光',
+  '赤焰',
+  '冰川',
+  '长风',
+  '暮色',
+  '霜月',
+  '破晓',
+  '雷鸣',
+  '闪电',
+  '青铜',
+];
+const sentries = [
+  '铁卫',
+  '哨兵',
+  '先锋',
+  '壁垒',
+  '猎手',
+  '火线',
+  '钢盾',
+  '信标',
+  '岩狼',
+  '战锤',
+  '响箭',
+  '熔芯',
+];
+const pilots = [
+  '飞鹰',
+  '海燕',
+  '长翼',
+  '苍隼',
+  '信天翁',
+  '流星',
+  '飞鲨',
+  '银翼',
+  '风暴',
+  '天马',
+  '鹞鹰',
+  '云雀',
+];
+const radio = [
+  '收到！',
+  '一起开一局？',
+  '准备好了',
+  '等我一下',
+  '好身手！',
+  '再来一局',
+  '谢谢你',
+  '今天先到这里',
+];
+const frontline = ['中继站见！', '注意侧翼', '地道有补给', '抓住换弹的空当'];
+const airspace = ['空中见！', '留意尾后', '低空注意拉升', '锁定再发射'];
 const page = (name: string, data: any = null): Page => ({ name, index: 0, tab: 0, level: 1, data });
 export class Operations {
   team: Squadron;
@@ -46,12 +100,25 @@ export class Operations {
   assist = '';
   localHistory: any[] = [];
   hints: Record<string, boolean> = {};
+  privacyChoice: boolean | null = null;
+  get needsPrivacy() {
+    return (
+      this.team.configured ||
+      !!host.SmallGamesEnableRewards ||
+      !!(host.wx && host.SmallGamesRewardAds?.available)
+    );
+  }
+  get rewardsAllowed() {
+    return !this.needsPrivacy || this.privacyChoice === true;
+  }
   constructor(storage: Archive, engine: Engine, levels: readonly { id: string }[], bridge: Bridge) {
     this.bridge = bridge;
     this.front = engine.id === FRONT;
     this.team = new Squadron(storage, engine, levels, () => {
       this.refreshed = true;
     });
+    const consent = storage.read('network-choice-v1');
+    if (typeof consent === 'boolean') this.privacyChoice = consent;
     this.localHistory = storage.read('practice-records', []);
     const saved = storage.read('base-hints', null);
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) this.hints = saved;
@@ -81,6 +148,17 @@ export class Operations {
   }
   get callSign() {
     return this.front ? '铁卫' : '飞行员';
+  }
+  get aliasParts() {
+    const [prefix, unit, serial] = this.current.data;
+    return [
+      prefixes[prefix],
+      (this.front ? sentries : pilots)[unit],
+      String(serial).padStart(2, '0'),
+    ];
+  }
+  get phrases() {
+    return radio.concat(this.front ? frontline : airspace);
   }
   get me() {
     return this.team.mail?.me?.name || '本机' + this.callSign;
@@ -150,6 +228,10 @@ export class Operations {
   }
   async connect(boot = false) {
     const t = this.team;
+    if (this.needsPrivacy && this.privacyChoice !== true) {
+      if (this.current?.name !== 'privacy') this.push('privacy');
+      return;
+    }
     if (!t.api) {
       this.say(t.fault || '此版本未配置联机，可进行本机挑战');
       return;
@@ -175,7 +257,67 @@ export class Operations {
     }
     if (t.online && t.storage.read('prefer-local')) await t.storage.write('prefer-local', false);
   }
+  private enableRewards() {
+    if (!host.SmallGamesEnableRewards || !this.rewardsAllowed) return;
+    void host
+      .SmallGamesEnableRewards()
+      .then((api: any) => {
+        if (this.team.closed || !this.rewardsAllowed) {
+          host.SmallGamesRewardAds?.dispose?.();
+          return;
+        }
+        if (!host.SmallGamesRewardAds?.available)
+          host.SmallGamesRewardAds = api.createGameRewards();
+        this.refreshed = true;
+      })
+      .catch(() => {
+        // A missing optional ad bridge must not block either game mode.
+      });
+  }
+  private useLocalArchive() {
+    if (this.inRoom || this.fight || this.log) throw Error('请先结束当前对局或离开房间');
+    this.team = this.team.localAccount();
+    this.binding = 0;
+    this.gearTrial = this.assist = '';
+    this.spinStop = -1;
+    this.spinStart = 0;
+    this.spinResult = '';
+    this.bridge.bind();
+  }
+  private async chooseNetwork(accepted: boolean) {
+    const store = this.team.storage;
+    if (!accepted) {
+      if (this.team.online || this.team.connecting) this.useLocalArchive();
+      this.privacyChoice = false;
+      this.invite = '';
+      if (host.SmallGamesEnableRewards) host.SmallGamesRewardAds?.dispose?.();
+      try {
+        await store.durable('network-choice-v1', false);
+        this.exit();
+        this.say('已选本机模式 · 可在首页隐私设置中更改');
+      } catch {
+        this.exit();
+        this.say('本次使用本机模式 · 选择未保存，请检查存储空间');
+      }
+      return;
+    }
+    await store.durable('network-choice-v1', true);
+    this.privacyChoice = true;
+    this.enableRewards();
+    this.stack.pop();
+    if (!this.current) this.bridge.exit();
+    if (this.invite && !this.current) this.open('online');
+    if (this.team.configured) {
+      await this.connect();
+      if (this.current) await this.load(this.current);
+    }
+  }
   boot() {
+    if (this.needsPrivacy && this.privacyChoice !== true) {
+      if (this.privacyChoice === null || this.invite) this.push('privacy');
+      return;
+    }
+    this.enableRewards();
     if (this.team.configured && (!this.team.storage.read('prefer-local') || this.invite))
       void this.connect(true).catch(() => {
         this.refreshed = true;
@@ -478,6 +620,22 @@ export class Operations {
     const [cmd, key, extra] = id.split(':');
     this.tip = '';
     this.refreshed = true;
+    if (p.name === 'policy') {
+      if (id === 'back' || id === 'back-cancel') this.back();
+      else if (id === 'policy-next') p.index++;
+      else if (id === 'policy-prev') p.index = Math.max(0, p.index - 1);
+      return;
+    }
+    if (p.name === 'privacy') {
+      if (id === 'policy') this.push('policy');
+      else if (id === 'back' && this.privacyChoice !== null) this.back();
+      else if (id === 'privacy-local' || id === 'back') {
+        void this.work('切换档案', () => this.chooseNetwork(false));
+      } else if (id === 'privacy-online' && this.privacyChoice !== true) {
+        void this.work('正在连接', () => this.chooseNetwork(true));
+      }
+      return;
+    }
     if (id === 'hints-toggle') {
       this.hints.all = !this.hints.all;
       void h.storage.write('base-hints', this.hints).catch(() => {});
@@ -512,14 +670,7 @@ export class Operations {
     }
     if (id === 'local-switch' && h.online) {
       void this.work('切换档案', async () => {
-        if (this.fight || this.log) throw Error('请先结束当前对局');
-        this.team = h.localAccount();
-        this.binding = 0;
-        this.gearTrial = this.assist = '';
-        this.spinStop = -1;
-        this.spinStart = 0;
-        this.spinResult = '';
-        this.bridge.bind();
+        this.useLocalArchive();
         this.stack = [page('station'), page('profile')];
         await h.storage.write('prefer-local', true);
         this.say('已切换至本机档案');
@@ -536,6 +687,7 @@ export class Operations {
       return;
     }
     if (id === 'previous' || id === 'forward') {
+      if (p.name === 'radio') p.data.choice = -1;
       p.index += id === 'previous' ? -1 : 1;
       return;
     }
@@ -653,6 +805,34 @@ export class Operations {
       });
       return;
     }
+    // Web players can change a generated identity without entering personal
+    // details. The same per-game ID still owns progress, mail and friendships.
+    if ((id === 'rename' && !host.wx) || (id === 'shuffle' && p.name === 'alias')) {
+      const roll = (size: number) => Math.floor(Math.random() * size);
+      const parts = [
+        roll(prefixes.length),
+        roll(this.front ? sentries.length : pilots.length),
+        roll(100),
+      ];
+      if (id === 'shuffle') p.data = parts;
+      else this.push('alias', parts);
+      return;
+    }
+    if (cmd === 'part' && p.name === 'alias') {
+      const slot = Number(key);
+      const size = [prefixes.length, this.front ? sentries.length : pilots.length, 100][slot];
+      if (size) p.data[slot] = (p.data[slot] + (extra === 'prev' ? size - 1 : 1)) % size;
+      return;
+    }
+    if (id === 'alias-save' && p.name === 'alias') {
+      const name = this.aliasParts.join('');
+      void this.work('更新呼号', async () => {
+        await h.rename(name);
+        this.back();
+        this.say('呼号已更新');
+      });
+      return;
+    }
     if (id === 'rename') {
       void this.work('更新呼号', async () => {
         const name = await ask('新呼号 · 最多十二字', 12, this.me);
@@ -696,6 +876,20 @@ export class Operations {
       void h.readMessage(msg).catch(() => this.say('已读标记未保存'));
       return;
     }
+    if (cmd === 'phrase' && p.name === 'radio') {
+      p.data.choice = Number(key);
+      return;
+    }
+    if (id === 'transmit' && p.name === 'radio') {
+      const text = this.phrases[p.data.choice];
+      if (!text) return;
+      void this.work('发送中', async () => {
+        await h.send(text, p.data.peer?.id);
+        this.back();
+        this.say('消息已发送');
+      });
+      return;
+    }
     if (['broadcast', 'invite', 'send', 'sticker', 'reply'].includes(cmd)) {
       const peer =
         cmd === 'broadcast'
@@ -703,6 +897,11 @@ export class Operations {
           : cmd === 'reply'
             ? { id: p.data.playerId, name: p.data.name }
             : p.data;
+      if (!host.wx && ['broadcast', 'send', 'reply'].includes(cmd)) {
+        if (cmd !== 'broadcast' && !peer?.id) return;
+        this.push('radio', { peer, choice: -1 });
+        return;
+      }
       void this.work('发送中', () =>
         this.send(peer, cmd === 'sticker' ? key : '', cmd === 'invite'),
       );
@@ -769,6 +968,7 @@ export class Operations {
       status: this.status,
       connected: t.online,
       configured: t.configured,
+      networkChoice: this.privacyChoice,
       blocked: t.serviceClosed,
       notice: this.toast,
       balance: t.wallet.balance,

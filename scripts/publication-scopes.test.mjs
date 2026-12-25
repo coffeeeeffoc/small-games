@@ -7750,6 +7750,24 @@ test('sortie shared modules select both games, the server simulator and checked 
       assert.equal(clubInputGroup(file, { ...context, ...edit }), null, file);
     }
   }
+  const ads = 'scripts/h5-ad-config.mjs';
+  const registered = execFileSync(
+    'git',
+    ['show', '502746186c6647cea24f5c58b472692d4c06758d:' + ads],
+    {
+      encoding: 'utf8',
+    },
+  );
+  const transition = { ...context, readBase: () => registered };
+  assert.equal(clubInputGroup(ads, transition), 'h5');
+  assert.equal(
+    clubInputGroup(ads, { ...transition, readHead: () => readHead(ads).replace('!gated', 'true') }),
+    null,
+  );
+  assert.equal(
+    clubInputGroup(ads, { ...transition, readBase: () => registered + '// other' }),
+    null,
+  );
   const unexpected = shared + 'unused.ts';
   assert(!reviewedSharedFileScopes({ ...context, changedPaths: [unexpected] }).has(unexpected));
   for (const id of ids)

@@ -92,6 +92,20 @@ async function exercise(fixture, game) {
     const a = await open('one');
     await a.snap('home');
     await a.tap('station', 'station');
+    await a.tap('page:profile', 'profile');
+    const firstName = (await a.read()).operations.status;
+    await a.tap('rename', 'alias');
+    await a.tap('shuffle');
+    await a.tap('part:0:prev');
+    await a.tap('part:1:next');
+    await a.tap('part:2:next');
+    await a.snap('callsign');
+    if ((await a.read()).controls.find((c) => c.id === 'alias-save').disabled)
+      await a.tap('part:2:next');
+    await a.tap('alias-save', 'profile');
+    await a.wait((s) => s.operations.notice === '呼号已更新' && s.operations.status !== firstName);
+    const callsign = (await a.read()).operations.status;
+    await a.tap('back', 'station');
     await a.tap('page:orders', 'orders');
     await a.tap('trade:sign');
     await a.wait((s) => s.operations.balance === 30);
@@ -115,6 +129,34 @@ async function exercise(fixture, game) {
       await p.tap('back', 'friends');
       await p.tap('back', 'online');
     }
+    await a.tap('page:friends', 'friends');
+    await a.tap('tab:1');
+    await select(a, 'person:', 'peer');
+    await a.tap('send', 'radio');
+    assert((await a.read()).controls.find((c) => c.id === 'transmit').disabled);
+    await a.tap('phrase:0');
+    await a.tap('forward');
+    assert((await a.read()).controls.find((c) => c.id === 'transmit').disabled);
+    await select(a, 'phrase:', 'radio');
+    await a.snap('radio');
+    await a.tap('transmit', 'peer');
+    await a.wait((s) => s.operations.notice === '消息已发送');
+    await a.tap('back', 'friends');
+    await a.tap('back', 'online');
+    await b.tap('page:mail', 'mail');
+    await b.tap('tab:2');
+    await select(b, 'letter:', 'detail');
+    await b.tap('reply', 'radio');
+    await b.tap('phrase:0');
+    await b.tap('transmit', 'detail');
+    await b.wait((s) => s.operations.notice === '消息已发送');
+    await b.tap('back', 'mail');
+    await b.tap('tab:3');
+    await b.tap('broadcast', 'radio');
+    await b.tap('phrase:1');
+    await b.tap('transmit', 'mail');
+    await b.wait((s) => s.operations.notice === '消息已发送');
+    await b.tap('back', 'online');
     await a.tap('room:create', 'room');
     const code = (await a.read()).operations.room.code;
     await b.tap('page:rooms', 'rooms');
@@ -226,7 +268,31 @@ async function exercise(fixture, game) {
     await a.tap('station', 'station');
     await a.tap('reconnect');
     await a.wait((s) => s.operations.connected && s.operations.balance === 30);
+    assert.equal((await a.read()).operations.status, callsign);
     await a.snap('account-restored');
+    await a.tap('back', 'home');
+    await a.tap('privacy', 'privacy');
+    await a.tap('privacy-local', 'home');
+    await a.wait((s) => !s.operations.connected && s.operations.networkChoice === false);
+    let calls = 0;
+    a.page.on('request', (req) => {
+      if (new URL(req.url()).pathname.startsWith('/api/competition/')) calls++;
+    });
+    await a.page.reload();
+    await a.wait((s) => s?.operations && (s.ready || s.world?.ready), 45000);
+    await a.tap('station', 'station');
+    await a.tap('reconnect', 'privacy');
+    await a.tap('policy', 'policy');
+    for (let i = 1; i < 5; i++) {
+      await a.tap('policy-next', 'policy');
+      assert.equal((await a.read()).operations.index, i);
+    }
+    await a.snap('policy-rights');
+    await a.tap('back-cancel', 'privacy');
+    assert.equal(calls, 0, 'network was contacted before renewed consent');
+    await a.tap('privacy-online');
+    await a.wait((s) => s.operations.connected && s.operations.balance === 30);
+    assert(calls > 0);
     for (const p of [a, b]) {
       assert.deepEqual(p.errors, []);
       assert.deepEqual(p.checks, []);

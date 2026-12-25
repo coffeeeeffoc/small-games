@@ -402,7 +402,13 @@ export class Squadron {
     await this.call('friends', { action, playerId });
     await this.refreshMail();
   }
+  // All channels share the three-second limit in carrom/community.ts.
+  private nextMessage = 0;
+  get messageDelay() {
+    return Math.max(0, Math.ceil((this.nextMessage - Date.now()) / 1000));
+  }
   async send(text: string, recipientId?: string, roomCode?: string, sticker?: string) {
+    if (this.messageDelay) throw Error('稍等 ' + this.messageDelay + ' 秒再发言');
     await this.call('messages', {
       requestId: requestId(),
       text,
@@ -410,6 +416,7 @@ export class Squadron {
       ...(roomCode ? { roomCode } : {}),
       ...(sticker ? { sticker } : {}),
     });
+    this.nextMessage = Date.now() + 3000;
     await this.refreshMail();
   }
   async launch(level: number, craft = '') {

@@ -377,7 +377,16 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
   if (file === 'scripts/sortie-wechat.mjs') return 'sortieWechat';
   if (Object.hasOwn(sortieInputs, file)) {
     const input = sortieInputs[file];
-    if (digest(readHead(file)) === input.after) {
+    const head = digest(readHead(file));
+    if (
+      file === 'scripts/h5-ad-config.mjs' &&
+      head === '7c0ef5ff467de32454048773b38635ba664ae3cc20870dc1c7438879cee13236'
+    ) {
+      // Consent-gated loading can follow the landscape registration or both
+      // reviewed changes can arrive together on the saved Pages snapshot.
+      return [input.before, input.after].includes(digest(readBase(file))) ? input.group : null;
+    }
+    if (head === input.after) {
       const expected =
         input.before === null
           ? readBaseEntry?.(file) === ''

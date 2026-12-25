@@ -103,6 +103,10 @@ export function h5AdConfig(game, { env = process.env, args = [] } = {}) {
 
 export async function prepareH5Ads(game, directory, options = {}) {
   const config = h5AdConfig(game, options);
+  // Creator asks for a network choice before the H5 provider may preload a video.
+  // Reading the policy and playing locally must not contact the ad SDK.
+  const gated = config.adsEnabled && ['ashfall-front', 'vibeJam-myself-nullrange'].includes(game);
+  const enableRewards = 'globalThis.SmallGamesEnableRewards = () => import("./game-rewards.js");\n';
   // Older packages use this flag to suppress a second, built-in client.
   // These games use the injected service exclusively, even when no ad is configured.
   const offline =
@@ -117,7 +121,8 @@ export async function prepareH5Ads(game, directory, options = {}) {
     ].includes(game) || (options.env ?? process.env).COMPETITION_SERVICE_ENABLED !== '1';
   await writeFile(
     path.join(directory, 'platform-config.js'),
-    `globalThis.SmallGamesPublishingConfig ??= Object.freeze(${JSON.stringify(config)});\n${additionalH5Games.includes(game) ? `globalThis.SmallGamesH5Package = Object.freeze(${JSON.stringify({ game, offline })});\n` : ''}`,
+    (gated ? enableRewards : '') +
+      `globalThis.SmallGamesPublishingConfig ??= Object.freeze(${JSON.stringify(config)});\n${additionalH5Games.includes(game) ? `globalThis.SmallGamesH5Package = Object.freeze(${JSON.stringify({ game, offline })});\n` : ''}`,
   );
   const index = path.join(directory, 'index.html');
   let html = await readFile(index, 'utf8');
@@ -162,10 +167,11 @@ export async function prepareH5Ads(game, directory, options = {}) {
       );
     // Run before entry modules, including Vite's module entry and Cocos boot scripts.
     html = html.replace(/<script[^>]*src=["']\.\/game-rewards\.js["'][^>]*><\/script>/g, '');
-    html = html.replace(
-      /<head(?:\s[^>]*)?>/i,
-      (head) => `${head}<script type="module" src="./game-rewards.js"></script>`,
-    );
+    if (!gated)
+      html = html.replace(
+        /<head(?:\s[^>]*)?>/i,
+        (head) => `${head}<script type="module" src="./game-rewards.js"></script>`,
+      );
   }
   if (publishingInterstitialGames.includes(game)) {
     for (const name of ['interstitial.js', 'publishing-host.js'])
