@@ -4290,6 +4290,7 @@ test('shared game services select only their proven game consumers and fail clos
   const serviceFile = files[0];
   const chase = 'games/local/chase-thief';
   const h5 = 'scripts/h5-game-services.mjs';
+  const later = ['games/local/ashfall-front', 'games/local/vibeJam-myself-nullrange'];
   const chaseFiles = [chase + '/build.mjs', chase + '/package.json', h5];
   const serviceScope = (sources) =>
     reviewedSharedFileScopes({
@@ -4297,7 +4298,14 @@ test('shared game services select only their proven game consumers and fail clos
       changedPaths: [serviceFile],
       readHead: (file) => sources.get(file) ?? read(file),
     }).get(serviceFile);
-  assert(scopes.get(serviceFile).includes(chase));
+  for (const source of [chase, ...later]) assert(scopes.get(serviceFile).includes(source));
+  // The earlier H5 list predates both landscape games; Chase had not yet
+  // migrated to the shared service in either standalone snapshot.
+  const beforeLandscape = serviceScope(new Map([[h5, landscapeBase(h5)]]));
+  assert.deepEqual(
+    beforeLandscape,
+    scopes.get(serviceFile).filter((s) => !later.includes(s)),
+  );
   for (const ref of [
     '0f95d5ab192213c146600b8af77e3ea5d2a1db7a',
     '4f5b4c541940a4427d2d470c05e3b859cbb1c3ff',
@@ -4310,7 +4318,7 @@ test('shared game services select only their proven game consumers and fail clos
     );
     assert.deepEqual(
       serviceScope(standalone),
-      scopes.get(serviceFile).filter((s) => s !== chase),
+      beforeLandscape.filter((s) => s !== chase),
     );
     for (const file of chaseFiles.slice(0, 2)) {
       const drift = new Map(standalone).set(file, standalone.get(file) + '\n// unexpected');
@@ -4321,6 +4329,7 @@ test('shared game services select only their proven game consumers and fail clos
   }
   const plan = incrementalPlan({ ...context, fileScopes: scopes, readSource: read });
   assert.deepEqual(plan.browser_ids, [
+    'ashfall-front',
     'cage-rescue',
     'carding-car',
     'chase-thief',
@@ -4333,6 +4342,7 @@ test('shared game services select only their proven game consumers and fail clos
     'tower-brake',
     'travel-bund',
     'vibeJam-myself-history-guess',
+    'vibeJam-myself-nullrange',
     'wulong-city',
     'xiangqi-five',
   ]);
@@ -7535,7 +7545,7 @@ test('Bund service inputs keep the pinned preview and replay consumers, with ext
   const { clubInputGroup } = await import('./creator-club-scope.mjs');
   const { workspacePackages } = await import('./validation-plan.mjs');
   const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
-  const readHead = historicalClubInput;
+  const readHead = landscapeBase;
   const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
   const pinned = [
     'scripts/competition.mjs',
@@ -7778,6 +7788,44 @@ test('sortie shared modules select both games, the server simulator and checked 
         games: games.filter((g) => g.id !== id),
       }).has(shared + 'arena.ts'),
     );
+});
+
+test('词屿和横屏游戏累积发布时保留两次变更的消费者及文件校验', async () => {
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = (file) =>
+    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const changedPaths = [
+    'scripts/competition.mjs',
+    'scripts/platform.mjs',
+    'scripts/deploy-tencent.mjs',
+    'infra/docker/carrom-preview.conf',
+    'scripts/club-preview.mjs',
+  ];
+  const context = { games, packages, readHead, changedPaths, readBase: historicalClubInput };
+  const combined = reviewedSharedFileScopes(context);
+  const first = reviewedSharedFileScopes({ ...context, readHead: landscapeBase });
+  const second = reviewedSharedFileScopes({ ...context, readBase: landscapeBase });
+  for (const file of changedPaths) {
+    assert(first.has(file) && second.has(file) && combined.has(file), file);
+    assert.deepEqual(
+      new Set(combined.get(file)),
+      new Set([...first.get(file), ...second.get(file)]),
+      file,
+    );
+  }
+  for (const change of [
+    { readBase: (f) => historicalClubInput(f) + '\nextra' },
+    { readHead: (f) => readHead(f) + '\nextra' },
+    { games: games.filter((g) => g.id !== 'letters-words2') },
+    { games: games.filter((g) => g.id !== 'ashfall-front') },
+    { games: games.filter((g) => g.id !== 'vibeJam-myself-nullrange') },
+    { readHead: (f) => (f.endsWith('/letters-campaign.mjs') ? '' : readHead(f)) },
+  ]) {
+    const rejected = reviewedSharedFileScopes({ ...context, ...change });
+    for (const file of changedPaths) assert(!rejected.has(file), file);
+  }
 });
 
 test('词屿的构建配置、会所迁移和代理只接受已核对的增量与实际接入', async () => {

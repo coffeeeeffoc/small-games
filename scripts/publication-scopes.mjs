@@ -5495,7 +5495,7 @@ function creatorClubFileScopes({
         // The single-game preset only builds the two supported channels.
         const letters = reviewed.startsWith('letters');
         const source = competitionConsumers['letters-words2'];
-        if (letters) {
+        if (letters || reviewed === 'sortieServices' || reviewed === 'sortiePreview') {
           const entries = games.filter((g) => g.id === 'letters-words2' || g.source === source);
           assert.equal(entries.length, 1);
           assert(
