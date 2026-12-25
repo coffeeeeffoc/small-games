@@ -377,6 +377,65 @@ select {
     transform: translateX(44px) rotate(90deg);
   }
 }
+/* The cockpit uses its left edge for the pilot and Back, its right for the
+   wallet and settings. Keep the catalog action in the clear part of that same
+   row. Neither the iframe nor the flight controls move on entering a sortie. */
+.standalone-page[data-game-id='vibeJam-myself-nullrange'] > nav {
+  --rail-center: max(26px, min(3.8dvmax, 6.9dvmin));
+  top: calc(env(safe-area-inset-top, 0px) + var(--rail-center));
+  left: calc(46% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
+  transform-origin: center;
+  transform: translate(-50%, -50%);
+}
+.standalone-page[data-game-id='vibeJam-myself-nullrange'] > nav button {
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  border: 1px solid #8ec9ee70;
+  border-radius: 7px 2px;
+  background: #071a2eda;
+  color: #eff8ff;
+  font:
+    600 14px 'Microsoft YaHei',
+    sans-serif;
+}
+.standalone-page[data-game-id='vibeJam-myself-nullrange'] > nav button::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 10px 10px 0;
+  background: #ffc269;
+  box-shadow:
+    10px 0 #ffc269,
+    0 10px #ffc269,
+    10px 10px #ffc269;
+}
+.standalone-page[data-game-id='vibeJam-myself-nullrange'] > nav button:active {
+  background: #205277;
+}
+@media (max-width: 740px) and (max-height: 740px) {
+  .standalone-page[data-game-id='vibeJam-myself-nullrange'] > nav button {
+    width: 44px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+}
+@media (orientation: portrait) {
+  /* Give the embedded game a landscape viewport even on a narrow desktop
+     where Creator leaves the canvas upright and clips both sides. */
+  .standalone-page[data-game-id='vibeJam-myself-nullrange'] iframe {
+    width: 100dvh;
+    height: 100dvw;
+    transform-origin: top left;
+    transform: translateX(100dvw) rotate(90deg);
+  }
+  .standalone-page[data-game-id='vibeJam-myself-nullrange'] > nav {
+    top: calc(46% + (env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2);
+    left: calc(100% - env(safe-area-inset-right, 0px) - var(--rail-center));
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+}
 /* Keep the exit beside the title. Resizing the iframe on each tap would move the canvas. */
 .standalone-page[data-game-id='tower-brake'][data-immersive='true'] > nav {
   top: max(24dvh, calc(64px + env(safe-area-inset-top, 0px)));

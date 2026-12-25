@@ -33,6 +33,30 @@ export async function tapControl(frame, id, mobile = false) {
   else await canvas.page().mouse.click(point.x, point.y);
 }
 
+// The shell exit floats above the iframe. A center-only tap can miss a partial obstruction.
+async function checkCatalogBounds(frame) {
+  if (!frame.owner) return;
+  const canvas = frame.locator('#GameCanvas');
+  const exit = canvas.page().getByRole('button', { name: '返回目录', exact: true });
+  await expect(exit).toBeVisible();
+  const box = await exit.boundingBox();
+  const bounds = await canvas.boundingBox();
+  const state = await snapshot(frame);
+  const portrait = bounds.width < bounds.height;
+  for (const control of state.controls) {
+    const point = controlPoint(state, control, bounds);
+    const halfWidth = ((portrait ? control.h : control.w) * state.scale) / 2;
+    const halfHeight = ((portrait ? control.w : control.h) * state.scale) / 2;
+    expect(
+      point.x + halfWidth <= box.x ||
+        point.x - halfWidth >= box.x + box.width ||
+        point.y + halfHeight <= box.y ||
+        point.y - halfHeight >= box.y + box.height,
+      'Shell exit covers ' + control.id,
+    ).toBe(true);
+  }
+}
+
 export async function assertNullrangeGameplay(frame, mobile = false) {
   await expect(frame.locator('#GameCanvas')).toBeVisible();
   await expect(frame.locator('#nullrange-loading')).toHaveCount(0, { timeout: 60000 });
@@ -52,13 +76,23 @@ export async function assertNullrangeGameplay(frame, mobile = false) {
   ]);
   const tap = (id) => tapControl(frame, id, mobile);
   const screen = (value) => expect.poll(async () => (await snapshot(frame)).screen).toBe(value);
+  // Both the pilot and the in-game Back control share the top row with the Shell.
+  await checkCatalogBounds(frame);
+  await tap('page:profile');
+  await screen('station');
+  await tap('back');
+  await screen('home');
   await tap('online');
   await screen('online');
+  await checkCatalogBounds(frame);
   await tap('back');
+  await screen('home');
   await tap('missions');
   await screen('missions');
   // The distant elite provides a real lock window even on a slow CI runner.
-  await tap('mission-page');
+  // Tablet layouts fit all six missions on a single page.
+  if (!(await snapshot(frame)).controls.some((c) => c.id === 'mission:last-light'))
+    await tap('mission-page');
   await tap('mission:last-light');
   await tap('start');
   await screen('playing');
