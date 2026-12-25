@@ -21,7 +21,7 @@ export function offlineKit() {
       const installed = !!reg?.active && (await caches.keys()).some((id) => id.startsWith(prefix));
       return {
         installed,
-        bytes: Number('0005018976'),
+        bytes: Number('0005020261'),
         offline: document.documentElement.dataset.offline === 'true',
       };
     }

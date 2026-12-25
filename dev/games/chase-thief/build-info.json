@@ -36,7 +36,7 @@
     ],
     [
       "Harbor.ts",
-      "73716f521be134fddf6ec5d555f75b90751c7d59237409ea3f74f9ec22426873"
+      "b343800a04d3748e3c5f78244aea80f3f5d69e5628551a55d5b21859054685c9"
     ],
     [
       "HarborProps.ts",
@@ -127,7 +127,7 @@
       "cbe0f2fc59e8cc5e903afe5297b7229b4ed7eeb2d28dc617b5b1d236167ed283"
     ]
   ],
-  "artifactSha256": "79ac48f81bb25ce3ff2be1215d18b7ba3c21a3da917a0777494155806739063a",
+  "artifactSha256": "0974a13b85460271d915e56a2cdac064da5cbdb22c6b2888b6c2b030cc97dbdd",
   "runtimeFiles": [
     {
       "path": "art/charge.wav",
@@ -346,8 +346,8 @@
     },
     {
       "path": "game/Harbor.js",
-      "bytes": 21140,
-      "sha256": "76ee91d0761674cb681f386f0ea65b1d35c7ba9c61695258d1bac79a60e58a2d"
+      "bytes": 21783,
+      "sha256": "f8685a1b08a6f7a0fb4573f000feb95e145095641f32c534b6efa598544c767f"
     },
     {
       "path": "game/HarborProps.js",
