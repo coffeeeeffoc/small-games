@@ -7762,6 +7762,44 @@ test('sortie shared modules select both games, the server simulator and checked 
     );
 });
 
+test('词屿和横屏游戏累积发布时保留两次变更的消费者及文件校验', async () => {
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = (file) =>
+    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const changedPaths = [
+    'scripts/competition.mjs',
+    'scripts/platform.mjs',
+    'scripts/deploy-tencent.mjs',
+    'infra/docker/carrom-preview.conf',
+    'scripts/club-preview.mjs',
+  ];
+  const context = { games, packages, readHead, changedPaths, readBase: historicalClubInput };
+  const combined = reviewedSharedFileScopes(context);
+  const first = reviewedSharedFileScopes({ ...context, readHead: landscapeBase });
+  const second = reviewedSharedFileScopes({ ...context, readBase: landscapeBase });
+  for (const file of changedPaths) {
+    assert(first.has(file) && second.has(file) && combined.has(file), file);
+    assert.deepEqual(
+      new Set(combined.get(file)),
+      new Set([...first.get(file), ...second.get(file)]),
+      file,
+    );
+  }
+  for (const change of [
+    { readBase: (f) => historicalClubInput(f) + '\nextra' },
+    { readHead: (f) => readHead(f) + '\nextra' },
+    { games: games.filter((g) => g.id !== 'letters-words2') },
+    { games: games.filter((g) => g.id !== 'ashfall-front') },
+    { games: games.filter((g) => g.id !== 'vibeJam-myself-nullrange') },
+    { readHead: (f) => (f.endsWith('/letters-campaign.mjs') ? '' : readHead(f)) },
+  ]) {
+    const rejected = reviewedSharedFileScopes({ ...context, ...change });
+    for (const file of changedPaths) assert(!rejected.has(file), file);
+  }
+});
+
 test('词屿的构建配置、会所迁移和代理只接受已核对的增量与实际接入', async () => {
   const { clubInputGroup } = await import('./creator-club-scope.mjs');
   const { workspacePackages } = await import('./validation-plan.mjs');

@@ -378,11 +378,16 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
   if (Object.hasOwn(sortieInputs, file)) {
     const input = sortieInputs[file];
     if (digest(readHead(file)) === input.after) {
-      const expected =
-        input.before === null
-          ? readBaseEntry?.(file) === ''
-          : digest(readBase(file)) === input.before;
-      return expected ? input.group : null;
+      if (input.before === null) return readBaseEntry?.(file) === '' ? input.group : null;
+      const base = digest(readBase(file));
+      if (base === input.before) return input.group;
+      // The saved Pages snapshot can predate both releases. Only compose the
+      // two reviewed edits where the exact intermediate revision agrees.
+      return Object.hasOwn(lettersRevisions, file) &&
+        input.before === lettersRevisions[file] &&
+        base === courtyardRevisions[file]
+        ? input.group
+        : null;
     }
   }
   if (Object.hasOwn(lettersAdditions, file)) {
