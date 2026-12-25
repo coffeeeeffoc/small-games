@@ -625,6 +625,7 @@ test('explicit profiles require twelve local QA variants and only three online-a
   assert.deepEqual(h5Orientations, {
     'porcelain-puzzle': 'portrait',
     'ashfall-front': 'landscape',
+    'vibeJam-myself-nullrange': 'landscape',
     'merge-front': 'landscape',
     tetracube: 'portrait',
     'place-and-clear': 'portrait',

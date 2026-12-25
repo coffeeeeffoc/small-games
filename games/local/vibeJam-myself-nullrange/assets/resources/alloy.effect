@@ -1,0 +1,58 @@
+CCEffect %{
+  techniques:
+  - passes:
+    - vert: metal-vs:vert
+      frag: metal-fs:frag
+      rasterizerState: { cullMode: none }
+      properties:
+        mainTexture: { value: grey }
+        paint: { value: [0.49,0.53,0.6,0.48] }
+}%
+CCProgram metal-vs %{
+  precision highp float;
+  #include <legacy/input>
+  #include <builtin/uniforms/cc-global>
+  #include <legacy/local-batch>
+  out vec3 worldPoint;
+  out vec3 localPoint;
+  out vec3 normal;
+  vec4 vert () {
+    vec4 p; CCVertInput(p);
+    mat4 world; CCGetWorldMatrix(world);
+    localPoint = p.xyz;
+    worldPoint = (world * p).xyz;
+    normal = normalize((world * vec4(a_normal, 0.0)).xyz);
+    return cc_matProj * cc_matView * vec4(worldPoint,1.0);
+  }
+}%
+CCProgram metal-fs %{
+  precision highp float;
+  #include <legacy/output-standard>
+  #include <builtin/uniforms/cc-global>
+  in vec3 worldPoint;
+  in vec3 localPoint;
+  in vec3 normal;
+  uniform sampler2D mainTexture;
+  uniform Airframe { vec4 paint; };
+  vec4 frag () {
+    vec3 n=normalize(normal);
+    vec3 eye=normalize(cc_cameraPos.xyz-worldPoint);
+    vec3 reflected=reflect(-eye,n);
+    float rim=pow(1.0-clamp(dot(eye,n),0.0,1.0),3.0);
+    float u=atan(reflected.x,-reflected.z)/3.14159265+0.50;
+    float v=clamp(0.965-reflected.y*0.91,0.04,0.98);
+    vec3 env=SRGBToLinear(texture(mainTexture,vec2(1.0-abs(mod(u,2.0)-1.0),v)).rgb);
+    env=mix(vec3(0.047,0.08,0.12),env,smoothstep(-0.12,0.15,reflected.y));
+    vec3 light=normalize(vec3(0.72,0.52,-0.65));
+    float shiny=max(0.0,dot(reflected,light));
+    float spec=pow(shiny,108.0)*1.65 + pow(shiny,12.0)*0.24;
+    float lambert=max(0.0,dot(light,n));
+    float panel=0.97+0.03*cos(floor(localPoint.z*1.12)*31.0+floor(abs(localPoint.x)*1.3)*18.2);
+    vec3 metal=paint.rgb * (vec3(0.25,0.34,0.52)*(n.y*0.35+0.8) +
+      vec3(1.48,1.15,0.83)*lambert) * panel;
+    metal+=env*paint.a*(0.27+rim*0.72);
+    metal+=vec3(1.0,0.86,0.63)*(spec+rim*0.2)*paint.a;
+    float haze=smoothstep(800.0,6400.0,distance(cc_cameraPos.xyz,worldPoint));
+    return CCFragOutput(vec4(mix(metal,vec3(0.39,0.51,0.66),haze),1.0));
+  }
+}%

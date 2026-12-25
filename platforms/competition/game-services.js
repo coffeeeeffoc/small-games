@@ -264,7 +264,11 @@ export function createGameServices({
       const credential = matchOwner ? await auth.forOwner(matchOwner) : await auth.current();
       matchOwner = { ...credential };
       const queue =
-        gameId === 'skybound-odyssey' || gameId === 'chase-thief' || gameId === 'travel-bund'
+        gameId === 'skybound-odyssey' ||
+        gameId === 'ashfall-front' ||
+        gameId === 'vibeJam-myself-nullrange' ||
+        gameId === 'chase-thief' ||
+        gameId === 'travel-bund'
           ? {
               mode: options?.mode,
               version: multiplayerVersion,

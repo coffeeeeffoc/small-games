@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile, copyFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import {
@@ -12,7 +12,6 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const url = process.env.ASHFALL_TEST_URL || 'http://127.0.0.1:4469';
 const output = new URL('../../../../outputs/ashfall-front/combat-expansion/', import.meta.url);
 await mkdir(output, { recursive: true });
-await mkdir(new URL('../publishing/gameplay/screenshots/', import.meta.url), { recursive: true });
 const server = process.env.ASHFALL_TEST_URL
   ? null
   : spawn(process.execPath, ['scripts/serve.mjs', '--port', '4469'], {
@@ -759,21 +758,7 @@ try {
   await input.dispose();
   await context.close();
   assert.deepEqual(report.errors, []);
-  for (const name of [
-    'home-844x390',
-    'combat-844x390',
-    'levels-844x390',
-    'pause-844x390',
-    'levels-normal-844x390',
-    'combat-live-844x390',
-    'forward-encounter-844x390',
-    'settings-844x390',
-    'defeat-844x390',
-  ])
-    await copyFile(
-      new URL(name + '.png', output),
-      new URL('../publishing/gameplay/screenshots/' + name + '.png', import.meta.url),
-    );
+  // Release media is captured separately without development mode or fixture controls.
 } catch (error) {
   report.errors.push(String(error));
   console.error(error);

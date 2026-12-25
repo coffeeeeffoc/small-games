@@ -18,6 +18,7 @@ import {
   resources,
   utils,
 } from 'cc';
+import { WingVortices } from './WingVortices';
 import { cameraView } from './core/flight-geometry';
 import type { State, Point } from './core/rules';
 import {
@@ -54,6 +55,15 @@ export const MODEL_NAMES = [
 const tint = (hex: string) => new Color().fromHEX(hex);
 const layer = 1 << 30;
 type Tile = { node: Node; mesh?: Mesh; key: string };
+// Creator may suffix imported GLB materials or namespace them by prefab.
+function paintKey(value: string) {
+  const label = value.split('/').pop() || value;
+  const target =
+    /^(Ivory|Navy|Amber|Steel|Glass|Midnight ceramic|Hostile vermilion)(?:[._-](?:material|mtl|[0-9]+))*$/i.exec(
+      label,
+    );
+  return target ? target[1] : value;
+}
 type Grove = { node: Node; near: Node; far: Node; key: string; model: string };
 export class World {
   root: Node;
@@ -84,6 +94,49 @@ export class World {
   private horizon?: { renderer: MeshRenderer; mesh?: Mesh };
   private loadedTextures = 0;
   private spawned = 0;
+  private vapour?: WingVortices;
+  private paintId = '';
+  ion = false;
+  livery = 'standard';
+  private paint() {
+    const coat = this.livery + (this.ion ? ':ion' : '');
+    if (this.paintId === coat) return;
+    this.paintId = coat;
+    this.materials
+      .get('wake')
+      ?.setProperty(
+        'tint',
+        this.ion ? new Vec4(0.04, 0.92, 1, 0.92) : new Vec4(0.74, 0.89, 1, 0.51),
+      );
+    const aurora = this.livery === 'aurora',
+      ember = this.livery === 'ember';
+    this.materials
+      .get('Ivory')
+      ?.setProperty(
+        'paint',
+        aurora
+          ? new Vec4(0.08, 0.32, 0.43, 0.92)
+          : ember
+            ? new Vec4(0.31, 0.07, 0.045, 0.79)
+            : new Vec4(0.52, 0.57, 0.62, 0.73),
+      );
+    this.materials
+      .get('Amber')
+      ?.setProperty(
+        'paint',
+        aurora ? new Vec4(0.02, 0.91, 0.68, 0.4) : new Vec4(1, 0.27, 0.02, 0.3),
+      );
+    this.materials
+      .get('exhaust')
+      ?.setProperty(
+        'tint',
+        ember
+          ? new Vec4(1, 0.44, 0.12, 1)
+          : aurora
+            ? new Vec4(0.15, 1, 0.72, 1)
+            : new Vec4(0.14, 0.7, 1, 0.96),
+      );
+  }
   constructor(
     parent: Node,
     private surface: Material,
@@ -120,29 +173,40 @@ export class World {
   }
   async load() {
     try {
-      const [skyEffect, terrainEffect, exhaustEffect, lakeEffect, ridgeEffect, ...textures] =
-        await Promise.all([
-          this.resource('sky-no-fog', EffectAsset),
-          this.resource('alpine-terrain', EffectAsset),
-          this.resource('exhaust', EffectAsset),
-          this.resource('lake', EffectAsset),
-          this.resource('ridge', EffectAsset),
-          ...[
-            'alpine-panorama',
-            'ground-albedo',
-            'granite-albedo',
-            'lunar-lroc',
-            'detail-normal',
-          ].map((name) => this.resource(`textures/${name}/texture`, Texture2D)),
-          ...MODEL_NAMES.map(async (name) => {
-            const prefab = await this.resource(`models/${name}/${name}`, Prefab);
-            this.models.set(name, prefab);
-            return null;
-          }),
-        ]);
+      const [
+        skyEffect,
+        terrainEffect,
+        exhaustEffect,
+        lakeEffect,
+        ridgeEffect,
+        alloyEffect,
+        combustionEffect,
+        ...textures
+      ] = await Promise.all([
+        this.resource('sky-no-fog', EffectAsset),
+        this.resource('alpine-terrain', EffectAsset),
+        this.resource('exhaust', EffectAsset),
+        this.resource('lake', EffectAsset),
+        this.resource('ridge', EffectAsset),
+        this.resource('alloy', EffectAsset),
+        this.resource('combustion', EffectAsset),
+        ...[
+          'cirrus-panorama',
+          'ground-albedo',
+          'granite-albedo',
+          'lunar-lroc',
+          'detail-normal',
+          'alpine',
+        ].map((name) => this.resource(`textures/${name}/texture`, Texture2D)),
+        ...MODEL_NAMES.map(async (name) => {
+          const prefab = await this.resource(`models/${name}/${name}`, Prefab);
+          this.models.set(name, prefab);
+          return null;
+        }),
+      ]);
       if (this.disposed) return;
-      this.loadedTextures = 5;
-      const [panorama, ground, slate, moon, normal] = textures as Texture2D[];
+      this.loadedTextures = 6;
+      const [panorama, ground, slate, moon, normal, forest] = textures as Texture2D[];
       this.terrainMaterial = new Material();
       this.terrainMaterial.initialize({
         effectAsset: terrainEffect as EffectAsset,
@@ -150,6 +214,8 @@ export class World {
       });
       this.terrainMaterial.setProperty('mainTexture', ground);
       this.terrainMaterial.setProperty('slateTexture', slate);
+      this.terrainMaterial.setProperty('forestTexture', forest);
+      this.terrainMaterial.setProperty('skyTexture', panorama);
       this.materials.set('terrain', this.terrainMaterial);
       const lakeMaterial = new Material();
       lakeMaterial.initialize({ effectAsset: lakeEffect as EffectAsset });
@@ -170,7 +236,7 @@ export class World {
           for (let i = 0; i < r.sharedMaterials.length; i++) {
             const original = r.sharedMaterials[i];
             if (!original) continue;
-            const key = original.name;
+            const key = paintKey(original.name);
             let m = this.materials.get(key);
             if (!m) {
               const stone = /slate|ledges/i.test(key),
@@ -204,6 +270,25 @@ export class World {
                 });
                 m.setProperty('mainTexture', slate);
               }
+              const alloy: Record<string, number[]> = {
+                Ivory: [0.52, 0.57, 0.62, 0.73],
+                Navy: [0.036, 0.052, 0.076, 0.73],
+                Amber: [1, 0.27, 0.02, 0.3],
+                Steel: [0.16, 0.17, 0.2, 0.81],
+                Glass: [0.039, 0.037, 0.022, 1.4],
+                'Midnight ceramic': [0.056, 0.076, 0.096, 0.72],
+                'Hostile vermilion': [0.82, 0.05, 0.021, 0.44],
+              };
+              if (alloy[key]) {
+                m.destroy();
+                m = new Material();
+                m.initialize({
+                  effectAsset: alloyEffect as EffectAsset,
+                  defines: { USE_INSTANCING: true },
+                });
+                m.setProperty('mainTexture', panorama);
+                m.setProperty('paint', new Vec4(...alloy[key]));
+              }
               this.materials.set(key, m);
             }
           }
@@ -216,6 +301,14 @@ export class World {
         defines: { USE_INSTANCING: true },
       });
       this.materials.set('exhaust', plume);
+      const ribbon = new Material();
+      ribbon.initialize({
+        effectAsset: exhaustEffect as EffectAsset,
+        defines: { WING_WAKE: true },
+      });
+      ribbon.setProperty('tint', new Vec4(0.74, 0.89, 1, 0.51));
+      this.materials.set('wake', ribbon);
+      this.vapour = new WingVortices(this.node('Vortices', this.root), ribbon);
       const plumeMesh = utils.createMesh({
         positions: [
           -0.75, 0, 0, 0.75, 0, 0, 1.5, 0, 12, -1.5, 0, 12, 0, -0.75, 0, 0, 0.75, 0, 0, 1.5, 12, 0,
@@ -249,7 +342,7 @@ export class World {
             Math.cos(polar) * 18000,
             -Math.cos(a) * Math.sin(polar) * 18000,
           );
-          // Only the sky half of the source image; every mountain is real terrain.
+          // The vertical mapping reserves the lower hemisphere for horizon haze.
           uvs.push((i / 96) * 2 + 0.5, (j / 24) * 0.96);
           if (i < 96 && j < 24) {
             const k = j * 97 + i;
@@ -272,6 +365,12 @@ export class World {
       for (let i = 0; i < 32; i++) {
         const n = this.shape(this.root, i < 16 ? '#f6bb69' : '#5ed5ce', [0, 0, 0], [1, 1, 1]);
         n.active = false;
+        if (i < 6) {
+          const m = new Material();
+          m.initialize({ effectAsset: combustionEffect as EffectAsset });
+          this.materials.set('combustion' + i, m);
+          n.getComponent(MeshRenderer)!.setSharedMaterial(m, 0);
+        }
         this.fx.push(n);
       }
       this.ready = true;
@@ -305,7 +404,7 @@ export class World {
     for (const r of n.getComponentsInChildren(MeshRenderer))
       for (let i = 0; i < r.sharedMaterials.length; i++) {
         const original = r.sharedMaterials[i];
-        if (original) r.setSharedMaterial(this.materials.get(original.name)!, i);
+        if (original) r.setSharedMaterial(this.materials.get(paintKey(original.name))!, i);
       }
     this.spawned++;
     return n;
@@ -405,7 +504,7 @@ export class World {
       }
     }
   }
-  update(s: State, menu: boolean, reduced: boolean, screen = 'home', crashTime = 0) {
+  update(s: State, menu: boolean, reduced: boolean, screen = 'home', crashTime = 0, aspect = 2) {
     // Display poses never mutate the flight state or its collision/camera contract.
     const p = menu ? { ...s.player, x: 0, y: 1600, z: 0, yaw: 0, pitch: 0, roll: 0 } : s.player,
       cam = this.camera.node;
@@ -425,7 +524,15 @@ export class World {
       view.target.y = p.y;
       view.target.z = p.z;
     }
-    if (menu) {
+    if (screen === 'fitting') {
+      // Dolly the camera sideways so the live airframe stays inside the left-hand reticle.
+      // The relative position is defined in vertical field-of-view units to include tablets.
+      const half = Math.min(0.26 * aspect, 0.65) * 2 * Math.tan((27 * Math.PI) / 180) * 53;
+      view.position = { x: -42 + half * 0.55, y: p.y + 34, z: 28 + half * 0.84 };
+      view.target = { x: half * 0.55, y: p.y + 18, z: half * 0.84 };
+      const size = Math.min(1.46, aspect * 0.81);
+      this.player.setScale(size, size, size);
+    } else if (menu) {
       const left = screen === 'result' || screen === 'prepare';
       view.target.x = p.x + (left ? 33 : -8);
       view.target.y = p.y + 14;
@@ -449,6 +556,8 @@ export class World {
     );
     cam.lookAt(new Vec3(view.target.x, view.target.y, view.target.z));
     if (!this.ready) return;
+    this.paint();
+    this.vapour?.update(s, !menu && !crashed && !reduced);
     if (this.currentCraft !== s.craft.id) {
       let selected = this.craftNodes.get(s.craft.id);
       if (!selected) {
@@ -495,17 +604,28 @@ export class World {
       );
       n.setPosition(e.x, e.y, e.z);
       n.setRotationFromEuler((e.pitch * 180) / Math.PI, (-e.yaw * 180) / Math.PI, 0);
-      const size = e.kind === 'elite' ? 2.1 : e.kind === 'heavy' ? 1.45 : 1;
+      // Maintain a readable silhouette at engagement range, independently of hit testing.
+      const d = Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z);
+      const size =
+        (e.kind === 'elite' ? 2.1 : e.kind === 'heavy' ? 1.45 : 1) *
+        Math.max(1, Math.min(3.4, 0.85 + d / 690));
       n.setScale(size, size, size);
     }
     for (const b of s.shots) {
-      const kind = b.owner === 'enemy' ? 'enemy-shot' : b.missile ? 'missile' : 'pulse';
+      const kind =
+        b.owner === 'enemy' ? 'enemy-shot' : b.missile ? 'missile' : this.ion ? 'ion' : 'pulse';
       const n = object(b.id, kind, () =>
         this.shape(
           this.root,
-          b.owner === 'enemy' ? '#ff8055' : b.missile ? '#eef3e5' : '#f6bb69',
+          b.owner === 'enemy'
+            ? '#ff8055'
+            : b.missile
+              ? '#eef3e5'
+              : this.ion
+                ? '#56fbff'
+                : '#f6bb69',
           [0, 0, 0],
-          b.missile ? [1.5, 1.5, 5] : [1.1, 1.1, 7],
+          b.missile ? [1.9, 1.9, 13] : [1.25, 1.25, 24],
         ),
       );
       n.setPosition(b.x, b.y, b.z);
@@ -543,36 +663,67 @@ export class World {
       }
     }
     for (const n of this.fx) n.active = false;
-    let warm = 0,
+    let plumes = 0,
+      warm = 6,
       cool = 16;
     if (!menu)
       for (const e of s.impacts) {
         if (reduced && e.kind !== 'kill' && e.kind !== 'pickup' && e.kind !== 'crash') continue;
         const age = (visualTick - e.tick) / 60,
           life = e.kind === 'crash' ? 1.4 : e.kind === 'kill' ? 0.75 : 0.28;
-        if (age > life) continue;
+        if (age > life || age < 0) continue;
+        const distant = Math.max(1, Math.min(6, Math.hypot(p.x - e.x, p.y - e.y, p.z - e.z) / 225));
+        const explosion = e.kind === 'kill' || e.kind === 'crash';
+        // World-space fire and rolling smoke. Pool independent material phases so
+        // a second hit never restarts a dissipating plume. The simulation is untouched.
+        if (explosion && !reduced) {
+          const progress = age / life;
+          for (let j = 0; j < (e.kind === 'crash' ? 4 : 3) && plumes < 6; j++) {
+            const phase = progress - j * 0.064;
+            if (phase < 0) continue;
+            const n = this.fx[plumes],
+              theta = e.id + j * 2.4;
+            const radius = (e.kind === 'crash' ? 52 : 34) * distant;
+            const size = radius * (0.32 + Math.sqrt(phase) * 0.95) * (j === 0 ? 1 : 0.69);
+            const offset = j === 0 ? 0 : radius * (0.075 + phase * 0.38);
+            n.active = true;
+            n.setPosition(
+              e.x + Math.cos(theta) * offset,
+              e.y + radius * (phase * 0.49 - j * 0.035),
+              e.z + Math.sin(theta) * offset,
+            );
+            n.setScale(size, size * (0.84 + 0.43 * phase), size);
+            this.materials
+              .get('combustion' + plumes)!
+              .setProperty('pulse', new Vec4(phase, e.id % 43, j * 3.7, 1 - 0.21 * j));
+            plumes++;
+          }
+        }
         const blue = e.kind === 'shield' || e.kind === 'pickup',
-          count = reduced ? 1 : e.kind === 'crash' ? 14 : e.kind === 'kill' ? 5 : 1;
+          count = reduced ? 1 : e.kind === 'crash' ? 10 : e.kind === 'kill' ? 6 : 1;
         for (let j = 0; j < count; j++) {
           const index = blue ? cool++ : warm++;
           if (index >= (blue ? 32 : 16)) break;
           const n = this.fx[index],
-            spread = reduced ? 0 : age * (e.kind === 'crash' ? 80 : e.kind === 'kill' ? 34 : 8),
+            spread = reduced
+              ? 0
+              : age * distant * (e.kind === 'crash' ? 80 : e.kind === 'kill' ? 34 : 8),
             angle = j * 2.4 + e.id;
           n.active = true;
           n.setPosition(
             e.x + Math.cos(angle) * spread,
-            e.y + Math.sin(angle * 2) * spread * 0.5,
+            e.y +
+              Math.sin(angle * 2) * spread * 0.85 -
+              (explosion && !reduced ? age * age * 17 * distant : 0),
             e.z + Math.sin(angle) * spread,
           );
           const size =
-            (e.kind === 'crash' ? 24 : e.kind === 'kill' ? 9 : e.kind === 'shield' ? 7 : 3) *
+            (explosion ? (reduced ? 17 : 2.7) : e.kind === 'shield' ? 7 : 3) *
             (1 - age / life) *
-            (reduced ? 0.45 : 1);
-          if (e.kind === 'crash') {
-            const ember = j < 2;
-            const fragment = (ember ? 10 : 2.2) * Math.max(0, 1 - age / life);
-            n.setScale(fragment, fragment * (ember ? 0.7 : 0.35), fragment * (ember ? 1 : 2.5));
+            (reduced ? 0.45 : 1) *
+            distant;
+          if (explosion && !reduced) {
+            n.setScale(size, size * 0.6, size * (2 + 2 * (1 - age / life)));
             n.setRotationFromEuler(j * 47 + age * 200, j * 31 + age * 120, j * 73);
           } else n.setScale(size, size, size);
         }
@@ -611,6 +762,10 @@ export class World {
       drawCalls: device?.numDrawCalls ?? null,
       triangles: device?.numTris ?? null,
       aircraft: this.currentCraft,
+      airframeMaterials: Array.from(this.materials.keys()).filter((k) =>
+        ['Ivory', 'Navy', 'Amber', 'Steel', 'Glass'].includes(k),
+      ),
+      livery: this.livery,
       craftInstances: this.craftNodes.size,
       nozzles: this.engines.map((n) => ({ x: n.position.x, y: n.position.y, z: n.position.z })),
       pooledObjects: Array.from(this.objectPools.values()).reduce((n, p) => n + p.length, 0),
@@ -642,6 +797,7 @@ export class World {
     this.camera.node.destroy();
     this.tiles.forEach((t) => t.mesh?.destroy());
     this.horizon?.mesh?.destroy();
+    this.vapour?.dispose();
     this.meshes.forEach((m) => m.destroy());
     this.materials.forEach((m) => m.destroy());
   }

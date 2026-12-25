@@ -1044,7 +1044,7 @@ test('a terminated build recovers retained batches, while live or ambiguous owne
   }
 });
 
-test('Ashfall H5 uses its own optional configuration and rejects unavailable backend', () => {
+test('Ashfall and Null Range isolate optional ads and can target the shared server', () => {
   const config = {
     version: 2,
     games: ['ashfall-front'],
@@ -1058,13 +1058,25 @@ test('Ashfall H5 uses its own optional configuration and rejects unavailable bac
     gameBuildPlan(parsed).map((job) => job.effectiveAdsEnabled),
     [false, false],
   );
-  assert.throws(
-    () =>
-      gameBuildPlan(
-        parseGameBuildConfig({ ...config, backend: [true], apiUrl: 'https://api.example.com' }),
+  for (const game of ['ashfall-front', 'vibeJam-myself-nullrange']) {
+    const plan = gameBuildPlan(
+      parseGameBuildConfig({
+        ...config,
+        games: [game],
+        backend: [true],
+        buildType: 'production',
+        apiUrls: { production: 'https://api.example.com/v1', test: 'https://qa.example.com/v1' },
+        targets: [{ platform: 'taptap', type: 'h5', adUnits: { [game]: '' } }],
+      }),
+    );
+    assert.equal(plan.length, 2);
+    assert(
+      plan.every(
+        (job) =>
+          job.backend && job.apiUrl === 'https://api.example.com/v1' && !job.effectiveAdsEnabled,
       ),
-    /BUILD_SERVICE_UNSUPPORTED/,
-  );
+    );
+  }
 });
 
 test('Tower Brake packages a portrait guest project and requires a dedicated release AppID', () => {

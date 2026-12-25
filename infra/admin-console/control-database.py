@@ -1,4 +1,4 @@
-"""Protected v2/v3/v4/v5/v6/v7/v8/v9/v10 database boundary. Import is inert; no service lifecycle or secrets."""
+"""Protected v2/v3/v4/v5/v6/v7/v8/v9/v10/v11 database boundary. Import is inert; no service lifecycle or secrets."""
 import contextlib
 import hashlib
 import json
@@ -17,7 +17,8 @@ BASELINE_SHA256 = 'd16a0a06e9da6531b8140fa196dc0fe2a3d91a74cc2fcf877685fe7346f74
 NIGHT_MIGRATION_SHA256 = '4d34f4dd305387dc3e1c0554ed752f15e1277c03db6074d8914653862f929797'
 TETRACUBE_MIGRATION_SHA256 = 'b114f40c7a0e7255dc2d0c97b166a5c23545297111065479eb002feaa8760f66'
 SKYBOUND_MIGRATION_SHA256 = '5cb72be61e11c09d6f7afddc19f83d9f71687285da83fe975dad010c8f9877d8'
-MIGRATION_SHA256 = '2b0dcd71784d2e96748ed60caccca7017ac0b0768e7e3aab85adcb49e4958a80'
+MIGRATION_SHA256 = '7f294a7d3abbae2a2736649a8b612f2116378a4e63932c8327dbbff91b38144b'
+COURTYARD_MIGRATION_SHA256 = '2b0dcd71784d2e96748ed60caccca7017ac0b0768e7e3aab85adcb49e4958a80'
 BUND_MIGRATION_SHA256 = '904b3dd8cdd7acef8abcde26062d5cd23857db5c08bbda29622aec338e3387f0'
 CHASE_MIGRATION_SHA256 = '2fff2c679cc99935895415971e939f587e48f0f2d26c1fe006fbdf756c117685'
 ORCHARD_MIGRATION_SHA256 = 'd04f79978239052c49767c330de3f1fa13da86765dd278759bd2a808757e2dd9'
@@ -195,22 +196,22 @@ def contract_expression(parts):
 
 def contract_value(value, parts):
     require(isinstance(value, dict) and set(value) == {'supported','versions','metadataSha256','readOnly'}
-            and value['supported'] is True and value['versions'] == [10] and digest(value['metadataSha256']), 'CONTROL_CONTRACT_MISMATCH')
-    return {'version': 1, 'schema': 'game_control', 'schemaVersion': 10,
+            and value['supported'] is True and value['versions'] == [11] and digest(value['metadataSha256']), 'CONTROL_CONTRACT_MISMATCH')
+    return {'version': 1, 'schema': 'game_control', 'schemaVersion': 11,
             'projectionSha256': parts['projection'], 'metadataSha256': value['metadataSha256']}
 
 
 def valid_contract(value):
     return (isinstance(value, dict) and set(value) == {'version','schema','schemaVersion','projectionSha256','metadataSha256'}
             and type(value['version']) is int and value['version'] == 1 and value['schema'] == 'game_control'
-            and type(value['schemaVersion']) is int and value['schemaVersion'] == 10
+            and type(value['schemaVersion']) is int and value['schemaVersion'] == 11
             and digest(value['projectionSha256']) and digest(value['metadataSha256']))
 
 
 def migration_file(release, checksum):
     require(checksum == MIGRATION_SHA256, 'CONTROL_MIGRATION_ARTIFACT')
     bodies = []
-    for name, expected in [('002-control-center.sql', BASELINE_SHA256), ('003-night-overwatch-control.sql', NIGHT_MIGRATION_SHA256), ('004-tetracube-control.sql', TETRACUBE_MIGRATION_SHA256), ('005-night-operations.sql', OPERATIONS_MIGRATION_SHA256), ('006-skybound-control.sql', SKYBOUND_MIGRATION_SHA256), ('007-my-orchard-control.sql', ORCHARD_MIGRATION_SHA256), ('008-chase-thief-control.sql', CHASE_MIGRATION_SHA256), ('009-travel-bund-control.sql', BUND_MIGRATION_SHA256), ('010-courtyard-chess-control.sql', checksum)]:
+    for name, expected in [('002-control-center.sql', BASELINE_SHA256), ('003-night-overwatch-control.sql', NIGHT_MIGRATION_SHA256), ('004-tetracube-control.sql', TETRACUBE_MIGRATION_SHA256), ('005-night-operations.sql', OPERATIONS_MIGRATION_SHA256), ('006-skybound-control.sql', SKYBOUND_MIGRATION_SHA256), ('007-my-orchard-control.sql', ORCHARD_MIGRATION_SHA256), ('008-chase-thief-control.sql', CHASE_MIGRATION_SHA256), ('009-travel-bund-control.sql', BUND_MIGRATION_SHA256), ('010-courtyard-chess-control.sql', COURTYARD_MIGRATION_SHA256), ('011-sortie-control.sql', checksum)]:
         file = release / 'migrations' / name
         require(file.resolve(strict=True) == file and hashlib.sha256(file.read_bytes()).hexdigest() == expected, 'CONTROL_MIGRATION_ARTIFACT')
         bodies.append(migration_body(file.read_text(encoding='utf-8')))
@@ -218,7 +219,7 @@ def migration_file(release, checksum):
     return """DO $baseline$ DECLARE current_version integer; BEGIN
 IF to_regnamespace('game_control') IS NOT NULL THEN SELECT version INTO STRICT current_version FROM game_control.schema_version; END IF;
 IF current_version IS NULL OR current_version=2 THEN EXECUTE $baseline_v2$""" + bodies[0] + """$baseline_v2$;
-ELSIF current_version NOT IN (3,4,5,6,7,8,9,10) THEN RAISE EXCEPTION 'CONTROL_UNSUPPORTED_VERSION'; END IF;
+ELSIF current_version NOT IN (3,4,5,6,7,8,9,10,11) THEN RAISE EXCEPTION 'CONTROL_UNSUPPORTED_VERSION'; END IF;
 IF current_version IS NULL OR current_version IN (2,3) THEN EXECUTE $upgrade_v3$""" + bodies[1] + """$upgrade_v3$; END IF;
 IF current_version IS NULL OR current_version IN (2,3,4) THEN EXECUTE $upgrade_v4$""" + bodies[2] + """$upgrade_v4$; END IF;
 IF current_version IS NULL OR current_version IN (2,3,4,5) THEN EXECUTE $upgrade_v5$""" + bodies[3] + """$upgrade_v5$; END IF;
@@ -226,8 +227,9 @@ IF current_version IS NULL OR current_version IN (2,3,4,5,6) THEN EXECUTE $upgra
 IF current_version IS NULL OR current_version IN (2,3,4,5,6,7) THEN EXECUTE $upgrade_v7$""" + bodies[5] + """$upgrade_v7$; END IF;
 IF current_version IS NULL OR current_version IN (2,3,4,5,6,7,8) THEN EXECUTE $upgrade_v8$""" + bodies[6] + """$upgrade_v8$; END IF;
 IF current_version IS NULL OR current_version IN (2,3,4,5,6,7,8,9) THEN EXECUTE $upgrade_v9$""" + bodies[7] + """$upgrade_v9$; END IF;
+IF current_version IS NULL OR current_version IN (2,3,4,5,6,7,8,9,10) THEN EXECUTE $upgrade_v10$""" + bodies[8] + """$upgrade_v10$; END IF;
 END $baseline$;
-""" + bodies[8]
+""" + bodies[9]
 
 
 def verify_control_database(*, pg_id, migration_sha256, expected_contract):
@@ -277,7 +279,7 @@ DO $post$ DECLARE actual_full jsonb; actual_contract jsonb; BEGIN
 IF pg_temp.sg_control_state(true) IS DISTINCT FROM """ + sql_json(before) + """ THEN RAISE EXCEPTION 'CONTROL_OLD_CHANGED'; END IF;
 actual_full := pg_temp.sg_control_state(false);
 """ + full_guard + '\n' + contract_expression(parts).replace('SELECT jsonb_build_object', 'SELECT jsonb_build_object', 1) + ' INTO actual_contract;\n' + """
-IF actual_contract->'supported' IS DISTINCT FROM 'true'::jsonb OR actual_contract->'versions' IS DISTINCT FROM '[10]'::jsonb THEN RAISE EXCEPTION 'CONTROL_CONTRACT_INVALID'; END IF;
+IF actual_contract->'supported' IS DISTINCT FROM 'true'::jsonb OR actual_contract->'versions' IS DISTINCT FROM '[11]'::jsonb THEN RAISE EXCEPTION 'CONTROL_CONTRACT_INVALID'; END IF;
 """ + contract_guard + """
 IF EXISTS(SELECT FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND backend_type='client backend') THEN RAISE EXCEPTION 'CONTROL_UNKNOWN_CLIENT'; END IF;
 INSERT INTO pg_temp.sg_cf_result VALUES(jsonb_build_object('full',actual_full,'contract',actual_contract));
@@ -459,7 +461,7 @@ def preflight_control_database(*, release, source_sha, migration_sha256, invento
         manifest = json_value((release / 'manifest.json').read_bytes())
         require(manifest.get('sourceSHA') == source_sha and manifest.get('release') == release.name
                 and manifest.get('migrationArtifactSha256') == migration_sha256, 'CONTROL_MANIFEST')
-        for name in ('control-database.py','control-fingerprint.sql','migrations/002-control-center.sql','migrations/003-night-overwatch-control.sql','migrations/004-tetracube-control.sql','migrations/005-night-operations.sql','migrations/006-skybound-control.sql','migrations/007-my-orchard-control.sql','migrations/008-chase-thief-control.sql', 'migrations/009-travel-bund-control.sql', 'migrations/010-courtyard-chess-control.sql'):
+        for name in ('control-database.py','control-fingerprint.sql','migrations/002-control-center.sql','migrations/003-night-overwatch-control.sql','migrations/004-tetracube-control.sql','migrations/005-night-operations.sql','migrations/006-skybound-control.sql','migrations/007-my-orchard-control.sql','migrations/008-chase-thief-control.sql', 'migrations/009-travel-bund-control.sql', 'migrations/010-courtyard-chess-control.sql','migrations/011-sortie-control.sql'):
             file = release / name
             require(file.resolve(strict=True) == file and manifest['files'].get(name) == hashlib.sha256(file.read_bytes()).hexdigest(), 'CONTROL_RELEASE_HASH')
         migration = migration_file(release, migration_sha256)
@@ -661,6 +663,7 @@ RUNTIME_MIGRATIONS = {
     '028-chase-thief-club.sql': '07c586783ef31a800a5094d8973922f6fc97d6c4f7cfe186ee04bec33fab9c52',
     '029-travel-bund-club.sql': '7c1da3d841ce27e813b2e92e6cd3a5def30e0a8a37521f85789b978aa8ea34ba',
     '030-courtyard-chess-club.sql': '958766680172424a6a99c151222f5f2e73fec325ef0ee380a624dd0c4611f47d',
+    '032-sortie-club.sql': '1cf000333eff3dc2f2c746ebfa123031aeefb817f7c32904ec88e14908ef9d90',
 }
 
 # 020 originally allocates new player numbers in heap order via a volatile
@@ -747,7 +750,7 @@ def check_runtime_domain(pg):
     # the actual runtime/management role contract before allowing activation.
     require(psql(pg, """BEGIN READ ONLY;
 SELECT (SELECT count(*) FROM carrom_operations.game_bulletins WHERE game IN
- ('cops-robbers','cops-robbers-realtime','xiangqi-five','tetracube','skybound-odyssey','my-orchard','cage-rescue','chase-thief','travel-bund','courtyard-chess'))=10
+ ('cops-robbers','cops-robbers-realtime','xiangqi-five','tetracube','skybound-odyssey','my-orchard','cage-rescue','chase-thief','travel-bund','courtyard-chess','ashfall-front','vibeJam-myself-nullrange'))=12
  AND (SELECT count(*) FROM carrom_operations.bulletins WHERE singleton)=1
  AND has_table_privilege('runtime_app','carrom_operations.game_published','SELECT')
  AND NOT has_table_privilege('runtime_app','carrom_operations.game_bulletins','SELECT')

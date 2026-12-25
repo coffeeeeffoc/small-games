@@ -10,3 +10,6 @@ dist/
 cc.d.ts
 assets/scenes/main.scene*
 assets/resources/audio/
+
+assets/scripts/sortie/
+assets/scripts/sortie.meta

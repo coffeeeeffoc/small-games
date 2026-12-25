@@ -25,7 +25,10 @@ import {
   WEAPONS,
 } from './core/core.js';
 import { readProgress, recordProgress, unlockedCount } from './core/progress.js';
-import { createLocalHost } from './core/host.js';
+import { frontBattle } from './core/duel.js';
+import { Operations } from './sortie/Operations';
+import { Archive } from './sortie/Archive';
+import { frontOrders, groundCommands } from './sortie/arena';
 import { createRewards, rewardEligible } from './core/rewards.js';
 import { FrontView } from './FrontView';
 const web = globalThis as any;
@@ -38,7 +41,10 @@ export class Ashfall extends Component {
   ui!: FrontView;
   run: any;
   progress: any;
-  host: any;
+  ops!: Operations;
+  archive!: Archive;
+  local: any;
+  progressKey = 'ashfall-front:host:progress';
   rewards: any;
   screen = 'home';
   helpReturn = 'home';
@@ -72,11 +78,21 @@ export class Ashfall extends Component {
   mouseAim: { x: number; y: number } | null = null;
   saveQueue = Promise.resolve();
   savedRooms = 0;
-  effects: { x: number; y: number; life: number; type: string }[] = [];
+  effects: {
+    x: number;
+    y: number;
+    id: number;
+    duration: number;
+    radius: number;
+    life: number;
+    type: string;
+  }[] = [];
+  impact = 0;
+  lastSound = new Map<string, number>();
   async onLoad() {
     this.ui = new FrontView(this.node);
     this.run = createRun();
-    this.host = createLocalHost();
+    this.archive = new Archive('ashfall-front');
     this.progress = readProgress(null);
     this.audio = this.node.addComponent(AudioSource);
     for (const name of ['shoot', 'hit', 'explode', 'jump', 'checkpoint', 'lose', 'win'])
@@ -169,12 +185,35 @@ export class Ashfall extends Component {
     const stop = web.SmallGamesDev?.registerSnapshot(() => this.snapshot());
     if (stop) this.cleanups.push(stop);
     try {
-      this.progress = readProgress((await this.host.storage.read('progress'))?.value);
+      await this.archive.open();
+      await this.archive.migrate(this.progressKey);
+      this.progress = readProgress(this.archive.read(this.progressKey)?.value);
     } catch {
       this.message = '存档暂不可读，本次进度保留在内存';
     }
     if (!this.isValid) return;
+    this.local = this.progress;
+    this.ops = new Operations(this.archive, frontBattle, LEVELS, {
+      refresh: () => {},
+      exit: () => this.setScreen('home'),
+      menu: (name) => this.setScreen(name),
+      enter: (state) => {
+        this.run = state;
+        this.trial = false;
+        this.effects = [];
+        this.impact = 0;
+        this.setScreen('playing');
+      },
+      resume: () => this.setScreen('playing'),
+      bind: () => this.syncAccount(),
+      canBind: () => ['home', 'online', 'station'].includes(this.screen),
+      reduced: () => this.reduced(),
+      practice: () => !!web.SmallGamesDev?.isEnabled(),
+      ready: () => this.ui.ready,
+    });
     this.ready = true;
+    if (this.archive.volatile) this.ops.say('存储不可用 · 退出后本机进度会丢失');
+    this.ops.boot();
     this.draw();
   }
   resize = () => {
@@ -185,7 +224,7 @@ export class Ashfall extends Component {
   hide = () => {
     this.clearInput();
     this.audio?.stop();
-    if (this.screen === 'playing') this.setScreen('paused');
+    if (this.screen === 'playing') this.action('pause');
   };
   visibility = () => {
     if (web.document?.hidden) this.hide();
@@ -225,30 +264,104 @@ export class Ashfall extends Component {
     } catch {}
     this.draw();
   }
-  begin(index: number, singleLevel = false, trial = false) {
-    this.rewards.cancel();
-    this.run = createRun(index, { singleLevel });
-    this.savedRooms = 0;
-    this.trial = trial;
-    this.effects = [];
-    this.setScreen('playing');
+  syncAccount() {
+    const h = this.ops.team;
+    if (!h.online) return;
+    this.progress = readProgress({
+      ...this.local,
+      bestTime: null,
+      completed: LEVELS.slice(0, h.confirmed).map((level: any) => level.id),
+    });
   }
-  save() {
+  begin(index: number, singleLevel = false, trial = false, campaign = false) {
+    this.rewards.cancel();
+    const o = this.ops;
+    const online = !!o?.team.online;
+    const assisted = !!(o?.assist || o?.gearTrial);
+    const practice = trial || assisted || !!web.SmallGamesDev?.isEnabled() || (online && campaign);
+    const begin = (seed: number) => {
+      this.run = createRun(index, {
+        singleLevel: singleLevel || (online && !campaign) || assisted,
+        seed,
+      });
+      if (o?.assist === 'guard') {
+        this.run.player.hp += 40;
+        this.run.player.maxHp += 40;
+      }
+      if (o?.assist === 'power') this.run.stats.rateMultiplier = 0.75;
+      this.savedRooms = 0;
+      this.trial = practice;
+      this.effects = [];
+      this.impact = 0;
+      this.message = assisted
+        ? '特训 · 本局不计榜'
+        : online && campaign
+          ? '连续战役 · 本次为练习'
+          : '';
+      this.messageLeft = this.message ? 3 : 0;
+      this.setScreen('playing');
+    };
+    if (!o || practice) {
+      o?.cancel();
+      begin(Math.floor(Math.random() * 4294967296));
+    } else void o.launch(index + 1, '', begin);
+  }
+  save(field?: 'sound' | 'reducedMotion') {
     const value = structuredClone(this.progress);
+    if (field) this.local[field] = value[field];
+    if (this.ops?.team.online && !field) return;
     this.saveQueue = this.saveQueue
       .catch(() => {})
-      .then(() => this.host.storage.write('progress', value))
-      .then(() => {})
+      .then(async () => {
+        const updated = await this.archive.mutate(this.progressKey, (raw) => {
+          let data: any;
+          try {
+            data = JSON.parse(raw || 'null')?.value;
+          } catch {}
+          const next = readProgress(data) as any;
+          if (field) next[field] = value[field];
+          else {
+            if (value.completed.length > next.completed.length) next.completed = value.completed;
+            if (value.bestTime && (!next.bestTime || value.bestTime < next.bestTime))
+              next.bestTime = value.bestTime;
+          }
+          return {
+            next: JSON.stringify({ version: String(Date.now()), value: next }),
+            result: next,
+          };
+        });
+        this.local = updated;
+        if (this.archive.volatile) throw Error();
+      })
       .catch(() => {
-        this.message = '本机存储不可用，进度保留至关闭页面';
+        this.message = '进度只保留至关闭页面';
         this.messageLeft = 5;
       });
   }
   action(id: string) {
     if ((this.adLocked && id !== 'cancel') || !this.ready || !this.ui.ready || this.ui.error)
       return;
+    const o = this.ops;
+    if (o?.current) {
+      o.action(id);
+      this.draw();
+      return;
+    }
+    if (o?.busy) return;
+    if (o?.battle) {
+      if (id === 'pause') o.pause();
+      return;
+    }
+    if (id === 'station' || id === 'online') {
+      o.open(id);
+      return;
+    }
+    if (id === 'next-sector') {
+      this.begin(this.run.levelIndex + 1, true);
+      return;
+    }
     if (id === 'start') this.begin(Math.min(this.progress.completed.length, 22));
-    else if (id === 'campaign') this.begin(0);
+    else if (id === 'campaign') this.begin(0, false, false, true);
     else if (id === 'levels') {
       this.rewards.cancel();
       this.page = Math.floor(Math.min(this.progress.completed.length, 22) / 6);
@@ -264,8 +377,14 @@ export class Ashfall extends Component {
     else if (id === 'resume') this.setScreen('playing');
     else if (id === 'home') {
       this.rewards.cancel();
+      o?.cancel();
+      if (o && this.trial) o.gearTrial = '';
       this.setScreen('home');
     } else if (id === 'retry') {
+      if (o?.team.online) {
+        this.begin(this.run.levelIndex, true, this.trial);
+        return;
+      }
       this.rewards.cancel();
       retryRoom(this.run);
       this.savedRooms = this.run.roomsCleared.length;
@@ -282,18 +401,21 @@ export class Ashfall extends Component {
     else if (id === 'sound') {
       this.progress.sound = !this.progress.sound;
       if (!this.progress.sound) this.audio.stop();
-      this.save();
+      this.save('sound');
       this.draw();
     } else if (id === 'motion') {
       this.progress.reducedMotion = !this.reduced();
-      this.save();
+      this.save('reducedMotion');
       this.draw();
     } else if (id === 'upgrade-overdrive') {
       this.rewardKind = 'overdrive';
       this.rewardReturn = 'upgrade';
       this.setScreen('reward');
     } else if (id.startsWith('upgrade-')) {
-      if (chooseUpgrade(this.run, id.slice(8))) this.setScreen('playing');
+      if (chooseUpgrade(this.run, id.slice(8))) {
+        this.ops?.log?.input({ upgrade: id.slice(8) });
+        this.setScreen('playing');
+      }
     } else if (id === 'continue') {
       if (continueRun(this.run)) this.setScreen('playing');
     } else if (id === 'supply' || id === 'revive') {
@@ -309,6 +431,7 @@ export class Ashfall extends Component {
     const current = this.run;
     const result = await this.rewards.offer(this.rewardKind);
     if (!this.isValid || current !== this.run || result === 'expired') return;
+    if (result === 'completed') this.ops?.cancel();
     this.message =
       result === 'completed'
         ? '补给已到账 · 本次为辅助行动'
@@ -460,6 +583,10 @@ export class Ashfall extends Component {
   keyDown(e: EventKeyboard) {
     const k = e.keyCode;
     if (k === KeyCode.ESCAPE) {
+      if (this.ops?.current) {
+        this.action('back');
+        return;
+      }
       if (this.screen === 'reward') {
         this.action('cancel');
         return;
@@ -505,12 +632,18 @@ export class Ashfall extends Component {
     );
   }
   update(dt: number) {
-    this.visualTime += Math.min(dt, 0.05);
+    const o = this.ops;
+    o?.tick(this.screen !== 'playing');
+    const fight = o?.fight;
+    if (this.screen === 'playing' || this.screen === 'home') this.visualTime += Math.min(dt, 0.05);
     this.messageLeft = Math.max(0, this.messageLeft - dt);
-    this.effects = this.effects.filter((e) => (e.life -= dt) > 0);
+    if (this.screen === 'playing') {
+      this.impact = Math.max(0, this.impact - dt * 3.6);
+      this.effects = this.effects.filter((e) => (e.life -= dt) > 0);
+    }
     if (this.ready && this.screen === 'playing' && !this.adLocked && !web.document?.hidden) {
       this.accumulator = Math.min(0.1, this.accumulator + dt);
-      while (this.accumulator >= 1 / 60 && this.run.phase === 'playing') {
+      while (this.accumulator >= 1 / 60 && (fight ? fight.active : this.run.phase === 'playing')) {
         const fire = Array.from(this.pointers.values()).find((p) => p.id === 'fire');
         let direction = this.tapDirection;
         if (fire && Math.hypot(fire.dx, fire.dy) > 12) direction = { x: fire.dx, y: fire.dy };
@@ -518,29 +651,33 @@ export class Ashfall extends Component {
         if (this.keys.has(KeyCode.KEY_K)) direction = { x: this.run.player.facing, y: 1 };
         const stick = Array.from(this.pointers.values()).find((p) => p.id === 'move');
         const shots = this.run.shots;
-        stepRun(
-          this.run,
-          {
-            viewWidth: this.ui.W / this.ui.worldScale,
-            move:
-              stick?.move ??
-              Number(this.held('right', [KeyCode.KEY_D, KeyCode.ARROW_RIGHT])) -
-                Number(this.held('left', [KeyCode.KEY_A, KeyCode.ARROW_LEFT])),
-            climb:
-              stick?.climb ??
-              Number(this.held('down', [KeyCode.KEY_S, KeyCode.ARROW_DOWN])) -
-                Number(this.held('up', [KeyCode.KEY_W, KeyCode.ARROW_UP])),
-            fire:
-              this.fireTap ||
-              this.held('fire', [KeyCode.KEY_J, KeyCode.KEY_I, KeyCode.KEY_K]) ||
-              this.held('scene-fire'),
-            aim: this.mouseAim,
-            aimDirection: direction,
-            jump: this.jump,
-            dash: this.dash,
-          },
-          1 / 60,
-        );
+        const commands = {
+          viewWidth: 1280,
+          move:
+            stick?.move ??
+            Number(this.held('right', [KeyCode.KEY_D, KeyCode.ARROW_RIGHT])) -
+              Number(this.held('left', [KeyCode.KEY_A, KeyCode.ARROW_LEFT])),
+          climb:
+            stick?.climb ??
+            Number(this.held('down', [KeyCode.KEY_S, KeyCode.ARROW_DOWN])) -
+              Number(this.held('up', [KeyCode.KEY_W, KeyCode.ARROW_UP])),
+          fire:
+            this.fireTap ||
+            this.held('fire', [KeyCode.KEY_J, KeyCode.KEY_I, KeyCode.KEY_K]) ||
+            this.held('scene-fire'),
+          aim: this.mouseAim,
+          aimDirection: direction,
+          jump: this.jump,
+          dash: this.dash,
+        };
+        if (fight) {
+          fight.step(frontOrders(commands, this.run.player));
+          this.run = fight.mine;
+        } else if (o?.log) {
+          const order = frontOrders(commands, this.run.player);
+          o.log.input(order);
+          stepRun(this.run, groundCommands(order));
+        } else stepRun(this.run, commands, 1 / 60);
         if (this.run.shots > shots) {
           this.fireTap = false;
           this.firePointer = null;
@@ -557,28 +694,62 @@ export class Ashfall extends Component {
             this.message = '已装备 ' + WEAPONS[e.weapon as keyof typeof WEAPONS].name;
             this.messageLeft = 2;
           }
-          if (['hit', 'explode', 'kill', 'checkpoint'].includes(e.type))
-            this.effects.push({
-              x: e.x,
-              y: e.y,
-              life: e.type === 'explode' ? 0.45 : 0.18,
-              type: e.type,
-            });
-          if (this.progress.sound && this.clips.has(e.type) && !played.has(e.type)) {
-            this.audio.stop();
-            this.audio.clip = this.clips.get(e.type)!;
-            this.audio.volume = e.type === 'shoot' ? 0.15 : 0.4;
-            this.audio.play();
-            played.add(e.type);
+          if (['hit', 'explode', 'kill', 'checkpoint', 'hurt'].includes(e.type)) {
+            const duration = e.type === 'explode' ? 0.64 : e.type === 'kill' ? 0.36 : 0.155;
+            this.effects.push({ ...e, life: duration, duration });
+            if (this.effects.length > 24) this.effects.shift();
+            this.impact = Math.min(
+              1,
+              this.impact +
+                (e.type === 'explode'
+                  ? 0.81
+                  : e.type === 'hurt'
+                    ? 0.51
+                    : e.type === 'kill'
+                      ? 0.26
+                      : 0),
+            );
+          }
+          const cue = e.type === 'kill' ? 'hit' : e.type === 'dash' ? 'jump' : e.type;
+          const gun = cue === 'shoot';
+          if (
+            this.progress.sound &&
+            this.clips.has(cue) &&
+            !played.has(cue) &&
+            this.visualTime - (this.lastSound.get(cue) ?? -1) > (gun ? 0.086 : 0.06)
+          ) {
+            this.audio.playOneShot(
+              this.clips.get(cue)!,
+              gun ? (e.owner === 'enemy' ? 0.13 : 0.36) : cue === 'hit' ? 0.2 : 0.57,
+            );
+            this.lastSound.set(cue, this.visualTime);
+            played.add(cue);
           }
         }
       }
+      if (fight) {
+        if (fight.done) o.finish();
+        this.draw();
+        return;
+      }
       if (this.run.roomsCleared.length !== this.savedRooms) {
         this.savedRooms = this.run.roomsCleared.length;
-        if (recordProgress(this.progress, this.run, this.trial)) this.save();
+        if (!o?.team.online && recordProgress(this.progress, this.run, this.trial)) this.save();
+        if (o && !this.trial && !this.run.assisted && !this.run.retried) {
+          const p = this.run.player;
+          o.settle({
+            level: this.run.levelIndex + 1,
+            score: this.run.score,
+            ms: Math.round(this.run.roomTime * 1000),
+            stars: 1 + Number(p.hp >= p.maxHp * 0.5) + Number(p.hp >= p.maxHp * 0.8),
+          });
+        }
       }
       if (this.run.phase === 'upgrade') this.setScreen('upgrade');
-      if (['won', 'lost'].includes(this.run.phase)) this.setScreen('result');
+      if (['won', 'lost'].includes(this.run.phase)) {
+        if (this.run.phase === 'lost') o?.cancel();
+        this.setScreen('result');
+      }
     }
     this.draw();
   }
@@ -598,100 +769,197 @@ export class Ashfall extends Component {
     const menu =
       ['home', 'levels'].includes(this.screen) ||
       (['help', 'settings'].includes(this.screen) && this.helpReturn === 'home');
+    const o = this.ops;
+    if (o) {
+      u.accent = o.accent;
+      u.armorTint =
+        ({ aurora: '#8fdaff', ember: '#ff937d' } as Record<string, string>)[
+          o.battle ? o.gear['皮肤'] : o.preview
+        ] || '#ffffff';
+      u.tracer = o.gear['特效'] === 'comet' ? '#77edff' : '#fff1b4';
+    }
     u.pressed = new Set(Array.from(this.pointers.values()).map((p) => p.id));
     u.begin();
-    u.world(this.run, menu, this.visualTime, this.reduced(), this.screen === 'playing');
-    for (const e of this.effects) {
-      u.circle(
-        (e.x - u.cameraX) * u.worldScale,
-        (e.y - u.cameraY) * u.worldScale,
-        this.reduced() ? 5 : ((e.type === 'explode' ? 35 : 7) * e.life) / 0.3,
-        e.type === 'explode' ? '#edb46b88' : '#fff0bccc',
-      );
+    if (o?.current) {
+      u.cover();
+      u.backdrop(o.inspecting ? '#051423dd' : '#071220c6');
+      o.paint(u);
+      u.end();
+      return;
     }
+    u.shake = this.impact;
+    u.world(this.run, menu, this.visualTime, this.reduced(), this.screen === 'playing');
+    if (!menu) this.effects.forEach((e, i) => u.burst(e, i, this.reduced()));
     const heading = (title: string, note: string, top: number, left = 198, width = 448) => {
-      u.line(left, top, left + 38, top, '#d5a36b', 3);
-      u.text('heading', title, left, top + 12, width, 29, '#f2ead5', 42, true);
-      u.text('note', note, left, top + 58, width, 18, '#aab9a5', 28, true);
+      u.line(left, top, left + 38, top, '#ff803a', 3);
+      u.text('heading', title, left, top + 12, width, 29, '#faf4e9', 42, true);
+      u.text('note', note, left, top + 58, width, 18, '#abc0c9', 28, true);
     };
     if (this.screen === 'home') {
-      const left = Math.max(32, u.safe.left + 12),
-        panelH = 190 + pitch * 2 + h,
-        top = (H - panelH) / 2;
-      u.panel(left, top, 360, panelH, '#10221eec');
-      heading('灰 烬 防 线', 'ASHFALL FRONT  /  23 SECTORS', top + 26, left + 24, 312);
-      const current = Math.min(this.progress.completed.length, LEVELS.length - 1);
+      const left = Math.max(40, u.safe.left + 18),
+        current = Math.min(this.progress.completed.length, LEVELS.length - 1);
+      const top = (H - (152 + pitch * 3)) / 2;
+      const id = String(current + 1).padStart(2, '0');
+      for (let k = 0; k < 5; k++)
+        u.line(left + 8 * k, top + 17, left + 8 * k + 7, top + 3, u.accent, 4);
+      u.text(
+        'latin',
+        'A S H F A L L    F R O N T',
+        left + 52,
+        top - 3,
+        270,
+        15,
+        '#ffc48a',
+        24,
+        true,
+      ).isBold = true;
+      const logo = u.text('brand', '灰烬防线', left, top + 19, 366, 62, '#fff9ec', 84, true);
+      logo.isBold = true;
+      logo.isItalic = true;
+      u.line(left, top + 116, left, top + 137, u.accent, 4);
       u.text(
         'home-sector',
-        `${String(current + 1).padStart(2, '0')}  ${LEVELS[current].name}`,
-        left + 24,
-        top + 126,
-        312,
-        20,
-        '#d3bd94',
-        32,
+        id +
+          '   /   ' +
+          LEVELS[current].name +
+          '    ·    ' +
+          this.progress.completed.length +
+          ' / 23',
+        left + 13,
+        top + 110,
+        320,
+        18,
+        '#d8e4e9',
+        33,
         true,
       );
+      const row = top + 153;
+      if (o) {
+        const right = u.safe.right - 222;
+        u.panel(right, u.safe.top + 16, 204, 37, '#061421ce', '#abc5d479');
+        u.text(
+          'account',
+          o.status + '    ◈  ' + o.team.wallet.balance,
+          right + 7,
+          u.safe.top + 17,
+          190,
+          16,
+          '#ffdfad',
+          35,
+        );
+      }
       u.button(
         'start',
-        this.progress.completed.length ? '继续行动  →' : '开始行动  →',
-        left + 24,
-        top + 164,
-        312,
+        o?.assist || o?.gearTrial
+          ? '开始特训'
+          : this.progress.completed.length
+            ? '继续行动'
+            : '开始行动',
+        left,
+        row,
+        320,
         h,
         true,
       );
-      u.button('levels', '战区选择', left + 24, top + 164 + pitch, 150, h);
-      u.button('help', '操作指引', left + 186, top + 164 + pitch, 150, h, false, false, true);
-      u.button(
-        'settings',
-        '设置 · 声音与动态',
-        left + 24,
-        top + 164 + pitch * 2,
-        312,
-        h,
-        false,
-        false,
-        true,
-      );
+      u.button('levels', '战区选择', left, row + pitch, 155, h);
+      u.button('online', '双人阻击', left + 165, row + pitch, 155, h);
+      u.button('station', o?.unread ? '战团 · 新消息' : '战团军需', left, row + pitch * 2, 155, h);
+      u.button('settings', '设置', left + 165, row + pitch * 2, 76, h);
+      u.button('help', '指引', left + 248, row + pitch * 2, 72, h);
     } else if (this.screen === 'levels') {
-      u.panel(22, 20, 800, H - 40, '#10221fee');
+      u.backdrop('#06111ccf');
+      const cardLeft = Math.max(33, u.safe.left + 12),
+        limit = Math.min(811, u.safe.right - 12);
       heading(
         '战区选择',
-        `已突破 ${this.progress.completed.length} / 23  ·  ${web.SmallGamesDev?.isEnabled() ? '开发试玩' : '通关解锁后续战区'}`,
-        43,
-        44,
-        610,
+        '已突破 ' +
+          this.progress.completed.length +
+          ' / 23   ·   ' +
+          (web.SmallGamesDev?.isEnabled() ? '开发试玩' : '接通全部中继后，从出口撤离'),
+        23,
+        cardLeft,
+        620,
       );
-      u.button('home', '返回', 704, 30, 94, h, false, false, true);
-      const cardLeft = Math.max(40, u.safe.left + 12),
-        cardPitch = (Math.min(804, u.safe.right - 12) - cardLeft) / 6;
+      u.button('home', '返回', limit - 98, 22, 98, h);
+      const cardPitch = (limit - cardLeft + 9) / 6;
       for (let i = 0; i < 6; i++) {
         const index = this.page * 6 + i;
         if (index >= LEVELS.length) break;
         const level = LEVELS[index],
           done = this.progress.completed.includes(level.id),
           open = index < unlockedCount(this.progress) || web.SmallGamesDev?.isEnabled();
-        u.button(
-          'level-' + index,
-          `${String(index + 1).padStart(2, '0')}\n${level.name}\n${done ? '已完成' : open ? '进入 →' : '未解锁'}`,
-          cardLeft + i * cardPitch,
-          146,
-          cardPitch - 10,
-          Math.min(160, H - 248),
-          open && !done,
-          !open,
+        const x = cardLeft + i * cardPitch,
+          y = 119,
+          w = cardPitch - 9,
+          height = Math.min(200, H - 159 - h);
+        const id = 'level-' + index;
+        u.image(id, u.district(index) + Math.floor(i / 3), x, y, w, height - 60);
+        u.box(
+          x,
+          y,
+          w,
+          height - 60,
+          open ? (u.pressed.has(id) ? '#ffb6755c' : '#111b220f') : '#07101c91',
+          open ? u.accent : '#3a5261',
         );
+        u.panel(
+          x,
+          y + height - 62,
+          w,
+          62,
+          open ? '#243441' : '#111d28',
+          open ? u.accent : '#3a5261',
+        );
+        u.panel(x, y, 46, 32, open ? u.accent : '#233442', open ? u.accent : '#577180');
+        u.text(
+          id + 'num',
+          String(index + 1).padStart(2, '0'),
+          x,
+          y,
+          w > 88 ? 44 : 40,
+          18,
+          open ? '#151a1d' : '#c2d0db',
+          32,
+        ).isBold = true;
+        u.text(
+          id + 'name',
+          level.name,
+          x + 3,
+          y + height - 59,
+          w - 6,
+          17,
+          open ? '#fff7e8' : '#bdc9d2',
+          29,
+        ).isBold = true;
+        u.text(
+          id + 'state',
+          done ? '已完成' : open ? '进入  ›' : '未解锁',
+          x + 3,
+          y + height - 32,
+          w - 6,
+          15,
+          open ? '#ffb971' : '#9baebd',
+          24,
+        );
+        u.controls.push({ id, label: level.name, x, y, w, h: height, disabled: !open });
       }
-      u.button('campaign', '从首关开始战役', 44, H - h - 32, 240, h, false, false, true);
-      u.button('prev', '‹', 494, H - h - 32, 70, h, false, this.page === 0);
-      u.text('page', `${this.page + 1} / 4`, 568, H - h - 19, 110, 21);
-      u.button('next', '›', 690, H - h - 32, 70, h, false, this.page === 3);
+      u.button(
+        'campaign',
+        o?.team.online ? '练习 · 连续战役' : '从首关开始战役',
+        cardLeft,
+        H - h - 18,
+        242,
+        h,
+        true,
+      );
+      u.button('prev', '‹', limit - 260, H - h - 18, 72, h, false, this.page === 0);
+      u.text('page', this.page + 1 + ' / 4', limit - 184, H - h - 18, 108, 20, '#f7f7ed', h);
+      u.button('next', '›', limit - 72, H - h - 18, 72, h, false, this.page === 3);
     } else if (this.screen === 'help' || this.screen === 'settings') {
       const settings = this.screen === 'settings',
         panelH = settings ? pitch * 3 + 114 : 370,
         top = (H - panelH) / 2;
-      u.box(0, 0, u.W, H, '#06130e88', '#06130e88');
+      u.box(-420, 0, u.W + 840, H, '#02081099', '#02081099');
       u.panel(140, top, 564, panelH);
       heading(
         settings ? '行动设置' : '操作指引',
@@ -706,7 +974,7 @@ export class Ashfall extends Component {
           [1, 'motion', '减弱动态', this.reduced()],
         ] as [number, string, string, boolean][]) {
           const y = top + 102 + i * pitch;
-          u.text(id + '-label', label, 174, y + 12, 290, 22, '#e5e8d7', 30, true);
+          u.text(id + '-label', label, 174, y + 12, 290, 22, '#e8f3f8', 30, true);
           u.button(id, on ? '开启  ●' : '关闭  ○', 514, y, 154, h, on);
         }
       } else
@@ -714,10 +982,10 @@ export class Ashfall extends Component {
           '左摇杆移动 / 上下攀梯；右侧跳跃与冲刺',
           '地下武器箱与炮台；拾取换枪，弹药耗尽回步枪',
           '右手点射 / 长按连射；拖动开火键自由瞄准',
-          '前往金色中继，清除附近敌人并守住接通进度',
+          '前往蓝色中继，清敌并守住阵地，直至接通',
           'A/D移动 · W/S攀梯 · 空格跳跃 · Shift冲刺',
         ].forEach((s, i) =>
-          u.text('help-' + i, s, 166, top + 104 + i * 35, 512, 20, '#d4ddcb', 30, true),
+          u.text('help-' + i, s, 166, top + 104 + i * 35, 512, 20, '#d7e4ec', 30, true),
         );
       u.button(
         'back',
@@ -732,18 +1000,44 @@ export class Ashfall extends Component {
       const p = this.run.player,
         wave = this.run.level.waves[this.run.waveIndex];
       if (this.screen === 'playing') {
-        u.panel(24, 18, 184, 44, '#10221ed9');
-        u.line(36, 45, 146, 45, '#405747', 6);
-        if (p.hp > 0) u.line(36, 45, 36 + (110 * p.hp) / p.maxHp, 45, '#d3a15b', 6);
+        u.panel(20, 13, 206, 98, '#09131ed9', '#768791a0');
+        u.panel(239, 13, 432, o?.battle ? 71 : 61, '#09131ee5', '#788f9d66');
+        if (o?.battle && o.fight) {
+          const f = o.fight,
+            [mine, theirs] = f.scores;
+          u.text('ourScore', '我方 ' + mine, 248, 17, 150, 17, u.accent, 26, true).isBold = true;
+          u.text('duelTime', f.remaining + 's', 406, 15, 96, 20, '#fff9e9', 27).isBold = true;
+          u.text('theirScore', '对手 ' + theirs, 522, 17, 144, 17, '#ffb493', 26).isBold = true;
+          // Compare completed relays and the live capture on the same six-segment scale.
+          for (const [side, lane] of [f.mine, f.rival].entries()) {
+            const relay = lane.level.waves[lane.waveIndex];
+            const pct = lane.checkpointComplete
+              ? 1
+              : Math.min(1, lane.capture / relay.captureSeconds);
+            const base = side === 0 ? 250 : 515,
+              colour = side === 0 ? u.accent : '#ffb493';
+            for (let i = 0; i < lane.wavesTotal; i++) {
+              const x = base + i * 24,
+                part = Math.max(0, Math.min(1, lane.waveIndex + pct - i));
+              u.line(x, 47, x + 21, 47, '#435663', 3);
+              if (part > 0) u.line(x, 47, x + part * 21, 47, colour, 3);
+            }
+          }
+        }
+        u.line(238, 18, 238, 67, u.accent, 3);
+        u.line(36, 31, 140, 31, u.accent, 2);
+        u.line(36, 45, 146, 45, '#3b4854', 6);
+        if (p.hp > 0) u.line(36, 45, 36 + (110 * p.hp) / p.maxHp, 45, '#ff8935', 6);
         u.text('hp', `${Math.ceil(p.hp)}`, 152, 27, 46, 20);
-        u.text(
-          'mission',
-          `${String(this.run.levelIndex + 1).padStart(2, '0')}  ${this.run.level.name}  ·  ${clock(this.run.roomTime)}`,
-          224,
-          14,
-          452,
-          19,
-        );
+        if (!o?.battle)
+          u.text(
+            'mission',
+            `${String(this.run.levelIndex + 1).padStart(2, '0')}  ${this.run.level.name}  ·  ${clock(this.run.roomTime)}`,
+            245,
+            15,
+            420,
+            19,
+          );
         const delta = wave.checkpointX - p.x;
         const target = this.run.checkpointComplete
           ? this.run.waveIndex + 1 < this.run.wavesTotal
@@ -766,25 +1060,25 @@ export class Ashfall extends Component {
                 ? ' · 敌人 ←'
                 : ' · 敌人 →'
           : '';
-        u.text('target', target + enemyHint, 214, 43, 472, 18, '#e3bd7e');
+        u.text('target', target + enemyHint, 244, o?.battle ? 53 : 43, 422, 16, '#ffbf75', 23);
         u.text(
           'weapon',
           WEAPONS[this.run.weapon as keyof typeof WEAPONS].name +
             (this.run.weapon === 'rifle' ? ' · 无限弹药' : ' · ' + this.run.ammo + ' 发'),
-          24,
-          66,
-          210,
+          29,
+          53,
+          190,
           17,
-          '#edc991',
+          '#ffdb9d',
         );
         u.text(
           'experience',
           `LV ${this.run.rank} · 经验 ${this.run.xp}/${this.run.xpNext}`,
-          24,
-          88,
-          210,
+          29,
+          77,
+          190,
           16,
-          '#bdd3ad',
+          '#b8cfdd',
         );
         u.button('pause', '暂停', 744, 10, 72, 62);
         const pad = Math.max(64, 44 / u.scale),
@@ -797,9 +1091,9 @@ export class Ashfall extends Component {
           stick.x + stick.w / 2 + (pointer?.move || 0) * 22,
           stick.y + stick.h / 2 + (pointer?.climb || 0) * 22,
           16,
-          '#bdc79d99',
+          '#ffe8c791',
         );
-        u.text('move-caption', '移动 / 攀梯', stick.x, stick.y - 24, stick.w, 16, '#c5cfbb');
+
         const fire = u.button('fire', '射击 · 拖动瞄准', right - 104, y - 26, 104, pad + 26, true);
         const jump = u.button('jump', '跳跃', right - 104 - pad - 14, y, pad, pad);
         const dash = u.button(
@@ -812,17 +1106,20 @@ export class Ashfall extends Component {
           false,
           p.dashCooldown > 0,
         );
-        u.text('jump-caption', '跳跃', jump.x, jump.y - 20, jump.w, 15, '#c5cfbb');
-        u.text(
-          'dash-caption',
-          p.dashCooldown > 0 ? `${p.dashCooldown.toFixed(1)}s` : '冲刺',
-          dash.x,
-          dash.y - 22,
-          dash.w,
-          15,
-          '#c5cfbb',
-        );
-        u.text('fire-caption', '瞄准射击', fire.x, fire.y - 24, fire.w, 16, '#edc991');
+        const hint = (id: string, label: string, control: typeof stick, color = '#e5eff5') => {
+          const w = Math.min(control.w, Math.max(42, label.length * 14 + 10)),
+            x = control.x + (control.w - w) * 0.5,
+            yy = control.y + control.h - 8;
+          u.panel(x, yy, w, 20, '#0a1724e8', '#849aab66');
+          u.text(id, label, x, yy, w, 13, color, 20);
+        };
+        if (this.run.roomTime < 8) {
+          hint('move-caption', '移动 / 攀梯', stick);
+          hint('jump-caption', '跳跃', jump);
+          hint('fire-caption', '拖瞄射击', fire, '#ffc281');
+        }
+        if (this.run.roomTime < 8 || p.dashCooldown > 0)
+          hint('dash-caption', p.dashCooldown > 0 ? p.dashCooldown.toFixed(1) + 's' : '冲刺', dash);
         const aim = Array.from(this.pointers.values()).find((a) => a.id === 'fire');
         if (aim && Math.hypot(aim.dx, aim.dy) > 12) {
           const f = 24 / Math.hypot(aim.dx, aim.dy);
@@ -834,7 +1131,7 @@ export class Ashfall extends Component {
           );
         }
       } else {
-        u.box(0, 0, u.W, H, '#06130e99', '#06130e99');
+        u.box(-420, 0, u.W + 840, H, '#020810a6', '#020810a6');
         const panelH = Math.max(320, pitch * 3 + 116),
           top = (H - panelH) / 2,
           row = top + 112;
@@ -964,7 +1261,20 @@ export class Ashfall extends Component {
             23,
             '#e4d5b2',
           );
-          u.button('retry', won ? '再战本关  →' : '重试本关  →', 198, row + pitch, 448, h, true);
+          const next =
+            won && this.run.singleLevel && this.run.levelIndex + 1 < unlockedCount(this.progress);
+          if (o?.settlement && won && !this.trial)
+            u.text('receipt', o.settlement, 198, row + 30, 448, 15, '#9aeacb');
+          u.button(
+            'retry',
+            won ? '再战本关' : '重试本关',
+            198,
+            row + pitch,
+            next ? 218 : 448,
+            h,
+            !next,
+          );
+          if (next) u.button('next-sector', '下一战区  →', 428, row + pitch, 218, h, true);
           const revive =
             !won && !!web.SmallGamesRewardAds?.available && rewardEligible(this.run, 'revive');
           u.button(
@@ -983,7 +1293,12 @@ export class Ashfall extends Component {
         }
       }
     }
-    if (this.messageLeft > 0) u.text('toast', this.message, 160, 6, 524, 19, '#ffdea0');
+    if (this.messageLeft > 0) {
+      const ty = this.screen === 'playing' ? 83 : H - 47;
+      u.panel(264, ty, 337, 32, '#071017db', '#bd8a5999');
+      u.text('toast', this.message, 271, ty, 323, 15, '#ffdea0', 32);
+    }
+    if (o && !this.ui.error) o.overlay(u);
     if (this.ui.error) u.text('error', this.ui.error, 100, H / 2, 644, 26);
     u.end();
     const loading = web.document?.getElementById('ashfall-loading');
@@ -1014,6 +1329,7 @@ export class Ashfall extends Component {
       ready: this.ready && this.ui.ready,
       creator: '3.8.8',
       screen: this.screen,
+      operations: this.ops?.snapshot(),
       width: web.innerWidth,
       height: web.innerHeight,
       rotated,
@@ -1059,6 +1375,7 @@ export class Ashfall extends Component {
     };
   }
   onDestroy() {
+    this.ops?.close();
     this.rewards?.cancel();
     this.clearInput();
     this.audio?.stop();

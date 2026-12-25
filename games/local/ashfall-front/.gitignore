@@ -6,3 +6,6 @@ reports/
 cc.d.ts
 assets/scripts/core/
 assets/scripts/core.meta
+
+assets/scripts/sortie/
+assets/scripts/sortie.meta

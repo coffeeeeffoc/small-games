@@ -125,6 +125,67 @@ export const LOCAL_GOODS = GOODS.filter((item) => !['tea-stickers', 'salute'].in
 // Each game supplies its own art and wording. Pricing, ownership, expiry and draw
 // probabilities use the same contract on the client and on the authoritative server.
 export function gameGoods(game) {
+  if (game === 'ashfall-front' || game === 'vibeJam-myself-nullrange') {
+    const flight = game === 'vibeJam-myself-nullrange';
+    return [
+      {
+        id: 'aurora',
+        slot: '皮肤',
+        name: flight ? '极光掠影' : '寒钢护甲',
+        price: 25,
+        detail: flight ? '蓝绿合金蒙皮，翠绿识别条与尾焰。' : '冷蓝装甲与冰晶面罩。',
+      },
+      {
+        id: 'ember',
+        slot: '皮肤',
+        name: flight ? '赤焰战隼' : '熔钢战甲',
+        price: 35,
+        detail: flight ? '熔岩红涂装与橙色加力尾焰。' : '暗红护甲，熔炉色战术背心。',
+      },
+      {
+        id: 'polar',
+        slot: '主题色',
+        name: '冰川蓝',
+        price: 18,
+        detail: '行动按钮与选中标记切换为清蓝色。',
+      },
+      {
+        id: 'copper',
+        slot: '主题色',
+        name: '烈日金',
+        price: 18,
+        detail: '行动按钮与选中标记切换为暖金色。',
+      },
+      {
+        id: 'tactical',
+        slot: '主题',
+        name: flight ? '夜航简报' : '前线战术桌',
+        price: 40,
+        detail: '基地改为纵向指令栏，重要行动排在上方。',
+      },
+      {
+        id: 'comet',
+        slot: '特效',
+        name: flight ? '星轨' : '离子曳光',
+        price: 30,
+        detail: flight ? '蓝紫色翼尖尾迹，开启减弱动态后隐藏。' : '子弹留下高亮的冰蓝色曳光。',
+      },
+      {
+        id: 'shutter',
+        slot: '转场',
+        name: flight ? '机库舱门' : '合金护闸',
+        price: 20,
+        detail: '进入基地时钢制闸门短暂开启，可减弱动态。',
+      },
+      {
+        id: 'tea-stickers',
+        slot: '表情',
+        name: '战友礼',
+        price: 20,
+        detail: '在大厅与私信中发送纪念贴纸。',
+      },
+    ];
+  }
   if (game === 'carrom-club') return GOODS;
   if (game === 'travel-bund')
     return [

@@ -1,3 +1,4 @@
+import { hashSortie } from '../../../../platforms/competition/sortie/stage.mjs';
 import { createHash } from 'node:crypto';
 import { access, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -9,6 +10,7 @@ export async function sourceHash(directory = root) {
     'package.json',
     'tsconfig.json',
     'src/core.mjs',
+    'src/duel.mjs',
     'src/levels.mjs',
     'src/progress.mjs',
     'src/host.mjs',
@@ -26,6 +28,7 @@ export async function sourceHash(directory = root) {
         .replaceAll('\\', '/');
       if (
         entry.isFile() &&
+        !/^assets\/scripts\/sortie(?:\/|\.meta$)/.test(relative) &&
         relative !== 'assets/scripts/core.meta' &&
         !relative.startsWith('assets/scripts/core/')
       )
@@ -33,6 +36,7 @@ export async function sourceHash(directory = root) {
     }
   }
   const hash = createHash('sha256');
+  await hashSortie(hash);
   hash.update(JSON.stringify(h5AdConfig('ashfall-front')));
   for (const file of files.sort()) {
     const bytes = await readFile(path.join(directory, file));

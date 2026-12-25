@@ -68,7 +68,7 @@ def require_authority(images, failure='AUTHORITY_IMAGE_REQUIRED'):
     authority = authority_module()
     try:
         schema = guard_control_schema()
-        proof = authority.require_images(targets, failure, control_catalog={4:4,5:4,6:5,7:6,8:7,9:8,10:9}[schema], night_operations=schema >= 5)
+        proof = authority.require_images(targets, failure, control_catalog={4:4,5:4,6:5,7:6,8:7,9:8,10:9,11:10}[schema], night_operations=schema >= 5)
     except authority.AuthorityError as error:
         stopped = Stopped(error.code)
         for key in ('ownedContainerId', 'probeUUID', 'probeName'):
@@ -275,7 +275,7 @@ def guard_control_schema():
         require(len(output) <= 64, 'AUTHORITY_FALLBACK_REQUIRED')
         versions = json.loads(output)
         require(isinstance(versions, list) and len(versions) == 1
-                and type(versions[0]) is int and versions[0] in (4, 5, 6, 7, 8, 9, 10), 'AUTHORITY_FALLBACK_REQUIRED')
+                and type(versions[0]) is int and versions[0] in (4, 5, 6, 7, 8, 9, 10, 11), 'AUTHORITY_FALLBACK_REQUIRED')
         return versions[0]
     except Stopped as error:
         if str(error) == 'SIGNAL_INTERRUPTED':

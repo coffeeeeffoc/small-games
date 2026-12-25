@@ -13,7 +13,7 @@ import {
 } from '../assets/scripts/core/presentation.ts';
 import { createRun } from '../assets/scripts/core/rules.ts';
 import { MISSIONS } from '../assets/scripts/core/content.ts';
-import { synthesize, durations } from '../scripts/sound-bank.mjs';
+import { readCue, cues } from '../scripts/sound-bank.mjs';
 test('asymmetric physical safe areas rotate once into Cocos logical space', () => {
   const physical = { left: 31, top: 7, right: 13, bottom: 19 };
   assert.deepEqual(logicalInsets(physical, false, 0.5), {
@@ -110,14 +110,27 @@ test('debrief stars derive only from actual completion and remaining hull', () =
   assert.equal(s.score, 0);
 });
 test('original sound bank is deterministic, finite and normalized without clipping', () => {
-  let bytes = 0;
-  for (const name of Object.keys(durations)) {
-    const a = synthesize(name),
-      b = synthesize(name);
+  const sizes = {
+    shoot: 15038,
+    hit: 18566,
+    kill: 62226,
+    damage: 44144,
+    pickup: 25622,
+    missile: 77660,
+    scan: 17244,
+    won: 33560,
+    lost: 63990,
+    wind: 258912,
+  };
+  assert.deepEqual(cues, Object.keys(sizes));
+  for (const name of cues) {
+    const a = readCue(name),
+      b = readCue(name);
     assert.deepEqual(a.wav, b.wav);
     assert.ok(a.rms > 0.01 && a.rms < 0.6);
     assert.ok(a.peak <= 0.8);
-    bytes += a.wav.length;
+    assert.equal(a.wav.length, sizes[name]);
+    if (name === 'wind')
+      assert.ok(Math.abs(a.wav.readInt16LE(44) - a.wav.readInt16LE(a.wav.length - 2)) < 100);
   }
-  assert.equal(bytes, 427774);
 });

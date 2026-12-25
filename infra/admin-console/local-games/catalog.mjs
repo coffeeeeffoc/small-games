@@ -14,6 +14,8 @@ export const games = [
   ['my-orchard', '我的果园', '在线邀请 · 快照串门', 'invite'],
   ['travel-bund', '外滩漫游', '街区查案 · 人群追踪 · 记忆对决'],
   ['courtyard-chess', '童年石子棋', '14 种童年棋 · 31 种玩法 · 好友约战'],
+  ['ashfall-front', '灰烬防线', '双人阻击 · 中继争夺 · 战团军需'],
+  ['vibeJam-myself-nullrange', '零域', '山谷决斗 · 好友组房 · 中队基地'],
   ['chase-thief', '小贼哪里跑', '晴港追捕 · 在线约战 · 好友距离挑战'],
 ].map(([id, title, feature, service = 'runtime']) => ({
   id,

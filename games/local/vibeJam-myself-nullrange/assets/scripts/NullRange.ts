@@ -24,6 +24,11 @@ import { FlightInput } from './FlightInput';
 import { UI } from './UI';
 import type { Screen } from './UI';
 import { World } from './World';
+import { Archive } from './sortie/Archive';
+import { Operations } from './sortie/Operations';
+import { airOrders } from './sortie/arena';
+import { dogfight } from './core/duel';
+import { rating } from './core/progress';
 const { ccclass, property } = _decorator;
 const web = globalThis as typeof globalThis & {
   SmallGamesDev?: { isEnabled(): boolean; registerSnapshot(fn: () => unknown): () => void };
@@ -40,7 +45,13 @@ export class NullRange extends Component {
   world!: World;
   controls!: FlightInput;
   progress!: Progress;
-  storage?: StoragePort;
+  archive!: Archive;
+  ops!: Operations;
+  adBusy = false;
+  adSerial = 0;
+  adTaken = false;
+  testFlight = false;
+  storageKey = 'nullrange-progress-v1';
   engine!: AudioSource;
   sounds = new Map<string, AudioSource>();
   accumulator = 0;
@@ -49,18 +60,60 @@ export class NullRange extends Component {
   cleanupDev?: () => void;
   worldShown = false;
   crashTime = 0;
-  onLoad() {
-    try {
-      this.storage = sys.localStorage;
-    } catch {}
-    this.progress = readProgress(this.storage);
+  async onLoad() {
+    this.archive = await new Archive('vibeJam-myself-nullrange').open();
+    if (!this.isValid) {
+      this.archive.close();
+      return;
+    }
+    await this.archive.migrate(this.storageKey);
+    if (!this.isValid) {
+      this.archive.close();
+      return;
+    }
+    if (!this.archive.getItem(this.storageKey)) {
+      // The first build used two primitive preference keys.
+      try {
+        const legacy = sys.localStorage;
+        if (legacy?.getItem('nullrange-cn-best') || legacy?.getItem('nullrange-cn-muted')) {
+          const copy = readProgress(legacy);
+          await this.archive.compareAndSet(this.storageKey, null, JSON.stringify(copy));
+        }
+      } catch {}
+    }
+    this.progress = readProgress({ getItem: (k) => this.archive.getItem(k), setItem: () => {} });
     this.state = createRun(
       MISSIONS.find(
         (m) => !this.progress.completed[m.id] && missionUnlocked(this.progress, m.id),
       ) || MISSIONS[0],
       craftById(this.progress.selectedCraft),
     );
+    this.ops = new Operations(this.archive, dogfight, MISSIONS, {
+      refresh: () => {
+        this.uiClock = 1;
+      },
+      exit: () => {
+        this.selectNext();
+        this.change('home');
+      },
+      menu: (name) => {
+        this.returnScreen = 'home';
+        this.change(name as Screen);
+      },
+      enter: (state) => {
+        this.state = state;
+        this.practice = false;
+        this.change('playing');
+      },
+      resume: () => this.change('playing'),
+      bind: () => this.syncAccount(),
+      canBind: () => ['home', 'online', 'station'].includes(this.screen),
+      reduced: () => this.progress.reduced,
+      practice: () => !!web.SmallGamesDev?.isEnabled(),
+      ready: () => this.world?.ready,
+    });
     this.ui = new UI(this.node);
+    this.ui.ops = this.ops;
     this.world = new World(this.node, this.surface!);
     this.ui.project = (point) => this.world.project(point);
     this.engine = this.node.addComponent(AudioSource);
@@ -105,6 +158,8 @@ export class NullRange extends Component {
     this.cleanupDev = web.SmallGamesDev?.registerSnapshot(() => this.snapshot());
     if (web.SmallGamesDev?.isEnabled())
       web.__nullrange = Object.freeze({ snapshot: () => this.snapshot() });
+    if (this.archive.volatile) this.ops.say('存储不可用 · 退出后本机进度会丢失');
+    this.ops.boot();
     this.draw();
     this.world.update(this.state, true, this.progress.reduced);
   }
@@ -113,6 +168,9 @@ export class NullRange extends Component {
       JSON.stringify({
         version: RULE_VERSION,
         screen: this.screen,
+        operations: this.ops.snapshot(),
+        adBusy: this.adBusy,
+        adTaken: this.adTaken,
         crashTime: this.crashTime,
         practice: this.practice,
         width: this.ui.width,
@@ -135,6 +193,7 @@ export class NullRange extends Component {
         state: this.state,
         lock: targetInCone(this.state, 25, MISSILE_RANGE)?.id,
         targetMarker: this.ui.targetMarker,
+        navigationBox: this.ui.navigationBox,
         progress: this.progress,
         engine: 'Cocos Creator 3.8.8',
         world: this.world.snapshot(),
@@ -154,16 +213,24 @@ export class NullRange extends Component {
   hide = () => {
     this.controls?.clear();
     this.accumulator = 0;
-    if (this.screen === 'playing') this.change('paused');
+    if (this.screen === 'playing') this.action('pause');
     this.stopSounds();
     this.engine?.stop();
   };
   draw() {
+    if (!this.ui) return;
+    this.ui.adReady =
+      !!(web as any).SmallGamesRewardAds?.available &&
+      !this.adTaken &&
+      !this.ops.battle &&
+      !this.testFlight;
+    this.ui.adBusy = this.adBusy;
     this.ui.draw(
       this.screen,
       this.state,
       this.progress,
-      this.practice || !!web.SmallGamesDev?.isEnabled(),
+      (this.practice && ['playing', 'paused', 'result'].includes(this.screen)) ||
+        !!web.SmallGamesDev?.isEnabled(),
     );
   }
   change(screen: Screen) {
@@ -178,7 +245,132 @@ export class NullRange extends Component {
     );
     this.draw();
   }
+  selectNext() {
+    this.state = createRun(
+      MISSIONS.find(
+        (m) => !this.progress.completed[m.id] && missionUnlocked(this.progress, m.id),
+      ) || MISSIONS[0],
+      craftById(this.progress.selectedCraft),
+    );
+  }
+  syncAccount() {
+    const h = this.ops.team;
+    if (!h.online) return;
+    const completed: Progress['completed'] = {};
+    let best = 0;
+    for (const [i, m] of MISSIONS.entries()) {
+      if (i >= h.confirmed) break;
+      const r = h.book[i + 1];
+      completed[m.id] = {
+        medal: r?.stars || 1,
+        best: r?.score || 0,
+        time: r?.ms ? Math.round(r.ms * 0.06) : 0,
+      };
+      best = Math.max(best, r?.score || 0);
+    }
+    this.progress.completed = completed;
+    this.progress.best = best;
+    const chosen = h.storage.read(h.key('craft'), 'falcon');
+    this.progress.selectedCraft = craftUnlocked(this.progress, chosen) ? chosen : 'falcon';
+    if (['home', 'online', 'station'].includes(this.screen)) this.selectNext();
+  }
+  begin(trial?: string) {
+    const o = this.ops;
+    const craft = trial ? craftById(trial) : this.state.craft;
+    if (!craft || !this.world.ready) return;
+    const mission = trial ? MISSIONS[0] : this.state.mission;
+    this.testFlight = !!trial;
+    this.practice = !!web.SmallGamesDev?.isEnabled() || !!trial || !!o.assist || !!o.gearTrial;
+    const launch = () => {
+      this.adSerial++;
+      this.adTaken = false;
+      this.state = createRun(mission, craft);
+      if (o.assist === 'guard') this.state.player.shield += 40;
+      if (o.assist === 'power') this.state.missiles += 2;
+      if (this.practice && !web.SmallGamesDev?.isEnabled()) {
+        this.state.notice = trial ? '试飞 · 仅限本局' : '特训 · 本局不计榜';
+        this.state.noticeTime = 3;
+      }
+      this.change('playing');
+    };
+    if (this.practice) {
+      o.cancel();
+      launch();
+    } else void o.launch(MISSIONS.indexOf(mission) + 1, craft.id, launch);
+  }
+  async supply() {
+    const state = this.state,
+      ads = (web as any).SmallGamesRewardAds;
+    if (!this.ui.adReady || !ads?.available || this.screen !== 'supply' || this.adBusy) return;
+    const token = ++this.adSerial;
+    this.adBusy = true;
+    this.draw();
+    try {
+      const response = await ads.offer({
+        id: 'sortie-' + Date.now() + '-' + token,
+        placement: 'supply',
+      });
+      if (
+        !this.isValid ||
+        token !== this.adSerial ||
+        state !== this.state ||
+        this.screen !== 'supply'
+      )
+        return;
+      if (response?.status === 'completed') {
+        this.adTaken = true;
+        this.practice = true;
+        this.ops.cancel();
+        state.player.shield = Math.min(state.craft.shield + 40, state.player.shield + 40);
+        state.missiles += 2;
+        this.ops.say('补给到账 · 本局不计榜');
+        this.change('paused');
+      } else
+        this.ops.say(
+          response?.status === 'dismissed' ? '未看完，未领取补给' : '暂无可用广告，可继续行动',
+        );
+    } catch {
+      if (this.isValid && token === this.adSerial) this.ops.say('补给暂不可用，可继续行动');
+    } finally {
+      if (this.isValid && token === this.adSerial) {
+        this.adBusy = false;
+        this.draw();
+      }
+    }
+  }
   action(id: string) {
+    const o = this.ops;
+    if (o.current) {
+      o.action(id === 'pause' ? 'back' : id);
+      this.draw();
+      return;
+    }
+    if (this.screen === 'supply') {
+      if (id === 'claim') void this.supply();
+      else if (['cancel', 'pause', 'back'].includes(id)) {
+        this.adSerial++;
+        this.adBusy = false;
+        this.change('paused');
+      }
+      return;
+    }
+    if (o.busy || this.adBusy) return;
+    if (o.battle) {
+      if (id === 'pause') o.pause();
+      return;
+    }
+    if (id === 'station' || id === 'online') {
+      o.open(id);
+      return;
+    }
+    if (id === 'supply' && this.screen === 'paused' && this.ui.adReady) {
+      this.change('supply');
+      return;
+    }
+    if (id.startsWith('trial:') && this.screen === 'prepare') {
+      this.begin(id.slice(6));
+      return;
+    }
     const dev = !!web.SmallGamesDev?.isEnabled();
     if (id.startsWith('mission:') && this.screen === 'missions') {
       const m = MISSIONS.find((m) => m.id === id.slice(8));
@@ -205,6 +397,14 @@ export class NullRange extends Component {
       return;
     }
     if (id === 'next') {
+      if (this.practice) {
+        o.gearTrial = '';
+        this.testFlight = false;
+        this.practice = false;
+        this.selectNext();
+        this.change('missions');
+        return;
+      }
       const i = MISSIONS.indexOf(this.state.mission);
       this.state = createRun(MISSIONS[Math.min(i + 1, MISSIONS.length - 1)], this.state.craft);
       this.change('missions');
@@ -217,6 +417,10 @@ export class NullRange extends Component {
       return;
     }
     if (id === 'start' || id === 'restart') {
+      if (this.testFlight && id === 'restart') {
+        this.begin(this.state.craft.id);
+        return;
+      }
       if (
         !this.world.ready ||
         (!dev &&
@@ -224,9 +428,7 @@ export class NullRange extends Component {
             !craftUnlocked(this.progress, this.state.craft.id)))
       )
         return;
-      this.state = createRun(this.state.mission, this.state.craft);
-      this.practice = !!web.SmallGamesDev?.isEnabled();
-      this.change('playing');
+      this.begin();
       return;
     }
     if (id === 'pause') {
@@ -239,10 +441,17 @@ export class NullRange extends Component {
       return;
     }
     if (id === 'home') {
+      o.cancel();
+      if (this.practice) {
+        o.gearTrial = '';
+        this.selectNext();
+      }
+      this.practice = false;
+      this.testFlight = false;
       this.change('home');
       return;
     }
-    if (['settings', 'help', 'online'].includes(id)) {
+    if (['settings', 'help'].includes(id)) {
       this.returnScreen = this.screen;
       this.change(id as Screen);
       return;
@@ -273,23 +482,50 @@ export class NullRange extends Component {
     this.persistField(changed);
     this.draw();
   }
-  persistField(field: 'muted' | 'reduced' | 'sensitivity' | 'selectedCraft') {
-    const value = this.progress[field];
-    this.persist(() => {
-      const next = { ...this.progress, [field]: value };
-      saveProgress(this.storage, next, field);
-      Object.assign(this.progress, next);
-    });
-  }
-  persist(write: () => unknown) {
-    const run = () => {
-      write();
-      if (this.isValid) this.draw();
+  persistField(
+    field: 'muted' | 'reduced' | 'sensitivity' | 'selectedCraft' | 'completed',
+    mission?: string,
+  ) {
+    const o = this.ops,
+      h = o.team;
+    if (h.online && field === 'selectedCraft') {
+      void h.storage
+        .write(h.key('craft'), this.progress.selectedCraft)
+        .catch(() => o.say('机体选择未保存'));
+      return;
+    }
+    const value = JSON.parse(JSON.stringify(this.progress)) as Progress;
+    // Only settings cross the account boundary. Save completions in their own scope.
+    if (h.online) {
+      value.completed = {};
+      value.best = 0;
+    }
+    const work = async () => {
+      const saved = await this.archive.mutate(this.storageKey, (raw) => {
+        let next = raw;
+        const port: StoragePort = {
+          getItem: (k) => (k === this.storageKey ? raw : null),
+          setItem: (_, v) => {
+            next = v;
+          },
+        };
+        const candidate = { ...value, completed: { ...value.completed } };
+        if (!saveProgress(port, candidate, field, mission) || !next)
+          throw Error('存档格式暂不支持');
+        return { next, result: candidate };
+      });
+      if (!this.isValid || h.online) return;
+      if (field === 'completed') {
+        this.progress.best = Math.max(this.progress.best, saved.best);
+        for (const [id, r] of Object.entries(saved.completed)) this.progress.completed[id] ??= r;
+      }
+      if (this.archive.volatile) o.say('进度只保留至关闭页面');
     };
-    // Web Locks serializes same-origin tabs; native JS storage executes synchronously.
-    if (typeof navigator !== 'undefined' && navigator.locks)
-      void navigator.locks.request('nullrange-progress-v2', run).catch(() => {});
-    else run();
+    const persisted =
+      typeof navigator !== 'undefined' && navigator.locks
+        ? navigator.locks.request('nullrange-progress-v2', work)
+        : work();
+    void persisted.catch(() => o.say('本次变更未写入，请检查存储'));
   }
   sound(name: string) {
     const source = this.sounds.get(
@@ -314,24 +550,50 @@ export class NullRange extends Component {
   }
   update(dt: number) {
     if (!this.world) return;
+    const o = this.ops;
+    o.tick(this.screen !== 'playing');
+    const f = o.fight;
+    this.world.livery = (o.battle ? o.gear['皮肤'] : o.preview) || 'standard';
+    this.world.ion = o.gear['特效'] === 'comet';
     if (this.world.ready && !this.worldShown) {
       this.worldShown = true;
       web.NullRangeHost?.ready();
     }
-    if (this.screen === 'playing' && this.state.status !== 'running') {
+    if (this.screen === 'playing' && !f && this.state.status !== 'running') {
       this.crashTime += Math.max(0, Math.min(dt, 0.1));
       if (this.crashTime >= 1.4) this.change('result');
     } else if (this.screen === 'playing') {
       this.crashTime = 0;
       this.accumulator += Math.min(0.1, Math.max(0, dt));
       while (this.accumulator >= DT && this.screen === 'playing') {
-        step(this.state, this.controls.read(this.progress.sensitivity));
+        const controls = this.controls.read(this.progress.sensitivity);
         this.accumulator -= DT;
+        if (f) {
+          const before = f.state.tick;
+          f.step(airOrders(controls));
+          this.state = f.mine;
+          if (f.state.tick !== before) for (const cue of this.state.events) this.sound(cue);
+          if (f.done) {
+            o.finish();
+            break;
+          }
+          continue;
+        }
+        o.log?.input(airOrders(controls));
+        step(this.state, controls);
         for (const event of this.state.events) this.sound(event);
         if (this.state.status !== 'running') {
-          const terminal = this.state,
-            practice = this.practice;
-          this.persist(() => recordVictory(this.storage, this.progress, terminal, practice));
+          const terminal = this.state;
+          if (!o.team.online && recordVictory(undefined, this.progress, terminal, this.practice))
+            this.persistField('completed', terminal.mission.id);
+          if (!this.practice && terminal.status === 'won') {
+            o.settle({
+              level: MISSIONS.indexOf(terminal.mission) + 1,
+              score: terminal.score,
+              stars: rating(terminal),
+              ms: Math.round((terminal.tick * 1000) / 60),
+            });
+          } else o.cancel();
           if (this.state.impacts.some((e) => e.kind === 'crash')) {
             this.controls.clear();
             this.engine.stop();
@@ -352,11 +614,12 @@ export class NullRange extends Component {
     }
     this.world.update(
       this.state,
-      ['home', 'missions', 'prepare', 'online', 'result'].includes(this.screen) ||
+      ['home', 'missions', 'prepare', 'online', 'station', 'result'].includes(this.screen) ||
         (['settings', 'help'].includes(this.screen) && this.returnScreen !== 'paused'),
       this.progress.reduced,
-      this.screen,
+      o.inspecting ? 'fitting' : this.screen,
       this.crashTime,
+      this.ui.width / this.ui.height,
     );
     this.uiClock += dt;
     if (this.uiClock > (this.screen === 'playing' ? 1 / 30 : 0.08)) {
@@ -365,6 +628,8 @@ export class NullRange extends Component {
     }
   }
   onDestroy() {
+    this.adSerial++;
+    this.ops?.close();
     game.off(Game.EVENT_HIDE, this.hide, this);
     view.off('canvas-resize', this.resize, this);
     if (typeof window !== 'undefined') {

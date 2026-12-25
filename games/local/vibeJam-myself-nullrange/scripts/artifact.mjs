@@ -1,3 +1,5 @@
+import { h5AdConfig } from '../../../../scripts/h5-ad-config.mjs';
+import { hashSortie } from '../../../../platforms/competition/sortie/stage.mjs';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
@@ -22,13 +24,17 @@ export async function sourceHash(directory = root) {
       // Scene and PCM bytes are reproducible outputs of prepare; core TS remains source.
       if (
         folder === 'assets' &&
-        (/^scenes\/main\.scene/.test(f) || f.startsWith('resources/audio/'))
+        (/^scenes\/main\.scene/.test(f) ||
+          f.startsWith('resources/audio/') ||
+          /^scripts\/sortie(?:\/|\.meta$)/.test(f))
       )
         continue;
       if (folder === 'art' && f.endsWith('.md')) continue;
       files.push(folder + '/' + f);
     }
   const hash = createHash('sha256');
+  await hashSortie(hash);
+  hash.update(JSON.stringify(h5AdConfig('vibeJam-myself-nullrange')));
   for (const file of files.sort()) {
     const bytes = await readFile(path.join(directory, file));
     hash.update(file + '\0');

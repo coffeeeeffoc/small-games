@@ -60,7 +60,8 @@ const nightBuild = {
         'chase-thief': '1054324', // MCP verified 2026-12-22; App 1003107, portrait.
         'moss-garden': '1054324', // MCP verified 2026-10-27; App 1000893, portrait.
         'cage-rescue': '1054324', // MCP verified 2026-12-22; App 1000885, portrait.
-        'ashfall-front': '1054323', // User-entered; App 1000862, landscape; MCP check pending.
+        'ashfall-front': process.env.ASHFALL_FRONT_TAPTAP_H5_AD_UNIT_ID || '',
+        'vibeJam-myself-nullrange': process.env.NULLRANGE_TAPTAP_H5_AD_UNIT_ID || '',
       },
       tapServices: {
         'cops-robbers': {
@@ -570,6 +571,39 @@ profiles['moss-garden'] = {
   ],
 };
 
+for (const [game, key] of [
+  ['ashfall-front', 'ASHFALL_FRONT'],
+  ['vibeJam-myself-nullrange', 'NULLRANGE'],
+]) {
+  profiles[game] = {
+    version: 2,
+    outputRoot: nightBuild.outputRoot,
+    games: [game],
+    buildType: 'test',
+    localBackend: true,
+    apiUrls: {
+      test: process.env[key + '_API_URL'] || localApi,
+      production: 'https://api.nenggongzhiren.cn/small-games/v1',
+    },
+    ads: [false],
+    backend: [process.env[key + '_OFFLINE'] !== '1'],
+    targets: [
+      {
+        platform: 'wechat',
+        type: 'minigame',
+        ads: 'configured',
+        appIds: { [game]: process.env[key + '_WECHAT_APP_ID'] || '' },
+        adUnits: { [game]: process.env[key + '_WECHAT_AD_UNIT_ID'] || '' },
+      },
+      {
+        platform: 'taptap',
+        type: 'h5',
+        ads: 'configured',
+        adUnits: { [game]: process.env[key + '_TAPTAP_H5_AD_UNIT_ID'] || '' },
+      },
+    ],
+  };
+}
 const selected = process.env.SMALL_GAMES_BUILD_PROFILE || 'my-orchard';
 if (!Object.hasOwn(profiles, selected)) throw Error('未知打包配置 ' + selected);
 export default profiles[selected];

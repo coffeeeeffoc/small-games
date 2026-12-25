@@ -99,6 +99,8 @@ export function createCompetitionControl(
                   'chase-thief',
                   'travel-bund',
                   'courtyard-chess',
+                  'ashfall-front',
+                  'vibeJam-myself-nullrange',
                 ].includes(p.gameId)
                   ? 'disabled'
                   : 'enabled'),

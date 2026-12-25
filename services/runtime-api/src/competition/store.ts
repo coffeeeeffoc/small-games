@@ -505,6 +505,8 @@ export function createCompetitionStore(
               'chase-thief',
               'travel-bund',
               'courtyard-chess',
+              'ashfall-front',
+              'vibeJam-myself-nullrange',
             ].includes(room.game)
               ? 8 * 3600000
               : 0)) /
@@ -733,7 +735,13 @@ export function createCompetitionStore(
           ? publishedNightRelease(release, policy?.nightOperations)
           : release;
       const rule = clientRule(game, buildId, currentRelease);
-      if (game === 'skybound-odyssey' || game === 'chase-thief' || game === 'travel-bund') {
+      if (
+        game === 'skybound-odyssey' ||
+        game === 'ashfall-front' ||
+        game === 'vibeJam-myself-nullrange' ||
+        game === 'chase-thief' ||
+        game === 'travel-bund'
+      ) {
         if (queue?.version !== rule.version) throw new CompetitionError('RULE_VERSION_CHANGED');
         if (!rule.modes?.some((m) => m.id === queue.mode))
           throw new CompetitionError('INVALID_MODE', 422);
@@ -1395,7 +1403,14 @@ export function createCompetitionStore(
         operation !== 'leave' ||
         lobby ||
         ruleFor(previewRoom.game, previewRoom.version).turnClock ||
-        ['skybound-odyssey', 'cage-rescue', 'chase-thief', 'travel-bund'].includes(previewRoom.game)
+        [
+          'skybound-odyssey',
+          'cage-rescue',
+          'chase-thief',
+          'ashfall-front',
+          'vibeJam-myself-nullrange',
+          'travel-bund',
+        ].includes(previewRoom.game)
           ? await gamePolicy(control, tx, previewRoom.game)
           : undefined;
       if (
@@ -1617,6 +1632,14 @@ export function createCompetitionStore(
         if (existing.length) {
           if (existing[0]!.action_hash !== actionHash)
             throw new CompetitionError('SEQUENCE_CONFLICT');
+        } else if (
+          (room.game === 'ashfall-front' || room.game === 'vibeJam-myself-nullrange') &&
+          room.status === 'finished' &&
+          input.seq === member.seq + 1
+        ) {
+          // A live input can be in flight as the other seat withdraws, or the
+          // authoritative clock finishes the match above. Return the final
+          // view without consuming that input or rolling back settlement.
         } else {
           if (room.status !== 'playing') throw new CompetitionError('MATCH_CLOSED');
           if (input.seq !== member.seq + 1) throw new CompetitionError('SEQUENCE_CONFLICT');
@@ -1901,6 +1924,27 @@ export function createCompetitionStore(
       });
     },
     async history(auth: PlayerAuth, game: string, cursor?: string) {
+      if (game === 'ashfall-front' || game === 'vibeJam-myself-nullrange') {
+        const owner = playerIdOf(auth),
+          board = boardOf(ruleFor(game));
+        return db.transaction(async (tx) => {
+          await gamePolicy(control, tx, game);
+          await assertResourceAuth(tx, auth, game, now());
+          const rows =
+            await tx.execute(sql`select m.created_at as played, m.data->>'rated' as rated,
+            seat->'result'->>'score' as verdict, seat->'result'->>'secondary' as duration
+            from runtime.competition_matches m cross join lateral jsonb_array_elements(m.data->'players') seat
+            where m.board=${board} and seat->>'id'=${owner} order by m.created_at desc,m.id desc limit 30`);
+          return {
+            entries: rows.map((row) => ({
+              when: Number(row.played),
+              rated: row.rated === 'true',
+              verdict: Number(row.verdict),
+              time: Number(row.duration),
+            })),
+          };
+        });
+      }
       if (game !== 'night-overwatch') throw new CompetitionError('HISTORY_UNAVAILABLE', 404);
       return db.transaction(async (tx) => {
         const policy = await gamePolicy(control, tx, game);

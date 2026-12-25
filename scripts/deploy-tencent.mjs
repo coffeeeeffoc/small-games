@@ -263,6 +263,16 @@ export async function prepareBackend(destination, workspace = root) {
     'games/local/skybound-odyssey/src/protocol.mjs',
     'games/local/skybound-odyssey/src/race.mjs',
     'games/local/travel-bund/src/night/trail.mjs',
+    'platforms/competition/sortie/arena.ts',
+    'games/local/ashfall-front/src/core.mjs',
+    'games/local/ashfall-front/src/duel.mjs',
+    'games/local/ashfall-front/src/levels.mjs',
+    'games/local/ashfall-front/src/weapons.mjs',
+    'games/local/vibeJam-myself-nullrange/assets/scripts/core/content.ts',
+    'games/local/vibeJam-myself-nullrange/assets/scripts/core/duel.ts',
+    'games/local/vibeJam-myself-nullrange/assets/scripts/core/rules.ts',
+    'games/local/vibeJam-myself-nullrange/assets/scripts/core/terrain.ts',
+    'games/local/vibeJam-myself-nullrange/assets/scripts/core/flight-geometry.ts',
     'games/local/chase-thief/assets/scripts/core/cases.ts',
     'games/local/chase-thief/assets/scripts/core/simulation.ts',
     'games/local/chase-thief/assets/scripts/core/race.ts',
@@ -432,6 +442,7 @@ async function main() {
     '028-chase-thief-club.sql',
     '029-travel-bund-club.sql',
     '030-courtyard-chess-club.sql',
+    '032-sortie-club.sql',
   ])
     await cp(path.join(root, 'infra/migrations', file), path.join(bundle, 'migrations', file));
   await writeFile(

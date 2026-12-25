@@ -2697,3 +2697,30 @@ test('Bund cleanup binds the original bytes, deletion and retained game identity
     }
   }
 });
+
+test('sortie archives require the exact old and new Creator blobs, modes, absence and registered game', async () => {
+  const { isReviewedCreatorScriptMove: move } = await import('./pages-test-scope.mjs');
+  const source = 'games/local/ashfall-front',
+    from = 'games/local/ashfall-front/assets/resources/art/far.png',
+    to = 'games/local/ashfall-front/art/source/far.png',
+    blob = '87be94642da9ba68a41ed1f5e9569f8e4dbf0594';
+  const entry = (file) => '100644 blob ' + blob + '\t' + file + '\n';
+  const fixture = {
+    change: { paths: [from, to], status: 'R100' },
+    standaloneGames: [{ id: 'ashfall-front', source }],
+    gameSources: [source],
+    headHasPath: (p) => p === to,
+    readBaseEntry: (p) => (p === from ? entry(from) : ''),
+    readHeadEntry: (p) => (p === to ? entry(to) : ''),
+  };
+  assert.equal(move(fixture), true);
+  for (const invalid of [
+    { readBaseEntry: entry },
+    { readHeadEntry: entry },
+    { readHeadEntry: (p) => (p === to ? entry(p).replace('100644', '100755') : '') },
+    { readBaseEntry: (p) => (p === from ? entry(p).replace(blob, '0'.repeat(40)) : '') },
+    { standaloneGames: [] },
+    { change: { paths: [from, to + '.orig'], status: 'R100' } },
+  ])
+    assert.equal(move({ ...fixture, ...invalid }), false);
+});

@@ -106,6 +106,8 @@ export function ConfigWorkspace({
             'chase-thief',
             'travel-bund',
             'courtyard-chess',
+            'ashfall-front',
+            'vibeJam-myself-nullrange',
           ].includes(id)
             ? 'disabled'
             : 'enabled',

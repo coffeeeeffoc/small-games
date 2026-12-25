@@ -24,6 +24,8 @@ RULES = {
     'chase-thief': ['harbor-1'], 'travel-bund': ['bund-photo-v1'],
     'cops-robbers': ['patrol-puzzles-v1'], 'xiangqi-five': ['five-puzzles-v1'],
     'courtyard-chess': ['yard-puzzles-v1'],
+    'ashfall-front': ['ashfall-relay-v1'],
+    'vibeJam-myself-nullrange': ['nullrange-dogfight-v1'],
 }
 CONTRACT = {'version':2,'maxAgeMs':86400000,'rules':RULES}
 POSTGRES = '--postgres' in sys.argv

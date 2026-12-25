@@ -1,3 +1,4 @@
+import { stageSortie } from '../../../../platforms/competition/sortie/stage.mjs';
 import { mkdir, readFile, writeFile, readdir, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,7 @@ export function compressedUuid(uuid) {
   return result;
 }
 export async function prepare() {
+  await stageSortie(root);
   await mkdir(path.join(root, 'assets/scenes'), { recursive: true });
   await mkdir(path.join(root, 'assets/resources/audio'), { recursive: true });
   const scene = [

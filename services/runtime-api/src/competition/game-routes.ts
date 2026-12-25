@@ -281,6 +281,8 @@ export function registerGameRoutes(
       game !== 'night-overwatch' &&
       game !== 'skybound-odyssey' &&
       game !== 'chase-thief' &&
+      game !== 'ashfall-front' &&
+      game !== 'vibeJam-myself-nullrange' &&
       game !== 'travel-bund'
     )
       throw new CompetitionError('INVALID_INPUT', 422);
@@ -329,7 +331,15 @@ export function registerGameRoutes(
   });
   routes.post('/games/:game/match', { bodyLimit: 1024 }, async (request) => {
     const game = multiplayerGame(request.params);
-    if (['skybound-odyssey', 'chase-thief', 'travel-bund'].includes(game)) {
+    if (
+      [
+        'skybound-odyssey',
+        'chase-thief',
+        'ashfall-front',
+        'vibeJam-myself-nullrange',
+        'travel-bund',
+      ].includes(game)
+    ) {
       const queue = z
         .object({
           mode: z.string().min(1).max(40),
@@ -365,7 +375,13 @@ export function registerGameRoutes(
         .strict()
         .parse(request.body ?? {});
       if (
-        ['skybound-odyssey', 'chase-thief', 'travel-bund'].includes(game) &&
+        [
+          'skybound-odyssey',
+          'chase-thief',
+          'ashfall-front',
+          'vibeJam-myself-nullrange',
+          'travel-bund',
+        ].includes(game) &&
         input.mode === 'match'
       )
         throw new CompetitionError('INVALID_MODE', 422);

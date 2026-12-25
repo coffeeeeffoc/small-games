@@ -1,0 +1,63 @@
+CCEffect %{
+  techniques:
+  - passes:
+    - vert: fuel-vs:vert
+      frag: fuel-fs:frag
+      phase: default
+      rasterizerState: { cullMode: back }
+      depthStencilState: { depthTest: true, depthWrite: false }
+      blendState:
+        targets:
+        - { blend: true, blendSrc: src_alpha, blendDst: one_minus_src_alpha, blendSrcAlpha: one, blendDstAlpha: one_minus_src_alpha }
+      properties:
+        pulse: { value: [0.0,0.0,0.0,1.0] }
+}%
+CCProgram fuel-vs %{
+  precision highp float;
+  #include <legacy/input>
+  #include <builtin/uniforms/cc-global>
+  #include <legacy/local-batch>
+  out vec3 ball;
+  out float facing;
+  vec4 vert () {
+    vec4 p; CCVertInput(p);
+    mat4 world; CCGetWorldMatrix(world);
+    ball=p.xyz*2.0;
+    vec4 v=cc_matView * world * p;
+    vec3 normal=normalize((cc_matView*world*vec4(a_normal,0.0)).xyz);
+    facing=dot(normal,normalize(-v.xyz));
+    return cc_matProj * v;
+  }
+}%
+CCProgram fuel-fs %{
+  precision highp float;
+  in vec3 ball;
+  in float facing;
+  uniform Ignition { vec4 pulse; };
+  float grain(vec3 p) {
+    p=fract(p*vec3(.1031,.1030,.0973));
+    p+=dot(p,p.yzx+33.33);
+    return fract((p.x+p.y)*p.z);
+  }
+  float puff(vec3 p){
+    vec3 i=floor(p),f=fract(p);
+    f=f*f*(3.0-2.0*f);
+    vec3 x=vec3(1.,0.,0.),y=x.zxy,z=x.yzx;
+    float a=mix(mix(grain(i),grain(i+x),f.x),mix(grain(i+y),grain(i+x+y),f.x),f.y);
+    float b=mix(mix(grain(i+z),grain(i+z+x),f.x),mix(grain(i+z+y),grain(i+z+x+y),f.x),f.y);
+    return mix(a,b,f.z);
+  }
+  vec4 frag () {
+    float t=pulse.x;
+    vec3 p=ball*3.0+vec3(pulse.y,-3.0*t,pulse.z);
+    float curl=puff(p)*.54+puff(p*2.1+t)*.32+puff(p*4.4-t)*.14;
+    float core=clamp((facing-.1)*1.1,0.,1.);
+    float heat=core*.46 + curl*.96 + .28 - t*1.37;
+    vec3 smoke=mix(vec3(.066,.081,.095),vec3(.36,.31,.26),curl);
+    vec3 rgb=mix(smoke,vec3(.89,.15,.028),smoothstep(.26,.49,heat));
+    rgb=mix(rgb,vec3(1.,.59,.09),smoothstep(.44,.77,heat));
+    rgb=mix(rgb,vec3(1.,.99,.88),smoothstep(.74,1.10,heat));
+    float alpha=smoothstep(.25,.59,core*.63+curl*.55)*(1.-smoothstep(.45,1.,t))*pulse.w;
+    return vec4(rgb,alpha);
+  }
+}%

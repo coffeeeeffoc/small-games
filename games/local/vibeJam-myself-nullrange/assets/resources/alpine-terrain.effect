@@ -5,6 +5,8 @@ CCEffect %{
       frag: alpine-fs:frag
       properties:
         mainTexture: { value: grey }
+        forestTexture: { value: grey }
+        skyTexture: { value: grey }
         slateTexture: { value: grey }
 }%
 CCProgram alpine-vs %{
@@ -30,35 +32,51 @@ CCProgram alpine-fs %{
   in vec3 normal;
   uniform sampler2D mainTexture;
   uniform sampler2D slateTexture;
+  uniform sampler2D forestTexture;
+  uniform sampler2D skyTexture;
   vec4 frag () {
     vec3 n = normalize(normal);
-    vec3 weights = pow(abs(n), vec3(4.0)); weights /= weights.x + weights.y + weights.z;
-    float nearDetail = 1.0-smoothstep(350.0,2400.0,distance(cc_cameraPos.xyz,position));
-    // The photo supplies faint metre-scale grain, never repeated mountain-sized markings.
-    vec3 detail = texture(slateTexture, position.zy / 32.0).rgb * weights.x
-      + texture(slateTexture, position.xz / 32.0).rgb * weights.y
-      + texture(slateTexture, position.xy / 32.0).rgb * weights.z;
-    float grain = mix(0.5,texture(mainTexture,position.xz/9.0).r,nearDetail);
-    float broad = clamp((texture(mainTexture,(position.xz + vec2(position.z*0.17,position.x*0.11))/2300.0).r-0.25)*2.0,0.0,1.0);
-    float coverage = clamp((texture(mainTexture,position.zx/4100.0 + broad*0.3).r-0.25)*2.0,0.0,1.0);
-    vec3 rock = mix(vec3(0.13,0.14,0.145),vec3(0.25,0.225,0.19),broad);
-    rock *= 1.0 + (dot(detail,vec3(0.3333))-0.5)*0.12*nearDetail;
-    rock *= 0.97 + 0.03*sin(position.y*0.023+position.x*0.003+position.z*0.002+broad*8.0);
-    vec3 grass = mix(vec3(0.04,0.065,0.025),vec3(0.14,0.155,0.075),coverage) * (0.95 + grain*0.1);
+    vec3 weight = pow(abs(n),vec3(4.0));
+    weight /= weight.x + weight.y + weight.z;
+    // Large strata follow the cliff faces. The second scale breaks up repetition on long banks.
+    vec2 valley = position.xz;
+    vec2 rotated = mat2(0.8,0.6,-0.6,0.8) * valley;
+    float clouds = texture(mainTexture,rotated / 8250.0).g;
+    vec3 stone = texture(slateTexture,position.zy / vec2(460.0,290.0)).rgb * weight.x
+      + texture(slateTexture,rotated / 385.0).rgb * weight.y
+      + texture(slateTexture,position.xy / vec2(510.0,280.0)).rgb * weight.z;
+    vec3 canopy = texture(forestTexture,valley / 1750.0 + vec2(0.08*clouds,0.0)).rgb;
+    float rock = dot(stone,vec3(0.28,0.57,0.15));
+    float detail = texture(mainTexture,(rotated + 0.4*position.y) / 68.0).g;
+    float grain = (detail-0.5)*0.5 + (rock-0.5)*0.85;
     float slope = 1.0 - n.y;
-    float cliff = smoothstep(0.08,0.42,slope);
-    float beach = 1.0-smoothstep(20.0,35.0,position.y);
-    float alpine = smoothstep(1000.0,1650.0,position.y + coverage*130.0);
-    vec3 surface = mix(grass,rock,max(max(cliff,beach),alpine));
-    float talus = smoothstep(600.0,1200.0,position.y) * smoothstep(0.08,0.22,slope) * (1.0-smoothstep(0.35,0.55,slope));
-    vec3 scree = mix(vec3(0.16,0.15,0.13),vec3(0.24,0.23,0.20),coverage) * (0.95+grain*0.1);
-    surface = mix(surface,scree,talus*(0.35+coverage*0.45));
-    float shade = 1.0-max(0.0,dot(n,normalize(vec3(-0.5,0.7,0.45))));
-    float snow = smoothstep(1680.0,2120.0,position.y + coverage*150.0 + shade*230.0) * smoothstep(0.28,0.78,n.y);
-    vec3 snowIce = mix(vec3(0.40,0.58,0.65),vec3(0.76,0.81,0.84),smoothstep(0.45,0.9,n.y));
-    surface = mix(surface,snowIce,snow);
-    float light = 0.32 + 0.9*max(0.0,dot(n,normalize(vec3(-0.5,0.7,0.45))));
-    float haze = smoothstep(4000.0,10000.0,distance(cc_cameraPos.xz,position.xz));
-    return CCFragOutput(vec4(mix(surface*light,vec3(0.32,0.48,0.57),haze),1.0));
+    float cliff = smoothstep(0.05,0.26,slope - grain * 0.18);
+    float height = position.y + grain*450.0 + (canopy.g - 0.28)*480.0;
+    vec3 forest = SRGBToLinear(canopy) * vec3(0.77,1.06,1.1) * (0.78+0.7*clouds);
+    vec3 granite = SRGBToLinear(stone) * vec3(0.83,0.87,0.98) * (0.64+0.68*detail);
+    float high = smoothstep(720.0,1280.0,height);
+    float bank = 1.0 - smoothstep(17.0,52.0,position.y);
+    vec3 surface = mix(forest,granite,max(max(cliff,bank),high));
+    vec3 sun = normalize(vec3(0.72,0.52,-0.65));
+    float diffuse = max(0.0,dot(sun,n));
+    float snow = smoothstep(1160.0,1630.0,height + (1.0-diffuse)*180.0)
+      * smoothstep(0.38,0.87,n.y+grain*0.3);
+    vec3 ice = mix(vec3(0.44,0.57,0.66),vec3(0.84,0.9,0.96),clamp(n.y+grain-0.14,0.0,1.0));
+    surface = mix(surface,ice,snow);
+    float shade = 0.30 + 0.7*smoothstep(0.29,0.61,clouds);
+    vec3 lit = surface*(vec3(0.19,0.29,0.46) * (0.46+0.58*n.y) + vec3(1.75,1.38,0.94)*diffuse*shade);
+    float d = length(cc_cameraPos.xyz - position);
+    float haze = 1.0 - exp(-d * mix(0.00017,0.000055,smoothstep(130.0,1760.0,position.y)));
+    vec3 mist = mix(vec3(0.13,0.24,0.39),vec3(0.41,0.54,0.69),smoothstep(1500.0,9500.0,d));
+    lit = mix(lit,mist,haze);
+    // At altitude, fade each peak into the same line of sight on the sky dome.
+    vec3 ray=normalize(position-cc_cameraPos.xyz);
+    float u=atan(ray.x,-ray.z)/3.14159265+0.5;
+    float polar=acos(clamp(ray.y,-1.0,1.0))*0.30557749;
+    float v=clamp(0.965-(0.48-polar)*2.92,0.006,0.994);
+    vec3 atmosphere=SRGBToLinear(texture(skyTexture,vec2(1.0-abs(mod(u,2.0)-1.0),v)).rgb);
+    atmosphere=mix(atmosphere,vec3(0.55,0.68,0.79),smoothstep(0.455,0.505,polar));
+    lit=mix(lit,atmosphere,smoothstep(5650.0,10100.0,d));
+    return CCFragOutput(vec4(lit,1.0));
   }
 }%

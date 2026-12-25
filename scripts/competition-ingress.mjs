@@ -61,12 +61,12 @@ const internalCompetitionPaths = [
   '/api/competition/v1/me',
   '/api/competition/v1/games/night-overwatch/runs/[a-f0-9-]{36}/resume',
   '/api/competition/v1/games/my-orchard/diary',
-  '/api/competition/v1/games/(?:skybound-odyssey|chase-thief|travel-bund)/runs/[a-f0-9-]{36}/cancel',
+  '/api/competition/v1/games/(?:skybound-odyssey|chase-thief|ashfall-front|vibeJam-myself-nullrange|travel-bund)/runs/[a-f0-9-]{36}/cancel',
   '/api/competition/v1/boards/[A-Za-z0-9][A-Za-z0-9-]{0,79}',
   '/api/competition/v1/rooms(?:/(?:join|[A-F0-9]{12}(?:/(?:ready|leave|rematch|actions|role|initiative))?))?',
   '/api/competition/v1/runs/cops-robbers-realtime(?:/start)?',
   '/api/competition/v1/three-choose-two/(?:board|session(?:/[a-f0-9-]{36}(?:/(?:actions|finish))?)?)',
-  '/api/competition/v1/games/(?:cops-robbers(?:-realtime)?|xiangqi-five|tetracube|skybound-odyssey|cage-rescue|chase-thief|travel-bund|courtyard-chess)/club(?:/(?:friends|messages|wallet|presence|rankings|rooms/[A-F0-9]{12}/emotes))?',
+  '/api/competition/v1/games/(?:cops-robbers(?:-realtime)?|xiangqi-five|tetracube|skybound-odyssey|cage-rescue|chase-thief|ashfall-front|vibeJam-myself-nullrange|travel-bund|courtyard-chess)/club(?:/(?:friends|messages|wallet|presence|rankings|rooms/[A-F0-9]{12}/emotes))?',
   '/api/competition/v1/carrom/club(?:/(?:friends|messages|wallet|presence|rankings|lessons/(?:start|finish)|rooms/[A-F0-9]{12}/emotes))?',
   '/api/competition/v1/carrom/rooms(?:/(?:join|[A-F0-9]{12}(?:/(?:settings|ready|start|rematch|leave|shoot))?))?',
   '/api/competition/v1/games/[A-Za-z0-9][A-Za-z0-9-]{0,79}(?:/match|/history|/leaderboards/[A-Za-z0-9][A-Za-z0-9-]{0,79}|/runs(?:/[a-f0-9-]{36}(?:/(?:actions|finish))?)?|/rooms(?:/(?:join|(?:[0-9]{6}|[A-F0-9]{12})(?:/(?:ready|leave|rematch|actions|role|initiative|spectate|connect))?))?)?',
@@ -77,7 +77,7 @@ export const competitionIngressPaths = internalCompetitionPaths.flatMap((route) 
 ]);
 export const competitionIngressPattern = `^(?:${competitionIngressPaths.join('|')})$`;
 export const managementIngressPattern =
-  '^/api/(?:auth/github(?:/callback)?|session|refresh|logout|control/(?:(?:carrom-announcements|game-announcements/(?:cops-robbers(?:-realtime)?|xiangqi-five|tetracube|skybound-odyssey|cage-rescue|my-orchard|chase-thief|travel-bund|courtyard-chess))(?:/(?:draft|publish))?|catalog|state|audit|deployments|night-runtime|night-release/rollback|night-players/(?:query|detail)|rollback|revisions(?:/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}/publish)?|members(?:/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}(?:/delete)?)?|roles(?:/[a-z][a-z0-9-]{0,47}(?:/delete)?)?))$';
+  '^/api/(?:auth/github(?:/callback)?|session|refresh|logout|control/(?:(?:carrom-announcements|game-announcements/(?:cops-robbers(?:-realtime)?|xiangqi-five|tetracube|skybound-odyssey|cage-rescue|my-orchard|chase-thief|ashfall-front|vibeJam-myself-nullrange|travel-bund|courtyard-chess))(?:/(?:draft|publish))?|catalog|state|audit|deployments|night-runtime|night-release/rollback|night-players/(?:query|detail)|rollback|revisions(?:/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}/publish)?|members(?:/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}(?:/delete)?)?|roles(?:/[a-z][a-z0-9-]{0,47}(?:/delete)?)?))$';
 
 export function renderAdminCaddy(ingress) {
   const config = validateIngress(ingress);

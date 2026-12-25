@@ -474,6 +474,8 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     'chase-thief',
     'travel-bund',
     'courtyard-chess',
+    'ashfall-front',
+    'vibeJam-myself-nullrange',
   ];
   await page.route(
     /\/api\/control\/carrom-announcements(?:\/(?:draft|publish))?\?view=linked$/,
@@ -506,7 +508,7 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     },
   );
   await page.route(
-    /\/api\/control\/(?:carrom-announcements|game-announcements\/[a-z-]+)(?:\/(?:draft|publish))?$/,
+    /\/api\/control\/(?:carrom-announcements|game-announcements\/(?:[a-z-]+|vibeJam-myself-nullrange))(?:\/(?:draft|publish))?$/,
     async (route) => {
       const req = route.request();
       const game = new URL(req.url()).pathname.split('/game-announcements/')[1]?.split('/')[0];
@@ -605,6 +607,8 @@ export async function checkCarromAnnouncements(page, width, evidence) {
     ['小贼哪里跑', 'chase-thief'],
     ['外滩漫游', 'travel-bund'],
     ['童年石子棋', 'courtyard-chess'],
+    ['灰烬防线', 'ashfall-front'],
+    ['零域', 'vibeJam-myself-nullrange'],
     ['我的果园', 'my-orchard'],
   ]) {
     await tap(page.locator('.ant-select').filter({ has: page.locator('#bulletin-game') }));

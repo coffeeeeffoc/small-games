@@ -28,10 +28,14 @@ CCProgram sky-fs %{
   uniform sampler2D mainTexture;
   uniform SkyColor { vec4 tint; };
   vec4 frag () {
-    vec4 color = texture(mainTexture, vec2(1.0 - abs(mod(uv.x, 2.0) - 1.0), uv.y)) * tint;
+    float v = uv.y;
+    #if USE_ATMOSPHERE
+      v = clamp(0.965 - (0.48 - uv.y) * 2.92,0.006,0.994);
+    #endif
+    vec4 color = texture(mainTexture, vec2(1.0 - abs(mod(uv.x, 2.0) - 1.0), v)) * tint;
     color.rgb = SRGBToLinear(color.rgb);
     #if USE_ATMOSPHERE
-      color.rgb = mix(color.rgb, vec3(0.32, 0.48, 0.57), smoothstep(0.36, 0.47, uv.y));
+      color.rgb = mix(color.rgb, vec3(0.55, 0.68, 0.79), smoothstep(0.455, 0.505, uv.y));
     #endif
     return CCFragOutput(color);
   }

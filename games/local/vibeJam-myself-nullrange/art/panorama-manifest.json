@@ -1,11 +1,17 @@
 {
-  "name": "alpine-panorama.png",
-  "format": "PNG",
-  "width": 1774,
-  "height": 887,
-  "bytes": 2429178,
-  "sha256": "4ab4809db8a0222d4f75ffc872cf949e652d95f9578c4fd7965450972610b5f7",
-  "source": "OpenAI generated image exec-14cf3de8-f567-4b03-825f-0a49be9e1009.png, supplied by main session on 2026-10-29; original bytes retained",
+  "name": "cirrus-panorama.jpg",
+  "format": "JPEG",
+  "width": 2172,
+  "height": 724,
+  "bytes": 263113,
+  "sha256": "c177d9045bb9fb7118b804f5a45564152a0f2951d1993e7b7415d0f5c2864564",
+  "source": "Project-generated cirrus panorama, December 2026. See docs/design/sortie/art.md",
   "use": "Unreachable sky and remote alpine panorama only; foreground/midground remain native 3D terrain and GLBs",
-  "runtime": "textures/alpine-panorama/texture; sky-no-fog.effect, mirrored twice around a cylinder with clamped image edges"
+  "runtime": "textures/cirrus-panorama/texture; sky-no-fog.effect, mirrored twice around a cylinder with clamped image edges",
+  "original": {
+    "name": "alpine-panorama.png",
+    "sha256": "4ab4809db8a0222d4f75ffc872cf949e652d95f9578c4fd7965450972610b5f7",
+    "bytes": 2429178,
+    "source": "OpenAI generated image exec-14cf3de8-f567-4b03-825f-0a49be9e1009.png, supplied by main session on 2026-10-29; original bytes retained"
+  }
 }

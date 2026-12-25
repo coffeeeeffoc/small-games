@@ -80,6 +80,7 @@ if (mode === 'stop') {
     '028-chase-thief-club.sql',
     '029-travel-bund-club.sql',
     '030-courtyard-chess-club.sql',
+    '032-sortie-club.sql',
   ]) {
     await psql(
       await readFile(new URL('../infra/migrations/' + file, import.meta.url)),

@@ -73,6 +73,19 @@ it('packages an executable carrom rule with its engine and content, without ship
       'games/local/courtyard-chess/rules/game.mjs',
       'games/local/courtyard-chess/rules/special.mjs',
       'games/local/courtyard-chess/rules/problems.mjs',
+      'platforms/competition/sortie/arena.ts',
+      'games/local/ashfall-front/src/core.mjs',
+      'games/local/ashfall-front/src/duel.mjs',
+      'games/local/ashfall-front/src/levels.mjs',
+      'games/local/ashfall-front/src/weapons.mjs',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/content.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/duel.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/rules.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/terrain.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/flight-geometry.ts',
+      'services/runtime-api/rules/ashfall.mjs',
+      'services/runtime-api/rules/nullrange.mjs',
+      'services/runtime-api/rules/sortie.mjs',
       'services/runtime-api/rules/chase.mjs',
       'services/runtime-api/rules/bund.mjs',
       'games/local/travel-bund/src/night/trail.mjs',
@@ -127,6 +140,8 @@ it('packages an executable carrom rule with its engine and content, without ship
       'tetracube',
       'skybound-odyssey',
       'chase-thief',
+      'ashfall-front',
+      'vibeJam-myself-nullrange',
       'travel-bund',
       'cops-robbers',
       'xiangqi-five',
@@ -137,6 +152,16 @@ it('packages an executable carrom rule with its engine and content, without ship
     ))
       expect(item.create('endless', 123).game.mode).toBe('endless');
 
+    for (const name of ['ashfall', 'nullrange']) {
+      const url = pathToFileURL(
+        path.join(destination, 'services/runtime-api/rules', name + '.mjs'),
+      ).href;
+      const { default: duel } = await import(url);
+      const state = duel.initial(123);
+      expect(duel.result(state).finished).toBe(false);
+      expect(duel.view(state).game).toBeDefined();
+      expect(duel.durationMs).toBe(92500);
+    }
     const chaseUrl = pathToFileURL(
       path.join(destination, 'services/runtime-api/rules/chase.mjs'),
     ).href;

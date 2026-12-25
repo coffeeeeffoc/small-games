@@ -36,7 +36,10 @@ import {
   distanceText,
 } from './core/presentation';
 import type { Insets } from './core/presentation';
+import type { Operations } from './sortie/Operations';
 export type Screen =
+  | 'station'
+  | 'supply'
   | 'home'
   | 'missions'
   | 'prepare'
@@ -58,17 +61,20 @@ export type Control = {
 };
 const C = {
   navy: '#102538',
-  cyan: '#5ed5ce',
-  amber: '#f6bb69',
-  white: '#eef3e5',
+  cyan: '#65e6ff',
+  amber: '#ffb34f',
+  white: '#f6faff',
   muted: '#a9c3ce',
-  red: '#ff8a70',
-  edge: '#8aa7b566',
+  red: '#ff8563',
+  edge: '#79c4e183',
 };
 const color = (hex: string) => new Color().fromHEX(hex);
 const center = Label.HorizontalAlign.CENTER,
   right = Label.HorizontalAlign.RIGHT;
 export class UI {
+  ops!: Operations;
+  adReady = false;
+  adBusy = false;
   root: Node;
   camera: Camera;
   graphics: Graphics;
@@ -78,6 +84,7 @@ export class UI {
   safe = safeBounds(844, 390, ZERO_INSETS, ZERO_INSETS);
   controls: Control[] = [];
   cards: Sprite[] = [];
+  cover: Sprite;
   atlasReady = false;
   private disposed = false;
   labels = new Map<string, Label>();
@@ -85,7 +92,8 @@ export class UI {
   pressed = new Set<string>();
   stick = { x: 0, y: 0 };
   project?: (p: Point) => { x: number; y: number; visible: boolean };
-  targetMarker: { id: number; x: number; y: number; labelY: number } | null = null;
+  navigationBox: { x: number; y: number; w: number; h: number } | null = null;
+  targetMarker: { id: number; x: number; y: number; labelX: number; labelY: number } | null = null;
   constructor(parent: Node) {
     this.root = new Node('FlightUI');
     this.root.layer = Layers.Enum.UI_2D;
@@ -101,6 +109,19 @@ export class UI {
     this.camera.near = 0.1;
     this.camera.far = 2000;
     canvas.cameraComponent = this.camera;
+    const background = new Node('AboveTheStorm');
+    background.layer = Layers.Enum.UI_2D;
+    this.root.addChild(background);
+    background.addComponent(UITransform);
+    this.cover = background.addComponent(Sprite);
+    background.active = false;
+    resources.load('textures/sortie/texture', Texture2D, (err, tex) => {
+      if (err || this.disposed) return;
+      const f = new SpriteFrame();
+      f.texture = tex;
+      this.cover.spriteFrame = f;
+      this.cover.sizeMode = Sprite.SizeMode.CUSTOM;
+    });
     const drawing = new Node('Instruments');
     drawing.layer = Layers.Enum.UI_2D;
     this.root.addChild(drawing);
@@ -594,7 +615,28 @@ export class UI {
       x = a.left,
       y = a.top,
       w = a.width;
-    this.plate(x, y, 202, 76, '#0a202bab', '#6a95a338', 4);
+    const mid = x + w / 2;
+    this.plate(x, y, 202, 76, '#051929df', '#93ccde85', 6);
+    this.line(x + 6, y + 1, x + 72, y + 1, C.cyan, 2);
+    this.plate(mid - 112, y, 224, 44, '#061a2cdb', '#93ccde65', 6);
+    const heading = ((((s.player.yaw * 180) / Math.PI) % 360) + 360) % 360;
+    this.line(mid - 101, y + 45, mid + 101, y + 45, '#173a4dcd', 1.5);
+    for (let m = -6; m <= 6; m++) {
+      const dx = (m * 10 - (heading % 10)) * 1.62;
+      const major = (Math.floor(heading / 10) + m) % 3 === 0;
+      this.line(mid + dx, y + 45, mid + dx, y + 45 + (major ? 7 : 4), '#0d2c3c', 2.2);
+      this.line(mid + dx, y + 45, mid + dx, y + 45 + (major ? 7 : 4), '#e9fdff', 1);
+    }
+    this.polygon(
+      [
+        [mid - 4, y + 46],
+        [mid + 4, y + 46],
+        [mid, y + 51],
+      ],
+      C.amber,
+      '#61340d',
+    );
+    this.plate(mid - 83, a.bottom - 33, 166, 29, '#061627c7', '#91c7d95c', 4);
     for (const [id, name, value, max, dy] of [
       ['shield', '护盾', s.player.shield, s.craft.shield, 17],
       ['plane', '机体', s.player.hull, s.craft.hull, 39],
@@ -605,7 +647,7 @@ export class UI {
       this.plate(
         x + 61,
         y + dy - 4,
-        Math.max(3, (91 * value) / max),
+        Math.min(91, Math.max(3, (91 * value) / max)),
         7,
         id === 'shield' ? C.cyan : '#8adce4',
         '',
@@ -632,10 +674,25 @@ export class UI {
       '',
       C.amber,
     );
-    this.text('objective', objectiveText(s), x + 27, y + 60, 12, C.white, 245);
+    const duel = this.ops.fight;
+    this.text(
+      'objective',
+      duel
+        ? duel.rivalName +
+            '  ·  敌机 ' +
+            Math.ceil(duel.rival.player.hull + duel.rival.player.shield)
+        : objectiveText(s),
+      x + 27,
+      y + 60,
+      12,
+      C.white,
+      174,
+    );
     this.text(
       'speed',
-      `${Math.round(s.player.speed * 3.6)} km/h  ·  海拔 ${Math.round(s.player.y)}m`,
+      duel
+        ? '命中伤害    ' + duel.scores.join('    /    ')
+        : `${Math.round(s.player.speed * 3.6)} km/h  ·  海拔 ${Math.round(s.player.y)}m`,
       x + w / 2 - 105,
       y + 11,
       12,
@@ -643,7 +700,7 @@ export class UI {
       210,
       center,
     );
-    const rx = a.right - 82,
+    const rx = a.right - 99,
       ry = y + 47,
       rr = 43;
     this.circle(rx, ry, rr, '#071e2bba', '#73b6c2', 1.2);
@@ -673,6 +730,8 @@ export class UI {
       cx = x + w / 2,
       cy = this.height * 0.46;
     for (const sign of [-1, 1]) {
+      this.line(cx + sign * 7, cy, cx + sign * 16, cy, '#03202d', 2.4);
+      this.line(cx, cy + sign * 7, cx, cy + sign * 16, '#03202d', 2.4);
       this.line(cx + sign * 7, cy, cx + sign * 15, cy, C.white);
       this.line(cx, cy + sign * 7, cx, cy + sign * 15, C.white);
     }
@@ -700,16 +759,20 @@ export class UI {
     if (target && marker?.visible) {
       const mx = marker.x * this.width,
         my = marker.y * this.height;
-      const labelX = Math.max(a.left + 4, Math.min(a.right - 144, mx - 70));
       const labelY =
-        my - 28 >= a.top + 125 ? Math.min(a.bottom - 75, my - 28) : Math.max(a.top + 125, my + 28);
-      this.targetMarker = { id: target.id, x: mx, y: my, labelY };
+        my - 30 >= a.top + 103 ? Math.min(a.bottom - 82, my - 30) : Math.max(a.top + 103, my + 30);
+      const labelX = Math.max(
+        a.left + (labelY > a.bottom - 129 ? 119 : 4),
+        Math.min(a.right - 140 - (labelY > a.bottom - 188 ? 162 : 6), mx - 70),
+      );
+      this.targetMarker = { id: target.id, x: mx, y: my, labelX, labelY };
       for (const sx of [-1, 1])
         for (const sy of [-1, 1]) {
           this.line(mx + sx * 14, my + sy * 8, mx + sx * 14, my + sy * 14, C.amber);
           this.line(mx + sx * 8, my + sy * 14, mx + sx * 14, my + sy * 14, C.amber);
         }
-      this.rect(labelX, labelY - 10, 140, 20, '#102538dc');
+      this.rect(labelX, labelY - 10, 140, 20, '#071927eb');
+      if (!reduced) this.arc(mx, my, 18, Math.min(1, (s.tick % 72) / 36), C.amber, 1);
       this.text(
         'lock',
         `${target.priority ? '主目标' : '敌机'} ${distanceText(distance(target, s.player))} ${target.y - s.player.y > 80 ? '↑' : target.y - s.player.y < -80 ? '↓' : ''}`,
@@ -803,33 +866,42 @@ export class UI {
       116,
       center,
     );
+    this.navigationBox = null;
     const nav = navigationTarget(s);
     if (nav && !(nav.point === target && marker?.visible)) {
       const navColor = s.enemies.some((e) => e === nav.point && e.priority) ? C.amber : C.cyan;
       const delta =
         Math.atan2(nav.point.x - s.player.x, -(nav.point.z - s.player.z)) - s.player.yaw;
       const heading = Math.atan2(Math.sin(delta), Math.cos(delta));
+      // Keep the pointer accurate but fit its caption inside the corridor between the sticks.
       const nx = cx + Math.max(-150, Math.min(150, heading * 110));
+      const labelWidth = 146;
+      const left = Math.max(
+        a.left + 121,
+        Math.min(a.right - 163 - labelWidth, nx - labelWidth * 0.5),
+      );
+      const top = Math.min(a.bottom - 84, cy + 74);
+      this.navigationBox = { x: left, y: top, w: labelWidth, h: 20 };
       this.polygon(
         [
-          [nx, cy + 61],
-          [nx + 5, cy + 66],
-          [nx, cy + 71],
-          [nx - 5, cy + 66],
+          [nx, top - 13],
+          [nx + 5, top - 8],
+          [nx, top - 3],
+          [nx - 5, top - 8],
         ],
         '',
         navColor,
         1.5,
       );
-      this.rect(nx - 85, cy + 74, 170, 20, '#102538dc');
+      this.rect(left, top, labelWidth, 20, '#102538dc');
       this.text(
         'navigation',
         `${heading < -0.3 ? '‹ ' : heading > 0.3 ? '› ' : ''}${nav.label} ${distanceText(distance(nav.point, s.player))} ${nav.point.y - s.player.y > 80 ? '↑' : nav.point.y - s.player.y < -80 ? '↓' : ''}`,
-        nx - 85,
-        cy + 84,
+        left,
+        top,
         11,
         navColor,
-        170,
+        labelWidth,
         center,
       );
     }
@@ -868,12 +940,22 @@ export class UI {
         true,
       );
     }
-    this.rect(cx - 72, y + 19, 144, 20, '#102538c9');
+    this.text(
+      'bearing',
+      String(Math.round(heading) % 360).padStart(3, '0') + '°',
+      mid - 103,
+      y + 31,
+      11,
+      C.cyan,
+      46,
+      center,
+      true,
+    );
     this.text(
       'clearance',
       `离地 ${Math.max(0, Math.round(s.player.y - Math.max(WATER_LEVEL, terrainHeight(s.player.x, s.player.z))))}m`,
       cx - 70,
-      y + 29,
+      y + 31,
       11,
       C.white,
       140,
@@ -881,13 +963,30 @@ export class UI {
     );
     this.text(
       'timer',
-      `${Math.ceil(s.mission.timeLimit - s.tick * DT)}s`,
-      x + 212,
-      y + 39,
+      duel ? duel.remaining + 's' : `${Math.ceil(s.mission.timeLimit - s.tick * DT)}s`,
+      mid + 50,
+      y + 31,
       11,
-      C.white,
-      55,
+      C.amber,
+      51,
+      right,
+      true,
     );
+    const damage = s.impacts.find(
+      (e) => (e.kind === 'damage' || e.kind === 'shield') && s.tick - e.tick < 21,
+    );
+    if (damage) {
+      const edge = damage.kind === 'shield' ? '#69dfff' : '#ff6036';
+      for (const side of [0, 1])
+        for (let i = 0; i < 5; i++)
+          this.rect(
+            side ? this.width - (i + 1) * 5 : i * 5,
+            0,
+            5,
+            this.height,
+            edge + ['aa', '65', '42', '27', '13'][i],
+          );
+    }
     const hit = !reduced && s.impacts.some((e) => e.kind === 'hit' && s.tick - e.tick < 12);
     if (hit) {
       for (const a of [-1, 1])
@@ -918,32 +1017,109 @@ export class UI {
     this.controls = [];
     this.seen.clear();
     this.graphics.clear();
+    const o = this.ops;
+    C.amber =
+      ({ polar: '#79dbff', copper: '#ffcb5b' } as Record<string, string>)[o.gear['主题色']] ||
+      '#ffb34f';
+    this.cover.node.active =
+      (screen === 'home' || !!o.current) && !o.inspecting && !!this.cover.spriteFrame;
+    if (this.cover.node.active) {
+      const ratio = 2.196;
+      const width = Math.max(this.width, this.height * ratio);
+      this.cover.node.getComponent(UITransform)!.setContentSize(width, width / ratio);
+      this.cover.node.setPosition((this.width - width) * 0.24, 0);
+    }
     for (const card of this.cards) card.node.active = false;
-    if (screen === 'playing') this.hud(s, practice, p.reduced);
-    if (screen === 'home') {
-      this.shade('left', 0.79);
+    if (o.current) {
+      if (!o.inspecting) this.rect(0, 0, this.width, this.height, '#051924c7');
+      o.paint(this);
+    } else if (screen === 'playing') this.hud(s, practice, p.reduced);
+    else if (screen === 'home') {
+      const left = x + 17,
+        col = Math.min(265, w * 0.455),
+        ph = Math.max(46, 44 / this.scale);
+      const row = b - 3 * ph - 26;
+      this.shade('left', 0.47);
+      this.icon('plane', left + 13, row - 135, 22, C.cyan);
       this.text(
-        'brand',
-        '零 域',
-        x + 22,
-        y + h * 0.22,
-        64,
-        C.white,
-        270,
+        'latin',
+        'N U L L    R A N G E',
+        left + 36,
+        row - 135,
+        15,
+        C.cyan,
+        210,
         Label.HorizontalAlign.LEFT,
         true,
       );
-      this.text('latin', 'N U L L   R A N G E', x + 26, y + h * 0.36, 15, C.white, 280);
-      this.line(x + 25, y + h * 0.43, x + 206, y + h * 0.43, C.edge);
-      this.text('subtitle', '穿越群峰，守住这片天空。', x + 26, y + h * 0.49, 13, C.muted, 280);
-      this.lightButton('settings', '设置', x + 8, b - 101);
-      this.lightButton('help', '帮助', x + 8, b - 50);
-      const bw = Math.min(220, (w - 170) / 2 - 8),
-        bx = a.right - 2 * bw - 12;
-      this.button('missions', '单机任务', bx, b - 58, bw, 54, true, 'missions');
-      this.button('online', '玩家对战', bx + bw + 12, b - 58, bw, 54, false, 'online');
-      if (p.best > 0)
-        this.text('best', `本机纪录  ${p.best}`, a.right - 160, b - 77, 12, C.white, 160, right);
+      this.text(
+        'brand',
+        '零 域',
+        left,
+        row - 83,
+        67,
+        C.white,
+        258,
+        Label.HorizontalAlign.LEFT,
+        true,
+      );
+      this.labels.get('brand')!.isItalic = true;
+      this.line(left + 3, row - 26, left + 31, row - 26, C.amber, 3);
+      this.text(
+        'subtitle',
+        '破云截击   /   ' + Object.keys(p.completed).length + '  ·  06',
+        left + 42,
+        row - 26,
+        14,
+        '#dceefa',
+        230,
+      );
+      this.button('missions', '任务出击', left, row, col, ph, true, 'missions');
+      this.button('online', '空中对决', left, row + ph + 9, col, ph, false, 'online');
+      this.button(
+        'station',
+        o.unread ? '中队 · 新消息' : '中队基地',
+        left,
+        row + 2 * ph + 18,
+        col,
+        ph,
+        false,
+        'shield',
+      );
+      for (const [i, id, label] of [
+        [0, 'settings', '设置'],
+        [1, 'help', '指引'],
+      ] as const) {
+        const xx = a.right - 2 * ph - 12 + i * (ph + 10);
+        this.hot(id, label, xx, y + 4, ph, ph);
+        this.plate(xx, y + 4, ph, ph, this.pressed.has(id) ? '#23768c' : '#071a2ade', '#c7eefe80');
+        this.icon(id, xx + ph / 2, y + 4 + ph / 2, 21);
+      }
+      const identityW = Math.min(w * 0.42, 218);
+      this.plate(a.right - identityW, b - 38, identityW, 33, '#061a2edb', C.edge, 4);
+      this.text(
+        'online-status',
+        o.status + '    ◈ ' + o.team.wallet.balance,
+        a.right - identityW + 8,
+        b - 22,
+        14,
+        C.white,
+        identityW - 16,
+        right,
+      );
+      if (p.best > 0) {
+        this.plate(a.right - 148, b - 74, 148, 30, '#061a2edb', C.edge, 4);
+        this.text(
+          'best',
+          (o.team.online ? '中队纪录   ' : '本机纪录   ') + p.best,
+          a.right - 140,
+          b - 59,
+          13,
+          C.white,
+          128,
+          right,
+        );
+      }
     } else if (screen === 'paused') {
       this.controls = [];
       this.rect(0, 0, this.width, this.height, '#04131cb0');
@@ -955,7 +1131,8 @@ export class UI {
       this.text('title', '暂  停', px, py + 34, 27, C.white, pw, center, true);
       this.line(px + 24, py + 60, px + pw - 24, py + 60, C.edge);
       this.button('resume', '继续行动', px + 24, py + 77, pw - 48, 48, true);
-      this.button('settings', '设置', px + 24, py + 137, pw - 48, 46);
+      this.button('settings', '设置', px + 24, py + 137, this.adReady ? 80 : pw - 48, 46);
+      if (this.adReady) this.button('supply', '广告补给', px + 111, py + 137, 103, 46);
       this.button('home', '返回机库', px + 24, py + 195, pw - 48, 46);
     } else if (screen === 'missions') {
       this.header('任务选择', 'home');
@@ -1041,6 +1218,9 @@ export class UI {
       );
     } else if (screen === 'prepare') {
       this.shade('right', 0.94);
+      this.plate(x, y, w * 0.52, 48, '#031a2ac9', C.edge);
+      this.plate(x + w * 0.55, y + 49, w * 0.45, 218, '#02182bc2', '#91b3c655');
+      this.plate(x, b - 57, w * 0.52, 51, '#041728c5', C.edge);
       this.hot('back', '返回任务', x, y, 46, 46);
       this.icon('back', x + 23, y + 23, 22, C.amber);
       this.text(
@@ -1105,20 +1285,24 @@ export class UI {
           '',
           !unlocked,
         );
+        if (!unlocked) {
+          this.button('trial:' + c.id, '试飞', x + i * (sw + 6), b - 186, sw, 46);
+        }
+        this.plate(x + i * (sw + 6), b - 138, sw, 25, '#021725e5', '', 4);
         this.text(
           'craft-unlock' + i,
           unlocked ? '已解锁' : `通过第 ${c.id === 'kestrel' ? 2 : 4} 关`,
           x + i * (sw + 6),
-          b - 122,
-          10,
-          C.muted,
+          b - 125,
+          12,
+          C.white,
           sw,
           center,
         );
       }
       this.button(
         'start',
-        '部署任务',
+        o.assist || o.gearTrial ? '开始特训' : '部署任务',
         dx,
         b - 53,
         dw,
@@ -1199,9 +1383,10 @@ export class UI {
       this.text(
         'result-practice',
         practice
-          ? '开发试玩 · 不记录成绩与解锁'
+          ? '试玩或辅助 · 不记录成绩与解锁'
           : s.status === 'won'
-            ? `已记录 ${s.mission.title} · ${p.completed[s.mission.id]?.medal || 0} 星`
+            ? o.settlement ||
+              `已记录 ${s.mission.title} · ${p.completed[s.mission.id]?.medal || 0} 星`
             : '失败不解锁 · 可立即重试',
         x + 10,
         b - 23,
@@ -1368,51 +1553,44 @@ export class UI {
         false,
         2,
       );
-    } else if (screen === 'online') {
-      this.header('玩家对战', 'back');
-      const pw = Math.min(510, w - 60),
+    } else if (screen === 'supply') {
+      this.rect(0, 0, this.width, this.height, '#02121cbf');
+      const pw = Math.min(450, w - 26),
         px = x + (w - pw) / 2,
-        py = y + 83;
-      this.plate(px, py, pw, h - 100, '#071b2bd9', C.edge, 10);
-      this.icon('online', px + pw / 2, py + 40, 36, C.amber);
+        py = y + h * 0.5 - 119;
+      this.plate(px, py, pw, 238, '#071c2bf5', C.edge);
+      this.text('supply-title', '空中补给', px + 17, py + 39, 25, C.amber, pw - 34, center, true);
       this.text(
-        'online-title',
-        '玩家对战尚未开放',
-        px + 20,
-        py + 88,
-        23,
-        C.white,
-        pw - 40,
-        center,
-        true,
-      );
-      this.text(
-        'online-body',
-        '开放后可与另一位真实玩家同场对战。\n现在可以先在单机任务中熟悉飞行。',
-        px + 26,
-        py + 137,
+        'supply-help',
+        '完整观看一次广告，获得 40 护盾和 2 枚导弹。\n本局限一次，使用后不解锁任务或计入排名。',
+        px + 15,
+        py + 108,
         15,
-        C.muted,
-        pw - 52,
+        C.white,
+        pw - 30,
         center,
         false,
         2,
       );
+      this.button('cancel', '返回暂停', px + 14, py + 163, pw / 2 - 20, 52);
       this.button(
-        'missions',
-        '前往单机任务',
-        px + pw / 2 - 120,
-        py + 186,
-        240,
-        49,
+        'claim',
+        this.adBusy ? '正在播放' : '观看广告',
+        px + pw / 2 + 6,
+        py + 163,
+        pw / 2 - 20,
+        52,
         true,
-        'missions',
+        '',
+        this.adBusy,
       );
     }
+    if (!o.current) o.overlay(this);
     for (const [id, l] of this.labels) if (!this.seen.has(id)) l.node.active = false;
   }
   dispose() {
     this.disposed = true;
+    this.cover.spriteFrame?.destroy();
     for (const c of this.cards) c.spriteFrame?.destroy();
     this.root.destroy();
     this.camera.node.destroy();

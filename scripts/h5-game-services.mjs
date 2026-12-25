@@ -18,6 +18,8 @@ export const h5BasicServiceGames = [
   'my-orchard',
   'cage-rescue',
   'chase-thief',
+  'ashfall-front',
+  'vibeJam-myself-nullrange',
   'travel-bund',
 ];
 
@@ -65,7 +67,15 @@ export async function prepareGameServices(
     `globalThis.__COMPETITION_CONFIG__ = Object.freeze(${JSON.stringify(config)});\n`,
   );
   if (
-    ['skybound-odyssey', 'my-orchard', 'cage-rescue', 'chase-thief', 'travel-bund'].includes(game)
+    [
+      'skybound-odyssey',
+      'my-orchard',
+      'cage-rescue',
+      'chase-thief',
+      'travel-bund',
+      'ashfall-front',
+      'vibeJam-myself-nullrange',
+    ].includes(game)
   ) {
     // Each game imports the shared client itself with an IndexedDB
     // identity adapter. A second bootstrap would open a different guest.

@@ -19,6 +19,7 @@ if (
     'tetracube',
     'place-and-clear',
     'ashfall-front',
+    'vibeJam-myself-nullrange',
     'bullet-garden',
     'tower-brake',
     'tianxia-chalu',

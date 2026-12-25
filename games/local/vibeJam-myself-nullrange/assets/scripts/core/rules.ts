@@ -367,7 +367,7 @@ function hit(s: State, e: Enemy, amount: number) {
       y: e.y,
       z: e.z,
       id: s.nextId++,
-      life: s.mission.objective.kind === 'recover' ? Infinity : 80,
+      life: s.mission.objective.kind === 'recover' ? s.mission.timeLimit + 1 : 80,
     });
   }
 }

@@ -1,7 +1,15 @@
 {
   "source": "Original AI-generated granite albedo, image_gen",
   "sourceFile": "exec-11a68d13-e18f-4022-acb0-0b5d3ddfe874.png",
-  "name": "granite-albedo.png",
-  "sha256": "2a5809d84b41691303050f0f587266881d4e2040c1b9e1319604e652f0f1ecfe",
-  "usage": "Triplanar base color on native terrain, rock and distant ridge meshes; no landscape backdrop"
+  "name": "granite-albedo.jpg",
+  "sha256": "1c29f1c495355b44681cdabbeb76f9bae7ae657d01376969da1d4ad98e3936b0",
+  "usage": "Triplanar base color on native terrain, rock and distant ridge meshes; no landscape backdrop",
+  "original": {
+    "name": "granite-albedo.png",
+    "sha256": "2a5809d84b41691303050f0f587266881d4e2040c1b9e1319604e652f0f1ecfe",
+    "bytes": 4526632
+  },
+  "width": 1254,
+  "height": 1254,
+  "bytes": 990773
 }

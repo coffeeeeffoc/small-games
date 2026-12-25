@@ -235,7 +235,65 @@ const reviewedCleanupDeletions = Object.freeze({
   'games/local/cops-robbers/scripts/generate-levels.mjs':
     '5792406bf617165e74a34887cb045b582416c657c03b402bd942b00f4e758bc7',
 });
+// Only the original seven PNGs and their Creator sidecars moved out of resources.
+// Their Git blobs and modes are invariant. Both games still run their full checks.
 const creatorScriptMoves = Object.freeze({
+  'games/local/ashfall-front/assets/resources/art/far.png': {
+    to: 'games/local/ashfall-front/art/source/far.png',
+    blob: '87be94642da9ba68a41ed1f5e9569f8e4dbf0594',
+  },
+  'games/local/ashfall-front/assets/resources/art/far.png.meta': {
+    to: 'games/local/ashfall-front/art/source/far.png.meta',
+    blob: '84c665dc29d198e0baef1bc487b2f6ce5e123fda',
+  },
+  'games/local/ashfall-front/assets/resources/art/mid-0.png': {
+    to: 'games/local/ashfall-front/art/source/mid-0.png',
+    blob: 'c60ad9ab975bf6d4772b95a3aa94ce15ed559b3f',
+  },
+  'games/local/ashfall-front/assets/resources/art/mid-0.png.meta': {
+    to: 'games/local/ashfall-front/art/source/mid-0.png.meta',
+    blob: 'e30e203a8dd5c780636ff5958c8dbfa74a6471eb',
+  },
+  'games/local/ashfall-front/assets/resources/art/mid-1.png': {
+    to: 'games/local/ashfall-front/art/source/mid-1.png',
+    blob: 'a63e61135cc920c19f7b3f9f5125e2dbaa84abdd',
+  },
+  'games/local/ashfall-front/assets/resources/art/mid-1.png.meta': {
+    to: 'games/local/ashfall-front/art/source/mid-1.png.meta',
+    blob: '11cb2aaeacaf5de8273c8629ae7f6719a177f7f3',
+  },
+  'games/local/ashfall-front/assets/resources/art/mid-2.png': {
+    to: 'games/local/ashfall-front/art/source/mid-2.png',
+    blob: '43589657b95c6ddc811a8cba4575bf866012b72a',
+  },
+  'games/local/ashfall-front/assets/resources/art/mid-2.png.meta': {
+    to: 'games/local/ashfall-front/art/source/mid-2.png.meta',
+    blob: 'd47231955ec12969512503aa25bed88008799073',
+  },
+  'games/local/vibeJam-myself-nullrange/assets/resources/textures/alpine-panorama.png': {
+    to: 'games/local/vibeJam-myself-nullrange/art/source/alpine-panorama.png',
+    blob: '302b39f480327f991dbbf53b1ae619b12fc62b7a',
+  },
+  'games/local/vibeJam-myself-nullrange/assets/resources/textures/alpine-panorama.png.meta': {
+    to: 'games/local/vibeJam-myself-nullrange/art/source/alpine-panorama.png.meta',
+    blob: '5676a681943e06bd11fca5a921df9b8cd93b39ae',
+  },
+  'games/local/vibeJam-myself-nullrange/assets/resources/textures/granite-albedo.png': {
+    to: 'games/local/vibeJam-myself-nullrange/art/source/granite-albedo.png',
+    blob: '700bbffe05ca161aa96d2aaac366ef309285d6b5',
+  },
+  'games/local/vibeJam-myself-nullrange/assets/resources/textures/granite-albedo.png.meta': {
+    to: 'games/local/vibeJam-myself-nullrange/art/source/granite-albedo.png.meta',
+    blob: '60a64b90a99bacbd2be057a059c0dc24982a4f45',
+  },
+  'games/local/vibeJam-myself-nullrange/assets/resources/textures/mission-atlas.png': {
+    to: 'games/local/vibeJam-myself-nullrange/art/source/mission-atlas.png',
+    blob: 'c652e645ca8a27021f9ffa0797ed699315aefd8c',
+  },
+  'games/local/vibeJam-myself-nullrange/assets/resources/textures/mission-atlas.png.meta': {
+    to: 'games/local/vibeJam-myself-nullrange/art/source/mission-atlas.png.meta',
+    blob: '851ec56099f470931942e5bbdcfe783b6fed82fb',
+  },
   'games/local/vibeJam-myself-nullrange/dev-mode.js': {
     to: 'games/local/vibeJam-myself-nullrange/scripts/dev-mode.js',
     hash: 'fcc49bdcc071a234df52081bbb6f09ce0a002e4c633403cb460724c921cb4b39',
@@ -259,6 +317,8 @@ const creatorScriptMoves = Object.freeze({
 });
 export function isReviewedCreatorScriptMove({
   change,
+  readBaseEntry,
+  readHeadEntry,
   readBase,
   readHead,
   headHasPath,
@@ -280,6 +340,17 @@ export function isReviewedCreatorScriptMove({
       gameSources.filter((s) => s === source).length !== 1
     )
       return false;
+    if (review.blob) {
+      const entry = (file) => '100644 blob ' + review.blob + '\t' + file + '\n';
+      return (
+        headHasPath(from) === false &&
+        headHasPath(to) === true &&
+        readBaseEntry(from) === entry(from) &&
+        readBaseEntry(to) === '' &&
+        readHeadEntry(from) === '' &&
+        readHeadEntry(to) === entry(to)
+      );
+    }
     const hash = (value) => createHash('sha256').update(value).digest('hex');
     return (
       headHasPath(from) === false &&

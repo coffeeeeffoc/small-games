@@ -22,6 +22,8 @@ export const CONTROL_GAME_IDS = [
   'chase-thief',
   'travel-bund',
   'courtyard-chess',
+  'ashfall-front',
+  'vibeJam-myself-nullrange',
 ] as const;
 export type ControlGameId = (typeof CONTROL_GAME_IDS)[number];
 export const controlStateSchema = z.enum(['enabled', 'draining', 'disabled']);
@@ -68,6 +70,8 @@ export const storedControlSnapshotSchema = controlSnapshotSchema.extend({
     .refine((games) => {
       const size = Object.keys(games).length;
       return (
+        // Schema 11 appends the two action games together. No one-game intermediate catalog exists.
+        size !== CONTROL_GAME_IDS.indexOf('vibeJam-myself-nullrange') &&
         size >= firstCatalogSize &&
         CONTROL_GAME_IDS.every((id, index) =>
           index < size ? games[id] !== undefined : !Object.hasOwn(games, id),
@@ -86,6 +90,8 @@ export function normalizeControlSnapshot(value: unknown): ControlSnapshot {
     'chase-thief': 'disabled' as const,
     'travel-bund': 'disabled' as const,
     'courtyard-chess': 'disabled' as const,
+    'ashfall-front': 'disabled' as const,
+    'vibeJam-myself-nullrange': 'disabled' as const,
     ...parsed.games,
   };
   return {

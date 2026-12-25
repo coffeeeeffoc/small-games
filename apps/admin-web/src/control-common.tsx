@@ -133,4 +133,6 @@ export const gameNames: Record<string, string> = {
   'chase-thief': '小贼哪里跑',
   'travel-bund': '外滩漫游',
   'courtyard-chess': '童年石子棋',
+  'ashfall-front': '灰烬防线',
+  'vibeJam-myself-nullrange': '零域',
 };

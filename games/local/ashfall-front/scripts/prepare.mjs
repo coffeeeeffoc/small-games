@@ -1,3 +1,4 @@
+import { stageSortie } from '../../../../platforms/competition/sortie/stage.mjs';
 import { mkdir, readFile, writeFile, readdir, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,7 @@ export function compressedUuid(uuid) {
   return result;
 }
 export async function prepare() {
+  await stageSortie(root);
   await mkdir(path.join(root, 'assets/scenes'), { recursive: true });
   await mkdir(path.join(root, 'assets/resources'), { recursive: true });
   const scene = [
@@ -52,46 +54,8 @@ export async function prepare() {
     path.join(root, 'assets/scenes/main.scene'),
     JSON.stringify(scene, null, 2) + '\n',
   );
-  for (const [name, frequency] of Object.entries({
-    shoot: 180,
-    hit: 330,
-    explode: 70,
-    jump: 440,
-    checkpoint: 660,
-    lose: 150,
-    win: 880,
-  })) {
-    const rate = 16000,
-      count = name === 'wind' ? rate * 2 : Math.round(rate * 0.24),
-      bytes = Buffer.alloc(44 + count * 2);
-    bytes.write('RIFF', 0);
-    bytes.writeUInt32LE(bytes.length - 8, 4);
-    bytes.write('WAVEfmt ', 8);
-    bytes.writeUInt32LE(16, 16);
-    bytes.writeUInt16LE(1, 20);
-    bytes.writeUInt16LE(1, 22);
-    bytes.writeUInt32LE(rate, 24);
-    bytes.writeUInt32LE(rate * 2, 28);
-    bytes.writeUInt16LE(2, 32);
-    bytes.writeUInt16LE(16, 34);
-    bytes.write('data', 36);
-    bytes.writeUInt32LE(count * 2, 40);
-    let noise = 0,
-      seed = 17;
-    for (let i = 0; i < count; i++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      noise = noise * 0.96 + (seed / 4294967296 - 0.5) * 0.04;
-      const t = i / rate,
-        envelope = Math.sin((Math.PI * i) / count) ** 2;
-      const value = frequency
-        ? Math.sin(2 * Math.PI * frequency * t) * Math.exp(-t * 15) * envelope
-        : noise * envelope;
-      bytes.writeInt16LE(Math.round(value * 14000), 44 + i * 2);
-    }
-    await writeFile(path.join(root, 'assets/resources', name + '.wav'), bytes);
-  }
   await mkdir(path.join(root, 'assets/scripts/core'), { recursive: true });
-  for (const name of ['core', 'levels', 'progress', 'host', 'rewards', 'weapons']) {
+  for (const name of ['core', 'duel', 'levels', 'progress', 'host', 'rewards', 'weapons']) {
     const source = await readFile(path.join(root, 'src', name + '.mjs'), 'utf8');
     await writeFile(
       path.join(root, 'assets/scripts/core', name + '.js'),
@@ -125,6 +89,7 @@ export async function prepare() {
           '.ts': 'typescript',
           '.js': 'javascript',
           '.png': 'image',
+          '.jpg': 'image',
           '.scene': 'scene',
           '.wav': 'audio-clip',
         }[ext];
@@ -138,9 +103,9 @@ export async function prepare() {
       'audio-clip': '1.0.12',
     }[importer];
     const meta = { ver, importer, imported: true, uuid, files: [], subMetas: {}, userData: {} };
-    if (ext === '.png') {
-      meta.files = ['.json', '.png'];
-      meta.userData = { type: 'texture', hasAlpha: false, redirect: uuid + '@6c48a' };
+    if (ext === '.png' || ext === '.jpg') {
+      meta.files = ['.json', ext];
+      meta.userData = { type: 'texture', hasAlpha: ext === '.png', redirect: uuid + '@6c48a' };
       meta.subMetas['6c48a'] = {
         ver: '1.0.22',
         importer: 'texture',

@@ -432,6 +432,8 @@ export async function buildH5Packages(
       'place-and-clear': 'PLACE_AND_CLEAR_PREBUILT_DIR',
       'bullet-garden': 'BULLET_GARDEN_PREBUILT_DIR',
       'tower-brake': 'TOWER_BRAKE_PREBUILT_DIR',
+      'ashfall-front': 'ASHFALL_FRONT_PREBUILT_DIR',
+      'vibeJam-myself-nullrange': 'NULLRANGE_PREBUILT_DIR',
       'tianxia-chalu': 'TIANXIA_PREBUILT_DIR',
     }[game];
     let prebuilt;
@@ -466,6 +468,8 @@ export async function buildH5Packages(
           'place-and-clear',
           'bullet-garden',
           'tower-brake',
+          'ashfall-front',
+          'vibeJam-myself-nullrange',
           'tianxia-chalu',
         ].includes(game)
       )

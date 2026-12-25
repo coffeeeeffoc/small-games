@@ -18,7 +18,7 @@ SPECS = {
 CONTROL_GAMES = ('cops-robbers', 'cops-robbers-realtime', 'letters-words2',
                  'vibeJam-myself-history-guess', 'xiangqi-five', 'flick-arena',
                  'carrom-club', 'cage-rescue', 'tower-brake', 'three-choose-two',
-                 'carding-car', 'night-overwatch', 'tetracube', 'skybound-odyssey', 'my-orchard','chase-thief','travel-bund','courtyard-chess')
+                 'carding-car', 'night-overwatch', 'tetracube', 'skybound-odyssey', 'my-orchard','chase-thief','travel-bund','courtyard-chess','ashfall-front','vibeJam-myself-nullrange')
 IMAGE_ID = r'sha256:[a-f0-9]{64}'
 CONTAINER_ID = r'[a-f0-9]{64}'
 LABEL = 'io.small-games.image-authority'
@@ -180,9 +180,9 @@ def owned_probe_output(image, script):
                 raise failure('AUTHORITY_PROBE_CLEANUP_FAILED', error) from error
 
 
-def image_capability(service, image, *, control_catalog=9, night_operations=True):
+def image_capability(service, image, *, control_catalog=10, night_operations=True):
     require(service in SPECS, 'AUTHORITY_IMAGE_REQUIRED')
-    require(type(control_catalog) is int and control_catalog in (3, 4, 5, 6, 7, 8, 9), 'AUTHORITY_IMAGE_REQUIRED')
+    require(type(control_catalog) is int and control_catalog in (3, 4, 5, 6, 7, 8, 9, 10), 'AUTHORITY_IMAGE_REQUIRED')
     require(type(night_operations) is bool and (control_catalog == 4 or night_operations == (control_catalog >= 5)), 'AUTHORITY_IMAGE_REQUIRED')
     module, export, floor, functions = SPECS[service]
     catalog_probe = ''
@@ -191,7 +191,7 @@ def image_capability(service, image, *, control_catalog=9, night_operations=True
             'const {createRequire}=await import("node:module");'
             'const {pathToFileURL}=await import("node:url");'
             'const kit=await import(pathToFileURL(createRequire(' + json.dumps(module) + ').resolve("@coffeeeeffoc/service-kit")).href);'
-            'const expected=' + json.dumps(CONTROL_GAMES[:{3:12, 4:13, 5:14, 6:15, 7:16, 8:17, 9:18}[control_catalog]]) + ';'
+            'const expected=' + json.dumps(CONTROL_GAMES[:{3:12, 4:13, 5:14, 6:15, 7:16, 8:17, 9:18, 10:20}[control_catalog]]) + ';'
             'const ids=kit.CONTROL_GAME_IDS;'
             'if(!Array.isArray(ids)||ids.length!==expected.length||new Set(ids).size!==expected.length||expected.some(id=>!ids.includes(id)))throw new Error();'
             'kit.controlSnapshotSchema.parse({apiOrigins:[],games:Object.fromEntries(expected.map(id=>[id,"disabled"]))});'
@@ -234,7 +234,7 @@ def image_capability(service, image, *, control_catalog=9, night_operations=True
     return {'image': image, **versions}
 
 
-def require_images(images, failure='AUTHORITY_IMAGE_REQUIRED', *, control_catalog=9, night_operations=True):
+def require_images(images, failure='AUTHORITY_IMAGE_REQUIRED', *, control_catalog=10, night_operations=True):
     require(isinstance(images, dict) and images and set(images) <= set(SPECS), failure)
     try:
         return {name: image_capability(name, image, control_catalog=control_catalog, night_operations=night_operations) for name, image in images.items()}

@@ -14,6 +14,7 @@ test('SVG checkout line endings are normalized while source and binary changes i
     'package.json',
     'tsconfig.json',
     'src/core.mjs',
+    'src/duel.mjs',
     'src/levels.mjs',
     'src/progress.mjs',
     'src/host.mjs',

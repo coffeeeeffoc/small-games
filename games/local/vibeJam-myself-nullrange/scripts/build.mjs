@@ -1,3 +1,4 @@
+import { prepareH5Ads } from '../../../../scripts/h5-ad-config.mjs';
 import { mkdir, writeFile, readFile, cp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -95,6 +96,7 @@ if (target === 'web-mobile' && process.env.NULLRANGE_PREBUILT_DIR) {
   await cp(path.join(root, 'scripts/dev-mode.js'), path.join(out, 'dev-mode.js'));
   for (const file of ['host.js', 'icon.png'])
     await cp(path.join(root, 'startup', file), path.join(out, file));
+  await prepareH5Ads('vibeJam-myself-nullrange', out);
   const declarations = await readFile(
     path.join(editorRoot, 'resources/resources/3d/engine/bin/.declarations/cc.d.ts'),
   );

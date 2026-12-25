@@ -39,6 +39,26 @@ try {
     );
     return p;
   };
+  const archive = async (raw) => {
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('vibeJam-myself-nullrange-sortie', 1);
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('progress', raw === undefined ? 'readonly' : 'readwrite');
+        const store = tx.objectStore('progress');
+        const key = 'nullrange-progress-v1';
+        const q = raw === undefined ? store.get(key) : store.put(raw, key);
+        tx.oncomplete = () => resolve(q.result);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  };
+  const saved = async (page) => JSON.parse(await page.evaluate(archive));
   const snap = (p) => p.evaluate(() => SmallGamesDev.inspect().game);
   const tap = async (p, id) => {
     const s = await snap(p),
@@ -84,18 +104,25 @@ try {
   await tap(a, 'sound');
   await tap(a, 'reduced');
   await tap(b, 'sensitivity');
+  assert.equal((await saved(a)).version, 1, 'blocked callbacks do not bypass the lock');
+  await a.evaluate(() => releaseProgressLock());
+  const deadline = Date.now() + 12000;
+  let migrated;
+  do {
+    await a.waitForTimeout(120);
+    migrated = await saved(a);
+    if (
+      migrated.version === 2 &&
+      migrated.muted &&
+      migrated.reduced &&
+      migrated.sensitivity === 1.3
+    )
+      break;
+    assert(Date.now() < deadline, JSON.stringify(migrated));
+  } while (true);
   assert.equal(
     await a.evaluate(() => JSON.parse(localStorage.getItem('nullrange-progress-v1')).version),
     1,
-    'blocked callbacks do not bypass the lock',
-  );
-  await a.evaluate(() => releaseProgressLock());
-  await a.waitForFunction(() => {
-    const p = JSON.parse(localStorage.getItem('nullrange-progress-v1'));
-    return p.version === 2 && p.muted && p.reduced && p.sensitivity === 1.3;
-  });
-  const migrated = await a.evaluate(() =>
-    JSON.parse(localStorage.getItem('nullrange-progress-v1')),
   );
   assert.equal(migrated.best, 314);
   assert.deepEqual(migrated.completed, {});
@@ -142,9 +169,7 @@ try {
     report.crafts.push({ id, world: s.world });
   }
   assert.equal(
-    await dev.evaluate(
-      () => JSON.parse(localStorage.getItem('nullrange-progress-v1')).selectedCraft,
-    ),
+    (await saved(dev)).selectedCraft,
     'falcon',
     'practice selection never writes normal craft',
   );
@@ -179,22 +204,19 @@ try {
   await dev.screenshot({ path: 'reports/progression/warden-flight.png' });
   await tap(dev, 'pause');
   await tap(dev, 'home');
-  assert.deepEqual(
-    await dev.evaluate(() => JSON.parse(localStorage.getItem('nullrange-progress-v1'))),
-    migrated,
-  );
+  assert.deepEqual(await saved(dev), migrated);
   report.checks.push(
     'three actual GLB selections, authored nozzle transforms, both card pages in four sizes; developer mode leaves progress untouched',
   );
   await dev.close();
   for (const raw of ['', 'broken', '{"version":99,"keep":"future"}']) {
-    await a.evaluate((raw) => localStorage.setItem('nullrange-progress-v1', raw), raw);
+    await a.evaluate(archive, raw);
     await a.reload();
     await a.waitForFunction(() => SmallGamesDev.inspect().game?.world.ready);
     await tap(a, 'settings');
     await tap(a, 'sound');
     await a.waitForTimeout(200);
-    assert.equal(await a.evaluate(() => localStorage.getItem('nullrange-progress-v1')), raw);
+    assert.equal(await a.evaluate(archive), raw);
   }
   report.checks.push('real UI changes preserve corrupt and future storage bytes');
   assert.deepEqual(report.errors, []);

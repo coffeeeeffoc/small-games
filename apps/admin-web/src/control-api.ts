@@ -25,6 +25,8 @@ export const bulletinGames = {
   'chase-thief': '小贼哪里跑',
   'travel-bund': '外滩漫游',
   'courtyard-chess': '童年石子棋',
+  'ashfall-front': '灰烬防线',
+  'vibeJam-myself-nullrange': '零域',
   'carrom-club': '克朗棋',
   'cops-robbers': '围捕小队',
   'cops-robbers-realtime': '别跑！街区围捕',

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>零域 / 交互总图</title>
+<style>
+*{box-sizing:border-box}body{background:#080f16;color:#b6cad4;font:15px "Microsoft YaHei",sans-serif;max-width:1330px;margin:auto;padding:14px}header,nav{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:12px 0}header b{font-size:24px;color:white;margin-right:auto}a{color:inherit;text-decoration:none}
+nav a{padding:6px 12px;background:#172734}nav a.on{color:#75eaff;outline:1px solid}
+main{container-type:inline-size;position:relative;background:#0c1922 url(../../../assets/resources/textures/sortie.jpg) center/cover;aspect-ratio:844/390;overflow:hidden;--light:#75eaff;color:#f8faf8;font-weight:bold;isolation:isolate}
+main:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#031b34ee,#00192a99);z-index:-1}main.home:before{background:linear-gradient(90deg,#060f1544,transparent)}
+main.field{background-image:url(../../../assets/resources/textures/sortie.jpg)}main.field:before{background:linear-gradient(#05132699,transparent 24%,transparent 75%,#08182477)}
+section{position:absolute;left:5%;top:7%;width:90%;height:85%}
+h1{font-size:3.7cqw;margin:0;letter-spacing:.22cqw}.home h1{font-size:7.4cqw;letter-spacing:0.55cqw;font-style:italic;line-height:1.2}.home section{top:13%;width:42%}strong{font:700 1.45cqw Consolas;color:var(--light);letter-spacing:.24cqw}p{font-size:1.95cqw;margin:2.8cqw 0 2.1cqw;color:#e7eef2}.home p{border-left:.42cqw solid var(--light);padding-left:1.4cqw}
+.buttons{display:grid;width:75%;grid-template-columns:repeat(3,1fr);gap:1cqw}.home .buttons{width:88%;grid-template-columns:1fr 1fr}.home .buttons a:first-child{grid-column:1/3}
+main a{display:flex;align-items:center;justify-content:center;font-size:2.1cqw;background:#0a1b26dc;min-height:5.7cqw;box-shadow:inset 0 0 0 .12cqw #b2c4cf80;clip-path:polygon(1cqw 0,100% 0,calc(100% - 1cqw) 100%,0 100%)}
+main a:first-child{color:#091621;background:#ffd27a;border-top:.25cqw solid #ffdc96}main a:hover{background:#ffe7bd;color:#122433}main a:active{transform:scale(.96)}.back{position:absolute;right:2.2%;top:4%;width:12%}i{color:var(--light)}
+.hud{position:absolute;top:4%;left:3%;padding:1.1cqw 2cqw;font-size:1.8cqw;background:#081723c9;border-left:.4cqw solid var(--light)}.stick,.fire{position:absolute;bottom:5%;border-radius:50%;width:12cqw;aspect-ratio:1;clip-path:none;border:.3cqw solid #feffffa1;background:#081a297d}.stick{left:4%}.fire{right:4%;border-color:var(--light)}.help{position:absolute;bottom:7%;left:25%;width:50%;font-size:1.6cqw}
+</style>
+<header><b>零域 ・ 交互总图</b>横屏设计稿 844 × 390　图中为示例数据，点选操作或下方标题跳转</header>
+<main></main><nav></nav>
+<script>
+const pages={
+home:['零域','01   /   晨雾巡航　·　战隼','开始行动:levels 玩家对战:duel 联队机库:hub 设置:settings 帮助:help'],
+levels:['任务选择','清除六架敌机，扫描并回收残骸','晨雾巡航:prepare 山脊截击:locked 回声回收:locked 任务简报:help'],
+locked:['未解锁','先完成前一任务，或去机库试飞。','返回选关:levels 免费试飞:practice'],
+prepare:['出击整备','战隼   /   均衡机体　240 m/s　导弹 × 6','起飞:play 红隼:practice 守望:practice'],
+practice:['隔离试飞','本次体验不记战绩或奖励。','出发:play 返回:prepare'],
+play:['晨雾巡航','护盾 ▰▰▰▰▱　击落 2 / 6','暂停:pause 飞行:help 开火:win 追入红框再发射导弹:prepare'],
+pause:['行动暂停','现场已保留，在线对战仍会计时。','继续行动:play 设置:settings 操作:help 补给:reward 重试:play 返回:home'],
+help:['操作指引','拉杆切入目标后方，红框收紧时点击导弹。','演示:play 跳过:home 重看引导:hub'],
+reward:['可选补给','完整观看后领取本局补给，不计正式成绩。','取消:pause 完整观看:play 未完成:pause'],
+win:['任务完成','击落 6 架　护盾 52%　 /　最佳 03:17','下一关:levels 再战:play 任务:tasks 排名:ranks'],
+loss:['行动中断','左翼擦过山脊。看到近地警告时及时拉升。','重试:play 返回:home'],
+hub:['联队 · 机库','联队频率   /   选择行动，查看记录与补给。','对战:duel 名片:profile 频道:chat 好友:friends 信箱:mail 排行:ranks 任务:tasks 补给:wheel 商店:shop 背包:bag 外观:theme 设置:settings'],
+duel:['双机空战','同型机进入山谷，率先击落对手。','随机匹配:match 好友房:rooms 同机轮流:local 人机:practice 联队:hub'],
+local:['同机挑战','一号先行动。结束后把手机交到另一名玩家手中。','开始:play 取消:duel'],
+match:['搜索对手','已加入本游戏的匹配队列，匹配成功后自动进入。','进入对局:versus 取消:duel'],
+rooms:['房间大厅','仅展示可以加入的公开房间。','创建房间:create 输入房号:join 刷新:rooms'],
+create:['创建好友房','口令单独发给对方，分享时不包含密码。','私密房:room 设置口令:room 公开房:room'],
+room:['待命区','E45D82C799A3　 /　等待另一位飞行员。','邀请:share 准备:versus 退出:rooms'],
+share:['发送邀请','对方打开后确认加入，口令另行告知。','复制房间链接:join 返回:room'],
+join:['确认入房','核对游戏和房号，私密房需另输口令。','加入:room 房间已关闭:rooms 取消:duel'],
+versus:['正在交战','01:04　/　锁定前方敌机','行动:win 断线:recover 战败:loss'],
+recover:['联机中断','正在恢复身份和原有座位。比赛时间继续流逝。','重新连接:versus 已经结束:loss'],
+profile:['我的名片','呼号　回声　 /　编号 0217　 /　积分 1210','修改呼号:profile 战绩:ranks 资产:bag'],
+friends:['在线与好友','同名玩家可核对编号，私信只有两人可见。','发出申请:card 撤回申请:friends 同意:card 拒绝:friends'],
+card:['队员名片','苍鹰　 /　编号 0913　 /　空闲','私信:mail 约战:create 解除好友:friends'],
+chat:['公共频道','这里发送的消息所有在线玩家都能看到。','发言:chat 表情:chat 公开约战:create'],
+mail:['信箱','公告、补给与玩家消息分栏。','私信:card 邀请:join 公告:mail 领取补偿:receipt'],
+ranks:['行动排行','按通关、得分、用时或对战表现查看。','进度:ranks 得分:ranks 速通:ranks 积分:ranks 胜率:ranks'],
+tasks:['行动任务','每天与每周分别刷新，及时领取已完成任务。','签到:receipt 日常:tasks 周常:tasks 成长:tasks'],
+wheel:['补给转盘','先查看奖池、概率和次数。','免费抽取:receipt 奖池:wheel 记录:wheel'],
+receipt:['已入账','同一份补给只会发放一次。','查看背包:bag 返回:hub'],
+shop:['机库商店','涂装只改变外观。购买前可预览，确认价格和期限。','预览:theme 购买:buy 我的物品:bag'],
+buy:['确认兑换','行动配色　 /　永久　 /　仅使用游戏金币','确认:receipt 取消:shop'],
+bag:['装备仓库','已拥有的物品可以装备或还原。','装备:theme 卸下:bag 商店:shop'],
+theme:['外观与转场','冰川蓝 · 机翼标记　 /　默认配色可随时恢复。','预览:theme 试播:theme 还原:bag'],
+settings:['行动设置','声音和动态强度独立调节。','声音:settings 减弱动态:settings 操作指引:help 重看:hub']
+}
+const stage=document.querySelector('main')
+function render(){
+ const key=location.hash.slice(1) in pages?location.hash.slice(1):'home'
+ const [title,copy,links]=pages[key]
+ const btn=(entry,i)=>{const [txt,to]=entry.split(':');return '<a class="'+(key==='play'?['back','stick','fire','help'][i]:'')+'" href="#'+to+'">'+txt+'</a>'}
+ stage.className=key==='home'?'home':key==='play'?'field':''
+ stage.innerHTML=key==='play'?'<div class="hud">'+copy+'</div>'+links.split(' ').map(btn).join(''):'<section><strong>N U L L　R A N G E</strong><h1>'+title+'</h1><p>'+copy+'</p><div class="buttons">'+links.split(' ').map(btn).join('')+'</div></section>'+(key==='home'?'':'<a class="back" href="#home">返回首页</a>')
+ document.querySelector('nav').innerHTML=Object.entries(pages).map(([id,[name]],i)=>'<a href="#'+id+'" class="'+(id===key?'on':'')+'">'+String(i+1).padStart(2,'0')+' '+name+'</a>').join('')
+}
+window.onhashchange=render
+window.onkeydown=e=>{if(e.key==='Escape')location.hash='home'}
+render()
+</script></html>

@@ -5,6 +5,7 @@ export const matrixGames = ['cops-robbers', 'cops-robbers-realtime', 'xiangqi-fi
 export const h5Orientations = Object.freeze({
   'porcelain-puzzle': 'portrait',
   'ashfall-front': 'landscape',
+  'vibeJam-myself-nullrange': 'landscape',
   'merge-front': 'landscape',
   tetracube: 'portrait',
   'place-and-clear': 'portrait',

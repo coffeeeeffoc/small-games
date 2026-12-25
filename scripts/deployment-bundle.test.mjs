@@ -362,6 +362,16 @@ test('runtime bundle includes multiplayer carrom physics and level data without 
       'games/local/courtyard-chess/rules/game.mjs',
       'games/local/courtyard-chess/rules/special.mjs',
       'games/local/courtyard-chess/rules/problems.mjs',
+      'platforms/competition/sortie/arena.ts',
+      'games/local/ashfall-front/src/core.mjs',
+      'games/local/ashfall-front/src/duel.mjs',
+      'games/local/ashfall-front/src/levels.mjs',
+      'games/local/ashfall-front/src/weapons.mjs',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/content.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/duel.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/rules.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/terrain.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/flight-geometry.ts',
       'games/local/night-overwatch/assets/scripts/core/Duel.ts',
       'games/local/night-overwatch/assets/scripts/core/Replay.ts',
       'games/local/night-overwatch/assets/scripts/core/Simulation.ts',
@@ -438,6 +448,16 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'games/local/courtyard-chess/rules/game.mjs',
       'games/local/courtyard-chess/rules/special.mjs',
       'games/local/courtyard-chess/rules/problems.mjs',
+      'platforms/competition/sortie/arena.ts',
+      'games/local/ashfall-front/src/core.mjs',
+      'games/local/ashfall-front/src/duel.mjs',
+      'games/local/ashfall-front/src/levels.mjs',
+      'games/local/ashfall-front/src/weapons.mjs',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/content.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/duel.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/rules.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/terrain.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/flight-geometry.ts',
       'games/local/night-overwatch/assets/scripts/core/Duel.ts',
       'games/local/night-overwatch/assets/scripts/core/Replay.ts',
       'games/local/night-overwatch/assets/scripts/core/Simulation.ts',
@@ -480,6 +500,9 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'services/runtime-api/rules/bund.mjs',
       'services/runtime-api/rules/chase.mjs',
       'services/runtime-api/rules/courtyard.mjs',
+      'services/runtime-api/rules/ashfall.mjs',
+      'services/runtime-api/rules/nullrange.mjs',
+      'services/runtime-api/rules/sortie.mjs',
       'games/local/cage-rescue/src/core.mjs',
       'games/local/cage-rescue/src/levels.mjs',
       'games/local/tower-brake/engine.mjs',
@@ -504,6 +527,16 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'games/local/courtyard-chess/rules/game.mjs',
       'games/local/courtyard-chess/rules/special.mjs',
       'games/local/courtyard-chess/rules/problems.mjs',
+      'platforms/competition/sortie/arena.ts',
+      'games/local/ashfall-front/src/core.mjs',
+      'games/local/ashfall-front/src/duel.mjs',
+      'games/local/ashfall-front/src/levels.mjs',
+      'games/local/ashfall-front/src/weapons.mjs',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/content.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/duel.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/rules.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/terrain.ts',
+      'games/local/vibeJam-myself-nullrange/assets/scripts/core/flight-geometry.ts',
       'games/local/night-overwatch/assets/scripts/core/Duel.ts',
       'games/local/night-overwatch/assets/scripts/core/Replay.ts',
       'games/local/night-overwatch/assets/scripts/core/Simulation.ts',
@@ -535,6 +568,8 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
         'tetracube',
         'skybound-odyssey',
         'chase-thief',
+        'ashfall-front',
+        'vibeJam-myself-nullrange',
         'travel-bund',
         'cops-robbers',
         'xiangqi-five',
@@ -545,8 +580,16 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       const game = rankedRules.find((item) => item.id === id);
       for (const board of game.boards) assert(game.create(board.id, 7, '1').position);
     }
-    const photo = rankedRules.find((item) => item.id === 'travel-bund');
-    assert.equal(photo.create('campaign', 7, '1').run.def.goals[0], 'pearl');
+    const bund = rankedRules.find((item) => item.id === 'travel-bund');
+    assert.equal(bund.create('campaign', 7, '1').run.def.method, 'swap');
+    for (const [id, version] of [
+      ['ashfall-front', 'ashfall-relay-v1'],
+      ['vibeJam-myself-nullrange', 'nullrange-dogfight-v1'],
+    ]) {
+      const sortie = rankedRules.find((item) => item.id === id);
+      assert.equal(sortie.version, version);
+      assert.equal(sortie.boards[0].id, 'campaign');
+    }
     const pursuit = rankedRules.find((item) => item.id === 'chase-thief');
     const run = pursuit.create('campaign', 7, 'port-1');
     pursuit.apply(run, [{ ticks: 120, input: { actions: [] } }]);

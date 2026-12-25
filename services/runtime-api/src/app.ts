@@ -108,6 +108,8 @@ export function createRuntimeService(
         'skybound',
         'rescue',
         'chase',
+        'ashfall',
+        'nullrange',
         'bund',
         'cops',
         'letters',

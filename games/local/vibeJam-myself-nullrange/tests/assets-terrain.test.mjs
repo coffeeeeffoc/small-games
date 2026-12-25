@@ -203,8 +203,14 @@ test('mission illustration atlas is the supplied original, with exact six-cell c
   const bytes = await readFile(new URL('assets/resources/textures/' + m.name, root));
   assert.equal(digest(bytes), m.sha256);
   assert.equal(bytes.length, m.bytes);
-  assert.equal(bytes.readUInt32BE(16), 2048);
-  assert.equal(bytes.readUInt32BE(20), 768);
+  const frame = bytes.indexOf(Buffer.from([255, 192]));
+  assert(frame > 0);
+  assert.equal(bytes.readUInt16BE(frame + 7), 2048);
+  assert.equal(bytes.readUInt16BE(frame + 5), 768);
+  assert.equal(
+    digest(await readFile(new URL('art/source/' + m.original.name, root))),
+    m.original.sha256,
+  );
   assert.deepEqual(m.xBounds, [0, 683, 1365, 2048]);
   assert.equal(m.rowHeight, 384);
   assert.equal(new Set(m.missions).size, 6);

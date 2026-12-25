@@ -29,7 +29,9 @@ function noise(x: number, z: number) {
 }
 export function terrainVertex(x: number, z: number) {
   const distance = Math.abs(x - valleyCenter(z));
-  const bank = ramp(150, 370, distance);
+  const edge =
+    58 * Math.sin(z * 0.0034) + 37 * Math.sin(z * 0.0076) + (noise(x / 200, z / 218) - 0.5) * 68;
+  const bank = ramp(150 + edge, 370 + edge, distance);
   const foothill = ramp(350, 1700 + noise(x / 2400, z / 2400) * 1500, distance);
   // Broad massifs carry smaller spurs; folding the whole height field creates knife walls.
   const wx = x + (noise(x / 4300 + 7, z / 4300 - 3) - 0.5) * 1500;

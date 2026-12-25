@@ -11,6 +11,8 @@ export const clubGames = [
   'chase-thief',
   'travel-bund',
   'courtyard-chess',
+  'ashfall-front',
+  'vibeJam-myself-nullrange',
   'cage-rescue',
 ];
 export const previewGames = [...clubGames, 'tower-brake', 'night-overwatch', 'carding-car'];

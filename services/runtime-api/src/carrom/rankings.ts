@@ -68,7 +68,13 @@ export async function recordRankedClear(
   const { game, board, state, playerId } = run;
   let score: number;
   let elapsed: number;
-  if ((game === 'chase-thief' || game === 'travel-bund') && board === 'campaign') {
+  if (
+    (game === 'ashfall-front' ||
+      game === 'vibeJam-myself-nullrange' ||
+      game === 'chase-thief' ||
+      game === 'travel-bund') &&
+    board === 'campaign'
+  ) {
     score = (state as { run: { score: number } }).run.score;
     elapsed = result.secondary;
   } else if (game === 'skybound-odyssey' && board === 'campaign') {
@@ -130,21 +136,25 @@ export async function clubBoard(
 ) {
   const { board, mode, level } = gameBoard.parse(raw);
   const sizes: Record<string, number> =
-    game === 'travel-bund'
-      ? { campaign: 12 }
-      : game === 'skybound-odyssey'
-        ? { campaign: 4 }
-        : game === 'cage-rescue'
-          ? { campaign: 30 }
-          : game === 'tetracube' || game === 'chase-thief'
-            ? { campaign: 18 }
-            : game === 'cops-robbers'
-              ? { campaign: 120, relay: 120, quick: 120 }
-              : game === 'xiangqi-five'
-                ? { tactics: 8 }
-                : game === 'courtyard-chess'
-                  ? { tactics: 16 }
-                  : { challenge: 100, quick: 3 };
+    game === 'ashfall-front'
+      ? { campaign: 23 }
+      : game === 'vibeJam-myself-nullrange'
+        ? { campaign: 6 }
+        : game === 'travel-bund'
+          ? { campaign: 12 }
+          : game === 'skybound-odyssey'
+            ? { campaign: 4 }
+            : game === 'cage-rescue'
+              ? { campaign: 30 }
+              : game === 'tetracube' || game === 'chase-thief'
+                ? { campaign: 18 }
+                : game === 'cops-robbers'
+                  ? { campaign: 120, relay: 120, quick: 120 }
+                  : game === 'xiangqi-five'
+                    ? { tactics: 8 }
+                    : game === 'courtyard-chess'
+                      ? { tactics: 16 }
+                      : { challenge: 100, quick: 3 };
   const duel = board === 'points' || board === 'win-rate';
   if (
     duel

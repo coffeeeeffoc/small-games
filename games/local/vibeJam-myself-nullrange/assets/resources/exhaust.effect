@@ -9,7 +9,7 @@ CCEffect %{
         targets:
         - { blend: true, blendSrc: src_alpha, blendDst: one, blendSrcAlpha: one, blendDstAlpha: one }
       properties:
-        tint: { value: [0.28, 0.85, 1, 0.7] }
+        tint: { value: [0.12, 0.69, 1, 0.94] }
 }%
 CCProgram exhaust-vs %{
   precision highp float;
@@ -29,9 +29,14 @@ CCProgram exhaust-fs %{
   in vec2 uv;
   uniform ExhaustColor { vec4 tint; };
   vec4 frag () {
+    #if WING_WAKE
+      float v = clamp(uv.y,0.0,1.0);
+      float mist = smoothstep(0.0,0.13,v) * (1.0-smoothstep(0.16,1.0,v));
+      return vec4(tint.rgb,tint.a * mist * pow(max(0.0,1.0-abs(uv.x*2.0-1.0)),1.8));
+    #endif
     float edge = pow(max(0.0, 1.0 - abs(uv.x * 2.0 - 1.0)), 1.8);
-    float tail = pow(1.0 - uv.y, 1.6);
-    float diamond = 0.78 + 0.22 * sin(uv.y * 43.0);
-    return vec4(mix(tint.rgb, vec3(0.85, 1.0, 1.0), tail * edge), tint.a * edge * tail * diamond);
+    float tail = pow(max(0.0,1.0 - uv.y), 0.9);
+    float diamond = 0.77 + 0.23 * sin(uv.y * 39.0 - edge * 4.0);
+    return vec4(mix(tint.rgb, vec3(0.85, 1.0, 1.0), tail * tail * edge), tint.a * (0.36 * sqrt(edge) + 0.9*edge) * tail * diamond);
   }
 }%

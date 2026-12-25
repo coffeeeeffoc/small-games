@@ -28,9 +28,14 @@ export function isPublicCompetitionPath(pathname) {
     return true;
   if (
     pathname === '/api/competition/v1/games/my-orchard/diary' ||
+    /^\/api\/competition\/v1\/games\/(?:ashfall-front|vibeJam-myself-nullrange)\/history$/.test(
+      pathname,
+    ) ||
     pathname.includes('/club') ||
     pathname.startsWith('/api/competition/v1/games/skybound-odyssey/runs/') ||
     pathname.startsWith('/api/competition/v1/games/chase-thief/runs/') ||
+    pathname.startsWith('/api/competition/v1/games/ashfall-front/runs/') ||
+    pathname.startsWith('/api/competition/v1/games/vibeJam-myself-nullrange/runs/') ||
     pathname.startsWith('/api/competition/v1/games/travel-bund/runs/') ||
     pathname.startsWith('/api/competition/v1/runs/cops-robbers-realtime')
   )

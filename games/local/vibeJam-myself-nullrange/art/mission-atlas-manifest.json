@@ -1,12 +1,17 @@
 {
-  "name": "mission-atlas.png",
+  "name": "mission-atlas.jpg",
   "source": "Main-session image generation exec-f3359e61-1442-4c09-a3d7-9dc5d2730b0c, 2026-10-29",
   "purpose": "Concept illustration for mission selection, NOT gameplay screenshots",
   "width": 2048,
   "height": 768,
-  "sha256": "6fc3e0fe0950e6daa615cfb245cf0bdac3bc3a53a18b590a14b27d45cfea2299",
-  "bytes": 3244406,
-  "xBounds": [0, 683, 1365, 2048],
+  "sha256": "93562733e231b510c22e22fbfbf91d427d6f070a0a954b61641b954ce208f1b2",
+  "bytes": 760556,
+  "xBounds": [
+    0,
+    683,
+    1365,
+    2048
+  ],
   "rowHeight": 384,
   "missions": [
     "dawn-patrol",
@@ -15,5 +20,10 @@
     "valley-escort",
     "crosswind",
     "last-light"
-  ]
+  ],
+  "original": {
+    "name": "mission-atlas.png",
+    "sha256": "6fc3e0fe0950e6daa615cfb245cf0bdac3bc3a53a18b590a14b27d45cfea2299",
+    "bytes": 3244406
+  }
 }

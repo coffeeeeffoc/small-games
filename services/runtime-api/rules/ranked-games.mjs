@@ -4,6 +4,7 @@ import * as tower from '../../../games/local/tower-brake/engine.mjs';
 import { LEVELS as towerLevels } from '../../../games/local/tower-brake/levels.mjs';
 import night from './night-ranked.mjs';
 import { bundRanked } from './bund.mjs';
+import { frontRanked, rangeRanked } from './sortie.mjs';
 import { chaseRanked } from './chase.mjs';
 import skybound from './skybound-ranked.mjs';
 import tetracube from './tetracube-ranked.mjs';
@@ -139,6 +140,8 @@ export const rankedRules = [
   tetracube,
   skybound,
   chaseRanked,
+  frontRanked,
+  rangeRanked,
   bundRanked,
   patrolChallenges,
   chessChallenges,

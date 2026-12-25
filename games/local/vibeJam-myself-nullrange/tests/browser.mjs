@@ -88,7 +88,7 @@ try {
   const snap = () => page.evaluate(() => __nullrange.snapshot());
   const world = (await snap()).world;
   assert.equal(world.modelsLoaded, 21);
-  assert.equal(world.texturesLoaded, 5);
+  assert.equal(world.texturesLoaded, 6);
   assert.deepEqual(world.errors, []);
   assert.equal(world.terrainMeshes, 49);
   assert.ok(world.instancedPasses > 0);
@@ -99,7 +99,7 @@ try {
   assert.ok(world.drawCalls > 0 && world.drawCalls < 200);
   assert.ok(world.triangles > 10000 && world.triangles < 180000);
   report.world = world;
-  check('21 native GLB Prefabs + 5 textures loaded, collidable terrain and actual GPU counters');
+  check('21 native GLB Prefabs + 6 textures loaded, collidable terrain and actual GPU counters');
   const point = async (x, y) => {
     const s = await snap(),
       v = page.viewportSize();
@@ -265,6 +265,20 @@ try {
           JSON.stringify(sample.targetMarker),
       );
     if (state.status !== 'running') break;
+    const lock = sample.targetMarker;
+    for (const label of [
+      sample.navigationBox,
+      lock && { x: lock.labelX, y: lock.labelY - 10, w: 140, h: 20 },
+    ]) {
+      if (!label) continue;
+      for (const c of sample.controls) {
+        const { x, y, w, h } = label;
+        assert.ok(
+          x + w <= c.x || x >= c.x + c.w || y + h <= c.y || y >= c.y + c.h,
+          'flight caption avoids ' + c.id,
+        );
+      }
+    }
     const desired = pilot(state),
       next = new Set();
     if (desired.x > 0.12) next.add('KeyD');

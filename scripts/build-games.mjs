@@ -1,5 +1,6 @@
 import { bilibiliPlatform } from '../platforms/bilibili/build.mjs';
 import { taptapPlatform } from '../platforms/taptap/build.mjs';
+import { buildSortieWechat, sortieGames } from './sortie-wechat.mjs';
 import { creatorGames, wechatCreatorGames } from '../platforms/creator-club/stage.mjs';
 import { buildClub } from '../platforms/creator-club/build.mjs';
 import { planTapClub, buildTapClubs } from './build-tap-club.mjs';
@@ -72,6 +73,7 @@ const supportedTargets = new Map([
         'travel-bund',
         'tetracube',
         skybound,
+        ...sortieGames,
         ...wechatCreatorGames,
       ],
       plan: planWechatJob,
@@ -403,6 +405,7 @@ function planWechatJob(job, target, settings, config) {
     game === 'travel-bund' ||
     game === 'cage-rescue' ||
     game === 'tetracube' ||
+    sortieGames.includes(game) ||
     game === 'tower-brake' ||
     game === 'carrom-club' ||
     wechatCreatorGames.includes(game);
@@ -842,6 +845,7 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
       job.game === 'travel-bund' ||
       job.game === 'cage-rescue' ||
       job.game === 'tetracube' ||
+      sortieGames.includes(job.game) ||
       job.game === 'tower-brake' ||
       job.game === 'carrom-club' ||
       wechatCreatorGames.includes(job.game)
@@ -859,8 +863,9 @@ async function buildWechatJobs(jobs, output, { workspace, env, buildNative = bui
           COMPETITION_PUBLIC_API_URL: job.apiUrl,
         },
       };
-      const result =
-        job.game === 'travel-bund'
+      const result = sortieGames.includes(job.game)
+        ? await buildSortieWechat(job)
+        : job.game === 'travel-bund'
           ? await (
               await import('../games/local/travel-bund/native/wechat-build.mjs')
             ).buildBund(job)

@@ -17,9 +17,9 @@ try {
   const url = `http://127.0.0.1:${server.address().port}/art.mjs`;
   await page.goto(url);
   const art = await page.evaluate(async (url) => (await import(url)).bakeArt(), url);
-  await mkdir(new URL('assets/resources/art/', root), { recursive: true });
+  await mkdir(new URL('art/source/', root), { recursive: true });
   for (const [name, data] of Object.entries(art))
-    await writeFile(new URL(`assets/resources/art/${name}.png`, root), Buffer.from(data, 'base64'));
+    await writeFile(new URL(`art/source/${name}.png`, root), Buffer.from(data, 'base64'));
   console.log(`Baked ${Object.keys(art).length} original industrial textures/sprites offline.`);
 } finally {
   await browser.close();

@@ -11,9 +11,9 @@ const snapshot = () => ({
   apiOrigins: ['https://z.example', 'https://a.example'],
   games: Object.fromEntries(CONTROL_GAME_IDS.map((id) => [id, 'enabled'])),
 });
-it('has exactly seventeen implemented IDs and the same canonical digest independent of JSON key order', () => {
+it('has exactly twenty implemented IDs and the same canonical digest independent of JSON key order', () => {
   const normalized = normalizeControlSnapshot(snapshot());
-  expect(CONTROL_GAME_IDS).toHaveLength(18);
+  expect(CONTROL_GAME_IDS).toHaveLength(20);
   expect(CONTROL_GAME_IDS).not.toContain('tianxia-chalu');
   expect(normalized.apiOrigins).toEqual(['https://a.example', 'https://z.example']);
   const reversed = {
@@ -67,6 +67,8 @@ it('verifies the original eleven-game digest before adding disabled night in mem
           'chase-thief',
           'travel-bund',
           'courtyard-chess',
+          'ashfall-front',
+          'vibeJam-myself-nullrange',
         ].includes(id),
     ).map((id) => [id, 'enabled']),
   );
@@ -96,7 +98,9 @@ it('preserves the twelve-game digest and rejects Tetracube without Night Overwat
         id !== 'my-orchard' &&
         id !== 'chase-thief' &&
         id !== 'travel-bund' &&
-        id !== 'courtyard-chess',
+        id !== 'courtyard-chess' &&
+        id !== 'ashfall-front' &&
+        id !== 'vibeJam-myself-nullrange',
     ).map((id) => [id, 'enabled']),
   );
   const legacy = { apiOrigins: [], games };
@@ -127,7 +131,9 @@ it('verifies the full signed 13-game catalog before normalizing skybound to disa
         id !== 'my-orchard' &&
         id !== 'chase-thief' &&
         id !== 'travel-bund' &&
-        id !== 'courtyard-chess',
+        id !== 'courtyard-chess' &&
+        id !== 'ashfall-front' &&
+        id !== 'vibeJam-myself-nullrange',
     ).map((id) => [id, 'enabled']),
   );
   const old = { apiOrigins: [], games };
@@ -148,7 +154,9 @@ it('preserves schema6 digest and existing orchard service availability', () => {
         id !== 'my-orchard' &&
         id !== 'chase-thief' &&
         id !== 'travel-bund' &&
-        id !== 'courtyard-chess',
+        id !== 'courtyard-chess' &&
+        id !== 'ashfall-front' &&
+        id !== 'vibeJam-myself-nullrange',
     ).map((id) => [id, 'enabled']),
   );
   const legacy = { apiOrigins: [], games };
@@ -164,10 +172,13 @@ it('preserves schema6 digest and existing orchard service availability', () => {
 
 it('retains signed schema8 availability and requires explicit activation of the Bund', () => {
   const games = Object.fromEntries(
-    CONTROL_GAME_IDS.filter((id) => id !== 'travel-bund' && id !== 'courtyard-chess').map((id) => [
-      id,
-      'enabled',
-    ]),
+    CONTROL_GAME_IDS.filter(
+      (id) =>
+        id !== 'travel-bund' &&
+        id !== 'courtyard-chess' &&
+        id !== 'ashfall-front' &&
+        id !== 'vibeJam-myself-nullrange',
+    ).map((id) => [id, 'enabled']),
   );
   const legacy = { apiOrigins: [], games };
   const digest = createHash('sha256').update(JSON.stringify(legacy)).digest('hex');
@@ -182,7 +193,7 @@ it('retains signed schema8 availability and requires explicit activation of the 
   expect(controlSnapshotDigest(expanded)).not.toBe(digest);
 });
 
-for (const id of ['chase-thief', 'travel-bund', 'courtyard-chess'] as const) {
+for (const id of ['chase-thief', 'travel-bund', 'courtyard-chess', 'ashfall-front'] as const) {
   it('accepts the snapshot before ' + id + ' and waits for explicit activation', () => {
     const index = CONTROL_GAME_IDS.indexOf(id);
     const games = Object.fromEntries(
@@ -201,3 +212,15 @@ for (const id of ['chase-thief', 'travel-bund', 'courtyard-chess'] as const) {
     expect(() => controlSnapshotDigest({ ...legacy, games: bad })).toThrow();
   });
 }
+
+it('requires the sortie games together and disables both on legacy snapshots', () => {
+  const games = Object.fromEntries(CONTROL_GAME_IDS.slice(0, 18).map((id) => [id, 'enabled']));
+  const legacy = { apiOrigins: [], games };
+  const expanded = normalizeControlSnapshot(legacy);
+  for (const id of ['ashfall-front', 'vibeJam-myself-nullrange'] as const) {
+    expect(expanded.games[id]).toBe('disabled');
+    expect(() =>
+      controlSnapshotDigest({ ...legacy, games: { ...games, [id]: 'enabled' } }),
+    ).toThrow();
+  }
+});
