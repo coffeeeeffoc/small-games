@@ -1,6 +1,5 @@
 import {
   titleOf,
-  componentPhones,
   stageOf,
   pubName,
   shortBook,
@@ -8,12 +7,11 @@ import {
   toggleUnit,
   starter,
 } from './lexicon.js';
-import { shelves, plans, dayOf, dayMs } from './progress.js';
-import { modes, shortPhone } from './lesson.js';
-import { tools, explain } from './study-pages.js';
+import { shelves, dayOf, dayMs } from './progress.js';
+import { modes } from './lesson.js';
+import { drawWordCard } from './word-card.js';
 import { detailReadings, coverage, bundled } from './audio.js';
 import { guide } from './screens.js';
-import { alternateSpelling } from './spellings.js';
 import {
   filterDefaults,
   gradeLabel,
@@ -432,7 +430,7 @@ function records(v, a) {
     errors: '错词',
     stars: '收藏',
     notes: '笔记',
-    mastered: '已掌握',
+    mastered: '已初步掌握',
     confused: '易混词',
   };
   const kind = a.logsKind,
@@ -746,33 +744,6 @@ export function drawCollection(v, a) {
     v.end();
     return;
   }
-  if (page === 'plan') {
-    v.head('我的计划');
-    v.begin();
-    v.sub('每日目标 · ' + p.goal + ' 词');
-    v.grid(
-      [5, 10, 20, 30, 50, 100].map((n) => ({
-        label: n + ' 词',
-        kind: n === p.goal ? 'yes' : '',
-        fn: () => a.change('goal', n),
-      })),
-      3,
-      46,
-    );
-    v.sub('复习方法');
-    for (const [key, [label, description]] of Object.entries(plans)) {
-      v.grid(
-        [{ label, kind: key === p.plan ? 'yes' : '', fn: () => a.change('plan', key) }],
-        1,
-        46,
-      );
-      v.paragraph(description);
-    }
-    v.notice('切换方法只影响下一次答题后的复习时间。当天重复同一个词只记一次目标。');
-    v.action('去复习', () => a.log('due'));
-    v.end();
-    return;
-  }
   if (page === 'records') {
     records(v, a);
     return;
@@ -815,23 +786,7 @@ export function drawCollection(v, a) {
       readings = detailReadings(e);
     v.head('单词详情');
     v.begin();
-    v.paragraph(titleOf(e), { size: 28, bold: 700, center: true, color: c.ink });
-    v.paragraph(
-      e.phonetic
-        ? '/' + shortPhone(e.phonetic) + '/'
-        : componentPhones(e).length
-          ? '逐词音标见下方'
-          : '暂无音标',
-      {
-        size: 18,
-        center: true,
-      },
-    );
-    v.paragraph(e.meaning, { size: 17, color: c.ink });
-    const other = alternateSpelling(titleOf(e));
-    if (other) v.paragraph('听写也接受 · ' + other, { size: 14, color: c.soft });
-    tools(v, a, e);
-    explain(v, a, e);
+    drawWordCard(v, a, e, { picture: true });
     v.action(
       '单独练这个词',
       () => a.plan('mix', { deck: [e], name: titleOf(e), all: true }),
@@ -839,12 +794,6 @@ export function drawCollection(v, a) {
     );
     if (r?.attempts) {
       v.paragraph('练习 ' + r.attempts + ' 次 · 错 ' + r.lapses + ' 次 · 连对 ' + r.streak + ' 次');
-      v.paragraph(
-        '第 ' +
-          Math.max(1, r.box) +
-          ' 盒 · 下次复习 ' +
-          new Date(r.due + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' '),
-      );
       if (r.confusion) v.notice('上次易混词 · ' + r.confusion, 1);
     }
     if (readings.length) {
@@ -867,34 +816,73 @@ export function drawCollection(v, a) {
     return;
   }
   if (page === 'prefs') {
-    v.head('学习设置');
+    v.head('设置');
     v.begin();
-    const switches = [
+    const group = (title, rows) => {
+      v.sub(title);
+      v.paper(v.pad, v.y, v.span, rows.length * 54 + 4);
+      v.y += 2;
+      rows.forEach(([key, name], i) => {
+        const game = key === 'sound';
+        const on = game ? a.host.gameSound() : p[key];
+        v.text(name, v.pad + 16, v.y + 27, 16, c.ink, 650, 'left', v.span - 98);
+        const x = v.w - v.pad - 60;
+        v.rect(x, v.y + 14, 46, 26, on ? c.main : c.line, 14);
+        v.rect(x + (on ? 23 : 3), v.y + 17, 20, 20, '#fff', 10);
+        v.hit(
+          game ? name : name + (on ? ' · 开' : ' · 关'),
+          v.pad,
+          v.y,
+          v.span,
+          54,
+          game
+            ? a.host.toggleSound
+            : () => {
+                a.change(key, !p[key]);
+                if (key === 'fx') {
+                  if (p.fx) a.fx();
+                  else a.host.sound.fx.stop();
+                }
+                if (key === 'haptic' && p.haptic) a.host.vibrate?.();
+              },
+          { legacy: game ? 'sound-button' : undefined, pressed: on },
+        );
+        v.y += 54;
+        if (i < rows.length - 1) v.rect(v.pad + 16, v.y, v.span - 32, 1, c.line, 0);
+      });
+      v.y += 12;
+    };
+    group('声音与反馈', [
+      ...(a.host.gameSound ? [['sound', '游戏音效']] : []),
       ['fx', '界面音效'],
       ['haptic', '轻触震动'],
       ['reduce', '减少动态'],
-      ['autoRead', '听力题与揭晓自动播放'],
+    ]);
+    group('学习与显示', [
+      ['autoRead', '自动播放读音'],
       ['slow', '慢速读音'],
       ['quiet', '收起首页游戏区'],
+    ]);
+    const links = [
+      ['常用入口', () => a.go('shortcuts'), '编辑'],
+      ['离线缓存', () => a.cache(), '管理'],
+      ...(a.host.privacy ? [['隐私政策与联网选择', a.host.privacy.open]] : []),
+      ['资料与许可', () => a.go('credits')],
+      ['玩法与学习指南', () => a.go('handbook')],
+      ...(a.host.channelSettings ? [['B站入口', a.host.channelSettings]] : []),
     ];
-    v.grid(
-      switches.map(([key, name]) => ({
-        label: name + (p[key] ? ' · 开' : ' · 关'),
-        kind: p[key] ? 'yes' : '',
-        fn: () => {
-          a.change(key, !p[key]);
-          if (key === 'fx' && p.fx) a.fx();
-        },
-      })),
-      1,
-      47,
-    );
-    v.paragraph('读音与操作音效分开。慢速和震动取决于设备支持。');
+    v.paper(v.pad, v.y, v.span, links.length * 50 + 4);
+    v.y += 2;
+    links.forEach(([name, act, action], i) => {
+      v.text(name, v.pad + 16, v.y + 25, 15, c.ink, 650);
+      if (action) v.text(action, v.w - v.pad - 42, v.y + 25, 13, c.soft, 500, 'right');
+      v.icon('next', v.w - v.pad - 22, v.y + 25, 16, c.soft);
+      v.hit(name, v.pad, v.y, v.span, 50, act);
+      v.y += 50;
+      if (i < links.length - 1) v.rect(v.pad + 16, v.y, v.span - 32, 1, c.line, 0);
+    });
+    v.y += 14;
     if (a.host.development) v.action('开发试玩', () => a.go('development'), 'hot');
-    v.action('编辑常用', () => a.go('shortcuts'), 'plain');
-    v.action('离线缓存', () => a.cache(), 'plain');
-    v.action('玩法与学习指南', () => a.go('handbook'), 'plain');
-    if (a.host.privacy) v.action('隐私政策与联网选择', a.host.privacy.open, 'plain');
     v.action(
       '重看引导',
       () => {
@@ -903,7 +891,6 @@ export function drawCollection(v, a) {
       },
       'plain',
     );
-    v.action('资料与许可', () => a.go('credits'), 'plain');
     v.end();
     return;
   }

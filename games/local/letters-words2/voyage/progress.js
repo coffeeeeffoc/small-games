@@ -7,6 +7,7 @@ import {
   claimClubTask,
   equippedGoods,
 } from './wallet.js';
+import { defaults, validTargets, advanceMemory, memoryOf, dayMs } from './memory-plan.js';
 import { validPlan } from './school.js';
 
 export const goods = gameGoods('letters-words2');
@@ -16,7 +17,8 @@ export function blankProfile() {
   return {
     version: 2,
     goal: 10,
-    plan: 'adaptive',
+    plan: 'curve',
+    ...defaults,
     amount: 10,
     sequence: 'smart',
     offset: 0,
@@ -57,12 +59,14 @@ export function restoreProfile(raw) {
   )
     throw new Error('学习档案读取异常');
   const next = { ...p, ...raw };
+  if (!Object.hasOwn(raw, 'learnHits') && raw.plan === 'adaptive') next.plan = 'curve';
   if (
     !Array.isArray(next.fold) ||
     !Array.isArray(next.guides) ||
     !Array.isArray(next.savedSets) ||
     !next.selection ||
     !validPlan(next.timetable) ||
+    !validTargets(next) ||
     !next.levels ||
     typeof next.source.name !== 'string' ||
     !Object.hasOwn(plans, next.plan) ||
@@ -83,12 +87,13 @@ export function restoreProfile(raw) {
 }
 
 export const plans = {
-  adaptive: ['间隔复习', '按回忆难度调整间隔，忘记的词 10 分钟后再练。'],
-  boxes: ['五盒记忆', '答对升一盒，答错回第一盒。间隔为 1、2、4、8、16 天。'],
-  fixed: ['固定周期', '按 1、2、4、7、15、30 天循环复习。答错回到起点。'],
+  curve: ['艾宾浩斯间隔复习', '学完后第 1、2、4、7、15、30 天复习。漏学会顺延。'],
+  adaptive: ['按难度调整', '每轮达标后根据回忆难度调整间隔，较难的词更早复习。'],
+  boxes: ['五盒记忆', '每轮达标升一盒，间隔为 1、2、4、8、16 天。'],
+  fixed: ['固定间隔', '每轮达标后依次间隔 1、2、4、7、15、30 天。'],
 };
 export const ratingText = ['忘了', '模糊', '记得', '很熟'];
-export const dayMs = 86400000;
+export { dayMs };
 export function recordFor(records, entry) {
   if (Object.hasOwn(records, entry.word)) return records[entry.word];
   return (records[entry.word] = {
@@ -115,34 +120,11 @@ export function grade(profile, records, entry, rating, now, mistaken) {
   r.attempts++;
   if (!rating) {
     r.lapses++;
-    r.streak = 0;
-    r.box = 0;
-    r.mistake = true;
-    r.interval = 0;
     if (mistaken && mistaken !== entry.word) r.confusion = mistaken;
-  } else {
-    if (rating === 1) r.streak = 0;
-    else r.streak++;
-    r.box = Math.min(5, Math.max(1, r.box + (rating === 1 ? 0 : 1)));
-    if (r.streak >= 2) r.mistake = false;
-    if (profile.plan === 'boxes') r.interval = 2 ** (r.box - 1);
-    else if (profile.plan === 'fixed')
-      r.interval = [1, 2, 4, 7, 15, 30][Math.min(5, Math.max(0, r.streak - 1))];
-    else
-      r.interval =
-        rating === 1
-          ? 0.5
-          : r.streak === 1
-            ? rating === 3
-              ? 3
-              : 1
-            : Math.min(
-                180,
-                Math.max(2, Math.round(r.interval * r.ease * (rating === 3 ? 1.45 : 1))),
-              );
   }
+  r.streak = rating >= 2 ? r.streak + 1 : 0;
   r.ease = Math.max(1.3, Math.min(3, r.ease + [-0.25, -0.12, 0, 0.12][rating]));
-  r.due = now + (rating ? r.interval * dayMs : 600000);
+  advanceMemory(profile, r, rating, now);
   return r;
 }
 export function shelves(records, kind, now = Date.now()) {
@@ -151,7 +133,7 @@ export function shelves(records, kind, now = Date.now()) {
     errors: (r) => r.mistake,
     stars: (r) => r.star,
     notes: (r) => r.note,
-    mastered: (r) => r.streak >= 3,
+    mastered: (r) => (r.memory ? memoryOf(r).stage > 0 && !r.mistake : r.streak >= 3),
     confused: (r) => r.confusion && r.mistake,
     all: (r) => r.attempts,
   };

@@ -29,6 +29,7 @@ import {
   componentPhones,
   titleOf,
 } from '../voyage/lexicon.js';
+import { wordNotes } from '../voyage/word-notes.js';
 import { pronunciationNote } from '../voyage/reading-notes.js';
 import { readingPair, recording, recordingWords } from '../voyage/audio.js';
 import { blankProfile, restoreProfile } from '../voyage/progress.js';
@@ -107,6 +108,18 @@ test('public release selects reviewed units, never raw legacy word definitions o
     );
   assert(deck.length > 11000);
   for (const e of deck) if (!e.word.includes(' ')) assert(e.phonetic, e.word);
+});
+
+test('individual books and merged exam lists retain word classes with the displayed spelling', async () => {
+  for (const b of all) {
+    const entries = entriesOf((await load(b)).entries);
+    for (const e of entries) {
+      const { pos, gloss } = wordNotes(e);
+      assert.ok(pos && gloss, b.id + ' / ' + titleOf(e));
+    }
+  }
+  assert.equal(wordNotes(byName.get('VCD')).pos, '缩写');
+  for (const e of deck) assert.ok(wordNotes(e).pos, titleOf(e));
 });
 
 test('the eight senior series retain printed volumes, starter sections and continuous unit numbering', () => {

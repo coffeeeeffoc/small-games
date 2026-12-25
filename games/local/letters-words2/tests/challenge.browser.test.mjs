@@ -1,3 +1,4 @@
+import { advanceClassic } from './browser-helpers.mjs';
 import { savedValue } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, browserOptions, continueGame, pauseGame } from './browser-helpers.mjs';
@@ -58,6 +59,7 @@ try {
     assert.ok(spelling, 'the daily island always offers a playable word');
     for (const id of spelling) await page.locator(`[data-tile-id="${id}"]`).tap();
     await page.waitForFunction(count => Number(document.querySelector('#completed-count').textContent) > count, record.completed.length);
+      await advanceClassic(page);
   }
   await page.locator('#win-dialog').waitFor({ state: 'visible' });
   assert.match(await page.locator('#win-summary').innerText(), /独立拾词/);

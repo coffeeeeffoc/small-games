@@ -9,9 +9,9 @@ function money(v, a) {
   v.rect(v.pad, v.y, v.span, 48, v.c.peach, 14);
   v.stamp(12, v.pad + 26, v.y + 24, 37);
   v.text(label + '  ' + balance, v.pad + 51, v.y + 24, 16, v.c.ink, 750);
-  if (a.club.social) {
+  if (a.club.social || a.club.optIn) {
     v.text(
-      a.club.useWallet ? '切回本机 ›' : '切换在线 ›',
+      a.club.useWallet ? '切回本机 ›' : a.club.optIn ? '启用在线钱包 ›' : '切换在线 ›',
       v.w - v.pad - 12,
       v.y + 24,
       13,
@@ -19,7 +19,9 @@ function money(v, a) {
       600,
       'right',
     );
-    v.hit('切换钱包', v.w - v.pad - 114, v.y, 114, 48, () => a.club.switchWallet());
+    v.hit('切换钱包', v.w - v.pad - 114, v.y, 114, 48, () =>
+      a.club.optIn ? a.host.privacy.request() : a.club.switchWallet(),
+    );
   }
   v.y += 60;
 }

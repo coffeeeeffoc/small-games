@@ -55,11 +55,16 @@ export async function continueGame(page) {
 
 export async function goHome(page) {
   for (let count = 0; count < 6; count++) {
+    const next = page.locator('#voyage[data-page="catch"] [data-voyage="轻触继续"]');
+    if(await next.isVisible()){
+      await activate(page,next);
+      continue;
+    }
     if (await page.locator('#home-button').isVisible()) {
       await activate(page, '#home-button');
       break;
     }
-    const dismiss = page.locator('dialog[open] [data-close]').last();
+    const dismiss = page.locator('dialog[open] [data-close],#settings-dialog [data-close]').last();
     if (await dismiss.isVisible()) {
       await activate(page, dismiss);
       continue;
@@ -116,3 +121,10 @@ export const boardSnapshot = page => page.locator('.tile').evaluateAll(tiles => 
   left: tile.style.left, top: tile.style.top, z: tile.style.zIndex,
   selected: tile.getAttribute('aria-pressed'),
 })));
+
+export async function advanceClassic(page){
+ const card=page.locator('#voyage[data-page="catch"]');
+ await card.waitFor({state:'visible'});
+ await activate(page,card.locator('[data-voyage="轻触继续"]'));
+ await card.waitFor({state:'hidden'});
+}

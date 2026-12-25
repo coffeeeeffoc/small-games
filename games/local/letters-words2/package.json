@@ -1,13 +1,13 @@
 {
   "name": "ciyu-word-tiles",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
-    "test": "node tests/engine.test.mjs && node tests/word-flow.test.mjs && node tests/library.test.mjs && node tests/competition.test.mjs && node tests/challenge.test.mjs && node ../../../scripts/letters-words2-competition-renderer.test.mjs && node tests/native-session.test.mjs && node tests/native-platform.test.mjs && node tests/native.test.mjs && node tests/native-navigation.test.mjs && node --test tests/voyage.test.mjs tests/school.test.mjs && node scripts/school-pack.mjs --check && node scripts/pack-readings.mjs --check && node scripts/pack-audio.mjs --check",
-    "test:voyage": "node --test tests/voyage.test.mjs tests/school.test.mjs",
+    "test": "node tests/engine.test.mjs && node tests/word-flow.test.mjs && node tests/library.test.mjs && node tests/competition.test.mjs && node tests/challenge.test.mjs && node ../../../scripts/letters-words2-competition-renderer.test.mjs && node tests/native-session.test.mjs && node tests/native-platform.test.mjs && node tests/native.test.mjs && node tests/native-navigation.test.mjs && node --test tests/voyage.test.mjs tests/school.test.mjs tests/memory-plan.test.mjs tests/word-cards.test.mjs && node scripts/school-pack.mjs --check && node scripts/pack-readings.mjs --check && node scripts/pack-audio.mjs --check",
+    "test:voyage": "node --test tests/voyage.test.mjs tests/school.test.mjs tests/memory-plan.test.mjs tests/word-cards.test.mjs",
     "test:vocabulary": "node --test tests/school.test.mjs && node scripts/school-pack.mjs --check && node scripts/pack-readings.mjs --check && node scripts/pack-audio.mjs --check",
     "test:voyage:browser": "node tests/voyage.browser.mjs",
     "test:voyage:offline": "node tests/voyage-offline.browser.mjs",

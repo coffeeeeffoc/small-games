@@ -1,3 +1,4 @@
+import { advanceClassic } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium, browserOptions, openLibrary, continueGame } from './browser-helpers.mjs';
@@ -67,6 +68,7 @@ try {
         await page.locator('.tile.is-hinted').tap();
       }
       await page.waitForFunction(count => document.querySelectorAll('.word-row.done').length === count, completed + 1);
+      await advanceClassic(page);
       if (batchIndex === 0 && completed === 0) {
         await page.reload();
         assert.equal(await page.locator('.word-row.done').count(), 1);

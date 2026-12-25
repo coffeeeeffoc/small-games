@@ -1,3 +1,4 @@
+import { advanceClassic } from './browser-helpers.mjs';
 import { savedValue } from './browser-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, browserOptions, continueGame, goHome, openImport, openSettings, openHelp } from './browser-helpers.mjs';
@@ -47,6 +48,9 @@ try {
     const assertLayout = async () => {
       const sizes = await page.evaluate(() => {
         const board = document.querySelector('#board').getBoundingClientRect();
+        const slots=document.querySelector('#answer-slots');
+        const track=slots.getBoundingClientRect();
+        const next=slots.querySelector('.next')?.getBoundingClientRect();
         return {
           viewport: innerWidth, page: document.documentElement.scrollWidth,
           smallestTile: Math.min(...[...document.querySelectorAll('.tile')].map(tile => tile.getBoundingClientRect().width)),
@@ -54,14 +58,18 @@ try {
             const rect = tile.getBoundingClientRect();
             return rect.left < board.left - 1 || rect.top < board.top - 1 || rect.right > board.right + 1 || rect.bottom > board.bottom + 1;
           }).length,
-          overflow: [...document.querySelectorAll('#answer-slots, #word-list, dialog[open]')]
+          slotWidth:Math.min(...[...slots.children].map(node=>node.getBoundingClientRect().width)),
+          scrollable:slots.scrollWidth<=slots.clientWidth+1||getComputedStyle(slots).overflowX==='auto',
+          cursorVisible:!next||(next.left>=track.left-1&&next.right<=track.right+1),
+          overflow: [...document.querySelectorAll('.answer-line, #word-list, dialog[open]')]
             .filter(element => element.scrollWidth > element.clientWidth + 1).map(element => element.id || element.className),
           clippedMeaning: document.querySelector('#current-meaning').scrollWidth > document.querySelector('#current-meaning').clientWidth + 1,
         };
       });
       assert.ok(sizes.page <= sizes.viewport + 1, `page overflows: ${JSON.stringify(sizes)}`);
       assert.equal(sizes.outsideTiles, 0, 'all cards stay in the board');
-      assert.deepEqual(sizes.overflow, [], 'answer, meaning, words and open dialog fit');
+      assert.deepEqual(sizes.overflow, [], 'answer container, words and open dialog fit');
+      assert.ok(sizes.slotWidth>=44&&sizes.scrollable&&sizes.cursorVisible,'long answers scroll inside one line with a fully visible cursor and accessible letter targets');
       assert.equal(sizes.clippedMeaning, false, 'meaning text is not clipped');
       assert.ok(sizes.smallestTile >= 44, `letter targets remain at least 44px: ${JSON.stringify(sizes)}`);
     };
@@ -185,7 +193,7 @@ try {
     await page.mouse.click(blockedPoint.x, blockedPoint.y);
     assert.equal(await filledCount(), 0, 'a partially visible blocked card cannot be selected');
     assert.equal(await tileCount(), initialCount);
-    assert.match(await page.locator('#feedback').textContent(), /被压住/);
+    assert.match(await page.locator('#feedback').textContent(), /亮色的牌.*下面的字母/);
 
     const target = await activeWord();
     const available = (await tileSnapshot()).filter(tile => !tile.blocked).sort((a, b) => b.z - a.z);
@@ -199,7 +207,7 @@ try {
     for (const tile of wrong) await clickTile(tile.id);
     assert.equal(await tileCount(), initialCount, 'wrong complete spelling removes no card');
     assert.equal(await filledCount(), target.length);
-    assert.match(await page.locator('#feedback').textContent(), /还不是这个单词/);
+    assert.match(await page.locator('#feedback').textContent(), /点拼错的字母就能改/);
     await page.locator('#clear-button').click();
     assert.equal(await filledCount(), 0);
 
@@ -256,6 +264,7 @@ try {
       }
       solved++;
       await page.waitForFunction(count => document.querySelectorAll('.word-row.done').length === count, solved);
+      await advanceClassic(page);
       assert.equal(await tileCount(), beforeWord - word.length);
       assert.equal(await page.locator('#completed-count').textContent(), String(solved));
       if (solved === 1) {
@@ -312,6 +321,14 @@ try {
     await page.locator('[data-word-id="word-0"]').click();
     assert.equal(await page.locator('.answer-slot').count(), 16);
     await assertLayout();
+    const track=page.locator('#answer-slots');
+    assert.ok(await track.evaluate(el=>el.scrollWidth>el.clientWidth));
+    await track.evaluate(async el=>{
+      await new Promise(requestAnimationFrame);
+      el.scrollLeft=el.scrollWidth;
+      await new Promise(requestAnimationFrame);
+    });
+    assert.ok(await track.evaluate(el=>el.lastElementChild.getBoundingClientRect().right<=el.getBoundingClientRect().right+1));
     const longMeaning = '这里是一段较长的中文释义，用来确认练习时字母盘和当前拼写始终在主要操作区域，完整内容可以在二级入口阅读。';
     await importWords(`tea ${longMeaning}\napple 苹果`);
     await openWords();
@@ -337,6 +354,7 @@ try {
         await page.locator('.tile.is-hinted').click();
       }
       await page.waitForFunction(count => document.querySelectorAll('.word-row.done').length === count, completed + 1);
+      await advanceClassic(page);
     }
     await page.reload({ waitUntil: 'networkidle' });
     await continueGame(page);

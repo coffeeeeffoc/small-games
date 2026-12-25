@@ -1,4 +1,5 @@
 import { archiveLimit } from './backup.js';
+import { spokenCard } from './word-card.js';
 import { Voyage } from './controller.js';
 import { invitation } from './community.js';
 import { catalogWithSenior } from './lexicon.js';
@@ -101,13 +102,17 @@ async function shareRoom(room) {
 export function mountVoyage(store, notify) {
   const root = element('main', document.body);
   root.id = 'voyage';
-  root.setAttribute('aria-label', '词屿');
+  root.setAttribute(
+    'aria-label',
+    globalThis.__ciyuPrivacy ? '词屿，适合 12 周岁及以上用户' : '词屿',
+  );
   const canvas = element('canvas', root);
   canvas.setAttribute('aria-hidden', 'true');
   const ctx = canvas.getContext('2d');
-  const scroller = element('div', root, 'scroll-page');
+  const controlsArea = element('section', root, 'voyage-controls');
+  const scroller = element('div', controlsArea, 'scroll-page');
   const sheet = element('div', scroller, 'scroll-sheet');
-  const fixed = element('div', root);
+  const fixed = element('div', controlsArea);
   const reader = element('div', root, 'voyage-reader');
   reader.setAttribute('role', 'status');
   const art = {};
@@ -130,6 +135,8 @@ export function mountVoyage(store, notify) {
     shareRoom,
     development: globalThis.SmallGamesDev?.isEnabled() === true,
     privacy: globalThis.__ciyuPrivacy,
+    gameSound: () => byId('sound-button').getAttribute('aria-pressed') === 'true',
+    toggleSound: () => byId('sound-button').click(),
     ads: () =>
       globalThis.__ciyuPrivacy?.allowed === false ? undefined : globalThis.SmallGamesRewardAds,
     online: () =>
@@ -175,6 +182,10 @@ export function mountVoyage(store, notify) {
       if (a.live) {
         if (info?.game === 'letters-words2' && info.capabilities) a.club.info = info;
         a.club.resumeOrder();
+        if (a.club.available && !a.club.pending) {
+          if (['community', 'people', 'mail', 'rooms'].includes(a.page)) a.club.refresh();
+          else if (a.page === 'rank') a.club.rank(a.club.board);
+        }
         a.paint();
       }
     })
@@ -204,6 +215,13 @@ export function mountVoyage(store, notify) {
   parked.hidden = true;
   function controls(w, h) {
     const { hits, start, limit, max } = layout;
+    if (a.page === 'prefs') {
+      controlsArea.id = 'settings-dialog';
+      controlsArea.setAttribute('aria-label', '设置');
+    } else {
+      controlsArea.removeAttribute('id');
+      controlsArea.removeAttribute('aria-label');
+    }
     const size = Math.max(0, limit - start);
     const key = [
       a.revision,
@@ -212,12 +230,17 @@ export function mountVoyage(store, notify) {
       start,
       limit,
       max,
-      ...hits.map((t) => [t.id, t.x, t.y + (t.fixed ? 0 : a.scroll), t.w, t.h, t.fixed].join('|')),
+      ...hits.map((t) =>
+        [t.id, t.x, t.y + (t.fixed ? 0 : a.scroll), t.w, t.h, t.fixed, t.pressed].join('|'),
+      ),
     ].join('\n');
     if (key !== signature) {
       signature = key;
       const focus = document.activeElement?.dataset?.voyage;
-      for (const el of root.querySelectorAll('button[id]')) parked.append(el);
+      for (const el of root.querySelectorAll('button[id]')) {
+        delete el.dataset.voyage;
+        parked.append(el);
+      }
       fixed.replaceChildren();
       sheet.replaceChildren();
       scroller.style.top = start + 'px';
@@ -226,7 +249,10 @@ export function mountVoyage(store, notify) {
       for (const [i, t] of hits.entries()) {
         const parent = t.fixed ? fixed : sheet;
         let b;
-        if (t.legacy && a.page === 'home') {
+        if (
+          t.legacy &&
+          (a.page === 'home' || (a.page === 'prefs' && t.legacy === 'sound-button'))
+        ) {
           b = byId(t.legacy);
           parent.append(b);
         } else {
@@ -238,6 +264,8 @@ export function mountVoyage(store, notify) {
           });
         }
         b.classList.add('voyage-key');
+        if (a.page === 'prefs' && t.id === '返回') b.dataset.close = '';
+        if (t.pressed !== undefined) b.setAttribute('aria-pressed', String(t.pressed));
         b.dataset.voyage = t.id;
         b.setAttribute('aria-label', t.id);
         const y = t.y + (t.fixed ? 0 : a.scroll - start);
@@ -255,7 +283,9 @@ export function mountVoyage(store, notify) {
       a.wait ||
       a.toast ||
       (a.page === 'confirm' && a.confirming.label + '。' + a.confirming.detail) ||
-      (a.page === 'practice' && a.current?.meaning && a.run.result?.entry?.meaning) ||
+      (a.page === 'catch' && spokenCard(a.caught?.entry)) ||
+      (a.page === 'detail' && spokenCard(a.entry)) ||
+      (a.page === 'practice' && spokenCard(a.run?.result?.entry)) ||
       '';
     if (reader.textContent !== status) reader.textContent = status;
   }
@@ -390,10 +420,6 @@ export function mountVoyage(store, notify) {
   byId('voyage-guide').onclick = () => {
     closeScreens();
     a.go('handbook');
-  };
-  byId('voyage-settings').onclick = () => {
-    closeScreens();
-    a.go('prefs');
   };
   byId('voyage-library').onclick = () => {
     closeScreens();

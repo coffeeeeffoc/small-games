@@ -7,41 +7,24 @@ import {
   questionText,
   labelFor,
   keyFor,
-  shortPhone,
 } from './lesson.js';
-import { componentPhones, examples, titleOf, starter } from './lexicon.js';
+import { titleOf, starter } from './lexicon.js';
 import { ratingText } from './progress.js';
-import { verbs, formLabels } from './verbs.js';
-import { readingPair, recording } from './audio.js';
+import { formLabels } from './verbs.js';
+import { recording } from './audio.js';
 import { alternateSpelling } from './spellings.js';
-import { pronunciationNote } from './reading-notes.js';
+import {
+  drawWordCard,
+  drawCatch,
+  continueSurface,
+  explain,
+  phone,
+  playControl,
+} from './word-card.js';
+import { todayPlan, studyDay, wordStatus } from './memory-plan.js';
 import * as tiles from './tiles.js';
 
-function readButton(a, e, full = false) {
-  return {
-    label:
-      a.speaking === e.word ? '播放中…' : recording(e) ? (full ? '播放读音' : '听读') : '无录音',
-    icon: 5,
-    id: '播放读音',
-    fn: recording(e) ? () => a.speak(e) : null,
-  };
-}
-export function tools(v, a, e) {
-  if ((a.run?.duel && a.page === 'practice') || a.devTry) return;
-  const r = a.records[e.word];
-  const showRead = recording(e) || e.phonetic || !componentPhones(e).length;
-  v.grid(
-    [
-      ...(showRead ? [readButton(a, e)] : []),
-      { label: r?.star ? '已收藏' : '收藏', fn: () => a.star(e), kind: r?.star ? 'yes' : '' },
-      { label: r?.note ? '改笔记' : '记笔记', fn: () => a.note(e) },
-    ],
-    showRead ? 3 : 2,
-    46,
-    7,
-  );
-}
-function card(v, a, entry, label, detail, icon = null) {
+function card(v, a, entry, label, detail, readable = false, front = false) {
   const c = v.c,
     w = v.span,
     x = v.pad,
@@ -54,97 +37,56 @@ function card(v, a, entry, label, detail, icon = null) {
       : 18;
   const lines = v.lines(label, w - 32, size, 700);
   const extras = detail ? v.lines(detail, w - 26, 16) : [];
+  // Short pronunciations and both listening speeds fit on the same line.
+  // Keep the full text width for multi-line IPA and long expressions.
+  const center = v.w / 2;
+  const inline = readable && extras.length === 1 && v.measure(detail) + 120 <= w - 24;
+  const detailWidth = inline ? v.measure(detail) : 0;
+  const shelf = readable ? 48 : 0;
+  const content = lines.length * (size + 10) + (inline ? 0 : extras.length * 24) + shelf;
+  const art =
+    front && !a.p.quiet ? Math.min(140, Math.round(w * 0.4), Math.floor((v.limit - y) / 3)) : 0;
   const height = Math.max(
-    v.compact ? 92 : 125,
-    lines.length * (size + 10) + extras.length * 24 + 38,
+    front ? (v.compact ? 152 : 200) : v.compact ? 92 : 125,
+    content + (readable ? 26 : 38),
   );
-  v.paper(x, y, w, height, c.sheet, 18);
-  if (icon !== null) v.stamp(icon, x + w - 28, y + 24, 37);
-  const mid = y + (height - extras.length * 24 - lines.length * (size + 10)) / 2;
+  v.paper(x, y, w, height + art, c.sheet, 18);
+  if (art > 0) {
+    v.artBox(x, y, w, art + 14, undefined, 18);
+    v.rect(x + 1, y + art, w - 2, 16, c.sheet, 0);
+  }
+  const mid = y + art + (height - content) / 2;
   lines.forEach((line, i) =>
     v.text(line, v.w / 2, mid + (size + 10) * (i + 0.5), size, c.ink, 700, 'center', w - 32, serif),
   );
-  extras.forEach((line, i) =>
-    v.text(
-      line,
-      v.w / 2,
-      mid + (size + 10) * lines.length + 17 + i * 24,
-      16,
-      c.soft,
-      500,
-      'center',
-      w - 24,
-    ),
-  );
-  v.y += height + 14;
-}
-function phone(e) {
-  return e.phonetic ? '/' + shortPhone(e.phonetic) + '/' : '暂无音标';
-}
-export function explain(v, a, e, detail = true) {
-  const tip = examples.get(e.word);
-  const note = a.records[e.word]?.note;
-  if (tip) {
-    const answer = e.word === 'earth' ? 'Earth' : e.word;
-    v.paragraph(tip.example.replace('___', answer), { size: 16, bold: 650, color: v.c.ink });
-  }
-  const verb = verbs.get(e.word);
-  if (
-    detail &&
-    verb &&
-    (a.page === 'detail' || (a.page === 'practice' && a.run.type === 'forms'))
-  ) {
-    v.sub('动词变化');
-    for (const [index, t] of verb.forms.entries()) {
-      v.paragraph(formLabels[index] + '   ' + t, { color: v.c.ink, after: 3 });
-    }
-  }
-  const variation = detail && pronunciationNote(titleOf(e));
-  const pair = detail && readingPair(e);
-  if (pair) {
-    v.sub('对比读音');
-    v.grid(
-      pair.map((item) => ({
-        id: '听读 ' + item.label,
-        label: item.label,
-        small: phone(item),
-        icon: 5,
-        fn: () => a.speak(item),
-      })),
-      v.span < 310 ? 1 : 2,
-      64,
+  if (readable) {
+    const left = center + (inline ? (detailWidth + 12) / 2 : 0) - 50;
+    const by = mid + content - 44;
+    if (inline) v.text(detail, left - 12, by + 22, 16, c.soft, 500, 'right');
+    playControl(v, a, entry, left, by);
+    v.rect(left + 48, by + 2, 56, 40, c.light, 20);
+    v.button(
+      { id: '慢速播放', label: '慢速', kind: 'plain', size: 14, fn: () => a.speak(entry, true) },
+      left + 48,
+      by,
+      56,
+      44,
     );
   }
-  if (variation && (!pair || ['read', 'lead', 'wound'].includes(titleOf(e)))) {
-    v.sub('辨音提示');
-    v.paragraph(variation, { color: v.c.ink });
-  }
-  if (note) v.notice('我的笔记 · ' + note, 6);
-  if (tip && detail) v.notice(tip.tip, 14);
-  if (detail && e.supplemental)
-    v.paragraph(
-      e.supplemental === 'editorial'
-        ? '参考音标 · 编辑校订'
-        : e.supplemental === 'cmu'
-          ? '美式参考音标 · CMUdict 转写'
-          : '补充音标 · ECDICT 精确词形',
+  if (!inline)
+    extras.forEach((line, i) =>
+      v.text(
+        line,
+        v.w / 2,
+        mid + (size + 10) * lines.length + 17 + i * 24,
+        16,
+        c.soft,
+        500,
+        'center',
+        w - 24,
+      ),
     );
-  const parts = detail && !e.phonetic ? componentPhones(e) : [];
-  if (parts.length) {
-    v.sub('逐词参考');
-    v.paragraph('这里只列单词的独立读法，短语连读可能不同。');
-    v.grid(
-      parts.map((item) => ({
-        id: '逐词听读 ' + item.word,
-        label: item.word,
-        small: phone(item),
-        icon: recording(item) ? 5 : undefined,
-        fn: recording(item) ? () => a.speak(item) : null,
-      })),
-      2,
-      64,
-    );
-  }
+  v.y += height + art + 14;
 }
 function choices(v, a, s, e) {
   const c = v.c;
@@ -287,24 +229,29 @@ function board(v, a, s) {
       bold: 700,
     });
   else v.paragraph('先按顺序拼词，再点下方对应释义。', { center: true });
-  if (!b.draft.length) v.notice('选中的字母会出现在这里，点任一字母可退回。', 4);
+  if (!b.draft.length) v.notice('按顺序选字母。点已填的字母可以修改。', 4);
   else
     v.grid(
-      b.draft.map((ch, i) => ({
-        label: ch.toUpperCase(),
-        id: '退回 ' + (i + 1),
-        fn: () => {
-          tiles.removeDraft(b, i);
-          a.paint();
-        },
-        kind: 'hot',
-      })),
+      tiles.draftSlots(b).map((i, slot) =>
+        i === null
+          ? { label: '＿', kind: 'yes' }
+          : {
+              label: b.draft[i].toUpperCase(),
+              id: '退回 ' + (slot + 1),
+              fn: () => {
+                tiles.removeDraft(b, i);
+                a.paint();
+              },
+              kind: 'hot',
+            },
+      ),
       Math.floor((w + 6) / 50),
       44,
       6,
     );
   if (b.overlap) {
     const scale = w / 354;
+    v.rect(v.pad, v.y, w, b.boardHeight * scale, c.light, 17);
     for (const t of b.tiles.filter((t) => !t.removed).sort((a, b) => a.z - b.z)) {
       const x = v.pad + t.x * scale,
         y = v.y + t.y * scale,
@@ -333,7 +280,22 @@ function board(v, a, s) {
         v.hit('拾取 ' + t.char + ' ' + t.id, x, y, size, size, () => a.pick(t.char, t.id), {
           tile: t.id,
         });
-      if (selected) v.text('✓', x + size - 8, y + 9, 12, c.accent, 700, 'center');
+      if (selected) {
+        const at = b.selected.indexOf(t.id);
+        v.text(
+          tiles.draftSlots(b).indexOf(at) + 1,
+          x + size - 9,
+          y + 10,
+          12,
+          c.accent,
+          700,
+          'center',
+        );
+        v.hit('放回 ' + t.char + ' ' + t.id, x, y, size, size, () => {
+          tiles.removeDraft(b, at);
+          a.paint();
+        });
+      }
     }
     v.y += b.boardHeight * scale + 6;
   } else {
@@ -382,41 +344,28 @@ function board(v, a, s) {
   }
 }
 function fixedTools(v, a, s) {
-  if (s.result) {
-    v.button(
-      {
-        label: s.settled ? '查看收获  →' : s.result.repeat ? '重新配对' : '继续  →',
-        fn: () => a.next(),
-        kind: 'main',
-      },
-      v.pad,
-      v.limit + 5,
-      v.span,
-      48,
-    );
-  } else if (spelling.includes(s.type)) {
+  if (s.result) return;
+  if (spelling.includes(s.type)) {
     const helpers = [
-      { label: '撤回', fn: () => a.enter('undo') },
-      { label: '清空', fn: () => a.enter('clear') },
+      { label: '撤回', symbol: 'remove', fn: () => a.enter('undo') },
+      { label: '清空', symbol: 'clear', fn: () => a.enter('clear') },
     ];
-    if (!s.online) helpers.push({ label: '提示', fn: () => a.help() });
-    const w = Math.min(65, (v.span - 125) / helpers.length);
-    helpers.forEach((item, i) =>
-      v.button({ ...item, size: 14 }, v.pad + i * w, v.limit + 5, w - 6, 48),
+    if (!s.online) helpers.push({ label: '提示', symbol: 'hint', fn: () => a.help() });
+    const forget = !s.online && !s.duel;
+    if (forget && s.input) helpers.push({ label: '忘了', fn: () => a.submit('') });
+    helpers.push(
+      s.input
+        ? { label: '检查拼写', symbol: 'check', kind: 'main', fn: () => a.enter('submit') }
+        : { label: forget ? '忘了' : '跳过', kind: 'main', fn: () => a.enter('submit') },
     );
-    const offset = helpers.length * w;
-    v.button(
-      { label: s.input ? '检查拼写' : '暂时想不起来', fn: () => a.enter('submit'), kind: 'main' },
-      v.pad + offset,
-      v.limit + 5,
-      v.span - offset,
-      48,
-    );
+    const w = (v.span + 6) / helpers.length;
+    helpers.forEach((item, i) => v.button(item, v.pad + i * w, v.limit + 5, w - 6, 48));
   } else if (s.board) {
     const b = s.board;
     const buttons = [
       {
         label: '撤回',
+        symbol: 'remove',
         fn: () => {
           tiles.undo(b);
           a.paint();
@@ -424,16 +373,18 @@ function fixedTools(v, a, s) {
       },
       {
         label: '清空',
+        symbol: 'clear',
         fn: () => {
           tiles.clearDraft(b);
           a.paint();
         },
       },
     ];
-    if (b.ordered) buttons.push({ label: '提示', fn: () => a.help() });
+    if (b.ordered) buttons.push({ label: '提示', symbol: 'hint', fn: () => a.help() });
     if (b.overlap)
       buttons.push({
         label: '重排',
+        symbol: 'shuffle',
         fn: () => {
           tiles.reshuffle(b);
           s.assisted = true;
@@ -441,6 +392,8 @@ function fixedTools(v, a, s) {
           a.paint();
         },
       });
+    if (!s.online && !s.duel)
+      buttons.push({ label: '忘了', kind: 'main', fn: () => a.submit('skip') });
     const w = (v.span - 8 * (buttons.length - 1)) / buttons.length;
     buttons.forEach((o, i) => v.button(o, v.pad + i * (w + 8), v.limit + 5, w, 46));
   }
@@ -449,8 +402,15 @@ function review(v, a, s) {
   const { entry: e, rating, repeat, typed, selected } = s.result,
     c = v.c;
   const ok = rating >= 2;
-  let copy = ok ? '答对了' : rating === 1 ? '再巩固一下' : '记入错词';
+  let copy = ok
+    ? '答对了'
+    : rating === 1
+      ? '再巩固一下'
+      : s.daily
+        ? '稍后再练一次'
+        : '已加入错词本';
   if (s.type === 'cards') copy = ratingText[rating];
+  if (s.result.forgot) copy = '一起记住它';
   if (repeat) copy = '这组没有配对，再试一次';
   else if (s.result.spelled) copy = ok ? '拼写正确' : '完成拼写，稍后再巩固';
   else if (s.result.matched) copy = ok ? '配对完成' : '已经改对，稍后再巩固';
@@ -489,17 +449,7 @@ function review(v, a, s) {
     });
   if (repeat && s.result.confusion)
     v.paragraph('刚才选中了 ' + s.result.confusion + ' 的意思', { center: true });
-  card(v, a, e, titleOf(e), !e.phonetic && componentPhones(e).length ? '逐词音标见下方' : phone(e));
-  v.paragraph(e.meaning, { color: c.ink, size: 19, bold: 700, center: true, after: 16 });
-  tools(v, a, e);
-  explain(v, a, e);
-  const r = a.records[e.word];
-  if (!s.duel && r?.attempts)
-    v.paragraph(
-      '下次复习 · ' +
-        (r.interval === 0 ? '10 分钟后' : r.interval === 0.5 ? '12 小时后' : r.interval + ' 天后'),
-      { center: true },
-    );
+  drawWordCard(v, a, e, { personal: !s.duel && !s.preview, picture: !!s.board });
   if (s.duel)
     v.paragraph(
       '甲方' +
@@ -529,13 +479,14 @@ function question(v, a, s) {
     const compact = v.compact && s.type === 'dictate';
     const play = {
       id: '播放读音',
-      label: a.speaking ? '正在播放…' : compact ? '播放读音' : '点此播放读音',
-      ...(compact ? {} : { small: '可重复收听', icon: 5 }),
-      kind: 'hot',
+      label: a.speaking ? '正在播放' : '播放读音',
+      symbol: 'audio',
+      size: compact ? 25 : 30,
+      kind: a.speaking ? 'main' : 'yes',
       fn: () => a.speak(e),
     };
     const controls = [
-      { label: '慢速播放', fn: () => a.speak(e, true) },
+      { id: '慢速播放', label: '慢速', fn: () => a.speak(e, true) },
       {
         id: '改为文字题',
         label: compact ? '换文字题' : '改为文字题',
@@ -551,8 +502,7 @@ function question(v, a, s) {
     const tight = tightKeyboard(v, s);
     if (compact) v.grid([play, ...controls], 3, tight ? 44 : 50, tight ? 6 : 7);
     else {
-      v.grid([play], 1, 92);
-      v.grid(controls, 2, 44);
+      v.grid([play, ...controls], 3, 56);
     }
     if (s.meaningClue)
       v.paragraph('辨义提示 · ' + e.meaning, { color: c.ink, after: tight ? 4 : 10 });
@@ -578,22 +528,13 @@ function question(v, a, s) {
         : ['gap', 'cloze', 'forms'].includes(s.type)
           ? e.meaning
           : '',
-    );
-    if (
       ((s.type === 'en' && !s.duel) || (s.type === 'cards' && (!s.reverse || s.flipped))) &&
-      recording(e)
-    )
-      v.grid([readButton(a, e, true), { label: '慢速播放', fn: () => a.speak(e, true) }], 2, 46);
+        !!recording(e),
+      s.type === 'cards' && !s.flipped,
+    );
   }
   if (s.type === 'cards') {
-    if (!s.flipped) {
-      v.action(s.reverse ? '想好了，翻看英文' : '想好了，翻看释义', () => {
-        s.flipped = true;
-        a.animate('sail');
-        if (s.reverse) a.autoRead();
-      });
-      return;
-    }
+    if (!s.flipped) return;
     v.paragraph(s.reverse ? titleOf(e) + '  ' + phone(e) : e.meaning, {
       size: 20,
       color: c.ink,
@@ -614,7 +555,7 @@ function question(v, a, s) {
   } else if (spelling.includes(s.type)) keyboard(v, a, s, e);
   else {
     choices(v, a, s, e);
-    if (!s.online && !s.duel) v.action('暂时想不起来', () => a.submit('skip'), 'plain');
+    if (!s.online && !s.duel) v.action('忘了', () => a.submit('skip'), 'plain');
   }
 }
 
@@ -657,7 +598,7 @@ function wake(v, a, s) {
   v.stamp(8, dx, dy - 14, 54);
   if (y + 85 < v.limit)
     v.text(
-      s.name + '   ·   ' + s.done + ' / ' + s.total + ' 词',
+      s.name + '   ·   ' + s.done + ' / ' + s.total + (s.daily ? ' 次' : ' 词'),
       v.w / 2,
       y + 78,
       13,
@@ -712,6 +653,7 @@ function demo(v, a, mode) {
 }
 
 export function drawStudy(v, a) {
+  if (a.page === 'catch') return drawCatch(v, a);
   const { p, run: s } = a,
     c = v.c;
   if (a.page === 'radio') {
@@ -959,9 +901,28 @@ export function drawStudy(v, a) {
     return;
   }
   if (a.page === 'practice') {
-    const title = modes[s.type][0];
+    if (a.introducing) {
+      const { initial, intro } = s.daily;
+      v.head('认识新词', '跳过预习', () => a.nextIntro(true));
+      v.begin(false, 54);
+      const under = v.hits.length;
+      drawWordCard(v, a, a.current, {
+        picture: true,
+        caption: '先看一遍  ' + (initial - intro.length + 1) + ' / ' + initial,
+      });
+      v.end();
+      continueSurface(
+        v,
+        under,
+        () => a.nextIntro(),
+        '下一张',
+        intro.length > 1 ? '轻触下一张' : '轻触开始练习',
+      );
+      return;
+    }
+    const title = s.daily ? '今日学习' : modes[s.type][0];
     v.button(
-      { label: '暂停', id: '暂停', fn: () => a.pause(), kind: 'plain' },
+      { label: '暂停', symbol: 'pause', fn: () => a.pause(), kind: 'plain' },
       v.w - v.pad - 42,
       v.top,
       44,
@@ -970,8 +931,8 @@ export function drawStudy(v, a) {
     v.text(title, v.pad, v.top + 21, 19, c.ink, 750, 'left', v.span - 166);
     v.button(
       {
-        label: '?',
-        id: '本题玩法',
+        label: '本题玩法',
+        symbol: 'help',
         fn: () => {
           a.pause();
           a.go('how');
@@ -988,12 +949,36 @@ export function drawStudy(v, a) {
     v.bar(v.pad, v.top + 46, v.span, s.done / s.total);
     const margin = tightKeyboard(v, s) ? 58 : 64;
     v.y += margin;
-    const footer = s.result || s.board || spelling.includes(s.type) ? margin : 0;
+    const front = !s.result && s.type === 'cards' && !s.flipped;
+    const footer = front || s.result || s.board || spelling.includes(s.type) ? margin : 0;
     v.begin(false, footer);
+    const under = v.hits.length;
     question(v, a, s);
     wake(v, a, s);
     v.end();
-    fixedTools(v, a, s);
+    if (s.result)
+      continueSurface(
+        v,
+        under,
+        () => a.next(),
+        s.settled ? '查看收获  →' : s.result.repeat ? '重新配对' : '继续  →',
+        s.settled ? '轻触查看收获' : s.result.repeat ? '轻触重新配对' : '轻触继续',
+      );
+    else if (front) {
+      const side = s.reverse ? '英文' : '释义';
+      continueSurface(
+        v,
+        under,
+        () => {
+          s.flipped = true;
+          a.scroll = 0;
+          a.animate('sail');
+          if (s.reverse) a.autoRead();
+        },
+        '想好了，翻看' + side,
+        '轻触翻看' + side,
+      );
+    } else fixedTools(v, a, s);
     return;
   }
   if (a.page === 'pass') {
@@ -1040,7 +1025,7 @@ export function drawStudy(v, a) {
     v.begin();
     v.artBox(v.pad, v.y, v.span, v.span / 2);
     v.y += v.span / 2 + 20;
-    v.paragraph(s.name + ' · ' + s.done + ' / ' + s.total + ' 词', {
+    v.paragraph(s.name + ' · ' + s.done + ' / ' + s.total + (s.daily ? ' 次' : ' 词'), {
       size: 17,
       color: c.ink,
       bold: 700,
@@ -1049,8 +1034,8 @@ export function drawStudy(v, a) {
     v.action(s.settled ? '查看收获' : '继续练习', () => a.resume());
     if (s.online) v.notice('在线挑战暂停期间，服务器继续计时。');
     v.action('再看玩法示范', () => a.go('how'), 'plain');
-    if (!s.preview) v.action('设置', () => a.go('prefs'), 'plain');
-    v.action('返回今日', () => a.tab('home'), 'plain');
+    if (!s.preview) v.action('设置', () => a.settings(), 'plain');
+    v.action('返回首页', () => a.tab('home'), 'plain');
     v.end();
     return;
   }
@@ -1079,10 +1064,10 @@ export function drawStudy(v, a) {
     v.sub(
       duel
         ? '甲方 ' + duel.a + ' : ' + duel.b + (duel.kind === 'pass' ? ' 乙方' : ' 对手')
-        : '独立答对 ' + s.correct + ' / ' + s.total + ' 词',
+        : '独立答对 ' + s.correct + ' / ' + s.total + (s.daily ? ' 次' : ' 词'),
     );
     v.paragraph(
-      (s.ms / 1000).toFixed(1) + ' 秒  ·  ' + (s.preview ? '开发试玩，无奖励' : '本机金币 +10'),
+      (s.ms / 1000).toFixed(1) + ' 秒  ·  ' + (s.preview ? '开发试玩，无奖励' : '获得 10 金币'),
     );
     if (s.online) {
       v.notice(
@@ -1101,6 +1086,36 @@ export function drawStudy(v, a) {
           },
           'plain',
         );
+    }
+    if (s.daily) {
+      const now = a.clock(),
+        day = studyDay(now);
+      const ready = a.bag.filter((e) => {
+        const row = a.records[e.word]?.memory?.history.at(-1);
+        return row?.[0] === day && row[4];
+      }).length;
+      const plan = todayPlan(a);
+      v.paragraph(
+        ready === a.bag.length
+          ? '这组 ' + ready + ' 个词都达标了。'
+          : '这组有 ' + ready + ' 个词达标，还要再练 ' + (a.bag.length - ready) + ' 个。',
+      );
+      if (plan.tasks.length)
+        v.action('继续学习 · 还剩 ' + plan.tasks.length + ' 词', () => a.startDay());
+      else v.notice('今天的计划完成了！明天再来复习。', 2);
+      v.action('学习日历', () => a.calendar(), 'plain');
+      v.grid(
+        a.bag.map((e) => ({
+          label: titleOf(e),
+          small: wordStatus(a.p, a.records[e.word], now),
+          fn: () => a.detail(e),
+        })),
+        1,
+        58,
+      );
+      v.action('返回首页', () => a.tab('home'), 'plain');
+      v.end();
+      return;
     }
     if (s.level && !passed)
       v.notice(s.assisted ? '本轮使用了提示，未解锁下一站。' : '独立答对至少 5 词才能过关。');
@@ -1123,7 +1138,7 @@ export function drawStudy(v, a) {
         { label: '查看词单', fn: () => a.go('report') },
       ]);
     if (a.rewardAllowed()) v.action('额外领取 10 金币', () => a.reward(), 'hot');
-    v.action('返回今日', () => a.tab('home'), 'plain');
+    v.action('返回首页', () => a.tab('home'), 'plain');
     v.end();
     return;
   }

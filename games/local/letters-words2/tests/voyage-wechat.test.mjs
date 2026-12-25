@@ -105,7 +105,7 @@ try {
   f.hide();
   f.show();
   assert.equal(app.state.voyagePage, 'paused');
-  await tap('返回今日');
+  await tap('返回首页');
   assert(app.getLayout().targets.some((t) => t.id === '继续练习'));
   assert(f.storage.has('ciyu.v2.manifest'));
   assert.equal(f.requests.length, 0);
@@ -122,7 +122,7 @@ try {
   assert(f.labels.some((label) => label.text === '1 / 10'));
   assert.equal(subpackages, 1);
   await tap('暂停');
-  await tap('返回今日');
+  await tap('返回首页');
   await tap('我的');
   await tap('编辑词单');
   assert(f.sdk.keyboard);
@@ -279,5 +279,7 @@ try {
 }
 console.log(
   'WeChat bundle: subpackage, local practice without requests, pause, keyboard, compact dictation, audio and cleanup passed.',
-  online.enabled ? 'Explicit guest login, retry and leaderboard passed.' : 'Offline controls passed.',
+  online.enabled
+    ? 'Explicit guest login, retry and leaderboard passed.'
+    : 'Offline controls passed.',
 );

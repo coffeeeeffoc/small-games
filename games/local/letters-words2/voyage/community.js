@@ -73,6 +73,9 @@ export function createCommunity(app, getApi) {
     get api() {
       return getApi?.();
     },
+    get optIn() {
+      return !!app.host.privacy?.canConnect && !app.host.privacy.allowed;
+    },
     get available() {
       return !!this.api;
     },

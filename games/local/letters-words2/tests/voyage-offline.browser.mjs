@@ -128,7 +128,7 @@ try {
   });
   await tap('学习', '前往英选中', '开始练习', '播放读音');
   await p.waitForFunction(() => globalThis.played.some((url) => url.endsWith('.mp3')));
-  await tap('暂时想不起来', '收藏');
+  await tap('忘了', '收藏');
   await p.close();
   await open();
   assert.equal((await savedValue(p, 'run')).done, 1);

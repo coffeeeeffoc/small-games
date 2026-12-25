@@ -35,8 +35,9 @@ async function makePage(width, height) {
       const l = await layout(), hit = l.targets.find(item => item.id === id) || l.targets.find(item => item.id.includes(id));
       assert.ok(hit, `${width} native ${l.page} exposes ${id}`);
       const y = hit.y + hit.h / 2;
-      if (y >= l.top && hit.y + hit.h <= l.height - l.bottom) { await page.touchscreen.tap(hit.x + hit.w / 2, y); await flush(); return; }
-      await swipe(hit.y + hit.h > l.height - l.bottom ? 300 : -300);
+      const sheet=l.page==='home'&&!hit.fixed, bottom=sheet?l.limit:l.height-l.bottom;
+      if (y >= (sheet?l.start:l.top) && y<bottom && hit.y + hit.h <= bottom+1) { await page.touchscreen.tap(hit.x + hit.w / 2, y); await flush(); return; }
+      await swipe(hit.y + hit.h > bottom ? 240 : -240);
     }
     assert.fail(`${width} native target ${id} is unreachable`);
   }
@@ -57,6 +58,8 @@ async function makePage(width, height) {
     assert.ok(path?.length);
     for (const id of path) await tile(id);
     assert.equal((await state()).game.completed, s.game.completed + 1);
+    assert.equal((await state()).voyagePage,'catch');
+    await target('轻触继续');
   }
   async function shot(name) { await flush(); await page.screenshot({ path: screenshotRoot + `/native-${name}-${width}.png` }); }
   await page.goto(preview.url); await page.waitForFunction(() => window.__nativePreview?.instance); await flush();
@@ -97,7 +100,7 @@ try {
         assert.ok(sound && sound.w >= 44 && sound.h >= 44, 'native audio card contains a usable touch target');
         assert.ok(sound.y >= l.top && sound.y + sound.h <= l.height - l.bottom);
         assert.equal(l.targets.some(item => /全屏|拾词指南/.test(item.id)), false);
-        const speakerX = sound.x + sound.w - 43, speakerY = sound.y + 51;
+        const speakerX = sound.x + sound.w - 43, speakerY = sound.y + sound.h/2;
         assert.ok(speakerX - 22 >= sound.x && speakerX + 22 <= sound.x + sound.w && speakerY - 22 >= sound.y && speakerY + 22 <= sound.y + sound.h, 'the full 44 px speaker area is clickable');
         await page.touchscreen.tap(speakerX, speakerY); await flush();
         assert.equal(await page.evaluate(() => window.__nativePreview.readStore('ciyu-sound')), 'true');
@@ -106,7 +109,7 @@ try {
         await target('设置');
         assert.equal(await page.evaluate(() => window.__nativePreview.readStore('ciyu-sound')), 'true', 'audio preference survives the native preview restart');
         const after = (await layout()).targets.find(item => item.id === '游戏音效');
-        await page.touchscreen.tap(after.x + after.w - 43, after.y + 51); await flush();
+        await page.touchscreen.tap(after.x + after.w - 43, after.y + after.h/2); await flush();
         assert.equal(await page.evaluate(() => window.__nativePreview.readStore('ciyu-sound')), 'false');
         await shot('settings');
         await target('返回'); await target('学习入口'); await shot('learn');
@@ -141,6 +144,27 @@ try {
       } finally { await run.context.close(); }
     }
   } else {
+  for (const [width, height] of [[320,568],[360,640]]) {
+    const run = await makePage(width, height);
+    try {
+      const { page, state, layout, target, tile, shot } = run;
+      await target('学习入口'); await target('我的词单'); await target('编辑词单');
+      await page.locator('#native-input').fill(width === 320 ? 'apple 苹果\nwhale 鲸鱼' : 'potato 土豆\nrabbit 兔子');
+      await page.locator('#native-confirm').tap(); await target('用这组词开始');
+      const {game} = await state();
+      const answer = findSpelling(game,game.activeWordId);
+      assert.equal(answer.length,width === 320 ? 5 : 6);
+      for (const id of [...answer.slice(1),answer[0]]) await tile(id);
+      const l = await layout();
+      assert.ok(l.board.answer.maxScroll < 0.001, 'five or six filled slots fit without scrolling');
+      const last = 'answer-' + (answer.length - 1);
+      const hit = l.targets.find(t => t.id === last);
+      assert.ok(hit && hit.w >= 44 && hit.h >= 44, 'the last visible position is tappable');
+      await shot('edit');
+      await target(last);
+      assert.deepEqual((await state()).game.selected, answer.slice(1));
+    } finally { await run.context.close(); }
+  }
   for (const [width, height] of [[320, 568], [390, 844], [430, 932]]) {
     const run = await makePage(width, height);
     try {
@@ -176,7 +200,7 @@ try {
       await target('整册练习'); await target('教材来源'); await shot('book-details'); await target('返回');
       await target('开始单元练习'); await page.waitForFunction(() => window.__nativePreview.instance.state.page === 'play');
       assert.ok((await state()).practice?.batches.length > 1, 'browser SDK FS reads the actual packaged full textbook');
-      await target('换词义'); await shot('words'); await target('返回');
+      await target('切换单词'); await shot('words'); await target('返回');
       await target('返回首页'); await target('设置'); await shot('settings'); await target('返回'); await target('帮助'); await shot('help');
       await page.evaluate(() => { window.__nativePreview.emit('Hide'); window.__nativePreview.emit('Show', {}); });
       assert.ok(await page.evaluate(() => [...window.__nativePreview.listeners.values()].some(set => set.size)));
