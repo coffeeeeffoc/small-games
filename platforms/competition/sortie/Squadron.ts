@@ -50,7 +50,7 @@ const friendly: Record<string, string> = {
   MATCH_QUEUE_ONLY: '随机匹配房不能直接加入',
   GAME_DISABLED: '在线服务暂未开放',
   GAME_UNAVAILABLE: '在线服务暂未开放',
-  RUN_EXPIRED: '记录已超时',
+  RUN_EXPIRED: '战役已超时，请重新挑战',
   RUN_AHEAD_OF_TIME: '时钟同步中，请稍后重试',
   RUN_CLOSED: '本次记录已关闭',
   STORAGE_UNAVAILABLE: '无法保存，请检查设备空间',
@@ -429,10 +429,34 @@ export class Squadron {
       levelId: this.levels[level - 1].id + (craft ? '-' + craft : ''),
     });
     this.guard();
-    return new Log(r.id, level, r.seed);
+    const log = new Log(r.id, level, r.seed);
+    // Upload sealed batches only. Keep the originals until finish so a lost
+    // reply can be retried with exactly the same sequence and input.
+    const owner = this.owner;
+    let sent = 0;
+    let sending = false;
+    const flush = async () => {
+      while (log.checkpoint && sent < log.batches.length - 1) {
+        this.guard();
+        if (this.owner !== owner) return;
+        await this.api.appendFrames({ runId: log.id, seq: sent + 1, frames: log.batches[sent] });
+        sent++;
+      }
+    };
+    log.checkpoint = () => {
+      if (sending) return;
+      sending = true;
+      void flush()
+        .catch(() => {})
+        .finally(() => {
+          sending = false;
+        });
+    };
+    return log;
   }
   cancel(log?: Log | null) {
     if (!log || this.pending?.id === log.id) return;
+    log.checkpoint = undefined;
     void this.api
       .cancelRun({ runId: log.id, playerId: this.owner })
       .catch(() => {})
@@ -456,7 +480,14 @@ export class Squadron {
     }
     if (!log || log.level !== clear.level || this.pending) throw Error('本次未开始计分，请重试');
     this.syncMessage = '正在核验战绩';
-    this.pending = { ...log, stats: clear };
+    log.checkpoint = undefined;
+    this.pending = {
+      id: log.id,
+      level: log.level,
+      seed: log.seed,
+      batches: log.batches,
+      stats: clear,
+    };
     await this.storage.durable(this.key('clear'), this.pending);
     await this.verify();
   }
@@ -476,6 +507,8 @@ export class Squadron {
     const runId = job.id;
     try {
       const info = await this.api.getRun({ runId, playerId: this.owner });
+      if (info.status === 'finished' && !info.settlement && info.expiresAt <= Date.now())
+        throw Object.assign(Error(), { code: 'RUN_EXPIRED' });
       let result = info.settlement;
       if (!result && info.status !== 'finished') {
         let seq = info.seq;
@@ -515,7 +548,9 @@ export class Squadron {
           'ILLEGAL_ACTION',
         ].includes(e.code)
       ) {
-        this.syncMessage = e.code === 'GAME_CANCELLED' ? reason(e) : '记录未通过，请重试本关';
+        this.syncMessage = ['GAME_CANCELLED', 'RUN_EXPIRED'].includes(e.code)
+          ? reason(e)
+          : '记录未通过，请重试本关';
         await this.finishReceipt(job);
       }
       throw e;

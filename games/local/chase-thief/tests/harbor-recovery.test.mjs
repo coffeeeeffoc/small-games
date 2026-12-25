@@ -70,6 +70,30 @@ test('an explicit service closure keeps the device ledger, while a transport fai
   assert.equal(harbor.connecting, false);
 });
 
+test('active campaign batches reach the server in sequence and a lost reply can be replayed',async ()=>{
+  const {harbor, api}=fixture();
+  const requests=[];
+  api.appendFrames=async data=>{
+    requests.push(structuredClone(data));
+    if(requests.length===1) throw failure('NETWORK_ERROR');
+  };
+  api.cancelRun=async()=>{};
+  const log=await harbor.launch(1);
+  const play=async ()=>{
+    for(let i=0;i<1100;i++) log.input([],1);
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  await play();
+  assert.equal(requests.length,0);
+  await play();
+  await play();
+  assert.deepEqual(requests.map(r=>r.seq),[1,1,2]);
+  assert.deepEqual(requests[0],requests[1]);
+  harbor.cancel(log);
+  await play();
+  assert.equal(requests.length,3);
+});
+
 test('cancelled campaign receipt retires once, transient failures keep the replay', async () => {
   const { harbor, api, cache, discarded } = fixture();
   const key = harbor.key('clear');

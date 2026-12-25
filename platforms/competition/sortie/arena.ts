@@ -204,6 +204,7 @@ export class Log {
   level: number;
   batches: Frame[][] = [];
   ticks = 0;
+  checkpoint?: () => void;
   constructor(id: string, level: number, seed: number) {
     this.id = id;
     this.level = level;
@@ -216,6 +217,7 @@ export class Log {
       frames = [];
       this.batches.push(frames);
       this.ticks = 0;
+      if (this.batches.length > 1) this.checkpoint?.();
     }
     const previous = frames[frames.length - 1];
     if (

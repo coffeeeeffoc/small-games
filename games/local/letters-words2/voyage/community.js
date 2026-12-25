@@ -429,10 +429,39 @@ export function createCommunity(app, getApi) {
         });
         if (run.levelId !== String(level) || run.playerId !== this.owner || !run.id)
           throw { code: 'IDENTITY_CHANGED' };
-        return { id: run.id, owner: this.owner, order: itinerary(level, run.seed), answers: [] };
+        return { id: run.id, owner: this.owner, order: itinerary(level, run.seed), perAnswer:true, answers: [] };
       } catch (e) {
         throw new Error(readable(e));
       }
+    },
+    checkpointLevel(s) {
+      const record = s.online;
+      if (!record?.perAnswer || record.receipt || !record.answers.length || this.submitting) return;
+      // Saved answers are immutable. Resume at the first unconfirmed answer,
+      // including after a lost acknowledgement or a restored local journal.
+      this.savingAnswers = (this.savingAnswers || Promise.resolve())
+        .then(async () => {
+          if (!app.live || app.hidden) return;
+          await this.login();
+          await this.uploadAnswers(record);
+        })
+        .catch(() => {});
+    },
+    async uploadAnswers(record) {
+      if (record.owner !== this.owner) throw { code: 'IDENTITY_CHANGED' };
+      const runId = record.id;
+      const info = await this.api.getRun({ runId, playerId: record.owner, version: campaignVersion });
+      if (info.settlement) return info;
+      if (info.status === 'finished') throw {code:'RUN_EXPIRED'};
+      // Older journals contain one batch for the complete, six-answer station.
+      const batches = record.perAnswer ? record.answers.map(answer=>[answer]) : [record.answers];
+      let seq=info.seq;
+      if (!Number.isSafeInteger(seq) || seq<0 || seq>batches.length) throw {code:'SEQUENCE_CONFLICT'};
+      while (seq<batches.length) {
+        const frames=batches[seq].map(answer=>({ticks:0,input:{answer}}));
+        await this.api.appendFrames({runId,seq:++seq,frames});
+      }
+      return {seq};
     },
     async submitLevel(s) {
       const record = s.online;
@@ -441,16 +470,11 @@ export function createCommunity(app, getApi) {
       this.report = '';
       app.paint();
       try {
+        await this.savingAnswers;
         await this.login();
-        if (record.owner !== this.owner) throw { code: 'IDENTITY_CHANGED' };
         const runId = record.id;
-        await this.api.getRun({ runId, playerId: record.owner, version: campaignVersion });
-        await this.api.appendFrames({
-          runId,
-          seq: 1,
-          frames: record.answers.map((answer) => ({ ticks: 0, input: { answer } })),
-        });
-        const result = await this.api.finishRun({ runId, seq: 1 });
+        const {seq,settlement} = await this.uploadAnswers(record);
+        const result = settlement || await this.api.finishRun({runId,seq});
         if (result.runId !== runId) throw { code: 'INVALID_INPUT' };
         record.receipt = result.accepted ? '已通过在线验证' : '本次未达到上榜条件';
         await app.save();

@@ -89,6 +89,7 @@ export class Log {
   level: number;
   batches: Frame[][] = [];
   ticks = 0;
+  checkpoint?: () => void;
   constructor(id: string, level: number) {
     this.id = id;
     this.level = level;
@@ -102,6 +103,7 @@ export class Log {
     ) {
       this.ticks = 0;
       this.batches.push([]);
+      if(this.batches.length > 1) this.checkpoint?.();
     }
     appendFrame(this.batches[this.batches.length - 1], keys, steps);
     this.ticks += steps;
@@ -403,10 +405,25 @@ export class Harbor {
       levelId: caseAt(level).id,
     });
     this.guard();
-    return new Log(r.id, level);
+    const log = new Log(r.id,level);
+    const owner = this.owner;
+    let accepted=0;
+    let queue=Promise.resolve();
+    log.checkpoint=()=>{
+      queue=queue.then(async()=>{
+        while (log.checkpoint && accepted < log.batches.length-1) {
+          this.guard();
+          if (this.owner!==owner) return;
+          await this.api.appendFrames({runId:log.id,seq:accepted+1,frames:log.batches[accepted]});
+          accepted++;
+        }
+      }).catch(()=>{});
+    };
+    return log;
   }
   cancel(log?: Log | null) {
     if (!log || this.pending?.id === log.id) return;
+    log.checkpoint = undefined;
     void this.api
       .cancelRun({ runId: log.id, playerId: this.owner })
       .catch(() => {})
@@ -436,8 +453,9 @@ export class Harbor {
     }
     if (!log) return;
     this.syncMessage = '正在核验成绩';
+    log.checkpoint = undefined;
     this.pending = {
-      ...log,
+      id:log.id,level:log.level,batches:log.batches,
       stats: { ms: Math.round(r.elapsed * 1000), stars: stars(r), score: r.score },
     };
     await this.storage.write(this.key('clear'), this.pending);

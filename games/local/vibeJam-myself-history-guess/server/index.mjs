@@ -17,6 +17,14 @@ const GAME = resolve(HERE, '..');
 const PREFIX = '/api/history';
 const DAY = 86_400_000;
 const ROUND_MS = 25_000;
+// Keep midnight and invite cutoffs. The current round's start and its one
+// accepted answer also cover databases written before the idle limit.
+const IDLE_MS = 5 * 60_000;
+const activityDeadline = `min(runs.deadline_at, ${IDLE_MS} + coalesce((
+  SELECT max(r.started_at,coalesce(a.received_at,r.started_at)) FROM rounds r
+  LEFT JOIN answers a ON a.round_id=r.id AND a.received_at<r.expires_at
+  WHERE r.run_id=runs.id AND r.round_index=runs.round_index
+),runs.created_at))`;
 const opaque = () => randomBytes(24).toString('base64url');
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const fail = (status, code, message, details) => {
@@ -159,8 +167,14 @@ export function createHistoryServer(options = {}) {
     }
     return result;
   };
+  const deadlineOf = (item) =>
+    get(`SELECT ${activityDeadline} AS due FROM runs WHERE id = ?`, item.id).due;
   const expireRun = (item, now) => {
-    if (item.phase !== 'finished' && item.deadline_at <= now) {
+    const due = deadlineOf(item);
+    if (item.phase !== 'finished' && due <= now) {
+      // Timeout-generated rounds are not new player input.
+      run('UPDATE runs SET deadline_at = ? WHERE id = ?', due, item.id);
+      item.deadline_at = due;
       while (item.phase !== 'finished') {
         if (item.phase === 'revealed') {
           startRound(item, item.round_index + 1, item.deadline_at);
@@ -200,7 +214,7 @@ export function createHistoryServer(options = {}) {
       index: item.round_index,
       total: item.total,
       score: item.score,
-      expiresAt: item.deadline_at,
+      expiresAt: deadlineOf(item),
       round:
         item.phase === 'finished'
           ? null
@@ -353,7 +367,7 @@ export function createHistoryServer(options = {}) {
     const host = get('SELECT nickname FROM players WHERE id = ?', invite.player_id);
     if (player?.id === invite.player_id) {
       for (const expired of all(
-        "SELECT * FROM runs WHERE invite_code = ? AND phase != 'finished' AND deadline_at <= ?",
+        `SELECT * FROM runs WHERE invite_code = ? AND phase != 'finished' AND ${activityDeadline} <= ?`,
         invite.code,
         config.now(),
       ))
@@ -389,7 +403,7 @@ export function createHistoryServer(options = {}) {
       start = period === 'day' ? today : weekAt(today),
       end = shiftDate(start, period === 'day' ? 1 : 7);
     for (const expired of all(
-      "SELECT * FROM runs WHERE mode = 'daily' AND phase != 'finished' AND deadline_at <= ?",
+      `SELECT * FROM runs WHERE mode = 'daily' AND phase != 'finished' AND ${activityDeadline} <= ?`,
       now,
     ))
       expireRun(expired, now);
@@ -540,7 +554,7 @@ export function createHistoryServer(options = {}) {
           body.roundId,
         );
         if (already) return { run: runView(expireRun(item, now), now) };
-        if (item.deadline_at <= now) return { run: runView(expireRun(item, now), now) };
+        if (deadlineOf(item) <= now) return { run: runView(expireRun(item, now), now) };
         const round = currentRound(item);
         if (item.phase !== 'guessing' || round.id !== body.roundId)
           fail(409, 'ROUND_NOT_ACTIVE', '该题已结束，请继续当前挑战');

@@ -821,7 +821,10 @@ export class Voyage {
     const anotherPair = s.type === 'pair' && s.result?.more;
     if (anotherPair) proceed(s, this.bag);
     this.save({}, reviewed, !!s.result).then((ok) => {
-      if (ok && s.online && s.settled && this.live && !this.hidden) this.club.submitLevel(s);
+      if (ok && s.online && this.live && !this.hidden) {
+        if (s.settled) this.club.submitLevel(s);
+        else this.club.checkpointLevel(s);
+      }
     });
     this.paint();
   }

@@ -533,6 +533,38 @@ function hostFixture() {
   app.p.amount = 1;
   return { app, store, ads, deliver: (status) => deliver({ status }), count: () => offers };
 }
+test('a lost station acknowledgement resumes from the server sequence without repeating answers',async ()=>{
+  const {app}=hostFixture();
+  const accepted=[];
+  const api = {
+    session:async()=>({playerId:'new'}),
+    getRun: async()=>({status:'active',seq: accepted.length}),
+    appendFrames: async ({seq,frames})=>{
+      assert.equal(seq,accepted.length+1);
+      assert.equal(frames.length,1);
+      accepted.push(frames[0].input.answer);
+      if(seq===1) throw Error('lost reply');
+    },
+    finishRun: async({runId,seq})=>({runId,accepted:seq===3}),
+  };
+  try {
+    const c=(await import('../voyage/community.js')).createCommunity(app,()=>api);
+    const s={online:{owner:'new',id:'station',perAnswer:true,answers:['one']}};
+    c.checkpointLevel(s);
+    await c.savingAnswers;
+    assert.deepEqual(accepted,['one']);
+    s.online.answers.push('two');
+    c.checkpointLevel(s);
+    await c.savingAnswers;
+    assert.deepEqual(accepted,['one','two']);
+    s.settled=true;
+    s.online.answers.push('three');
+    await c.submitLevel(s);
+    assert.deepEqual(accepted,s.online.answers);
+    assert.equal(s.online.receipt,'已通过在线验证');
+  }finally{app.dispose();}
+});
+
 test('lost wallet responses and room links cannot cross guest identities', async () => {
   const { app } = hostFixture();
   try {

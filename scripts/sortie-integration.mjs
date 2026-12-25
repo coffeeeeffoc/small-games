@@ -99,6 +99,34 @@ async function nativeIdentity(fixture, game) {
     await two.trade('purchase', 'aurora');
     assert.equal(charges, 2);
     assert.equal(two.wallet.balance, 5);
+    // Model a lost acknowledgement. A sealed batch can be sent again, but
+    // neither ongoing input nor cancelling the mission may alter that batch.
+    const uploaded = [];
+    two.levels = [{ id: 'test' }];
+    two.api.startRun = async () => ({ id: 'local-checkpoint', seed: 3 });
+    two.api.cancelRun = async () => {};
+    two.api.appendFrames = async (body) => {
+      uploaded.push(structuredClone(body));
+      if (uploaded.length === 1) throw Error('lost reply');
+    };
+    const log = await two.launch(1);
+    const play = async () => {
+      for (let i = 0; i < 1100; i++) log.input({ fire: true });
+      await new Promise((resolve) => setImmediate(resolve));
+    };
+    await play();
+    assert.equal(uploaded.length, 0);
+    await play();
+    assert.equal(uploaded.length, 1);
+    await play();
+    assert.deepEqual(
+      uploaded.map((b) => b.seq),
+      [1, 1, 2],
+    );
+    assert.deepEqual(uploaded[0], uploaded[1]);
+    two.cancel(log);
+    await play();
+    assert.equal(uploaded.length, 3);
     two.close();
     console.log(game, 'PASS native identity, restart and durable wallet requests');
   } finally {

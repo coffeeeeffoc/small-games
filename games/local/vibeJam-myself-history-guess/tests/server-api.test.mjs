@@ -326,6 +326,30 @@ test('server deadlines survive restart and background time, with zero at the exa
   assert.equal((await f.answer(player.token, next)).data.run.results.at(-1).score, 5000);
 });
 
+test('only an accepted answer or next round renews the five-minute window across restarts', async t=>{
+  const f=await fixture(t), {token}=await f.session();
+  const item=await f.start(token);
+  f.now+=15_000;
+  const answer=(await f.answer(token,item)).data.run;
+  assert.equal(answer.expiresAt,f.now+300_000);
+  f.now+=299_999;
+  await f.restart();
+  const retry=(await f.answer(token,item)).data.run;
+  assert.equal(retry.phase,'revealed');
+  assert.equal(retry.expiresAt,answer.expiresAt);
+  const next=(await f.call(`/runs/${item.id}/next`,{method:'POST',token,body:{roundId:item.round.id}})).data.run;
+  assert.equal(next.expiresAt,f.now+300_000);
+  f.now+=299_999;
+  const seen=(await f.call(`/runs/${item.id}`,{token})).data.run;
+  assert.equal(seen.phase,'revealed');
+  assert.equal(seen.expiresAt,next.expiresAt);
+  f.now++;
+  const ended=(await f.call(`/runs/${item.id}/next`,{method:'POST',token,body:{roundId:next.round.id}})).data.run;
+  assert.equal(ended.phase,'finished');
+  assert.equal(ended.score,answer.score);
+  assert.equal(ended.expiresAt,f.now);
+});
+
 test('deadline checks use complete body arrival time, so an early request cannot reserve time', async (t) => {
   const f = await fixture(t),
     player = await f.session(),
@@ -609,7 +633,7 @@ test('already joined friends cannot submit after invitation expiry, and all runs
   assert.equal(late.score, 0);
   assert.equal(late.results.length, 5);
   const practice = await f.start(friend.token, 'practice');
-  assert.equal(practice.expiresAt - f.now, 30 * 60 * 1000);
+  assert.equal(practice.expiresAt - f.now, 5 * 60 * 1000);
   assert.equal(
     (await f.call(`/runs/${practice.id}/next`, { method: 'POST', token: friend.token, body: {} }))
       .status,
