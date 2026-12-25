@@ -233,7 +233,7 @@ export function createGameServices({ gameId, ruleVersion, multiplayerVersion = r
 		async match(options) {
 			const credential = matchOwner ? await auth.forOwner(matchOwner) : await auth.current();
 			matchOwner = { ...credential };
-			const queue = gameId === "skybound-odyssey" || gameId === "chase-thief" || gameId === "travel-bund" ? {
+			const queue = gameId === "skybound-odyssey" || gameId === "ashfall-front" || gameId === "vibeJam-myself-nullrange" || gameId === "chase-thief" || gameId === "travel-bund" ? {
 				mode: options === null || options === void 0 ? void 0 : options.mode,
 				version: multiplayerVersion,
 				...(options === null || options === void 0 ? void 0 : options.recover) ? { recover: true } : {}

@@ -14,7 +14,12 @@ export function connectGameServices() {
 	const services = createGameServices({
 		gameId: config.game,
 		storage,
-		onRequest
+		onRequest,
+		...config.game === "letters-words2" ? {
+			ruleVersion: "island-route-v1",
+			multiplayerVersion: "basic-18-v1",
+			storage: globalThis.__ciyuIdentity
+		} : {}
 	});
 	let status = "connecting", metadata, error;
 	const refresh = () => services.metadata().then((result) => {
@@ -54,13 +59,15 @@ export function connectGameServices() {
 	});
 }
 if (typeof window !== "undefined") {
-	var _globalThis$__COMPETI, _globalThis$__COMPETI2;
+	var _globalThis$__COMPETI, _globalThis$__COMPETI2, _globalThis$__COMPETI3;
 	const connect = () => {
 		globalThis.SmallGamesServices = connectGameServices();
 	};
-	if (((_globalThis$__COMPETI = globalThis.__COMPETITION_CONFIG__) === null || _globalThis$__COMPETI === void 0 ? void 0 : _globalThis$__COMPETI.game) === "night-overwatch") {
+	if (((_globalThis$__COMPETI = globalThis.__COMPETITION_CONFIG__) === null || _globalThis$__COMPETI === void 0 ? void 0 : _globalThis$__COMPETI.game) === "letters-words2" && globalThis.__ciyuIdentityReady) {
+		void globalThis.__ciyuIdentityReady.then(connect);
+	} else if (((_globalThis$__COMPETI2 = globalThis.__COMPETITION_CONFIG__) === null || _globalThis$__COMPETI2 === void 0 ? void 0 : _globalThis$__COMPETI2.game) === "night-overwatch") {
 		if (globalThis.__nightStorageReady) void globalThis.__nightStorageReady.then(connect).catch(() => {});
-	} else if (((_globalThis$__COMPETI2 = globalThis.__COMPETITION_CONFIG__) === null || _globalThis$__COMPETI2 === void 0 ? void 0 : _globalThis$__COMPETI2.game) === "tetracube" && globalThis.__tetracubeVaultReady) {
+	} else if (((_globalThis$__COMPETI3 = globalThis.__COMPETITION_CONFIG__) === null || _globalThis$__COMPETI3 === void 0 ? void 0 : _globalThis$__COMPETI3.game) === "tetracube" && globalThis.__tetracubeVaultReady) {
 		void globalThis.__tetracubeVaultReady.then(connect);
 	} else connect();
 }

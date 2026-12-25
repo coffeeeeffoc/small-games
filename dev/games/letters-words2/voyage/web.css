@@ -1,0 +1,212 @@
+#voyage-privacy {
+  width: min(404px,calc(100vw - 28px));
+  height: auto;
+  margin: auto;
+  padding: 22px 22px 20px;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  border: 1px solid #faeace;
+  border-radius: 26px;
+  color: #163e43;
+  background: #fffcf2;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  box-shadow: 0 18px 60px #17373242;
+}
+#voyage-privacy::backdrop { background: #163e4366; backdrop-filter: blur(4px); }
+#voyage-privacy > * { flex: none; }
+#voyage-privacy .policy-brand {
+  display: flex; align-items: center; gap: 12px;
+  font-size: 21px; font-weight: 750;
+}
+#voyage-privacy .policy-brand::before {
+  content: ''; width: 47px; height: 47px; border-radius: 15px;
+  background: url(../assets/ui/ciyu.webp) center / cover;
+}
+#voyage-privacy .policy-brand strong {
+  margin-left: auto; border: 2px solid #247969;
+  padding: 5px; color: #126d60; font-size: 19px; border-radius: 10px;
+}
+#voyage-privacy h2 { margin: 14px 0 2px; font-size: 23px; }
+#voyage-privacy h3 { margin: 20px 0 0; font-size: 16px; }
+#voyage-privacy p { font-size: 14px; line-height: 1.7; margin: 10px 0 0; }
+#voyage-privacy .policy-age { font-size: 13px; color: #4f6b66; }
+#voyage-privacy button {
+  font-size: 15px; font-weight: 650; min-height: 46px;
+  border-radius: 14px; color: #0c5d57; background: #e6f1e6; margin: 8px 0 0;
+}
+#voyage-privacy .policy-link { background: none; text-decoration: underline; margin: 2px 0 0; }
+#voyage-privacy .policy-primary { color: white; background: #0f716b; }
+#voyage-privacy.policy-reading { overflow: hidden; }
+#voyage-privacy .policy-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#voyage-privacy .policy-back { margin: 16px 0 0; }
+body:not(.has-voyage):not(.is-playing) > .page {
+  visibility: hidden;
+}
+body:not(.has-voyage):not(.is-playing)::after {
+  content: '词屿  ·  正在打开学习手记';
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #f7f3e8;
+  color: #153d47;
+  font-size: 17px;
+  font-weight: 600;
+}
+body.has-voyage:not(.is-playing) {
+  background: #e6efe9;
+  background-image:
+    radial-gradient(ellipse at 48% -12%, #fff9e3, transparent 69%),
+    linear-gradient(158deg, transparent 44%, #59ada80d 44% 63%, transparent 63%),
+    linear-gradient(8deg, #a1c9c73d 35%, transparent 35%);
+  overflow: hidden;
+  height: 100dvh;
+}
+body.has-voyage:not(.is-playing) > .page,
+body.is-playing #voyage,
+#voyage [hidden] {
+  display: none !important;
+}
+#voyage {
+  position: fixed;
+  inset: 0;
+  width: min(100%, 460px);
+  margin: auto;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: #f7f3e8;
+  box-shadow: 0 0 45px #16474a1f;
+  --top: env(safe-area-inset-top, 0px);
+  --foot: env(safe-area-inset-bottom, 0px);
+  -webkit-tap-highlight-color: transparent;
+}
+body.is-playing #voyage-guide {
+  display: none;
+}
+#voyage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#voyage .scroll-page {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  overflow: hidden auto;
+  touch-action: pan-y;
+  overflow-anchor: none;
+}
+#voyage .scroll-page::-webkit-scrollbar {
+  display: none;
+}
+#voyage .scroll-sheet {
+  position: relative;
+  width: 100%;
+}
+#voyage .voyage-key {
+  all: unset;
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: transparent;
+  opacity: 0;
+  cursor: pointer;
+  border-radius: 13px;
+  text-indent: -9999px;
+}
+#voyage .voyage-key:focus-visible {
+  opacity: 1;
+  outline: 3px solid #dd7722;
+  outline-offset: -3px;
+}
+#voyage .voyage-key > * {
+  display: none;
+}
+#voyage .voyage-reader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#voyage-input[open] {
+  height: auto;
+  min-height: auto;
+  max-height: 90dvh;
+  max-width: min(92%, 420px);
+  padding: 22px 18px;
+  margin: auto;
+  border: 0;
+  border-radius: 20px;
+  background: #fffdf5;
+  color: #153d47;
+  box-shadow: 0 20px 90px #153d4766;
+}
+#voyage-input::backdrop {
+  background: #143e4b80;
+  backdrop-filter: blur(5px);
+}
+#voyage-input label {
+  display: block;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+#voyage-input :is(textarea, input) {
+  width: 100%;
+  display: block;
+  resize: vertical;
+  border: 1px solid #87a9a2;
+  border-radius: 12px;
+  color: #143e4b;
+  background: white;
+  padding: 12px;
+  font: 16px/1.5 sans-serif;
+  margin: 14px 0;
+}
+#voyage-input footer {
+  display: flex;
+  gap: 12px;
+}
+#voyage-input button {
+  flex: 1;
+  border: 0;
+  border-radius: 12px;
+  min-height: 48px;
+  color: #153d47;
+  background: #e4efeb;
+  font-weight: 650;
+}
+#voyage-input button[type='submit'] {
+  background: #096b69;
+  color: white;
+}
+#voyage-input button:focus-visible {
+  outline: 2px solid #dd7722;
+}
+@media (min-width: 520px) and (min-height: 700px) {
+  body:not(.is-embedded) #voyage {
+    inset: 8px 0;
+    border-radius: 24px;
+    max-height: 970px;
+  }
+}

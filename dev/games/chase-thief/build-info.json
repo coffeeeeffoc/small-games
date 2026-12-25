@@ -116,18 +116,18 @@
     ],
     [
       "../../../carrom-club/src/club-wallet.mjs",
-      "1640083b75c704fa9eaa18d577dc4acda186c4e90ac60b9aec73abba85d18b2a"
+      "ba06d9edd8ec5ead7d8be4b1453bdfbda04ad6e08f142de081b7df43b479a0d3"
     ],
     [
       "../../../../../platforms/competition/game-services.js",
-      "70938d2752df55d1e3832efee02ea29575e127e8f52a0ed2fcb700542a813ba6"
+      "f7d875ffd19e85ac3368465d30b0dd7274232949d42e13c46d90356c9f86e140"
     ],
     [
       "../../../../../platforms/competition/client.js",
       "cbe0f2fc59e8cc5e903afe5297b7229b4ed7eeb2d28dc617b5b1d236167ed283"
     ]
   ],
-  "artifactSha256": "a1017aa6ce94d3d684c40861efa32f291d41a92550fba12721f4b80588ce4f2c",
+  "artifactSha256": "79ac48f81bb25ce3ff2be1215d18b7ba3c21a3da917a0777494155806739063a",
   "runtimeFiles": [
     {
       "path": "art/charge.wav",
@@ -396,8 +396,8 @@
     },
     {
       "path": "game/services.js",
-      "bytes": 53933,
-      "sha256": "70938d2752df55d1e3832efee02ea29575e127e8f52a0ed2fcb700542a813ba6"
+      "bytes": 54036,
+      "sha256": "f7d875ffd19e85ac3368465d30b0dd7274232949d42e13c46d90356c9f86e140"
     },
     {
       "path": "game/Silhouette.js",
@@ -411,8 +411,8 @@
     },
     {
       "path": "game/wallet.js",
-      "bytes": 28436,
-      "sha256": "1640083b75c704fa9eaa18d577dc4acda186c4e90ac60b9aec73abba85d18b2a"
+      "bytes": 31536,
+      "sha256": "ba06d9edd8ec5ead7d8be4b1453bdfbda04ad6e08f142de081b7df43b479a0d3"
     },
     {
       "path": "game/Waterfront.js",

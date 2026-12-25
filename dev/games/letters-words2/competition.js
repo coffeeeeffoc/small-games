@@ -1938,7 +1938,7 @@ body.competition-active #mode-online { position:static; }
 			"cops-robbers-realtime",
 			"xiangqi-five"
 		].includes(game) && !competitionAvailable()) return;
-		globalThis.__installCompetition();
+		globalThis.__installCompetition(void 0, void 0, game === "letters-words2" ? globalThis.__ciyuIdentity : void 0);
 		globalThis.__competition.renderConnectionInfo = renderConnectionInfo;
 		globalThis.__competition.renderAvatar = renderAvatar;
 		if (game === "cops-robbers-realtime") return mountStreetCompetition(game, createRenderer);
@@ -1958,7 +1958,7 @@ body.competition-active #mode-online { position:static; }
 			createImage: () => new Image(),
 			assetBase: new URL("./", location.href).href
 		});
-		const roomStorage = client.identityMode === "ephemeral" ? client.roomStorage : {
+		const roomStorage = client.identityMode === "ephemeral" ? client.roomStorage : letters && globalThis.__ciyuIdentity ? globalThis.__ciyuIdentity : {
 			getItem: (key) => localStorage.getItem(key),
 			setItem: (key, value) => localStorage.setItem(key, value),
 			removeItem: (key) => localStorage.removeItem(key)
