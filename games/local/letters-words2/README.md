@@ -2,7 +2,7 @@
 
 竖屏英语学习与拼字游戏。2.3 延续 `letters-words2` 与原有存档，H5 和小游戏共用练习、词卡与学习日历。可以跟着每天的安排学词，也可以随时选一种玩法。
 
-[交互总图](docs/design/voyage/tide/atlas.html) · [实机画面对照](docs/design/voyage/tide/review.html) · [记忆方案](docs/design/voyage/tide/README.md) · [词库与离线](docs/design/voyage/data.md) · [验证记录](docs/design/voyage/validation.md) · [上架资料](publishing/STATUS.md)
+[交互总图](docs/design/voyage/tide/atlas.html) · [发行包画面对照](docs/design/voyage/tide/review.html) · [记忆方案](docs/design/voyage/tide/README.md) · [词库与离线](docs/design/voyage/data.md) · [验证记录](docs/design/voyage/validation.md) · [上架资料](publishing/STATUS.md)
 
 ## 学习日历
 
