@@ -8,6 +8,7 @@
 - 00:02 在[包体库](https://developer.taptap.cn/v3/492506/app/987557/store/packages/h5)创建竖屏 H5 版本 `981155`，包体 `378468`。在审期间无法选入新包，00:03 撤回刚提交的 2.3.0，沿用原草稿 `V-20261225-1` 换包。刷新[版本发布](https://developer.taptap.cn/v3/492506/app/987557/store/update)后核对包体 ID、文件名、最低库 2.4.0、教育类、12+、十张截图、两部视频和已开启的小游戏广告。四项资质已通过。
 - 00:04 智能预审通过，[版本记录](https://developer.taptap.cn/v3/492506/app/987557/store/version-records)确认正式受理。Android、iOS 均选择正式上线、过审后立即发布。平台按带「测试」标记的试玩提供。00:51 复核时，`V-20261225-1` 处于「审核中」，`V-20261225` 为「已上线」。
 - 00:38 [公开网页](https://coffeeeeffoc.github.io/small-games/dev/games/letters-words2/)已更新至相同游戏提交。旧档继续学习、断网重启和高中单元录音的验证见[公开网页复测](../docs/design/voyage/validation.md#公开网页复测)。
+- 01:46 [版本记录](https://developer.taptap.cn/v3/492506/app/987557/store/version-records)先后记载「审核通过」和「游戏上线」，`V-20261225-1` 已上线。02:37 复核[包体库](https://developer.taptap.cn/v3/492506/app/987557/store/packages/h5)，「当前线上」为 `981155`，文件名 `letters-words2-taptap-h5-production-26881e78dda2bfcc.zip`，显示 66.23 MB。`980584` 和 `967598` 均已列为历史版本。[玩家页](https://www.taptap.cn/app/987557)显示学习日历和逐字母改错的新版简介、开发者的话、10 张游戏截图、12+ 与「打开 APP 试玩」。未在手机上实际启动 TapTap 或播放广告。
 
 ## 2.3.0 首次提审记录
 
