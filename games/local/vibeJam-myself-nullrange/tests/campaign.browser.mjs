@@ -189,7 +189,17 @@ try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     held.clear();
     await page.waitForTimeout(200);
+    await page.waitForFunction(
+      () =>
+        !!SmallGamesDev.inspect().game?.operations?.settlement ||
+        SmallGamesDev.inspect().game?.state?.status === 'lost',
+      null,
+      { timeout: 6000 },
+    );
     const result = await snap();
+    assert.equal(result.screen, 'result');
+    assert.equal(result.state.mission.id, id);
+    if (result.state.status === 'won') assert.ok(result.controls.some((c) => c.id === 'next'));
     await shot('result-' + id);
     report.runs.push({
       mission: id,

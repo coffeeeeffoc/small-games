@@ -401,14 +401,17 @@ export class Operations {
       this.team.syncMessage = '练习记录 · 不计入榜单';
       return;
     }
-    void this.team
+    const account = this.team;
+    void account
       .settle(clear, log)
       .catch((err) => {
-        if (!this.team.syncMessage) this.team.syncMessage = reason(err);
+        if (!account.syncMessage) account.syncMessage = reason(err);
       })
       .finally(() => {
-        if (!this.team.closed) {
-          this.bridge.bind();
+        if (!account.closed && this.team === account) {
+          // A local reward only refreshes the ledger. Reloading the local
+          // profile here would replace the winning aircraft on the result page.
+          if (account.online) this.bridge.bind();
           this.refreshed = true;
         }
       });
