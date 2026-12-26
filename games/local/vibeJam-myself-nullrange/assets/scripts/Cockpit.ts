@@ -1,6 +1,6 @@
 import { Label, UITransform } from 'cc';
 import type { UI, Screen } from './UI';
-import { FLEET, MISSIONS, MISSILE_RANGE, totalEnemies, rankedCraft } from './core/content';
+import { CRAFTS, MISSIONS, MISSILE_RANGE, totalEnemies } from './core/content';
 import { missionUnlocked, craftUnlocked } from './core/progress';
 import type { Progress } from './core/progress';
 import type { State } from './core/rules';
@@ -432,10 +432,6 @@ function hangar(u: UI, s: State, p: Progress, practice: boolean) {
     x = a.right - w,
     row = a.bottom - bh,
     h = row - top - 9;
-  const profile =
-    u.ops.team.online && craftUnlocked(p, c.id) && !practice && !u.ops.assist && !u.ops.gearTrial
-      ? rankedCraft(c)
-      : c;
   const gate = MISSIONS.findIndex((m) => m.id === c.unlock);
   const locked = !practice && !craftUnlocked(p, c.id);
   u.plate(x, top, w, h, '#061b2fdc', edge, 9);
@@ -464,7 +460,7 @@ function hangar(u: UI, s: State, p: Progress, practice: boolean) {
   );
   u.text(
     'role',
-    profile === c ? c.role : '计榜采用' + profile.name + '参数 · 试飞体验原型',
+    c.role,
     x + 13,
     top + h * 0.235,
     14,
@@ -486,14 +482,13 @@ function hangar(u: UI, s: State, p: Progress, practice: boolean) {
   ];
   stats.forEach(([label, key, unit], i) => {
     const y = top + h * (0.355 + 0.096 * i),
-      v = profile[key],
-      max = Math.max(...FLEET.map((craft) => craft[key]));
+      v = c[key],
+      max = Math.max(...CRAFTS.map((craft) => craft[key]));
     const span = w - 154;
     u.text('stat-label' + i, label, x + 13, y, 14, soft, 57);
     u.rect(x + 76, y - 2.5, span, 5, '#314b61');
     u.rect(x + 76, y - 2.5, (span * v) / max, 5, i >= 5 ? u.accent : cyan);
-    const chosen = FLEET.find((craft) => craft.id === p.selectedCraft);
-    const equipped = chosen && u.ops.team.online && !practice ? rankedCraft(chosen) : chosen;
+    const equipped = CRAFTS.find((craft) => craft.id === p.selectedCraft);
     if (equipped && equipped !== c) {
       const marker = x + 76 + (span * equipped[key]) / max;
       u.line(marker, y - 5, marker, y + 5, white, 1.6);
@@ -510,10 +505,10 @@ function hangar(u: UI, s: State, p: Progress, practice: boolean) {
       true,
     );
   });
-  const sw = (left - gap * (FLEET.length - 1)) / FLEET.length;
+  const sw = (left - gap * (CRAFTS.length - 1)) / CRAFTS.length;
   wash(u, false, bh + 20, 0.47);
   // The three new airframes occupy the gaps in the existing unlock sequence.
-  [...FLEET]
+  [...CRAFTS]
     .sort(
       (l, r) =>
         MISSIONS.findIndex((m) => m.id === l.unlock) - MISSIONS.findIndex((m) => m.id === r.unlock),
@@ -547,8 +542,6 @@ function hangar(u: UI, s: State, p: Progress, practice: boolean) {
       );
     });
   const gated = !practice && !missionUnlocked(p, s.mission.id);
-  if (!locked && profile !== c)
-    u.button('trial:' + c.id, '原型试飞', a.left, row - bh - 6, 112, bh);
   if (locked) u.button('trial:' + c.id, '免费试飞', x, row, w, bh, true, 'plane');
   else
     u.button(

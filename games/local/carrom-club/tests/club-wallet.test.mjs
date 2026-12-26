@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { createClubCommunity } from '../src/community.mjs';
 import assert from 'node:assert/strict';
-import { newWallet, transact, GOODS, ownsGood, equippedGoods, wheelPrizes, MAX_PAID_SPINS, SPIN_COST } from '../src/club-wallet.mjs';
+import { gameGoods, newWallet, transact, GOODS, ownsGood, equippedGoods, wheelPrizes, MAX_PAID_SPINS, SPIN_COST } from '../src/club-wallet.mjs';
 
 test('daily gifts and cosmetics never change competitive parameters', () => {
   const w = newWallet(),
@@ -165,4 +165,24 @@ test('a lost spin receipt retries on the same day, but expires at Shanghai midni
   }
   assert.equal(requests[0], requests[1]);
   assert.notEqual(requests[1], requests[2]);
+});
+
+test('Null Range video uses identical tickets without spending the free or paid spins', () => {
+  const day='2026-12-26', next='2026-12-27', goods=gameGoods('vibeJam-myself-nullrange');
+  for(let ticket=0;ticket<100;ticket++) {
+    const w=newWallet(), free=newWallet(), paid=newWallet();
+    const act=(w,a,date=day,requestDay=date)=>transact(w,a,requestDay,date,()=>ticket/100,123,goods);
+    paid.lastDraw=day;paid.balance=SPIN_COST;paid.paidSpins=2;
+    act(free,'draw');act(paid,'drawPaid');act(w,'drawVideo');
+    assert.deepEqual(w.lastPrize,free.lastPrize);
+    assert.deepEqual(w.lastPrize,paid.lastPrize);
+    assert.equal(w.balance,free.balance);
+    assert.equal(w.lastDraw,'');
+    const first=structuredClone(w);
+    act(w,'drawVideo');act(w,'drawVideo',next,day);
+    assert.deepEqual(w,first);
+    act(w,'draw');assert.equal(w.lastDraw,day);
+    act(paid,'drawVideo');assert.equal(paid.paidSpins,3);
+    act(w,'drawVideo',next);assert.equal(w.lastVideoDraw,next);
+  }
 });

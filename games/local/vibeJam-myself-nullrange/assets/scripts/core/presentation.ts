@@ -74,18 +74,6 @@ export function wheelAngle(start: number, stop: number, elapsed: number, count =
   const progress = Math.max(0, Math.min(1, elapsed / 1550));
   return start + (turn * 3 + delta) * (1 - (1 - progress) ** 3);
 }
-export const trainingDrops = [
-  { shield: 20, missiles: 4 },
-  { shield: 45, missiles: 2 },
-  { shield: 30, missiles: 3 },
-  { shield: 60, missiles: 1 },
-  { shield: 15, missiles: 5 },
-  { shield: 50, missiles: 2 },
-  { shield: 35, missiles: 3 },
-  { shield: 40, missiles: 3 },
-];
-export const dropLabel = (index: number) =>
-  '护盾 +' + trainingDrops[index].shield + '   导弹 +' + trainingDrops[index].missiles;
 export const missionRating = rating;
 export function objectiveText(s: State) {
   const o = s.mission.objective;

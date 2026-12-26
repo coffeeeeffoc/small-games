@@ -1,5 +1,5 @@
 import { SPIN_COST, MAX_PAID_SPINS } from './sortie/club-wallet.js';
-import { wheelAngle, trainingDrops, dropLabel } from './core/presentation';
+import { wheelAngle } from './core/presentation';
 import { Deck, wrap, clock } from './sortie/Deck';
 import { difficultyNames } from './sortie/Fight';
 import { guide, transition } from './sortie/Panels';
@@ -518,8 +518,6 @@ export class FlightDeck extends Deck {
       ['guard', '重甲', '护盾 +40', 'shield'],
       ['power', '重装', '导弹 +2', 'missile'],
     ];
-    if (this.ui.trainingIndex >= 0)
-      options.push(['airdrop', '空投', dropLabel(this.ui.trainingIndex), 'video']);
     const col = (this.w + 10) / options.length;
     options.forEach(([gear, label, stat, image], i) => {
       const x = col * i,
@@ -655,19 +653,8 @@ export class FlightDeck extends Deck {
       locked || free || !paid || w.balance < SPIN_COST,
     );
     if (o.spinning) return;
-    if (u.trainingIndex >= 0) {
-      const active = o.assist === 'airdrop';
-      this.button(
-        'equip-drop',
-        active ? '卸下特训补给' : '特训装备   ' + dropLabel(u.trainingIndex),
-        left,
-        285,
-        span,
-        height,
-        false,
-        locked,
-      );
-      this.text('仅限本机今日练习，装备后不计榜', left, 350, span, 12, muted, 1);
+    if (w.lastVideoDraw === t.day) {
+      this.text('今日视频加转已领取', left, 313, span, 14, muted, 1);
     } else if (u.wheelReady) {
       const id = 'wheel-video',
         y = 285,
@@ -684,7 +671,7 @@ export class FlightDeck extends Deck {
         locked,
       );
       this.hot(id, '看视频 · 加转一次', left, y, span, height, locked);
-      this.text('看完抽护盾和导弹  ·  仅本机练习，今日 1 / 1', left, 350, span, 12, muted, 1);
+      this.text('与免费、金币同奖池  ·  今日 1 / 1', left, 350, span, 12, muted, 1);
     } else if (free) this.text('先使用免费次数，再消耗金币', left, 313, span, 14, muted, 1);
   }
   dial(items: { coins?: number; label?: string }[], selected: number) {
@@ -888,48 +875,6 @@ export class FlightDeck extends Deck {
       p = o.current,
       f = o.fight;
     switch (p.name) {
-      case 'odds':
-        this.op.paint(this.ui, this);
-        if (this.ui.wheelReady || this.ui.trainingIndex >= 0) {
-          this.text(
-            '视频特训 · 护盾 / 导弹，各 12.5%   ' +
-              trainingDrops.map((v) => v.shield + '/' + v.missiles).join('   '),
-            0,
-            345,
-            this.w,
-            14,
-            gold,
-            1,
-          );
-        }
-        return;
-      case 'history':
-        if (!t.wallet.recentDraws?.length && this.ui.trainingIndex >= 0) {
-          this.header('补给记录');
-          this.text(
-            '今日视频特训   ' + dropLabel(this.ui.trainingIndex),
-            0,
-            169,
-            this.w,
-            20,
-            gold,
-            1,
-            true,
-          );
-          return;
-        }
-        this.op.paint(this.ui, this);
-        if (this.ui.trainingIndex >= 0)
-          this.text(
-            '今日视频特训   ' + dropLabel(this.ui.trainingIndex),
-            0,
-            323,
-            this.w * 0.55,
-            14,
-            gold,
-            1,
-          );
-        return;
       case 'wheel':
         return this.wheel();
       case 'alias':

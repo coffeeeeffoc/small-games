@@ -551,14 +551,23 @@ export class Operations {
         log = await h.launch(level, craft);
       } catch (error: any) {
         if (h.closed || this.team !== h) return;
+        // A rolled-back service may not recognize the three new aircraft.
+        const legacyCraft =
+          !this.front &&
+          error?.code === 'INVALID_LEVEL' &&
+          ['frost', 'swift', 'orca'].includes(craft);
         if (
           active(h.room) ||
-          ['INVALID_LEVEL', 'LEVEL_LOCKED', 'INVALID_INPUT'].includes(error?.code)
+          (!legacyCraft && ['INVALID_LEVEL', 'LEVEL_LOCKED', 'INVALID_INPUT'].includes(error?.code))
         )
           throw error;
         this.stack = [
           page('practice-offer', {
-            body: h.pending ? '上局仍待核验，联网后可重试。' : reason(error),
+            body: legacyCraft
+              ? '当前服务暂不支持这架战机，可以先离线练习。'
+              : h.pending
+                ? '上局仍待核验，联网后可重试。'
+                : reason(error),
             begin,
           }),
         ];
@@ -634,7 +643,8 @@ export class Operations {
   async trade(action: string, id = '') {
     const h = this.team;
     const result = await h.trade(action, id);
-    if (result?.prize && (action === 'draw' || action === 'drawPaid')) {
+    // Retried orders also carry the original server-selected landing slot.
+    if (result?.prize) {
       this.spinStart = this.bridge.reduced() ? 0 : Date.now();
       this.spinStop = result.prize.index;
       this.spinResult = result.message;

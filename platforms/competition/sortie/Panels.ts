@@ -540,7 +540,7 @@ function wheel(d: Deck) {
       (r, x, y, width, height) => {
         d.panel(x, y, width, height - 5);
         d.text(
-          r.day + '   ' + (r.paid ? '金币补给' : '免费补给'),
+          r.day + '   ' + (r.video ? '视频补给' : r.paid ? '金币补给' : '免费补给'),
           x + 16,
           y + height * 0.45,
           width - 188,

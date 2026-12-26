@@ -78,7 +78,6 @@ export class UI {
   wheelReady = false;
   spinFrom = 0;
   wheelAngle = 0;
-  trainingIndex = -1;
   spinItems: { coins?: number; label?: string }[] = [];
   spinner(x: number, y: number, reduced = false) {
     const angle = reduced ? 0 : Date.now() * 0.007;

@@ -58,6 +58,26 @@ function campaign(solo, id, seed) {
   expect(state.status ?? state.phase).toBe('won');
   return { batches: json(log.batches), score: state.score, time: Math.round((frame * 1000) / 60) };
 }
+it.each([
+  ['frost', 1],
+  ['swift', 3],
+  ['orca', 5],
+])('replays ranked %s with its own airframe and unlock gate', (craft, required) => {
+  const seed = 0x41a5f00d,
+    stage = 'dawn-patrol-' + craft;
+  const played = campaign(rangeRanked, stage, seed);
+  let verified = rangeRanked.create('campaign', seed, stage);
+  expect(verified.run.required).toBe(required);
+  expect(verified.run.game.craft.id).toBe(craft);
+  for (const frames of played.batches) verified = rangeRanked.apply(json(verified), frames);
+  expect(rangeRanked.result(verified)).toMatchObject({
+    complete: true,
+    eligible: true,
+    score: 1,
+    secondary: played.time,
+  });
+  expect(verified.run.score).toBe(played.score);
+});
 for (const [engine, duel, solo, stage, locked] of [
   [frontBattle, ground, frontRanked, LEVELS[0].id, LEVELS[1].id],
   [dogfight, air, rangeRanked, 'dawn-patrol-falcon', 'dawn-patrol-kestrel'],
@@ -161,6 +181,23 @@ for (const [engine, duel, solo, stage, locked] of [
         const tx = (action, id = '', requestId = randomUUID(), status) =>
           call('/club/wallet', a, { action, id, requestId }, status);
         const wallet = async () => (await call('/club/wallet', a)).wallet;
+        const day = new Date(at + 8 * 3600000).toISOString().slice(0, 10);
+        const video = { action: 'drawVideo', id: day, requestId: randomUUID() };
+        if (engine === dogfight) {
+          expect((await wallet()).lastVideoDraw).toBe('');
+          await tx('drawVideo', 'bad', randomUUID(), 422);
+          const award = await call('/club/wallet', b, video);
+          expect(award.wallet.lastVideoDraw).toBe(day);
+          expect(award.wallet.lastDraw).toBe('');
+          expect(award.wallet.recentDraws[0]).toMatchObject({ video: true, paid: false });
+          const free = await call('/club/wallet', b, { action: 'draw', requestId: randomUUID() });
+          expect(free.prize).toBeDefined();
+          const repeat = await call('/club/wallet', b, video);
+          expect(repeat.prize).toEqual(award.prize);
+          const duplicate = await call('/club/wallet', b, { ...video, requestId: randomUUID() });
+          expect(duplicate.prize).toBeUndefined();
+          expect(duplicate.wallet).toEqual(free.wallet);
+        } else await call('/club/wallet', b, video, 422);
         const id = randomUUID();
         for (let i = 0; i < 2; i++) expect((await tx('sign', '', id)).wallet.balance).toBe(30);
         await tx('draw', '', id, 409);
@@ -172,6 +209,9 @@ for (const [engine, duel, solo, stage, locked] of [
         expect((await startRun(locked, 422)).error).toBe('LEVEL_LOCKED');
         if (engine === dogfight)
           expect((await startRun('ridge-intercept-falcon', 422)).error).toBe('LEVEL_LOCKED');
+        if (engine === dogfight)
+          for (const craft of ['frost', 'swift', 'orca'])
+            expect((await startRun('dawn-patrol-' + craft, 422)).error).toBe('LEVEL_LOCKED');
         const start = await startRun(stage);
         const run = '/runs/' + start.id;
         await call(run + '/finish', b, { seq: 0 }, 403);
@@ -209,6 +249,11 @@ for (const [engine, duel, solo, stage, locked] of [
           expect(
             (await call('/club/rankings?board=' + name + '&mode=campaign&level=1', a)).me.value,
           ).toBe(n);
+        }
+        if (engine === dogfight) {
+          const unlocked = await startRun('dawn-patrol-frost');
+          await call('/runs/' + unlocked.id + '/cancel', a, {});
+          expect((await startRun('dawn-patrol-swift', 422)).error).toBe('LEVEL_LOCKED');
         }
         await call('/club', a);
         await call('/club', b);

@@ -23,6 +23,7 @@ type Wallet = {
   lastSign: string;
   lastPlayed?: string;
   lastDraw: string;
+  lastVideoDraw?: string;
   lastPrize?: { index: number; id: string; coins: number };
 };
 const rules = import(
@@ -46,6 +47,7 @@ const mutation = z
       'weekly',
       'draw',
       'drawPaid',
+      'drawVideo',
       'claim',
       'task',
       'socket',
@@ -161,6 +163,8 @@ export function createCarromWallet(
       await assertResourceAuth(tx, auth, game, at);
       const id = playerIdOf(auth),
         wallet = await lockedWallet(tx, id, game);
+      // An explicit field also tells updated clients this service supports video spins.
+      if (game === 'vibeJam-myself-nullrange') wallet.lastVideoDraw ??= '';
       if (game === skyId) (await sky()).refreshPeriods(wallet, at);
       if (input === undefined) return { wallet, serverNow: at };
       const cmd = mutation.parse(input);
@@ -179,15 +183,17 @@ export function createCarromWallet(
               ? game !== 'cage-rescue' || !!cmd.id
               : cmd.action === 'daily'
                 ? (game !== 'tetracube' && game !== 'cage-rescue') || !!cmd.id
-                : ['sign', 'draw', 'drawPaid'].includes(cmd.action)
-                  ? !!cmd.id
-                  : cmd.action === 'claim'
-                    ? !cmd.id
-                    : cmd.action === 'task'
-                      ? game === 'carrom-club' ||
-                        (!(hasCalendarTasks(game) && ['day', 'week'].includes(cmd.id)) &&
-                          !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id))
-                      : !goods.some((g: { id: string }) => g.id === cmd.id)
+                : cmd.action === 'drawVideo'
+                  ? game !== 'vibeJam-myself-nullrange' || !/^\d{4}-\d{2}-\d{2}$/.test(cmd.id)
+                  : ['sign', 'draw', 'drawPaid'].includes(cmd.action)
+                    ? !!cmd.id
+                    : cmd.action === 'claim'
+                      ? !cmd.id
+                      : cmd.action === 'task'
+                        ? game === 'carrom-club' ||
+                          (!(hasCalendarTasks(game) && ['day', 'week'].includes(cmd.id)) &&
+                            !CLUB_TASKS.some((task: { id: string }) => task.id === cmd.id))
+                        : !goods.some((g: { id: string }) => g.id === cmd.id)
       )
         throw new CompetitionError('INVALID_ITEM', 422);
       const key = JSON.stringify([cmd.action, cmd.id]);

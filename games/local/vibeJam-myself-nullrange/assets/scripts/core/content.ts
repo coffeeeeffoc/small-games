@@ -106,11 +106,6 @@ export const CRAFTS: readonly Craft[] = [
       [1.5, -1.111, 8.301],
     ],
   },
-];
-
-// The original catalog also defines the accepted aircraft IDs for Runtime replay.
-export const FLEET: readonly Craft[] = [
-  ...CRAFTS,
   {
     id: 'frost',
     name: '霜翼',
@@ -196,14 +191,7 @@ export const FLEET: readonly Craft[] = [
     ],
   },
 ];
-export const craftById = (id: string) => FLEET.find((c) => c.id === id);
-// The deployed ranked rules have three standard classes. Keep their exact flight
-// and collision profile, with the variant's own mesh and engine attachment points.
-export function rankedCraft(c: Craft): Craft {
-  const standard =
-    c.id === 'frost' ? CRAFTS[0] : c.id === 'swift' ? CRAFTS[1] : c.id === 'orca' ? CRAFTS[2] : c;
-  return standard;
-}
+export const craftById = (id: string) => CRAFTS.find((c) => c.id === id);
 export type EnemyKind = 'interceptor' | 'skirmisher' | 'heavy' | 'elite';
 export type EnemySpec = {
   kind: EnemyKind;

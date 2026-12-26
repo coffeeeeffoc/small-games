@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRun, step, interceptPoint, distance } from '../assets/scripts/core/rules.ts';
-import { FLEET, MISSILE_RANGE, PULSE_RANGE, RADAR_RANGE } from '../assets/scripts/core/content.ts';
+import { CRAFTS, MISSILE_RANGE, PULSE_RANGE, RADAR_RANGE } from '../assets/scripts/core/content.ts';
 import {
   CRUISE_ALTITUDE,
   FLIGHT_CEILING,
@@ -16,7 +16,7 @@ test('fighter altitude, engagement range and formation separation use the expand
   assert.equal(s.player.y, CRUISE_ALTITUDE);
   assert.ok(s.player.y > 1000 && FLIGHT_CEILING >= 5000);
   assert.ok(TILE_SIZE * 7 > 10000);
-  assert.ok(FLEET.every((c) => c.speed >= 200));
+  assert.ok(CRAFTS.every((c) => c.speed >= 200));
   assert.ok(PULSE_RANGE < MISSILE_RANGE && MISSILE_RANGE < RADAR_RANGE);
   assert.ok(s.enemies.every((e) => distance(e, s.player) >= 700));
   assert.ok(distance(s.enemies[0], s.enemies[1]) >= 500);
@@ -25,7 +25,7 @@ test('fighter altitude, engagement range and formation separation use the expand
 });
 
 test('every aircraft follows a deliberate dive until its first fatal contact', () => {
-  for (const craft of FLEET) {
+  for (const craft of CRAFTS) {
     const s = createRun(undefined, craft);
     let previous = s.player.y;
     while (s.status === 'running') {

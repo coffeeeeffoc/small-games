@@ -15,9 +15,7 @@ import {
 } from '../assets/scripts/core/rules.ts';
 import {
   MISSIONS,
-  FLEET,
   CRAFTS,
-  rankedCraft,
   validateMission,
   RULE_VERSION,
   totalEnemies,
@@ -40,7 +38,7 @@ const results = [];
 
 test('recovery pilot completes with sampled circular touch controls', () => {
   for (const cadence of [4, 8]) {
-    const s = createRun(MISSIONS[2], FLEET[1]);
+    const s = createRun(MISSIONS[2], CRAFTS[1]);
     while (s.status === 'running') {
       const input = pilot(s);
       assert.ok(Math.hypot(input.x, input.y) <= 1 + 1e-9);
@@ -53,7 +51,7 @@ test('recovery pilot completes with sampled circular touch controls', () => {
 });
 
 test('all unlocked craft can intercept the fleeing convoy through normal controls', () => {
-  for (const c of FLEET) {
+  for (const c of CRAFTS) {
     const s = createRun(MISSIONS[1], c);
     while (s.status === 'running') step(s, pilot(s));
     assert.equal(s.status, 'won', `${c.id}: ${s.reason} at ${s.tick / 60}s`);
@@ -61,7 +59,7 @@ test('all unlocked craft can intercept the fleeing convoy through normal control
   }
 });
 test('shooting the two visible escorts first still permits interception without boost', () => {
-  for (const craft of FLEET) {
+  for (const craft of CRAFTS) {
     const s = createRun(MISSIONS[1], craft);
     let clearedAt = null,
       beaconHitAt = null;
@@ -86,7 +84,7 @@ test('six normal-input missions, real first-to-six unlock chain, replay and idem
   assert.equal(RULE_VERSION, 'nullrange-airspace-v2');
   for (const [i, m] of MISSIONS.entries()) {
     assert.ok(missionUnlocked(p, m.id));
-    const craft = FLEET[i < 2 ? 0 : i < 4 ? 1 : 2];
+    const craft = CRAFTS[i < 2 ? 0 : i < 4 ? 1 : 2];
     assert.ok(craftUnlocked(p, craft.id));
     const s = createRun(m, craft);
     let first = null,
@@ -224,7 +222,7 @@ test('six craft share flight/weapon primitives but produce different sustained f
   const records = JSON.parse(
     await readFile(new URL('../art/manifest.json', import.meta.url), 'utf8'),
   ).assets;
-  const output = FLEET.map((c) => {
+  const output = CRAFTS.map((c) => {
     const s = createRun(MISSIONS[0], c);
     let shots = 0,
       boost = false;
@@ -236,7 +234,7 @@ test('six craft share flight/weapon primitives but produce different sustained f
   });
   assert.ok(output[1].speed > output[0].speed && output[0].speed > output[2].speed);
   assert.ok(output[2].shots > output[0].shots && output[0].shots >= output[1].shots);
-  for (const c of FLEET) {
+  for (const c of CRAFTS) {
     const m = records.find((m) => m.name === c.id);
     assert.ok(Math.max(...c.samples.map((p) => p[0])) >= m.bounds.max[0]);
     assert.ok(Math.min(...c.samples.map((p) => p[2])) <= m.bounds.min[2]);
@@ -298,24 +296,16 @@ test('v1 migration never invents wins; stale completions merge, settings isolate
 });
 test('catalog references and configurations have finite budgets and stable distinct identities', () => {
   assert.equal(new Set(MISSIONS.map((m) => m.id)).size, 6);
-  assert.equal(new Set(FLEET.map((c) => c.id)).size, 6);
+  assert.equal(new Set(CRAFTS.map((c) => c.id)).size, 6);
   assert.deepEqual(
     CRAFTS.map((c) => c.id),
-    ['falcon', 'kestrel', 'warden'],
+    ['falcon', 'kestrel', 'warden', 'frost', 'swift', 'orca'],
   );
-  for (const c of FLEET) {
-    const profile = rankedCraft(c);
-    assert.ok(CRAFTS.includes(profile));
-    assert.ok(
-      MISSIONS.findIndex((m) => m.id === profile.unlock) <=
-        MISSIONS.findIndex((m) => m.id === c.unlock),
-    );
-  }
   for (const m of MISSIONS) {
     validateMission(m);
     assert.ok(totalEnemies(m) > 0);
   }
-  for (const c of FLEET) assert.ok(!c.unlock || MISSIONS.some((m) => m.id === c.unlock));
+  for (const c of CRAFTS) assert.ok(!c.unlock || MISSIONS.some((m) => m.id === c.unlock));
   assert.throws(() => validateMission({ ...MISSIONS[0], timeLimit: NaN }));
   assert.throws(() => validateMission({ ...MISSIONS[0], waves: [] }));
 });

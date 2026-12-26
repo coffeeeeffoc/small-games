@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 import { serveGame, pilotPage } from '../../../../scripts/sortie-browser.mjs';
-import { trainingDrops } from '../assets/scripts/core/presentation.ts';
 
 const id = 'vibeJam-myself-nullrange',
   server = await serveGame(id);
@@ -17,7 +16,7 @@ try {
         page.addInitScript(() =>
           window.addEventListener('load', () => {
             window.placements = [];
-            window.SmallGamesRewardAds = {
+            const fakeHost = {
               available: true,
               offer: async ({ placement }) => {
                 window.placements.push(placement);
@@ -29,6 +28,13 @@ try {
                 return { status: window.outcome };
               },
             };
+            // A channel build may initialize the real bridge after window.load.
+            // Keep this fixture stable. The packaged ZIP exercises the host bridge separately.
+            Object.defineProperty(window, 'SmallGamesRewardAds', {
+              configurable: true,
+              get: () => fakeHost,
+              set: () => {},
+            });
           }),
         ),
     },
@@ -82,12 +88,13 @@ try {
   await reply('pending');
   const video = await point('wheel-video');
   await page.touchscreen.tap(...video);
+  await page.waitForFunction(() => typeof window.finishVideo === 'function', null, {timeout:5000});
   await page.touchscreen.tap(...video);
   await page.evaluate(() => window.finishVideo());
   await wait((s) => s.operations.spinning);
   await finish();
   const winner = await read();
-  assert.equal(winner.operations.balance, second.operations.balance);
+  assert.equal(winner.operations.balance, second.operations.balance + [5,30,10,100,15,50,20,0][winner.wheelStop]);
   assert.equal(await page.evaluate(() => window.placements.length), 4);
   assert.ok(!winner.controls.some((c) => c.id === 'wheel-video'));
   await snap('video-result');
@@ -100,21 +107,8 @@ try {
   await page.reload();
   await wait((s) => s?.world?.ready, 40000);
   await tap('page:wheel', 'wheel');
-  await tap('equip-drop');
-  await tap('back', 'home');
-  await tap('start', 'playing');
-  await tap('pause', 'paused');
-  const loaded = await read(),
-    drop = trainingDrops[winner.wheelStop];
-  assert.ok(loaded.practice);
-  assert.equal(loaded.state.missiles, loaded.state.craft.missiles + drop.missiles);
-  assert.equal(loaded.state.player.shield, loaded.state.craft.shield + drop.shield);
-  await reply('completed');
-  await tap('supply', 'paused');
-  assert.equal((await read()).state.player.shield, loaded.state.player.shield + 40);
-  await tap('home', 'home');
-  await tap('page:wheel', 'wheel');
-  await tap('equip-drop');
+  assert.ok(!(await read()).controls.some((c) => c.id === 'wheel-video'));
+  assert.equal((await read()).operations.balance, winner.operations.balance);
   await tap('back', 'home');
   await tap('start', 'playing');
   await tap('pause', 'paused');
@@ -136,6 +130,7 @@ try {
   assert.ok(
     supplied.adTaken && supplied.practice && !supplied.controls.some((c) => c.id === 'supply'),
   );
+  assert.equal(supplied.state.player.shield, intact.state.player.shield + 40);
   assert.equal(supplied.state.missiles, intact.state.missiles + 2);
   assert.equal(supplied.state.tick, intact.state.tick);
   await tap('resume', 'playing');
@@ -144,7 +139,7 @@ try {
   assert.ok((await read()).state.scanTime > 0);
   assert.deepEqual(errors, []);
   console.log(
-    'PASS rotating wheel, odds, sign, free/paid/video, duplicate taps, practice gear after reload, direct pause reward, late completion, magnetic pickup',
+    'PASS rotating wheel, odds, sign, free/paid/video, duplicate taps, shared video grant after reload, direct pause reward, late completion, magnetic pickup',
   );
 } finally {
   await browser.close();

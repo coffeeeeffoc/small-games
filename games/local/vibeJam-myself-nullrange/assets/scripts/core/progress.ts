@@ -1,4 +1,4 @@
-import { FLEET, MISSIONS } from './content.ts';
+import { CRAFTS, MISSIONS } from './content.ts';
 import type { CraftId } from './content.ts';
 import type { State } from './rules.ts';
 export interface StoragePort {
@@ -37,7 +37,7 @@ export const missionUnlocked = (p: Progress, id: string) => {
   return i === 0 || (i > 0 && !!p.completed[MISSIONS[i - 1].id]);
 };
 export const craftUnlocked = (p: Progress, id: string) => {
-  const c = FLEET.find((c) => c.id === id);
+  const c = CRAFTS.find((c) => c.id === id);
   return !!c && (!c.unlock || !!p.completed[c.unlock]);
 };
 export const rating = (s: State) =>
