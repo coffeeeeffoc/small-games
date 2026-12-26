@@ -252,6 +252,16 @@ export class Tetracube extends Component {
       this.state = saved.game;
       this.runStarted = true;
       this.tutorialStep = saved.tutorialStep;
+      // Earlier versions could save a winning drop before recording its clear.
+      // Only restore the validated local level, never replay a reward or a ranking.
+      const level = this.level;
+      if (
+        level &&
+        this.run.status === 'won' &&
+        this.progress.unlocked(level.index) &&
+        !this.progress.levels[level.id]
+      )
+        this.recordClear(runResult(this.run));
     }
     this.setupRewards(saved?.revivesUsed || 0);
     try {
@@ -921,18 +931,19 @@ export class Tetracube extends Component {
         );
     }
   }
+  private recordClear(result: ReturnType<typeof runResult>) {
+    const level = this.level;
+    if (level && this.run.status === 'won' && !this.practice)
+      this.progress.complete(level.id, { stars: result.stars, secondary: result.elapsedMs });
+  }
   settle() {
-    if (this.inArena || this.animating) return;
+    if (this.inArena) return;
     checkRun(this.run);
     if (this.run.status !== 'playing' && this.screen === 'playing') {
       const result = runResult(this.run);
       if (!this.practice && !this.settled) {
         this.settled = true;
-        if (this.level && this.run.status === 'won')
-          this.progress.complete(this.level.id, {
-            stars: result.stars,
-            secondary: result.elapsedMs,
-          });
+        this.recordClear(result);
         if (this.store.writable && this.state.score > this.best && this.run.mode === 'endless') {
           this.best = this.state.score;
           try {
@@ -957,6 +968,9 @@ export class Tetracube extends Component {
           }
         });
       }
+      // Only the result page waits for the animation. Pausing or hiding the
+      // game during a clear must not bypass the once-only settlement above.
+      if (this.animating) return;
       this.goto('result');
       this.persist();
     }
@@ -1142,7 +1156,7 @@ export class Tetracube extends Component {
       return;
     }
     if (id === 'continue') {
-      this.goto(this.run.status === 'playing' ? 'playing' : 'result');
+      this.goto(this.animating || this.run.status === 'playing' ? 'playing' : 'result');
       return;
     }
     if (id === 'pause') {
@@ -1155,7 +1169,7 @@ export class Tetracube extends Component {
         if (this.hub.match.live) this.goto('playing');
         return;
       }
-      this.goto(this.run.status === 'playing' ? 'playing' : 'result');
+      this.goto(this.animating || this.run.status === 'playing' ? 'playing' : 'result');
       return;
     }
     if (id === 'home') {
@@ -1291,7 +1305,9 @@ export class Tetracube extends Component {
       dy = y - p.y;
     p.x = x;
     p.y = y;
-    p.moved ||= Math.hypot(x - p.originX, y - p.originY) > 8;
+    // A thumb can drift on release. pressEnd still requires the same button.
+    const slop = p.control === 'next-level' ? 16 : 8;
+    p.moved ||= Math.hypot(x - p.originX, y - p.originY) > slop;
     if (p.control) {
       if (this.ui.at(x, y)?.id !== p.control) this.ui.pressed = '';
       return;

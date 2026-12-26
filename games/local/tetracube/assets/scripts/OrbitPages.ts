@@ -700,7 +700,8 @@ export class OrbitPages extends OrbitPanel {
     const paused = g.screen === 'paused',
       reward = g.screen === 'reward',
       won = g.run.status === 'won',
-      level = g.level;
+      level = g.level,
+      next = won && level && level.index < LEVELS.length - 1;
     const title = paused
       ? g.inArena && !m.local
         ? '对局菜单'
@@ -727,7 +728,15 @@ export class OrbitPages extends OrbitPanel {
           ]
         : reward
           ? ['ad', '完整看完才生效，取消不消耗次数', 'watch|cancel']
-          : ['result', won ? '点下一关继续探索星图' : '点重试再来一局', 'restart|next-level'],
+          : [
+              'result',
+              next
+                ? '点下一关继续探索星图'
+                : won
+                  ? '星图已全部点亮，可以重试或返回首页'
+                  : '点重试再来一局',
+              'restart|next-level',
+            ],
     );
     const w = b.land ? b.w * 0.48 : Math.min(b.w, 354),
       cx = b.land ? b.x + b.w - w / 2 : b.cx;
@@ -827,13 +836,15 @@ export class OrbitPages extends OrbitPanel {
       );
       const reason = g.practice
         ? '试玩不保存'
-        : g.run.assisted
-          ? '辅助局 · 本地成绩'
-          : g.recordStatus === 'finished'
-            ? '已入榜'
-            : ['recording', 'syncing'].includes(g.recordStatus)
-              ? '正在验证成绩'
-              : '本地成绩';
+        : won && g.progress.sessionOnly
+          ? '进度仅本次有效'
+          : g.run.assisted
+            ? '辅助局 · 本地成绩'
+            : g.recordStatus === 'finished'
+              ? '已入榜'
+              : ['recording', 'syncing'].includes(g.recordStatus)
+                ? '正在验证成绩'
+                : '本地成绩';
       u.text(
         'reason',
         reason + '   ·   最佳连消 ' + g.state.bestCombo,
@@ -843,7 +854,6 @@ export class OrbitPages extends OrbitPanel {
         w - 8,
         C.muted,
       );
-      const next = won && level && level.index < LEVELS.length - 1;
       const revive =
         !won &&
         !g.practice &&

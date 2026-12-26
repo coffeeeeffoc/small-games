@@ -74,4 +74,33 @@ test('progress unlocks the next challenge, keeps best stars and preserves broken
   assert(!broken.writable);
   assert(!broken.complete(LEVELS[0].id, { stars: 1, secondary: 100 }));
   assert.equal(data.get(PROGRESS_KEY), 'broken');
+  assert(broken.sessionOnly);
+  assert(broken.unlocked(1));
+  assert(!broken.unlocked(2));
+});
+
+test('a failed write does not block the next level and a later save retains both clears', () => {
+  const data = new Map();
+  let full = true;
+  const storage = {
+    getItem: (key) => data.get(key),
+    setItem(key, value) {
+      if (full) throw new Error('quota');
+      data.set(key, value);
+    },
+  };
+  const store = createProgressStore(storage);
+  assert(!store.complete(LEVELS[0].id, { stars: 0, secondary: 100 }));
+  assert(!store.unlocked(1));
+  assert(!store.complete(LEVELS[0].id, { stars: 2, secondary: 3000 }));
+  assert(store.sessionOnly);
+  assert(store.unlocked(1));
+  assert(!createProgressStore(storage).unlocked(1));
+  full = false;
+  assert(store.complete(LEVELS[1].id, { stars: 3, secondary: 4000 }));
+  assert(!store.sessionOnly);
+  const restored = createProgressStore(storage);
+  assert.deepEqual(restored.levels[LEVELS[0].id], { stars: 2, time: 3000 });
+  assert(restored.unlocked(2));
+  assert(!restored.unlocked(3));
 });

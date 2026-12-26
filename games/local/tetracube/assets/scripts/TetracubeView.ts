@@ -151,6 +151,7 @@ export class TetracubeView {
   released = '';
   releasedAt = -1;
   private offsetX = 0;
+  private offsetY = 0;
   private inputScale = 1;
   ready = false;
   error = '';
@@ -339,10 +340,11 @@ export class TetracubeView {
   animate(progress: number, style: string, back: boolean) {
     const t = 1 - Math.min(1, progress);
     this.offsetX = style === 'slide' ? t * t * this.w * (back ? -1 : 1) : 0;
+    this.offsetY = style === 'lift' ? 15 * t * t : 0;
     this.inputScale = style === 'zoom' ? 1 - t * t * 0.16 + Math.sin(Math.PI * t) * 0.026 : 1;
     for (let j = 1; j < 7; j++) {
       const n = this.layers[j];
-      n.setPosition(this.offsetX, style === 'lift' ? -15 * t * t : 0);
+      n.setPosition(this.offsetX, -this.offsetY);
       const scale = this.inputScale;
       n.setScale(scale, scale, 1);
       const opacity = n.getComponent(UIOpacity) || n.addComponent(UIOpacity);
@@ -806,7 +808,7 @@ export class TetracubeView {
   }
   at(x: number, y: number) {
     x = this.w / 2 + (x - this.w / 2 - this.offsetX) / this.inputScale;
-    y = this.h / 2 + (y - this.h / 2) / this.inputScale;
+    y = this.h / 2 + (y - this.h / 2 - this.offsetY) / this.inputScale;
     return [...this.controls]
       .reverse()
       .find((r) => !r.disabled && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);

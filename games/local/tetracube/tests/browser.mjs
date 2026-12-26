@@ -295,7 +295,20 @@ try {
         await phase(p, 'playing');
         await fits(p);
         await capture(p, 'challenge-' + width);
+        // Lose focus between the winning input and the last clear frame.
+        if (width === 390) await pauseFrameClock(p);
         await press(p, 'drop', mobile);
+        if (width === 390) {
+          await p.clock.runFor(34);
+          const clear = await snap(p);
+          assert.equal(clear.runStatus, 'won');
+          assert(clear.animating);
+          assert.equal(clear.progress['space-01']?.stars, 3);
+          await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+          assert.equal((await snap(p)).screen, 'paused');
+          await p.clock.resume();
+          await press(p, 'resume');
+        }
         await phase(p, 'result');
         await fits(p);
         await capture(p, 'challenge-result-' + width);

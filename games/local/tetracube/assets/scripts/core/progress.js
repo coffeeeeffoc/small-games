@@ -2,6 +2,7 @@ import { LEVELS } from './campaign.js';
 export const PROGRESS_KEY = 'tetracube.progress.v1';
 export function createProgressStore(storage) {
   let writable = true;
+  let unsaved = false;
   /** @type {Record<string, {stars:number,time:number}>} */
   let levels = {};
   try {
@@ -35,6 +36,9 @@ export function createProgressStore(storage) {
     get writable() {
       return writable;
     },
+    get sessionOnly() {
+      return unsaved || !!storage?.failed;
+    },
     get levels() {
       return structuredClone(levels);
     },
@@ -43,7 +47,6 @@ export function createProgressStore(storage) {
     },
     complete(levelId, result) {
       if (
-        !writable ||
         !LEVELS.some((item) => item.id === levelId) ||
         ![1, 2, 3].includes(result.stars) ||
         !Number.isSafeInteger(result.secondary) ||
@@ -51,16 +54,20 @@ export function createProgressStore(storage) {
       )
         return false;
       const old = levels[levelId];
-      const next = {
+      // A valid win unlocks the next stage even if the previous save must
+      // stay untouched or storage is temporarily full.
+      levels = {
         ...levels,
         [levelId]: {
           stars: Math.max(old?.stars || 0, result.stars),
           time: Math.min(old?.time ?? Infinity, result.secondary),
         },
       };
+      unsaved = true;
+      if (!writable) return false;
       try {
-        storage.setItem(PROGRESS_KEY, JSON.stringify({ version: 1, levels: next }));
-        levels = next;
+        storage.setItem(PROGRESS_KEY, JSON.stringify({ version: 1, levels }));
+        unsaved = false;
         return true;
       } catch {
         return false;
