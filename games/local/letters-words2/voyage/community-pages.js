@@ -182,11 +182,7 @@ function room(v, a, c) {
   const waiting = r.status === 'waiting',
     me = r.players[r.you],
     other = r.players[1 - r.you];
-  if (!v.compact) {
-    const h = Math.min(v.span * 0.46, 158);
-    v.artBox(v.pad, v.y, v.span, h);
-    v.y += h + 16;
-  }
+
   v.paragraph(r.quickMatch && waiting ? '正在匹配伙伴…' : '房号  ' + r.code, {
     size: 22,
     bold: 750,
@@ -270,7 +266,7 @@ function room(v, a, c) {
     v.action(r.quickMatch ? '取消匹配' : '退出房间', () => c.act('leave'), 'plain');
   } else {
     if (r.status === 'finished') v.action('再来一局', () => c.act('rematch'));
-    v.action('回到游乐', () => c.clearRoom(), 'plain');
+    v.action('回到拓展', () => c.clearRoom(), 'plain');
     v.action('查看榜单', () => c.open('rank'), 'hot');
   }
 }
@@ -283,7 +279,7 @@ function battle(v, a, c) {
   };
   v.button(
     { label: '?', id: '对战规则', kind: 'plain', size: 20, fn: help },
-    v.w - 135,
+    v.edge - 135,
     v.top,
     44,
     44,

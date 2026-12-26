@@ -94,6 +94,97 @@ const selectAmount = async (p, n) => {
   await tap(p, '完成');
 };
 const finish = '查看收获  →';
+async function studyFlow() {
+  const p = await phone();
+  const capture = async (name) => shot(p, 'study-' + name);
+  await capture('welcome');
+  await tap(p, '先选学习用途');
+  await capture('purpose');
+  await tap(p, '课前预习');
+  await capture('custom');
+  await tap(p, '常用功能可以自己排', '上移随身听');
+  await capture('sorting');
+  await tap(p, '完成');
+  await p.reload();
+  await screen(p, 'home');
+  assert.equal((await profile(p)).purpose, 'preview');
+  assert.equal((await profile(p)).favorite[0], 'radio');
+  assert.equal(await by(p, '先选学习用途').count(), 0);
+  await capture('home');
+  await tap(p, '预习新词', '遮住释义', '选中 wave');
+  await capture('overview');
+  await tap(p, '查看 wave', '查看复习日期');
+  await p.goBack();
+  await screen(p, 'detail');
+  await tap(p, '返回');
+  await screen(p, 'lookup');
+  await by(p, '显示释义').waitFor();
+  assert.equal(await by(p, '选中 wave').getAttribute('aria-pressed'), 'true');
+  await tap(p, '练已选 1 词  →', '英选中');
+  await capture('prepare');
+  await tap(p, '开始练习');
+  await capture('practice');
+  await tap(p, '本题玩法', '回到本题', '暂停');
+  await capture('pause');
+  await tap(p, '保存并返回');
+  await screen(p, 'picked');
+  await tap(p, '返回', '返回', '继续练习', '忘了', finish);
+  await capture('summary');
+  await tap(p, '本组词单', '待巩固');
+  await by(p, '查看 wave').waitFor();
+  await tap(p, '返回', '词库概览', '待巩固');
+  await by(p, '查看 wave').waitFor();
+  await tap(p, '返回', '返回首页', '设置', '学习用途', '快速复习', '返回', '快速复习', '开始练习');
+  assert.equal((await run(p)).total, 1);
+  await tap(p, '暂停', '返回首页', '学习用途', '日常跟课');
+  await capture('course');
+  await tap(p, '学习');
+  await capture('learn');
+  await tap(p, '拓展');
+  await capture('extras');
+  await tap(p, '我的');
+  await capture('me');
+  await tap(p, '学习日志 ›', '本周 ›');
+  await capture('week');
+  await tap(p, '返回', '返回', '首页', '设置', '重看引导');
+  await by(p, '先选学习用途').waitFor();
+  await tap(p, '跳过', '选词库');
+  await capture('library');
+  await p.context().close();
+  for (const sdk of [true, false]) {
+    const q = await phone(390, 844, (q) =>
+      q.addInitScript((sdk) => {
+        globalThis.SmallGamesPublishingConfig = { platform: 'taptap-h5' };
+        if (sdk)
+          globalThis.tap = {
+            getMenuButtonBoundingClientRect: () => ({ top: 61, bottom: 98, left: 293, right: 386 }),
+            getWindowInfo: () => ({ safeArea: { top: 54 } }),
+          };
+      }, sdk),
+    );
+    await q.addStyleTag({ content: '#voyage{--top:98px!important}' });
+    await q.setViewportSize({ width: 390, height: 842 });
+    await pause(q, 230);
+    const top = sdk ? 54 : 98;
+    const check = async (label) => {
+      const box = await by(q, label).boundingBox();
+      assert.equal(box.y, top);
+      if (sdk) assert(box.x + box.width <= 293);
+      await tap(q, label);
+    };
+    await shot(q, sdk ? 'study-insets' : 'study-fallback');
+    await check('设置');
+    await check('返回');
+    await tap(q, '学习', '前往英选中', '开始练习');
+    await check('暂停');
+    await check('返回');
+    await screen(q, 'learn');
+    await q.context().close();
+  }
+  console.log(
+    'Purpose, shortcuts, overview, scoped replay, history and TapTap header touch passed',
+  );
+}
 async function tide() {
   const p = await phone();
   const snap = async (name) => {
@@ -235,7 +326,7 @@ async function dailyPlan() {
   assert.match(await reader.textContent(), /复习 5.*补学/);
   await tap(p, '安排 ' + deck[0].word);
   const due = new Date((completedDay + 1) * 86400000);
-  const expected = (due.getUTCMonth() + 1) + ' 月 ' + due.getUTCDate() + ' 日';
+  const expected = due.getUTCMonth() + 1 + ' 月 ' + due.getUTCDate() + ' 日';
   assert((await reader.textContent()).includes('原定 ' + expected + '复习，今天接着练。'));
   assert.match(await reader.textContent(), /今天，复习 1 · 0\/2/);
   await shot(p, 'tide-make-up');
@@ -252,7 +343,10 @@ async function planCopy() {
   await p.reload();
   await screen(p, 'home');
   await tap(p, '前往错词本');
-  assert.match(await reader.textContent(), /移出错词本。新词独立答对 5 次算初步掌握。每轮复习独立答对 3 次/);
+  assert.match(
+    await reader.textContent(),
+    /移出错词本。新词独立答对 5 次算初步掌握。每轮复习独立答对 3 次/,
+  );
   await tap(p, '已初步掌握');
   assert.match(await reader.textContent(), /已初步掌握.*新词独立答对 5 次/);
   assert.doesNotMatch(await reader.textContent(), /移出错词本|连续三次/);
@@ -276,7 +370,7 @@ async function playAll() {
   await selectAmount(p, 1);
   await tap(p, '首页');
   for (const [mode, [name]] of Object.entries(modes)) {
-    const cat = tileModes.includes(mode) ? '游乐' : '学习';
+    const cat = tileModes.includes(mode) ? '拓展' : '学习';
     await tap(p, cat);
     if (mode === 'pair') await tap(p, '词量与顺序', '5 词', '完成');
     if (mode === 'mix') await tap(p, '词量与顺序', '5 词', '完成');
@@ -412,7 +506,7 @@ async function library() {
   );
   await screen(p, 'learn');
   assert.equal((await read(p, 'activeDeck')).length, 3675);
-  await tap(p, '前往查词与选练', '搜索当前词库');
+  await tap(p, '前往词库概览', '搜索当前词库');
   await input(p, 'hamburger');
   await tap(p, '查看 hamburger', '收藏', '记笔记');
   await input(p, '分开记 ham 和 burger');
@@ -604,7 +698,7 @@ async function personal() {
       };
     }),
   );
-  await tap(p, '编辑常用', '收起首页游戏区', '单词卡', '语境填空', '记忆方法', '完成');
+  await tap(p, '编辑常用', '收起拼写拓展', '单词卡', '语境填空', '记忆方法', '完成');
   await p.reload();
   await screen(p, 'home');
   assert.equal(await p.locator('#focus-button').isVisible(), false);
@@ -654,7 +748,7 @@ async function personal() {
   wallet = (await profile(p)).wallet;
   assert.equal(wallet.equipped.音效, 'drop');
   assert.equal(wallet.recentDraws.length, 1);
-  await tap(p, '前往对战码头', '同机轮答', '开始练习');
+  await tap(p, '拓展', '前往对战码头', '同机轮答', '开始练习');
   await tap(p, p.locator('[data-voyage^="A "]').first());
   await screen(p, 'pass');
   assert.equal(await p.locator('[data-voyage^="A "]').count(), 0);
@@ -914,7 +1008,7 @@ async function distinctReadings() {
     await p.reload();
     await screen(p, 'home');
     await p.context().setOffline(true);
-    await tap(p, '学习', '前往查词与选练', '查看 ' + word);
+    await tap(p, '学习', '前往词库概览', '查看 ' + word);
     await screen(p, 'detail');
     const lines = (await readFile(new URL('../data/spoken.jsonl', import.meta.url), 'utf8'))
       .trimEnd()
@@ -955,7 +1049,7 @@ async function alternateDictation() {
   assert.equal(s.result.entry.word, 'litre');
   assert.equal(s.result.alternative, 'liter');
   await shot(p, 'litre-liter');
-  await tap(p, finish, '返回首页', '学习', '前往查词与选练', '查看 litre');
+  await tap(p, finish, '返回首页', '学习', '前往词库概览', '查看 litre');
   await screen(p, 'detail');
   await shot(p, 'litre-detail');
   await p.context().close();
@@ -1185,7 +1279,7 @@ async function packagedAudio() {
   assert.ok(durations.every((d) => Number.isFinite(d) && d > 0.18 && d < 5.2));
   assert.equal((await profile(p)).radioWord, 'China');
   await shot(p, 'offline-readings');
-  await tap(p, '返回', '前往查词与选练', '查看 good morning');
+  await tap(p, '返回', '前往词库概览', '查看 good morning');
   await screen(p, 'detail');
   await tap(p, '逐词听读 good');
   await p.waitForFunction(() => globalThis.clipsPlayed.length === 3);
@@ -1290,6 +1384,7 @@ async function mirrorOffline() {
 try {
   const only = process.env.CIYU_ONLY?.split(',').filter(Boolean);
   for (const f of [
+    studyFlow,
     tide,
     dailyPlan,
     planCopy,

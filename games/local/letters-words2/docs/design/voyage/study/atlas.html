@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><title>词屿 · 学习版交互总图</title>
+  <style>
+    body {
+      font:
+        16px/1.6 'Microsoft YaHei',
+        sans-serif;
+      background: #e2eae8;
+      color: #172f37;
+    }
+    main {
+      display: flex;
+      gap: 32px;
+      flex-wrap: wrap;
+    }
+    section {
+      box-sizing: border-box;
+      width: 390px;
+      height: 844px;
+      padding: 19px;
+      background: #f6f9fa;
+    }
+    h2 {
+      margin: 0 0 20px;
+    }
+    article,
+    button {
+      background: white;
+      border: 1px solid #dce6e8;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 5px 0;
+      font: inherit;
+      color: inherit;
+    }
+    b,
+    small {
+      display: block;
+    }
+    small {
+      color: #536770;
+      margin: 10px 0;
+    }
+    a {
+      color: #08776c;
+      float: right;
+    }
+    button {
+      width: 48%;
+      padding: 13px 0;
+      margin-right: 2%;
+    }
+    button:first-of-type {
+      background: #08776c;
+      color: white;
+    }
+    strong {
+      font: 600 40px/4 Georgia;
+    }
+    article.p {
+      background: #e4f4ef;
+    }
+    article.c {
+      text-align: center;
+    }
+    p {
+      padding: 0 18px;
+    }
+  </style>
+  <h1>词屿 2.4 · 学习路径</h1>
+  <p>
+    设计目标 · 390 ×
+    844。先选节奏或直接开练。练习前后都能看词库，返回保留来源与位置。浅灰白底、深青主操作、细线图标，卡片无投影，无场景横幅。可选主题沿用个人设置。
+  </p>
+  <main></main>
+  <script>
+    const pages = {
+      词屿: [
+        '!第一次使用？先选学习用途 |跳过',
+        '海风来信 · 20 词|选词库',
+        '今日学习|学习日历~待复习 0　新学 10　已达标 0',
+        '>开始学习/词库概览',
+        '常用功能|编辑常用',
+        '!可以自己选 6 个入口，按使用习惯排列',
+        '单词卡　　随身听　　错词本　　学习记录',
+        '首页　　 学习　　 拓展　　 我的',
+      ],
+      学习用途: [
+        '日常跟课~按当前教材单元学习和复习',
+        '快速复习~优先巩固错词和到期词',
+        '课前预习~先浏览生词、听读，再选练',
+        '每日计划~兼顾过去学过的词库',
+        '在首页或设置中随时更改',
+      ],
+      选词库: [
+        '学段 · 初中',
+        '出版社 · 人教版',
+        '年级 · 七年级',
+        '学期 · 上册',
+        '>挑选书册与单元/已选',
+      ],
+      学习: [
+        '海风来信~20 词 · 词量与顺序',
+        '词库概览　　　记忆方法',
+        '词义练习~单词卡　英选中　中选英　综合',
+        '拼写与语境~看中拼写　补全　语境　变形',
+        '听力与音标~随身听　听写　听音选词',
+        '复习与笔记',
+      ],
+      词库概览: [
+        '海风来信 · 20 词|遮住释义',
+        '全部　未学　待巩固　已学',
+        '搜索单词或中文',
+        'wave~波浪',
+        'island~岛屿',
+        '>练已选 2 词/全选结果',
+      ],
+      英选中: [
+        '!看英文，选择中文释义',
+        '练习范围~海风来信 · 本组 10 词',
+        '词库概览',
+        '词量与顺序',
+        '>开始练习',
+      ],
+      '英选中 · 1 / 10': ['=wave', 'A　波浪', 'B　灯塔', 'C　海岸', 'D　朋友'],
+      已暂停: ['海风来信 · 1 / 10', '>继续练习/保存并返回', '设置'],
+      练习小结: [
+        '独立答对 8 / 10',
+        '本组词单　　　词库概览',
+        '>再练 2 个词/同题再练',
+        '返回上一页',
+      ],
+      我的: ['今日记录|学习日志', '计划与学习手记', '离线缓存与备份', '个人资料', '设置与资料来源'],
+      编辑常用: [
+        '!点选添加，再点移除，按箭头调整顺序',
+        '1　单词卡|↓',
+        '2　随身听|↑',
+        '查词与复习',
+        '听说读写',
+        '拓展练习',
+        '>完成',
+      ],
+    };
+    for (const [title, rows] of Object.entries(pages))
+      document.querySelector('main').innerHTML +=
+        '<section><h2>' +
+        (title === '词屿' ? '' : '‹　') +
+        title +
+        '</h2>' +
+        rows
+          .map((s) => {
+            if (s.startsWith('>'))
+              return s
+                .slice(1)
+                .split('/')
+                .map((t) => '<button>' + t + '</button>')
+                .join('');
+            if (s.startsWith('='))
+              return '<article class="c"><strong>' + s.slice(1) + '</strong></article>';
+            const [t, m] = s.replace(/^!/, '').split('~'),
+              [a, b] = t.split('|');
+            return (
+              '<article class="' +
+              (s.startsWith('!') ? 'p' : '') +
+              '">' +
+              (b ? '<a>' + b + '</a>' : '') +
+              '<b>' +
+              a +
+              '</b>' +
+              (m ? '<small>' + m + '</small>' : '') +
+              '</article>'
+            );
+          })
+          .join('') +
+        '</section>';
+  </script>
+</html>

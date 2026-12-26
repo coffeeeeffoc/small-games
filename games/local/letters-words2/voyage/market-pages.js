@@ -195,7 +195,7 @@ export function drawMarket(v, a) {
   if (['shop', 'bag'].includes(page)) {
     const bag = page === 'bag';
     v.head(bag ? '我的背包' : '海岛小铺', bag ? '去小铺' : '我的背包', () =>
-      a.transition(bag ? 'shop' : 'bag'),
+      a.stack.at(-1)?.page === (bag ? 'shop' : 'bag') ? a.back() : a.go(bag ? 'shop' : 'bag'),
     );
     v.begin();
     money(v, a);

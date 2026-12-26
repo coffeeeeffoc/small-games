@@ -111,7 +111,7 @@ const read = async (p) =>
     }
   });
 async function challenge(p) {
-  await tap(p, '游乐', '前往闯关', '第 1 站 · 英选中', '在线冲榜');
+  await tap(p, '拓展', '前往闯关', '第 1 站 · 英选中', '在线冲榜');
   const begin = await entered(p, '开始练习', '/runs');
   assert.equal(begin.levelId, '1');
   let proof;
@@ -170,7 +170,7 @@ async function oneWord(p, code) {
 async function play(a, b) {
   await Promise.all(
     [a, b].map(async (p) => {
-      await tap(p, '前往对战码头');
+      await tap(p, '拓展', '前往对战码头');
       await entered(p, '好友开房', '/rooms', 'GET');
     }),
   );
@@ -205,7 +205,7 @@ async function play(a, b) {
   const wins = await api(a, 'rankings', { board: 'win-rate' });
   assert.equal(wins.me.value, 100);
   assert.equal((await api(b, 'rankings', { board: 'win-rate' })).me.value, 0);
-  await Promise.all([a, b].map((p) => tap(p, '回到游乐', '首页')));
+  await Promise.all([a, b].map((p) => tap(p, '回到拓展', '首页')));
   console.log(
     'Public room, join, ready, reload and owner recovery, word input, finish and two duel boards passed',
   );
@@ -214,7 +214,7 @@ async function purchase(p, other) {
   const sign = await api(p, 'wallet', { action: 'sign', id: '', requestId: crypto.randomUUID() });
   const available = sign.wallet.balance;
   assert(available >= 15);
-  await tap(p, '游乐', '前往海岛小铺');
+  await tap(p, '拓展', '前往海岛小铺');
   await entered(p, '切换钱包', '/wallet', 'GET');
   await waitIdle(p);
   const local = (await savedValue(p, 'profile')).wallet;
@@ -253,7 +253,7 @@ async function purchase(p, other) {
   const profile = await savedValue(p, 'profile');
   assert(!profile.order);
   assert.deepEqual(profile.wallet, local);
-  await tap(p, '游乐', '前往海岛小铺', '音效', '水滴');
+  await tap(p, '拓展', '前往海岛小铺', '音效', '水滴');
   assert.equal((await entered(p, '立即装备', '/wallet')).wallet.equipped['音效'], 'drop');
   await shot(p, 'equipped');
   await entered(p, '还原默认', '/wallet');
@@ -289,7 +289,7 @@ async function social(a, b) {
   console.log('Account-isolated sign, duplicate receipt, friends and private inbox passed');
 }
 async function locked(a, b) {
-  await tap(a, '前往对战码头');
+  await tap(a, '拓展', '前往对战码头');
   await entered(a, '好友开房', '/rooms', 'GET');
   const pass = 'islet' + Date.now().toString(36);
   await tap(a, '密码建房');
@@ -332,9 +332,9 @@ async function locked(a, b) {
   assert.equal(new URL(b.url()).hash, '#intact');
   await entered(b, '退出房间', '/leave');
   await heading(b, 'games');
-  await by(a, '回到游乐').waitFor();
+  await by(a, '回到拓展').waitFor();
   assert.equal(await by(a, '准备').count(), 0, 'private room closed when the other player left');
-  await tap(a, '回到游乐');
+  await tap(a, '回到拓展');
   await heading(a, 'games');
   await Promise.all([a, b].map((p) => tap(p, '首页')));
   console.log(
@@ -342,7 +342,7 @@ async function locked(a, b) {
   );
 }
 async function match(a, b) {
-  await Promise.all([a, b].map((p) => tap(p, '前往对战码头')));
+  await Promise.all([a, b].map((p) => tap(p, '拓展', '前往对战码头')));
   const first = await entered(a, '快速匹配', '/match');
   const second = await entered(b, '快速匹配', '/match');
   assert.equal(second.code, first.code);

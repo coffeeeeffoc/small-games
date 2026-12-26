@@ -162,8 +162,9 @@ export function forecast(p, records, deck, now, first = studyDay(now), last = fi
     if (!list) future.set(key, (list = []));
     list.push(item);
   };
+  const course = p.purpose === 'course' ? new Map(deck.map((e) => [e.word, e])) : null;
   for (const r of Object.values(records)) {
-    if (!r.attempts) continue;
+    if (!r.attempts || (course && !course.has(r.entry.word))) continue;
     const { history, stage, hits } = memoryOf(r);
     for (let i = history.length - 1; i >= 0; i--) {
       const row = history[i],
@@ -177,7 +178,7 @@ export function forecast(p, records, deck, now, first = studyDay(now), last = fi
     const due = studyDay(r.due);
     if (due > last) continue;
     const item = {
-      entry: r.entry,
+      entry: course?.get(r.entry.word) || r.entry,
       stage,
       hits,
       due,
@@ -280,7 +281,8 @@ export function forWord(app, entry, count = 7) {
   const today = studyDay(app.clock());
   const r = app.records[entry.word];
   const past = memoryOf(r).history.map((row) => rowItem(r, row));
-  if (!r?.attempts && !app.deck.some((e) => e.word === entry.word)) return { past, dates: [] };
+  if ((!r?.attempts || app.p.purpose === 'course') && !app.deck.some((e) => e.word === entry.word))
+    return { past, dates: [] };
   // Keep the single-word view consistent with all twelve navigable months.
   // Avoid allocating a year of tasks on home or rescanning it on every frame.
   const last = today + 396;
@@ -299,4 +301,17 @@ export function forWord(app, entry, count = 7) {
   const value = { past, dates, deferred: !dates.length };
   cache.timeline = { word: entry.word, count, value };
   return value;
+}
+
+export function pendingLabel(plan, now) {
+  const info = [];
+  if (plan.waiting)
+    info.push(
+      plan.waiting +
+        ' 词等待复习，约 ' +
+        Math.max(1, Math.ceil((plan.later[0].at - now) / 60000)) +
+        ' 分钟后可练',
+    );
+  if (plan.backlog) info.push(plan.backlog + ' 词顺延');
+  return info.join(' · ');
 }

@@ -3,20 +3,20 @@
 import { drawIcon } from './icons.js';
 export const palettes = {
   coast: {
-    bg: '#f7f3e8',
-    sheet: '#fffdf6',
-    ink: '#153d47',
-    soft: '#516c6c',
-    line: '#ded8c6',
-    shade: '#e8e0cf',
-    main: '#096b69',
-    strong: '#074d51',
-    light: '#dbefe7',
-    peach: '#feecd5',
-    accent: '#b44d21',
-    gold: '#df9042',
-    bad: '#a3382d',
-    red: '#ffebe4',
+    bg: '#f6f9fa',
+    sheet: '#ffffff',
+    ink: '#172f37',
+    soft: '#536770',
+    line: '#dce6e8',
+    shade: '#e3ebec',
+    main: '#08776c',
+    strong: '#095951',
+    light: '#e4f4ef',
+    peach: '#fff3e6',
+    accent: '#086d65',
+    gold: '#179989',
+    bad: '#ab3f32',
+    red: '#fff0ec',
   },
   dusk: {
     bg: '#f8ebdb',
@@ -69,6 +69,7 @@ const typeface = '"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
 export class Paper {
   constructor(ctx, area, app) {
     Object.assign(this, area);
+    this.edge = this.w - (this.corner || 0);
     this.ctx = ctx;
     this.app = app;
     this.c = palette(app.look);
@@ -198,43 +199,36 @@ export class Paper {
     drawIcon(this.ctx, name, x, y, size, color, fill);
   }
   stamp(id, cx, cy, size) {
-    if (!Number.isInteger(id)) return;
-    const img = this.art.stamps;
-    if (!img?.width) return;
-    const w = img.width / 4,
-      h = img.height / 4;
-    this.ctx.drawImage(
-      img,
-      (id % 4) * w,
-      Math.floor(id / 4) * h,
-      w,
-      h,
-      cx - size / 2,
-      cy - size / 2,
-      size,
-      size,
-    );
+    const name = [
+      'book',
+      'cards',
+      'retry',
+      'star',
+      'edit',
+      'audio',
+      'note',
+      'grid',
+      'home',
+      'user',
+      'list',
+      'grid',
+      'user',
+      'clock',
+      'calendar',
+      'hint',
+    ][id];
+    if (name) this.icon(name, cx, cy, Math.min(25, size * 0.76), this.c.main);
   }
-  artBox(x, y, w, h, theme = this.app.look['主题'], r = 16) {
-    const g = this.ctx,
-      night = ['polar', 'dusk'].includes(theme);
-    const img = night ? this.art.almanac : this.art.coast;
-    this.rect(x, y, w, h, this.c.light, r);
-    if (!img?.width) return;
-    g.save();
-    this.path(x, y, w, h, r);
-    g.clip();
-    const sh = img.height / (night ? 2 : 1),
-      sw = img.width;
-    const scale = Math.max(w / sw, h / sh);
-    const sx = (sw - w / scale) / 2,
-      sy = (theme === 'polar' ? sh : 0) + (sh - h / scale) * 0.33;
-    g.drawImage(img, sx, sy, w / scale, h / scale, x, y, w, h);
-    g.restore();
+  artBox(x, y, w, h, theme = this.app.look['主题'], r = 12) {
+    // A theme swatch shows the colours used in the actual study view.
+    const c = palette({ 主题: theme });
+    this.rect(x, y, w, h, c.bg, r, c.line);
+    this.rect(x + 14, y + 12, w - 28, h - 24, c.sheet, 10, c.line);
+    this.icon('book', x + w / 2, y + h * 0.35, 23, c.main);
+    this.text('study', x + w / 2, y + h * 0.63, 24, c.ink, 600, 'center', w - 44, true);
   }
-  paper(x, y, w, h, fill = this.c.sheet, radius = 16, line = this.c.line, depth = 3) {
-    if (depth) this.rect(x, y + depth, w, h, this.c.shade, radius);
-    this.rect(x, y, w, h, fill, radius, line);
+  paper(x, y, w, h, fill = this.c.sheet, radius = 12, line = this.c.line) {
+    this.rect(x, y, w, h, fill, Math.min(radius, 12), line);
   }
   hit(id, x, y, w, h, fn, extra = {}) {
     if (!fn) return;
@@ -260,8 +254,7 @@ export class Paper {
             ? c.accent
             : c.ink;
     if (primary) {
-      this.rect(x, y + 3, w, h, c.strong, 15);
-      this.rect(x, y, w, h, c.main, 15);
+      this.rect(x, y, w, h, c.main, 11);
     } else if (!plain)
       this.paper(
         x,
@@ -279,7 +272,7 @@ export class Paper {
       return;
     }
     const large = Number.isInteger(icon);
-    const size = large ? Math.min(w * 0.32, h - 12, 51) : 0;
+    const size = large ? Math.min(w * 0.2, h - 12, 28) : 0;
     if (large) this.stamp(icon, x + size / 2 + 9, y + h / 2, size);
     const left = x + size + (large ? 15 : 12);
     const align = large || small ? 'left' : 'center';
@@ -294,7 +287,7 @@ export class Paper {
         base,
         o.size || (primary ? 17 : 15),
         color,
-        plain ? 600 : 700,
+        primary || chosen ? 650 : 550,
         align,
         width,
       );
@@ -385,8 +378,9 @@ export class Paper {
       46,
       44,
     );
-    this.text(title, 54, y + 22, 21, this.c.ink, 750, 'left', this.w - (right ? 147 : 72));
-    if (right) this.button({ label: right, size: 14, fn, kind: 'plain' }, this.w - 87, y, 78, 44);
+    this.text(title, 54, y + 22, 21, this.c.ink, 750, 'left', this.edge - (right ? 147 : 72));
+    if (right)
+      this.button({ label: right, size: 14, fn, kind: 'plain' }, this.edge - 87, y, 78, 44);
     this.y = y + 54;
   }
   begin(nav = false, foot = 0) {
@@ -422,13 +416,14 @@ export class Paper {
       y = this.limit,
       h = this.navSize;
     this.rect(0, y, this.w, h + this.bottom, c.sheet, 0, c.line);
-    ['首页', '学习', '游乐', '我的'].forEach((name, i) => {
+    ['首页', '学习', '拓展', '我的'].forEach((name, i) => {
       const page = ['home', 'learn', 'games', 'me'][i];
       const x = (this.w / 4) * (i + 0.5),
         focus = active === page;
-      if (focus) this.rect(x - 28, y + 4, 56, h - 7, c.light, 16);
-      this.stamp([8, 0, 2, 12][i], x, y + h * 0.36, this.compact ? 27 : 34);
-      this.text(name, x, y + h - 14, 12, focus ? c.ink : c.soft, focus ? 750 : 550, 'center');
+      const color = focus ? c.main : c.soft;
+      if (focus) this.rect(x - 15, y, 30, 3, color, 2);
+      this.icon(['home', 'book', 'grid', 'user'][i], x, y + h * 0.37, 22, color);
+      this.text(name, x, y + h - 14, 12, color, focus ? 700 : 500, 'center');
       this.hit(name, (i * this.w) / 4, y, this.w / 4, h, () => this.app.tab(page));
     });
   }

@@ -8,7 +8,7 @@
   border: 1px solid #faeace;
   border-radius: 26px;
   color: #163e43;
-  background: #fffcf2;
+  background: #ffffff;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -56,18 +56,13 @@ body:not(.has-voyage):not(.is-playing)::after {
   inset: 0;
   display: grid;
   place-items: center;
-  background: #f7f3e8;
-  color: #153d47;
+  background: #f6f9fa;
+  color: #172f37;
   font-size: 17px;
   font-weight: 600;
 }
 body.has-voyage:not(.is-playing) {
-  background: #e6efe9;
-  background-image:
-    radial-gradient(ellipse at 48% -12%, #fff9e3, transparent 69%),
-    linear-gradient(158deg, transparent 44%, #59ada80d 44% 63%, transparent 63%),
-    linear-gradient(8deg, #a1c9c73d 35%, transparent 35%);
-  overflow: hidden;
+  background:#e9eff1;overflow:hidden;
   height: 100dvh;
 }
 body.has-voyage:not(.is-playing) > .page,
@@ -86,7 +81,7 @@ body.is-playing #voyage,
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  background: #f7f3e8;
+  background: #f6f9fa;
   box-shadow: 0 0 45px #16474a1f;
   --top: env(safe-area-inset-top, 0px);
   --foot: env(safe-area-inset-bottom, 0px);
@@ -156,8 +151,8 @@ body.is-playing #voyage-guide {
   border: 0;
   border-radius: 20px;
   background: #fffdf5;
-  color: #153d47;
-  box-shadow: 0 20px 90px #153d4766;
+  color: #172f37;
+  box-shadow: 0 20px 90px #172f3766;
 }
 #voyage-input::backdrop {
   background: #143e4b80;
@@ -192,12 +187,12 @@ body.is-playing #voyage-guide {
   border: 0;
   border-radius: 12px;
   min-height: 48px;
-  color: #153d47;
+  color: #172f37;
   background: #e4efeb;
   font-weight: 650;
 }
 #voyage-input button[type='submit'] {
-  background: #096b69;
+  background: #08776c;
   color: white;
 }
 #voyage-input button:focus-visible {

@@ -533,36 +533,38 @@ function hostFixture() {
   app.p.amount = 1;
   return { app, store, ads, deliver: (status) => deliver({ status }), count: () => offers };
 }
-test('a lost station acknowledgement resumes from the server sequence without repeating answers',async ()=>{
-  const {app}=hostFixture();
-  const accepted=[];
+test('a lost station acknowledgement resumes from the server sequence without repeating answers', async () => {
+  const { app } = hostFixture();
+  const accepted = [];
   const api = {
-    session:async()=>({playerId:'new'}),
-    getRun: async()=>({status:'active',seq: accepted.length}),
-    appendFrames: async ({seq,frames})=>{
-      assert.equal(seq,accepted.length+1);
-      assert.equal(frames.length,1);
+    session: async () => ({ playerId: 'new' }),
+    getRun: async () => ({ status: 'active', seq: accepted.length }),
+    appendFrames: async ({ seq, frames }) => {
+      assert.equal(seq, accepted.length + 1);
+      assert.equal(frames.length, 1);
       accepted.push(frames[0].input.answer);
-      if(seq===1) throw Error('lost reply');
+      if (seq === 1) throw Error('lost reply');
     },
-    finishRun: async({runId,seq})=>({runId,accepted:seq===3}),
+    finishRun: async ({ runId, seq }) => ({ runId, accepted: seq === 3 }),
   };
   try {
-    const c=(await import('../voyage/community.js')).createCommunity(app,()=>api);
-    const s={online:{owner:'new',id:'station',perAnswer:true,answers:['one']}};
+    const c = (await import('../voyage/community.js')).createCommunity(app, () => api);
+    const s = { online: { owner: 'new', id: 'station', perAnswer: true, answers: ['one'] } };
     c.checkpointLevel(s);
     await c.savingAnswers;
-    assert.deepEqual(accepted,['one']);
+    assert.deepEqual(accepted, ['one']);
     s.online.answers.push('two');
     c.checkpointLevel(s);
     await c.savingAnswers;
-    assert.deepEqual(accepted,['one','two']);
-    s.settled=true;
+    assert.deepEqual(accepted, ['one', 'two']);
+    s.settled = true;
     s.online.answers.push('three');
     await c.submitLevel(s);
-    assert.deepEqual(accepted,s.online.answers);
-    assert.equal(s.online.receipt,'已通过在线验证');
-  }finally{app.dispose();}
+    assert.deepEqual(accepted, s.online.answers);
+    assert.equal(s.online.receipt, '已通过在线验证');
+  } finally {
+    app.dispose();
+  }
 });
 
 test('lost wallet responses and room links cannot cross guest identities', async () => {
@@ -808,4 +810,123 @@ test('development skip is never persisted and invalid mirror endpoints fail the 
   } finally {
     app.dispose();
   }
+});
+
+test('scoped groups keep the remainder after mistake replay', async () => {
+  const { app } = hostFixture();
+  app.p.amount = 5;
+  app.p.sequence = 'serial';
+  app.tab('learn');
+  const list = starter.slice(3, 16);
+  app.lookup(list, '单元');
+  app.lookupIndex = 12;
+  app.scroll = 318;
+  app.masked = true;
+  app.shortlist = [list[12]];
+  app.go('picked');
+  app.plan('en', { deck: list, name: '单元' });
+  const finish = async (size) => {
+    await app.begin();
+    assert.equal(app.run.total, size);
+    for (let i = 0; i < size; i++) {
+      app.submit('skip');
+      await app.pending;
+      await Promise.resolve();
+      app.next();
+    }
+    assert.equal(app.page, 'summary');
+  };
+  await finish(5);
+  app.replay(true);
+  await finish(5);
+  assert.deepEqual(app.remaining(), list.slice(5));
+  app.nextGroup();
+  await finish(5);
+  assert.deepEqual(app.remaining(), list.slice(10));
+  app.nextGroup();
+  await finish(3);
+  assert.deepEqual(app.remaining(), []);
+  app.back();
+  assert.equal(app.page, 'picked');
+  app.back();
+  assert.equal(app.page, 'lookup');
+  assert.equal(app.lookupIndex, 12);
+  assert.equal(app.masked, true);
+  assert.equal(app.scroll, 318);
+  assert.deepEqual(app.shortlist, [list[12]]);
+  app.dispose();
+});
+test('course scope, quick review, preview and persistence', async () => {
+  const { app, store } = hostFixture();
+  const { todayPlan, pendingLabel } = await import('../voyage/memory-plan.js');
+  const current = starter.slice(0, 4);
+  for (const e of memoryDeck.slice(4, 30)) {
+    const r = grade(app.p, app.records, e, 0, epoch - dayMs);
+    r.due = epoch - 20;
+    r.memory.stage = 1;
+  }
+  app.p.reviewLimit = 20;
+  app.deck = current;
+  assert.ok(todayPlan(app).backlog > 0);
+  await app.choosePurpose('course');
+  assert.equal(restoreProfile(store.saved.profile).purpose, 'course');
+  assert.deepEqual(
+    todayPlan(app).tasks.map((t) => t.entry),
+    current,
+  );
+  await app.choosePurpose('quick');
+  assert.equal(app.focusWords().length, 0);
+  const r = grade(app.p, app.records, current[1], 0, epoch);
+  assert.deepEqual(app.focusWords(), [current[1]]);
+  await app.choosePurpose('preview');
+  assert.deepEqual(app.focusWords(), [current[0], ...current.slice(2)]);
+  assert.equal(r.attempts, 1);
+  assert.match(pendingLabel({ waiting: 1, later: [{ at: epoch + 600000 }] }, epoch), /10 分钟/);
+  app.dispose();
+});
+test('a previous exercise cannot overwrite a new textbook cursor', async () => {
+  const { app } = hostFixture();
+  app.p.sequence = 'serial';
+  app.plan('en');
+  await app.begin();
+  app.pause();
+  app.back();
+  await app.useDeck(starter.slice(4, 10), { type: 'picked', name: '第二单元' });
+  assert.equal(app.run.detached, true);
+  app.resume();
+  app.submit('skip');
+  await app.pending;
+  assert.equal(app.run.settled, true);
+  assert.equal(app.p.offset, 0);
+  app.dispose();
+});
+test('TapTap avoids only the capsule corner with merged CSS insets', async () => {
+  const { headerArea } = await import('../voyage/insets.js');
+  const opts = {
+    platform: 'taptap-h5',
+    width: 390,
+    height: 844,
+    box: { top: 0, right: 390 },
+    cssTop: 98,
+    tap: {
+      getWindowInfo: () => ({ safeArea: { top: 54 } }),
+      getMenuButtonBoundingClientRect: () => ({ top: 61, left: 293, height: 37 }),
+    },
+  };
+  assert.deepEqual(headerArea(opts), { top: 54, right: 103 });
+  assert.deepEqual(headerArea({ ...opts, platform: 'web' }), { top: 98, right: 0 });
+  assert.deepEqual(headerArea({ ...opts, tap: null }), { top: 98, right: 0 });
+  assert.equal(
+    headerArea({
+      ...opts,
+      cssTop: 0,
+      tap: {
+        getMenuButtonBoundingClientRect() {
+          throw Error();
+        },
+      },
+    }).right,
+    102,
+  );
+  assert.equal(headerArea({ ...opts, cssTop: 115 }).top, 115);
 });
