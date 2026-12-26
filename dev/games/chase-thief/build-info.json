@@ -44,7 +44,7 @@
     ],
     [
       "Hud.ts",
-      "d03750bef5355bd6204a29c5f98c0a3c94872c5b89d439d44bebe433e96f51d8"
+      "80412f105d7cbebdfd0cf86cc83734ad8fa0c01d9c5ef9ee681a04948af564ce"
     ],
     [
       "Market.ts",
@@ -127,7 +127,7 @@
       "cbe0f2fc59e8cc5e903afe5297b7229b4ed7eeb2d28dc617b5b1d236167ed283"
     ]
   ],
-  "artifactSha256": "743272b541b6b73b7da3ea171f8390e9bccc2c548e6b385bda68593bbc756646",
+  "artifactSha256": "9afb09b41cc5cbc8ef08768210fd293ea2b6a27441f38dbe19662c79a4ecf201",
   "runtimeFiles": [
     {
       "path": "art/charge.wav",
@@ -356,8 +356,8 @@
     },
     {
       "path": "game/Hud.js",
-      "bytes": 8807,
-      "sha256": "e92f03666bd95d018315ca4c1cc2380342e61ef2b8549d2ed1c05094c532381e"
+      "bytes": 9295,
+      "sha256": "e929060e1811547eb02494a95654846f763c7cb49f546d080d0d7a63d79ac551"
     },
     {
       "path": "game/Market.js",

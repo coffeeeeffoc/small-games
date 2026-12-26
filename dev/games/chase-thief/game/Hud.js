@@ -27,6 +27,11 @@ function insets(height        ) {
     return [0, 0];
   }
 }
+function hudTexture() {
+  const texture = new cc.Texture2D();
+  texture.setFilters(cc.Texture2D.Filter.LINEAR, cc.Texture2D.Filter.LINEAR);
+  return texture;
+}
 export class Hud {
   root         ;
   camera           ;
@@ -70,8 +75,7 @@ export class Hud {
     this.sprite.sizeMode = cc.Sprite.SizeMode.CUSTOM;
     this.surface = host.wx?.createCanvas?.() || host.document.createElement('canvas');
     this.pen = new Paint(this.surface.getContext('2d'), images);
-    this.texture = new cc.Texture2D();
-    this.texture.setFilters(cc.Texture2D.Filter.LINEAR, cc.Texture2D.Filter.LINEAR);
+    this.texture = hudTexture();
     this.frame = new cc.SpriteFrame();
   }
   resize(w        , h        ) {
@@ -95,6 +99,15 @@ export class Hud {
     const width = Math.ceil(w * dpr),
       height = Math.ceil(h * dpr);
     if (width !== this.texture.width || height !== this.texture.height) {
+      // WebGL can retain the old binding after an in-place texture resize. A new frame
+      // and texture refresh the sprite without changing its position or input coordinates.
+      if (!host.wx && this.sprite.spriteFrame) {
+        this.sprite.spriteFrame = null;
+        this.frame.destroy();
+        this.texture.destroy();
+        this.texture = hudTexture();
+        this.frame = new cc.SpriteFrame();
+      }
       this.surface.width = width;
       this.surface.height = height;
       this.texture.reset({ width, height, format: cc.Texture2D.PixelFormat.RGBA8888 });

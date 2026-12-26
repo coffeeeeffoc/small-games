@@ -1208,5 +1208,6 @@ html[data-touch-landscape="true"] canvas[data-face-board]{height:210px}
     padding-right: var(--tap-menu-right);
   }
   html[data-interior-menu] .header-actions { justify-content: flex-start; }
-  html[data-interior-menu] .chapter-button { order: 1; margin-left: auto; }
+  html[data-interior-menu] #home { margin-left: auto; }
+  html[data-interior-menu] .header-actions .chapter-button { order: 1; margin-left: 0; }
 }
