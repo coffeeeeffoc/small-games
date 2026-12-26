@@ -412,8 +412,11 @@ export class GardenPages {
     const xx = x - w / 2,
       y = u.top + 24;
     const header = Math.min(w, u.headerRight - xx);
-    const splitMenu = header < 204 && u.menuRight <= xx + w - 103;
+    const splitMenu = header < 204 && u.menuRight <= xx + w - 91;
     const controlsEnd = xx + (splitMenu ? w : header);
+    // Two 44px targets still fit with a 3px gap beside a centered menu on a 320px screen.
+    const tight = splitMenu && controlsEnd - u.menuRight < 100;
+    const radius = tight ? 22 : 23;
     const profile = splitMenu ? 48 : Math.min(header * 0.315, Math.max(48, header - 174)),
       cw = header - profile - (splitMenu ? 8 : 116);
     u.button(
@@ -432,8 +435,8 @@ export class GardenPages {
     u.panel(coinX - cw / 2, y - 20, cw, 40, false, 22);
     if (cw >= 55) u.decal('coin', coinX - cw / 2 + 18, y, 28);
     u.heading(String(p.coins), coinX + (cw >= 55 ? 13 : 0), y, 17, cw - (cw >= 55 ? 32 : 4));
-    u.badge('help', '守园手册', 'book', controlsEnd - 77, y, 23);
-    u.badge('settings', '设置', 'gear', controlsEnd - 23, y, 23);
+    u.badge('help', '守园手册', 'book', controlsEnd - (tight ? 69 : 77), y, radius);
+    u.badge('settings', '设置', 'gear', controlsEnd - radius, y, radius);
     const compact = u.h < 570,
       navH = compact ? 61 : Math.min(85, Math.round(u.h * 0.1));
     const h = compact ? 46 : 56,

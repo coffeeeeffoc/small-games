@@ -251,6 +251,9 @@ function fitLandscape():void{
   const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
   const w=visualViewport?.width??innerWidth,h=visualViewport?.height??innerHeight,rotated=mobile&&h>w;
   const root=document.documentElement;root.dataset.touchLandscape=String(mobile);root.dataset.rotated=String(rotated);
+  const tap=(window as Window & {SmallGamesTapViewport?:{menu:{right:number}}}).SmallGamesTapViewport;
+  // Four 44px actions plus their gaps and the outside edge fit beside a centered menu.
+  if(tap)root.toggleAttribute('data-interior-menu',w-tap.menu.right>=208);
   root.style.setProperty('--play-width',`${rotated?h:w}px`);root.style.setProperty('--play-height',`${rotated?w:h}px`);
   if(scene){if(drag){game.cancelPreview();drag=null;}clearInput();requestAnimationFrame(()=>{scene.scale.getParentBounds();scene.scale.refresh();});}
 }

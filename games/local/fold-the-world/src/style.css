@@ -39,7 +39,7 @@ html[data-touch-landscape="true"] .hint-card{width:340px;font-size:12px}
 html[data-touch-landscape="true"] #message{position:absolute;bottom:64px;max-width:90%}
 
 @media (orientation: landscape) {
-  html[data-tap-viewport]:not([data-rotated="true"]) :is(.play-hud) {
+  html[data-tap-viewport]:not([data-rotated="true"]):not([data-interior-menu]) .play-hud {
     padding-right: var(--tap-menu-right);
   }
 }

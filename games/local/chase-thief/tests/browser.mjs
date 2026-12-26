@@ -134,6 +134,31 @@ try {
   await expect(page).toHaveTitle('小贼哪里跑 · 晴港飞追');
   assert.equal(await page.evaluate(() => typeof globalThis.__chaseDev), 'undefined');
   await shot(page, 'home-390x844');
+  // Hit boxes can survive a WebGL texture resize even when only the clear color is visible.
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect
+      .poll(
+        async () => {
+          const image = await page.locator('#GameCanvas').screenshot({ scale: 'css' });
+          return page.evaluate(async (png) => {
+            const source = new Image();
+            source.src = 'data:image/png;base64,' + png;
+            await source.decode();
+            const sample = document.createElement('canvas').getContext('2d');
+            sample.drawImage(source, 0, 0, 24, 24);
+            const pixels = sample.getImageData(0, 0, 24, 24).data;
+            return new Set(new Uint32Array(pixels.buffer)).size;
+          }, image.toString('base64'));
+        },
+        { timeout: 10000 },
+      )
+      .toBeGreaterThan(32);
+  }
+  report.checks.push({ name: 'home art remains visible across WebGL surface resizes' });
   await tap(page, 'help');
   await screen(page, 'help');
   await tap(page, 'back');
