@@ -769,10 +769,12 @@ export function wheelPrizes(wallet, now, catalog = GOODS) {
     { coins: pool.length ? 0 : 60, percent: 8, pool },
   ];
 }
-function spin(wallet, paid, day, random, now, catalog) {
+function spin(wallet, paid, day, random, now, catalog, video = false) {
   if (wallet.lastDraw > day) return '请检查系统日期';
   const used = wallet.lastDraw === day ? wallet.paidSpins || 0 : 0;
-  if (paid) {
+  if (video) {
+    if (wallet.lastVideoDraw >= day) return '今日视频加转已领取';
+  } else if (paid) {
     if (wallet.lastDraw !== day) return '请先使用今日免费次数';
     if (used >= MAX_PAID_SPINS) return '今日金币转盘次数已用完';
     if (wallet.balance < SPIN_COST) return '金币不足，签到或完成对局可获得金币';
@@ -784,11 +786,14 @@ function spin(wallet, paid, day, random, now, catalog) {
   const pool = prize.pool;
   const item = !prize.coins && pool?.length ? pool[Math.floor(random() * pool.length)] : null;
   if (paid) wallet.balance -= SPIN_COST;
-  wallet.lastDraw = day;
-  wallet.paidSpins = paid ? used + 1 : 0;
+  if (video) wallet.lastVideoDraw = day;
+  else {
+    wallet.lastDraw = day;
+    wallet.paidSpins = paid ? used + 1 : 0;
+  }
   wallet.lastPrize = { index, id: item?.id || '', coins: prize.coins };
   // Record only successful awards, in the same transaction as the debit and grant.
-  const record = { day, paid, coins: prize.coins, id: wallet.lastPrize.id };
+  const record = { day, paid, ...(video ? { video: true } : {}), coins: prize.coins, id: wallet.lastPrize.id };
   wallet.recentDraws = [record, ...(wallet.recentDraws ?? [])].slice(0, SPIN_HISTORY_LIMIT);
   if (item) {
     grant(wallet, item, now);
@@ -851,6 +856,11 @@ export function transact(
     wallet.lastSign = day;
     wallet.balance += 30;
     return '签到成功 · +30 金币';
+  }
+  if (action === 'drawVideo') {
+    // A delayed retry must not consume the next day's allowance.
+    if (value !== day) return '转盘已跨日，请重新打开';
+    return spin(wallet, false, day, random, now, catalog, true);
   }
   if (action === 'draw' || action === 'drawPaid')
     return spin(wallet, action === 'drawPaid', day, random, now, catalog);
