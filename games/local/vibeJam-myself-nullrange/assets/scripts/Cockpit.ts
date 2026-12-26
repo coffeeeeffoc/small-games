@@ -1,11 +1,11 @@
 import { Label, UITransform } from 'cc';
 import type { UI, Screen } from './UI';
-import { CRAFTS, MISSIONS, MISSILE_RANGE, totalEnemies } from './core/content';
+import { FLEET, MISSIONS, MISSILE_RANGE, totalEnemies, rankedCraft } from './core/content';
 import { missionUnlocked, craftUnlocked } from './core/progress';
 import type { Progress } from './core/progress';
 import type { State } from './core/rules';
 import { DT } from './core/rules';
-import { missionRating } from './core/presentation';
+import { missionRating, objectiveText } from './core/presentation';
 
 const white = '#f5faff',
   cyan = '#80e5ff',
@@ -45,7 +45,7 @@ export function heading(u: UI, name: string, id = 'back', meta = '') {
   u.icon('back', a.left + h / 2 - 3, cy, 24, u.accent);
   u.line(a.left + h, cy - 10, a.left + h, cy + 10, edge);
   u.text('title', name, a.left + h + 14, cy, 23, white, Math.min(272, a.width * 0.44), 0, true);
-  const status = u.ops.current ? '' : u.ops.toast;
+  const status = u.ops.current || u.ops.busy ? '' : u.ops.toast;
   if (status || meta) {
     const span = Math.min(296, u.headerRight - a.left - h - 163);
     u.text(
@@ -120,8 +120,9 @@ function home(u: UI, s: State) {
   u.hot('page:profile', '飞行员档案', a.left, top, account, size);
   if (u.pressed.has('page:profile')) u.plate(a.left, top, account, size, '#366281bb', edge);
   u.badge(0, a.left + 23, cy, 44);
-  const call = t.online ? o.me : t.connecting ? '正在连接' : t.serviceClosed ? '本机飞行员' : o.me;
-  u.text('call-sign', call, a.left + 56, cy, 16, white, account - 61, 0, true);
+  const call = t.online ? o.me : t.connecting ? '' : t.serviceClosed ? '本机飞行员' : o.me;
+  if (t.connecting && !t.online) u.spinner(a.left + 75, cy, o.bridge.reduced());
+  else u.text('call-sign', call, a.left + 56, cy, 16, white, account - 61, 0, true);
   u.circle(
     a.left + 45,
     cy + 11,
@@ -136,7 +137,7 @@ function home(u: UI, s: State) {
     ['settings', '设置'],
   ];
   const bar = r - config.length * size;
-  u.plate(bar, top + 3, r - bar, size - 6, '#05182bbf', '#b2e1ff55', 6);
+  u.plate(bar, top + 3, r - bar, size - 6, '#05182b56', '#b2e1ff55', 6);
   config.forEach(([id, label], i) => {
     const x = bar + i * size;
     u.hot(id, label, x, top, size, size);
@@ -145,7 +146,7 @@ function home(u: UI, s: State) {
     u.icon(id === 'privacy' ? 'shield' : id, x + size / 2, cy, 22);
   });
   const coins = Math.max(73, Math.min(108, bar - a.left - account - 6));
-  u.plate(bar - coins - 6, cy - 15, coins, 30, '#03172ac2', '#ffd38661', 4);
+  u.plate(bar - coins - 6, cy - 15, coins, 30, '#03172a86', '#ffd38661', 4);
   u.badge(17, bar - coins + 13, cy, 26);
   u.text(
     'wallet',
@@ -160,10 +161,10 @@ function home(u: UI, s: State) {
   );
 
   // Anchor to the top rail, leaving the jet visible even on a tall 4:3 display.
-  const dock = Math.max(size + 8, Math.min(79, h * 0.19)),
+  const dock = Math.max(size + 6, Math.min(65, h * 0.156)),
     dy = a.bottom - dock;
   wash(u, false, dock + 54, 0.94);
-  u.rect(0, dy + 7, u.width, u.height - dy - 7, '#04152991');
+  u.rect(0, dy + 7, u.width, u.height - dy - 7, '#04152952');
   u.line(0, dy + 7, u.width, dy + 7, '#9fcef85a');
   const dx = w / entries.length;
   entries.forEach(([id, label, art], i) => {
@@ -171,30 +172,32 @@ function home(u: UI, s: State) {
       cx = x + dx / 2;
     const on = u.pressed.has(id);
     const available =
-      (id === 'page:orders' && t.wallet.lastSign !== t.day) ||
+      (id === 'page:orders' &&
+        (t.wallet.lastSign !== t.day ||
+          t.jobs.some((job: any) => !job.claimed && job.progress >= job.target))) ||
       (id === 'page:wheel' && t.wallet.lastDraw !== t.day) ||
       (id === 'page:mail' && t.unread) ||
       (id === 'station' && o.inRoom);
-    u.hot(id, label, x, dy, dx, dock);
+    const side = Math.min(dx, Math.max(size, dock - 3));
+    u.hot(id, i === 0 ? '签到与任务' : label, cx - side / 2, dy + dock - side, side, side);
+    const iconSize = Math.min(45, dock * 0.74);
+    if (on) u.circle(cx, dy + dock * 0.57, iconSize * 0.62, '#5395b84b', cyan);
+    u.badge(art, cx, dy + dock * 0.57 + (on ? 2 : 0), iconSize);
+    if (available) u.circle(cx + iconSize * 0.46, dy + 11, 4.5, '#ff7843', '#fff2d1');
     if (on) {
-      u.rect(x, dy + 7, dx, dock - 7, '#5395b855');
-      u.line(x + 3, dy + 7, x + dx - 3, dy + 7, cyan, 2);
+      u.plate(cx - 27, dy - 21, 54, 25, '#081727dd', edge, 4);
+      u.text(
+        'dock' + i,
+        i === 0 && t.wallet.lastSign === t.day ? '任务' : label,
+        cx - 25,
+        dy - 9,
+        14,
+        white,
+        50,
+        mid,
+        true,
+      );
     }
-    if (i) u.line(x, dy + dock * 0.34, x, dy + dock * 0.85, '#839cad38');
-    const iconSize = Math.min(43, dock * 0.6);
-    u.badge(art, cx, dy + dock * 0.36 + (on ? 2 : 0), iconSize);
-    if (available) u.circle(cx + iconSize * 0.52, dy + 10, 4.5, '#ff7843', '#fff2d1');
-    u.text(
-      'dock' + i,
-      i === 0 && t.wallet.lastSign === t.day ? '任务' : label,
-      x,
-      dy + dock * 0.82,
-      15,
-      on ? cyan : white,
-      dx,
-      mid,
-      true,
-    );
   });
   const x = a.left + Math.max(5, Math.min(20, w * 0.02)),
     col = Math.min(296, Math.max(222, w * 0.35));
@@ -261,7 +264,7 @@ function home(u: UI, s: State) {
     );
   else u.button('page:records', '交锋记录', x + half + gap, row, half, secondary);
   // Keep transient feedback clear of both the launch controls and the account rail.
-  if (o.toast) {
+  if (o.toast && !o.busy) {
     const span = Math.min(w - col - 46, Math.max(150, o.toast.length * 16 + 34));
     const tx = a.right - span,
       ty = ceiling + 8;
@@ -277,7 +280,7 @@ function home(u: UI, s: State) {
     hy + 1,
     hw,
     size - 2,
-    u.pressed.has('prepare') ? '#235879' : '#071a2edb',
+    u.pressed.has('prepare') ? '#235879' : '#071a2e90',
     '#c3e3fa88',
     7,
   );
@@ -347,12 +350,18 @@ function levels(u: UI, s: State, p: Progress, practice: boolean) {
       true,
     );
     const task =
-      { recover: '扫描残骸', escort: '护航', intercept: '拦截目标', elite: '精英战' }[
+      { recover: '磁吸回收', escort: '护航', intercept: '拦截目标', elite: '精英战' }[
         m.objective.kind as string
       ] || '消灭敌机';
-    const objective = unlocked
-      ? task + '   ·   ' + totalEnemies(m) + ' 架'
-      : '通过第 ' + index + ' 关解锁';
+    const record = p.completed[m.id],
+      seconds = record?.time ? Math.floor(record.time / 60) : 0;
+    const objective = record?.best
+      ? '最高 ' +
+        record.best +
+        (seconds ? '   最快 ' + serial(Math.floor(seconds / 60)) + ':' + serial(seconds % 60) : '')
+      : unlocked
+        ? task + '   ·   ' + totalEnemies(m) + ' 架'
+        : '通过第 ' + index + ' 关解锁';
     u.text(
       'mission-meta' + i,
       objective,
@@ -379,11 +388,18 @@ function levels(u: UI, s: State, p: Progress, practice: boolean) {
   const y = b - buttonH,
     small = Math.min(125, w * 0.23),
     large = Math.min(225, w * 0.36);
-  if (!expanded) u.button('mission-page', group ? '上一组' : '下一组', a.left, y, small, buttonH);
+  if (!expanded)
+    u.shortcut(
+      'mission-page',
+      group ? '上一组' : '下一组',
+      group ? 'back' : 'chevron',
+      a.left,
+      y + (buttonH - u.touch) / 2,
+    );
   u.button(
     'prepare',
     '机库',
-    a.left + (expanded ? 0 : small + 9),
+    a.left + (expanded ? 0 : u.touch + 9),
     y,
     small,
     buttonH,
@@ -409,74 +425,143 @@ function hangar(u: UI, s: State, p: Progress, practice: boolean) {
     c = s.craft,
     bh = Math.max(50, u.touch);
   u.shade('right', 0.98);
-  const top = heading(u, '机库', 'back', s.mission.title) + 10;
-  const w = a.width * 0.395,
+  const top = heading(u, '机库', 'back', s.mission.title) + 9,
+    gap = 4,
+    left = Math.max(6 * u.touch + 5 * gap, a.width * 0.584),
+    w = a.width - left - 10,
     x = a.right - w,
-    h = a.bottom - top - bh - 11,
-    left = x - a.left - 16;
-  u.plate(x, top, w, h, '#071d32e6', edge, 9);
-  u.line(x + 12, top + 1, x + 69, top + 1, cyan, 2);
-  u.text('craft', c.name, x + 16, top + h * 0.15, 29, white, w * 0.49, 0, true);
+    row = a.bottom - bh,
+    h = row - top - 9;
+  const profile =
+    u.ops.team.online && craftUnlocked(p, c.id) && !practice && !u.ops.assist && !u.ops.gearTrial
+      ? rankedCraft(c)
+      : c;
+  const gate = MISSIONS.findIndex((m) => m.id === c.unlock);
+  const locked = !practice && !craftUnlocked(p, c.id);
+  u.plate(x, top, w, h, '#061b2fdc', edge, 9);
+  u.line(x + 10, top + 1, x + 71, top + 1, cyan, 2);
+  u.text(
+    'craft',
+    c.name,
+    x + 13,
+    top + h * 0.11,
+    Math.min(28, h * 0.115),
+    white,
+    w * 0.42,
+    0,
+    true,
+  );
   u.text(
     'craft-id',
-    c.id.toUpperCase(),
-    x + w * 0.48,
-    top + h * 0.15,
+    locked ? '通过第 ' + (gate + 1) + ' 关解锁' : c.id.toUpperCase(),
+    x + w * 0.42,
+    top + h * 0.11,
     14,
-    cyan,
-    w * 0.52 - 15,
+    locked ? u.accent : cyan,
+    w * 0.58 - 13,
     end,
     true,
   );
-  u.text('role', c.role, x + 16, top + h * 0.31, 14, soft, w - 32);
-  const stats: [string, number, number, string][] = [
-    ['巡航', c.speed, 280, ' m/s'],
-    ['加力', c.boost, 440, ' m/s'],
-    ['护盾', c.shield, 100, ''],
-    ['机体', c.hull, 145, ''],
-    ['导弹', c.missiles, 8, ' 枚'],
-  ];
-  stats.forEach(([label, num, max, unit], i) => {
-    const y = top + h * (0.46 + 0.115 * i);
-    u.text('stat-label' + i, label, x + 15, y, 14, soft, 40);
-    for (let j = 0; j < 10; j++) {
-      const pitch = (w - 146) / 10;
-      u.rect(
-        x + 59 + j * pitch,
-        y - 3,
-        pitch - 2,
-        6,
-        j < Math.round((num * 10) / max) ? (i === 4 ? u.accent : cyan) : '#264057',
-      );
-    }
-    u.text('stat' + i, num + unit, x + w - 84, y, 14, white, 69, end, true);
-  });
-  const row = a.bottom - bh,
-    sw = (left - 14) / 3;
-  wash(u, false, 100, 0.55);
-  CRAFTS.forEach((craft, i) => {
-    const xx = a.left + i * (sw + 7),
-      unlocked = practice || craftUnlocked(p, craft.id);
-    u.button('craft:' + craft.id, craft.name, xx, row, sw, bh, c === craft, '', !unlocked);
-    if (!unlocked) {
-      const yy = row - bh - 5;
-      u.button('trial:' + craft.id, '试飞', xx, yy, sw, bh);
-      u.rect(xx, yy - 22, sw, 22, '#08192be3');
-      u.text('gate' + i, '通过第 ' + (i === 1 ? 2 : 4) + ' 关', xx, yy - 11, 12, white, sw, mid);
-    }
-  });
-  const locked = !practice && !missionUnlocked(p, s.mission.id);
-  u.button(
-    'start',
-    locked ? '任务未解锁' : u.ops.assist || u.ops.gearTrial ? '开始特训' : '出 击',
-    x,
-    row,
-    w,
-    bh,
-    true,
-    'plane',
-    locked,
+  u.text(
+    'role',
+    profile === c ? c.role : '计榜采用' + profile.name + '参数 · 试飞体验原型',
+    x + 13,
+    top + h * 0.235,
+    14,
+    soft,
+    w - 26,
   );
+  const stats: [
+    string,
+    'speed' | 'boost' | 'turn' | 'shield' | 'hull' | 'missiles' | 'heat',
+    string,
+  ][] = [
+    ['巡航', 'speed', ' m/s'],
+    ['加力', 'boost', ' m/s'],
+    ['转向', 'turn', ' rad/s'],
+    ['护盾', 'shield', ''],
+    ['机体', 'hull', ''],
+    ['导弹', 'missiles', ' 枚'],
+    ['单发热量', 'heat', '%'],
+  ];
+  stats.forEach(([label, key, unit], i) => {
+    const y = top + h * (0.355 + 0.096 * i),
+      v = profile[key],
+      max = Math.max(...FLEET.map((craft) => craft[key]));
+    const span = w - 154;
+    u.text('stat-label' + i, label, x + 13, y, 14, soft, 57);
+    u.rect(x + 76, y - 2.5, span, 5, '#314b61');
+    u.rect(x + 76, y - 2.5, (span * v) / max, 5, i >= 5 ? u.accent : cyan);
+    const chosen = FLEET.find((craft) => craft.id === p.selectedCraft);
+    const equipped = chosen && u.ops.team.online && !practice ? rankedCraft(chosen) : chosen;
+    if (equipped && equipped !== c) {
+      const marker = x + 76 + (span * equipped[key]) / max;
+      u.line(marker, y - 5, marker, y + 5, white, 1.6);
+    }
+    u.text(
+      'stat' + i,
+      (key === 'heat' ? +(v * 100).toFixed(1) : v) + unit,
+      x + w - 77,
+      y,
+      14,
+      white,
+      68,
+      end,
+      true,
+    );
+  });
+  const sw = (left - gap * (FLEET.length - 1)) / FLEET.length;
+  wash(u, false, bh + 20, 0.47);
+  // The three new airframes occupy the gaps in the existing unlock sequence.
+  [...FLEET]
+    .sort(
+      (l, r) =>
+        MISSIONS.findIndex((m) => m.id === l.unlock) - MISSIONS.findIndex((m) => m.id === r.unlock),
+    )
+    .forEach((craft, i) => {
+      const xx = a.left + i * (sw + gap),
+        id = 'craft:' + craft.id,
+        open = practice || craftUnlocked(p, craft.id);
+      u.hot(id, craft.name + (open ? '' : ' · 查看未解锁战机'), xx, row, sw, bh);
+      u.plate(
+        xx,
+        row + 2,
+        sw,
+        bh - 4,
+        u.pressed.has(id) ? '#2c6280' : c === craft ? '#154968ed' : '#071a2bb8',
+        c === craft ? cyan : edge,
+        4,
+      );
+      if (c === craft) u.line(xx + 2, row + bh - 3, xx + sw - 4, row + bh - 3, cyan, 2.4);
+      if (!open) u.icon('lock', xx + sw / 2, row + bh * 0.29, 13, u.accent);
+      u.text(
+        id,
+        craft.name,
+        xx + 3,
+        row + bh * (open ? 0.5 : 0.67),
+        16,
+        open || c === craft ? white : soft,
+        sw - 6,
+        mid,
+        true,
+      );
+    });
+  const gated = !practice && !missionUnlocked(p, s.mission.id);
+  if (!locked && profile !== c)
+    u.button('trial:' + c.id, '原型试飞', a.left, row - bh - 6, 112, bh);
+  if (locked) u.button('trial:' + c.id, '免费试飞', x, row, w, bh, true, 'plane');
+  else
+    u.button(
+      'start',
+      gated ? '任务未解锁' : u.ops.assist || u.ops.gearTrial ? '开始特训' : '出 击',
+      x,
+      row,
+      w,
+      bh,
+      true,
+      'plane',
+      gated,
+    );
 }
 
 function settings(u: UI, p: Progress) {
@@ -573,7 +658,7 @@ function manual(u: UI) {
   u.text('pitch', '转向 / 升降', sx - 58, sy - 67, 14, soft, 116, mid, true);
   const px = x + width * 0.582;
   for (const [i, id, label] of [
-    [0, 'scan', '扫描'],
+    [0, 'scan', '磁吸'],
     [1, 'boost', '加力'],
     [2, 'missile', '导弹'],
     [3, 'fire', '机炮'],
@@ -589,7 +674,7 @@ function manual(u: UI) {
   for (const [i, id, title, body] of [
     [0, 'missile', '锁定导弹', '进入前方 25°、' + MISSILE_RANGE / 1000 + ' 公里内发射'],
     [1, 'fire', '机炮点射', '短点射能避免炮管过热'],
-    [2, 'scan', '扫描残骸', '回收残骸补充护盾和能量'],
+    [2, 'scan', '磁吸回收', '6 秒内吸引 900 米内蓝点，回盾和能量'],
   ] as const) {
     const yy = top + h * (0.115 + i * 0.266);
     u.icon(id, rx + 15, yy, 22, u.accent);
@@ -599,7 +684,7 @@ function manual(u: UI) {
   if (typeof navigator !== 'undefined' && navigator.maxTouchPoints === 0)
     u.text(
       'keys',
-      'WASD 驾驶    空格 开火    Shift 加力\nE 导弹    Q 扫描    Esc 暂停',
+      'WASD 驾驶    空格 开火    Shift 加力\nE 导弹    Q 磁吸 / 干扰    Esc 暂停',
       rx + 6,
       a.bottom - 32,
       13,
@@ -636,49 +721,37 @@ export function sheet(u: UI, width: number, height: number, title: string, detai
 }
 
 function pause(u: UI, s: State) {
-  u.rect(0, 0, u.width, u.height, '#020f20b8');
-  const h = Math.max(48, u.touch);
-  const { x, w, b } = sheet(
-    u,
-    388,
-    117 + 2 * h,
-    '暂停飞行',
-    u.ops.toast || s.mission.title + '    /    ' + s.craft.name,
-  );
-  const sw = (w - 9) / 2,
-    y = b - h;
-  u.button('resume', '继续飞行', x, y - h - 10, w, h, true, 'plane');
-  if (u.adReady) {
-    const t = (w - 18) / 3;
-    u.button('settings', '设置', x, y, t, h);
-    u.button('supply', '广告补给', x + t + 9, y, t, h);
-    u.button('home', '退出任务', x + 2 * t + 18, y, t, h);
-  } else {
-    u.button('settings', '设置', x, y, sw, h, false, 'settings');
-    u.button('home', '退出任务', x + sw + 9, y, sw, h);
-  }
-}
-
-function supply(u: UI) {
-  u.rect(0, 0, u.width, u.height, '#020f20c0');
-  const h = Math.max(49, u.touch);
-  const { x, y, w, b } = sheet(u, 427, 171 + h, u.ops.toast || '空中补给');
-  u.badge(2, x + w / 2 - 111, y + 86, 55);
-  u.text('reward', '护盾 +40     导弹 +2', x + w / 2 - 74, y + 86, 20, u.accent, 211, mid, true);
-  u.text('limit', '完整观看可领取一次，本局不解锁任务、不计排名', x, y + 128, 14, soft, w, mid);
-  const sw = (w - 10) / 2;
-  u.button('cancel', '取消', x, b - h, sw, h);
-  u.button(
-    'claim',
-    u.adBusy ? '播放中' : '观看广告',
-    x + sw + 10,
-    b - h,
-    sw,
-    h,
+  u.rect(0, 0, u.width, u.height, '#02101f88');
+  const h = Math.max(48, u.touch),
+    ad = u.adReady || u.adBusy;
+  const { x, w, b, y } = sheet(u, 424, 124 + h + (ad ? 68 : 0), s.mission.title);
+  u.shortcut('settings', '设置', 'settings', x, y + 8);
+  u.shortcut('help', '飞行手册', 'help', x + w - u.touch, y + 8);
+  const seconds = Math.max(0, Math.ceil(s.mission.timeLimit - s.tick * DT));
+  u.text(
+    'pause-status',
+    u.ops.toast ||
+      objectiveText(s) + '   ·   ' + serial(Math.floor(seconds / 60)) + ':' + serial(seconds % 60),
+    x,
+    y + 72,
+    15,
+    cyan,
+    w,
+    mid,
     true,
-    '',
-    u.adBusy,
   );
+  if (ad) {
+    const ay = b - h - 72;
+    u.hot('supply', '看完视频补充护盾和导弹，本局转练习', x, ay, w, 60, u.adBusy);
+    u.plate(x, ay, w, 60, u.pressed.has('supply') ? '#225477' : '#1a3f566f', edge, 6);
+    if (u.adBusy) u.spinner(x + 27, ay + 30, u.ops.bridge.reduced());
+    else u.icon('video', x + 27, ay + 30, 25, u.accent);
+    u.text('bonus', '看完视频   护盾 +40   导弹 +2', x + 49, ay + 19, 17, white, w - 54, 0, true);
+    u.text('cost', '本局转为练习，不解锁任务、不计榜', x + 49, ay + 42, 14, soft, w - 54);
+  }
+  const small = 96;
+  u.button('home', u.trial ? '返回机库' : '退出任务', x, b - h, small, h, false, '', u.adBusy);
+  u.button('resume', '继续飞行', x + small + 12, b - h, w - small - 12, h, true, 'play', u.adBusy);
 }
 
 function result(u: UI, s: State, practice: boolean) {
@@ -746,17 +819,21 @@ function result(u: UI, s: State, practice: boolean) {
   });
   u.line(cx, top + body * 0.405, cx, top + body * 0.816, edge);
   const note =
-    u.ops.toast || (practice ? '练习飞行 · 不计成绩' : u.ops.settlement || s.mission.title);
+    u.ops.toast ||
+    (practice
+      ? '练习飞行 · 不计成绩'
+      : u.ops.settlement || (won && stars < 3 ? '保留 80% 机体可获三星' : s.mission.title));
   u.text('result-note', note, x + 15, top + body * 0.94, 14, soft, w - 30, mid);
   const width = (w - 48) / 3;
   const next = won && !practice && s.mission !== MISSIONS[MISSIONS.length - 1];
-  u.button('home', '首页', x + 16, a.bottom - bh - 15, next ? width : (w - 40) / 2, bh);
+  if (u.trial) u.button('home', '返回机库', x + 16, a.bottom - bh - 15, (w - 40) / 2, bh);
+  else u.shortcut('home', '首页', 'home', x + 16, a.bottom - bh - 15 + (bh - u.touch) / 2);
   u.button(
     'restart',
     '再飞一次',
-    next ? x + width + 24 : cx + 4,
+    next ? x + width + 24 : u.trial ? cx + 4 : x + u.touch + 26,
     a.bottom - bh - 15,
-    next ? width : (w - 40) / 2,
+    next ? width : u.trial ? (w - 40) / 2 : w - u.touch - 42,
     bh,
     !next,
   );
@@ -777,8 +854,6 @@ export function cockpit(u: UI, screen: Screen, s: State, p: Progress, practice: 
       return manual(u);
     case 'paused':
       return pause(u, s);
-    case 'supply':
-      return supply(u);
     case 'result':
       return result(u, s, practice);
   }

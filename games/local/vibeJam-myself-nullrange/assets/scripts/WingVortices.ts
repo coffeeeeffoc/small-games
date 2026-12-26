@@ -1,4 +1,5 @@
 import { Material, MeshRenderer, Node, primitives, utils } from 'cc';
+import { craftById } from './core/content';
 import { airframeSamples } from './core/flight-geometry';
 import type { Point, State } from './core/rules';
 
@@ -47,7 +48,10 @@ export class WingVortices {
     if (!visible || this.tick === s.tick) return;
     this.tick = s.tick;
     const p = s.player;
-    this.track.unshift({ tick: s.tick, tips: airframeSamples(p, s.craft.samples.slice(1, 3)) });
+    this.track.unshift({
+      tick: s.tick,
+      tips: airframeSamples(p, (craftById(s.craft.id) ?? s.craft).samples.slice(1, 3)),
+    });
     while (this.track.length > LENGTH || s.tick - this.track[this.track.length - 1].tick > 15)
       this.track.pop();
     this.node.active = this.track.length >= 2;

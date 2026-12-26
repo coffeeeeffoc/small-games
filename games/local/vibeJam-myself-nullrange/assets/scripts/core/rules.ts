@@ -601,7 +601,7 @@ export function step(s: State, input: Partial<Controls> = {}) {
     s.scanTime = 6;
     s.scanCooldown = 10;
     s.events.push('scan');
-    tell(s, '扫描开启 · 接近残骸回收护盾与能量');
+    tell(s, '磁吸 6 秒 · 接近 900 米内的蓝色残骸');
   }
   for (const e of s.enemies) {
     advanceEnemy(s, e);
@@ -659,8 +659,16 @@ export function step(s: State, input: Partial<Controls> = {}) {
       item.life = 0;
       s.recovered++;
       s.score += 50;
+      const shieldBefore = p.shield,
+        energyBefore = p.energy;
       if (p.shield < s.craft.shield) p.shield = Math.min(s.craft.shield, p.shield + 20);
       p.energy = Math.min(100, p.energy + 25);
+      const shield = Math.floor(p.shield - shieldBefore),
+        energy = Math.floor(p.energy - energyBefore);
+      tell(
+        s,
+        '回收 +50 分' + (shield ? '  护盾 +' + shield : '') + (energy ? '  能量 +' + energy : ''),
+      );
       s.events.push('pickup');
       impact(s, 'pickup', item);
     }

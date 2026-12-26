@@ -20,7 +20,7 @@ const digest = (b) => createHash('sha256').update(b).digest('hex');
 const sourceDigest = (b) => digest(b.toString('utf8').replaceAll('\r\n', '\n'));
 test('authored GLB payloads, normals, indices, bounds, triangle budgets and source provenance', async () => {
   const manifest = JSON.parse(await readFile(new URL('art/manifest.json', root), 'utf8'));
-  assert.equal(manifest.assets.length, 21);
+  assert.equal(manifest.assets.length, 24);
   assert.equal(
     manifest.sourceHash,
     sourceDigest(await readFile(new URL('art/build_environment.py', root))),
@@ -121,7 +121,7 @@ test('authored GLB payloads, normals, indices, bounds, triangle budgets and sour
     assert.ok(triangles <= (asset.name.startsWith('ridge-') ? 20000 : 6000), asset.name);
     total += triangles;
   }
-  assert.ok(total === 65920);
+  assert.ok(total === 76692);
 });
 test('four shared baked textures match generator and content hashes', async () => {
   const manifest = JSON.parse(await readFile(new URL('art/surfaces-manifest.json', root), 'utf8'));

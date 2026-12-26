@@ -4,7 +4,7 @@ export const MISSILE_RANGE = 3200;
 export const RADAR_RANGE = 6000;
 export const RULE_VERSION = 'nullrange-airspace-v2';
 export const GAME_ID = 'vibeJam-myself-nullrange';
-export type CraftId = 'falcon' | 'kestrel' | 'warden';
+export type CraftId = 'falcon' | 'kestrel' | 'warden' | 'frost' | 'swift' | 'orca';
 export type Craft = {
   id: CraftId;
   name: string;
@@ -107,7 +107,103 @@ export const CRAFTS: readonly Craft[] = [
     ],
   },
 ];
-export const craftById = (id: string) => CRAFTS.find((c) => c.id === id);
+
+// The original catalog also defines the accepted aircraft IDs for Runtime replay.
+export const FLEET: readonly Craft[] = [
+  ...CRAFTS,
+  {
+    id: 'frost',
+    name: '霜翼',
+    role: '高速掠袭 / 加力突防',
+    unlock: 'dawn-patrol',
+    speed: 275,
+    boost: 460,
+    turn: 0.69,
+    pitch: 0.79,
+    hull: 90,
+    shield: 56,
+    heat: 0.11,
+    missiles: 5,
+    nozzles: [
+      [-0.76, -0.1, 7.3],
+      [0.76, -0.1, 7.3],
+    ],
+    samples: [
+      [0, -0.752, 0],
+      [-7.801, 0.15, 5.8],
+      [7.801, 0.15, 5.8],
+      [0, 0, -10.003],
+      [-2.5, 0.05, -0.6],
+      [2.5, 0.05, -0.6],
+      [-0.76, -0.752, 7.551],
+      [0.76, -0.752, 7.551],
+    ],
+  },
+  {
+    id: 'swift',
+    name: '游隼',
+    role: '前掠翼 / 近距缠斗',
+    unlock: 'echo-recovery',
+    speed: 232,
+    boost: 365,
+    turn: 1.08,
+    pitch: 0.98,
+    hull: 84,
+    shield: 44,
+    heat: 0.084,
+    missiles: 4,
+    nozzles: [
+      [-0.81, -0.1, 7.1],
+      [0.81, -0.1, 7.1],
+    ],
+    samples: [
+      [0, -0.762, 0],
+      [-8.201, 0.21, -2.5],
+      [8.201, 0.21, -2.5],
+      [0, 0, -10.003],
+      [-4.7, 0.2, 6],
+      [4.7, 0.2, 6],
+      [-0.81, -0.762, 7.35],
+      [0.81, -0.762, 7.35],
+    ],
+  },
+  {
+    id: 'orca',
+    name: '雷鲸',
+    role: '远程火力 / 大载弹量',
+    unlock: 'crosswind',
+    speed: 222,
+    boost: 358,
+    turn: 0.62,
+    pitch: 0.58,
+    hull: 116,
+    shield: 85,
+    heat: 0.14,
+    missiles: 12,
+    nozzles: [
+      [-1.46, -0.1, 8.3],
+      [1.46, -0.1, 8.3],
+    ],
+    samples: [
+      [0, -1.193, 0],
+      [-11.5, 0.22, 2.2],
+      [11.5, 0.22, 2.2],
+      [0, 0, -11.003],
+      [-7.1, -0.97, 4.8],
+      [7.1, -0.97, 4.8],
+      [-1.46, -1.193, 8.551],
+      [1.46, -1.193, 8.551],
+    ],
+  },
+];
+export const craftById = (id: string) => FLEET.find((c) => c.id === id);
+// The deployed ranked rules have three standard classes. Keep their exact flight
+// and collision profile, with the variant's own mesh and engine attachment points.
+export function rankedCraft(c: Craft): Craft {
+  const standard =
+    c.id === 'frost' ? CRAFTS[0] : c.id === 'swift' ? CRAFTS[1] : c.id === 'orca' ? CRAFTS[2] : c;
+  return standard;
+}
 export type EnemyKind = 'interceptor' | 'skirmisher' | 'heavy' | 'elite';
 export type EnemySpec = {
   kind: EnemyKind;
@@ -157,7 +253,7 @@ export const MISSIONS: readonly Mission[] = [
     title: '晨雾巡航',
     seed: 20261029,
     timeLimit: 180,
-    briefing: '三段巡航：转向追击、松火散热、锁定重机。清除后立即进入下一段；扫描残骸恢复护盾。',
+    briefing: '三段巡航：转向追击、松火散热、锁定重机。清除后立即进入下一段；磁吸残骸恢复护盾。',
     objective: { kind: 'clear' },
     waves: [
       wave('初次接触', [enemy('interceptor', 0, 300, 72), enemy('interceptor', 100, 500, 90)]),
@@ -186,7 +282,7 @@ export const MISSIONS: readonly Mission[] = [
     seed: 20261103,
     timeLimit: 330,
     briefing:
-      '击落巡逻机并扫描回收十二份残骸。每回收三份暴露下一组；导航菱形指向最近残骸，不必等它消失。',
+      '击落巡逻机并磁吸回收十二份残骸。每回收三份暴露下一组；导航菱形指向最近残骸，不必等它消失。',
     objective: { kind: 'recover', count: 12 },
     waves: [0, 1, 2, 3].map((i) =>
       wave(

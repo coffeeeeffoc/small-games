@@ -1,3 +1,5 @@
+import { SPIN_COST, MAX_PAID_SPINS } from './sortie/club-wallet.js';
+import { wheelAngle, trainingDrops, dropLabel } from './core/presentation';
 import { Deck, wrap, clock } from './sortie/Deck';
 import { difficultyNames } from './sortie/Fight';
 import { guide, transition } from './sortie/Panels';
@@ -90,7 +92,9 @@ export class FlightDeck extends Deck {
       selected = /^(tab|mode|assist|phrase):/.test(id);
     const px = this.x + x * k,
       py = this.y + y * k;
-    if (selected) {
+    if (id === 'reconnect' && this.op.team.connecting)
+      u.spinner(px + (w * k) / 2, py + (h * k) / 2, this.op.bridge.reduced());
+    else if (selected) {
       const on = u.pressed.has(id);
       this.panel(
         x,
@@ -103,7 +107,7 @@ export class FlightDeck extends Deck {
       if (primary) this.line(x + 1, y + h - 4, x + w - 6, y + h - 4, blue, 2.5);
       this.text(label, x + 4, y + h / 2, w - 8, 16, primary ? blue : white, 1, true);
     } else if (id === 'previous' || id === 'forward') {
-      this.panel(x, y + 3, w, h - 6, u.pressed.has(id) ? '#427181' : this.ink);
+      this.disk(x + w / 2, y + h / 2, 17, u.pressed.has(id) ? '#427181' : '#06192a44', '#95b4dc40');
       u.icon(
         id === 'previous' ? 'back' : 'chevron',
         px + (w * k) / 2,
@@ -127,6 +131,55 @@ export class FlightDeck extends Deck {
     }
     this.hot(id, label, x, y, w, h, disabled);
   }
+  row(items: Action[], y = 304, h = 54) {
+    const art: Record<string, number> = {
+      'page:shop': 2,
+      'page:bag': 3,
+      'page:wheel': 4,
+      'page:friends': 5,
+      'page:mail': 6,
+      'page:ranks': 7,
+      'page:orders': 1,
+    };
+    if (y !== 304 || items.length < 2 || !items.some(([id]) => id in art || id === 'page:records'))
+      return super.row(items, y, h);
+    const icon = (id: string, primary?: boolean) =>
+      !primary &&
+      (id in art ||
+        id === 'page:records' ||
+        id === 'home' ||
+        (id === 'reconnect' && this.op.team.online));
+    const icons = items.filter(([id, , primary]) => icon(id, primary)).length;
+    const side = Math.max(this.min, 53);
+    const gap = 9;
+    const width = Math.min(
+      270,
+      (this.w - (items.length - 1) * gap - icons * side) / Math.max(1, items.length - icons),
+    );
+    let x = (this.w - (items.length - 1) * gap - icons * side - (items.length - icons) * width) / 2;
+    for (const [id, label, primary, disabled] of items) {
+      if (!icon(id, primary)) {
+        this.button(id, label, x, y, width, h, primary, disabled);
+        x += width + gap;
+        continue;
+      }
+      const cx = x + side / 2,
+        cy = y + h / 2;
+      this.hot(id, label, x, y, side, h, disabled);
+      this.disk(cx, cy, 20, this.ui.pressed.has(id) ? '#427da7ce' : '#07182b48', '#95ccee54');
+      if (id in art)
+        this.ui.badge(art[id], this.x + cx * this.scale, this.y + cy * this.scale, 33 * this.scale);
+      else
+        this.ui.icon(
+          id === 'home' ? 'home' : id === 'reconnect' ? 'refresh' : 'history',
+          this.x + cx * this.scale,
+          this.y + cy * this.scale,
+          22 * this.scale,
+        );
+      if (id === 'page:mail' && this.op.team.unread) this.disk(cx + 13, cy - 13, 3.6, '#ff753b');
+      x += side + gap;
+    }
+  }
   header(title: string) {
     const o = this.op,
       u = this.ui,
@@ -134,13 +187,31 @@ export class FlightDeck extends Deck {
       t = o.team,
       cy = a.top + u.touch / 2;
     heading(u, titles[o.current.name] || title);
-    const right = u.headerRight - u.touch;
-    u.hot('guide', '帮助', right, a.top, u.touch, u.touch);
-    u.icon('help', right + u.touch / 2, cy, 21, u.pressed.has('guide') ? gold : white);
+    const wheel = o.current.name === 'wheel';
+    const right = u.headerRight - u.touch * (wheel ? 2 : 1);
+    if (wheel) {
+      u.shortcut('page:odds', '查看概率', 'help', right, a.top, o.spinning || !!o.busy);
+      u.shortcut(
+        'page:history',
+        '中奖记录',
+        'history',
+        right + u.touch,
+        a.top,
+        o.spinning || !!o.busy,
+      );
+    } else {
+      u.hot('guide', '帮助', right, a.top, u.touch, u.touch);
+      u.icon('help', right + u.touch / 2, cy, 21, u.pressed.has('guide') ? gold : white);
+
+      if (!o.hints.all && !o.hints[o.current.name])
+        u.circle(right + u.touch / 2 + 10, cy - 10, 3.2, gold, '#102034');
+    }
     const start = a.left + u.touch + Math.min(200, a.width * 0.32);
-    if (!o.hints.all && !o.hints[o.current.name])
-      u.circle(right + u.touch / 2 + 10, cy - 10, 3.2, gold, '#102034');
-    const notice = o.toast;
+    if (o.busy || t.connecting) {
+      u.spinner(right - 24, cy, o.bridge.reduced());
+      return;
+    }
+    const notice = wheel && o.toast === o.spinResult ? '' : o.toast;
     const meta =
       notice ||
       (o.current.name === 'ranks' ? '仅显示昵称    ' : '') +
@@ -269,8 +340,22 @@ export class FlightDeck extends Deck {
       }
       this.hot(key, job.claimed ? '已领取' : '领取 ' + job.label, l, y, width, 71, !active);
     });
-    this.button('page:wheel', '补给转盘', x, 303, spacing - 9, 55);
-    this.button('page:shop', '军需商店', x + spacing, 303, spacing - 9, 55);
+    const side = Math.max(this.min, 54);
+    for (const [i, id, label] of [
+      [0, 'wheel', '补给转盘'],
+      [1, 'shop', '军需商店'],
+    ] as const) {
+      const cx = this.w - side / 2 - (1 - i) * (side + 10);
+      this.hot('page:' + id, label, cx - side / 2, 303, side, 55);
+      this.disk(
+        cx,
+        330,
+        20,
+        this.ui.pressed.has('page:' + id) ? '#427da7ce' : '#07182b48',
+        '#95ccee54',
+      );
+      this.emblem(cx, 330, 14, id);
+    }
   }
 
   private callsign() {
@@ -433,7 +518,9 @@ export class FlightDeck extends Deck {
       ['guard', '重甲', '护盾 +40', 'shield'],
       ['power', '重装', '导弹 +2', 'missile'],
     ];
-    const col = (this.w + 10) / 3;
+    if (this.ui.trainingIndex >= 0)
+      options.push(['airdrop', '空投', dropLabel(this.ui.trainingIndex), 'video']);
+    const col = (this.w + 10) / options.length;
     options.forEach(([gear, label, stat, image], i) => {
       const x = col * i,
         w = col - 10,
@@ -461,7 +548,7 @@ export class FlightDeck extends Deck {
       if (active) this.line(x + 4, 254, x + w - 7, 254, blue, 3);
       this.hot(id, label, x, 65, w, 192);
     });
-    this.hint('重甲和重装仅用于单人练习，不计成绩', 279);
+    this.hint('非标准装备仅用于单人练习，不计成绩', 279);
     const width = Math.min(296, this.w * 0.7);
     this.button('home', '返回首页', (this.w - width) / 2, 303, width, 55, true);
   }
@@ -516,10 +603,101 @@ export class FlightDeck extends Deck {
       ['page:online', o.inRoom ? '返回房间' : '空中对决', true],
     ]);
   }
-  dial(items: { coins?: number }[], selected: number) {
+  private wheel() {
+    const o = this.op,
+      u = this.ui,
+      t = o.team,
+      w = t.wallet,
+      free = w.lastDraw !== t.day;
+    const left = this.w * 0.526,
+      span = this.w - left - 9;
+    const paid = free ? MAX_PAID_SPINS : Math.max(0, MAX_PAID_SPINS - (w.paidSpins || 0));
+    const locked = !!o.busy || o.spinning || t.connecting || !!t.order;
+    this.header('补给转盘');
+    const items = o.spinStop >= 0 && u.spinItems.length ? u.spinItems : t.prizes;
+    this.dial(items, o.spinStop);
+    this.text(o.spinning ? '' : o.spinResult || '每日补给', left, 93, span, 21, gold, 1, true);
+    if (o.spinning)
+      this.ui.spinner(this.x + (left + span / 2) * this.scale, this.y + 93 * this.scale);
+    this.text(
+      '每日 0 点刷新   ·   金币加转剩余 ' + paid + ' / ' + MAX_PAID_SPINS + ' 次',
+      left,
+      127,
+      span,
+      14,
+      muted,
+      1,
+    );
+    const height = Math.max(this.min, 54);
+    if (t.order)
+      this.button('trade:retry', '确认上次领取', left, 151, span, height, true, !!o.busy);
+    else
+      this.button(
+        'trade:draw',
+        free ? '免费转一次  1 / 1' : '今日免费已使用',
+        left,
+        151,
+        span,
+        height,
+        free,
+        locked || !free,
+      );
+    this.button(
+      'trade:drawPaid',
+      paid === 0
+        ? '今日次数已用完'
+        : SPIN_COST + ' 金币   ' + (w.balance < SPIN_COST && !free ? '余额不足' : '转一次'),
+      left,
+      218,
+      span,
+      height,
+      !free && !!paid,
+      locked || free || !paid || w.balance < SPIN_COST,
+    );
+    if (o.spinning) return;
+    if (u.trainingIndex >= 0) {
+      const active = o.assist === 'airdrop';
+      this.button(
+        'equip-drop',
+        active ? '卸下特训补给' : '特训装备   ' + dropLabel(u.trainingIndex),
+        left,
+        285,
+        span,
+        height,
+        false,
+        locked,
+      );
+      this.text('仅限本机今日练习，装备后不计榜', left, 350, span, 12, muted, 1);
+    } else if (u.wheelReady) {
+      const id = 'wheel-video',
+        y = 285,
+        k = this.scale;
+      u.keycap(
+        id,
+        '看视频 · 加转一次',
+        this.x + left * k,
+        this.y + y * k,
+        span * k,
+        height * k,
+        false,
+        'video',
+        locked,
+      );
+      this.hot(id, '看视频 · 加转一次', left, y, span, height, locked);
+      this.text('看完抽护盾和导弹  ·  仅本机练习，今日 1 / 1', left, 350, span, 12, muted, 1);
+    } else if (free) this.text('先使用免费次数，再消耗金币', left, 313, span, 14, muted, 1);
+  }
+  dial(items: { coins?: number; label?: string }[], selected: number) {
     const cx = this.w * 0.263,
-      cy = 179;
-    const r = Math.min(110, cx - 3);
+      cy = 208;
+    const r = Math.min(125, cx - 10);
+    const o = this.op;
+    const angleNow = o.spinning
+      ? wheelAngle(this.ui.spinFrom, selected, Date.now() - o.spinStart, items.length)
+      : selected >= 0
+        ? (-2 * Math.PI * selected) / items.length
+        : 0;
+    this.ui.wheelAngle = angleNow;
     const step = (2 * Math.PI) / items.length;
     const spot = (angle: number, radius: number) => [
       cx + Math.cos(angle) * r * radius,
@@ -529,8 +707,10 @@ export class FlightDeck extends Deck {
     this.disk(cx, cy, r, '#30465c', '#bbdef2');
     this.disk(cx, cy, r - 3, '#081621', '#112430');
     items.forEach((g, i) => {
-      const angle = i * step - Math.PI / 2;
-      const picked = selected === i;
+      const angle = i * step - Math.PI / 2 + angleNow;
+      const picked = o.spinning
+        ? Math.cos(i * step + angleNow) > Math.cos(step / 2)
+        : selected === i;
       const rim = Array.from({ length: 9 }, (_, j) => spot(angle + (j - 4) * step * 0.121, 0.956));
       const inner = Array.from({ length: 9 }, (_, j) => spot(angle + (4 - j) * step * 0.121, 0.34));
       this.ui.polygon(
@@ -543,7 +723,7 @@ export class FlightDeck extends Deck {
       const [tx, ty] = spot(angle, 0.895);
       this.disk(tx, ty, picked ? 3.6 : 1.7, picked ? '#fff9cc' : !g.coins ? '#edbcff' : '#8cb7d6');
       this.text(
-        g.coins || '装扮',
+        g.label || g.coins || '装扮',
         x - 22,
         y,
         44,
@@ -555,6 +735,16 @@ export class FlightDeck extends Deck {
     });
     this.disk(cx, cy, 0.335 * r, '#0a2134', '#7dabc4');
     this.emblem(cx, cy, 0.24 * r, 'wheel');
+    this.ui.polygon(
+      [
+        [cx - 11, cy - r - 10],
+        [cx + 11, cy - r - 10],
+        [cx, cy - r + 12],
+      ].map(([a, b]) => [this.x + a * this.scale, this.y + b * this.scale]),
+      '#ffb03b',
+      '#fff2ca',
+      1.5,
+    );
   }
   private debrief() {
     const o = this.op,
@@ -640,7 +830,7 @@ export class FlightDeck extends Deck {
     } else {
       this.text(
         t.connecting
-          ? '正在连接…'
+          ? ''
           : t.serviceClosed
             ? '联机暂未开放'
             : t.configured
@@ -698,6 +888,50 @@ export class FlightDeck extends Deck {
       p = o.current,
       f = o.fight;
     switch (p.name) {
+      case 'odds':
+        this.op.paint(this.ui, this);
+        if (this.ui.wheelReady || this.ui.trainingIndex >= 0) {
+          this.text(
+            '视频特训 · 护盾 / 导弹，各 12.5%   ' +
+              trainingDrops.map((v) => v.shield + '/' + v.missiles).join('   '),
+            0,
+            345,
+            this.w,
+            14,
+            gold,
+            1,
+          );
+        }
+        return;
+      case 'history':
+        if (!t.wallet.recentDraws?.length && this.ui.trainingIndex >= 0) {
+          this.header('补给记录');
+          this.text(
+            '今日视频特训   ' + dropLabel(this.ui.trainingIndex),
+            0,
+            169,
+            this.w,
+            20,
+            gold,
+            1,
+            true,
+          );
+          return;
+        }
+        this.op.paint(this.ui, this);
+        if (this.ui.trainingIndex >= 0)
+          this.text(
+            '今日视频特训   ' + dropLabel(this.ui.trainingIndex),
+            0,
+            323,
+            this.w * 0.55,
+            14,
+            gold,
+            1,
+          );
+        return;
+      case 'wheel':
+        return this.wheel();
       case 'alias':
         return this.callsign();
       case 'profile':

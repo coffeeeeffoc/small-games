@@ -45,7 +45,7 @@ function flight(seed: number): Dogfight {
     s.player.x = side * (68 + ((seed >>> 0) % 50));
     s.player.y = 1780;
     s.player.yaw = side === 1 ? 0 : Math.PI;
-    s.notice = '正面迎击 · 扫描可干扰来袭导弹';
+    s.notice = '正面迎击 · 干扰可解除导弹追踪';
     s.noticeTime = 3;
     return s;
   });
@@ -154,7 +154,7 @@ function step(g: Dogfight, inputs: Input[], tick: number) {
       const norm = distance(b, p) || 1;
       for (const k of axes)
         b.velocity[k] += (((p[k] - b[k]) * 815) / norm - b.velocity[k]) * DT * 5;
-      if (norm < 1100 && tick % 28 === 0) notice(s, '导弹接近 · 扫描干扰');
+      if (norm < 1100 && tick % 28 === 0) notice(s, '导弹接近 · 点按干扰');
     }
     for (const k of axes) b[k] += b.velocity[k] * DT;
     if ((b.life -= DT) <= 0 || !lineClear(old, b)) return false;
@@ -240,7 +240,8 @@ export const dogfight = {
   id: 'vibeJam-myself-nullrange',
   title: '山谷决斗',
   mode: 'dogfight',
-  rules: '战隼同型机，90 秒内击落对手或在终场保有更多机体与护盾。扫描可干扰导弹。',
+  rules:
+    '战隼同型机，90 秒内击落对手或在终场保有更多机体与护盾。干扰使导弹脱锁 1.7 秒，冷却 9 秒。',
   initial: flight,
   step,
   seat,

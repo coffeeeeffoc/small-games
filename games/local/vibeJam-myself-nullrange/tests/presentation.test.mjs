@@ -5,6 +5,8 @@ import {
   safeBounds,
   ZERO_INSETS,
   radarContacts,
+  salvageContacts,
+  wheelAngle,
   missionRating,
   objectiveText,
   engagementHint,
@@ -143,4 +145,35 @@ test('original sound bank is deterministic, finite and normalized without clippi
     if (name === 'wind')
       assert.ok(Math.abs(a.wav.readInt16LE(44) - a.wav.readInt16LE(a.wav.length - 2)) < 100);
   }
+});
+
+test('wheel advances from any old sector and settles on the receipt without a final jump', () => {
+  for (let old = 0; old < 8; old++)
+    for (let stop = 0; stop < 8; stop++) {
+      const start = (-Math.PI * old) / 4,
+        angle = (t) => wheelAngle(start, stop, t);
+      assert.equal(angle(0) - start, 0);
+      assert.ok(angle(600) > angle(300));
+      assert.ok(angle(1300) - angle(1200) < angle(500) - angle(400));
+      assert.ok(angle(1550) - start >= Math.PI * 6 - 1e-8);
+      assert.ok(Math.abs(Math.cos(angle(1550) + (Math.PI * stop) / 4) - 1) < 1e-10);
+      assert.equal(angle(1550), angle(2000));
+    }
+});
+test('radar salvage is local to heading and distinguishes vertical separation from pickup range', () => {
+  const s = createRun(),
+    p = s.player;
+  p.yaw = Math.PI / 2;
+  s.pickups = [
+    { ...p, x: p.x + 400 },
+    { ...p, x: p.x + 400, y: p.y + 1000 },
+    { ...p, x: p.x + 6200 },
+  ];
+  const dots = salvageContacts(s);
+  assert.equal(dots.length, 2);
+  assert.ok(Math.abs(dots[0].x) < 1e-10 && dots[0].y < 0);
+  assert.deepEqual(
+    dots.map((d) => d.near),
+    [true, false],
+  );
 });

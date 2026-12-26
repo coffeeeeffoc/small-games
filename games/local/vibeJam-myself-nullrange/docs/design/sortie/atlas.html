@@ -37,6 +37,14 @@ h2{font-size:3.1cqw;margin:0 0 1.3cqw}.modal p{line-height:1.65;margin:1.5cqw au
 .field{background-image:linear-gradient(0deg,#0c3146aa,transparent 30%),url(../../../assets/resources/textures/alpine.jpg)}
 .field:before{background:transparent}.field .btn{border-radius:50%;width:8cqw;height:8cqw}.field section{display:flex;margin:24cqw 6cqw 0;gap:2cqw}.field a:first-child{margin-right:auto}
 nav{gap:6px;flex-wrap:wrap;margin-top:20px}nav a{font-size:13px;padding:6px 10px;color:#9dbcd6;background:#122132}.on,a:hover{color:#7af1ff}main a:hover{filter:brightness(1.25);color:inherit}
+.hang{position:absolute;right:2%;top:16%;width:38%;padding:1.5cqw;background:#061d32ed;border-top:2px solid #80e5ff}
+.hang div{display:flex;align-items:center;justify-content:space-between;height:3.37cqw}
+.hang em{background:linear-gradient(90deg,#80e5ff var(--val),#203952 var(--val));width:17cqw;height:.71cqw}
+.rotor{position:absolute;left:11%;top:23%;width:28%;aspect-ratio:1;border:5px double #85aed4;border-radius:50%;background:repeating-conic-gradient(from -22.5deg,#22638c 0 44deg,#081e31 44deg 45deg,#113955 45deg 89deg,#051625 89deg 90deg)}
+.rotor b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--a)) translateY(-9cqw) rotate(calc(-1 * var(--a)))}
+.rotor:after{content:"▼";position:absolute;left:45%;top:-6%;font-size:3cqw;color:#ffbd64}
+.draws{position:absolute;right:6%;width:41%;top:23%;display:grid;gap:1.55cqw}
+.wrap .go,.draws .go{justify-content:center}.wrap .row{justify-content:space-between}
 </style>
 <header><b>零域 · NULL RANGE</b> 横屏交互方案　/　选取任一页面预览　·　Esc 回首页</header>
 <main></main><nav></nav>
@@ -44,12 +52,12 @@ nav{gap:6px;flex-wrap:wrap;margin-top:20px}nav a{font-size:13px;padding:6px 10px
 const pages={
 home:['零域','晨雾巡航','直接出击:play 选择任务:levels 空中对决:duel 机库:prepare'],
 policy:['隐私政策','设备档案、在线进度、战友通信、邀请与平台服务、数据管理。','返回首页:home'],
-levels:['任务选择','清除六架敌机，扫描并回收残骸','晨雾巡航:prepare 山脊截击:locked 回声回收:locked 任务简报:help'],
+levels:['任务选择','清除六架敌机，磁吸回收残骸','晨雾巡航:prepare 山脊截击:locked 回声回收:locked 任务简报:help'],
 locked:['未解锁','先完成前一任务，或去机库试飞。','返回选关:levels 免费试飞:practice'],
 prepare:['出击整备','战隼   /   均衡机体　240 m/s　导弹 × 6','起飞:play 红隼:practice 守望:practice'],
 practice:['隔离试飞','本次体验不记战绩或奖励。','出发:play 返回:prepare'],
-play:['晨雾巡航','护盾 ▰▰▰▰▱　击落 2 / 6','暂停:pause 飞行:help 开火:win 导弹:loss'],
-pause:['暂停飞行','晨雾巡航   /   战隼','继续飞行:play 设置:settings 补给:reward 退出:home'],
+play:['晨雾巡航','护盾 ▰▰▰▰▱　击落 2 / 6','暂停:pause 磁吸:help 开火:win 导弹:loss'],
+pause:['飞行暂停','晨雾巡航   /   战隼','继续飞行:play 设置:settings 看完补给:reward 退出:home'],
 help:['操作指引','拉杆切入目标后方，红框收紧时点击导弹。','演示:play 跳过:home 重看引导:hub'],
 reward:['可选补给','完整观看后领取本局补给，不计正式成绩。','取消:pause 完整观看:play 未完成:pause'],
 win:['任务完成','击落 6 架　护盾 52%　 /　最佳 03:17','下一关:levels 再战:play 任务:tasks 排名:ranks'],
@@ -74,7 +82,8 @@ chat:['公共频道','这里发送的消息所有在线玩家都能看到。','�
 mail:['信箱','公告、补给与玩家消息分栏。','私信:card 邀请:join 公告:mail 领取补偿:receipt'],
 ranks:['行动排行','按通关、得分、用时或对战表现查看。','进度:ranks 得分:ranks 速通:ranks 积分:ranks 胜率:ranks'],
 tasks:['行动任务','每天与每周分别刷新，及时领取已完成任务。','签到:receipt 日常:tasks 周常:tasks 成长:tasks'],
-wheel:['补给转盘','先查看奖池、概率和次数。','免费抽取:receipt 奖池:wheel 记录:wheel'],
+wheel:['补给转盘','每天零点刷新。','每日免费:receipt 30金币:receipt 看完加转:receipt'],
+odds:['奖池概率','5 / 30 / 10 / 100 / 15 / 50 / 20 金币及装扮','返回:wheel'],
 receipt:['补给到账','同一份补给只会发放一次。','查看背包:bag 返回:hub'],
 shop:['机库商店','涂装只改变外观。购买前可预览，确认价格和期限。','预览:theme 购买:buy 我的物品:bag'],
 buy:['确认兑换','行动配色　 /　永久　 /　仅使用游戏金币','确认:receipt 取消:shop'],
@@ -85,7 +94,7 @@ settings:['飞行设置','操作灵敏度','返回:home']
 const stage=document.querySelector('main')
 const icon=i=>'<i style="--x:'+i%3*50+'%;--y:'+Math.floor(i/3)*50+'%"></i>'
 const dock=[['签到','tasks',1],['补给','wheel',4],['商店','shop',2],['背包','bag',3],['战友','friends',5],['信箱','mail',6],['排行','ranks',7],['中队','hub',0]]
-const home='<div class="row"><a href="#profile">'+icon(0)+'夜鹰 07</a><span>◈ 1,280</span><a href="#policy">隐私</a><a href="#help">手册</a><a href="#settings">设置</a></div><div class="wing"><strong>NULL RANGE</strong><h1>零域</h1><a class="btn go" href="#play"><b>出 击</b><small>01　晨雾巡航　❯</small></a><div class="row"><a class="btn" href="#levels">选择任务</a><a class="btn" href="#duel">空中对决</a></div></div><a class="btn" style="position:absolute;bottom:24%;right:3%;width:16%" href="#prepare">'+icon(8)+'机库</a><footer>'+dock.map(([label,k,i])=>'<a href="#'+k+'">'+icon(i)+label+'</a>').join('')+'</footer>'
+const home='<div class="row"><a href="#profile">'+icon(0)+'夜鹰 07</a><span>◈ 1,280</span><a href="#policy" title="隐私政策">♢</a><a href="#help" title="手册">？</a><a href="#settings" title="设置">⚙</a></div><div class="wing"><strong>NULL RANGE</strong><h1>零域</h1><a class="btn go" href="#play"><b>出 击</b><small>01　晨雾巡航　❯</small></a><div class="row"><a class="btn" href="#levels">选择任务</a><a class="btn" href="#duel">空中对决</a></div></div><a class="btn" style="position:absolute;bottom:24%;right:3%;width:16%" href="#prepare">'+icon(8)+'机库</a><footer>'+dock.map(([label,k,i])=>'<a aria-label="'+label+'" href="#'+k+'">'+icon(i)+'</a>').join('')+'</footer>'
 function render(){
  const key=location.hash.slice(1) in pages?location.hash.slice(1):'home'
  const [title,copy,links]=pages[key]
@@ -95,6 +104,9 @@ function render(){
  const modal=['pause','reward','buy','join','share','local','receipt','locked','loss','recover','practice','match','win'].includes(key)
  stage.className=key==='home'?'home':key==='play'?'field':''
  if(key==='home') stage.innerHTML=home
+ else if(key==='prepare')stage.innerHTML=header+'<aside class="hang"><h2>霜翼　　拦截型</h2>'+['巡航','加力','转向','护盾','机体','导弹','热量'].map((t,i)=>'<div>'+t+'<em style="--val:'+ [87,97,92,57,65,55,70][i]+'%"></em>'+[275,450,0.92,60,95,5,10][i]+'</div>').join('')+'</aside><footer>'+['战隼','红隼','守望','霜翼','游隼','雷鲸'].map(t=>'<a class="btn" href="#prepare">'+t+'</a>').join('')+'<a class="btn go" href="#practice">免费试飞</a></footer>'
+ else if(key==='pause')stage.innerHTML='<div class="wrap"><div class="modal"><div class="row"><a href="#settings">⚙</a><h2>晨雾巡航</h2><a href="#help">?</a></div><p>击落 2 / 6　·　02:14</p><a class="btn" href="#reward">▶ 看完补给　盾 +40 / 导弹 +2　转练习</a><div class="row"><a href="#home">退出</a><a class="btn go" href="#play">继续飞行</a></div></div></div>'
+ else if(key==='wheel')stage.innerHTML=header.replace('#help','#odds').replace('？','？　◴')+'<div class="rotor">'+[5,30,10,100,15,50,20,'装扮'].map((n,i)=>'<b style="--a:'+i*45+'deg">'+n+'</b>').join('')+'</div><div class="draws"><h2>每日补给</h2>'+actions+'<small>'+copy+'</small></div>'
  else if(key==='play') stage.innerHTML='<div class="row">'+copy+'<span>864 km/h</span><a href="#pause">暂停</a></div><section>'+links.split(' ').slice(1).map(btn).join('')+'</section>'
  else if(key==='settings') stage.innerHTML=header+'<div class="form"><label>战斗音效<span>开</span></label><label>减弱动态<span>关</span></label><label>操作灵敏度 <output>1.00×</output></label><input aria-label="操作灵敏度" type="range" min="50" max="150" value="100" oninput="this.previousElementSibling.lastElementChild.value=(this.value/100).toFixed(2)+\'×\'"></div>'
  else if(key==='levels') stage.innerHTML=header+'<section><div class="cards">'+['晨雾巡航','山脊截击','回声回收'].map((name,i)=>'<a href="#'+(i?'locked':'prepare')+'"><div style="--x:'+i*50+'%"></div><b>0'+(i+1)+'　'+name+'</b></a>').join('')+'</div><div class="options"><a class="btn" href="#levels">下一组</a><a class="btn" href="#prepare">机库</a><a class="btn go" href="#play">出击</a></div></section>'

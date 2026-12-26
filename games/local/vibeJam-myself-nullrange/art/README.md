@@ -1,6 +1,6 @@
 # 三维资产与来源
 
-当前21个原生GLB、65,920三角面、6,640,468字节。全部模型由本地Blender脚本生成；Hyper3D生成物尚未下载接入。视觉仍未通过固定效果图验收，见[B3历史对照](../docs/design/b3-scene/README.md)。
+当前24个原生GLB、76,692三角面、7,138,680字节。build_variants.py 新增霜翼的后掠翼、游隼前掠翼与雷鲸四联装挂舱，保留 Blender 源和对应的喷口及边界清单。全部模型由本地Blender脚本生成；Hyper3D生成物尚未下载接入。视觉仍未通过固定效果图验收，见[B3历史对照](../docs/design/b3-scene/README.md)。
 
 重建顺序（游戏目录，使用Blender 5.2.1）：
 

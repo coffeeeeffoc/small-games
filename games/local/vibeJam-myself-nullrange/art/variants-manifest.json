@@ -4,17 +4,33 @@
       "name": "kestrel",
       "triangles": 3272,
       "bytes": 161112,
-      "sha256": "5bff55a58e7e1643ee079ca7b0a30f746bb774bf7fb9146ff5829a04f72579ea",
+      "sha256": "4612ddb1b0252a6fd4980924634a416e9ce4f97740343cd173ebee8929d92c9f",
       "bounds": {
-        "min": [-7.0, -0.7271999716758728, -10.001697540283203],
-        "max": [7.0, 3.1500000953674316, 7.349999904632568]
+        "min": [
+          -7.0,
+          -0.7271999716758728,
+          -10.001697540283203
+        ],
+        "max": [
+          7.0,
+          3.1500000953674316,
+          7.349999904632568
+        ]
       },
       "nozzles": [
-        [-0.72, -0.1, 7.1],
-        [0.72, -0.1, 7.1]
+        [
+          -0.72,
+          -0.1,
+          7.1
+        ],
+        [
+          0.72,
+          -0.1,
+          7.1
+        ]
       ],
       "generator": "build_variants.py",
-      "sourceHash": "cb2fa5057c62d0a3da6cee913e3ba473f4724a273d453828d00bb49035653d38",
+      "sourceHash": "c9e214d9cd12974600cbc32947598e2bafd8895d1db213da88cb33d338dd6b82",
       "authoring": "Original Blender meshes authored for Null Range; no downloaded model geometry",
       "tool": "Blender 5.2.1 LTS"
     },
@@ -22,17 +38,135 @@
       "name": "warden",
       "triangles": 3816,
       "bytes": 174608,
-      "sha256": "683241832d0e4adac727c15b34c2fc925588b512ceb9a369b4e82d582206a054",
+      "sha256": "99b960155553ee38a406daed3ccec033710f3796c20c415143544cfb9b1c3f02",
       "bounds": {
-        "min": [-10.300000190734863, -1.1100000143051147, -11.002041816711426],
-        "max": [10.300000190734863, 3.950000047683716, 8.300000190734863]
+        "min": [
+          -10.300000190734863,
+          -1.1100000143051147,
+          -11.002041816711426
+        ],
+        "max": [
+          10.300000190734863,
+          3.950000047683716,
+          8.300000190734863
+        ]
       },
       "nozzles": [
-        [-1.5, -0.1, 8.05],
-        [1.5, -0.1, 8.05]
+        [
+          -1.5,
+          -0.1,
+          8.05
+        ],
+        [
+          1.5,
+          -0.1,
+          8.05
+        ]
       ],
       "generator": "build_variants.py",
-      "sourceHash": "cb2fa5057c62d0a3da6cee913e3ba473f4724a273d453828d00bb49035653d38",
+      "sourceHash": "c9e214d9cd12974600cbc32947598e2bafd8895d1db213da88cb33d338dd6b82",
+      "authoring": "Original Blender meshes authored for Null Range; no downloaded model geometry",
+      "tool": "Blender 5.2.1 LTS"
+    },
+    {
+      "name": "frost",
+      "triangles": 3224,
+      "bytes": 156864,
+      "sha256": "e78301d82bf1b03fdeba86cb58fbc776412a39348874c603d65b07e985129c64",
+      "bounds": {
+        "min": [
+          -7.800000190734863,
+          -0.7509999871253967,
+          -10.001697540283203
+        ],
+        "max": [
+          7.800000190734863,
+          2.4000000953674316,
+          7.550000190734863
+        ]
+      },
+      "nozzles": [
+        [
+          -0.76,
+          -0.1,
+          7.3
+        ],
+        [
+          0.76,
+          -0.1,
+          7.3
+        ]
+      ],
+      "generator": "build_variants.py",
+      "sourceHash": "c9e214d9cd12974600cbc32947598e2bafd8895d1db213da88cb33d338dd6b82",
+      "authoring": "Original Blender meshes authored for Null Range; no downloaded model geometry",
+      "tool": "Blender 5.2.1 LTS"
+    },
+    {
+      "name": "swift",
+      "triangles": 3228,
+      "bytes": 157044,
+      "sha256": "0e0779c1d8c3020e6467524638a720806e3c0ad343a935de382d9984a3008806",
+      "bounds": {
+        "min": [
+          -8.199999809265137,
+          -0.7615000009536743,
+          -10.001697540283203
+        ],
+        "max": [
+          8.199999809265137,
+          3.299999952316284,
+          7.349999904632568
+        ]
+      },
+      "nozzles": [
+        [
+          -0.81,
+          -0.1,
+          7.1
+        ],
+        [
+          0.81,
+          -0.1,
+          7.1
+        ]
+      ],
+      "generator": "build_variants.py",
+      "sourceHash": "c9e214d9cd12974600cbc32947598e2bafd8895d1db213da88cb33d338dd6b82",
+      "authoring": "Original Blender meshes authored for Null Range; no downloaded model geometry",
+      "tool": "Blender 5.2.1 LTS"
+    },
+    {
+      "name": "orca",
+      "triangles": 4320,
+      "bytes": 184304,
+      "sha256": "00888b874156f175e47c7e19b37f553c86befe3f0a76e641986c0001214c73b4",
+      "bounds": {
+        "min": [
+          -11.5,
+          -1.1920000314712524,
+          -11.002041816711426
+        ],
+        "max": [
+          11.5,
+          2.450000047683716,
+          8.550000190734863
+        ]
+      },
+      "nozzles": [
+        [
+          -1.46,
+          -0.1,
+          8.3
+        ],
+        [
+          1.46,
+          -0.1,
+          8.3
+        ]
+      ],
+      "generator": "build_variants.py",
+      "sourceHash": "c9e214d9cd12974600cbc32947598e2bafd8895d1db213da88cb33d338dd6b82",
       "authoring": "Original Blender meshes authored for Null Range; no downloaded model geometry",
       "tool": "Blender 5.2.1 LTS"
     }

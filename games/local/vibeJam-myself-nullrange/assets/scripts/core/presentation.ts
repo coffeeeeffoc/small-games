@@ -23,7 +23,7 @@ export function logicalInsets(physical: Insets, rotated: boolean, scale: number)
 export function safeBounds(width: number, height: number, web: Insets, native: Insets) {
   const edge = (a: number, b: number, limit: number) => Math.min(limit * 0.25, Math.max(0, a, b));
   const left = edge(web.left, native.left, width) + 18;
-  const top = edge(web.top, native.top, height) + 4;
+  const top = edge(web.top, native.top, height);
   const right = width - edge(web.right, native.right, width) - 18;
   const bottom = height - edge(web.bottom, native.bottom, height) - 8;
   return { left, top, right, bottom, width: right - left, height: bottom - top };
@@ -50,6 +50,42 @@ export function radarContacts(s: State, range = RADAR_RANGE) {
       };
     });
 }
+export function salvageContacts(s: State) {
+  const { x, z, yaw } = s.player,
+    c = Math.cos(yaw),
+    sn = Math.sin(yaw);
+  return s.pickups.flatMap((item) => {
+    const dx = item.x - x,
+      dz = item.z - z;
+    if (Math.hypot(dx, dz) > RADAR_RANGE) return [];
+    return [
+      {
+        x: (dx * c + dz * sn) / RADAR_RANGE,
+        y: (dz * c - dx * sn) / RADAR_RANGE,
+        near: Math.hypot(dx, dz, item.y - s.player.y) < 900,
+      },
+    ];
+  });
+}
+// Use the wallet receipt as the stop. Never pick a second prize for presentation.
+export function wheelAngle(start: number, stop: number, elapsed: number, count = 8) {
+  const turn = 2 * Math.PI;
+  const delta = ((((-stop * turn) / count - start) % turn) + turn) % turn;
+  const progress = Math.max(0, Math.min(1, elapsed / 1550));
+  return start + (turn * 3 + delta) * (1 - (1 - progress) ** 3);
+}
+export const trainingDrops = [
+  { shield: 20, missiles: 4 },
+  { shield: 45, missiles: 2 },
+  { shield: 30, missiles: 3 },
+  { shield: 60, missiles: 1 },
+  { shield: 15, missiles: 5 },
+  { shield: 50, missiles: 2 },
+  { shield: 35, missiles: 3 },
+  { shield: 40, missiles: 3 },
+];
+export const dropLabel = (index: number) =>
+  '护盾 +' + trainingDrops[index].shield + '   导弹 +' + trainingDrops[index].missiles;
 export const missionRating = rating;
 export function objectiveText(s: State) {
   const o = s.mission.objective;

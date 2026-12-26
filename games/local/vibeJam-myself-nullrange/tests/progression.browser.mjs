@@ -83,8 +83,25 @@ try {
   await tap(a, 'mission:ridge-intercept');
   assert.equal((await snap(a)).controls.find((c) => c.id === 'start').disabled, true);
   await tap(a, 'prepare');
-  assert.equal((await snap(a)).controls.find((c) => c.id === 'craft:kestrel').disabled, true);
+  for (const id of ['kestrel', 'frost', 'swift', 'orca', 'warden']) {
+    await tap(a, 'craft:' + id);
+    const s = await snap(a);
+    assert.equal(s.state.craft.id, id);
+    assert.equal(s.progress.selectedCraft, 'falcon');
+    assert.ok(s.controls.some((c) => c.id === 'trial:' + id && !c.disabled));
+    assert.ok(!s.controls.some((c) => c.id === 'start'));
+  }
+  await tap(a, 'trial:warden');
+  await tap(a, 'pause');
+  await tap(a, 'help');
   await tap(a, 'back');
+  await tap(a, 'home');
+  const trial = await snap(a);
+  assert.equal(trial.screen, 'prepare');
+  assert.equal(trial.state.craft.id, 'warden');
+  assert.equal(trial.state.mission.id, 'ridge-intercept');
+  await tap(a, 'back');
+  assert.equal((await snap(a)).state.craft.id, 'falcon');
   await tap(a, 'home');
   await tap(a, 'settings');
   const b = await open();
@@ -148,6 +165,27 @@ try {
   await dev.screenshot({ path: 'reports/progression/missions-4-6.png' });
   await tap(dev, 'prepare');
   for (const [id, nozzles] of [
+    [
+      'frost',
+      [
+        [-0.76, -0.1, 7.3],
+        [0.76, -0.1, 7.3],
+      ],
+    ],
+    [
+      'swift',
+      [
+        [-0.81, -0.1, 7.1],
+        [0.81, -0.1, 7.1],
+      ],
+    ],
+    [
+      'orca',
+      [
+        [-1.46, -0.1, 8.3],
+        [1.46, -0.1, 8.3],
+      ],
+    ],
     [
       'falcon',
       [
@@ -217,7 +255,7 @@ try {
   await tap(dev, 'home');
   assert.deepEqual(await saved(dev), migrated);
   report.checks.push(
-    'three actual GLB selections, authored nozzle transforms, both card pages in four sizes; developer mode leaves progress untouched',
+    'six actual GLB selections, authored nozzle transforms, both card pages in four sizes; developer mode leaves progress untouched',
   );
   await dev.close();
   for (const raw of ['', 'broken', '{"version":99,"keep":"future"}']) {
@@ -237,4 +275,4 @@ try {
   await browser?.close();
   server.kill();
 }
-console.log('PASS B4 progression, queued Web Locks, three aircraft and four-size cards');
+console.log('PASS B4 progression, queued Web Locks, six aircraft and four-size cards');

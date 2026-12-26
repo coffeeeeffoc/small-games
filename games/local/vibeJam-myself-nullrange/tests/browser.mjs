@@ -115,7 +115,7 @@ try {
       'direct entry ' + id,
     );
   }
-  assert.equal(world.modelsLoaded, 21);
+  assert.equal(world.modelsLoaded, 24);
   assert.equal(world.texturesLoaded, 6);
   assert.deepEqual(world.errors, []);
   assert.equal(world.terrainMeshes, 49);
@@ -127,7 +127,7 @@ try {
   assert.ok(world.drawCalls > 0 && world.drawCalls < 200);
   assert.ok(world.triangles > 10000 && world.triangles < 180000);
   report.world = world;
-  check('21 native GLB Prefabs + 6 textures loaded, collidable terrain and actual GPU counters');
+  check('24 native GLB Prefabs + 6 textures loaded, collidable terrain and actual GPU counters');
   const point = async (x, y) => {
     const s = await snap(),
       v = page.viewportSize();
@@ -500,12 +500,12 @@ try {
           ? { left: 7, top: 13, right: 19, bottom: 31 }
           : { left: 31, top: 7, right: 13, bottom: 19 };
     assert.ok(Math.abs(s.safe.left - 18 - expected.left / s.scale) < 0.1);
-    assert.ok(Math.abs(s.safe.top - 4 - expected.top / s.scale) < 0.1);
+    assert.ok(Math.abs(s.safe.top - expected.top / s.scale) < 0.1);
     assert.ok(Math.abs(s.width - s.safe.right - 18 - expected.right / s.scale) < 0.1);
     assert.ok(Math.abs(s.height - s.safe.bottom - 8 - expected.bottom / s.scale) < 0.1);
     await layout();
     await shot(`safe-home-${width}x${height}`);
-    for (const id of ['settings', 'help', 'online']) {
+    for (const id of ['settings', 'help', 'online', 'prepare']) {
       await tap(id);
       await layout();
       await shot(`safe-${id}-${width}x${height}`);

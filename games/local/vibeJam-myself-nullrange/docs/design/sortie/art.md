@@ -7,7 +7,7 @@
 | 标题 | 无标识战机自右向左压坡转弯，金属轮廓迎光。云层和山脊留出左侧菜单空间。                             | [出击主图](../../../assets/resources/textures/sortie.jpg)                                       |
 | 高空 | 大片积云在高处受暖光照射，地平线保持冷灰雾带。远景不承担碰撞。                                     | [天空](../../../assets/resources/textures/cirrus-panorama.jpg)                                  |
 | 地表 | 俯视针叶林和岩面纹理，随坡度、高度和河道混合。飞行高度、遮挡和触地检测跟随机体及实际高度场。       | [林地](../../../assets/resources/textures/alpine.jpg)、[世界](../../../assets/scripts/World.ts) |
-| 战机 | 保留项目 21 个三维模型和独立机体轮廓。用金属高光、尾焰、翼尖凝迹、破盾和烟雾呈现姿态、速度与受损。 | [模型来源](../../../art/README.md)、[翼尖凝迹](../../../assets/scripts/WingVortices.ts)         |
+| 战机 | 使用项目 24 个三维模型和独立机体轮廓。用金属高光、尾焰、翼尖凝迹、破盾和烟雾呈现姿态、速度与受损。 | [模型来源](../../../art/README.md)、[翼尖凝迹](../../../assets/scripts/WingVortices.ts)         |
 
 [军需物品图集](../../../assets/resources/textures/equipment.png)由 ImageGen 绘制，两种涂装、两种主题色、夜航、尾迹、机库门、贴纸和金币各用独立图像。涂装兑换前仍用游戏内三维机体预览，缩略图不代替真实机体。
 

@@ -1,0 +1,195 @@
+{
+  "ver": "2.3.14",
+  "importer": "gltf",
+  "imported": true,
+  "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13",
+  "files": [],
+  "subMetas": {
+    "58640": {
+      "importer": "gltf-material",
+      "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13@58640",
+      "displayName": "",
+      "id": "58640",
+      "name": "Ivory.material",
+      "userData": {
+        "gltfIndex": 0
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "65753": {
+      "importer": "gltf-material",
+      "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13@65753",
+      "displayName": "",
+      "id": "65753",
+      "name": "Steel.material",
+      "userData": {
+        "gltfIndex": 6
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "9fc5b": {
+      "importer": "gltf-mesh",
+      "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13@9fc5b",
+      "displayName": "",
+      "id": "9fc5b",
+      "name": "Sculpted fuselage.004.mesh",
+      "userData": {
+        "gltfIndex": 0,
+        "triangleCount": 4320
+      },
+      "ver": "1.1.1",
+      "imported": true,
+      "files": [
+        ".bin",
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "0a033": {
+      "importer": "gltf-material",
+      "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13@0a033",
+      "displayName": "",
+      "id": "0a033",
+      "name": "Navy.material",
+      "userData": {
+        "gltfIndex": 1
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "2665e": {
+      "importer": "gltf-material",
+      "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13@2665e",
+      "displayName": "",
+      "id": "2665e",
+      "name": "Glass.material",
+      "userData": {
+        "gltfIndex": 2
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "b0bdd": {
+      "importer": "gltf-material",
+      "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13@b0bdd",
+      "displayName": "",
+      "id": "b0bdd",
+      "name": "Amber.material",
+      "userData": {
+        "gltfIndex": 3
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "77cf4": {
+      "importer": "gltf-material",
+      "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13@77cf4",
+      "displayName": "",
+      "id": "77cf4",
+      "name": "Seam.material",
+      "userData": {
+        "gltfIndex": 4
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "ba68d": {
+      "importer": "gltf-material",
+      "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13@ba68d",
+      "displayName": "",
+      "id": "ba68d",
+      "name": "Cyan.material",
+      "userData": {
+        "gltfIndex": 5
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "b3c4c": {
+      "importer": "gltf-scene",
+      "uuid": "c15745fc-2de9-43d5-a001-8892b681ad13@b3c4c",
+      "displayName": "",
+      "id": "b3c4c",
+      "name": "orca.prefab",
+      "userData": {
+        "gltfIndex": 0
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    }
+  },
+  "userData": {
+    "imageMetas": [],
+    "lods": {
+      "enable": false,
+      "hasBuiltinLOD": false,
+      "options": [
+        {
+          "screenRatio": 0.25,
+          "faceCount": 1
+        },
+        {
+          "screenRatio": 0.125,
+          "faceCount": 0.25
+        },
+        {
+          "screenRatio": 0.01,
+          "faceCount": 0.1
+        }
+      ]
+    },
+    "assetFinder": {
+      "meshes": [
+        "c15745fc-2de9-43d5-a001-8892b681ad13@9fc5b"
+      ],
+      "skeletons": [],
+      "textures": [],
+      "materials": [
+        "c15745fc-2de9-43d5-a001-8892b681ad13@58640",
+        "c15745fc-2de9-43d5-a001-8892b681ad13@0a033",
+        "c15745fc-2de9-43d5-a001-8892b681ad13@2665e",
+        "c15745fc-2de9-43d5-a001-8892b681ad13@b0bdd",
+        "c15745fc-2de9-43d5-a001-8892b681ad13@77cf4",
+        "c15745fc-2de9-43d5-a001-8892b681ad13@ba68d",
+        "c15745fc-2de9-43d5-a001-8892b681ad13@65753"
+      ],
+      "scenes": [
+        "c15745fc-2de9-43d5-a001-8892b681ad13@b3c4c"
+      ]
+    }
+  }
+}

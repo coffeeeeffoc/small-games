@@ -1,13 +1,17 @@
 # 零域上架资料
 
 - `vibeJam-myself-nullrange` · 2026-12-26 · Cocos Creator 3.8.8，手机横屏。TapTap 网页游戏使用 H5 包，微信小游戏保留联调包。
-- [本轮验收](../docs/design/sortie/validation.md)记录实际输入和两端接口验证。录屏与截图使用的 Web 构建指纹为 `b009155d3f38374da1c3a87a1dc4d1f2aec169f4501850f40bedf2d0e2329395`。
+- [本轮验收](../docs/design/sortie/validation.md)记录实际输入和两端接口验证。录屏与截图使用的 Web 构建指纹为 `0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c`。
 - [TapTap 版本发布](https://developer.taptap.cn/v3/492506/app/1206035/store/update)使用上海能工智人科技有限公司名下的应用 `1206035`。首批无广告横屏包体 `372252`，H5 版本 `968983`，上传大小 11900633 字节。
 - 《零域》为商店标题，副标题 NULL RANGE 仅在游戏内展示。V-20261225-1 为「敬请期待」资料版。双端正式版 `V-20261225-2` 的适龄分级为 16 周岁以上。
 - 2026-12-26 00:55（北京时间，平台回执）上传首发横屏包体 `378829`，H5 版本 `981859`。重载 `V-20261225-2` 确认包体、横屏、激励开关、1 张宣传图、5 张截图、2 段视频均保留。开发者认证、AI 接入声明、适龄分级和隐私资质四项均通过。
 - 2026-12-26（北京时间）02:40 提交 Android、iOS 正式上线，智能预审通过。02:46 [版本记录](https://developer.taptap.cn/v3/492506/app/1206035/store/version-records)确认审核通过并上线。[玩家页](https://www.taptap.cn/app/1206035)展示「零域 测试」、五张截图和「打开 APP 试玩」。
 - 12 月 26 日 03:54:45 上传横屏更新包 `379441`，H5 版本 `983106`。04:17 [版本记录](https://developer.taptap.cn/v3/492506/app/1206035/store/version-records)确认 `V-20261226` 已提交正式审核。04:24 审核通过，游戏上线。Android 和 iOS 过审立即上线，小游戏广告开启。保留主视觉和图标，替换全部五张实玩截图、宣传片 `6348086` 和实机录屏 `6348092`。公开试玩页的五个截图标识和顺序与本批一致。
 - 05:10 生产服开放联网。原包自动登录、口令房、准备、重载恢复、战役取消和失活拒绝均通过。使用桌面浏览器模拟触摸，未用手机宿主播放激励视频。
+
+## 六机试飞更新
+
+当前五张实机截图、连续战役录屏、宣传片和简介已换为六机版本。保留图标、推荐语、开发者的话和宣传图。视频转盘每天一次，提供本机练习护盾与导弹。免费及金币转盘仍由原服务结算，正式飞行按基础机型计榜。
 
 ## 本批八类资料
 
@@ -20,7 +24,7 @@
 | 开发者的话   | 已提供 | [开发者的话](copy/developer-note.md)                                                                                                                                                                                                                             | 核对操控和新手建议                    |
 | 图标         | 已提供 | [方图](icon/sortie-1024.png)，1024×1024 PNG，不透明                                                                                                                                                                                                              | 检查尺寸和 RGB 通道                   |
 | 宣传图       | 已提供 | [横版主视觉](promo/images/sortie-1920x1080.jpg)，1920×1080 JPG                                                                                                                                                                                                   | 检查 16:9、标题与边距                 |
-| 宣传视频     | 已提供 | [宣传片](promo/videos/sortie-trailer.mp4)，1280×720，25.97 秒                                                                                                                                                                                                    | H.264/AAC、30 fps，解码并抽帧核对     |
+| 宣传视频     | 已提供 | [宣传片](promo/videos/sortie-trailer.mp4)，1280×720，25.90 秒                                                                                                                                                                                                    | H.264/AAC、30 fps，解码并抽帧核对     |
 | 游戏内截图   | 已提供 | [追击](gameplay/screenshots/sortie-01-pursuit.png)、[掠过山口](gameplay/screenshots/sortie-02-pass.png)、[拦截](gameplay/screenshots/sortie-03-intercept.png)、[锁定](gameplay/screenshots/sortie-04-lock.png)、[越岭](gameplay/screenshots/sortie-05-ridge.png) | 五张 1280×720 PNG，同一画幅，对照实录 |
 | 游戏内录屏   | 已提供 | [连续战役](gameplay/videos/sortie-combat.mp4)，1280×720，19.07 秒                                                                                                                                                                                                | H.264/AAC、30 fps，完整解码，片内连续 |
 

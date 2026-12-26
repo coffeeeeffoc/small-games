@@ -30,6 +30,7 @@ import {
   safeBounds,
   ZERO_INSETS,
   radarContacts,
+  salvageContacts,
   objectiveText,
   navigationTarget,
   engagementHint,
@@ -39,7 +40,6 @@ import type { Insets } from './core/presentation';
 import type { Operations } from './sortie/Operations';
 export type Screen =
   | 'station'
-  | 'supply'
   | 'home'
   | 'missions'
   | 'prepare'
@@ -74,6 +74,34 @@ const center = Label.HorizontalAlign.CENTER,
 export class UI {
   ops!: Operations;
   adReady = false;
+  trial = false;
+  wheelReady = false;
+  spinFrom = 0;
+  wheelAngle = 0;
+  trainingIndex = -1;
+  spinItems: { coins?: number; label?: string }[] = [];
+  spinner(x: number, y: number, reduced = false) {
+    const angle = reduced ? 0 : Date.now() * 0.007;
+    for (let i = 0; i < 10; i++) {
+      const t = angle + (i * Math.PI) / 5;
+      this.circle(
+        x + Math.cos(t) * 9,
+        y + Math.sin(t) * 9,
+        1.5 + i * 0.095,
+        '#8feaff' + (48 + i * 23).toString(16),
+        '',
+      );
+    }
+  }
+  shortcut(id: string, label: string, icon: string, x: number, y: number, disabled = false) {
+    const h = this.touch,
+      cx = x + h / 2,
+      cy = y + h / 2;
+    this.hot(id, label, x, y, h, h, disabled);
+    const active = this.pressed.has(id);
+    this.circle(cx, cy, 17, active ? '#376287ca' : '#0618274a', active ? C.cyan : '#a2cde140');
+    this.icon(icon, cx, cy, 21, disabled ? C.muted : active ? C.cyan : C.white);
+  }
   adBusy = false;
   root: Node;
   camera: Camera;
@@ -453,10 +481,78 @@ export class UI {
         line(0, b - 4, 10, b + 5);
       }
     } else if (id === 'scan') {
-      this.circle(x, y, 9 * k, '', ink, 1.5);
-      this.circle(x, y, 5 * k, '', ink, 1.5);
-      this.circle(x, y, 1.5 * k, ink, '');
-      line(6, -6, 11, -11);
+      poly(
+        [
+          [-10, -9],
+          [-5, -9],
+          [-5, 3],
+          [-3, 6],
+          [3, 6],
+          [5, 3],
+          [5, -9],
+          [10, -9],
+          [10, 4],
+          [6, 10],
+          [-6, 10],
+          [-10, 4],
+        ],
+        '',
+      );
+      for (const d of [-1, 1]) line(5 * d, -4, 10 * d, -4);
+      line(-1, -8, 1, -6);
+      line(1, -6, -1, -3);
+    } else if (id === 'jam') {
+      for (const sign of [-1, 1]) {
+        for (const r of [6, 11]) {
+          line(r * sign, 0, (r - 3) * sign, -r * 0.77);
+          line(r * sign, 0, (r - 3) * sign, r * 0.77);
+        }
+      }
+      this.circle(x, y, 2 * k, ink, '');
+    } else if (id === 'play') {
+      poly([
+        [-6, -9],
+        [9, 0],
+        [-6, 9],
+      ]);
+    } else if (id === 'video') {
+      this.rect(x - 11 * k, y - 8 * k, 22 * k, 16 * k, '', ink);
+      poly([
+        [-3, -4],
+        [4, 0],
+        [-3, 4],
+      ]);
+    } else if (id === 'home') {
+      line(-11, 0, 0, -10);
+      line(0, -10, 11, 0);
+      poly(
+        [
+          [-8, -2],
+          [-8, 9],
+          [-2, 9],
+          [-2, 3],
+          [2, 3],
+          [2, 9],
+          [8, 9],
+          [8, -2],
+          [0, -9],
+        ],
+        '',
+      );
+    } else if (id === 'lock') {
+      this.circle(x, y - 3 * k, 5 * k, '', ink, 1.5 * k);
+      this.rect(x - 8 * k, y - 2 * k, 16 * k, 11 * k, ink, '');
+    } else if (id === 'history') {
+      this.circle(x, y, 10 * k, '', ink, 1.7 * k);
+      line(0, -6, 0, 0);
+      line(0, 0, 5, 3);
+    } else if (id === 'refresh') {
+      for (let i = 0; i < 15; i++) {
+        const t = i * 0.34 + 0.4;
+        line(9 * Math.cos(t), 9 * Math.sin(t), 9 * Math.cos(t + 0.34), 9 * Math.sin(t + 0.34));
+      }
+      line(7, -10, 7, -3);
+      line(7, -3, 0, -4);
     } else if (id === 'shield') {
       poly(
         [
@@ -599,7 +695,7 @@ export class UI {
           : '#27547a'
         : primary
           ? C.amber
-          : '#102b43f2';
+          : '#0c2942ad';
     const cut = Math.min(10, w * 0.12, h * 0.23);
     const top = y + (pressed ? 3 : 1),
       bottom = y + h - 2;
@@ -663,14 +759,14 @@ export class UI {
     amount = 0,
     accent = false,
   ) {
-    const ink = disabled ? C.muted : C.white;
+    const ink = disabled && !accent ? C.muted : C.white;
     r = Math.max(r, this.touch / 2);
     this.hot(id, label, x - r, y - r, 2 * r, 2 * r, disabled, true);
     this.circle(
       x,
       y,
       r,
-      this.pressed.has(id) ? '#456675dd' : '#0a202cbb',
+      this.pressed.has(id) ? '#456675dd' : '#061b285e',
       accent ? C.amber : disabled ? '#8aa7b566' : C.white,
       accent ? 2.4 : 1.2,
     );
@@ -679,15 +775,15 @@ export class UI {
       y,
       r - 4,
       accent ? '#e8942524' : '',
-      disabled ? '#8291aa33' : accent ? '#ffce805d' : '#bbebff44',
+      disabled && !accent ? '#8291aa33' : accent ? '#ffce805d' : '#bbebff44',
     );
     if (!disabled) {
       for (const dir of [-1, 1])
         this.line(x + dir * (r - 5), y, x + dir * (r + 1), y, accent ? C.amber : '#bfdde7', 1.4);
     }
-    this.icon(id, x, y - 7, r * 0.78, ink);
+    this.icon(id === 'scan' && this.ops.fight ? 'jam' : id, x, y - 7, r * 0.78, ink);
     this.text('button:' + id, label, x - r, y + r * 0.475, 12, ink, r * 2, center, true);
-    if (amount > 0) this.arc(x, y, r + 3, amount, disabled ? C.muted : C.amber, 2.5);
+    if (amount > 0) this.arc(x, y, r + 3, amount, disabled && !accent ? C.muted : C.amber, 2.5);
   }
   hud(s: State, practice: boolean, reduced: boolean) {
     const a = this.safe,
@@ -801,7 +897,15 @@ export class UI {
         C.red,
       );
     }
-    this.icon('plane', rx, ry, 11, C.white);
+    if (!duel) {
+      if (s.scanTime > 0) this.circle(rx, ry, (rr - 5) * 0.15, '#5fffe342', C.cyan);
+      for (const p of salvageContacts(s)) {
+        const dx = rx + p.x * (rr - 5),
+          dy = ry + p.y * (rr - 5);
+        this.rect(dx - 2, dy - 2, 4, 4, p.near ? '#8bffde' : C.cyan, '#062e41');
+      }
+    }
+    this.icon('plane', rx, ry, 10, C.white);
     const edge = this.touch,
       py = Math.max(y, this.capsule);
     this.hot('pause', '暂停', a.right - edge, py, edge, edge);
@@ -810,7 +914,7 @@ export class UI {
       py + 2,
       edge - 4,
       edge - 4,
-      this.pressed.has('pause') ? '#337da2' : '#091c2dc5',
+      this.pressed.has('pause') ? '#337da2' : '#091c2d68',
       C.edge,
       6,
     );
@@ -925,12 +1029,22 @@ export class UI {
     );
     this.actionCircle(
       'scan',
-      s.scanTime > 0 ? '扫描中' : s.scanCooldown > 0 ? `${Math.ceil(s.scanCooldown)}s` : '扫描',
+      s.scanTime > 0
+        ? (duel ? '干扰' : '磁吸') + Math.ceil(s.scanTime)
+        : s.scanCooldown > 0
+          ? `${Math.ceil(s.scanCooldown)}s`
+          : duel
+            ? '干扰'
+            : '磁吸',
       fx - 72,
       fy - 68,
       26,
       s.scanCooldown > 0,
-      s.scanCooldown / 10,
+      s.scanTime > 0 ? s.scanTime / (duel ? 1.7 : 6) : s.scanCooldown / (duel ? 9 : 10),
+      s.scanTime > 0 ||
+        (duel
+          ? s.noticeTime > 0 && s.notice.includes('导弹接近')
+          : s.pickups.some((item) => distance(item, s.player) < 900)),
     );
     this.rect(fx - 42, fy - 131, 84, 20, '#102538c9');
     this.text(
@@ -1088,7 +1202,11 @@ export class UI {
       s.mission.objective.kind === 'intercept' && nav && s.enemies.some((e) => e.priority)
         ? engagementHint(s, nav.point)
         : s.noticeTime > 0
-          ? s.notice
+          ? duel
+            ? s.notice
+                .replace('扫描可干扰来袭导弹', '干扰可解除导弹追踪')
+                .replace('扫描干扰', '点按干扰')
+            : s.notice
           : '';
     if (message) {
       this.plate(cx - 156, a.bottom - 55, 312, 25, '#102538dc', '', 4);
@@ -1127,6 +1245,10 @@ export class UI {
       if (screen === 'playing') this.hud(s, practice, p.reduced);
       else cockpit(this, screen, s, p, practice);
       if (o.battle) o.overlay(this);
+    }
+    if (o.busy && !o.current && screen !== 'playing') {
+      this.circle(this.width / 2, this.height / 2, 20, '#07192fd6', C.edge);
+      this.spinner(this.width / 2, this.height / 2, p.reduced);
     }
     for (const [id, l] of this.labels) if (!this.seen.has(id)) l.node.active = false;
   }
