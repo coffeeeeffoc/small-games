@@ -26,6 +26,7 @@ export class Paint {
   min: number;
   top: number;
   headerRight: number;
+  menuRight: number;
   theme: number;
   accent: number;
   c: Ink;
@@ -41,6 +42,7 @@ export class Paint {
     this.top = Math.max(12, (this.h - 645) * 0.125);
     const m = v.menu;
     if (m) this.top = Math.max(this.top, (m.safeTop - this.oy) / this.z + 6);
+    this.menuRight = m ? (m.right - this.ox) / this.z : Infinity;
     this.headerRight =
       m &&
       m.top < this.oy + (this.top + 55) * this.z &&
@@ -320,12 +322,13 @@ export class Paint {
   header(title: string, right?: [string, string, number], back = 'nav:back') {
     const y = this.top + 26;
     this.icon(back, '返回', -1, 42, y);
-    const end = this.headerRight - (right ? 55 : 0);
+    const split = this.headerRight < 215 && this.menuRight < 310;
+    const end = this.headerRight - (right && !split ? 55 : 0);
     const center = Math.min(195, (end + 76) / 2),
       max = Math.min(235, end - 76);
     this.text(title, center, y + 2, 24, '#071733', max);
     this.text(title, center, y, 24, MILK, max);
-    if (right) this.icon(...right, this.headerRight - 24, y);
+    if (right) this.icon(...right, split ? 347 : this.headerRight - 24, y);
   }
   card(
     id: string,

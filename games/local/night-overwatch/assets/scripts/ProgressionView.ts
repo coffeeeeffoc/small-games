@@ -14,17 +14,20 @@ const color=(hex:string)=>new Color().fromHEX(hex);
 const names:Record<string,[string,string]>={modes:['开始行动','DEPLOY'],loadout:['作战配置','LOADOUT'],shop:['军需商店','ARMORY'],supply:['补给','SUPPLY & WHEEL'],growth:['等级成长','GROWTH & SKILLS'],tasks:['任务','TASKS'],inbox:['消息中心','MESSAGES'],warehouse:['我的仓库','WAREHOUSE'],craft:['碎片合成','FRAGMENT WORKSHOP'],receipts:['开箱记录','OPENING HISTORY'],checkin:['每日签到','DAILY CHECK-IN'],probability:['概率与内容','CONTENTS & ODDS']};
 const rarity=['普通','精良','稀有','史诗'],rarityEn=['Common','Fine','Rare','Epic'],rarityColor=['#b8c0c7','#74cf9c','#69b7ff','#d08aff'];
 
-export function homeHeaderLayout(h: Pick<HUD, 'w' | 'h' | 'safe' | 'buttons'>, hasNews: boolean) {
+export function homeHeaderLayout(h: Pick<HUD, 'w' | 'h' | 'safe' | 'buttons' | 'capsuleRect'>, hasNews: boolean) {
   const w=h.w,left=h.safe.left+Math.max(12,w*.016),right=w-h.safe.right-Math.max(12,w*.016);
   const bar=Math.max(48,h.h*.115),settingsX=h.buttons.find(b=>b.id==='settings')?.x??right-44;
   const tapHeader=!!(globalThis as any).SmallGamesTapViewport;
-  const compactHeader=w<1280||(tapHeader&&settingsX-left<960),tightHeader=w<700||(tapHeader&&settingsX-left<546),inboxW=compactHeader?46:132,coinW=compactHeader?88:150;
+  const hole=tapHeader&&h.capsuleRect&&h.capsuleRect.right+8<settingsX&&h.capsuleRect.bottom>h.safe.top&&h.capsuleRect.top<bar+h.safe.top ? h.capsuleRect : undefined;
+  const compactHeader=!!hole||w<1280||(tapHeader&&settingsX-left<960),tightHeader=!!hole||w<700||(tapHeader&&settingsX-left<546),inboxW=compactHeader?46:132,coinW=compactHeader?88:150;
   const noticeX=settingsX-inboxW*2-12,coinX=(compactHeader||hasNews?settingsX-inboxW-6:noticeX)-coinW-8;
   const entryRight=tightHeader?settingsX-inboxW-6:coinX;
-  const playersW=tapHeader&&compactHeader?Math.max(44,Math.min(112,entryRight-left-224)):compactHeader?112:158;
-  const profileW=Math.max(44,Math.min(tightHeader?100:compactHeader?140:w*.25,entryRight-left-(compactHeader?152+playersW:376)-4));
+  const free=hole?hole.left-8-left:entryRight-left;
+  const playersW=hole?Math.max(44,Math.min(112,free-152)):tapHeader&&compactHeader?Math.max(44,Math.min(112,entryRight-left-224)):compactHeader?112:158;
+  const profileW=Math.max(44,Math.min(tightHeader?100:compactHeader?140:w*.25,hole?free-playersW-56:entryRight-left-(compactHeader?152+playersW:376)-4));
   let x=left+profileW+4;
   const entries=([['friends',compactHeader?44:64],['players',playersW],['chat',compactHeader?44:64],['ranking',compactHeader?48:74]] as const).map(([panel,w])=>{
+    if(hole&&panel==='chat')x=hole.right+8;
     const bounds={panel,x,y:h.safe.top+3,w,h:Math.max(44,bar-6)};x+=w+4;return bounds;
   });
   return {bar,settingsX,compactHeader,tightHeader,inboxW,coinW,noticeX,coinX,profileW,entries};
@@ -217,6 +220,9 @@ export class ProgressionView {
   private ticker(y:number,hitRight:number){
     const news=this.q.assets?.announcements||[];if(!news.length)return 0;
     const l=this.left,r=hitRight,sh=this.low?24:30,badge=this.low?54:68,vx=l+badge+8,vw=r-l-badge-34;
+    const start=y;
+    const menu=(globalThis as any).SmallGamesTapViewport&&this.h.capsuleRect;
+    if(menu&&l<menu.right&&r>menu.left&&y+2<menu.bottom&&y+46>menu.top)y=menu.bottom;
     this.h.gradient(this.g,l,y+2,r-l,sh,'#3a2608ee','#150d03ee',5,6);this.h.rect(this.g,l,y+2,r-l,sh,'#00000000','#e5bd7199',5);
     this.h.rect(this.g,l+3,y+5,badge,sh-6,'#e5bd71',undefined,3);
     this.label(this.t('公告','NEWS'),l+3,y+5,badge,sh-6,25,'#2a1a05',true);
@@ -238,7 +244,7 @@ export class ProgressionView {
     this.loop(track,track).to((x-to)/speed,{position:new Vec3(to,0,0)}).call(()=>{track.setPosition(from,0);this.loop(track,track).to(span/speed,{position:new Vec3(to,0,0)}).set({position:new Vec3(from,0,0)}).union().repeatForever().start();}).start();
     // The 44px hit area grows downward only: the header above and the version button keep their own taps.
     this.h.button('qm:announcements','',l,y+2,hitRight-l,44,this.n);this.h.buttons.at(-1)!.visual={x:l,y:y+2,w:r-l,h:sh};
-    return sh+4;
+    return y-start+sh+4;
   }
   private modes(){
     const q=this.q,l=this.left,r=this.right,y=this.top+Math.max(12,this.height*.04),bottom=this.bottom-58,gap=Math.max(8,this.w*.016),cw=(r-l-gap*2)/3,ch=bottom-y-12;

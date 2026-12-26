@@ -29,7 +29,7 @@ export function drawHome(c: CarromTable, v: TableView, preview = false) {
   side('背包', 'wardrobe', true, 1, go('bag'));
   side('在线玩家', 'head-girl', true, 2, () => c.overlay.open('online'), c.lobbyData?.onlineCount);
   side('选择玩法', 'play-modes', true, 3, go('modes'));
-  v.targets.push({ name: '我的会所', x: 8, y: 3, w: 134, h: 46, fn: go('club') });
+  v.targets.push({ name: '我的会所', x: 8, y: 3, w: v.headerEnd(142, 3) - 8, h: 46, fn: go('club') });
   const roomResume = c.community.enabled && (room || c.community.rooms.recoverable);
   // Keep the main action and navigation fixed, even with two resumable games.
   const y = h * 0.738;

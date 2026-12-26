@@ -42,6 +42,7 @@ export class Hud {
   top = 0;
   bottom = 0;
   headerRight = 380;
+  menuRight = Infinity;
   k = 1;
   dx = 0;
   prev = -1;
@@ -82,6 +83,7 @@ export class Hud {
     this.bottom = Math.min(60, padding[1]);
     this.k = Math.min(1, (h - this.top - this.bottom) / 610);
     this.dx = (w - w * this.k) / 2;
+    this.menuRight = tap ? (tap.menu.right - this.dx) / this.k + 7 : Infinity;
     this.headerRight = tap
       ? (tap.rightAt(this.dx + 380 * this.k, this.top + 6 * this.k, 62 * this.k) - this.dx) / this.k
       : 380;

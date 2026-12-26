@@ -426,7 +426,9 @@ export function aimAt(x, y, s, h) {
 function heads(u, s, a) {
   const rush = s.mode === 'rush';
   const pauseX = u.headerRight - 54;
-  const col = (pauseX - 24) / 3;
+  const split = u.splitHeader;
+  const col = split ? (u.tap.rightAt(383, 4, 54) - 14) / 2 : (pauseX - 24) / 3;
+  const compact = split || pauseX < 329;
   const score = (x, w = 112) => {
     u.panel(x, 10, w, 37, 17, 'paper', 3);
     u.icon(1, x + 19, 28, 27);
@@ -438,28 +440,26 @@ function heads(u, s, a) {
     score(9, Math.min(108, col));
     const center = 9 + col * 1.5 + 5;
     u.panel(
-      pauseX < 329 ? center - 31 : 125,
+      compact ? center - 31 : 125,
       10,
-      pauseX < 329 ? 62 : 76,
+      compact ? 62 : 76,
       37,
       17,
       remaining <= 10 ? 'rose' : 'night',
       3,
     );
-    u.text(
-      Math.max(0, Math.ceil(remaining)) + ' s',
-      pauseX < 329 ? center : 163,
-      29,
-      19,
-      '#fffbe2',
-    );
-    const x = pauseX < 329 ? pauseX - col - 5 : 210,
+    u.text(Math.max(0, Math.ceil(remaining)) + ' s', compact ? center : 163, 29, 19, '#fffbe2');
+    const x = split
+        ? Math.max(u.tap.menu.right + 8, pauseX - col - 5)
+        : compact
+          ? pauseX - col - 5
+          : 210,
       w = pauseX - x - 6;
     u.panel(x, 10, w, 37, 17, 'paper', 3);
     u.icon(8, x + 19, 29, 28);
     u.text(
       opponent?.score ?? '—',
-      pauseX < 329 ? x + w / 2 + 14 : 281,
+      compact ? x + w / 2 + 14 : 281,
       30,
       19,
       '#aa391c',
@@ -491,25 +491,26 @@ function heads(u, s, a) {
       u.text(remaining <= 0 ? '核对双方成绩…' : a.syncIssue, 195, 75, 14, 'white');
     }
   } else {
-    const w = pauseX < 329 ? col : 93;
+    const w = compact ? col : 93;
     u.panel(9, 10, w, 37, 17, 'paper', 3);
     for (let i = 0; i < 3; i++)
       u.alpha(i < s.lives ? 1 : 0.16, () =>
-        u.icon(12, pauseX < 329 ? 9 + ((i + 0.5) * w) / 3 : 30 + i * 26, 28, Math.min(26, w / 3)),
+        u.icon(12, compact ? 9 + ((i + 0.5) * w) / 3 : 30 + i * 26, 28, Math.min(26, w / 3)),
       );
-    const x = pauseX < 329 ? 14 + col : 110;
-    u.panel(x, 10, pauseX < 329 ? col : 102, 37, 17, 'paper', 3);
-    u.avatar(pauseX < 329 ? x + 18 : 131, 28, 29, a.face);
+    const x = compact ? 14 + col : 110;
+    u.panel(x, 10, compact ? col : 102, 37, 17, 'paper', 3);
+    u.avatar(compact ? x + 18 : 131, 28, 29, a.face);
     u.text(
       s.mode === 'endless' ? s.totalRescued : s.rescued + '/' + s.target,
-      pauseX < 329 ? x + col / 2 + 15 : 176,
+      compact ? x + col / 2 + 15 : 176,
       30,
       20 + 2 * a.fx.pop,
       ink,
       'center',
       Math.min(55, col - 33),
     );
-    if (pauseX < 329) score(19 + col * 2, col);
+    if (split) score(u.tap.menu.right + 8, pauseX - u.tap.menu.right - 14);
+    else if (pauseX < 329) score(19 + col * 2, col);
     else score(220, 103);
     const name = a.practice
       ? '试玩'

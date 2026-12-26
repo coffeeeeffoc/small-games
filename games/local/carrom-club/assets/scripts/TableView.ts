@@ -269,7 +269,10 @@ export class TableView {
   h = 780;
   width = 390;
   bleedTop = 0;
-  tap?: { rightAt(x: number, y: number, h: number): number };
+  tap?: {
+    rightAt(x: number, y: number, h: number): number;
+    below(x: number, y: number, w: number, h: number): number;
+  };
   headerEnd(x: number, y: number) {
     return this.tap?.rightAt(x, y, 46) ?? x;
   }
@@ -544,13 +547,15 @@ export class TableView {
   }
   homeBar(balance: number | string, cleared: number, stars: number, settings: () => void, player = '棋社棋手') {
     const g = node(this.layer, '棋友状态').addComponent(Graphics);
-    const gear = this.headerEnd(383, 4) - 46;
-    if (gear < 337) {
+    const edge = this.headerEnd(383, 4);
+    const split = edge < 212 && this.tap?.below(337,4,46,46) === 4;
+    const gear = (split ? 383 : edge) - 46;
+    if (edge < 383) {
       // Keep the avatar and both counters in the free part of the first row.
       this.portrait(32,29,23);
-      const cell = (gear - 68) / 2;
+      const cell = split ? Math.min(70, edge-62) : (gear - 68) / 2;
       for (const [i, value] of [stars, balance].entries()) {
-        const x = 62 + i * cell;
+        const x = split && i ? gear - cell - 4 : 62 + i * cell;
         rect(g,x,12,cell-4,32,this.theme.bright,16);
         rect(g,x+2,14,cell-8,28,this.theme.dark,14);
         this.emblem(i ? 'currency' : 'gold-crown',x+13,28,25);
@@ -867,7 +872,8 @@ export class TableView {
   }
   header(title: string, hint: string, back?: () => void) {
     if (back) this.button('‹', 8, 7, 46, 46, back);
-    this.text(title, 65, 5, this.headerEnd(this.width-65, 5)-65, 50, 25, '#fff0ce');
+    const room = this.headerEnd(this.width-65, 5)-65;
+    this.text(title, 65, 5, room, 50, room < 118 ? 17 : 25, '#fff0ce');
     if (hint) this.text(hint, 22, 72, 347, 49, 16, muted, true);
   }
   glyph(parent: Node, id: string, x: number, y: number, scale = 1) {

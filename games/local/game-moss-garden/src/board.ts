@@ -223,9 +223,10 @@ export function boardPage(u: Paint) {
         ? '每日一题'
         : (v.practice ? '试玩 · ' : v.challenge ? '挑战 · ' : '') + '第 ' + n + ' 关';
   const header = u.top + 26;
-  const right = u.headerRight - 24,
-    labelX = (42 + right) / 2,
-    labelWidth = Math.min(232, right - 108);
+  const split = u.headerRight < 210 && u.menuRight < 310;
+  const right = split ? 347 : u.headerRight - 24,
+    labelX = split ? (u.headerRight + 74) / 2 : (42 + right) / 2,
+    labelWidth = split ? u.headerRight - 74 : Math.min(232, right - 108);
   u.text(title, labelX, header + 2, 24, '#091633', labelWidth);
   u.text(title, labelX, header, 24, MILK, labelWidth);
   if (result) {

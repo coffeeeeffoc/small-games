@@ -1112,8 +1112,10 @@ export class CarromTable extends Component {
       this.hud();
       return;
     }
-    const gear = v.headerEnd(377, 5) - 46;
-    v.text(title,72,9,gear-85,47,22,'#fff2d4');
+    const edge = v.headerEnd(377, 5);
+    const split = edge < 210 && v.tap?.below(331, 5, 46, 46) === 5;
+    const gear = (split ? 377 : edge) - 46;
+    v.text(title, split ? 8 : 72,9,split ? edge - 12 : gear-85,47,split ? 17 : 22,'#fff2d4');
     v.settingsButton(gear,5,() => this.openSettings());
     v.plate('blue',27,75,183,46);
     v.plate('red',195,75,166,46);

@@ -94,7 +94,8 @@ export class OrbitPages extends OrbitPanel {
     const sw = headerWidth < w && headerWidth < 290 ? 44 : Math.max(44, size - 3);
     const gapX = headerWidth < w && headerWidth < 290 ? 4 : 7;
     const small = headerWidth < w && headerWidth < size + 214;
-    const keysWidth = small ? sw : 3 * sw + 2 * gapX;
+    const moveHelp = small && headerWidth < size + sw + 67;
+    const keysWidth = moveHelp ? 0 : small ? sw : 3 * sw + 2 * gapX;
     const moneyWidth = headerWidth === w ? w - size - 156 : headerWidth - size - 12 - keysWidth;
     this.coins('daily', x + size + 6, top - 22, Math.min(111, moneyWidth));
     const rowY = small && g.tap ? g.tap.below(x + w - 2 * sw - gapX, y, 2 * sw + gapX, sw) : y;
@@ -104,8 +105,11 @@ export class OrbitPages extends OrbitPanel {
       ['help', '玩法指南', 'help'],
     ].entries()) {
       const splitRow = small && i < 2;
-      const bx = x + (splitRow ? w : headerWidth) - sw - (sw + gapX) * (small && i === 2 ? 0 : i);
-      const by = splitRow ? rowY : top - sw * 0.5;
+      const bx =
+        moveHelp && i === 2
+          ? x + w - sw
+          : x + (splitRow ? w : headerWidth) - sw - (sw + gapX) * (small && i === 2 ? 0 : i);
+      const by = moveHelp && i === 2 ? rowY + sw + gapX : splitRow ? rowY : top - sw * 0.5;
       u.key(id, name, symbol, bx, by, sw, sw, 'quiet');
       if (id === 'mail' && c.unread)
         u.dot(bx + sw - 5, by + sw * 0.13, 5, '#ff6378', '#fff1ac', 1, 4);

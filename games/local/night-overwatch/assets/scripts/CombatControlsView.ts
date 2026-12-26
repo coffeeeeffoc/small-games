@@ -267,19 +267,21 @@ export class CombatControlsView {
     const top = this.hud.safe.top;
     const small = this.hud.mouseDesktop;
     const settingsX =
-      this.hud.topRight(top + 2, 44) -
+      this.hud.topRight(top + 2, 44, 12, this.hud.screenControl ? 242 : 190) -
       44 -
       (!sys.isBrowser && this.hud.touch && !this.hud.nativeCapsule ? 88 : 0) -
       (this.hud.screenControl ? 52 : 0);
     const sensorX = settingsX - 56;
     const statusX = sensorX - 86;
     const statsX = left + 64;
+    const tap = (globalThis as any).SmallGamesTapViewport;
+    const statsEnd = tap ? Math.min(statusX, this.hud.topRight(top + 2, 44)) : statusX;
     this.hud.live(
       'health',
-      (statsX + statusX - 6) / 2,
+      (statsX + statsEnd - 6) / 2,
       top + 24,
       this.hud.compact ? 11 : 13,
-      Math.max(80, statusX - statsX - 6),
+      Math.max(80, statsEnd - statsX - 6),
       28,
     );
     this.hud.labels.get('health')!.enableWrapText = false;
@@ -291,7 +293,14 @@ export class CombatControlsView {
     this.hud.live('status', statusX + 40, top + 24, 11, 80, 28, C.white);
     this.hud.button('sensor', '', sensorX, top + 2, 50, 44).fontSize = 11;
     this.hud.button('settings', '', settingsX, top + 2, 44, 44, this.hud.globalControls);
-    this.hud.button('layoutDone', this.hud.t('完成布局', 'DONE'), width / 2 - 70, top + 2, 140, 44);
+    this.hud.button(
+      'layoutDone',
+      this.hud.t('完成布局', 'DONE'),
+      width / 2 - 70,
+      tap?.project(width, height)?.below(width / 2 - 70, top + 2, 140, 44) ?? top + 2,
+      140,
+      44,
+    );
     if (this.hud.screenControl)
       this.hud.button('screen', '', settingsX + 52, top + 2, 44, 44, this.hud.globalControls);
     this.hud.live(

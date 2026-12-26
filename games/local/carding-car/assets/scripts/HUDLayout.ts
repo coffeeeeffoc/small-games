@@ -15,7 +15,7 @@ export const readyLayout = {
 };
 export function menuShift() {
   const tap = (globalThis as any).SmallGamesTapViewport?.project(960, 540);
-  return tap ? tap.rightAt(934, 22, 48) - 934 : 0;
+  return tap && tap.below(660, 22, 274, 48) > 22 ? tap.rightAt(934, 22, 48) - 934 : 0;
 }
 export const settingsLayout = {
   get open() {

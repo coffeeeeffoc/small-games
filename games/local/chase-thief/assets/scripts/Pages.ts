@@ -34,14 +34,16 @@ function home(p: Paint, g: ChaseGame) {
     p.text(count + ' / ' + CASES.length * 3, 119, 48, 13, '#ffefb3', 54);
   }
   p.hit('profile', '个人名片', 12, 10, compact ? 56 : 146, 57);
-  const mail = end - 77;
-  coins(p, g, compact ? 74 : 166, 20, compact ? Math.min(132, mail - 102) : 108);
+  const split = end < 220 && g.hud.menuRight <= 280;
+  const right = split ? 380 : end;
+  const mail = right - 77;
+  coins(p, g, compact ? 74 : 166, 20, split ? end - 74 : compact ? Math.min(132, mail - 102) : 108);
   if (local) {
     p.hit('help', '玩法说明', mail - 22, 16, 44, 44);
     p.disc(mail, 38, 44, true);
     p.glyph('help', mail, 38, 23, ink);
   } else p.roundButton('mail', '信箱与公告', 6, mail, 38, 44, 'blue', net.unread);
-  p.roundButton('settings', '设置', 7, end - 24, 38, 45);
+  p.roundButton('settings', '设置', 7, right - 24, 38, 45);
   const safeTop = g.hud.top / g.hud.k;
   const logoW = Math.max(141, Math.min(253, (h * 0.318 - 71 - safeTop * 0.37) * 1.53));
   p.image('title', 0, 195 - logoW / 2, 69 + bob * 2, logoW, (logoW * 2) / 3, 0, false);

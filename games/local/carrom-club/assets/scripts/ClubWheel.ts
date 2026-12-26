@@ -504,20 +504,27 @@ export class ClubWheel {
       size = Math.min(1, 0.89 + extra * 0.0008);
     const light = backdrop(v, cy, reduced);
     const g = paint(v.layer, '转盘导航');
-    rect(g, 125, 12, 140, 38, v.theme.trim + '55', 19);
-    rect(g, 126, 13, 138, 36, v.theme.base, 18);
-    v.emblem('coin', 151, 31, 32);
-    v.text(c.coinsKnown ? String(w.balance) : '—', 170, 12, 82, 38, 20, '#ffe286');
-    for (const x of [34, 356]) {
+    const edge = v.headerEnd(382, 5);
+    const split = edge < 210 && v.tap?.below(330, 5, 52, 52) === 5;
+    const infoX = split ? 356 : edge - 26;
+    const coinEnd = Math.min(265, split ? edge : infoX - 33);
+    const coinWidth = Math.min(140, coinEnd - 64);
+    const coinX = coinEnd - coinWidth;
+    rect(g, coinX, 12, coinWidth, 38, v.theme.trim + '55', 19);
+    rect(g, coinX+1, 13, coinWidth-2, 36, v.theme.base, 18);
+    const small = coinWidth < 110;
+    v.emblem('coin', coinX + (small ? 14 : 26), 31, small ? 24 : 32);
+    v.text(c.coinsKnown ? String(w.balance) : '—', coinX+(small?27:45), 12, coinWidth-(small?31:58), 38, small?16:20, '#ffe286');
+    for (const x of [34, infoX]) {
       rect(g, x - 21, 10, 42, 42, v.theme.trim + '54', 14);
       rect(g, x - 20, 11, 40, 40, v.theme.panel, 13);
     }
     line(g, 37, 21, 27, 31, 3, '#fff3db');
     line(g, 27, 31, 37, 41, 3, '#fff3db');
     v.targets.push({ name: '‹', x: 8, y: 5, w: 52, h: 52, fn: () => c.back() });
-    ring(g, 356, 31, 13, 2, '#fff0d2');
-    v.text('i', 337, 11, 38, 39, 20, '#fff0d2');
-    if (!busy) v.targets.push({ name: '奖品概率', x: 330, y: 5, w: 52, h: 52, fn: () => show('odds') });
+    ring(g, infoX, 31, 13, 2, '#fff0d2');
+    v.text('i', infoX - 19, 11, 38, 39, 20, '#fff0d2');
+    if (!busy) v.targets.push({ name: '奖品概率', x: infoX - 26, y: 5, w: 52, h: 52, fn: () => show('odds') });
     heading(v, 83 + extra * 0.19, reduced, !this.animate);
     // Keep the winning gift under the pointer when the next pool is already complete.
     const completed = !!this.award?.id && prizes[this.award.index]?.coins > 0;

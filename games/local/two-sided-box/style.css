@@ -1204,7 +1204,9 @@ html[data-touch-landscape="true"] .game-layout{padding-top:0}
 html[data-touch-landscape="true"] canvas[data-face-board]{height:210px}
 
 @media (orientation: landscape) {
-  html[data-tap-viewport]:not([data-rotated="true"]) :is(.masthead) {
+  html[data-tap-viewport]:not([data-rotated="true"]):not([data-interior-menu]) .masthead {
     padding-right: var(--tap-menu-right);
   }
+  html[data-interior-menu] .header-actions { justify-content: flex-start; }
+  html[data-interior-menu] .chapter-button { order: 1; margin-left: auto; }
 }

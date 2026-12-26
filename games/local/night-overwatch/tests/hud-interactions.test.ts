@@ -193,6 +193,40 @@ test('control sizes keep touch targets reachable and paused layout mode exposes 
  inset=0;
 });
 
+test('TapTap H5 reserves the actual menu rectangle without shifting the home row', () => {
+ const getSafe = cc.sys.getSafeAreaRect, root = globalThis as any;
+ try {
+  for (const [width, height] of [[568,320],[800,366],[920,430]]) for (const centered of [false,true]) {
+   Object.assign(frame,{width,height});
+   const left=centered ? width/2-50 : width-112;
+   const menu={left,right:left+100,top:20,bottom:52}, hole={x:left,y:20,w:100,h:32};
+   cc.sys.getSafeAreaRect=()=>({x:40,y:0,width:width-40,height:height-56});
+   root.innerWidth=width;root.innerHeight=height;
+   root.SmallGamesTapViewport={top:0,menu,project:()=>({
+    below:(x:number,y:number,w:number,h:number)=>overlaps({x,y,w,h},hole)?menu.bottom+4:y,
+   })};
+   const hud=new HUD(new SceneNode()),sim=new Simulation(),online=new Online({getItem:()=>null,setItem(){}},()=>{});
+   hud.touch=true;online.available=true;online.assets=assetFixture();hud.online=online;
+   hud.quartermaster=new Quartermaster(online,{getItem:()=>null,setItem(){},removeItem(){}});
+   hud.update(sim,world);
+   assert.equal(hud.safe.left,40);assert.equal(hud.safe.top,0);
+   const buttons=hud.buttons.filter((b:any)=>b.label.node.activeInHierarchy);
+   const gear=buttons.find((b:any)=>b.id==='settings');
+   assert(gear && gear.y<10,'settings stays on the first row');
+   for(const b of buttons){
+    const tag=width+'/'+centered+'/'+b.id;
+    assert(b.x>=40&&b.x+b.w<=width&&!overlaps(b,hole),tag+' avoids notch and menu');
+    assert(!buttons.some((other:any)=>other!==b&&overlaps(b,other)),tag+' separated');
+   }
+   sim.start();sim.pause('settings',true);hud.layoutEditing=true;hud.update(sim,world);
+   const done=hud.buttons.find((b:any)=>b.id==='layoutDone');
+   assert(done&&!overlaps(done,hole));
+  }
+ } finally {
+  cc.sys.getSafeAreaRect=getSafe;delete root.innerWidth;delete root.innerHeight;delete root.SmallGamesTapViewport;
+ }
+});
+
 test('high physical top insets and full capsules cannot push home actions into cards or cover layout controls',()=>{
  const getSafe=cc.sys.getSafeAreaRect;
  try{

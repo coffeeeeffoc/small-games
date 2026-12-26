@@ -133,6 +133,7 @@ function resize() {
     menu = {
       safeTop: (tap.top - bounds.top) * ratio,
       left: (tap.menu.left - bounds.left - 6) * ratio,
+      right: (tap.menu.right - bounds.left + 6) * ratio,
       top: (tap.menu.top - bounds.top - 6) * ratio,
       bottom: (tap.menu.bottom - bounds.top + 6) * ratio,
     };

@@ -6,6 +6,8 @@ export function setupLandscape(root, onResize = () => {}) {
     const width = visualViewport?.width ?? innerWidth, height = visualViewport?.height ?? innerHeight;
     const rotated = mobile && height > width;
     document.documentElement.dataset.rotated = String(rotated);
+    const tap = window.SmallGamesTapViewport;
+    if (tap) document.documentElement.toggleAttribute('data-interior-menu', tap.menu.right + 145 < innerWidth);
     document.documentElement.dataset.touchLandscape = String(mobile);
     document.documentElement.style.setProperty('--play-width', `${rotated ? height : width}px`);
     document.documentElement.style.setProperty('--play-height', `${rotated ? width : height}px`);

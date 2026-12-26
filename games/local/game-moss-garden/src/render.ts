@@ -21,10 +21,11 @@ function home(u: Paint) {
     w = v.meadow.wallet;
   const top = u.top + 24;
   u.icon('home:profile', '我的足迹', goodsArt(w, '兔子'), 42, top, true);
-  const end = Math.min(347, u.headerRight - 24);
-  const help = Math.min(276, end - 54);
-  const balance = Math.min(107, help - 106);
-  const startX = Math.min(88, help - 32 - balance);
+  const split = u.headerRight < 224 && u.menuRight <= 275;
+  const end = split ? 348 : Math.min(347, u.headerRight - 24);
+  const help = split ? end - 54 : Math.min(276, end - 54);
+  const balance = Math.min(107, split ? u.headerRight - 76 : help - 106);
+  const startX = split ? 76 : Math.min(88, help - 32 - balance);
   u.panel(startX, top - 19, balance, 38, 'blue', 20, 'home:balance');
   u.sprite(0, startX + Math.min(23, balance / 4), top, 26);
   u.text(

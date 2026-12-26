@@ -83,8 +83,10 @@ function home(u, a) {
   u.image('title', 195 - w / 2, top + 55 + 2 * sin(t * 1.61), w, w * 0.667);
   sparkle(u, 195 + w * 0.32, top + 64 + w * 0.27, 6 + 4 * sin(t * 3));
   const saved = Object.keys(a.progress.completed).length;
-  const end = Math.min((u.tap?.rightAt(383, top + 4, 54) ?? 383) - 25, 354);
-  const compact = end < 345;
+  const free = u.tap?.rightAt(383, top + 4, 54) ?? 383;
+  const split = free < 224 && u.tap?.below(270, top + 4, 110, 54) === top + 4;
+  const end = split ? 354 : Math.min(free - 25, 354);
+  const compact = split || end < 345;
   const profileRight = compact ? 65 : 132;
   if (!compact) {
     u.panel(24, top + 12, 106, 35, 18, 'paper', 3);
@@ -94,19 +96,24 @@ function home(u, a) {
   u.avatar(35, top + 31, 52, a.face, a.outfit['装饰']);
   u.hit('profile', '我的档案', 7, top + 4, profileRight - 7, 54, () => a.open('profile'));
   const start = profileRight + 12,
-    width = Math.min(120, end - 90 - start);
+    width = Math.min(120, (split ? free - 6 : end - 90) - start);
   u.rect(start, top + 15, width, 31, 16, '#143d60', '#eac785', 1.7);
-  u.icon(7, start + 13, top + 30, 33);
-  u.text(money, start + width / 2, top + 31, 17, '#fffbe6', 'center', Math.min(61, width - 42));
-  u.dot(
-    start + width - 16,
-    top + 30,
-    14,
-    u.grad(top + 16, 28, '#fff087', '#ffa412'),
-    '#724022',
-    1.4,
-  );
-  u.icon('plus', start + width - 16, top + 30, 20, '#146b5a');
+  if (width < 82) {
+    u.icon(7, start + 10, top + 30, 24);
+    u.text(money, start + width / 2 + 9, top + 31, 15, '#fffbe6', 'center', width - 22);
+  } else {
+    u.icon(7, start + 13, top + 30, 33);
+    u.text(money, start + width / 2, top + 31, 17, '#fffbe6', 'center', Math.min(61, width - 42));
+    u.dot(
+      start + width - 16,
+      top + 30,
+      14,
+      u.grad(top + 16, 28, '#fff087', '#ffa412'),
+      '#724022',
+      1.4,
+    );
+    u.icon('plus', start + width - 16, top + 30, 20, '#146b5a');
+  }
   u.hit('balance', '金币与签到', start - 5, top + 7, width + 10, 48, () =>
     a.open('tasks', { tab: 0 }),
   );

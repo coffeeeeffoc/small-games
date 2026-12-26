@@ -44,8 +44,11 @@ export function heading(
 ) {
   p.roundButton('back', '返回', 'back', 38, 38, 48);
   const w = Math.min(210, Math.max(180, title.length * 25 + 48));
-  const right = g.hud.headerRight - 28;
-  p.crest(title, (right + 38) / 2, 45, Math.min(w, right - 104), 23);
+  const split = g.hud.headerRight < 202 && g.hud.menuRight < 315;
+  const right = (split ? 380 : g.hud.headerRight) - 28;
+  if (split)
+    p.outlined(title, (g.hud.menuRight + right - 29) / 2, 38, 16, right - 30 - g.hud.menuRight);
+  else p.crest(title, (right + 38) / 2, 45, Math.min(w, right - 104), 23);
   if (refresh && g.harbor.online) p.roundButton('refresh', '刷新', 'refresh', right, 38, 46);
   else if (g.screen !== 'help' && g.screen !== 'settings')
     p.roundButton('show-help', '玩法说明', 'help', right, 38, 46);
@@ -62,6 +65,12 @@ export function heading(
 }
 export function coins(p: Paint, g: ChaseGame, x: number, y: number, w = 120) {
   p.bevel(x, y, w, 37, 'navy', 18);
+  if (w < 86) {
+    p.icon(8, x + 12, y + 18, 26);
+    p.outlined(g.harbor.wallet.balance, x + w / 2 + 10, y + 18, 16, Math.max(18, w - 25));
+    p.hit('earn', '金币 · 去领任务奖励', x, y - 3, w, 44);
+    return;
+  }
   p.icon(8, x + 15, y + 18, 42);
   p.outlined(g.harbor.wallet.balance, x + w * 0.5 + 2, y + 18, 19, Math.max(26, w - 65));
   p.circle(x + w - 18, y + 18, 13, '#215374', '#f3ca7c', 1.37);

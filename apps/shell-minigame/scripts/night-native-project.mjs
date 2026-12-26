@@ -11,7 +11,7 @@ const normalize = (text) => text.replaceAll('\r\n', '\n');
 const recipe = [
   {
     file: 'assets/scripts/HUD.ts',
-    originalSha256: '5927abdc5e51d175fc45086f67c8466fa1d960e0803b9348c867ab6ae1fe79e7',
+    originalSha256: '185eb904f4787d45402fb2fd50267617aa5fe2c904db5fb699fd6a3a62f15cec',
     changes: [],
   },
   {
@@ -21,7 +21,7 @@ const recipe = [
   },
   {
     file: 'assets/scripts/CombatControlsView.ts',
-    originalSha256: '4b3f4e57877250adcb09254118d3d7012f0de8790a07b2e6b772966fb427a829',
+    originalSha256: '81f05e44fb417d05e3c9d86bdda2a455c8258169f545408a499eec040c2722df',
     changes: [],
   },
   {

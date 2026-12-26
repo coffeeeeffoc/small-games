@@ -101,9 +101,16 @@ export class HUD {
 
   nativeCapsule = false;
   capsuleRect?: CapsuleRect;
-  topRight(y: number, height: number, padding = 12) {
+  topRight(y: number, height: number, padding = 12, groupWidth = 0) {
     const right = this.w - this.safe.right - padding;
     const capsule = this.capsuleRect;
+    if (
+      groupWidth &&
+      (globalThis as any).SmallGamesTapViewport &&
+      capsule &&
+      right - groupWidth >= capsule.right + 8
+    )
+      return right;
     return capsule && y < capsule.bottom + 4 && y + height > capsule.top - 4
       ? Math.min(right, capsule.left - 8)
       : right;

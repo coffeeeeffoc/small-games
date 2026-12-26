@@ -201,9 +201,10 @@ export function drawPlay(p: Paint, g: ChaseGame) {
   const race = r.mode === 'race',
     story = r.mode === 'campaign';
   burst(p, g);
-  const pauseX = g.hud.headerRight - 27;
-  const compact = pauseX < 353;
-  const labelX = compact ? 100 : 146;
+  const split = g.hud.headerRight < 210 && g.hud.menuRight < 312;
+  const pauseX = (split ? 380 : g.hud.headerRight) - 27;
+  const compact = split || pauseX < 353;
+  const labelX = split ? g.hud.menuRight : compact ? 100 : 146;
   const labelWidth = compact ? pauseX - labelX - 32 : 172;
   p.bevel(12, 15, compact ? 80 : 122, 39, 'navy', 20);
   for (let i = 0; i < 3; i++) {

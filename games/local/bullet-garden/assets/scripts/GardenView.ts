@@ -174,6 +174,7 @@ export class GardenView {
   left = 10;
   right = 10;
   headerRight = 380;
+  menuRight = Infinity;
   artCount = ART.length;
   heroRun: any = null;
   heroMotion: any = null;
@@ -300,6 +301,7 @@ export class GardenView {
         if (capsule?.bottom) this.top = Math.max(this.top, capsule.bottom + 8);
       } catch {}
     }
+    this.menuRight = tap ? tap.menu.right + 6 : Infinity;
     this.headerRight = tap ? tap.rightAt(this.w - this.right, this.top, 55) : this.w - this.right;
     this.battle = {
       x: 0,

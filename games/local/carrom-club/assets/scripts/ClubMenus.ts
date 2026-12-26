@@ -237,9 +237,19 @@ export function drawMenu(c: CarromTable) {
       break;
     }
     case 'pause': {
-      v.header('全局设置', '', back);
-      v.emblem('gear',119,30,36);
-      v.button('主题与转场',263,8,116,46,go('appearance'));
+      const end = v.headerEnd(379, 8);
+      if (end < 379) {
+        // The back button and title stay on the left. The action fits beside the
+        // title for a corner menu and to the far right for an interior menu.
+        const action = end < 212 ? 265 : end - 106;
+        v.button('‹', 8, 7, 46, 46, back);
+        v.text('全局设置', 56, 5, Math.min(action - 60, end - 56), 50, 19, '#fff0ce');
+        v.button('主题与转场', action, v.tap?.below(action,8,106,46) ?? 8, 106, 46, go('appearance'));
+      } else {
+        v.header('全局设置', '', back);
+        v.emblem('gear',119,30,36);
+        v.button('主题与转场',263,8,116,46,go('appearance'));
+      }
       const top = h * .119;
       v.plate('mahogany',12,top-9,366,190);
       const space = Math.min(102, (h - top - 380) / 3);

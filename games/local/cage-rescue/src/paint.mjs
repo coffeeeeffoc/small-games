@@ -534,12 +534,18 @@ export class Painter {
       );
     c.restore();
   }
+  get splitHeader() {
+    return this.tap && this.tap.rightAt(383, 4, 54) < 202 && this.tap.below(325, 4, 58, 54) === 4;
+  }
   get headerRight() {
-    return this.tap?.rightAt(383, 4, 54) ?? 383;
+    return this.splitHeader ? 383 : (this.tap?.rightAt(383, 4, 54) ?? 383);
   }
   header(title, back = true, help = null) {
-    const center = Math.min(195, (this.headerRight + 8) / 2);
-    const w = Math.min(center * 2 - 148, clamp(title.length * 23 + 46, 120, 204));
+    const leftEnd = this.splitHeader ? this.tap.rightAt(383, 4, 54) : this.headerRight;
+    const center = this.splitHeader ? (leftEnd + 68) / 2 : Math.min(195, (leftEnd + 8) / 2);
+    const w = this.splitHeader
+      ? leftEnd - 68
+      : Math.min(center * 2 - 148, clamp(title.length * 23 + 46, 120, 204));
     this.part('wing', center, 33, w + 72, 44);
     this.panel(center - w / 2, 9, w, 44, 16, 'paper', 3);
     this.text(title, center, 32, 23, ink, 'center', w - 26, '#fffdf4', 3);
