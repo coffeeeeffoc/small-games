@@ -44,7 +44,7 @@
     ],
     [
       "Hud.ts",
-      "b89907b540d3ae98e43cf394043c9256f5dd283a107d3a1d22304ec0f12d3018"
+      "d03750bef5355bd6204a29c5f98c0a3c94872c5b89d439d44bebe433e96f51d8"
     ],
     [
       "Market.ts",
@@ -60,7 +60,7 @@
     ],
     [
       "Pages.ts",
-      "3579dd6559d535b3391395dc29a3931c6e27ff9ad2b3c9d53ad15c52dc567e9e"
+      "ee89553225a4b3e4887e6b9bd3cabf862fef0a6957951cb62a68629a6dad1633"
     ],
     [
       "Paint.ts",
@@ -68,7 +68,7 @@
     ],
     [
       "Play.ts",
-      "c625f6a646ca49a0043dfc7703b6f4e8994e7062fb279b2d6894034a2940f504"
+      "7764986aa051ad87ebcdd3df8a083f44f615ce276628b2ed6ab09fb07adc87de"
     ],
     [
       "Sculpt.ts",
@@ -88,7 +88,7 @@
     ],
     [
       "Widgets.ts",
-      "d2dd6e4ffbdbd0b9e2b934620c810edbb2fc34f18cc2fee10d030b0e2fd6f6d5"
+      "d3ac9edb8bc753624a60d697fb3aa1e3b2f6d6e99ce8748045b0f0e73bdf117b"
     ],
     [
       "World.ts",
@@ -127,7 +127,7 @@
       "cbe0f2fc59e8cc5e903afe5297b7229b4ed7eeb2d28dc617b5b1d236167ed283"
     ]
   ],
-  "artifactSha256": "5cfd169f3bb4ba7fac1b2a6d28bcca60c71bd413c092d8530e84439ea63ffd3b",
+  "artifactSha256": "743272b541b6b73b7da3ea171f8390e9bccc2c548e6b385bda68593bbc756646",
   "runtimeFiles": [
     {
       "path": "art/charge.wav",
@@ -356,8 +356,8 @@
     },
     {
       "path": "game/Hud.js",
-      "bytes": 8455,
-      "sha256": "ac8f8e00c885da70c2a52ac93583304d7cf098c783951c1f7b21d873707f5c7a"
+      "bytes": 8807,
+      "sha256": "e92f03666bd95d018315ca4c1cc2380342e61ef2b8549d2ed1c05094c532381e"
     },
     {
       "path": "game/Market.js",
@@ -376,8 +376,8 @@
     },
     {
       "path": "game/Pages.js",
-      "bytes": 17365,
-      "sha256": "6466a35f841bacf916857a47d4550d9a89db51ea9fce1dcc3fdf216c71447d77"
+      "bytes": 17711,
+      "sha256": "95c43593ccf5b29750a5c937ce16051606e0be8f9ff0c477319ded97433a5a04"
     },
     {
       "path": "game/Paint.js",
@@ -386,8 +386,8 @@
     },
     {
       "path": "game/Play.js",
-      "bytes": 20286,
-      "sha256": "73168415ec86f1bee04851337ac333f6dd5c1db12d51564a019a8db597481532"
+      "bytes": 20954,
+      "sha256": "8918f917476a5b01b02faa5d874aa86451a8dabae7463b083f61008dc6fb7d9f"
     },
     {
       "path": "game/Sculpt.js",
@@ -421,8 +421,8 @@
     },
     {
       "path": "game/Widgets.js",
-      "bytes": 4094,
-      "sha256": "d9fb691965110f57deab017601061d6312843cb833dfb456d23b3da0c199d053"
+      "bytes": 4611,
+      "sha256": "3faf301138de851ce8c0ac779a9d43216a847b1f3b9c452128d21041557bfa8f"
     },
     {
       "path": "game/World.js",

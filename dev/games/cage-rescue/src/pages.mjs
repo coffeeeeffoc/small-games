@@ -79,22 +79,46 @@ function home(u, a) {
   airman(u, 339 + sin(t * 1.3) * 17, h * 0.32 + 11 * cos(t * 0.91), 1, t, 0.84);
   captain(u, a, -side * 0.047 - 6 + 5 * sin(t * 1.08), heroY, side);
   const w = low ? 226 : Math.min(290, 255 + (h - 735) * 0.26);
-  u.image('title', 195 - w / 2, 55 + 2 * sin(t * 1.61), w, w * 0.667);
-  sparkle(u, 195 + w * 0.32, 64 + w * 0.27, 6 + 4 * sin(t * 3));
+  const top = u.tap?.top || 0;
+  u.image('title', 195 - w / 2, top + 55 + 2 * sin(t * 1.61), w, w * 0.667);
+  sparkle(u, 195 + w * 0.32, top + 64 + w * 0.27, 6 + 4 * sin(t * 3));
   const saved = Object.keys(a.progress.completed).length;
-  u.panel(24, 12, 106, 35, 18, 'paper', 3);
-  u.text('Lv. ' + (saved + 1), 89, 25, 16, ink);
-  u.bar(59, 35, 59, 7, saved === 30 ? 1 : ((saved % 6) + 1) / 6, 'teal');
-  u.avatar(35, 31, 52, a.face, a.outfit['装饰']);
-  u.hit('profile', '我的档案', 7, 4, 125, 54, () => a.open('profile'));
-  u.rect(144, 15, 120, 31, 16, '#143d60', '#eac785', 1.7);
-  u.icon(7, 157, 30, 33);
-  u.text(money, 204, 31, 17, '#fffbe6', 'center', 61);
-  u.dot(248, 30, 14, u.grad(16, 28, '#fff087', '#ffa412'), '#724022', 1.4);
-  u.icon('plus', 248, 30, 20, '#146b5a');
-  u.hit('balance', '金币与签到', 139, 7, 130, 48, () => a.open('tasks', { tab: 0 }));
-  ribbon(u, 'mail', '信箱与公告', 5, 298, 31, () => a.open('mail'), p.unread);
-  ribbon(u, 'settings', '设置', 6, 354, 31, () => a.open('settings'));
+  const free = u.tap?.rightAt(383, top + 4, 54) ?? 383;
+  const split = free < 224 && u.tap?.below(270, top + 4, 110, 54) === top + 4;
+  const end = split ? 354 : Math.min(free - 25, 354);
+  const compact = split || end < 345;
+  const profileRight = compact ? 65 : 132;
+  if (!compact) {
+    u.panel(24, top + 12, 106, 35, 18, 'paper', 3);
+    u.text('Lv. ' + (saved + 1), 89, top + 25, 16, ink);
+    u.bar(59, top + 35, 59, 7, saved === 30 ? 1 : ((saved % 6) + 1) / 6, 'teal');
+  }
+  u.avatar(35, top + 31, 52, a.face, a.outfit['装饰']);
+  u.hit('profile', '我的档案', 7, top + 4, profileRight - 7, 54, () => a.open('profile'));
+  const start = profileRight + 12,
+    width = Math.min(120, (split ? free - 6 : end - 90) - start);
+  u.rect(start, top + 15, width, 31, 16, '#143d60', '#eac785', 1.7);
+  if (width < 82) {
+    u.icon(7, start + 10, top + 30, 24);
+    u.text(money, start + width / 2 + 9, top + 31, 15, '#fffbe6', 'center', width - 22);
+  } else {
+    u.icon(7, start + 13, top + 30, 33);
+    u.text(money, start + width / 2, top + 31, 17, '#fffbe6', 'center', Math.min(61, width - 42));
+    u.dot(
+      start + width - 16,
+      top + 30,
+      14,
+      u.grad(top + 16, 28, '#fff087', '#ffa412'),
+      '#724022',
+      1.4,
+    );
+    u.icon('plus', start + width - 16, top + 30, 20, '#146b5a');
+  }
+  u.hit('balance', '金币与签到', start - 5, top + 7, width + 10, 48, () =>
+    a.open('tasks', { tab: 0 }),
+  );
+  ribbon(u, 'mail', '信箱与公告', 5, end - 56, top + 31, () => a.open('mail'), p.unread);
+  ribbon(u, 'settings', '设置', 6, end, top + 31, () => a.open('settings'));
   const badgeY = startY - (low ? 55 : 83);
   const quick = (id, label, symbol, x, y, fn, badge, caption = label) => {
     u.dot(x, y, 25, '#fff0c4', '#834122', 1.7);

@@ -16,7 +16,7 @@ const select = (v, i) => {
   v.page = 0;
 };
 const upper = (u, id, label, symbol, fn) =>
-  u.btn(id, label, [327, 9, 49, 43], fn, { symbol, icon: 29 });
+  u.btn(id, label, [Math.min(327, u.headerRight - 49), 9, 49, 43], fn, { symbol, icon: 29 });
 function noData(u, msg, y, sub = '') {
   u.panel(22, y, 346, sub ? 117 : 88, 22, 'paper', 4);
   const symbol =

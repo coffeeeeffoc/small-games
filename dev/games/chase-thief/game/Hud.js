@@ -41,6 +41,8 @@ export class Hud {
   key = '';
   top = 0;
   bottom = 0;
+  headerRight = 380;
+  menuRight = Infinity;
   k = 1;
   dx = 0;
   prev = -1;
@@ -76,10 +78,15 @@ export class Hud {
     this.width = w;
     this.height = h;
     const padding = insets(h);
-    this.top = Math.min(125, padding[0]);
+    const tap = !host.wx && host.SmallGamesTapViewport?.project(w, h);
+    this.top = Math.min(125, tap ? tap.top : padding[0]);
     this.bottom = Math.min(60, padding[1]);
     this.k = Math.min(1, (h - this.top - this.bottom) / 610);
     this.dx = (w - w * this.k) / 2;
+    this.menuRight = tap ? (tap.menu.right - this.dx) / this.k + 7 : Infinity;
+    this.headerRight = tap
+      ? (tap.rightAt(this.dx + 380 * this.k, this.top + 6 * this.k, 62 * this.k) - this.dx) / this.k
+      : 380;
     this.root.getComponent(cc.UITransform) .setContentSize(w, h);
     this.root.setPosition(w / 2, h / 2, 0);
     this.camera.node.setPosition(w / 2, h / 2, 1000);

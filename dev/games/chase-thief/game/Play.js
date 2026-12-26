@@ -201,16 +201,28 @@ export function drawPlay(p       , g           ) {
   const race = r.mode === 'race',
     story = r.mode === 'campaign';
   burst(p, g);
-  p.bevel(12, 15, 122, 39, 'navy', 20);
+  const split = g.hud.headerRight < 210 && g.hud.menuRight < 312;
+  const pauseX = (split ? 380 : g.hud.headerRight) - 27;
+  const compact = split || pauseX < 353;
+  const labelX = split ? g.hud.menuRight : compact ? 100 : 146;
+  const labelWidth = compact ? pauseX - labelX - 32 : 172;
+  p.bevel(12, 15, compact ? 80 : 122, 39, 'navy', 20);
   for (let i = 0; i < 3; i++) {
     c.save();
     if (i >= r.health) c.globalAlpha *= 0.225;
-    p.icon(9, 38 + i * 35, 34, 36);
+    p.icon(9, compact ? 27 + i * 25 : 38 + i * 35, 34, compact ? 26 : 36);
     c.restore();
   }
   const remaining = Math.max(0, Math.ceil(r.limit - r.s));
-  p.bevel(146, 15, 172, 39, 'navy', 20);
-  if (story) {
+  p.bevel(labelX, 15, labelWidth, 39, 'navy', 20);
+  if (compact) {
+    const text = story
+      ? '还差 ' + Math.ceil(r.lead) + ' 米'
+      : race
+        ? '剩余 ' + remaining + ' 米'
+        : '得分 ' + r.score;
+    p.outlined(text, labelX + labelWidth / 2, 34, 19, labelWidth - 10, '#ffdf77');
+  } else if (story) {
     p.avatar(164, 34, 46, 5);
     p.text('还差', 213, 34, 15, light, 35);
     p.outlined(Math.ceil(r.lead), 260, 33, 27, 48, '#ffdc78');
@@ -223,7 +235,7 @@ export function drawPlay(p       , g           ) {
     g.duel ? 'exit-race' : 'pause',
     g.duel ? '退出竞速' : '暂停',
     g.duel ? 'cross' : 'pause',
-    353,
+    pauseX,
     34,
     49,
     'navy',
@@ -427,7 +439,15 @@ export function drawResult(p       , g           ) {
   const scene = vs ? (won ? 4 : 3) : won ? 0 : 1;
   p.image('panels', scene, -12, 0, 414, y + 24, 0, true, vs ? 0.5 : won ? 0.53 : 0.44, 0.16);
   p.roundButton('home', '返回首页', 'home', 36, 37, 48, 'navy');
-  p.roundButton('board', w.serviceClosed ? '通关纪录' : '排行榜', 2, 354, 37, 48, 'navy');
+  p.roundButton(
+    'board',
+    w.serviceClosed ? '通关纪录' : '排行榜',
+    2,
+    g.hud.headerRight - 26,
+    37,
+    48,
+    'navy',
+  );
   p.panel(9, y, 372, depth - 14, 24);
   p.crest(headline, 195, y + 4, 275, 30);
   const badge = y + 73 + extra * 0.226;
