@@ -167,6 +167,12 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 
 版本 1 配置继续读取，沿用旧 H5 输出布局。升级版本 2 时将 `adUnits` 放到目标中。
 
+### TapTap H5 顶部安全区
+
+`scripts/h5-taptap-build.mjs` 仅对 `tapViewportGames` 中的 H5 包注入 [tap-viewport.js](../../platforms/h5/tap-viewport.js)。游戏读取 `SmallGamesTapViewport.project` 投影到画布坐标，CSS 走 `[data-tap-viewport]`。在 TapTap 中，顶部环境值可能包含胶囊底边。系统缺口和状态栏约束整行，胶囊只约束与之相交的控件。绘制与触区使用同一计算结果，横向收拢可用 `rightAt`，单个控件下移可用 `below`。没有菜单矩形时用局部保守范围。普通浏览器及微信小游戏保留原安全区路径。
+
+回归用实际 ZIP 对照右上与居中胶囊、缺少定位、横竖屏切换和无宿主环境。除首页外，检查设置、返回、暂停和游戏内仪表，记录真实触区、点击结果和画面。浏览器模拟不能替代宿主真机验收。
+
 ## 输出与验证
 
 版本 2 可用 `outputRoot` 指定公共产物目录，支持绝对路径或相对于工作树根的路径。当前根配置使用 `../small-games-artifacts/outputs`，批次位于 `<outputRoot>/game-builds/<batch>/`。每次构建都会创建新的公共批次，同时更新游戏内的固定目录。省略 `outputRoot` 时默认使用 `outputs/`，H5 还会在游戏内 `dist/h5-packages/<batch>/` 保留历史副本。批次子目录须是普通目录。

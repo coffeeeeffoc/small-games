@@ -84,3 +84,7 @@ pnpm test:dev-mode
 2026-10-14 起取消结算自动广告。提示页新增可选「机关高亮 30 秒」激励位，三级文字提示保持免费；仅配置真实宿主 provider 时显示，取消/失败不发奖。Android 安装式 APK 与签名打包见 [Android 接入说明](android/README.md)，设计和证据见 [本轮方案](docs/design/rewarded-android-2026-10-14/README.md)。
 
 局部设计、实际手机尺寸截图与验证记录见 [本轮验收](docs/design/expansion-2026-10-11/verification.md)。
+
+## 上架资料
+
+[本地素材、运行记录与平台状态](publishing/STATUS.md)

@@ -97,3 +97,7 @@ node games/local/out-of-frame/tests/publishing.browser.mjs
 专项支持 `CHROMIUM_PATH` / `PLAYWRIGHT_EXECUTABLE_PATH` 和 `GAME_URL`，默认启动本款生产构建服务器。报告与桌面/触屏截图位于本游戏 `test-results/publishing/`。验收使用 Chromium 设备模拟，真实手机与渠道 SDK 仍待验证。
 
 可提交的实际截图与报告：[本轮验证记录](docs/verification/2026-10-11-challenge-expansion/README.md)。
+
+## 上架资料
+
+[本地素材、运行记录与平台状态](publishing/STATUS.md)
