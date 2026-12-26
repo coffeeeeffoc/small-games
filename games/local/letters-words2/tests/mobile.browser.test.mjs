@@ -70,12 +70,19 @@ try {
     page.setDefaultTimeout(7000);
     await page.goto(base);
     assert.equal(await page.locator('#board').isVisible(), false, 'homepage keeps gameplay behind its entrance');
-    for (const selector of ['#focus-button', '#islands-button', '#learn-button']) {
+    for (const selector of ['[data-voyage="学习用途"]', '[data-voyage="开始学习"]', '[data-voyage="词库概览"]']) {
       const rect = await page.locator(selector).boundingBox();
       assert.ok(rect && rect.y >= 0 && rect.y + rect.height <= viewport.height, `${selector} is reachable on the first home screen`);
       assert.ok(rect.height >= 44 && rect.width >= 44);
     }
     await screenshot(page, 'home', viewport);
+    for (const selector of ['#focus-button', '#islands-button', '#learn-button']) {
+      const control = page.locator(selector);
+      await control.scrollIntoViewIfNeeded();
+      const rect = await control.boundingBox();
+      assert.ok(rect && rect.width >= 44 && rect.height >= 44, selector);
+      await control.tap({ trial: true });
+    }
     await activate(page, '#islands-button');
     await page.locator('#islands-dialog').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#mini-choices [data-mini]').count(), 3);

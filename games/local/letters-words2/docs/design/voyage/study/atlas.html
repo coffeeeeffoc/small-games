@@ -174,5 +174,12 @@
           })
           .join('') +
         '</section>';
+    if (/^#\d+$/.test(location.hash)) {
+      const page = document.querySelectorAll('section')[Number(location.hash.slice(1))];
+      if (page) {
+        document.body.style.margin = '0';
+        document.body.replaceChildren(page);
+      }
+    }
   </script>
 </html>

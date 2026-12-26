@@ -1,5 +1,12 @@
 # 词屿上架资料
 
+## 2.4.0 学习用途与词库概览
+
+- 北京时间 2026-12-26。[词屿](https://www.taptap.cn/app/987557)应用 ID 为 `987557`，开发者 ID 为 `492506`。游戏提交 `10dd539c7bebf363a630d4d08a4ca3eb7e5a4ab5`。见[画面对照](../docs/design/voyage/study/review.html)与[验证记录](../docs/design/voyage/validation.md)。
+- [正式竖屏 H5](../outputs/check/letters-words2-taptap-h5-production-66e6ce728bff1961.zip)为 69,453,668 字节，SHA-256 为 `66e6ce728bff19617190e284c3e94a7fa892776a5b61913e313823968bb9ea2c`。批次 `20261226T152029727Z-798802`，无开发入口，正式服务、广告位沿用原配置。核对 ZIP 内 2,548 个文件的大小与摘要，TapTap CLI 竖屏预检无警告或违规。
+- [微信测试工程](../outputs/platform-packages/wechat-minigame/game/)批次 `20261226T152637113Z-c7ada0`，主包 2,025,219 字节，词书分包 2,655,532 字节。SDK 模拟通过，未向微信提审。
+- [版本发布](https://developer.taptap.cn/v3/492506/app/987557/store/update)核对时草稿为 `V-20261226`，选择过审后立即发布。上次上线 H5 为 `981155`，包体为 `378468`。本次在本机完成构建与预检，未据此认定平台已受理。
+
 ## 2.3.1 学习日历与拾词修正版
 
 - 北京时间 2026-12-26。[词屿](https://www.taptap.cn/app/987557)应用 ID 为 `987557`，对应提交 `77f9b7cd7fd9f7cd663424be5fdf8cac17408dd7`。见[画面对照与补学示例](../docs/design/voyage/tide/review.html)、[体验与验证](../docs/design/voyage/validation.md)和[数据范围](../docs/design/voyage/data.md)。
@@ -42,16 +49,22 @@
 
 | 类别 | 状态 | 文件与规格 | 检查方法 |
 | --- | --- | --- | --- |
-| 游戏简介 | 已提供 | [简介](copy/introduction.md)，233 字符 | 按实装选词、练习和同题赛入口逐句核对 |
-| 一句话推荐语 | 已提供 | [推荐语](copy/tagline.md)，12 字符 | 一句，与实录中可用玩法对应 |
-| 开发者的话 | 已提供 | [开发者的话](copy/developer-note.md)，138 字符 | 说明单格纠错、看卡和错过复习后的安排 |
+| 游戏简介 | 已提供 | [简介](copy/introduction.md)，222 字符 | 对照四种学习用途、概览、练习与复习入口 |
+| 一句话推荐语 | 已提供 | [推荐语](copy/tagline.md)，13 字符 | 一句，与实录中可用玩法对应 |
+| 开发者的话 | 已提供 | [开发者的话](copy/developer-note.md)，131 字符 | 说明学习用途与自选常用功能 |
 | 图标 | 已提供 | [信使海鸥](icon/ciyu-1024.png)，1024 × 1024 PNG，RGB，无透明通道 | 打开检查海天全幅背景和主体，保留直角，核对小尺寸识别 |
 | 宣传图 | 已提供 | [横版](promo/images/ciyu-landscape.jpg) 1920 × 1080、[方版](promo/images/ciyu-square.jpg) 1440 × 1440，均为 JPG | 分别打开核对标题、构图和画面边缘 |
-| 宣传视频 | 已提供 | [海岛旅程](promo/videos/ciyu-journey-1440x810.mp4)，1440 × 810，25.50 秒，MP4 / H.264，4,369,494 字节 | 横版，海岸插画结合真实预习、配对和查日历片段，逐段抽帧及全片解码 |
+| 宣传视频 | 已提供 | [从预习到复习](promo/videos/ciyu-journey-1440x810.mp4)，1440 × 810，30.60 秒，MP4 / H.264，877,238 字节 | 横版，真实选词、学习与查日历片段，逐段抽帧及全片解码 |
 | 游戏内截图 | 已提供 | 10 张 1080 × 1920 PNG，依次为[拾词](gameplay/screenshots/01-tiles.png)、[词卡](gameplay/screenshots/02-card.png)、[英选中](gameplay/screenshots/03-meaning.png)、[拼写](gameplay/screenshots/04-spelling.png)、[配对](gameplay/screenshots/05-pairs.png)、[语境](gameplay/screenshots/06-context.png)、[音标](gameplay/screenshots/07-phonetics.png)、[选择单元](gameplay/screenshots/08-units.png)、[学习日历](gameplay/screenshots/09-calendar.png)、[复习安排](gameplay/screenshots/10-schedule.png) | 运行 H5 后用手机视口截取实际练习画面。逐张核对场景、文字、尺寸和比例 |
-| 游戏内视频 | 已提供 | [六词拾词](gameplay/videos/ciyu-six-words-1080x1920.mp4)，1080 × 1920，38.27 秒，MP4 / H.264，4,383,945 字节 | Chrome 触屏视口 360 × 640，三倍像素，按录制时间戳编码。从首帧开始拾词，六词全部拼对，演示改单个字母、看词卡和查复习日期，结尾保留结果页。无后贴界面或字幕 |
+| 游戏内视频 | 已提供 | [六词拾词](gameplay/videos/ciyu-six-words-1080x1920.mp4)，1080 × 1920，42.67 秒，MP4 / H.264，2,027,367 字节 | Chrome 触屏视口 360 × 640，三倍像素，按录制时间戳编码。从首帧开始拾词，六词全部拼对，演示改单个字母、看词卡和查复习日期，结尾保留结果页。无后贴界面或字幕 |
 
-## 素材制作与检查记录
+## 2.4 素材制作与检查记录
+
+- 八类资料均可在本目录查看，文件摘要见 [SHA256SUMS](SHA256SUMS)。文案按非空白字符计数，图标、横版封面和方版封面保留原品牌插画。
+- 从本次 ZIP 解包后加载的正式 H5 录制和截图。十张截图为竖屏实机尺寸的浏览器模拟画面。两段视频无声，横版分三段展示用途选择、词卡和复习安排，竖版保留完整六词练习。ffprobe 验证规格，FFmpeg 完整解码，逐张检查截图和分段抽帧。
+- 对照[上架资料规范](../../../../docs/game-publishing.md)与应用后台。仓库资料与平台采用的资料分别记录，未做微信或 TapTap 手机实测。
+
+## 2.3 素材制作与检查记录
 
 - 文案计数包含标点，不含空白。图标与封面沿用海岛主题，[创作记录](../docs/design/voyage/art.md)含提示和来源。实际游玩素材采集自 2.3 的正式 H5 候选包 `a9d7def7bdd191ab`。后续补入中考词表 VCD 的词类键，修正学习手记、小屏和漏学日期提示，增加读屏内容，更新离线索引。核对候选包和提审包，录制中的拼词、词卡、正常排期和选词画面未受影响。
 - 以 ffprobe 核对全部图片和视频的实际格式、尺寸和流。两部视频都为无声画面，使用 FFmpeg 开启解码错误中止并完整解码通过。Chromium 分别播放到结束，另核对逐段抽帧。游戏内音效与单词读音另测。
