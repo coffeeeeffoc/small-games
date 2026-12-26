@@ -7,6 +7,7 @@ export const palettes = {
     sheet: '#ffffff',
     ink: '#172f37',
     soft: '#536770',
+    caption: '#62757e',
     line: '#dce6e8',
     shade: '#e3ebec',
     main: '#08776c',
@@ -23,6 +24,7 @@ export const palettes = {
     sheet: '#fffaf0',
     ink: '#452f3c',
     soft: '#76514a',
+    caption: '#826859',
     line: '#ecd1ba',
     shade: '#e8ceb7',
     main: '#a5492f',
@@ -39,6 +41,7 @@ export const palettes = {
     sheet: '#1c4058',
     ink: '#fff7dc',
     soft: '#bfd5da',
+    caption: '#b4cdd6',
     line: '#395a66',
     shade: '#0b2334',
     main: '#167773',
@@ -237,6 +240,24 @@ export class Paper {
     if (this.press && inside({ x, y: cy, w, h }, this.press.x, this.press.y))
       this.rect(x, y + 1, w, h, 'rgba(12,59,61,.14)', 12);
   }
+  // Icon-first menus retain the same labelled hit regions for touch and screen readers.
+  menu(items, columns, height = 82) {
+    const w = this.span / columns,
+      c = this.c;
+    const rows = Math.ceil(items.length / columns);
+    this.rect(this.pad, this.y, this.span, rows * height, c.sheet, 14);
+    items.forEach(({ label, icon, id = label, fn, legacy }, i) => {
+      const x = this.pad + (i % columns) * w;
+      const y = this.y + Math.floor(i / columns) * height;
+      this.icon(icon, x + w / 2, y + height / 2 - 11, height > 86 ? 31 : 27, this.iconColor());
+      this.text(label, x + w / 2, y + height / 2 + 19, 13, c.caption, 400, 'center', w - 6);
+      this.hit(id, x, y, w, height, fn, { legacy });
+    });
+    this.y += rows * height + 9;
+  }
+  iconColor() {
+    return this.app.look['主题'] === 'polar' ? this.c.accent : this.c.main;
+  }
   button(o, x, y, w, h = 48) {
     let { label, id = label, small, icon, fn, kind, mark } = o;
     const c = this.c,
@@ -271,9 +292,31 @@ export class Paper {
       this.hit(id, x, y, w, h, fn, { legacy: o.legacy });
       return;
     }
-    const large = Number.isInteger(icon);
+    if (o.centered && icon) {
+      const size = w < 116 ? 12 : 14;
+      this.font(size, 450);
+      const center = x + w / 2;
+      const iconX = center - (this.measure(label) + 7) / 2;
+      this.icon(icon, iconX, y + h / 2, 21, primary ? color : this.iconColor());
+      this.text(
+        label,
+        center + 14,
+        y + h / 2,
+        size,
+        primary ? color : c.caption,
+        450,
+        'center',
+        w - 34,
+      );
+      this.hit(id, x, y, w, h, fn);
+      return;
+    }
+    const named = typeof icon === 'string';
+    const large = named || Number.isInteger(icon);
     const size = large ? Math.min(w * 0.2, h - 12, 28) : 0;
-    if (large) this.stamp(icon, x + size / 2 + 9, y + h / 2, size);
+    if (named)
+      this.icon(icon, x + size / 2 + 9, y + h / 2, size - 2, primary ? color : this.iconColor());
+    else if (large) this.stamp(icon, x + size / 2 + 9, y + h / 2, size);
     const left = x + size + (large ? 15 : 12);
     const align = large || small ? 'left' : 'center';
     const width = w - (large ? size + 24 : 18);
@@ -285,9 +328,9 @@ export class Paper {
         (mark || (chosen ? '✓ ' : negative ? '× ' : '')) + label,
         align === 'left' ? left : x + w / 2,
         base,
-        o.size || (primary ? 17 : 15),
-        color,
-        primary || chosen ? 650 : 550,
+        o.size || (primary ? 17 : large ? 14 : 15),
+        large && !primary && !chosen && !negative ? c.caption : color,
+        primary || chosen ? 650 : large || plain ? 400 : 500,
         align,
         width,
       );
@@ -328,14 +371,14 @@ export class Paper {
       label,
       this.pad + 1,
       y + 22,
-      17,
-      this.c.ink,
-      750,
+      15,
+      this.c.soft,
+      550,
       'left',
       this.span - (link ? 94 : 0),
     );
     if (link) {
-      this.text(link, this.w - this.pad - 2, y + 22, 13, this.c.accent, 650, 'right', 100);
+      this.text(link, this.w - this.pad - 2, y + 22, 13, this.c.accent, 400, 'right', 100);
       this.hit(link, this.w - this.pad - 90, y, 90, 44, fn);
     }
     this.y += 45;
@@ -345,7 +388,7 @@ export class Paper {
     this.rect(x, y, w * Math.min(1, Math.max(progress, 0)), 7, this.c.gold, 4);
   }
   notice(value, icon = 15, fn) {
-    const lines = this.lines(value, this.span - 72, 13, 550);
+    const lines = this.lines(value, this.span - 72, 13, 400);
     const height = Math.max(58, lines.length * 19 + 24);
     this.rect(this.pad, this.y, this.span, height, this.c.light, 14);
     this.stamp(icon, this.pad + 29, this.y + height / 2, 41);
@@ -355,8 +398,8 @@ export class Paper {
         this.pad + 56,
         this.y + height / 2 + 19 * (i - (lines.length - 1) / 2),
         13,
-        this.c.ink,
-        550,
+        this.c.soft,
+        400,
       ),
     );
     if (fn) this.hit('收起提示', this.pad, this.y, this.span, height, fn);
@@ -420,10 +463,10 @@ export class Paper {
       const page = ['home', 'learn', 'games', 'me'][i];
       const x = (this.w / 4) * (i + 0.5),
         focus = active === page;
-      const color = focus ? c.main : c.soft;
+      const color = focus ? this.iconColor() : c.soft;
       if (focus) this.rect(x - 15, y, 30, 3, color, 2);
-      this.icon(['home', 'book', 'grid', 'user'][i], x, y + h * 0.37, 22, color);
-      this.text(name, x, y + h - 14, 12, color, focus ? 700 : 500, 'center');
+      this.icon(['home', 'book', 'grid', 'user'][i], x, y + h * 0.37, 26, color);
+      this.text(name, x, y + h - 14, 12, focus ? c.accent : c.caption, 400, 'center');
       this.hit(name, (i * this.w) / 4, y, this.w / 4, h, () => this.app.tab(page));
     });
   }

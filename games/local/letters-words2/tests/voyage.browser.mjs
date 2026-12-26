@@ -94,6 +94,30 @@ const selectAmount = async (p, n) => {
   await tap(p, '完成');
 };
 const finish = '查看收获  →';
+async function iconMenus() {
+  const p = await phone(320, 568);
+  await tap(p, '跳过');
+  await shot(p, 'icon-home-320');
+  for (const y of [37, 67]) {
+    // The same card opens from its drawing and the lighter caption.
+    const card = by(p, '前往单词卡');
+    await card.tap({ position: { x: 36, y } });
+    await screen(p, 'prepare');
+    await tap(p, '返回');
+    await screen(p, 'home');
+  }
+  await tap(p, '学习用途');
+  await shot(p, 'icon-purpose-320');
+  await tap(p, '返回', '学习');
+  await shot(p, 'icon-learn-320');
+  await tap(p, '前往看音标选词');
+  await screen(p, 'prepare');
+  await tap(p, '返回');
+  await screen(p, 'learn');
+  await p.context().close();
+  console.log('Compact menus: icon, caption, scroll and return passed');
+}
+
 async function studyFlow() {
   const p = await phone();
   const capture = async (name) => shot(p, 'study-' + name);
@@ -140,6 +164,15 @@ async function studyFlow() {
   await capture('course');
   await tap(p, '学习');
   await capture('learn');
+  // The icon and its caption share a single, labelled touch target.
+  const modesRow = await Promise.all(
+    ['单词卡', '英选中', '中选英', '综合练习'].map((label) => by(p, '前往' + label).boundingBox()),
+  );
+  for (const [i, box] of modesRow.entries()) {
+    assert(box.width >= 44 && box.height >= 44);
+    assert.equal(box.y, modesRow[0].y);
+    if (i) assert(modesRow[i - 1].x + modesRow[i - 1].width <= box.x + 1);
+  }
   await tap(p, '拓展');
   await capture('extras');
   await tap(p, '我的');
@@ -1384,6 +1417,7 @@ async function mirrorOffline() {
 try {
   const only = process.env.CIYU_ONLY?.split(',').filter(Boolean);
   for (const f of [
+    iconMenus,
     studyFlow,
     tide,
     dailyPlan,
