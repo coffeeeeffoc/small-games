@@ -1,7 +1,7 @@
 // Local learning archive. Keep account, wallet and pending network operations out of portable data.
 import { entriesOf } from './lexicon.js';
 import { defaults, validTargets, checkMemory } from './memory-plan.js';
-import { plans } from './progress.js';
+import { plans, purposes } from './progress.js';
 import { validPlan } from './school.js';
 
 export const archiveLimit = 32 * 1024 * 1024;
@@ -11,6 +11,7 @@ export function makeArchive(app) {
     format: 'ciyu-learning',
     version: 2,
     preferences: {
+      purpose: app.p.purpose,
       goal,
       plan,
       sequence,
@@ -34,6 +35,8 @@ export function readArchive(text, local) {
   const bundle = JSON.parse(text);
   check(bundle?.format === 'ciyu-learning' && bundle.version === 2);
   const { goal, plan, sequence, amount } = bundle.preferences || {};
+  const purpose = bundle.preferences?.purpose;
+  check(purpose === undefined || Object.hasOwn(purposes, purpose));
   const timetable = bundle.preferences?.timetable;
   const { learnHits, reviewHits, reviewLimit } = { ...defaults, ...bundle.preferences };
   check(validTargets({ learnHits, reviewHits, reviewLimit }));
@@ -102,6 +105,7 @@ export function readArchive(text, local) {
       learnHits,
       reviewHits,
       reviewLimit,
+      ...(purpose ? { purpose } : {}),
       ...(timetable ? { timetable } : {}),
     },
   };

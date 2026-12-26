@@ -45,7 +45,7 @@ export function playControl(v, a, e, x, y) {
   );
 }
 
-export function drawWordCard(v, a, e, { picture = false, caption = '', personal = true } = {}) {
+export function drawWordCard(v, a, e, { caption = '', personal = true } = {}) {
   const { c, span: w, pad: x } = v;
   const r = a.records[e.word],
     name = titleOf(e),
@@ -56,7 +56,7 @@ export function drawWordCard(v, a, e, { picture = false, caption = '', personal 
     inset = 16,
     width = w - 2 * inset,
     center = v.w / 2;
-  const banner = picture ? Math.round(Math.min(v.compact ? 82 : 122, w * 0.338)) : 0;
+
   const loud = readable ? 56 : 0;
   const size = name.length <= 12 ? 38 : name.length <= 22 ? 27 : 21;
   const lines = v.lines(name, width, size, 750),
@@ -81,7 +81,6 @@ export function drawWordCard(v, a, e, { picture = false, caption = '', personal 
   const nameH = lines.length * (size + 6);
   const sampleH = sample.length ? 24 + sample.length * 25 + translation.length * 21 + 9 : 0;
   const height =
-    banner +
     strip +
     nameH +
     ipaH +
@@ -94,11 +93,7 @@ export function drawWordCard(v, a, e, { picture = false, caption = '', personal 
     tipH +
     16;
   v.paper(x, top, w, height, c.sheet, 19);
-  if (banner) {
-    v.artBox(x, top, w, banner + 12, undefined, 19);
-    v.rect(x + 1, top + banner, w - 2, 16, c.sheet, 0);
-  }
-  let y = top + banner;
+  let y = top;
   if (caption || tools) {
     const stamp = width > 248 ? 32 : 0;
     if (stamp) v.stamp(2, x + inset + 15, y + 26, 30);
@@ -241,10 +236,10 @@ export function drawCatch(v, a) {
   const { entry, title, progress } = a.caught;
   const advance = () => a.advanceCatch();
   v.head(title);
-  v.text(progress, v.w - v.pad, v.top + 22, 15, v.c.soft, 650, 'right');
+  v.text(progress, v.edge - v.pad, v.top + 22, 15, v.c.soft, 650, 'right');
   v.begin(false, 54);
   const index = v.hits.length;
-  drawWordCard(v, a, entry, { picture: true });
+  drawWordCard(v, a, entry);
   v.end();
   continueSurface(v, index, advance, '轻触继续');
 }

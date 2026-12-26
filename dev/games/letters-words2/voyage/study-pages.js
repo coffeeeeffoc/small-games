@@ -21,7 +21,7 @@ import {
   phone,
   playControl,
 } from './word-card.js';
-import { todayPlan, studyDay, wordStatus } from './memory-plan.js';
+import { pendingLabel, todayPlan, studyDay, wordStatus } from './memory-plan.js';
 import * as tiles from './tiles.js';
 
 function card(v, a, entry, label, detail, readable = false, front = false) {
@@ -44,18 +44,13 @@ function card(v, a, entry, label, detail, readable = false, front = false) {
   const detailWidth = inline ? v.measure(detail) : 0;
   const shelf = readable ? 48 : 0;
   const content = lines.length * (size + 10) + (inline ? 0 : extras.length * 24) + shelf;
-  const art =
-    front && !a.p.quiet ? Math.min(140, Math.round(w * 0.4), Math.floor((v.limit - y) / 3)) : 0;
+
   const height = Math.max(
     front ? (v.compact ? 152 : 200) : v.compact ? 92 : 125,
     content + (readable ? 26 : 38),
   );
-  v.paper(x, y, w, height + art, c.sheet, 18);
-  if (art > 0) {
-    v.artBox(x, y, w, art + 14, undefined, 18);
-    v.rect(x + 1, y + art, w - 2, 16, c.sheet, 0);
-  }
-  const mid = y + art + (height - content) / 2;
+  v.paper(x, y, w, height, c.sheet, 18);
+  const mid = y + (height - content) / 2;
   lines.forEach((line, i) =>
     v.text(line, v.w / 2, mid + (size + 10) * (i + 0.5), size, c.ink, 700, 'center', w - 32, serif),
   );
@@ -86,7 +81,7 @@ function card(v, a, entry, label, detail, readable = false, front = false) {
         w - 24,
       ),
     );
-  v.y += height + art + 14;
+  v.y += height + 14;
 }
 function choices(v, a, s, e) {
   const c = v.c;
@@ -449,7 +444,7 @@ function review(v, a, s) {
     });
   if (repeat && s.result.confusion)
     v.paragraph('刚才选中了 ' + s.result.confusion + ' 的意思', { center: true });
-  drawWordCard(v, a, e, { personal: !s.duel && !s.preview, picture: !!s.board });
+  drawWordCard(v, a, e, { personal: !s.duel && !s.preview });
   if (s.duel)
     v.paragraph(
       '甲方' +
@@ -559,54 +554,10 @@ function question(v, a, s) {
   }
 }
 
-// A quiet route fills leftover space on tall screens. Never displace an answer.
-function wake(v, a, s) {
-  const room = v.limit - v.y;
-  if (room < 125 || a.p.quiet || s.duel) return;
-  const x = v.pad,
-    y = v.limit - Math.min(116, room * 0.7),
-    w = v.span,
-    c = v.c;
-  const ratio = s.done / s.total;
-  const point = (t) => [x + 17 + (w - 60) * t, y + 16 + Math.sin(t * 8 + 1) * 10];
-  const color = c.main;
-  const g = v.ctx;
-  g.save();
-  for (let row = 0; row < 3; row++) {
-    g.globalAlpha = 0.09 - row * 0.018;
-    g.fillStyle = color;
-    g.beginPath();
-    for (let i = 0; i <= 60; i++) {
-      const dx = x + (w * i) / 60,
-        dy = y + 29 + 9 * row + Math.cos(i * 0.29 + row) * 5;
-      if (i) g.lineTo(dx, dy);
-      else g.moveTo(dx, dy);
-    }
-    for (let i = 60; i >= 0; i--)
-      g.lineTo(x + (w * i) / 60, y + 35 + 9 * row + Math.cos(i * 0.29 + row) * 5);
-    g.closePath();
-    g.fill();
-  }
-  g.globalAlpha = 0.5;
-  for (let i = 0; i < 36; i++) {
-    const [dx, dy] = point(i / 35);
-    v.rect(dx, dy, 3.3, 3.3, i / 35 <= ratio ? color : c.soft, 2);
-  }
-  g.restore();
-  const [dx, dy] = point(ratio);
-  v.stamp(14, x + w - 22, y + 15, 41);
-  v.stamp(8, dx, dy - 14, 54);
-  if (y + 85 < v.limit)
-    v.text(
-      s.name + '   ·   ' + s.done + ' / ' + s.total + (s.daily ? ' 次' : ' 词'),
-      v.w / 2,
-      y + 78,
-      13,
-      c.soft,
-      550,
-      'center',
-      v.span - 18,
-    );
+function practiceNote(v, a, s) {
+  if (v.limit - v.y < 65 || s.duel) return;
+  const line = s.daily ? '答错的词会隔几题再练。' : s.name;
+  v.text(line, v.w / 2, v.limit - 32, 14, v.c.soft, 500, 'center', v.span);
 }
 
 function demo(v, a, mode) {
@@ -792,7 +743,8 @@ export function drawStudy(v, a) {
     v.sub('练习范围', q.deck ? '' : '换词库 ›', () => a.library());
     v.paragraph(q.name || p.source.name, { size: 18, bold: 700, color: c.ink });
     let count = q.all || q.level || p.amount === 'all' ? n : Math.min(n, p.amount);
-    if (q.duel) count = Math.min(10, n);
+    if (q.quick) count = Math.min(5, n);
+    else if (q.duel) count = Math.min(10, n);
     else if (p.sequence === 'serial' && !q.deck && n === a.deck.length)
       count = Math.min(count, n - p.offset || n);
     v.paragraph('本组 ' + count + ' 词 · 可用 ' + n + ' / ' + a.nextDeck.length + ' 词');
@@ -845,7 +797,10 @@ export function drawStudy(v, a) {
           'hot',
         );
     }
-    if (!q.level && !q.all && !q.duel) v.action('词量与顺序  ›', () => a.go('amount'), 'plain');
+    if (!q.level && !q.duel && !q.preview)
+      v.action('词库概览', () => a.lookup(a.nextScope, q.name || p.source.name), 'plain');
+    if (!q.quick && !q.level && !q.all && !q.duel)
+      v.action('词量与顺序  ›', () => a.go('amount'), 'plain');
     if (q.preview) v.notice('开发试玩，不写入档案，不参加排名。');
     if (q.level && a.club.canRankLevel && !q.preview) {
       v.grid(
@@ -882,10 +837,6 @@ export function drawStudy(v, a) {
       );
     else if (n < 4 && !spelling.includes(q.mode) && q.mode !== 'pair')
       v.paragraph('可选词较少时，干扰项会从入门词中补充。');
-    if (v.limit - v.y > 170 && !p.quiet) {
-      const h = Math.min(v.span / 2, v.limit - v.y - 24);
-      v.artBox(v.pad, v.limit - h - 14, v.span, h);
-    }
     v.end();
     v.button(
       {
@@ -907,7 +858,6 @@ export function drawStudy(v, a) {
       v.begin(false, 54);
       const under = v.hits.length;
       drawWordCard(v, a, a.current, {
-        picture: true,
         caption: '先看一遍  ' + (initial - intro.length + 1) + ' / ' + initial,
       });
       v.end();
@@ -920,15 +870,15 @@ export function drawStudy(v, a) {
       );
       return;
     }
-    const title = s.daily ? '今日学习' : modes[s.type][0];
+    const title = s.daily ? '本组 ' + a.bag.length + ' 词' : modes[s.type][0];
     v.button(
       { label: '暂停', symbol: 'pause', fn: () => a.pause(), kind: 'plain' },
-      v.w - v.pad - 42,
+      v.edge - 48,
       v.top,
       44,
       44,
     );
-    v.text(title, v.pad, v.top + 21, 19, c.ink, 750, 'left', v.span - 166);
+    v.text(title, v.pad, v.top + 21, 19, c.ink, 750, 'left', v.edge - v.pad - 148);
     v.button(
       {
         label: '本题玩法',
@@ -940,12 +890,21 @@ export function drawStudy(v, a) {
         kind: 'plain',
         size: 20,
       },
-      v.w - v.pad - 160,
+      v.edge - 145,
       v.top,
       44,
       44,
     );
-    v.text(s.done + ' / ' + s.total, v.w - v.pad - 55, v.top + 21, 15, c.soft, 650, 'right');
+    v.text(
+      s.daily ? '已答 ' + s.done + ' 次' : s.done + ' / ' + s.total,
+      v.edge - 49,
+      v.top + 21,
+      13,
+      c.soft,
+      650,
+      'right',
+      55,
+    );
     v.bar(v.pad, v.top + 46, v.span, s.done / s.total);
     const margin = tightKeyboard(v, s) ? 58 : 64;
     v.y += margin;
@@ -954,7 +913,7 @@ export function drawStudy(v, a) {
     v.begin(false, footer);
     const under = v.hits.length;
     question(v, a, s);
-    wake(v, a, s);
+    practiceNote(v, a, s);
     v.end();
     if (s.result)
       continueSurface(
@@ -1015,7 +974,7 @@ export function drawStudy(v, a) {
     if (s.online) v.notice('服务器继续计时，不影响本机暂停。');
     v.action('回到本题', () => {
       a.stack.pop();
-      a.resume();
+      a.resume(false);
     });
     v.end();
     return;
@@ -1023,8 +982,7 @@ export function drawStudy(v, a) {
   if (a.page === 'paused') {
     v.head('已暂停');
     v.begin();
-    v.artBox(v.pad, v.y, v.span, v.span / 2);
-    v.y += v.span / 2 + 20;
+    v.y += 18;
     v.paragraph(s.name + ' · ' + s.done + ' / ' + s.total + (s.daily ? ' 次' : ' 词'), {
       size: 17,
       color: c.ink,
@@ -1035,6 +993,8 @@ export function drawStudy(v, a) {
     if (s.online) v.notice('在线挑战暂停期间，服务器继续计时。');
     v.action('再看玩法示范', () => a.go('how'), 'plain');
     if (!s.preview) v.action('设置', () => a.settings(), 'plain');
+    if (a.stack.at(-1)?.page !== 'home' && a.stack.length)
+      v.action(s.preview ? '返回上一页' : '保存并返回', () => a.back(), 'plain');
     v.action('返回首页', () => a.tab('home'), 'plain');
     v.end();
     return;
@@ -1056,19 +1016,31 @@ export function drawStudy(v, a) {
         ? passed
           ? '挑战成功'
           : '再试一次'
-        : '本次收获';
+        : '练习小结';
     v.head(name);
     v.begin();
-    v.artBox(v.pad, v.y, v.span, Math.min(v.span / 2, 158));
-    v.y += Math.min(158, v.span / 2) + 13;
+    v.paragraph(s.name);
     v.sub(
       duel
         ? '甲方 ' + duel.a + ' : ' + duel.b + (duel.kind === 'pass' ? ' 乙方' : ' 对手')
         : '独立答对 ' + s.correct + ' / ' + s.total + (s.daily ? ' 次' : ' 词'),
     );
     v.paragraph(
-      (s.ms / 1000).toFixed(1) + ' 秒  ·  ' + (s.preview ? '开发试玩，无奖励' : '获得 10 金币'),
+      (s.ms / 1000).toFixed(1) +
+        ' 秒 · ' +
+        new Set(s.order).size +
+        ' 个词' +
+        (s.preview ? ' · 试玩' : ''),
     );
+    if (!s.preview) {
+      const group = [...new Set(s.order)].map((i) => a.bag[i]);
+      v.grid([
+        { label: '本组词单', fn: () => a.lookup(group, s.name, 'all', new Set(s.wrong)) },
+        { label: '词库概览', fn: () => a.lookup() },
+      ]);
+    }
+    if (a.stack.length && a.stack.at(-1).page !== 'home')
+      v.action('返回上一页', () => a.back(), 'plain');
     if (s.online) {
       v.notice(
         s.online.receipt ||
@@ -1102,7 +1074,7 @@ export function drawStudy(v, a) {
       );
       if (plan.tasks.length)
         v.action('继续学习 · 还剩 ' + plan.tasks.length + ' 词', () => a.startDay());
-      else v.notice('今天的计划完成了！明天再来复习。', 2);
+      else v.notice(pendingLabel(plan, now) || '今天的计划完成了！明天再来复习。', 2);
       v.action('学习日历', () => a.calendar(), 'plain');
       v.grid(
         a.bag.map((e) => ({
@@ -1131,51 +1103,21 @@ export function drawStudy(v, a) {
       );
     } else if (!duel && s.wrong.length && !s.preview)
       v.action('再练 ' + s.wrong.length + ' 个待巩固词', () => a.replay(true));
-    else if (!duel && !s.level && !s.preview) v.action('下一组', () => a.plan(s.mode));
+    if (!duel && !s.level && !s.preview) {
+      if (!s.scoped) v.action('下一组', () => a.plan(s.mode));
+      else {
+        const rest = a.remaining();
+        if (rest.length) v.action('下一组 · 剩 ' + rest.length + ' 词', () => a.nextGroup());
+        else v.notice('这份词单已全部练过。');
+      }
+    }
     if (!s.preview)
       v.grid([
         { label: '同题再练', fn: () => a.replay() },
-        { label: '查看词单', fn: () => a.go('report') },
+        { label: '学习日历', fn: () => a.calendar() },
       ]);
     if (a.rewardAllowed()) v.action('额外领取 10 金币', () => a.reward(), 'hot');
     v.action('返回首页', () => a.tab('home'), 'plain');
-    v.end();
-    return;
-  }
-  if (a.page === 'report') {
-    v.head('本次词单');
-    v.begin();
-    const offset = a.reportOffset || 0;
-    v.grid(
-      s.order.slice(offset, offset + 20).map((i) => {
-        const e = a.bag[i];
-        return {
-          label: titleOf(e),
-          small: e.meaning,
-          kind: s.wrong.includes(e.word) ? 'hot' : 'yes',
-          fn: () => a.detail(e),
-        };
-      }),
-      1,
-      65,
-    );
-    if (s.total > 20)
-      v.grid(
-        [
-          ['上一页', -20],
-          ['下一页', 20],
-        ].map(([label, d]) => ({
-          label,
-          fn:
-            offset + d >= 0 && offset + d < s.total
-              ? () => {
-                  a.reportOffset = offset + d;
-                  a.scroll = 0;
-                  a.paint();
-                }
-              : null,
-        })),
-      );
     v.end();
     return;
   }

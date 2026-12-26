@@ -21,14 +21,18 @@ function plan(v, a) {
   const { p } = a;
   v.head('学习计划');
   v.begin(false, 64);
+  v.action('学习用途', () => a.go('purpose'), 'plain');
   const [title, copy] = plans[p.plan];
-  v.spoken = [
-    title,
-    '每天新学 ' + p.goal + ' 词',
-    p.reviewLimit ? '每天最多复习 ' + p.reviewLimit + ' 词' : '每天复习不限量',
-    '新学独立答对 ' + p.learnHits + ' 次',
-    '每轮复习独立答对 ' + p.reviewHits + ' 次',
-  ].join('，') + '。' + copy;
+  v.spoken =
+    [
+      title,
+      '每天新学 ' + p.goal + ' 词',
+      p.reviewLimit ? '每天最多复习 ' + p.reviewLimit + ' 词' : '每天复习不限量',
+      '新学独立答对 ' + p.learnHits + ' 次',
+      '每轮复习独立答对 ' + p.reviewHits + ' 次',
+    ].join('，') +
+    '。' +
+    copy;
   v.paper(v.pad, v.y, v.span, 110);
   v.stamp(2, v.pad + 32, v.y + 29, 40);
   v.text(title, v.pad + 59, v.y + 28, 17, v.c.ink, 750, 'left', v.span - 102);
@@ -235,6 +239,7 @@ function calendar(v, a) {
     selected = a.selectedDay ?? today;
   v.head('学习日历', '调整计划', () => a.go('plan'));
   v.begin(false, 64);
+  v.paragraph(a.p.purpose === 'course' ? '日常跟课 · 仅当前词库' : '每日计划 · 复习包含其他词库');
   const b = monthGrid(v, a, selected, today);
   const past = selected < today;
   const name = (selected === today ? '今天 · ' : '') + dateLabel(selected);
@@ -386,7 +391,10 @@ function timeline(v, a) {
     const reason = next.hits
       ? dateLabel(next.due) + '还没练完'
       : '原定 ' + dateLabel(next.due) + (next.stage ? '复习' : '学习');
-    const shift = reason + '，' + (next.date === now ? '今天接着练。' : '已顺延到 ' + dateLabel(next.date) + '。');
+    const shift =
+      reason +
+      '，' +
+      (next.date === now ? '今天接着练。' : '已顺延到 ' + dateLabel(next.date) + '。');
     v.paragraph(shift, { size: 14, color: c.accent, after: 10 });
     v.spoken += shift;
   }

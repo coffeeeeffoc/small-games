@@ -1,7 +1,8 @@
-import { studyDay, todayPlan } from './memory-plan.js';
+import { studyDay, todayPlan, pendingLabel } from './memory-plan.js';
 import { Radio } from './radio.js';
 import { filterDefaults } from './school.js';
 import {
+  purposes,
   blankProfile,
   restoreProfile,
   activity,
@@ -158,6 +159,8 @@ export class Voyage {
         return false;
       });
     return this.pending.then((ok) => {
+      if (!ok && this.live && !this.hidden)
+        this.message(this.store.notice || '保存失败，本次更改仅在内存中生效');
       if (critical) {
         this.saving = false;
         this.paint();
@@ -173,6 +176,7 @@ export class Voyage {
   resetDailyQueue() {
     this.calendarCache = null;
     if (this.run?.daily && !this.run.settled) {
+      this.stack = this.stack.filter((r) => !playPages.includes(r.page) && r.page !== 'how');
       this.run = null;
       this.bag = [];
       this.since = null;
@@ -204,7 +208,7 @@ export class Voyage {
   }
   revealClassic(entry, title, progress, onContinue) {
     this.caught = { entry, title, progress, onContinue };
-    this.stack = [];
+    this.remember();
     this.transition('catch');
     if (this.p.autoRead && recording(entry)) this.speak(entry);
   }
@@ -212,7 +216,8 @@ export class Voyage {
     if (this.page !== 'catch' || !this.caught || this.saving) return;
     const { onContinue } = this.caught;
     this.caught = null;
-    this.tab('home');
+    const from = this.stack.pop();
+    this.transition(from?.page || 'home', from?.scroll || 0);
     onContinue();
   }
   draw(ctx, area) {
@@ -264,8 +269,37 @@ export class Voyage {
     this.settingsExit = exit;
     this.go('prefs');
   }
+
+  // Only keep the view state of a route. Records and preferences remain live.
+  remember() {
+    const fields = {
+      lookup: [
+        'lookupText',
+        'lookupIndex',
+        'shortlist',
+        'lookupScope',
+        'scopeName',
+        'scopeWrong',
+        'lookupFilter',
+        'masked',
+      ],
+      picked: ['picked', 'scopeName'],
+      records: ['logsKind', 'search', 'index'],
+      library: ['index'],
+      matchedBooks: ['index'],
+      shop: ['shopCategory'],
+      bag: ['shopCategory'],
+      detail: ['entry'],
+      timeline: ['scheduledWord'],
+      calendar: ['selectedDay', 'calendarOffset'],
+      prepare: ['request', 'nextDeck', 'nextScope', 'settingMode'],
+    };
+    const state = Object.fromEntries((fields[this.page] || []).map((k) => [k, this[k]]));
+    this.stack.push({ page: this.page, scroll: this.scroll, state });
+    if (this.stack.length > 40) this.stack.shift();
+  }
   go(page) {
-    this.stack.push({ page: this.page, scroll: this.scroll });
+    this.remember();
     this.transition(page);
   }
   back() {
@@ -274,7 +308,8 @@ export class Voyage {
     if (this.page === 'prefs' && this.settingsExit) {
       const fn = this.settingsExit;
       this.settingsExit = null;
-      this.tab('home');
+      const previous = this.stack.pop();
+      this.transition(previous?.page || 'home', previous?.scroll || 0);
       fn();
       return;
     }
@@ -282,13 +317,13 @@ export class Voyage {
       this.pause();
       return;
     }
-    if (this.page === 'paused') {
-      this.resume();
-      return;
-    }
-    if (this.page === 'summary' || this.page === 'pass') {
-      this.tab('home');
-      return;
+    if (this.page === 'paused' || this.page === 'summary' || this.page === 'pass') {
+      this.stopWatch();
+      if (this.devTry) {
+        this.devTry = false;
+        this.run = this.savedRun;
+        this.bag = this.savedBag;
+      }
     }
     if (this.page === 'rewarding' && this.adPending) {
       this.cancelReward();
@@ -297,6 +332,7 @@ export class Voyage {
     if (this.club.back()) return;
     if (this.page === 'shop' || this.page === 'bag') this.shopCategory = '主题';
     const last = this.stack.pop();
+    if (last?.state) Object.assign(this, last.state);
     this.transition(last?.page || 'home', last?.scroll || 0);
     if (this.page === 'preview') this.previewItem(this.item, false);
   }
@@ -309,18 +345,37 @@ export class Voyage {
       this.bag = this.savedBag;
     }
     this.settingsExit = null;
-    this.stack = [];
+    if (page === 'home' || ['room', 'battle'].includes(this.page)) this.stack = [];
+    else if (page !== this.page) {
+      const at = this.stack.map((r) => r.page).lastIndexOf(page);
+      if (at >= 0) {
+        const [prior] = this.stack.splice(at);
+        return this.transition(page, prior.scroll);
+      }
+      this.remember();
+    }
     this.transition(page);
   }
   legacy(id) {
-    this.tab('home');
     this.animation = null;
     this.host.legacy(id);
+  }
+
+  async choosePurpose(key) {
+    if (!Object.hasOwn(purposes, key) || this.saving) return;
+    this.p.purpose = key;
+    this.calendarCache = null;
+    if (!this.p.guides.includes('purpose')) this.p.guides.push('purpose');
+    const ok = await this.save({}, [], true);
+    if (this.page === 'purpose') this.back();
+    if (!ok) this.message('学习用途暂未保存，本次打开有效');
+    else this.paint();
   }
   seen(key) {
     if (!this.p.guides.includes(key)) {
       this.p.guides.push(key);
       this.save();
+      this.paint();
     }
   }
   change(key, value) {
@@ -422,12 +477,17 @@ export class Voyage {
     this.scroll = 0;
     this.paint();
   }
-  lookup() {
+  lookup(deck = null, name = '', filter = 'all', wrong = null) {
+    this.remember();
+    this.scopeName = name;
+    this.scopeWrong = wrong;
+    this.masked = false;
+    this.lookupFilter = filter;
     this.lookupText = '';
     this.lookupIndex = 0;
     this.shortlist = [];
-    this.lookupScope = null;
-    this.go('lookup');
+    this.lookupScope = deck;
+    this.transition('lookup');
   }
   selectBooks() {
     const snapshot = copy(this.selection);
@@ -468,13 +528,25 @@ export class Voyage {
   }
   async useDeck(deck, source) {
     this.deck = deck;
+    if (this.run) {
+      this.run.continueSerial = false;
+      this.run.detached = true;
+    }
     this.resetDailyQueue();
     this.p.source = source;
     this.p.offset = 0;
     const extra = { activeDeck: deck };
     if (source.type === 'custom') extra.custom = this.custom = deck;
     await this.save(extra, [], true);
-    this.tab('learn');
+    // A completed selection returns to its caller, without resurrecting an old preparation.
+    while (
+      ['library', 'matchedBooks', 'sources', 'prepare', 'lookup', 'picked', 'units'].includes(
+        this.stack.at(-1)?.page,
+      )
+    )
+      this.stack.pop();
+    if (this.stack.at(-1)?.page === 'learn') this.back();
+    else this.transition('learn');
     this.message('已选 ' + deck.length + ' 个不同词，选择练习方式');
   }
   editWords() {
@@ -517,6 +589,8 @@ export class Voyage {
             offset: 0,
           };
           this.records = Object.assign(Object.create(null), previous, records);
+          const previousRun = this.run;
+          if (previousRun) this.run = { ...previousRun, continueSerial: false, detached: true };
           const ok = await this.save(
             { activeDeck: deck, custom },
             Object.values(records).map((r) => r.entry),
@@ -528,9 +602,11 @@ export class Voyage {
             this.custom = custom;
             this.deck = deck;
             this.profileChanged();
-            this.tab('learn');
+            this.stack.pop();
+            this.transition('learn');
             this.message('学习资料已导入');
           } else {
+            this.run = previousRun;
             this.p = p;
             this.records = previous;
             this.back();
@@ -695,9 +771,9 @@ export class Voyage {
     );
   }
   calendar(day = studyDay(this.clock())) {
+    if (this.page === 'plan' && this.stack.at(-1)?.page === 'calendar') return this.back();
     this.selectedDay = day;
     this.calendarOffset = 0;
-    if (this.page === 'plan' && this.stack.at(-1)?.page === 'calendar') return this.back();
     this.go('calendar');
   }
   scheduleWord(entry) {
@@ -710,16 +786,37 @@ export class Voyage {
     this.scheduledWord = entry;
     this.go('timeline');
   }
+  focusWords() {
+    const now = this.clock();
+    if (this.p.purpose === 'preview')
+      return this.deck.filter((e) => !this.records[e.word]?.attempts);
+    const missed = [],
+      due = [];
+    for (const e of this.deck) {
+      const r = this.records[e.word];
+      if (r?.mistake) missed.push(e);
+      else if (r?.attempts && r.due <= now) due.push(e);
+    }
+    return missed.concat(due);
+  }
   startDay() {
     if (this.busy) return;
-    if (this.canResume && this.run.daily) return this.resume();
+    if (
+      this.canResume &&
+      !this.run.detached &&
+      this.run.daily &&
+      (this.run.purpose || 'daily') === this.p.purpose
+    )
+      return this.resume();
     const start = () => {
       const deck = todayPlan(this)
         .tasks.slice(0, 6)
         .map((t) => t.entry);
       if (!deck.length) {
         if (this.page !== 'calendar') this.calendar();
-        return this.message('今天的计划已完成，可以自由练习或换词库');
+        return this.message(
+          pendingLabel(todayPlan(this), this.clock()) || '今天的计划已完成，可以自由练习或换词库',
+        );
       }
       this.request = { mode: 'mix', deck, daily: true, name: '今日学习' };
       this.nextScope = deck;
@@ -735,6 +832,7 @@ export class Voyage {
   }
   plan(mode, override) {
     if (!Object.hasOwn(modes, mode) || (override?.preview && !this.host.development)) return;
+    this.remember();
     this.request = { mode, ...override };
     this.demoStart = this.clock();
     this.settingMode = mode;
@@ -744,7 +842,7 @@ export class Voyage {
       const deck = mode === 'cloze' ? memoryDeck : verbDeck;
       this.request.reference = { deck, name: mode === 'cloze' ? '海岛例句集' : '常用动词集' };
     }
-    this.go('prepare');
+    this.transition('prepare');
   }
   async begin() {
     if (this.busy) return;
@@ -753,6 +851,7 @@ export class Voyage {
       ...this.p,
       offset: q.deck || this.nextScope.length !== this.deck.length ? 0 : this.p.offset,
     };
+    if (q.quick) Object.assign(options, { amount: 5, sequence: 'serial', offset: 0 });
     if (q.level || q.all) Object.assign(options, { amount: 'all', sequence: 'serial', offset: 0 });
     if (q.duel)
       Object.assign(options, { sequence: 'random', amount: Math.min(10, this.nextScope.length) });
@@ -792,13 +891,23 @@ export class Voyage {
         this.devTry = true;
         s.preview = true;
       }
+      s.purpose = this.p.purpose;
+      s.quick = !!q.quick;
       this.run = s;
       this.bag = this.nextScope;
       s.name = q.name || this.p.source.name;
-      this.reportOffset = 0;
+
       s.continueSerial =
         options.sequence === 'serial' && !q.deck && this.nextScope.length === this.deck.length;
       s.offset = options.offset;
+      if (q.deck && !q.daily && !q.duel && !q.level) {
+        s.scoped = true;
+        if (q.follow?.deck.length) {
+          const { deck, ...follow } = q.follow;
+          s.follow = { ...follow, from: this.bag.length };
+          this.bag = this.bag.concat(deck);
+        }
+      }
       if (!q.deck && !q.preview) this.p.lastMode = q.mode;
       const saved = await this.save({ bag: this.bag }, [], true);
       if (online && !saved) {
@@ -806,12 +915,17 @@ export class Voyage {
         this.store.notice = '挑战无法存档，已切换为本机练习';
       }
       if (!this.live) return;
-      this.stack = [];
+      if (this.page !== 'prepare' && this.page !== 'confirm' && !playPages.includes(this.page))
+        this.remember();
+      // A new run replaces the previous question/result, never restore it with a different bag.
+      this.stack = this.stack.filter(
+        (r) => !playPages.includes(r.page) && !['prepare', 'how', 'confirm'].includes(r.page),
+      );
       if (this.hidden) {
         this.page = 'paused';
         return;
       }
-      this.resume();
+      this.resume(false);
     } catch (e) {
       this.message(e.message);
     }
@@ -820,8 +934,9 @@ export class Voyage {
     if (this.since != null && this.run) this.run.ms += Math.max(0, this.clock() - this.since);
     this.since = null;
   }
-  resume() {
+  resume(record = true) {
     if (!this.run) return;
+    if (record && !playPages.includes(this.page) && this.page !== 'prepare') this.remember();
     if (this.run.settled) {
       this.transition('summary');
       return;
@@ -1024,24 +1139,54 @@ export class Voyage {
     this.message(r.star ? '已加入收藏' : '已取消收藏');
   }
   detail(e) {
+    this.remember();
     this.entry = e;
-    this.go('detail');
+    this.transition('detail');
   }
   log(kind) {
+    this.remember();
     this.logsKind = kind;
     this.index = 0;
     this.search = '';
-    this.go('records');
+    this.transition('records');
+  }
+
+  remaining() {
+    const s = this.run;
+    if (!s.scoped) return [];
+    if (s.follow) return this.bag.slice(s.follow.from);
+    const used = new Set(s.order);
+    return this.bag.filter((_, i) => !used.has(i));
+  }
+  nextGroup() {
+    const s = this.run,
+      rest = this.remaining(),
+      source = s.follow || s;
+    if (!rest.length) return;
+    this.plan(source.mode === 'pair' && rest.length === 1 ? 'cards' : source.mode, {
+      deck: rest,
+      name: source.name,
+      quick: source.quick,
+    });
   }
   replay(errors = false) {
     const s = this.run;
     const deck = errors
       ? this.bag.filter((e) => s.wrong.includes(e.word))
       : s.order.map((i) => this.bag[i]);
+    const rest = this.remaining();
     const mode = errors && s.mode === 'pair' && deck.length < 2 ? 'cards' : s.mode;
     this.plan(mode, {
       deck: !errors && s.level ? this.bag : deck,
       name: errors ? '本轮错词' : s.name,
+      follow: rest.length
+        ? {
+            deck: rest,
+            name: s.follow?.name || s.name,
+            mode: s.follow?.mode || s.mode,
+            quick: s.follow?.quick ?? s.quick,
+          }
+        : null,
       all: true,
       level: errors ? 0 : s.level,
       online: !errors && !!s.online,

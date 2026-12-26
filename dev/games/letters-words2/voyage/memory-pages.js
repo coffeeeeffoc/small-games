@@ -11,6 +11,7 @@ function practiceSet(v, a, deck, name, extra = 'cards') {
     ['语境填空', 'cloze'],
     ['看中拼写', 'spell'],
     ['综合练习', 'mix'],
+    ['听音默写', 'dictate'],
   ];
   if (extra === 'cloze') ids.splice(1, 2);
   if (extra !== 'cloze') ids.splice(3, 1);
@@ -29,16 +30,62 @@ function practiceSet(v, a, deck, name, extra = 'cards') {
 function lookup(v, a) {
   const deck = a.lookupScope || a.deck;
   const query = a.lookupText.toLowerCase();
-  const list = query
-    ? deck.filter((e) => (e.word + ' ' + e.meaning).toLowerCase().includes(query))
-    : deck;
+
+  const match = (e) => !query || (e.word + ' ' + e.meaning).toLowerCase().includes(query);
+  const now = a.clock();
+  const fresh = (e) => !a.records[e.word]?.attempts;
+  const weak = (e) => (a.scopeWrong ? a.scopeWrong.has(e.word) : !!a.records[e.word]?.mistake);
+  const needs = (e) => !fresh(e) && a.records[e.word].due <= now;
+  const filters = [
+    ['all', '全部', () => true],
+    ['fresh', '未学', fresh],
+    ['weak', '待巩固', weak],
+    ['due', '到期', needs],
+  ];
+  const accept = filters.find(([id]) => id === a.lookupFilter)?.[2] || filters[0][2];
+  const list = deck.filter((e) => match(e) && accept(e));
   const picked = a.shortlist;
-  v.head('查词与选练', '清空已选', () => {
+  v.head(a.scopeWrong ? '本组词单' : '词库概览', '清空已选', () => {
     a.shortlist = [];
     a.paint();
   });
   v.begin(false, 62);
-  guide(v, a, 'lookup', '搜英文或中文，在本词库里找词。点词条看详情，点左侧方框多选。');
+
+  const name = a.scopeName || a.p.source.name;
+  v.sub(name, a.masked ? '显示释义' : '遮住释义', () => {
+    a.masked = !a.masked;
+    a.paint();
+  });
+  if (!a.lookupScope && a.p.source.type === 'books') {
+    const range = Object.values(a.p.selection)
+      .map((s) => (s === 'all' ? '整册' : s.join('、')))
+      .join(' · ');
+    v.paragraph(range);
+  }
+  const summary =
+    '共 ' +
+    deck.length +
+    ' 词   ·   未学 ' +
+    deck.filter(fresh).length +
+    '   ·   待巩固 ' +
+    deck.filter(weak).length;
+  v.paragraph(summary);
+  v.spoken = name + '。' + summary + (a.masked ? '。释义已遮住' : '');
+  guide(v, a, 'lookup', '点词查详情，勾选后可练习。浏览和听读不计成绩。');
+  v.grid(
+    filters.map(([key, label]) => ({
+      label,
+      kind: a.lookupFilter === key ? 'yes' : '',
+      fn: () => {
+        a.lookupFilter = key;
+        a.lookupIndex = a.scroll = 0;
+        a.paint();
+      },
+    })),
+    4,
+    44,
+    6,
+  );
   v.grid(
     [
       {
@@ -68,7 +115,10 @@ function lookup(v, a) {
     a.shortlist = [...new Set([...picked, ...list])];
     a.paint();
   });
-  const start = a.lookupIndex;
+  const start = (a.lookupIndex = Math.min(
+    a.lookupIndex,
+    Math.max(0, Math.floor((list.length - 1) / 12) * 12),
+  ));
   const selected = new Set(picked);
   const c = v.c;
   for (const e of list.slice(start, start + 12)) {
@@ -81,16 +131,26 @@ function lookup(v, a) {
     v.rect(x + 14, y + 24, 24, 24, chosen ? c.main : c.bg, 7, chosen ? c.main : c.line);
     if (chosen) v.text('✓', x + 26, y + 36, 16, 'white', 700, 'center');
     v.text(titleOf(e), x + 53, y + 23, 18, c.ink, 700, 'left', w - 114, true);
-    v.text(e.meaning, x + 53, y + 49, 14, c.soft, 500, 'left', w - 80);
+    const status = weak(e)
+      ? '待巩固'
+      : a.scopeWrong
+        ? '已练'
+        : needs(e)
+          ? '到期'
+          : fresh(e)
+            ? '未学'
+            : '已练';
+    v.text(status, x + 53, y + 49, 12, weak(e) ? c.bad : c.main, 600);
+    v.text(a.masked ? '••••••' : e.meaning, x + 100, y + 49, 14, c.soft, 500, 'left', w - 155);
     if (recording(e)) {
       v.stamp(5, x + w - 28, y + 26, 30);
       v.hit('读音 ' + e.word, x + w - 54, y, 54, h, () => a.speak(e));
     }
-    v.hit('选中 ' + e.word, x, y, 49, h, () => a.toggle(picked, e));
+    v.hit('选中 ' + e.word, x, y, 49, h, () => a.toggle(picked, e), { pressed: chosen });
     v.hit('查看 ' + e.word, x + 49, y, w - 103, h, () => a.detail(e));
     v.y += h + 9;
   }
-  if (!list.length) v.notice('当前词库未找到这个词。试试更短的拼写或中文释义。');
+  if (!list.length) v.notice('没有符合条件的词。切到「全部」或清除搜索试试。');
   if (list.length > 12)
     v.grid(
       [
@@ -144,7 +204,7 @@ export function drawMemory(v, a) {
     v.head('选词练习');
     v.begin();
     v.sub('本次自选 · ' + a.picked.length + ' 词');
-    practiceSet(v, a, a.picked, '本次自选');
+    practiceSet(v, a, a.picked, a.scopeName || '本次自选');
     v.paragraph('本次练习沿用词量与顺序设置，原词库不变。');
     v.action('调整词量与顺序', () => a.go('amount'), 'plain');
     v.action(

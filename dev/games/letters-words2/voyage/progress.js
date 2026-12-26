@@ -13,6 +13,13 @@ import { validPlan } from './school.js';
 export const goods = gameGoods('letters-words2');
 export const dress = (wallet, now = Date.now()) => equippedGoods(wallet, now, goods);
 export const dayOf = (at) => clubPeriods(at).day;
+export const purposes = {
+  course: ['日常跟课', '只安排当前词库，按所选教材和单元学习'],
+  quick: ['快速复习', '先练本词库的错词和到期词，每组最多 5 词'],
+  preview: ['课前预习', '先浏览未学词、听读，再挑词练习'],
+  daily: ['每日计划', '新学当前词库，复习所有学过的词库'],
+};
+export const defaultTools = ['cards', 'radio', 'errors', 'records'];
 export function blankProfile() {
   return {
     version: 2,
@@ -28,7 +35,8 @@ export function blankProfile() {
     source: { type: 'starter', name: '海风来信' },
     selection: {},
     timetable: {},
-    favorite: ['cards', 'pair', 'errors', 'duel'],
+    purpose: 'daily',
+    favorite: [...defaultTools],
     quiet: false,
     reduce: false,
     fx: true,
@@ -59,6 +67,7 @@ export function restoreProfile(raw) {
   )
     throw new Error('学习档案读取异常');
   const next = { ...p, ...raw };
+  if (!Object.hasOwn(purposes, next.purpose)) next.purpose = 'daily';
   if (!Object.hasOwn(raw, 'learnHits') && raw.plan === 'adaptive') next.plan = 'curve';
   if (
     !Array.isArray(next.fold) ||

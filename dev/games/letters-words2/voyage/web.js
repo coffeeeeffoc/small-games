@@ -1,3 +1,4 @@
+import { headerArea } from './insets.js';
 import { archiveLimit } from './backup.js';
 import { spokenCard } from './word-card.js';
 import { Voyage } from './controller.js';
@@ -115,7 +116,7 @@ export function mountVoyage(store, notify) {
   const fixed = element('div', controlsArea);
   const reader = element('div', root, 'voyage-reader');
   reader.setAttribute('role', 'status');
-  const art = {};
+
   let layout,
     signature,
     press,
@@ -146,7 +147,10 @@ export function mountVoyage(store, notify) {
     hasFriend: () => !byId('friend-button').hidden,
     classicLabel: () => byId('focus-button').textContent,
     legacy: (id) => byId(id).click(),
-    changed: notify,
+    changed: () => {
+      notify();
+      syncBack();
+    },
     invalidate: paint,
     reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
     vibrate: () => navigator.vibrate?.(12),
@@ -176,6 +180,37 @@ export function mountVoyage(store, notify) {
     },
   };
   const a = new Voyage(host);
+  // One browser entry guards the live view stack. Keep filters, note text
+  // and room credentials out of the URL and browser history.
+  const topLevel = window === window.top;
+  let unwinding = false;
+  function syncBack() {
+    if (!topLevel || unwinding) return;
+    try {
+      if (a.page !== 'home' && !history.state?.ciyuRoute) {
+        history.pushState({ ciyuRoute: true }, '');
+      } else if (a.page === 'home' && history.state?.ciyuRoute) {
+        unwinding = true;
+        history.back();
+      }
+    } catch {
+      /* Some embedded browsers disable the History API. */
+    }
+  }
+  if (topLevel)
+    window.addEventListener('popstate', () => {
+      if (!unwinding && !history.state?.ciyuRoute && a.active() && !a.competition) {
+        const modal = document.querySelector('dialog[open]');
+        if (modal) {
+          const close = modal.querySelector('[data-close],.policy-back,.policy-link:last-child');
+          if (close) close.click();
+          else if (modal.id === 'voyage-input') modal.close();
+        } else if (document.body.classList.contains('is-playing')) byId('pause-button').click();
+        else a.back();
+      }
+      unwinding = false;
+      syncBack();
+    });
   Promise.resolve(globalThis.__ciyuIdentityReady)
     .then(() => globalThis.SmallGamesServices?.ready)
     .then((info) => {
@@ -304,12 +339,26 @@ export function mountVoyage(store, notify) {
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const css = getComputedStyle(root);
     root.dataset.page = a.page;
+    const area = headerArea({
+      tap: globalThis.tap,
+      platform: globalThis.SmallGamesPublishingConfig?.platform,
+      cssTop: parseFloat(css.getPropertyValue('--top')) || 0,
+      box: root.getBoundingClientRect(),
+      width: innerWidth,
+      height: innerHeight,
+    });
+    if (globalThis.SmallGamesPublishingConfig?.platform === 'taptap-h5') {
+      document.documentElement.classList.add('ciyu-tap');
+      document.documentElement.style.setProperty('--ciyu-top', area.top + 'px');
+      document.documentElement.style.setProperty('--ciyu-corner', area.right + 'px');
+    }
     layout = a.draw(ctx, {
       w,
       h,
-      top: Math.max(7, parseFloat(css.getPropertyValue('--top')) || 0),
+      top: area.top,
+      corner: area.right,
       bottom: Math.max(2, parseFloat(css.getPropertyValue('--foot')) || 0),
-      art,
+
       press,
     });
     controls(w, h);
@@ -327,14 +376,6 @@ export function mountVoyage(store, notify) {
   a.sync = sync;
   a.active = () => a.page !== 'home';
   document.body.classList.add('has-voyage');
-  for (const name of ['coast', 'stamps', 'almanac']) {
-    const image = new Image();
-    image.onload = () => {
-      art[name] = image;
-      paint();
-    };
-    image.src = 'assets/ui/' + name + '.webp';
-  }
   const onscroll = () => {
     if (Math.abs(a.scroll - scroller.scrollTop) < 0.7) return;
     press = null;
@@ -402,6 +443,8 @@ export function mountVoyage(store, notify) {
     }
   });
   new ResizeObserver(paint).observe(root);
+  window.addEventListener('resize', paint);
+  window.addEventListener('load', paint);
   new MutationObserver(paint).observe(byId('friend-button'), {
     attributes: true,
     attributeFilter: ['hidden'],

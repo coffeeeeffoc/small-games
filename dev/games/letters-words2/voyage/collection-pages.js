@@ -7,7 +7,8 @@ import {
   toggleUnit,
   starter,
 } from './lexicon.js';
-import { shelves, dayOf, dayMs } from './progress.js';
+import { studyDay, windowFor } from './memory-plan.js';
+import { purposes, shelves, dayOf, dayMs } from './progress.js';
 import { modes } from './lesson.js';
 import { drawWordCard } from './word-card.js';
 import { detailReadings, coverage, bundled } from './audio.js';
@@ -491,6 +492,8 @@ function records(v, a) {
         kind: 'main',
       })),
     );
+    v.action('挑词练习', () => a.lookup(list, labels[kind] + ' · 学习记录'), 'plain');
+    a.index = Math.min(a.index, Math.floor((list.length - 1) / 10) * 10);
     for (const e of list.slice(a.index, a.index + 10)) {
       const r = a.records[e.word];
       v.grid(
@@ -751,16 +754,22 @@ export function drawCollection(v, a) {
     return;
   }
   if (page === 'journal') {
-    v.head('航海日志');
+    v.head('学习周报');
     v.begin();
     v.sub('最近七天');
+    v.paragraph('练过按本机作答统计，含答错的词。达标包含导入记录，点日期看明细。');
+    const end = studyDay(a.clock()),
+      days = windowFor(a, end - 6, end);
+    if (p.purpose === 'course') v.notice('跟课模式仅统计当前词库的达标情况。');
     for (let i = 6; i >= 0; i--) {
       const d = dayOf(a.clock() - i * dayMs),
-        day = p.days[d];
-      v.text(d.slice(5), v.pad, v.y + 15, 13, c.soft);
-      v.bar(v.pad + 56, v.y + 11, v.span - 127, (day?.words || 0) / p.goal);
-      v.text((day?.words || 0) + ' 词', v.w - v.pad, v.y + 15, 13, c.ink, 700, 'right');
-      v.y += 32;
+        done = days.get(end - i)?.done || [];
+      const label =
+        d.slice(5) + '   本机练过 ' + (p.days[d]?.words || 0) + ' 词   达标 ' + done.length + ' 词';
+      v.text(label, v.pad, v.y + 23, 15, c.ink, 550, 'left', v.span - 28);
+      v.icon('next', v.w - v.pad - 11, v.y + 23, 16, c.main);
+      v.hit(label, v.pad, v.y, v.span, 46, () => a.calendar(end - i));
+      v.y += 46;
     }
     v.sub('最近练习 · 本机');
     if (a.run?.settled && !a.run.preview) v.action('查看上次收获', () => a.resume());
@@ -863,9 +872,10 @@ export function drawCollection(v, a) {
     group('学习与显示', [
       ['autoRead', '自动播放读音'],
       ['slow', '慢速读音'],
-      ['quiet', '收起首页游戏区'],
+      ['quiet', '收起拼写拓展'],
     ]);
     const links = [
+      ['学习用途', () => a.go('purpose'), purposes[p.purpose][0]],
       ['常用入口', () => a.go('shortcuts'), '编辑'],
       ['离线缓存', () => a.cache(), '管理'],
       ...(a.host.privacy ? [['隐私政策与联网选择', a.host.privacy.open]] : []),
@@ -889,7 +899,7 @@ export function drawCollection(v, a) {
       '重看引导',
       () => {
         a.change('guides', []);
-        a.message('下次打开各页会再次出现操作提示');
+        a.tab('home');
       },
       'plain',
     );
