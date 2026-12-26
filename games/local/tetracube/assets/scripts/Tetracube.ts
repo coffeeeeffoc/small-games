@@ -270,6 +270,7 @@ export class Tetracube extends Component {
     } catch {}
     if (browser) {
       this.reducedMotion ||= window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.addEventListener('resize', this.tapResize);
       window.addEventListener('blur', this.blur);
       window.addEventListener('pagehide', this.exit);
       document.addEventListener('visibilitychange', this.visibility);
@@ -423,8 +424,15 @@ export class Tetracube extends Component {
   rowWidth(x: number, y: number, w: number, h: number) {
     return this.tap ? this.tap.rightAt(x + w, y, h) - x : w;
   }
+  // A new menu rectangle can arrive without a Creator canvas-resize event.
+  private tapViewport?: unknown;
+  private tapResize = () => {
+    const current = (window as any).SmallGamesTapViewport;
+    if (current && current !== this.tapViewport) this.resize();
+  };
   resize = () => {
     if (!this.ui) return;
+    this.tapViewport = (globalThis as any).SmallGamesTapViewport;
     this.clearInput();
     this.ui.resize();
     this.safe = safeArea(this.ui.w, this.ui.h);
@@ -1869,6 +1877,7 @@ export class Tetracube extends Component {
     game.off(CocosGame.EVENT_SHOW, this.resumeVisibility, this);
     view.off('canvas-resize', this.resize, this);
     if (browser) {
+      window.removeEventListener('resize', this.tapResize);
       window.removeEventListener('blur', this.blur);
       window.removeEventListener('pagehide', this.exit);
       document.removeEventListener('visibilitychange', this.visibility);

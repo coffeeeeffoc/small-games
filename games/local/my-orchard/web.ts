@@ -547,6 +547,10 @@ async function start() {
   canvas.addEventListener('contextrestored', repaint);
   field.addEventListener('webglcontextrestored', repaint);
   new ResizeObserver(layout).observe(main);
+  // TapTap can update the menu after launch without changing the main element's size.
+  window.addEventListener('resize', () => {
+    if ((window as any).SmallGamesTapViewport) layout();
+  });
   layout();
   loading.remove();
   frame = requestAnimationFrame(animate);

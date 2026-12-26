@@ -198,6 +198,7 @@ export class BulletGarden extends Component {
     game.on(Game.EVENT_SHOW, this.show, this);
     view.on('canvas-resize', this.resize, this);
     if (sys.isBrowser) {
+      window.addEventListener('resize', this.tapResize);
       window.addEventListener('blur', this.suspend);
       window.addEventListener('focus', this.show);
       window.addEventListener('pagehide', this.leave);
@@ -365,8 +366,15 @@ export class BulletGarden extends Component {
     if (document.hidden) this.suspend();
     else this.show();
   };
+  // A new menu rectangle can arrive without a Creator canvas-resize event.
+  private tapViewport?: unknown;
+  private tapResize = () => {
+    const current = (window as any).SmallGamesTapViewport;
+    if (current && current !== this.tapViewport) this.resize();
+  };
   resize = () => {
     if (!this.ui) return;
+    this.tapViewport = (globalThis as any).SmallGamesTapViewport;
     this.clearInput();
     this.ui.resize();
     this.dirty = true;
@@ -1004,6 +1012,7 @@ export class BulletGarden extends Component {
     game.off(Game.EVENT_SHOW, this.show, this);
     view.off('canvas-resize', this.resize, this);
     if (sys.isBrowser) {
+      window.removeEventListener('resize', this.tapResize);
       window.removeEventListener('blur', this.suspend);
       window.removeEventListener('focus', this.show);
       window.removeEventListener('pagehide', this.leave);
