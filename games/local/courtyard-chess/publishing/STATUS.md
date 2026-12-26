@@ -1,5 +1,11 @@
 # 童年石子棋 · 上架资料
 
+**2026-12-27 · TapTap H5 顶部适配**
+
+[TapTap 后台](https://developer.taptap.cn/v3/492506/app/1199571/store/update) `V-20261224`，H5 `999298`，包体 `388050`，已上线。首页资料、金币与信箱按可用宽度排布。320×568 居中胶囊下点击金币进入每日任务，首次进入的引导仍可操作。
+
+源码 `e0decdc89e78`，批次 `20261226T161105561Z-379d4e`。归档 `outputs/archives/20261227-388050/game.zip`。ZIP 的 SHA-256 为 `c088d26526305d1b93562eed1e1968ff7a643963a3852d69b56d0437d0e6dff5`。Chromium 离线检查四档竖屏的右上与居中胶囊，另测无菜单定位和普通浏览器。沿用已有八类上架资料，本次未测真机、实际广告或生产联机。
+
 - 游戏为 `courtyard-chess`，本次检查时间为 2026-12-24（北京时间），[新版界面核对](../docs/design/summer/README.md#实际画面对照)。
 - 对应版本为 1.0.0 的 Creator 3.8.8 工作树，规则版本 `courtyard-v1`。美术源文件见 [creator/art](../creator/art)。目标为微信小游戏和 TapTap H5。
 - 已跑通选棋、切换玩法、开局前演示、局内重播、点按与拖动、吃子、胜负结算、再次开局。见[浏览器用例](../tests/browser.mjs)与[双会话测试](../tests/community.mjs)。

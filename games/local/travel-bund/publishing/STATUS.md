@@ -1,5 +1,11 @@
 # 外滩漫游 · 上架资料状态
 
+**2026-12-27 · TapTap H5 顶部适配**
+
+保留原名称、广告与先前审核处理决定。本次仅归档，不向平台提交。
+
+源码 `e0decdc89e78`，批次 `20261226T161432526Z-63e034`。归档 `outputs/archives/20261227-taptap-ca8ff5a470/game.zip`。ZIP 的 SHA-256 为 `ca8ff5a470808589d555fc25f930ce3f1b0a6ac11a13f8240e2df181a11e930d`。Chromium 离线检查四档横屏的右上与居中胶囊，另测无菜单定位和普通浏览器。沿用已有八类上架资料，本次未测真机、实际广告或生产联机。
+
 - 游戏 ID 为 `travel-bund`，版本 1.0.0。2026-12-25（北京时间）核验。单人规则 `bund-city-v2.1`，双人规则 `bund-duel-v2`。[街区与玩法规则](../src/night/trail.mjs) 按 LF 归一化的 SHA-256 为 `bad9257fb9c3d3c4a57111c186e5f066d96a5ef5ceea20ca55b738d03230345e`。
 - 微信小游戏与 TapTap H5 在开发验收时使用本地 SakuraFrp 测试服务，测试包关闭广告。保留[本轮浏览器录屏与交互总图](../docs/design/city/README.md)供版本复核。
 

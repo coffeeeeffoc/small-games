@@ -1,5 +1,11 @@
 # 子弹花园 · 晨露温室上架资料
 
+**2026-12-27 · TapTap H5 顶部适配**
+
+[TapTap 后台](https://developer.taptap.cn/v3/492506/app/1000882/store/update) `V-20261226`，H5 `999842`，包体 `388338`，已上线。窄屏顶部按钮与页面标题按可用空间排布，右上和居中两种菜单位置均已回归。
+
+源码 `571b035dcd2b`，批次 `20261226T165355733Z-bf03bb`。归档 `outputs/archives/20261227-388338/game.zip`。ZIP 的 SHA-256 为 `aa73abde6470ff84fd350505e4bbe7b72cb35fcd259b1032c09b8ff93c067a34`。Chromium 离线检查四档竖屏的右上与居中胶囊，另测无菜单定位和普通浏览器。沿用已有八类上架资料，本次未测真机、实际广告或生产联机。
+
 2026-12-25，北京时间。游戏 `bullet-garden`，TapTap H5，竖屏。[店铺提审页](https://developer.taptap.cn/v3/492506/app/1000882/store/update)对应上海能工智人科技有限公司的应用 1000882。V-20261225 沿用 Android、iOS、试玩和过审后立即发布的设置。
 
 ## 12 月 25 日操作与任务版
