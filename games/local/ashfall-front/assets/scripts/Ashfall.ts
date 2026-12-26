@@ -867,7 +867,10 @@ export class Ashfall extends Component {
       );
       const row = top + 153;
       if (o) {
-        const right = (u.tapViewport?.rightAt(u.safe.right,u.safe.top+16,37) ?? u.safe.right) - 222;
+        const end = u.safe.right, y = u.safe.top + 16;
+        const right = u.tapViewport && u.tapViewport.below(end - 222, y, 204, 37) !== y
+          ? u.tapViewport.rightAt(end, y, 37) - 222
+          : end - 222;
         if (o.needsPrivacy) u.button('privacy', '隐私政策', right + 76, u.safe.top + 62, 128, h);
         u.panel(right, u.safe.top + 16, 204, 37, '#061421ce', '#abc5d479');
         u.text(

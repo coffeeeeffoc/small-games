@@ -206,7 +206,7 @@ export class FlightDeck extends Deck {
       if (!o.hints.all && !o.hints[o.current.name])
         u.circle(right + u.touch / 2 + 10, cy - 10, 3.2, gold, '#102034');
     }
-    const start = a.left + u.touch + Math.min(200, a.width * 0.32);
+    const start = u.headerSplit?.rightStart ?? a.left + u.touch + Math.min(200, a.width * 0.32);
     if (o.busy || t.connecting) {
       u.spinner(right - 24, cy, o.bridge.reduced());
       return;

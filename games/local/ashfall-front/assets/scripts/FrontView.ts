@@ -293,7 +293,8 @@ export class FrontView {
     x = Math.max(this.safe.left + 8, Math.min(x, this.safe.right - w - 8));
     y = Math.max(this.safe.top + 8, Math.min(y, this.safe.bottom - h - 8));
     if (this.tapViewport) {
-      const free = this.tapViewport.rightAt(x + w, y, h) - w;
+      const free =
+        this.tapViewport.below(x, y, w, h) === y ? x : this.tapViewport.rightAt(x + w, y, h) - w;
       // Keep pause clear of the two-player score strip, which ends at x = 671.
       if (id === 'pause' && free < 679) y = this.tapViewport.below(x, y, w, h);
       else x = Math.max(this.safe.left + 8, free);

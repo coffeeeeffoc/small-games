@@ -1,4 +1,5 @@
 import { Label, UITransform } from 'cc';
+import { homeRail } from './core/presentation';
 import type { UI, Screen } from './UI';
 import { CRAFTS, MISSIONS, MISSILE_RANGE, totalEnemies } from './core/content';
 import { missionUnlocked, craftUnlocked } from './core/progress';
@@ -44,10 +45,20 @@ export function heading(u: UI, name: string, id = 'back', meta = '') {
   if (u.pressed.has(id)) u.plate(a.left, a.top + 1, h, h - 2, '#366281', '#bcdeef77');
   u.icon('back', a.left + h / 2 - 3, cy, 24, u.accent);
   u.line(a.left + h, cy - 10, a.left + h, cy + 10, edge);
-  u.text('title', name, a.left + h + 14, cy, 23, white, Math.min(272, a.width * 0.44), 0, true);
+  u.text(
+    'title',
+    name,
+    a.left + h + 14,
+    cy,
+    23,
+    white,
+    Math.min(272, a.width * 0.44, (u.headerSplit?.leftEnd ?? Infinity) - a.left - h - 14),
+    0,
+    true,
+  );
   const status = u.ops.current || u.ops.busy ? '' : u.ops.toast;
   if (status || meta) {
-    const span = Math.min(296, u.headerRight - a.left - h - 163);
+    const span = Math.min(296, u.headerRight - (u.headerSplit?.rightStart ?? a.left + h + 163));
     u.text(
       'header-meta',
       status || meta,
@@ -116,7 +127,7 @@ function home(u: UI, s: State) {
     r = u.headerRight;
   u.shade('left', 0.56);
   wash(u, true, Math.max(68, cy * 2.8), 0.7);
-  const account = Math.min(195, r - a.left - 3 * size - 87);
+  const { account, coinEnd, coins } = homeRail(a.left, r, size, u.headerSplit);
   u.hot('page:profile', '飞行员档案', a.left, top, account, size);
   if (u.pressed.has('page:profile')) u.plate(a.left, top, account, size, '#366281bb', edge);
   u.badge(0, a.left + 23, cy, 44);
@@ -145,13 +156,12 @@ function home(u: UI, s: State) {
     if (u.pressed.has(id)) u.circle(x + size / 2, cy, 17, '#296183', '');
     u.icon(id === 'privacy' ? 'shield' : id, x + size / 2, cy, 22);
   });
-  const coins = Math.max(73, Math.min(108, bar - a.left - account - 6));
-  u.plate(bar - coins - 6, cy - 15, coins, 30, '#03172a86', '#ffd38661', 4);
-  u.badge(17, bar - coins + 13, cy, 26);
+  u.plate(coinEnd - coins, cy - 15, coins, 30, '#03172a86', '#ffd38661', 4);
+  u.badge(17, coinEnd - coins + 19, cy, 26);
   u.text(
     'wallet',
     String(t.wallet.balance),
-    bar - coins + 28,
+    coinEnd - coins + 34,
     cy,
     16,
     '#ffcf72',
@@ -458,15 +468,7 @@ function hangar(u: UI, s: State, p: Progress, practice: boolean) {
     end,
     true,
   );
-  u.text(
-    'role',
-    c.role,
-    x + 13,
-    top + h * 0.235,
-    14,
-    soft,
-    w - 26,
-  );
+  u.text('role', c.role, x + 13, top + h * 0.235, 14, soft, w - 26);
   const stats: [
     string,
     'speed' | 'boost' | 'turn' | 'shield' | 'hull' | 'missiles' | 'heat',

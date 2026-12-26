@@ -63,8 +63,30 @@ export function notices(d: Deck) {
   if (!msg) return;
   const w = Math.min(d.w - 12, Math.max(180, 36 + msg.length * 15)),
     x = (d.w - w) / 2;
-  d.panel(x, 4, w, 48, '#07121bf9', d.accent);
-  d.text(msg, x + 10, 28, w - 20, 16, white, 1, true);
+  const tap = d.ui.tapViewport;
+  if (tap && d.front && !d.op.current) {
+    // Keep notice text clear of both the left menu and the top account label.
+    const width = Math.min(w, d.w * 0.42);
+    const rows = wrap(msg, Math.floor((width - 20) / 15));
+    const height = 18 + rows.length * 22;
+    d.panel(d.w - width, d.h - height - 10, width, height, '#07121bf9', d.accent);
+    d.text(
+      rows.join('\n'),
+      d.w - width + 10,
+      d.h - height / 2 - 10,
+      width - 20,
+      15,
+      white,
+      1,
+      true,
+    );
+    return;
+  }
+  const y = tap
+    ? (tap.below(d.x + x * d.scale, d.y + 4 * d.scale, w * d.scale, 48 * d.scale) - d.y) / d.scale
+    : 4;
+  d.panel(x, y, w, 48, '#07121bf9', d.accent);
+  d.text(msg, x + 10, y + 24, w - 20, 16, white, 1, true);
 }
 export function paintBattle(d: Deck) {
   const f = d.op.fight!;

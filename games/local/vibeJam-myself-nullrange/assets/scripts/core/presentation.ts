@@ -28,6 +28,30 @@ export function safeBounds(width: number, height: number, web: Insets, native: I
   const bottom = height - edge(web.bottom, native.bottom, height) - 8;
   return { left, top, right, bottom, width: right - left, height: bottom - top };
 }
+// Keep the name and its touch target in the left segment. The action strip can
+// use the right segment when all three controls fit beyond a floating menu.
+export function splitHeader(leftEnd: number, right: number, menuEnd: number, touch: number) {
+  return leftEnd < right && right - menuEnd >= 3 * touch
+    ? { leftEnd, rightStart: menuEnd }
+    : undefined;
+}
+
+export function homeRail(
+  left: number,
+  right: number,
+  touch: number,
+  split?: ReturnType<typeof splitHeader>,
+) {
+  const bar = right - 3 * touch;
+  const coinsOnLeft = split && bar - split.rightStart < 79;
+  const coinEnd = coinsOnLeft ? split.leftEnd : bar - 6;
+  const account = Math.min(195, split && !coinsOnLeft ? split.leftEnd - left : coinEnd - left - 81);
+  const coins = Math.max(
+    73,
+    Math.min(108, coinEnd - (split && !coinsOnLeft ? split.rightStart : left + account)),
+  );
+  return { account, coinEnd, coins };
+}
 // Heading-up radar: screen-up is the aircraft's actual forward vector, not world north.
 export function radarContacts(s: State, range = RADAR_RANGE) {
   const c = Math.cos(s.player.yaw),

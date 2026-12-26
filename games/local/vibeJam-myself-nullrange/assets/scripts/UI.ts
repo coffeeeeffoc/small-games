@@ -27,6 +27,7 @@ import type { State, Point } from './core/rules';
 import type { Progress } from './core/progress';
 import {
   logicalInsets,
+  splitHeader,
   safeBounds,
   ZERO_INSETS,
   radarContacts,
@@ -132,6 +133,8 @@ export class UI {
   previewSensitivity?: number;
   capsule = 0;
   headerRight = 826;
+  headerSplit?: ReturnType<typeof splitHeader>;
+  private tapFlight?: { below(x: number, y: number, w: number, h: number): number };
   get touch() {
     return Math.max(46, 44 / this.scale);
   }
@@ -283,12 +286,21 @@ export class UI {
         top: this.height - n.y - n.height,
       });
     }
-    // Only reserve the capsule in the right corner. Never displace the entire page.
+    // A host menu only affects the portions of the HUD it intersects.
     this.capsule = physical ? 0 : menuBottom(this.height);
     this.headerRight = this.safe.right;
+    this.headerSplit = undefined;
+    this.tapFlight = tap;
     if (tap) {
       this.capsule = tap.menu.bottom + 6 / this.scale;
-      this.headerRight = tap.rightAt(this.safe.right, this.safe.top, this.touch);
+      const leftEnd = tap.rightAt(this.safe.right, this.safe.top, this.touch);
+      this.headerSplit = splitHeader(
+        leftEnd,
+        this.safe.right,
+        tap.menu.right + 6 / this.scale,
+        this.touch,
+      );
+      if (!this.headerSplit) this.headerRight = leftEnd;
     } else if (this.capsule > this.safe.top) {
       const wx = (globalThis as any).wx;
       const menu = wx.getMenuButtonBoundingClientRect?.();
@@ -796,20 +808,21 @@ export class UI {
     const mid = x + Math.max(320, w / 2);
     this.plate(x, y, 202, 76, '#051929df', '#93ccde85', 6);
     this.line(x + 6, y + 1, x + 72, y + 1, C.cyan, 2);
-    this.plate(mid - 112, y, 224, 44, '#061a2cdb', '#93ccde65', 6);
+    const headingY = this.tapFlight?.below(mid - 112, y, 224, 52) ?? y;
+    this.plate(mid - 112, headingY, 224, 44, '#061a2cdb', '#93ccde65', 6);
     const heading = ((((s.player.yaw * 180) / Math.PI) % 360) + 360) % 360;
-    this.line(mid - 101, y + 45, mid + 101, y + 45, '#173a4dcd', 1.5);
+    this.line(mid - 101, headingY + 45, mid + 101, headingY + 45, '#173a4dcd', 1.5);
     for (let m = -6; m <= 6; m++) {
       const dx = (m * 10 - (heading % 10)) * 1.62;
       const major = (Math.floor(heading / 10) + m) % 3 === 0;
-      this.line(mid + dx, y + 45, mid + dx, y + 45 + (major ? 7 : 4), '#0d2c3c', 2.2);
-      this.line(mid + dx, y + 45, mid + dx, y + 45 + (major ? 7 : 4), '#e9fdff', 1);
+      this.line(mid + dx, headingY + 45, mid + dx, headingY + 45 + (major ? 7 : 4), '#0d2c3c', 2.2);
+      this.line(mid + dx, headingY + 45, mid + dx, headingY + 45 + (major ? 7 : 4), '#e9fdff', 1);
     }
     this.polygon(
       [
-        [mid - 4, y + 46],
-        [mid + 4, y + 46],
-        [mid, y + 51],
+        [mid - 4, headingY + 46],
+        [mid + 4, headingY + 46],
+        [mid, headingY + 51],
       ],
       C.amber,
       '#61340d',
@@ -872,14 +885,14 @@ export class UI {
         ? '命中伤害    ' + duel.scores.join('    /    ')
         : `${Math.round(s.player.speed * 3.6)} km/h  ·  海拔 ${Math.round(s.player.y)}m`,
       mid - 105,
-      y + 11,
+      headingY + 11,
       12,
       C.white,
       210,
       center,
     );
     const rx = a.right - this.touch - 52,
-      ry = Math.max(y, this.capsule) + 45,
+      ry = (this.tapFlight?.below(rx - 43, y, 86, 90) ?? Math.max(y, this.capsule)) + 45,
       rr = 43;
     this.circle(rx, ry, rr, '#071e2bba', '#73b6c2', 1.2);
     for (const r of [14, 28]) this.circle(rx, ry, r, '', '#5ed5ce45');
@@ -910,7 +923,7 @@ export class UI {
     }
     this.icon('plane', rx, ry, 10, C.white);
     const edge = this.touch,
-      py = Math.max(y, this.capsule);
+      py = this.tapFlight?.below(a.right - edge, y, edge, edge) ?? Math.max(y, this.capsule);
     this.hot('pause', '暂停', a.right - edge, py, edge, edge);
     this.plate(
       a.right - edge + 2,

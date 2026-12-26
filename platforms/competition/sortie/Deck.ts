@@ -344,15 +344,21 @@ export class Deck {
     const { team } = this.op;
     this.panel(-4, -2, this.w + 8, 58, '#051420ed', '#98bdce70');
     this.button('back', '返回', 0, 0, 70, 54);
-    const right = this.ui.tapViewport
+    const tap = this.ui.tapViewport;
+    const leftEnd = tap
       ? Math.min(
           this.w,
-          (this.ui.tapViewport.rightAt(this.ui.safe.right, this.y, 54 * this.scale) - this.x) /
-            this.scale,
+          (tap.rightAt(this.ui.safe.right, this.y, 54 * this.scale) - this.x) / this.scale,
         )
       : this.w;
-    this.text(title, 84, 17, right - 290, 21, white, 0, true);
-    this.text(brief, 84, 40, right - 179, 13, this.highlight ? gold : muted);
+    const split =
+      tap &&
+      leftEnd < this.w &&
+      tap.below(this.x + (this.w - 199) * this.scale, this.y, 199 * this.scale, 54 * this.scale) ===
+        this.y;
+    const right = split ? this.w : leftEnd;
+    this.text(title, 84, 17, leftEnd - (split ? 84 : 290), 21, white, 0, true);
+    this.text(brief, 84, 40, leftEnd - (split ? 84 : 179), 13, this.highlight ? gold : muted);
     this.text(
       (team.online ? '在线' : '本机') + '    ◈  ' + team.wallet.balance,
       right - 199,

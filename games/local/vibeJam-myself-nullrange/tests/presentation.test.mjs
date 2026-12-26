@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import {
   logicalInsets,
   safeBounds,
+  homeRail,
+  splitHeader,
   ZERO_INSETS,
   radarContacts,
   salvageContacts,
@@ -17,6 +19,38 @@ import { createRun } from '../assets/scripts/core/rules.ts';
 import { MISSIONS } from '../assets/scripts/core/content.ts';
 import { dogfight } from '../assets/scripts/core/duel.ts';
 import { readCue, cues } from '../scripts/sound-bank.mjs';
+test('TapTap menu segments keep account, wallet and actions usable on compact frames', () => {
+  for (const [width, height] of [
+    [568, 320],
+    [640, 360],
+    [800, 366],
+    [920, 430],
+    [1024, 768],
+  ]) {
+    const w = Math.max(Math.min(710, width), (390 * width) / height);
+    const scale = width / w;
+    const touch = Math.max(46, 44 / scale);
+    for (const notch of [0, 40])
+      for (const centered of [false, true]) {
+        const safe = safeBounds(
+          w,
+          height / scale,
+          { ...ZERO_INSETS, left: notch / scale, right: (40 - notch) / scale },
+          ZERO_INSETS,
+        );
+        const leftEnd = ((centered ? width / 2 - 50 : width - 93) - 6) / scale;
+        const menuEnd = ((centered ? width / 2 + 50 : width - 12) + 6) / scale;
+        const split = splitHeader(leftEnd, safe.right, menuEnd, touch);
+        const right = split ? safe.right : leftEnd;
+        const { account, coinEnd, coins } = homeRail(safe.left, right, touch, split);
+        assert.ok(account >= touch && safe.left + account <= leftEnd);
+        assert.ok(safe.left + account <= coinEnd - coins + 1e-5);
+        assert.ok(coinEnd <= leftEnd || coinEnd - coins >= menuEnd - 1e-5);
+        assert.ok(coinEnd < right - 3 * touch);
+        assert.ok(right <= leftEnd || right - 3 * touch >= menuEnd);
+      }
+  }
+});
 test('asymmetric physical safe areas rotate once into Cocos logical space', () => {
   const physical = { left: 31, top: 7, right: 13, bottom: 19 };
   assert.deepEqual(logicalInsets(physical, false, 0.5), {
