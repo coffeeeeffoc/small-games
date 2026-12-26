@@ -5,6 +5,7 @@
 - 北京时间 2026-12-27。游戏提交 `bacbe6e404938fa28317dab79b5c7cde3542335d`。图标主导分组入口，浅色文字辅助说明。详见[画面对照](../docs/design/voyage/study/review.html)和[触控复测](../docs/design/voyage/validation.md)。
 - [竖屏正式包](../outputs/check/letters-words2-taptap-h5-production-482a9fafc51d30c7.zip)为 69,455,669 字节，SHA-256 为 `482a9fafc51d30c7813d46ee145547b9e0df3105fe6b25914b9f2fe09cccabb8`，构建批次 `20261226T191916386Z-38cc15`。逐个核对 2,548 个文件，包括 2,379 个录音分片。从 ZIP 解包后用浏览器核对首页、用途、排序、选词与听读入口。微信测试批次 `20261226T191941295Z-f062d5`，主包 2,029,834 字节，词书分包 2,655,532 字节。
 - 03:21 在[词屿包体库](https://developer.taptap.cn/v3/492506/app/987557/store/packages/h5)创建 H5 版本 **1001426**，显示 66.238 MB，最低库 2.4.0，竖屏。刷新[版本发布](https://developer.taptap.cn/v3/492506/app/987557/store/update)后，草稿 V-20261226 已自动保存包体 **389212**，过审后立即发布。原有商店文案、十张截图和两段视频保留。仓库内的上架录屏取自下方首个候选，新的图标与标签位置请看本节画面对照。
+- 03:34 智能预审通过，TapTap 已受理。核对[版本记录](https://developer.taptap.cn/v3/492506/app/987557/store/version-records)中的「更新游戏，提交审核」事件，V-20261226 状态为「审核中」。提审页显示 H5 版本 1001426、包体 389212，Android 和 iOS 均为正式上线，过审后立即发布。此时上一版 V-20261225-1 仍为「已上线」。
 
 ## 2.4.0 学习用途与词库概览
 
