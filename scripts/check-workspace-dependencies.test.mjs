@@ -738,6 +738,26 @@ test('identity fixtures reuse exact implementations without opening runtime or a
   );
 });
 
+test('Nullrange flight deck may reuse only the shared sortie browser fixture', async (t) => {
+  const root = await createWorkspace([
+    {
+      path: 'games/local/vibeJam-myself-nullrange',
+      manifest: { name: 'null-range-mobile-cn' },
+      files: {
+        'tests/flight-deck.browser.mjs':
+          "import '../../../../scripts/sortie-browser.mjs';\nimport '../../../../scripts/sortie-integration.mjs';",
+        'tests/other.mjs': "import '../../../../scripts/sortie-browser.mjs';",
+        'assets/scripts/main.ts': "import '../../../../../scripts/sortie-browser.mjs';",
+      },
+    },
+  ]);
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const violations = await validateWorkspace(root);
+  assert.equal(violations.length, 3);
+  assert(violations.every((entry) => entry.code === 'cross-package-relative'));
+  assert(violations.every((entry) => /integration|other|main/.test(entry.message)));
+});
+
 test('Nullrange Creator reuse allows build tools but rejects test, adjacent and runtime imports', async (t) => {
   const root = await createWorkspace([
     {

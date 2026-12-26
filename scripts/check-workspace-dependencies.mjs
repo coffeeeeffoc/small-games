@@ -197,6 +197,7 @@ const REPOSITORY_IMPORTS = new Set([
   'games/local/ashfall-front/scripts/prepare.mjs -> platforms/competition/sortie/stage.mjs',
   'games/local/vibeJam-myself-nullrange/scripts/artifact.mjs -> platforms/competition/sortie/stage.mjs',
   'games/local/vibeJam-myself-nullrange/scripts/prepare.mjs -> platforms/competition/sortie/stage.mjs',
+  'games/local/vibeJam-myself-nullrange/tests/flight-deck.browser.mjs -> scripts/sortie-browser.mjs',
   'games/local/vibeJam-myself-nullrange/scripts/build.mjs -> scripts/h5-ad-config.mjs',
   'games/local/vibeJam-myself-nullrange/scripts/artifact.mjs -> scripts/h5-ad-config.mjs',
   'services/runtime-api/rules/ashfall.mjs -> platforms/competition/sortie/arena.ts',
