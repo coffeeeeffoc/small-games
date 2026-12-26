@@ -223,14 +223,17 @@ export function boardPage(u: Paint) {
         ? '每日一题'
         : (v.practice ? '试玩 · ' : v.challenge ? '挑战 · ' : '') + '第 ' + n + ' 关';
   const header = u.top + 26;
-  u.text(title, mid, header + 2, 24, '#091633', 232);
-  u.text(title, mid, header, 24, MILK, 232);
+  const right = u.headerRight - 24,
+    labelX = (42 + right) / 2,
+    labelWidth = Math.min(232, right - 108);
+  u.text(title, labelX, header + 2, 24, '#091633', labelWidth);
+  u.text(title, labelX, header, 24, MILK, labelWidth);
   if (result) {
     u.icon('result:home', '回到首页', -1, 42, header);
-    u.icon('result:levels', '关卡选择', 2, 348, header);
+    u.icon('result:levels', '关卡选择', 2, right, header);
   } else {
     u.icon('play:help', '玩法手册', 1, 42, header);
-    u.icon('play:pause', '暂停', -2, 348, header);
+    u.icon('play:pause', '暂停', -2, right, header);
   }
   const info = header + Math.min(78, (y - header - 45) * 0.52);
   u.panel(23, info - 19, 140, 38, 'blue', 18);

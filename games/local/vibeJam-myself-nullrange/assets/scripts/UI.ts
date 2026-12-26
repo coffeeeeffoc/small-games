@@ -266,13 +266,14 @@ export class UI {
       ).NullRangeHost,
       physical = host?.safeArea();
     // Web's host already rotates physical CSS insets; Creator reads those unrotated.
+    const tap =
+      physical && !physical.rotated
+        ? (globalThis as any).SmallGamesTapViewport?.project(this.width, this.height, this.scale)
+        : undefined;
     if (physical) {
-      this.safe = safeBounds(
-        this.width,
-        this.height,
-        logicalInsets(physical, physical.rotated, this.scale),
-        ZERO_INSETS,
-      );
+      const insets = logicalInsets(physical, physical.rotated, this.scale);
+      if (tap) insets.top = tap.top;
+      this.safe = safeBounds(this.width, this.height, insets, ZERO_INSETS);
     } else {
       const n = sys.getSafeAreaRect(false);
       this.safe = safeBounds(this.width, this.height, ZERO_INSETS, {
@@ -285,7 +286,10 @@ export class UI {
     // Only reserve the capsule in the right corner. Never displace the entire page.
     this.capsule = physical ? 0 : menuBottom(this.height);
     this.headerRight = this.safe.right;
-    if (this.capsule > this.safe.top) {
+    if (tap) {
+      this.capsule = tap.menu.bottom + 6 / this.scale;
+      this.headerRight = tap.rightAt(this.safe.right, this.safe.top, this.touch);
+    } else if (this.capsule > this.safe.top) {
       const wx = (globalThis as any).wx;
       const menu = wx.getMenuButtonBoundingClientRect?.();
       const screen = wx.getWindowInfo?.() || wx.getSystemInfoSync?.();

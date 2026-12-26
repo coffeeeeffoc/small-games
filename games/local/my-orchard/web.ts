@@ -354,7 +354,8 @@ async function start() {
   function layout() {
     const { clientWidth: width, clientHeight: height } = main;
     if (!width || !height) return;
-    const next = [width, height, devicePixelRatio].join(',');
+    const tap = (window as any).SmallGamesTapViewport;
+    const next = [width, height, devicePixelRatio, tap?.top, JSON.stringify(tap?.menu)].join(',');
     if (next === size) return;
     size = next;
     h = Math.max(648, (height * 390) / width);
@@ -362,6 +363,10 @@ async function start() {
     const scale = height / h;
     stage.style.width = width + 'px';
     stage.style.height = height + 'px';
+    if (tap) {
+      const bounds = stage.getBoundingClientRect();
+      game.tap = tap.project(w, h, scale, bounds.left, bounds.top);
+    } else game.tap = undefined;
     const ratio = Math.max(1, Math.min(3, devicePixelRatio * scale));
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);

@@ -1,4 +1,5 @@
 import { BlockInputEvents, Color, EventTouch, Graphics, Label, Layers, Node, UITransform } from 'cc';
+import { menuShift } from './HUDLayout';
 import { Career, milestones, shopItems } from './Career';
 import { defaultSelection, drivers, vehicles, type Selection } from './Selection';
 import { themes } from './ThemeCatalog';
@@ -286,7 +287,8 @@ export class HomePanel {
     return node;
   }
   private render() {
-    const signature = JSON.stringify([this.page, this.advanced, this.category, this.itemIndex, this.milestonePage, this.showingEquipped, this.notice, this.state, this.career.profile, rewardPort()?.available, this.rewardPending]);
+    const shift = menuShift();
+    const signature = JSON.stringify([shift, this.page, this.advanced, this.category, this.itemIndex, this.milestonePage, this.showingEquipped, this.notice, this.state, this.career.profile, rewardPort()?.available, this.rewardPending]);
     if (signature === this.signature) return;
     this.signature = signature;
     for (const child of [...this.content.children]) { child.removeFromParent(); child.destroy(); }
@@ -298,15 +300,15 @@ export class HomePanel {
       this.arrow(back, -1);
       this.label(this.page === 'setup' ? '出发！' : this.page === 'career' ? '生涯' : '商店', -312, 224, 140, 44, 26);
     }
-    this.box(220, 224, 72, 32, '#fffaf0');
-    this.label(`Lv.${this.career.level}`, 220, 224, 66, 32, 16, ink);
-    this.box(324, 224, 120, 32, '#fffaf0');
+    this.box(220 + shift, 224, 72, 32, '#fffaf0');
+    this.label(`Lv.${this.career.level}`, 220 + shift, 224, 66, 32, 16, ink);
+    this.box(324 + shift, 224, 120, 32, '#fffaf0');
     const coins = this.graphics(this.content, 'Coins');
-    coins.fillColor = color('#ffd660'); coins.circle(280, 224, 11); coins.fill();
-    coins.strokeColor = color('#d38c21'); coins.lineWidth = 2; coins.circle(280, 224, 8); coins.stroke();
-    this.star(coins, 280, 224, 5, '#fff4b9');
-    this.label(String(this.career.profile.coins), 331, 224, 88, 32, 17, ink);
-    const settings = this.button('设置', 424, 224, 48, () => this.callbacks.settings(), true, 48, false, '');
+    coins.fillColor = color('#ffd660'); coins.circle(280 + shift, 224, 11); coins.fill();
+    coins.strokeColor = color('#d38c21'); coins.lineWidth = 2; coins.circle(280 + shift, 224, 8); coins.stroke();
+    this.star(coins, 280 + shift, 224, 5, '#fff4b9');
+    this.label(String(this.career.profile.coins), 331 + shift, 224, 88, 32, 17, ink);
+    const settings = this.button('设置', 424 + shift, 224, 48, () => this.callbacks.settings(), true, 48, false, '');
     this.icon('settings', settings, 0, 0);
     if (this.page === 'home') this.home();
     else if (this.page === 'setup') this.setup();

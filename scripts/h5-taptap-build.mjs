@@ -67,6 +67,46 @@ const tapCompilerKeys = new Set(
   }),
 );
 
+// Only the final TapTap ZIP gets this bridge. Plain Web, the Shell and native builds
+// use the same source tree and must not inherit TapTap's CSS or fallback geometry.
+const tapViewportGames = new Set([
+  'night-overwatch',
+  'vibeJam-myself-nullrange',
+  'ashfall-front',
+  'skybound-odyssey',
+  'travel-bund',
+  'carding-car',
+  'wulong-city',
+  'fold-the-world',
+  'out-of-frame',
+  'two-sided-box',
+  'merge-front',
+  'my-orchard',
+  'bullet-garden',
+  'moss-garden',
+  'cage-rescue',
+  'chase-thief',
+  'carrom-club',
+  'tetracube',
+  ...h5AdGames,
+]);
+async function prepareTapViewport(game, dist) {
+  if (!tapViewportGames.has(game)) return;
+  const entry = path.join(dist, 'index.html');
+  const source = await readFile(entry, 'utf8');
+  const tag = '<script src="./tap-viewport.js"></script>';
+  const html = source.replace(/<\/head>/i, tag + '</head>');
+  assert(
+    html !== source && !source.includes('tap-viewport.js'),
+    'Expected one TapTap viewport bridge',
+  );
+  await cp(
+    new URL('../platforms/h5/tap-viewport.js', import.meta.url),
+    path.join(dist, 'tap-viewport.js'),
+  );
+  await writeFile(entry, html);
+}
+
 export function compilerEnvironment(env = process.env, games = []) {
   const allowed =
     /^(?:PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|LANG|LC_[A-Z_]+|CI|COCOS_CREATOR|KART_PREBUILT_DIR|CARROM_CLUB_PREBUILT_DIR|NIGHT_OVERWATCH_PREBUILT_DIR|HOMEBOUND_STATION_PREBUILT_DIR|MERGE_FRONT_PREBUILT_DIR|TETRACUBE_PREBUILT_DIR|PLACE_AND_CLEAR_PREBUILT_DIR|BULLET_GARDEN_PREBUILT_DIR|TOWER_BRAKE_PREBUILT_DIR|TIANXIA_PREBUILT_DIR|H5_ADS_ENABLED|COMPETITION_SERVICE_ENABLED|COMPETITION_PUBLIC_API_URL|COMPETITION_LOCAL_BACKEND)$/i;
@@ -572,6 +612,7 @@ export async function buildH5Packages(
             ),
           );
         }
+        await prepareTapViewport(game, dist);
         const adConfig = await prepareH5Ads(game, dist, { env: buildEnv }),
           serviceConfig = h5AdGames.includes(game)
             ? await prepareH5Service(game, dist, {

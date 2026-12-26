@@ -218,6 +218,20 @@ export class Paint {
   scale = 1;
   wide = false;
   left = 0;
+  tap?: {
+    rightAt(x: number, y: number, h: number): number;
+    below(x: number, y: number, w: number, h: number): number;
+  };
+  // A centred menu can leave too little space for even the compact header.
+  // Only move this row in that case; the stage and board keep their origins.
+  fitHeader(x: number, y: number, w: number, h: number, minimum: number) {
+    const end = this.headerEnd(x + w, y, h);
+    if (this.tap && end - x < minimum) return { y: this.tap.below(x, y, w, h), width: w };
+    return { y, width: end - x };
+  }
+  headerEnd(x: number, y: number, h: number) {
+    return this.tap?.rightAt(x, y, h) ?? x;
+  }
   top = 0;
   screenW = 390;
   screenH = 844;
@@ -280,6 +294,7 @@ export class Paint {
       : '"Microsoft YaHei", "PingFang SC", sans-serif';
   }
   resize(sdk: any, force = false) {
+    const tap = (globalThis as any).SmallGamesTapViewport;
     const s = view.getVisibleSize();
     let x = 0,
       y = 0,
@@ -290,7 +305,7 @@ export class Paint {
     try {
       const info = sdk?.getWindowInfo?.() || sdk?.getSystemInfoSync?.(),
         safe = info?.safeArea;
-      if (safe && info.windowWidth && info.windowHeight) {
+      if (!tap && safe && info.windowWidth && info.windowHeight) {
         const top = Math.max(safe.top, sdk.getMenuButtonBoundingClientRect?.()?.bottom || 0);
         const sx = s.width / info.windowWidth,
           sy = s.height / info.windowHeight;
@@ -310,7 +325,7 @@ export class Paint {
         }
       }
     } catch {}
-    const key = [x, y, w, h, css].join('/');
+    const key = [x, y, w, h, css, tap && JSON.stringify(tap.menu)].join('/');
     if (!force && this.lastSize === key) return false;
     this.lastSize = key;
     this.wide = w > 1.24 * h;
@@ -324,6 +339,10 @@ export class Paint {
     this.screenH = s.height / this.scale;
     this.left = (x + w * 0.5) / this.scale - this.w * 0.5;
     this.top = (y + h * 0.5) / this.scale - this.h * 0.5;
+    const pixels = css * this.scale;
+    this.tap = tap
+      ? tap.project(this.w, this.h, pixels, this.left * pixels, this.top * pixels)
+      : undefined;
     this.ox = this.left * this.scale - s.width / 2;
     this.oy = s.height / 2 - this.top * this.scale;
     this.motion(1, 0, 0, 1);
@@ -714,6 +733,7 @@ export class Paint {
     if (click) this.hit(id, x, y, w, h, click);
   }
   pause(x: number, y: number, size: number, run: () => void) {
+    x = this.headerEnd(x + size / 2, y - size / 2, size) - size / 2;
     const r = size * 0.43;
     this.dot(x, y, r, this.t.panel, this.t.edge, 2);
     for (const n of [-1, 1])

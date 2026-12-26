@@ -213,6 +213,13 @@ export async function mountCageRescue(host) {
     if (!bounds.width || !bounds.height) return;
     app.resize(bounds.width, bounds.height);
     const { scale, h, left, top } = app.size;
+    app.u.tap = window.SmallGamesTapViewport?.project(
+      390,
+      h,
+      scale,
+      bounds.left + left,
+      bounds.top + top,
+    );
     const ratio = Math.min(devicePixelRatio || 1, 2.5, 1170 / (390 * scale));
     const width = 390 * scale,
       height = h * scale;

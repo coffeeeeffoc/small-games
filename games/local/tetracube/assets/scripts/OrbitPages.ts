@@ -90,17 +90,25 @@ export class OrbitPages extends OrbitPanel {
       1.6,
       4,
     );
-    this.coins('daily', x + size + 6, top - 22, Math.min(111, w - size - 156));
-    const sw = Math.max(44, size - 3);
+    const headerWidth = g.rowWidth(x, y, w, size);
+    const sw = headerWidth < w && headerWidth < 290 ? 44 : Math.max(44, size - 3);
+    const gapX = headerWidth < w && headerWidth < 290 ? 4 : 7;
+    const small = headerWidth < w && headerWidth < size + 214;
+    const keysWidth = small ? sw : 3 * sw + 2 * gapX;
+    const moneyWidth = headerWidth === w ? w - size - 156 : headerWidth - size - 12 - keysWidth;
+    this.coins('daily', x + size + 6, top - 22, Math.min(111, moneyWidth));
+    const rowY = small && g.tap ? g.tap.below(x + w - 2 * sw - gapX, y, 2 * sw + gapX, sw) : y;
     for (const [i, [id, name, symbol]] of [
       ['settings', '设置', 'gear'],
       ['mail', '邮件与公告', 'b:7'],
       ['help', '玩法指南', 'help'],
     ].entries()) {
-      const bx = x + w - sw - (sw + 7) * i;
-      u.key(id, name, symbol, bx, top - sw * 0.5, sw, sw, 'quiet');
+      const splitRow = small && i < 2;
+      const bx = x + (splitRow ? w : headerWidth) - sw - (sw + gapX) * (small && i === 2 ? 0 : i);
+      const by = splitRow ? rowY : top - sw * 0.5;
+      u.key(id, name, symbol, bx, by, sw, sw, 'quiet');
       if (id === 'mail' && c.unread)
-        u.dot(bx + sw - 5, top - sw * 0.37, 5, '#ff6378', '#fff1ac', 1, 4);
+        u.dot(bx + sw - 5, by + sw * 0.13, 5, '#ff6378', '#fff1ac', 1, 4);
     }
     const resume =
       g.runStarted &&
@@ -120,7 +128,7 @@ export class OrbitPages extends OrbitPanel {
     const upper = lower - buttonH - gap;
     const resumeH = resume || c.recover ? 51 : 0;
     const artX = land ? x + w * 0.238 : cx;
-    const artY = land ? y + size + 1 : y + size + Math.min(12, h * 0.012);
+    const artY = Math.max(rowY + sw + 1, land ? y + size + 1 : y + size + Math.min(12, h * 0.012));
     const zone = land ? y + h - artY : upper - artY - resumeH - 4;
     const available = upper - resumeH - artY - 8;
     const split = land && available >= 102;

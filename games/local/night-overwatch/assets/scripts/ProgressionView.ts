@@ -17,12 +17,14 @@ const rarity=['普通','精良','稀有','史诗'],rarityEn=['Common','Fine','Ra
 export function homeHeaderLayout(h: Pick<HUD, 'w' | 'h' | 'safe' | 'buttons'>, hasNews: boolean) {
   const w=h.w,left=h.safe.left+Math.max(12,w*.016),right=w-h.safe.right-Math.max(12,w*.016);
   const bar=Math.max(48,h.h*.115),settingsX=h.buttons.find(b=>b.id==='settings')?.x??right-44;
-  const compactHeader=w<1280,tightHeader=w<700,inboxW=compactHeader?46:132,coinW=compactHeader?88:150;
+  const tapHeader=!!(globalThis as any).SmallGamesTapViewport;
+  const compactHeader=w<1280||(tapHeader&&settingsX-left<960),tightHeader=w<700||(tapHeader&&settingsX-left<546),inboxW=compactHeader?46:132,coinW=compactHeader?88:150;
   const noticeX=settingsX-inboxW*2-12,coinX=(compactHeader||hasNews?settingsX-inboxW-6:noticeX)-coinW-8;
   const entryRight=tightHeader?settingsX-inboxW-6:coinX;
-  const profileW=Math.max(44,Math.min(tightHeader?100:compactHeader?140:w*.25,entryRight-left-(compactHeader?264:376)-4));
+  const playersW=tapHeader&&compactHeader?Math.max(44,Math.min(112,entryRight-left-224)):compactHeader?112:158;
+  const profileW=Math.max(44,Math.min(tightHeader?100:compactHeader?140:w*.25,entryRight-left-(compactHeader?152+playersW:376)-4));
   let x=left+profileW+4;
-  const entries=([['friends',compactHeader?44:64],['players',compactHeader?112:158],['chat',compactHeader?44:64],['ranking',compactHeader?48:74]] as const).map(([panel,w])=>{
+  const entries=([['friends',compactHeader?44:64],['players',playersW],['chat',compactHeader?44:64],['ranking',compactHeader?48:74]] as const).map(([panel,w])=>{
     const bounds={panel,x,y:h.safe.top+3,w,h:Math.max(44,bar-6)};x+=w+4;return bounds;
   });
   return {bar,settingsX,compactHeader,tightHeader,inboxW,coinW,noticeX,coinX,profileW,entries};
@@ -178,7 +180,7 @@ export class ProgressionView {
     if(!tightHeader)this.bar(px+(compactHeader?82:62),top+bar*.67,Math.max(25,pw-(compactHeader?96:178)),Math.max(5,bar*.09),(q.assets?.current??0)/(q.assets?.required||200));
     if(!compactHeader)this.label(`EXP ${q.assets?.current??0}/${q.assets?.required??200}`,px+pw-112,top+bar*.53,104,25,18,dim);
     const count=this.h.online?.onlineCount??'—';
-    const captions={friends:this.t('好友','Friends'),players:this.t(`在线玩家（${count}）`,`Players (${count})`),chat:this.t('大厅','Lobby'),ranking:this.t('战绩','Records')};
+    const captions={friends:this.t('好友','Friends'),players:entries[1].w<96?this.t('在线 '+count,'Live '+count):this.t(`在线玩家（${count}）`,`Players (${count})`),chat:this.t('大厅','Lobby'),ranking:this.t('战绩','Records')};
     for(const b of entries){if(b.panel==='chat'&&!this.h.online?.available)continue;this.h.button('online:'+b.panel,captions[b.panel],b.x,b.y,b.w,b.h,this.n).fontSize=this.font(24,12);}
     this.h.button('qm:inbox',this.t('信箱','Inbox'),settingsX-inboxW-6,top+3,inboxW,Math.max(44,bar-6),this.n).fontSize=this.font(26,13);
     if(!compactHeader&&!hasNews)this.h.button('qm:announcements',this.t('公告','News'),noticeX,top+3,inboxW,Math.max(44,bar-6),this.n).fontSize=this.font(26,13);

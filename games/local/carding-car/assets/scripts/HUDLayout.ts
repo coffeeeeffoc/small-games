@@ -13,8 +13,14 @@ export const readyLayout = {
   home: { x: 390, y: -202, width: 120, height: 48 },
   mode: { x: -282, y: -103, width: 284, height: 44 },
 };
+export function menuShift() {
+  const tap = (globalThis as any).SmallGamesTapViewport?.project(960, 540);
+  return tap ? tap.rightAt(934, 22, 48) - 934 : 0;
+}
 export const settingsLayout = {
-  open: { x: 430, y: 224, width: 48, height: 48 },
+  get open() {
+    return { x: 430 + menuShift(), y: 224, width: 48, height: 48 };
+  },
   pause: { x: -424, y: 144, width: 48, height: 48 },
   close: { x: 160, y: 156, width: 60, height: 60 },
   // The whole row is tappable; the smaller switch is only its visual affordance.

@@ -416,11 +416,21 @@ export class Tetracube extends Component {
       used,
     );
   }
+  tap?: {
+    rightAt(x: number, y: number, h: number): number;
+    below(x: number, y: number, w: number, h: number): number;
+  };
+  rowWidth(x: number, y: number, w: number, h: number) {
+    return this.tap ? this.tap.rightAt(x + w, y, h) - x : w;
+  }
   resize = () => {
     if (!this.ui) return;
     this.clearInput();
     this.ui.resize();
     this.safe = safeArea(this.ui.w, this.ui.h);
+    this.tap = browser
+      ? (platform as any).SmallGamesTapViewport?.project(this.ui.w, this.ui.h)
+      : undefined;
     this.render();
   };
   clearInput = () => {

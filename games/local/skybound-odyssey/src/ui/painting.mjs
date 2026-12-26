@@ -56,6 +56,9 @@ export function painting(
     ymin = -oy / unit,
     W = width / unit,
     H = height / unit;
+  const edge = safe.tap?.project(844, 396, unit, ox, oy).rightAt(824, 2, 62) ?? 824;
+  const fit = (edge - 255) / (824 - 255);
+  const headerX = (x) => 255 + (x - 255) * fit;
   const palette = fills[tint] || fills.gold;
   const t = reduced ? 0 : time / 1000;
   c.setTransform(scale * unit, 0, 0, scale * unit, scale * ox, scale * oy);
@@ -301,6 +304,10 @@ export function painting(
     });
   }
   function button(id, title, x, y, w, act, opts = {}) {
+    if (y === 33 && x > 255 && fit < 1) {
+      x = headerX(x);
+      w *= fit;
+    }
     const {
       height: h = 50,
       primary = false,
@@ -394,6 +401,8 @@ export function painting(
     pressed,
     t,
     unit,
+    headerX,
+    fit,
     xmin,
     ymin,
     W,

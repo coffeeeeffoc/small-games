@@ -1034,6 +1034,7 @@ export const tapServiceSharedScopePaths = Object.freeze([
 ]);
 export const tapServiceConfigScopePath = 'scripts/taptap-services-config.mjs';
 export const competitionServiceScopePaths = [
+  'platforms/h5/tap-viewport.js',
   ...Object.keys(competitionProtocolTools),
   'scripts/competition-service-config.mjs',
   'scripts/competition-service-config.test.mjs',
@@ -1153,6 +1154,7 @@ export const sixH5ScopePaths = [
   'infra/builds/six-taptap-h5.mjs',
 ];
 const sharedH5PackagePaths = [
+  'platforms/h5/tap-viewport.js',
   'scripts/h5-ad-config.mjs',
   'scripts/h5-taptap-build.mjs',
   'scripts/h5-taptap-matrix.mjs',

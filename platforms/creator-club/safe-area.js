@@ -18,7 +18,7 @@
       value = {
         left: parseFloat(p.paddingLeft) || 0,
         right: parseFloat(p.paddingRight) || 0,
-        top: parseFloat(p.paddingTop) || 0,
+        top: globalThis.SmallGamesTapViewport?.top ?? (parseFloat(p.paddingTop) || 0),
         bottom: parseFloat(p.paddingBottom) || 0,
       };
     }

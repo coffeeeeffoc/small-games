@@ -236,8 +236,14 @@ export class GardenPages {
           : this.s.screen;
     return hints[key] && !this.app.guided(key) && !this.spinning && !this.s.pending ? key : '';
   }
+  get header() {
+    const left = this.cx - this.w / 2;
+    const w = Math.min(this.w, this.u.headerRight - left);
+    return { w, cx: left + w / 2 };
+  }
   title(title: string, back = true, hintText?: string) {
-    const { u, cx, w } = this,
+    const u = this.u,
+      { cx, w } = this.header,
       y = u.top + 25;
     u.panel(cx - w / 2, y - 25, w, 50, false, 26);
     if (back) u.badge('back', '返回', 'back', cx - w / 2 + 26, y, 22, !!this.s.pending);
@@ -405,8 +411,9 @@ export class GardenPages {
       x = split ? u.w - u.right - w / 2 - 3 : this.cx;
     const xx = x - w / 2,
       y = u.top + 24;
-    const profile = w * 0.315,
-      cw = w - profile - 116;
+    const header = Math.min(w, u.headerRight - xx);
+    const profile = Math.min(header * 0.315, Math.max(48, header - 174)),
+      cw = header - profile - 116;
     u.button(
       'profile',
       'Lv.' + this.level,
@@ -416,15 +423,15 @@ export class GardenPages {
       46,
       false,
       false,
-      GOOD[j.equipped.portrait].sprite,
+      profile < 64 ? '' : GOOD[j.equipped.portrait].sprite,
       16,
     );
     const coinX = xx + profile + 8 + cw / 2;
     u.panel(coinX - cw / 2, y - 20, cw, 40, false, 22);
-    u.decal('coin', coinX - cw / 2 + 18, y, 28);
-    u.heading(String(p.coins), coinX + 13, y, 17, cw - 32);
-    u.badge('help', '守园手册', 'book', xx + w - 77, y, 23);
-    u.badge('settings', '设置', 'gear', xx + w - 23, y, 23);
+    if (cw >= 55) u.decal('coin', coinX - cw / 2 + 18, y, 28);
+    u.heading(String(p.coins), coinX + (cw >= 55 ? 13 : 0), y, 17, cw - (cw >= 55 ? 32 : 4));
+    u.badge('help', '守园手册', 'book', xx + header - 77, y, 23);
+    u.badge('settings', '设置', 'gear', xx + header - 23, y, 23);
     const compact = u.h < 570,
       navH = compact ? 61 : Math.min(85, Math.round(u.h * 0.1));
     const h = compact ? 46 : 56,
@@ -1394,9 +1401,10 @@ export class GardenPages {
         this.battleMenu();
     }
     if (this.app.message) {
-      const y = u.top + 27;
-      u.box(u.ui, this.cx - this.w / 2 + 52, y - 21, this.w - 56, 42, '#09343d', 15);
-      u.heading(this.app.message, this.cx + 24, y, 16, this.w - 70, GOLD);
+      const y = u.top + 27,
+        { cx, w } = this.header;
+      u.box(u.ui, cx - w / 2 + 52, y - 21, w - 56, 42, '#09343d', 15);
+      u.heading(this.app.message, cx + 24, y, 16, w - 70, GOLD);
     }
   }
   act(id: string) {

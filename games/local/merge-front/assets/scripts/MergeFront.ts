@@ -985,18 +985,22 @@ export class MergeFront extends Component {
       m = this.match!,
       planning = m.roundStage === 'planning',
       b = this.board();
+    const tap = (globalThis as any).SmallGamesTapViewport?.project(W, H);
+    const end = (tap?.rightAt(W - 10, 3, 72) ?? W - 10) + 10;
+    const enemyWidth = Math.min(235, end - 117 - W / 2 - 126);
     u.panel(0, 0, W, 66, '#123d37e8', '', 0);
     for (const side of [0, 1] as const) {
       const s = m.sides[side],
-        x = side ? W - 352 : 30;
-      u.progress(x, 22, 235, s.crystalHp / s.maxCrystalHp, side ? C.red : C.mint, 18);
+        x = side ? end - 117 - enemyWidth : 30,
+        width = side ? enemyWidth : 235;
+      u.progress(x, 22, width, s.crystalHp / s.maxCrystalHp, side ? C.red : C.mint, 18);
       u.text(
         'core:' + side,
         (side ? '敌晶 ' : '我方 ') + s.crystalHp + '/' + s.maxCrystalHp,
-        x + 117,
+        x + Math.floor(width / 2),
         32,
         19,
-        230,
+        width - 5,
       );
       const pos = this.fieldPoint(side ? 950 : 50, 180);
       u.crystal(pos.x, pos.y, !!side, (m.tick / TICK_RATE) * 3);
@@ -1015,7 +1019,7 @@ export class MergeFront extends Component {
       280,
       C.paper,
     );
-    if (this.screen === 'playing') u.pause(W - 86, 3);
+    if (this.screen === 'playing') u.pause(end - 86, 3);
     if (planning) {
       const counts = traitCounts(m.sides[0].formation);
       TRAITS.forEach((t, i) => {

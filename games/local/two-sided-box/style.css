@@ -1202,3 +1202,9 @@ html[data-touch-landscape="true"] .header-actions{width:auto;flex:1;gap:6px}
 html[data-touch-landscape="true"] .chapter-button{flex:0 0 auto;margin-left:auto}
 html[data-touch-landscape="true"] .game-layout{padding-top:0}
 html[data-touch-landscape="true"] canvas[data-face-board]{height:210px}
+
+@media (orientation: landscape) {
+  html[data-tap-viewport]:not([data-rotated="true"]) :is(.masthead) {
+    padding-right: var(--tap-menu-right);
+  }
+}

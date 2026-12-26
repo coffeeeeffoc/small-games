@@ -88,6 +88,7 @@ export function webJournal(host, signal) {
       height,
       scale,
       safe: {
+        tap: $('game').dataset.rotated === 'true' ? undefined : window.SmallGamesTapViewport,
         top: parseFloat(style.paddingTop),
         bottom: parseFloat(style.paddingBottom),
         left: parseFloat(style.paddingLeft),

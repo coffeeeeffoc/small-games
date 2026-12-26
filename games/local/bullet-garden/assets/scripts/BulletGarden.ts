@@ -508,7 +508,7 @@ export class BulletGarden extends Component {
       edge = b.y + b.h;
     u.box(u.ui, 0, 0, w, b.y, theme.ink, 0);
     u.line(u.ui, 0, b.y - 1, w, b.y - 1, GOLD, 2);
-    const room = w - left - right - 60,
+    const room = u.headerRight - left - 60,
       bar = room * 0.43,
       px = left + 7;
     const ratio = s.player.hp / s.player.maxHp;
@@ -530,7 +530,7 @@ export class BulletGarden extends Component {
       : '清场 ' + s.enemies.length;
     u.heading(count, left + room * 0.6, top + 13, 20, room * 0.28, remain < 10 ? GOLD : CREAM);
     u.heading('击退 ' + s.kills, left + room * 0.875, top + 13, 16, room * 0.25);
-    u.badge('pause', '暂停', 'pause', w - right - 24, top + 23, 23);
+    u.badge('pause', '暂停', 'pause', u.headerRight - 24, top + 23, 23);
     if (contest) {
       const rival =
         contest.mode === 'letter'

@@ -425,6 +425,8 @@ export function aimAt(x, y, s, h) {
 }
 function heads(u, s, a) {
   const rush = s.mode === 'rush';
+  const pauseX = u.headerRight - 54;
+  const col = (pauseX - 24) / 3;
   const score = (x, w = 112) => {
     u.panel(x, 10, w, 37, 17, 'paper', 3);
     u.icon(1, x + 19, 28, 27);
@@ -433,12 +435,37 @@ function heads(u, s, a) {
   if (rush) {
     const opponent = a.opponent;
     const remaining = a.remaining;
-    score(9, 108);
-    u.panel(125, 10, 76, 37, 17, remaining <= 10 ? 'rose' : 'night', 3);
-    u.text(Math.max(0, Math.ceil(remaining)) + ' s', 163, 29, 19, '#fffbe2');
-    u.panel(210, 10, 113, 37, 17, 'paper', 3);
-    u.icon(8, 229, 29, 28);
-    u.text(opponent?.score ?? '—', 281, 30, 19, '#aa391c', 'center', 74);
+    score(9, Math.min(108, col));
+    const center = 9 + col * 1.5 + 5;
+    u.panel(
+      pauseX < 329 ? center - 31 : 125,
+      10,
+      pauseX < 329 ? 62 : 76,
+      37,
+      17,
+      remaining <= 10 ? 'rose' : 'night',
+      3,
+    );
+    u.text(
+      Math.max(0, Math.ceil(remaining)) + ' s',
+      pauseX < 329 ? center : 163,
+      29,
+      19,
+      '#fffbe2',
+    );
+    const x = pauseX < 329 ? pauseX - col - 5 : 210,
+      w = pauseX - x - 6;
+    u.panel(x, 10, w, 37, 17, 'paper', 3);
+    u.icon(8, x + 19, 29, 28);
+    u.text(
+      opponent?.score ?? '—',
+      pauseX < 329 ? x + w / 2 + 14 : 281,
+      30,
+      19,
+      '#aa391c',
+      'center',
+      w - 39,
+    );
     if (opponent?.paddle) {
       // Keep the shadow lane small and physically separate from the live collision field.
       const base = u.h - 97;
@@ -464,21 +491,26 @@ function heads(u, s, a) {
       u.text(remaining <= 0 ? '核对双方成绩…' : a.syncIssue, 195, 75, 14, 'white');
     }
   } else {
-    u.panel(9, 10, 93, 37, 17, 'paper', 3);
+    const w = pauseX < 329 ? col : 93;
+    u.panel(9, 10, w, 37, 17, 'paper', 3);
     for (let i = 0; i < 3; i++)
-      u.alpha(i < s.lives ? 1 : 0.16, () => u.icon(12, 30 + i * 26, 28, 26));
-    u.panel(110, 10, 102, 37, 17, 'paper', 3);
-    u.avatar(131, 28, 29, a.face);
+      u.alpha(i < s.lives ? 1 : 0.16, () =>
+        u.icon(12, pauseX < 329 ? 9 + ((i + 0.5) * w) / 3 : 30 + i * 26, 28, Math.min(26, w / 3)),
+      );
+    const x = pauseX < 329 ? 14 + col : 110;
+    u.panel(x, 10, pauseX < 329 ? col : 102, 37, 17, 'paper', 3);
+    u.avatar(pauseX < 329 ? x + 18 : 131, 28, 29, a.face);
     u.text(
       s.mode === 'endless' ? s.totalRescued : s.rescued + '/' + s.target,
-      176,
+      pauseX < 329 ? x + col / 2 + 15 : 176,
       30,
       20 + 2 * a.fx.pop,
       ink,
       'center',
-      55,
+      Math.min(55, col - 33),
     );
-    score(220, 103);
+    if (pauseX < 329) score(19 + col * 2, col);
+    else score(220, 103);
     const name = a.practice
       ? '试玩'
       : a.shared
@@ -501,7 +533,7 @@ function heads(u, s, a) {
         3,
       );
   }
-  u.btn('pause', a.duel?.online ? '对战菜单' : '暂停', [329, 6, 54, 48], () => a.pause(), {
+  u.btn('pause', a.duel?.online ? '对战菜单' : '暂停', [pauseX, 6, 54, 48], () => a.pause(), {
     symbol: 'pause',
     tone: 'orange',
     icon: 32,

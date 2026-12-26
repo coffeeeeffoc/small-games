@@ -34,8 +34,16 @@ import { hut } from './Paths';
 import { pondCount } from './Husbandry';
 import { petMood } from './Pets';
 
-function gear(g: Game) {
-  g.chip('settings', '设置与暂停', 'art14', g.right - 35, 36, () => g.settings());
+function gearY(g: Game) {
+  return g.belowMenu(g.right - 65, g.safeY(36), 110, 50);
+}
+function gear(g: Game, title = false) {
+  const y = title ? g.safeY(36) : gearY(g);
+  const x =
+    title && g.tap && g.belowMenu(g.right - 35, y, 50, 50) > y
+      ? g.tap.rightAt(g.w - 10, y - 25, 50) - g.pad - 25
+      : g.right - 35;
+  g.chip('settings', '设置与暂停', 'art14', x, y, () => g.settings());
 }
 export function drawTitle(g: Game) {
   const { h, p } = g;
@@ -65,22 +73,29 @@ export function drawTitle(g: Game) {
   g.bulletins.home(g);
   if (g.bulletins.hasGrant(g)) badge(g, g.left + 65, sideY - 26, '!');
 
-  gear(g);
+  gear(g, true);
 }
 function badge(g: Game, x: number, y: number, label: string) {
   g.rect(x, y, Math.max(19, label.length * 8 + 13), 20, '#b64125', 11, '#fff7dd', 1.6);
   g.text(label, x, y, 12, cream, 64);
 }
+function centerY(g: Game) {
+  const left = g.left + 8;
+  const width = mid + 40 - left;
+  return g.belowMenu(left + width / 2, g.safeY(36), width, 50);
+}
 function climateButton(g: Game) {
   const s = g.garden,
     w = conditions(s).weather;
   const title = weatherLabel(s);
+  const narrow = gearY(g) > 36 && g.w < 460;
+  const y = centerY(g) + 56;
   const sign = ['', '☀', '☁', '☂', '☂', '☂', '❄', '↻', '≈', '⌒', '❄', '❆', '↻', '≋', '☀'][
     w
   ];
-  g.text(sign + ' ' + title, mid, 82, 16, cream, 238, '#243829');
-  g.text(displayTime(s) + '   ›', mid, 103, 13, '#fff7cc', 160, '#243829');
-  g.hit('world', '果园天气 ' + title, mid, 92, 210, 47, () => g.planner.world(g));
+  g.text(sign + ' ' + title, mid, y - 10, 16, cream, narrow ? 138 : 238, '#243829');
+  g.text(displayTime(s) + '   ›', mid, y + 11, 13, '#fff7cc', narrow ? 138 : 160, '#243829');
+  g.hit('world', '果园天气 ' + title, mid, y, narrow ? 138 : 210, 47, () => g.planner.world(g));
 }
 type Shortcut = [string, string, string, () => void];
 function shortcuts(g: Game) {
@@ -124,7 +139,7 @@ function shortcuts(g: Game) {
     const list = side ? right : left;
     const x = side ? g.right - 35 : g.left + 35;
     list.forEach(([id, label, art, run], row) => {
-      const y = top + step * row,
+      const y = Math.max(top, (side ? gearY(g) : centerY(g)) + 54) + step * row,
         pressed = g.pressed === id ? 2 : 0;
       g.paper(x, y + pressed, 47, 49, 'milk', 18);
       g.p.image(art, x, y + pressed, 40);
@@ -143,28 +158,30 @@ function shortcuts(g: Game) {
 function status(g: Game) {
   const { p, left, right, save: s } = g;
   gear(g);
-  if (!g.visitor) g.button('scenery', '赏景', mid + 5, 36, 70, () => g.scenery(), 'milk', 37, 14);
+  if (!g.visitor)
+    g.button('scenery', '赏景', mid + 5, centerY(g), 70, () => g.scenery(), 'milk', 37, 14);
   if (g.visitor) {
-    g.button('return', '回家', left + 52, 37, 86, () => g.leave(), 'green', 42);
-    g.tag('正在做客 · 只看不摘', mid, 37, 162);
+    g.button('return', '回家', left + 52, centerY(g) + 1, 86, () => g.leave(), 'green', 42);
+    g.tag('正在做客 · 只看不摘', mid, centerY(g) + 1, 162);
     if (g.camera.mode === 'walk') climateButton(g);
     return;
   }
-  const x = left + 36;
-  g.paper(x + 61, 36, 103, 34, 'milk', 18);
-  p.image('art9', x + 36, 36, 23);
-  g.text(s.coins + (g.host.debug ? ' +' : ''), x + 76, 36, 16, cream, 60, '#382716');
-  if (g.host.debug) g.hit('funds', '试用金币', x + 66, 36, 82, 46, () => g.developerCoins());
-  g.paper(x, 36, 52, 52, 'milk', 28);
-  p.image(icon(16 + s.outfit), x, 35, g.pressed === 'outfit' ? 43 : 49);
-  g.hit('outfit', '装扮 · 打开商店', x, 36, 56, 56, () => g.shop(4));
+  const x = left + 36,
+    cy = centerY(g);
+  g.paper(x + 61, cy, 103, 34, 'milk', 18);
+  p.image('art9', x + 36, cy, 23);
+  g.text(s.coins + (g.host.debug ? ' +' : ''), x + 76, cy, 16, cream, 60, '#382716');
+  if (g.host.debug) g.hit('funds', '试用金币', x + 66, cy, 82, 46, () => g.developerCoins());
+  g.paper(x, cy, 52, 52, 'milk', 28);
+  p.image(icon(16 + s.outfit), x, cy - 1, g.pressed === 'outfit' ? 43 : 49);
+  g.hit('outfit', '装扮 · 打开商店', x, cy, 56, 56, () => g.shop(4));
   const dark = night(s);
   g.chip(
     'light',
     dark ? '当前星夜，点击切换白天' : '当前白天，点击切换星夜',
     dark ? 'moon' : 'sun',
     right - 95,
-    36,
+    gearY(g),
     () => {
       s.light = night(s) ? 1 : 2;
       s.collection.layout[19] = 0;
@@ -398,10 +415,10 @@ function walk(g: Game) {
   if (!g.note && nearby && !g.camera.walking && (!s.guided || g.guidance))
     g.tag('点树靠近，点果摘下', mid, h - 141, 139, 13);
 }
-function zoom(g: Game) {
+function zoom(g: Game, titleY: number) {
   const { camera: c, right, h } = g;
   const x = right - 35,
-    y = clamp(h * 0.216, 145, 184);
+    y = Math.max(clamp(h * 0.216, 145, 184), g.tap ? titleY + 54 : 0);
   g.button('zoom-in', '＋', x, y, 43, () => c.zoomBy(g.garden, 1.65), 'milk', 43, 22);
   g.tag(c.zoom.toFixed(c.zoom < 10 ? 1 : 0) + '×', x, y + 43, 57, 12);
   g.button('zoom-out', '−', x, y + 87, 43, () => c.zoomBy(g.garden, 1 / 1.65), 'milk', 43, 24);
@@ -430,8 +447,9 @@ function branch(g: Game) {
             ? '本批已采完'
             : later + '后成熟';
   const compact = g.host.debug && g.w < 480;
-  g.tag(name + '   ·   ' + info, mid, 91, compact ? 182 : 254, compact ? 13 : 15);
-  zoom(g);
+  const titleY = Math.max(91, Math.max(gearY(g), centerY(g)) + 55);
+  g.tag(name + '   ·   ' + info, mid, titleY, compact ? 182 : 254, compact ? 13 : 15);
+  zoom(g, titleY);
   const y = h - 55;
   const back = () => {
     g.shopTrail = false;
@@ -453,7 +471,7 @@ function branch(g: Game) {
         dir < 0 ? 'prev' : 'next',
         dir < 0 ? '‹' : '›',
         mid + dir * (compact ? 119 : 157),
-        91,
+        titleY,
         42,
         nextPlot,
         'milk',
@@ -604,14 +622,15 @@ function companion(g: Game) {
   const { camera: c, yard, save, h } = g;
   const pet = yard.kennel.byId(c.watching);
   if (!pet) return;
+  const titleY = Math.max(98, Math.max(gearY(g), centerY(g)) + 55);
   g.tag(
     petNames[pet.id] + ' · ' + names[petItem(pet.id)] + '  ' + petMood[pet.state],
     mid,
-    98,
+    titleY,
     281,
     15,
   );
-  zoom(g);
+  zoom(g, titleY);
   const y = h - 52;
   g.button('back-walk', '回园', g.left + 48, y, 75, () => c.back(save.reduced), 'milk', 44);
   const receiving = pet.state === 'offer';
@@ -652,18 +671,21 @@ function companion(g: Game) {
     g.visitor ? '园中伙伴' : '我的伙伴',
     'paw',
     g.left + 36,
-    157,
+    titleY + 59,
     () => g.go('companions'),
   );
 }
 function country(g: Game) {
   const c = g.camera,
-    pool = c.area === 'pond';
+    pool = c.area === 'pond',
+    top = g.safeY(40),
+    second = top + 57,
+    albumY = pool && c.boat ? g.belowMenu(g.right - 59, top, 101, 44) + 57 : g.h - 99;
   g.button(
     'return-garden',
     '回果园',
     g.left + 57,
-    40,
+    top,
     92,
     () => g.visit('orchard'),
     'milk',
@@ -676,7 +698,7 @@ function country(g: Game) {
       'boat-view',
       c.boatThird ? '第一人称' : '第三人称',
       g.right - 59,
-      40,
+      g.belowMenu(g.right - 59, top, 101, 44),
       101,
       () => c.switchBoatView(),
       'milk',
@@ -687,7 +709,7 @@ function country(g: Game) {
     'quiet-country',
     '赏景',
     afloat ? g.left + 57 : g.right - 49,
-    afloat ? 153 : 40,
+    afloat ? top + 113 : g.belowMenu(g.right - 49, top, 75, 44),
     75,
     () => g.scenery(),
     'milk',
@@ -697,7 +719,7 @@ function country(g: Game) {
   g.text(
     (pool ? '鱼塘' : c.area === 'cabin' ? '小屋' : '牧场') + '  ·  ' + displayTime(g.save),
     mid,
-    39,
+    g.belowMenu(mid, g.safeY(39), 150, 44),
     16,
     cream,
     150,
@@ -712,12 +734,12 @@ function country(g: Game) {
   // Keep the album clear of H5's movable debug tab without taking space
   // away from the rowing hands or moving the native controls.
   const toggle = g.overlay?.();
-  function secondRow(x: number) {
+  function secondRow(x: number, y: number) {
     const cx = x + g.pad;
     if (
       !toggle ||
-      toggle.top >= 97 + 25 ||
-      toggle.bottom <= 97 - 25 ||
+      toggle.top >= y + 25 ||
+      toggle.bottom <= y - 25 ||
       toggle.right <= cx - 52 ||
       toggle.left >= cx + 52
     )
@@ -727,8 +749,8 @@ function country(g: Game) {
   g.button(
     pool ? 'pasture' : 'pond',
     pool ? '去牧场' : '去鱼塘',
-    secondRow(g.left + 57),
-    97,
+    secondRow(g.left + 57, second),
+    second,
     92,
     () => g.visit(pool ? 'pasture' : 'pond'),
     'milk',
@@ -776,8 +798,8 @@ function country(g: Game) {
   g.button(
     'residents',
     pool ? '鱼虾图册' : '动物图册',
-    pool && c.boat ? secondRow(right) : right,
-    pool && c.boat ? 97 : g.h - 99,
+    pool && c.boat ? secondRow(right, albumY) : right,
+    albumY,
     102,
     () =>
       g.observe(
@@ -791,17 +813,24 @@ function country(g: Game) {
 export function drawScene(g: Game) {
   const mount = g.camera.mount;
   if (g.quiet && (mount || g.camera.area !== 'orchard')) {
-    g.hit('show', '恢复界面', g.right - 38, 38, 64, 64, () => g.scenery());
+    g.hit('show', '恢复界面', g.right - 38, g.belowMenu(g.right - 38, 38, 64, 64), 64, 64, () =>
+      g.scenery(),
+    );
     return;
   }
   if (mount) {
-    g.tag(mount.name + ' · ' + (mount.fast ? '小跑' : '慢行'), mid, 42, 140);
-    g.button('dismount', '下来', g.left + 52, 42, 78, () => g.dismount(), 'milk', 44, 16);
+    g.tag(
+      mount.name + ' · ' + (mount.fast ? '小跑' : '慢行'),
+      mid,
+      g.belowMenu(mid, g.safeY(42), 140, 44),
+      140,
+    );
+    g.button('dismount', '下来', g.left + 52, g.safeY(42), 78, () => g.dismount(), 'milk', 44, 16);
     g.button(
       'ride-view',
       mount.third ? '第一人称' : '第三人称',
       g.right - 59,
-      42,
+      g.belowMenu(g.right - 59, 42, 101, 44),
       101,
       () => g.camera.switchRide(),
       'milk',
@@ -828,7 +857,9 @@ export function drawScene(g: Game) {
   if (!g.visitor && g.camera.area !== 'orchard') return country(g);
   const names = world(g);
   if (g.quiet) {
-    g.hit('show', '恢复界面', g.right - 38, 38, 64, 64, () => g.scenery());
+    g.hit('show', '恢复界面', g.right - 38, g.belowMenu(g.right - 38, 38, 64, 64), 64, 64, () =>
+      g.scenery(),
+    );
     return;
   }
   status(g);

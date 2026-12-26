@@ -77,6 +77,7 @@ export class HUD {
   noticeBackground: Graphics;
   pauseIcon: Graphics;
   settingsIcon: Graphics;
+  settingsBase: Graphics;
   staged = false;
   rewardText = '';
   private lastStaged = false;
@@ -135,7 +136,7 @@ export class HUD {
     this.mapRoute = this.graphics(this.racingHUD, 'MiniMapRoute');
     this.map = this.graphics(this.racingHUD, 'MiniMap');
     const gear = settingsLayout.open;
-    this.box(this.root, gear.x, gear.y, gear.width, gear.height, '#173c55ce');
+    this.settingsBase = this.box(this.root, 430, gear.y, gear.width, gear.height, '#173c55ce');
     this.settingsIcon = this.graphics(this.root, 'SettingsIcon');
     this.settingsIcon.strokeColor = color('#fff6dc');
     this.settingsIcon.lineWidth = 2;
@@ -143,6 +144,7 @@ export class HUD {
       this.settingsIcon.moveTo(418, y); this.settingsIcon.lineTo(442, y);
       this.settingsIcon.stroke(); this.settingsIcon.circle(knob, y, 3); this.settingsIcon.stroke();
     }
+    this.placeGear();
     this.panel = new Node('Menu');
     this.root.addChild(this.panel);
     this.panel.layer = Layers.Enum.UI_2D;
@@ -325,7 +327,14 @@ export class HUD {
     place(this.garageLabel, ready ? home.x : -263, ready ? home.y : -125, ready ? home.width : 170, 44, 16);
     place(this.footer, ready ? -282 : 0, ready ? -206 : -176, ready ? 296 : 660, 32, ready ? 11 : 13);
   }
+  private placeGear() {
+    const dx = settingsLayout.open.x - 430;
+    if (this.settingsIcon.node.position.x === dx) return;
+    this.settingsIcon.node.setPosition(dx, 0, 0);
+    this.settingsBase.node.setPosition(dx, 0, 0);
+  }
   update(r: RaceManager, input: KartInput, muted: boolean) {
+    this.placeGear();
     const k = r.drivers[0].kart,
       p = r.drivers[0].progress,
       place = r.order.indexOf(0) + 1,

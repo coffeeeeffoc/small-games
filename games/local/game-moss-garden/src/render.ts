@@ -21,12 +21,23 @@ function home(u: Paint) {
     w = v.meadow.wallet;
   const top = u.top + 24;
   u.icon('home:profile', '我的足迹', goodsArt(w, '兔子'), 42, top, true);
-  u.panel(88, top - 19, 107, 38, 'blue', 20, 'home:balance');
-  u.sprite(0, 111, top, 26);
-  u.text(w.balance, 157, top, 16, MILK, 58);
-  u.hit('home:balance', '持有 ' + w.balance + ' 星光，查看任务', 88, top - 23, 107, 46);
-  u.icon('home:help', '玩法手册', 1, 276, top);
-  u.icon('home:settings', '设置', 15, 347, top);
+  const end = Math.min(347, u.headerRight - 24);
+  const help = Math.min(276, end - 54);
+  const balance = Math.min(107, help - 106);
+  const startX = Math.min(88, help - 32 - balance);
+  u.panel(startX, top - 19, balance, 38, 'blue', 20, 'home:balance');
+  u.sprite(0, startX + Math.min(23, balance / 4), top, 26);
+  u.text(
+    w.balance,
+    startX + balance - Math.min(38, (balance - 24) / 2),
+    top,
+    16,
+    MILK,
+    Math.min(58, balance - 35),
+  );
+  u.hit('home:balance', '持有 ' + w.balance + ' 星光，查看任务', startX, top - 23, balance, 46);
+  u.icon('home:help', '玩法手册', 1, help, top);
+  u.icon('home:settings', '设置', 15, end, top);
   const width = Math.min(339, h * 0.43),
     y = Math.max(top + 23, h * 0.095);
   if (!u.image('title', 195 - width / 2, y, width, width / 3))

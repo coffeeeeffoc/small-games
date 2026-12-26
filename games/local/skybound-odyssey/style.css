@@ -39,7 +39,7 @@ body {
 #game {
   --u: min(0.11848vw, 0.25641vh);
   --left: env(safe-area-inset-left, 0px);
-  --top: env(safe-area-inset-top, 0px);
+  --top: var(--tap-top, env(safe-area-inset-top, 0px));
   --right: env(safe-area-inset-right, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
   --lead: max(44px, 56 * var(--u));
@@ -56,6 +56,9 @@ body {
   isolation: isolate;
   font: 500 max(14px, 20 * var(--u)) / 1.18 var(--serif);
   text-shadow: var(--shade);
+}
+#game:not([data-rotated='true']) {
+  --tools-right: max(var(--right), var(--tap-menu-right, 0px));
 }
 #game[data-rotated='true'] {
   transform-origin: 0 0;
@@ -459,7 +462,7 @@ button:disabled {
 }
 .home-tools {
   position: absolute;
-  right: calc(var(--right) + var(--pad-x));
+  right: calc(var(--tools-right, var(--right)) + var(--pad-x));
   top: calc(var(--top) + var(--pad-y));
 }
 .home-menu {
@@ -580,7 +583,7 @@ header .divider {
 }
 header > .feather {
   position: absolute;
-  right: calc(var(--right) + 32 * var(--u));
+  right: calc(var(--tools-right, var(--right)) + 32 * var(--u));
   width: calc(55 * var(--u));
   transform: rotate(12deg);
 }
@@ -791,7 +794,7 @@ header > .feather {
 #pause-button {
   position: absolute;
   top: calc(var(--top) + var(--pad-y));
-  right: calc(var(--right) + var(--pad-x));
+  right: calc(var(--tools-right, var(--right)) + var(--pad-x));
   gap: calc(var(--tool) * 0.094);
 }
 #pause-button span {
@@ -1357,7 +1360,7 @@ header > .feather {
   #relearn {
     position: absolute;
     top: var(--top);
-    right: var(--right);
+    right: var(--tools-right, var(--right));
   }
   .result-links {
     gap: 0.38em;
@@ -1444,7 +1447,7 @@ header > .feather {
 }
 #tune {
   position: absolute;
-  right: calc(var(--right) + var(--pad-x));
+  right: calc(var(--tools-right, var(--right)) + var(--pad-x));
   top: calc(var(--top) + var(--pad-y));
   font-weight: bold;
   font-size: 0.85em;
@@ -1529,7 +1532,7 @@ header > .feather {
   font-size: 1.17em;
   bottom: auto;
   top: calc(var(--top) + var(--pad-y) + 0.49em);
-  right: calc(var(--right) + var(--pad-x) + var(--tool) + 0.67em);
+  right: calc(var(--tools-right, var(--right)) + var(--pad-x) + var(--tool) + 0.67em);
 }
 #play-screen .seal {
   position: absolute;

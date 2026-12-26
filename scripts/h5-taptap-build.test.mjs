@@ -46,6 +46,10 @@ test('Night H5 online packages keep guest identity until platform login is expli
     const variant = result.variants[0],
       dist = path.join(result.output, variant.name, 'dist');
     const config = await readFile(path.join(dist, 'game-service-config.js'), 'utf8');
+    assert(variant.files.some((file) => file.path === 'tap-viewport.js'));
+    const entry = await readFile(path.join(dist, 'index.html'), 'utf8');
+    assert.equal(entry.split('tap-viewport.js').length, 2);
+    assert(entry.indexOf('tap-viewport.js') < entry.indexOf('</head>'));
     assert.equal(variant.serviceEnabled, true);
     assert.equal(variant.release.version, '2.0.0');
     assert.equal(variant.release.backendVersion, '1.0.0');
@@ -280,4 +284,113 @@ test('landscape builds only pass the verified prebuilt for the selected game', (
       assert.equal(one[field], field === key ? both[field] : undefined);
   }
   for (const key of Object.keys(both)) assert.equal(compilerEnvironment(both)[key], undefined);
+});
+
+test('TapTap H5 keeps the menu local across WebView inset changes, rotation and letterboxing', async () => {
+  const source = await readFile(
+    new URL('../platforms/h5/tap-viewport.js', import.meta.url),
+    'utf8',
+  );
+  const listeners = new Map(),
+    css = new Map();
+  let top = 56;
+  const root = {
+    setAttribute() {},
+    appendChild(probe) {
+      probe.isConnected = true;
+    },
+    style: { setProperty: (name, value) => css.set(name, value) },
+  };
+  const host = {
+    document: {
+      documentElement: root,
+      addEventListener() {},
+      createElement: () => ({ style: {} }),
+    },
+    navigator: { userAgent: 'Mobile Safari' },
+    innerWidth: 800,
+    innerHeight: 366,
+    devicePixelRatio: 3.5,
+    addEventListener: (key, fn) => listeners.set(key, fn),
+    dispatchEvent(event) {
+      listeners.get(event.type)?.();
+    },
+    Event,
+    getComputedStyle: () => ({ paddingTop: top + 'px' }),
+  };
+  host.window = host.parent = host;
+  vm.runInNewContext(source, host);
+  assert.equal(host.SmallGamesTapViewport, undefined);
+  assert.equal(css.size, 0);
+  host.wx = {
+    getMenuButtonBoundingClientRect: () => ({ left: 707, right: 788, top: 20, bottom: 52 }),
+  };
+  listeners.get('resize')();
+  assert.equal(host.SmallGamesTapViewport, undefined);
+  delete host.wx;
+  let info = {
+    windowWidth: 800,
+    windowHeight: 366,
+    safeArea: { top: 56, left: 40 },
+    statusBarHeight: 56,
+  };
+  let rect = { left: 707, right: 788, top: 20, bottom: 52 };
+  host.tap = { getWindowInfo: () => info, getMenuButtonBoundingClientRect: () => rect };
+  const refresh = () => {
+    listeners.get('resize')();
+    return host.SmallGamesTapViewport;
+  };
+  let view = refresh();
+  assert.equal(view.top, 0);
+  assert.equal(css.get('--safe-top'), '0px');
+  assert.equal(css.get('--tap-menu-right'), '99px');
+  assert.equal(css.get('--tap-menu-bottom'), '58px');
+  rect = { left: 700, top: 20, width: 88, height: 32 };
+  assert.equal(refresh().menu.left, 700);
+  host.innerHeight = 0;
+  assert.equal(refresh().project(800, 366).rightAt(799, 0, 44), 694);
+  host.innerHeight = 366;
+  rect = { left: 707, right: 788, top: 20, bottom: 52 };
+  view = refresh();
+  const cssView = view.project(800, 366);
+  assert.equal(cssView.rightAt(799, 0, 44), 701);
+  assert.equal(cssView.rightAt(799, 60, 44), 799);
+  assert.equal(cssView.below(110, 0, 60, 44), 0);
+  assert.equal(cssView.below(705, 0, 60, 44), 58);
+  const letterbox = view.project(960, 540);
+  assert(Math.abs(letterbox.rightAt(960, 22, 48) - (480 + (301 * 540) / 366)) < 1e-6);
+  top = 12;
+  assert.equal(refresh().top, 12);
+  top = 0;
+  assert.equal(refresh().top, 0);
+  top = 56;
+  rect = { top: 20, bottom: 52 };
+  assert.equal(refresh().menu.left, 692);
+  rect = { left: 0, right: 0, top: 0, bottom: 0 };
+  assert.equal(refresh().top, 0);
+  host.tap.getWindowInfo = () => {
+    throw Error('not implemented');
+  };
+  host.tap.getMenuButtonBoundingClientRect = () => {
+    throw Error('not implemented');
+  };
+  view = refresh();
+  assert.equal(view.top, 0);
+  assert.equal(view.menu.bottom, 56);
+  host.innerWidth = 390;
+  host.innerHeight = 844;
+  info = { windowWidth: 390, windowHeight: 844, safeArea: { top: 86 }, statusBarHeight: 44 };
+  rect = { left: 284, right: 378, top: 48, bottom: 80 };
+  host.tap = { getSystemInfoSync: () => info, getMenuButtonBoundingClientRect: () => rect };
+  top = 86;
+  view = refresh();
+  assert.equal(view.top, 44);
+  assert.equal(view.project(390, 800, 1, 0, 44).below(320, 0, 48, 48), 42);
+  top = 44;
+  assert.equal(refresh().top, 44);
+  top = 86;
+  info.statusBarHeight = 0;
+  info.safeArea.top = 0;
+  assert.equal(refresh().top, 0);
+  assert.equal(css.get('--tap-menu-right'), '112px');
 });

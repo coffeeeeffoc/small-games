@@ -103,7 +103,9 @@ const host = {
     el('#loading span').textContent = '展开江岸   ' + n + ' / ' + total;
   },
   dimensions() {
+    const tap = window.SmallGamesTapViewport;
     return {
+      capsule: tap ? Math.max(0, main.getBoundingClientRect().right - tap.menu.left + 6) : 0,
       w: main.clientWidth,
       h: main.clientHeight,
       pixel: Math.max(1, window.devicePixelRatio || 1),

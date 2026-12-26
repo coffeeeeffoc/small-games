@@ -308,7 +308,7 @@ export function createJournal(host) {
       c.globalAlpha = 0.15 + 0.85 * f;
     }
     p.back(back);
-    label(captions[s.id], 85, 33, 29, ink, 256, 'left');
+    label(captions[s.id], 85, 33, 29, ink, p.headerX(341) - 85, 'left');
     if (s.id === 'hub') {
       button(
         'profile',
@@ -320,11 +320,19 @@ export function createJournal(host) {
         { small: true, icon: 0 },
       );
     }
-    p.panel(665, 13, 159, 40, 0.83, 20);
-    icon(11, 690, 32, 42);
-    label(w.balance, 758, 33, 22, ink, 98);
+    p.panel(p.headerX(665), 13, 159 * p.fit, 40, 0.83, 20);
+    icon(11, p.headerX(690), 32, 42 * p.fit);
+    label(w.balance, p.headerX(758), 33, 22, ink, 98 * p.fit);
     if (!['room', 'invite'].includes(s.id))
-      p.hit('coins', '金币 · 前往集市', 744, 33, 160, 62, () => s.id !== 'shop' && go('shop'));
+      p.hit(
+        'coins',
+        '金币 · 前往集市',
+        p.headerX(744),
+        33,
+        160 * p.fit,
+        62,
+        () => s.id !== 'shop' && go('shop'),
+      );
     const draw = workshop[s.id] ?? market[s.id] ?? concourse[s.id];
     draw(p, api, s, w, at);
     if (flash && at >= flash.end) flash = null;

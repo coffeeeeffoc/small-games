@@ -178,15 +178,16 @@ export function draw(g: Game) {
       );
     v.pause(w - margin * 0.5, 36, 48, () => c.pause());
   } else {
-    v.panel(10, 10, w - 78, 59);
-    v.text(head, 26, 27, 18, t.ink, w - 126, true, 'left');
+    const width = v.headerEnd(w - 10, 15, 48) + 10;
+    v.panel(10, 10, width - 78, 59);
+    v.text(head, 26, 27, 18, t.ink, width - 126, true, 'left');
     v.text(
       clock + '   ·   ' + role + '   ·   合围 ' + score,
       26,
       51,
       15,
       t.sub,
-      w - 129,
+      width - 129,
       true,
       'left',
     );

@@ -15,27 +15,33 @@ function home(p: Paint, g: ChaseGame) {
   const bob = Math.sin(p.t * 2.6);
   const connected = net.online && !net.fault;
   const local = net.serviceClosed || (net.connecting && !net.online);
-  p.bevel(16, 15, 143, 47, 'navy', 23);
+  const end = g.hud.headerRight;
+  const compact = end < 380;
+  if (!compact) p.bevel(16, 15, 143, 47, 'navy', 23);
   p.avatar(40, 39, 53, gear['头像'] === 'portrait' ? 5 : 4, !!gear['装饰'], connected);
-  p.text(
-    net.mail?.me.name || (net.connecting ? '正在连接' : net.configured ? '本机档案' : '晴港追风手'),
-    110,
-    29,
-    15,
-    light,
-    79,
-  );
-  const count = CASES.reduce((n, level) => n + (net.book[level.order]?.stars || 0), 0);
-  p.icon(11, 82, 48, 16);
-  p.text(count + ' / ' + CASES.length * 3, 119, 48, 13, '#ffefb3', 54);
-  p.hit('profile', '个人名片', 12, 10, 146, 57);
-  coins(p, g, 166, 20, 108);
+  if (!compact) {
+    p.text(
+      net.mail?.me.name ||
+        (net.connecting ? '正在连接' : net.configured ? '本机档案' : '晴港追风手'),
+      110,
+      29,
+      15,
+      light,
+      79,
+    );
+    const count = CASES.reduce((n, level) => n + (net.book[level.order]?.stars || 0), 0);
+    p.icon(11, 82, 48, 16);
+    p.text(count + ' / ' + CASES.length * 3, 119, 48, 13, '#ffefb3', 54);
+  }
+  p.hit('profile', '个人名片', 12, 10, compact ? 56 : 146, 57);
+  const mail = end - 77;
+  coins(p, g, compact ? 74 : 166, 20, compact ? Math.min(132, mail - 102) : 108);
   if (local) {
-    p.hit('help', '玩法说明', 281, 16, 44, 44);
-    p.disc(303, 38, 44, true);
-    p.glyph('help', 303, 38, 23, ink);
-  } else p.roundButton('mail', '信箱与公告', 6, 303, 38, 44, 'blue', net.unread);
-  p.roundButton('settings', '设置', 7, 356, 38, 45);
+    p.hit('help', '玩法说明', mail - 22, 16, 44, 44);
+    p.disc(mail, 38, 44, true);
+    p.glyph('help', mail, 38, 23, ink);
+  } else p.roundButton('mail', '信箱与公告', 6, mail, 38, 44, 'blue', net.unread);
+  p.roundButton('settings', '设置', 7, end - 24, 38, 45);
   const safeTop = g.hud.top / g.hud.k;
   const logoW = Math.max(141, Math.min(253, (h * 0.318 - 71 - safeTop * 0.37) * 1.53));
   p.image('title', 0, 195 - logoW / 2, 69 + bob * 2, logoW, (logoW * 2) / 3, 0, false);

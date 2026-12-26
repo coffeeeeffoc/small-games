@@ -1198,12 +1198,12 @@ dialog .primary-button {
   .app {
     padding-left: max(12px, env(safe-area-inset-left));
     padding-right: max(12px, env(safe-area-inset-right));
-    padding-top: max(16px, env(safe-area-inset-top));
+    padding-top: max(16px, var(--tap-top, env(safe-area-inset-top)));
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .app {
-    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    padding: max(8px, var(--tap-top, env(safe-area-inset-top))) max(12px, env(safe-area-inset-right))
       max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
   .intro-card .eyebrow,
@@ -1257,3 +1257,9 @@ html[data-touch-landscape="true"] .result-card h2{font-size:22px;margin:5px}
 html[data-touch-landscape="true"] .result-icon,html[data-touch-landscape="true"] #result-kicker{display:none}
 html[data-touch-landscape="true"] #result-copy{margin:7px;font-size:11px}
 html[data-touch-landscape="true"] .result-card button{min-height:44px;padding:7px 12px}
+
+@media (orientation: landscape) {
+  html[data-tap-viewport]:not([data-rotated="true"]) :is(.masthead, .room-header) {
+    padding-right: var(--tap-menu-right);
+  }
+}

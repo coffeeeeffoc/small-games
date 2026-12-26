@@ -99,6 +99,7 @@ export type View = {
   invitationNumber?: number;
   canShare: boolean;
   minimumTouchSize?: number;
+  menu?: { left: number; top: number; bottom: number; safeTop: number };
   meadow: Meadow;
   now: number;
   daily: string;

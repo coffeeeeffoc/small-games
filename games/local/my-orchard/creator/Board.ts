@@ -44,6 +44,22 @@ export class Board {
       | { left: number; right: number; top: number; bottom: number }
       | undefined,
   ) {}
+  tap?: {
+    top: number;
+    rightAt(right: number, y: number, h: number): number;
+    below(x: number, y: number, w: number, h: number): number;
+  };
+  safeY(y: number) {
+    return Math.max(y, (this.tap?.top || 0) + 28);
+  }
+  belowMenu(x: number, y: number, w: number, h: number) {
+    if (!this.tap) return y;
+    // Controls.hit expands every UI target to a minimum of 49 units.
+    w = Math.max(w, 49);
+    h = Math.max(h, 49);
+    y = Math.max(y, this.tap.top + h / 2 + 3);
+    return this.tap.below(x + this.pad - w / 2, y - h / 2, w, h) + h / 2;
+  }
   clearHud = false;
   controls = new Controls();
   p!: PaintPort;
@@ -193,13 +209,24 @@ export class Board {
     const toggle = this.overlay?.();
     const closeY = y + 13;
     const covered = (x: number) =>
-      toggle &&
-      toggle.left < this.pad + x + 24 &&
-      toggle.right > this.pad + x - 24 &&
-      toggle.top < closeY + 24 &&
-      toggle.bottom > closeY - 24;
+      this.belowMenu(x, closeY, 48, 48) !== closeY ||
+      (toggle &&
+        toggle.left < this.pad + x + 24 &&
+        toggle.right > this.pad + x - 24 &&
+        toggle.top < closeY + 24 &&
+        toggle.bottom > closeY - 24);
     const closeX = covered(344) && !covered(46) ? 46 : 344;
-    this.button('close', '×', closeX, closeY, 41, back, 'milk', 39, 24);
+    this.button(
+      'close',
+      '×',
+      closeX,
+      this.belowMenu(closeX, closeY, 49, 49),
+      41,
+      back,
+      'milk',
+      39,
+      24,
+    );
     return y;
   }
 

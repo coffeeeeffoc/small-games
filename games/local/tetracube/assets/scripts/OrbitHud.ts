@@ -20,7 +20,7 @@ export class OrbitHud {
       s = l.scene;
     const x = s.x,
       y = l.y,
-      w = s.w;
+      w = g.rowWidth(x, y, s.w, 44);
     const toastY = l.land ? s.y + s.h + 1 : (g.drawer ? l.drawer.y : r.y) - 44;
     u.key('pause', '暂停与菜单', 'pause', x + w - 44, y, 44);
     if (g.inArena) this.raceTop(x, y, w - 50);
@@ -52,7 +52,7 @@ export class OrbitHud {
       );
     }
     const px = l.land ? r.x : x,
-      pw = l.land ? r.w : w;
+      pw = l.land ? g.rowWidth(r.x, y, r.w, l.preview) : s.w;
     const py = l.land ? y : y + 48,
       ph = l.land ? l.preview : s.y - py - 5,
       cellW = (pw - 14) / 3;

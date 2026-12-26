@@ -173,6 +173,7 @@ export class GardenView {
   images: ImageAsset[] = [];
   left = 10;
   right = 10;
+  headerRight = 380;
   artCount = ART.length;
   heroRun: any = null;
   heroMotion: any = null;
@@ -287,7 +288,8 @@ export class GardenView {
     this.camera.node.setPosition(this.w / 2, this.h / 2, 1000);
     this.camera.orthoHeight = this.h / 2;
     const safe = sys.getSafeAreaRect(false);
-    this.top = Math.max(12, this.h - safe.y - safe.height);
+    const tap = sys.isBrowser && (globalThis as any).SmallGamesTapViewport?.project(this.w, this.h);
+    this.top = Math.max(12, tap ? tap.top : this.h - safe.y - safe.height);
     this.bottom = Math.max(10, safe.y);
     this.left = Math.max(10, safe.x);
     this.right = Math.max(10, this.w - safe.x - safe.width);
@@ -298,6 +300,7 @@ export class GardenView {
         if (capsule?.bottom) this.top = Math.max(this.top, capsule.bottom + 8);
       } catch {}
     }
+    this.headerRight = tap ? tap.rightAt(this.w - this.right, this.top, 55) : this.w - this.right;
     this.battle = {
       x: 0,
       y: this.top + 65,

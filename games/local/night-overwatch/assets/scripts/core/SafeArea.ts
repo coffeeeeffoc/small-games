@@ -27,6 +27,13 @@ export function safeArea(width:number,height:number,baseline:Insets,hosts=native
       else result.top=Math.max(result.top,capsule.bottom);
     }
   }catch { /* Unavailable native APIs retain engine safe area. */ }
+  // Only the TapTap H5 packager installs this bridge. Keep browser/WeChat insets untouched.
+  const tap = (globalThis as any).SmallGamesTapViewport;
+  if (tap && width > height && Math.abs(width - innerWidth) < 2 && Math.abs(height - innerHeight) < 2) {
+    result.top = tap.top;
+    result.capsule = true;
+    result.capsuleRect = tap.menu;
+  }
   return result;
 }
 /** Unmerged host readings for the developer snapshot, to tell which source moved an inset on a real device. */

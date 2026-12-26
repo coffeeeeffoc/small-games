@@ -336,8 +336,8 @@ export class CarromTable extends Component {
     this.fraction = 0;
   }
   private fit(force = false) {
-    const s = view.getVisibleSize(),
-      key = s.width + '/' + s.height;
+    const s = view.getVisibleSize(), tap = !host.wx && host.SmallGamesTapViewport,
+      key = s.width + '/' + s.height + '/' + (tap ? tap.top + '/' + JSON.stringify(tap.menu) : '');
     if (this.viewKey === key && !force) return;
     if (!force) this.v.finishTransition();
     this.viewKey = key;
@@ -358,7 +358,20 @@ export class CarromTable extends Component {
         dy = ((win.windowHeight - top - safe.bottom) * sy) / 2;
       }
     } catch {}
+    if (tap?.top) {
+      const reserve = tap.top * s.height / host.innerHeight;
+      h -= reserve;
+      dy -= reserve / 2;
+    }
     this.v.resize(w, h, this.screen === 'play' || this.screen === 'result');
+    if (tap) {
+      const scale = this.v.scale * host.innerHeight / s.height;
+      this.v.bleedTop = tap.top / scale;
+      this.v.tap = tap.project(this.v.width, this.v.h, scale, undefined, (host.innerHeight + tap.top - this.v.h * scale) / 2);
+    } else {
+      this.v.tap = undefined;
+      this.v.bleedTop = 0;
+    }
     const pos = this.v.layer.position;
     this.v.layer.setPosition(pos.x + dx, pos.y + dy);
     this.cancel();
@@ -1086,9 +1099,10 @@ export class CarromTable extends Component {
       this.paint();
       const x = size + 25,
         width = 740 - x - 16;
-      v.art('walnut', x - 3, 17, width - 65, 54);
-      v.text(title, x + 8, 19, width - 87, 46, 22, '#fff1be');
-      v.settingsButton(674, 22, () => this.openSettings());
+      const edge = v.headerEnd(720, 22);
+      v.art('walnut', x - 3, 17, width - 65 - (720 - edge), 54);
+      v.text(title, x + 8, 19, width - 87 - (720 - edge), 46, 22, '#fff1be');
+      v.settingsButton(edge - 46, 22, () => this.openSettings());
       v.shotHud(x, 92, width, 56, this.ruleText(), !!this.turnCue());
       v.art('walnut', x, 163, width, 68);
       this.statusLabel = v.text('', x + 18, 166, width - 36, 59, 16, '#fff1ce');
@@ -1098,8 +1112,9 @@ export class CarromTable extends Component {
       this.hud();
       return;
     }
-    v.text(title,72,9,246,47,22,'#fff2d4');
-    v.settingsButton(331,5,() => this.openSettings());
+    const gear = v.headerEnd(377, 5) - 46;
+    v.text(title,72,9,gear-85,47,22,'#fff2d4');
+    v.settingsButton(gear,5,() => this.openSettings());
     v.plate('blue',27,75,183,46);
     v.plate('red',195,75,166,46);
     const second=this.online && this.community.rooms.room?.you===1;

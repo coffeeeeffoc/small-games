@@ -578,12 +578,12 @@ export function playPage(g: Game) {
     { w, h, t, wide, mid } = v,
     s = g.state;
   if (!s) return;
-  const y0 = wide ? 7 : 11;
   const strip = wide ? Math.min(h - 26, w * 0.51) : w;
   const panelX = wide ? strip + 15 : 12,
     panelW = wide ? w - strip - 28 : w - 24;
+  const { y: y0, width: headerW } = v.fitHeader(panelX, wide ? 7 : 11, panelW, 51, 180);
   const px = panelX + 24,
-    bookX = panelX + panelW - 24,
+    bookX = panelX + headerW - 24,
     bookY = y0 + 24;
   g.ui.badge(px, bookY, 46, 'pause', g.ui.squash('暂停'));
   v.hit('暂停', px - 24, y0, 48, 49, () => c.pause());
@@ -599,12 +599,12 @@ export function playPage(g: Game) {
   );
   if (c.motion) glint(v, bookX - 19, bookY - 18, Math.max(0, Math.sin(g.now * 3.2)) * 6);
   v.hit('规则示例', bookX - 24, y0, 48, 49, () => openRules(g));
-  const tx = panelX + panelW / 2;
+  const tx = panelX + headerW / 2;
   g.ui.ribbon(
     g.rules.title + ' · ' + g.rules.label,
     tx,
     bookY + 2,
-    Math.min(324, panelW - 99),
+    Math.min(324, headerW - 99),
     wide ? 53 : 59,
     19,
   );

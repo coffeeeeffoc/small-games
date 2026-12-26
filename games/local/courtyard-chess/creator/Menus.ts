@@ -80,17 +80,22 @@ function bar(g: Game, x: number, y: number, w: number) {
     v = c.v,
     { t } = v;
   const cloud = n.enabled && !c.trial;
+  const header = v.fitHeader(x, y, w, 48, 203);
+  w = header.width;
+  y = header.y;
   const gap = 4,
     space = w - 3 * gap - 94;
-  const card = Math.min(150, space * 0.59),
+  const card = space < 133 ? 45 : Math.min(150, space * 0.59),
     coins = Math.min(98, space - card);
   const cy = y + 24;
   v.panel(x, y + 2, card, 43, t.card, 21);
   avatar(c, x + 20, cy, 42);
-  v.text(cut(n.name, 6), x + 44, cy - 8, 14, t.ink, card - 48, true, 'left');
-  const status = n.connected ? n.lobby.onlineCount + ' 人在线' : cloud ? '点我重连' : '本地对局';
-  v.dot(x + 48, cy + 9, 3, n.connected ? '#159B63' : '#C5782F');
-  v.text(status, x + 55, cy + 9, 12, t.sub, card - 56, false, 'left');
+  if (card > 65) {
+    v.text(cut(n.name, 6), x + 44, cy - 8, 14, t.ink, card - 48, true, 'left');
+    const status = n.connected ? n.lobby.onlineCount + ' 人在线' : cloud ? '点我重连' : '本地对局';
+    v.dot(x + 48, cy + 9, 3, n.connected ? '#159B63' : '#C5782F');
+    v.text(status, x + 55, cy + 9, 12, t.sub, card - 56, false, 'left');
+  }
   v.hit('个人资料', x, y, card, 47, () =>
     cloud && !n.connected ? n.require() : c.open('profile'),
   );

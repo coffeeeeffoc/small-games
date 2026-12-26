@@ -43,6 +43,7 @@ export type MossTarget = CanvasGameTarget & {
   challengeLevel?: string;
   challengeGoal?: { hints: number; mistakes: number; elapsedMs: number };
   minimumTouchSize?(): number;
+  menu?(): View['menu'];
   naturalBreak?(): Promise<void>;
   shareChallenge?(result: {
     levelId: string;
@@ -307,6 +308,7 @@ export async function createMossGame(target: MossTarget, host: GameHost) {
       invitationNumber: invitation?.number,
       canShare: !practice && !!target.shareChallenge,
       minimumTouchSize: target.minimumTouchSize?.(),
+      menu: target.menu?.(),
       meadow: m,
       now,
       daily,

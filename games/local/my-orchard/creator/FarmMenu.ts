@@ -17,8 +17,8 @@ export function farmPage(g: Game) {
     item = residents[i];
   const { action, cost, remaining } = careStatus(s, i);
   const y = g.h - 107;
-  g.button('close', '继续逛', g.left + 62, 40, 96, () => g.leaveAlbum(), 'milk', 44, 16);
-  g.tag('金币 ' + s.coins, g.right - 77, 40, 116);
+  g.button('close', '继续逛', g.left + 62, g.safeY(40), 96, () => g.leaveAlbum(), 'milk', 44, 16);
+  g.tag('金币 ' + s.coins, g.right - 77, g.belowMenu(g.right - 77, 40, 116, 31), 116);
   g.rect(mid, y, 352, 181, '#fff4dcf5', 24, '#b48647', 2);
   const start = pool ? 0 : pondCount,
     total = pool ? pondCount : residents.length - pondCount;

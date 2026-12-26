@@ -25,6 +25,7 @@ export class Paint {
   oy: number;
   min: number;
   top: number;
+  headerRight: number;
   theme: number;
   accent: number;
   c: Ink;
@@ -37,8 +38,15 @@ export class Paint {
     this.ox = (v.width - this.w * this.z) / 2;
     this.oy = (v.height - this.h * this.z) / 2;
     this.min = Math.min(57, Math.max(46, (v.minimumTouchSize ?? 44) / this.z));
-    // NativeViewport and the web safe-area inset already exclude the capsule and notch.
     this.top = Math.max(12, (this.h - 645) * 0.125);
+    const m = v.menu;
+    if (m) this.top = Math.max(this.top, (m.safeTop - this.oy) / this.z + 6);
+    this.headerRight =
+      m &&
+      m.top < this.oy + (this.top + 55) * this.z &&
+      m.bottom > this.oy + (this.top - 5) * this.z
+        ? Math.min(372, (m.left - this.ox) / this.z)
+        : 372;
     this.theme =
       (v.page === 'preview' || v.page === 'buy') && v.item?.slot === '夜色'
         ? v.item.art
@@ -312,9 +320,12 @@ export class Paint {
   header(title: string, right?: [string, string, number], back = 'nav:back') {
     const y = this.top + 26;
     this.icon(back, '返回', -1, 42, y);
-    this.text(title, 195, y + 2, 24, '#071733', 235);
-    this.text(title, 195, y, 24, MILK, 235);
-    if (right) this.icon(...right, 348, y);
+    const end = this.headerRight - (right ? 55 : 0);
+    const center = Math.min(195, (end + 76) / 2),
+      max = Math.min(235, end - 76);
+    this.text(title, center, y + 2, 24, '#071733', max);
+    this.text(title, center, y, 24, MILK, max);
+    if (right) this.icon(...right, this.headerRight - 24, y);
   }
   card(
     id: string,

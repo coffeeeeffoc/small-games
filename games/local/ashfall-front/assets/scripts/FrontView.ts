@@ -52,6 +52,10 @@ export class FrontView {
   cameraY = 0;
   worldScale = 1;
   spriteIndex = 0;
+  tapViewport?: {
+    rightAt(right: number, y: number, h: number): number;
+    below(x: number, y: number, w: number, h: number): number;
+  };
   safe = { left: 0, top: 0, right: 844, bottom: 430 };
   constructor(parent: Node) {
     this.root = new Node('FrontCanvas');
@@ -143,10 +147,12 @@ export class FrontView {
     this.camera.node.setPosition(this.W / 2, this.H / 2, 1000);
     this.camera.orthoHeight = this.H / 2;
     const area = sys.getSafeAreaRect(false);
+    const tap = (globalThis as any).SmallGamesTapViewport?.project(this.W, this.H, this.scale);
+    this.tapViewport = tap;
     this.safe = {
       left: Math.max(0, area.x),
       right: Math.min(this.W, area.x + area.width),
-      top: Math.max(menuBottom(this.H), this.H - area.y - area.height),
+      top: tap?.top ?? Math.max(menuBottom(this.H), this.H - area.y - area.height),
       bottom: Math.min(this.H, this.H - area.y),
     };
   }
@@ -286,6 +292,12 @@ export class FrontView {
     w = Math.max(w, 44 / this.scale);
     x = Math.max(this.safe.left + 8, Math.min(x, this.safe.right - w - 8));
     y = Math.max(this.safe.top + 8, Math.min(y, this.safe.bottom - h - 8));
+    if (this.tapViewport) {
+      const free = this.tapViewport.rightAt(x + w, y, h) - w;
+      // Keep pause clear of the two-player score strip, which ends at x = 671.
+      if (id === 'pause' && free < 679) y = this.tapViewport.below(x, y, w, h);
+      else x = Math.max(this.safe.left + 8, free);
+    }
     const pressed = this.pressed.has(id),
       ink = disabled ? '#90a0a6' : primary ? '#161b20' : '#f6f8f7',
       fill = disabled ? '#151f26d9' : pressed ? '#486476f8' : primary ? this.accent : '#0b1823d9',

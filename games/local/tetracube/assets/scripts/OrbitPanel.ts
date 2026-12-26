@@ -102,12 +102,14 @@ export class OrbitPanel {
     const dismiss = notice ? 'dismiss-notice' : 'tip';
     const side = money ? 99 : right ? 49 : 0;
     const anchor = back ? 48 : 0;
-    const hw = land && txt ? Math.min(233, (w - anchor - side) * 0.46) : w - (money ? 155 : 106);
+    const header = this.g.rowWidth(x, cy - 22, w, 45);
+    const hw =
+      land && txt ? Math.min(233, (header - anchor - side) * 0.46) : header - (money ? 155 : 106);
     if (notice && !hint) {
       // Use the title slot briefly. Reserving another row here would shift
       // the buttons during a purchase, a refresh or a room action.
       const x0 = x + anchor + 4,
-        available = w - anchor - side - 8;
+        available = header - anchor - side - 8;
       const count = Math.max(1, Math.floor((available - 14) / 14));
       const n = Math.min(2, Math.ceil(notice.length / count));
       const width = Math.min(available, Math.max(118, Math.ceil(notice.length / n) * 15 + 23));
@@ -130,12 +132,12 @@ export class OrbitPanel {
     } else
       this.title(
         title,
-        land && txt ? x + anchor + hw / 2 : cx - (money ? 22 : 0),
+        land && txt ? x + anchor + hw / 2 : x + header / 2 - (money ? 22 : 0),
         cy,
         hw,
         Math.min(land ? 27 : 36, hw / (title.length + 0.5)),
       );
-    if (money) this.coins('wallet-view', x + w - 92, cy - 22, 92, false);
+    if (money) this.coins('wallet-view', x + header - 92, cy - 22, 92, false);
     else if (right)
       u.key(
         right,
@@ -152,7 +154,7 @@ export class OrbitPanel {
         )[right] || '刷新',
         ({ home: 'home', help: 'help', 'dev:panel': 'bag', settings: 'gear' } as any)[right] ||
           'refresh',
-        x + w - 44,
+        x + header - 44,
         cy - 21,
         44,
         44,
@@ -161,7 +163,7 @@ export class OrbitPanel {
     let start = y + height + 4;
     if (txt) {
       const tx = x + anchor + hw + 7,
-        tw = x + w - tx - side;
+        tw = x + header - tx - side;
       if (land) {
         const iy = cy - 22;
         u.hit(dismiss, '知道了 · ' + txt, tx, iy, tw, 44);

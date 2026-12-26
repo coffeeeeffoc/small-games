@@ -220,8 +220,18 @@ export function detail(g: Game) {
     g.p.image('paper', mid, y + 86, 367, 196);
     g.text(label, mid, y + 33, 22, brown);
     g.text('拖动旋转，左右看看它', mid, y + 65, 14);
-    g.button('close', '×', g.right - 37, 43, 43, close, 'milk', 43, 26);
-    g.tag('我的金币 ' + s.coins, g.left + 87, 43, 139);
+    g.button(
+      'close',
+      '×',
+      g.right - 37,
+      g.belowMenu(g.right - 37, 43, 43, 43),
+      43,
+      close,
+      'milk',
+      43,
+      26,
+    );
+    g.tag('我的金币 ' + s.coins, g.left + 87, g.safeY(43), 139);
   } else {
     const top = g.panel(label, 482, close);
     if (secret) g.text('?', mid, top + 144, 105, '#af8044');

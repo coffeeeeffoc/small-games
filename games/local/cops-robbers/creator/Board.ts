@@ -215,7 +215,7 @@ export function draw(g: Game) {
   const dx = wide ? margin / 2 + 8 : v.mid;
   if (wide)
     v.box(margin, 8, w - 2 * margin, h - 16, dark ? '#134774E6' : '#A9D872D8', 28, '#FFF1C5', 2);
-  const headW = wide ? margin - 23 : w - 93;
+  const headW = wide ? margin - 23 : v.headerEnd(w - 14.5, 20.5, 51) - 78.5;
   v.panel(wide ? 12 : 15, wide ? 11 : 18, headW, wide ? 73 : 56, t.panel, 18);
   const prefix = (chapter?.name || '对局') + ' ' + String(g.number).padStart(2, '0') + '  ·  ';
   v.text(

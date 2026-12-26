@@ -534,17 +534,25 @@ export class Painter {
       );
     c.restore();
   }
+  get headerRight() {
+    return this.tap?.rightAt(383, 4, 54) ?? 383;
+  }
   header(title, back = true, help = null) {
-    const w = clamp(title.length * 23 + 46, 120, 204);
-    this.part('wing', 195, 33, w + 72, 44);
-    this.panel(195 - w / 2, 9, w, 44, 16, 'paper', 3);
-    this.text(title, 195, 32, 23, ink, 'center', w - 26, '#fffdf4', 3);
+    const center = Math.min(195, (this.headerRight + 8) / 2);
+    const w = Math.min(center * 2 - 148, clamp(title.length * 23 + 46, 120, 204));
+    this.part('wing', center, 33, w + 72, 44);
+    this.panel(center - w / 2, 9, w, 44, 16, 'paper', 3);
+    this.text(title, center, 32, 23, ink, 'center', w - 26, '#fffdf4', 3);
     if (back)
       this.btn('back', '返回', [13, 10, 48, 42], () => this.app.back(), {
         symbol: 'back',
         icon: 29,
       });
-    if (help) this.btn('help', '查看说明', [329, 10, 48, 42], help, { symbol: 'help', icon: 30 });
+    if (help)
+      this.btn('help', '查看说明', [Math.min(329, this.headerRight - 48), 10, 48, 42], help, {
+        symbol: 'help',
+        icon: 30,
+      });
   }
   tabs(items, selected, change, y = 72, x = 13, w = 364, prefix = 'tab') {
     const col = (w + 6) / items.length;

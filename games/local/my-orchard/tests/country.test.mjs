@@ -610,3 +610,73 @@ test('music and insects shuffle independently, with fresh defaults on entering t
     assert.notEqual(sound.garden, garden);
   }
 });
+
+test('TapTap menu clears orchard, trees, pets, boat and riding controls', () => {
+  const paw = new Uint8Array(readFileSync(new URL('../creator/art/paw0.bin', import.meta.url)))
+    .buffer;
+  const game = new Game(fresh(now), new SaveStore(sdk()), { music() {}, sound() {}, pets: [paw] });
+  game.save.cat = 0;
+  game.save.reduced = true;
+  game.save.welcome = false;
+  game.save.pets = 1;
+  game.save.plots[0] = mature(1, now, 0);
+  game.save.plots[1] = mature(0, now, 1);
+  const paint = { box() {}, image() {}, text() {} };
+  for (const [h, status, menuLeft, bottom, menuRight = 390] of [
+    [844, 44, 284, 80],
+    [648, 34, 259, 78],
+    [844, 44, 140, 80, 250],
+  ]) {
+    const edge = menuLeft - 6;
+    game.tap = {
+      top: status,
+      rightAt: (x, y) => (y < bottom + 6 ? Math.min(x, edge) : x),
+      below: (x, y, w) => (x < menuRight + 6 && x + w > edge ? Math.max(y, bottom + 6) : y),
+    };
+    const check = (ids) => {
+      game.draw(paint, h, 0, true, 390);
+      const boxes = ids.map((id) => {
+        const hit = game.hits.find((t) => t.id === id);
+        assert(hit, id + ' missing in ' + game.camera.mode);
+        return hit;
+      });
+      for (const [i, a] of boxes.entries()) {
+        assert(a.y - a.h / 2 >= status, a.id + ' under status');
+        assert(
+          a.x + a.w / 2 <= edge || a.x - a.w / 2 >= menuRight + 6 || a.y - a.h / 2 >= bottom + 5,
+          a.id + ' under menu',
+        );
+        for (const b of boxes.slice(i + 1))
+          assert(
+            Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2,
+            a.id + '/' + b.id,
+          );
+      }
+    };
+    game.home();
+    check(['settings', 'start']);
+    game.play();
+    game.camera.back(true);
+    const top = ['settings', 'light', 'outfit', 'scenery'];
+    check([...top, 'world', 'atlas', 'invite', 'mailbox']);
+    game.inspect(1);
+    check([...top, 'prev', 'next', 'zoom-in', 'zoom-out', 'whole', 'back-walk']);
+    game.watchPet(0);
+    check([...top, 'pets', 'zoom-in', 'zoom-out', 'back-walk']);
+    game.visit('pond');
+    check(['return-garden', 'quiet-country', 'pasture', 'residents']);
+    game.boardBoat();
+    check(['return-garden', 'quiet-country', 'pasture', 'residents', 'boat-view']);
+    game.observe(0);
+    check(['close']);
+    game.leaveAlbum();
+    game.visit('pasture');
+    check(['return-garden', 'quiet-country', 'pond', 'residents']);
+    game.animal = pondCount + 2;
+    game.save.livestock[game.animal] = 0;
+    game.ride();
+    check(['dismount', 'ride-view', 'ride-quiet', 'gait']);
+    game.dismount();
+    game.visit('orchard');
+  }
+});

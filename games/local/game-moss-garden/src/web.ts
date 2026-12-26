@@ -120,11 +120,23 @@ const publishing = createH5Publishing({
   },
 });
 
+let menu: View['menu'];
 function resize() {
   cancel();
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(root.clientWidth * ratio);
   canvas.height = Math.round(root.clientHeight * ratio);
+  const tap = (window as any).SmallGamesTapViewport;
+  if (tap) {
+    const bounds = canvas.getBoundingClientRect();
+    const ratio = canvas.width / bounds.width;
+    menu = {
+      safeTop: (tap.top - bounds.top) * ratio,
+      left: (tap.menu.left - bounds.left - 6) * ratio,
+      top: (tap.menu.top - bounds.top - 6) * ratio,
+      bottom: (tap.menu.bottom - bounds.top + 6) * ratio,
+    };
+  } else menu = undefined;
   game?.redraw();
 }
 function emit(event: PointerEvent, phase: CanvasPointerEvent['phase']) {
@@ -356,6 +368,7 @@ try {
           actionListener = null;
         };
       },
+      menu: () => menu,
       onView: mirror,
       feedback,
     },

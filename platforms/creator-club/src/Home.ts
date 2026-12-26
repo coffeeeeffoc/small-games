@@ -6,10 +6,12 @@ function account(c: Club) {
   const v = c.v,
     { w, t, street, wide } = v,
     n = c.net;
-  const x = wide ? 14 : 16,
-    y = wide ? 8 : 15;
-  const compact = w < 357,
-    cardW = compact ? 110 : 137;
+  const x = wide ? 14 : 16;
+  const row = v.fitHeader(x, wide ? 6 : 13, w - 11 - x, 52, 206);
+  const y = row.y + 2,
+    free = x + row.width;
+  const compact = w < 357 || free < w - 11,
+    cardW = compact ? Math.min(110, Math.max(48, free - x - 179)) : 137;
   const channel = c.trial
     ? '开发试用'
     : n.connected
@@ -19,9 +21,11 @@ function account(c: Club) {
         : '离线游玩';
   v.panel(x, y, cardW, 47, t.card, v.ink ? 7 : 22);
   avatar(c, x + 23, y + 23, 47);
-  v.text(cut(n.name, 7), x + 49, y + 14, 15, t.ink, cardW - 53, true, 'left');
-  v.dot(x + 54, y + 33, 3.4, n.connected ? '#17C47C' : '#DA8A40');
-  v.text(channel, x + 62, y + 33, 12, t.sub, cardW - 66, false, 'left');
+  if (cardW > 73) {
+    v.text(cut(n.name, 7), x + 49, y + 14, 15, t.ink, cardW - 53, true, 'left');
+    v.dot(x + 54, y + 33, 3.4, n.connected ? '#17C47C' : '#DA8A40');
+    v.text(channel, x + 62, y + 33, 12, t.sub, cardW - 66, false, 'left');
+  }
   v.hit('个人资料', x - 1, y - 2, cardW + 4, 52, () => {
     if (!n.connected && n.enabled && !c.trial) {
       n.require();
@@ -30,12 +34,12 @@ function account(c: Club) {
     c.open('profile');
   });
   const coinX = x + cardW + 10,
-    coinW = compact ? 72 : 88;
+    coinW = compact ? Math.min(72, free - coinX - 95) : 88;
   v.panel(coinX, y + 4, coinW, 38, t.card, 19);
   v.image(8, coinX + 15, y + 22, 36);
   v.text(n.balance, coinX + coinW * 0.5 + 12, y + 23, 16, t.ink, coinW - 31, true);
   v.hit('每日任务', coinX, y, coinW, 47, () => c.open('tasks'));
-  const right = wide && street ? Math.min(w * 0.54, coinX + coinW + 118) : w - 11;
+  const right = wide && street ? Math.min(w * 0.54, coinX + coinW + 118, free) : free;
   const unread =
     n.lobby.announcements.some((a) => !c.data.read[n.owner + '/' + a.id]) ||
     n.lobby.inbox.some((m) => m.recipientId === n.owner && !c.data.read[n.owner + '/m/' + m.id]);

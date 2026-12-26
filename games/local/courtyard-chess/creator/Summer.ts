@@ -445,8 +445,7 @@ export class Summer {
       free = ['setup', 'create', 'variant'].includes(c.page);
     const pad = v.wide ? Math.max(14, (v.w - 788) / 2) : 11;
     const safe = c.dev && host.SmallGamesDev ? Math.max(0, 65 - pad - v.left) : 0;
-    const y = v.wide ? 5 : 10,
-      w = v.w - 2 * pad - safe;
+    const { y, width: w } = v.fitHeader(pad, v.wide ? 5 : 10, v.w - pad * 2 - safe, 48, 194);
     const rightW = Math.min(95, w * 0.264),
       back = 47,
       room = w - back - rightW - 9;
@@ -483,7 +482,7 @@ export class Summer {
     const start = y + (v.wide ? 52 : 61),
       bottom = v.h - (v.wide ? 8 : 13);
     if (free) return area(pad, start + 3, v.w - pad * 2, bottom - start - 3);
-    const inset = clamp(w * 0.038, 12, 21);
+    const inset = clamp((v.w - 2 * pad - safe) * 0.038, 12, 21);
     v.panel(pad, start, v.w - pad * 2, bottom - start, v.t.panel, 20);
     return area(pad + inset, start + 12, v.w - 2 * (pad + inset), bottom - start - 24);
   }

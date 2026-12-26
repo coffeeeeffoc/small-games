@@ -268,6 +268,11 @@ export class TableView {
   targets: Target[] = [];
   h = 780;
   width = 390;
+  bleedTop = 0;
+  tap?: { rightAt(x: number, y: number, h: number): number };
+  headerEnd(x: number, y: number) {
+    return this.tap?.rightAt(x, y, 46) ?? x;
+  }
   wide = false;
   scale = 1;
   board = { x: 0, y: 0, size: 0 };
@@ -396,7 +401,7 @@ export class TableView {
     rect(g, -1600, -1200, 3900, 3300, this.theme.base);
     if (screen !== 'home') {
       const key=screen==='joinRoom' ? 'join-art' : screen==='result' ? 'prize-room' : 'timber';
-      this.art(key,0,0,this.width,this.h);
+      this.art(key,0,-this.bleedTop,this.width,this.h+this.bleedTop);
       if (this.theme.style) decoration(this.layer,this.theme,this.width,this.h,false);
     }
     if (screen === 'wheel') return;
@@ -539,6 +544,21 @@ export class TableView {
   }
   homeBar(balance: number | string, cleared: number, stars: number, settings: () => void, player = '棋社棋手') {
     const g = node(this.layer, '棋友状态').addComponent(Graphics);
+    const gear = this.headerEnd(383, 4) - 46;
+    if (gear < 337) {
+      // Keep the avatar and both counters in the free part of the first row.
+      this.portrait(32,29,23);
+      const cell = (gear - 68) / 2;
+      for (const [i, value] of [stars, balance].entries()) {
+        const x = 62 + i * cell;
+        rect(g,x,12,cell-4,32,this.theme.bright,16);
+        rect(g,x+2,14,cell-8,28,this.theme.dark,14);
+        this.emblem(i ? 'currency' : 'gold-crown',x+13,28,25);
+        this.text(String(value),x+25,13,cell-30,29,16,'#ffe4a7');
+      }
+      this.settingsButton(gear, 4, settings);
+      return;
+    }
     rect(g, 15, 8, 125, 38, this.theme.dark+'e5', 19);
     rect(g, 147, 12, 81, 32, this.theme.bright, 16);
     rect(g, 149, 14, 77, 28, this.theme.dark, 14);
@@ -847,7 +867,7 @@ export class TableView {
   }
   header(title: string, hint: string, back?: () => void) {
     if (back) this.button('‹', 8, 7, 46, 46, back);
-    this.text(title, 65, 5, this.width-130, 50, 25, '#fff0ce');
+    this.text(title, 65, 5, this.headerEnd(this.width-65, 5)-65, 50, 25, '#fff0ce');
     if (hint) this.text(hint, 22, 72, 347, 49, 16, muted, true);
   }
   glyph(parent: Node, id: string, x: number, y: number, scale = 1) {
@@ -1187,11 +1207,12 @@ export class TableView {
     return this.targets.find((t) => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h);
   }
   private court(parent:Node,h:number,theme:string,compact=false) {
+    const bleed = parent === this.layer ? this.bleedTop : 0;
     const centerH=Math.min(h*.63,390*1.02);
     const top=h*.446-centerH*.49-(compact?Math.max(0,177-h*.16):0);
     const tint=theme==='moon-court'?'#a3a7df':theme==='amber-court'?'#ffbf87':'#ffffff';
     if(this.theme.style) {
-      this.art('timber',0,0,390,h,parent);
+      this.art('timber',0,-bleed,390,h+bleed,parent);
       decoration(parent,this.theme,390,h,true);
       const star=this.theme.style==='starlight';
       const y=h*(star ? .272:.218);
@@ -1203,7 +1224,7 @@ export class TableView {
         line(g,x-21,y,x+21,y,2,this.theme.trim);circle(g,x,y,4,this.theme.trim);
       }
     } else {
-      this.art('court-top',0,0,390,top+1,parent).color=color(tint);
+      this.art('court-top',0,-bleed,390,top+1+bleed,parent).color=color(tint);
       this.art('court-center',0,top,390,centerH,parent).color=color(tint);
       this.art('court-foot',0,top+centerH-1,390,h-top-centerH+1,parent).color=color(tint);
       if(this.theme.custom) {
