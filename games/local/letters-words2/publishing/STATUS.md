@@ -5,7 +5,9 @@
 - 北京时间 2026-12-26。[词屿](https://www.taptap.cn/app/987557)应用 ID 为 `987557`，开发者 ID 为 `492506`。游戏提交 `10dd539c7bebf363a630d4d08a4ca3eb7e5a4ab5`。见[画面对照](../docs/design/voyage/study/review.html)与[验证记录](../docs/design/voyage/validation.md)。
 - [正式竖屏 H5](../outputs/check/letters-words2-taptap-h5-production-66e6ce728bff1961.zip)为 69,453,668 字节，SHA-256 为 `66e6ce728bff19617190e284c3e94a7fa892776a5b61913e313823968bb9ea2c`。批次 `20261226T152029727Z-798802`，无开发入口，正式服务、广告位沿用原配置。核对 ZIP 内 2,548 个文件的大小与摘要，TapTap CLI 竖屏预检无警告或违规。
 - [微信测试工程](../outputs/platform-packages/wechat-minigame/game/)批次 `20261226T152637113Z-c7ada0`，主包 2,025,219 字节，词书分包 2,655,532 字节。SDK 模拟通过，未向微信提审。
-- [版本发布](https://developer.taptap.cn/v3/492506/app/987557/store/update)核对时草稿为 `V-20261226`，选择过审后立即发布。上次上线 H5 为 `981155`，包体为 `378468`。本次在本机完成构建与预检，未据此认定平台已受理。
+- [版本发布](https://developer.taptap.cn/v3/492506/app/987557/store/update)核对时草稿为 `V-20261226`，选择过审后立即发布。上次上线 H5 为 `981155`，包体为 `378468`。
+- 北京时间 2026-12-27 00:00，在[包体库](https://developer.taptap.cn/v3/492506/app/987557/store/packages/h5)创建 H5 版本 **998854**，文件名 `letters-words2-taptap-h5-production-66e6ce728bff1961.zip`，显示 66.236 MB，竖屏，最低支持库 2.4.0。草稿已选择包体 **387777**，核对游戏简介、首页推荐语和开发者的话已自动保存。仓库内截图和视频已重录，后台十个截图位均已占用，批量上传未打开文件选择器，此次草稿沿用此前的十张截图和两段视频。
+- 学习版与资料已从 `b303dc66d` 推至 `b64df5b42`，[CI](https://github.com/coffeeeeffoc/small-games/actions/runs/51969234509)和 [Pages 部署](https://github.com/coffeeeeffoc/small-games/actions/runs/51969234465)通过。00:09 在独立浏览器访问[公开网页](https://coffeeeeffoc.github.io/small-games/dev/games/letters-words2/)，确认四种用途、常用排序、词库概览、返回与拓展入口。部署后原 Chrome 标签一度仍显示旧导航。
 
 ## 2.3.1 学习日历与拾词修正版
 
