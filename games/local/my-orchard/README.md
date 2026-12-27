@@ -100,4 +100,14 @@
 - 只在本机 Docker Desktop 的 `carrom-local-test` 测试项目中，可在游戏目录运行 `pnpm exec tsx tests/local-gardens.mjs --seed` 创建四个[示例果园](docs/design/test-gardens.jpg)。脚本按明信片识别已有样本，列出对应园丁编号。它不接收服务器地址，不随客户端或服务启动。按输出顺序把四个六位编号以英文逗号连接，设为 `ORCHARD_TEST_PLAYERS` 后运行上述联网测试，可逐园验证参观和宠物指令。
 - 游戏目录运行 `pnpm test`。构建后用 `pnpm test:browser` 验证交互。另运行 `node tests/browser.mjs --regions` 检查开园、分阶段选购、时间快进、多园往返、天气券、鱼塘及三种坐骑。运行 `node tests/browser.mjs --cabin` 验证触控、骑乘、木船、睡床、音乐和日记重载。运行 `node tests/browser.mjs --media` 验证 IndexedDB 不可用时的日记读写、恢复和删除。可设置 `$env:ORCHARD_CHROME='1'` 使用本机 Chrome。验证生产包时，将 ORCHARD_DIST 指向 ZIP 解压目录下的 dist，用 node tests/browser.mjs --h5-release --bulletins 检查信箱、背包和模拟激励回调。另配合 --h5-release --cabin 和 --h5-release --media 验证音轨与日记。--h5-release 在浏览器拦截正式接口，不能与 --social 混用。运行 `node tests/browser.mjs --record` 可在 outputs/check 生成游戏内截图与带游戏音轨的 WebM，需有可录制的浏览器环境。指定 `$env:ORCHARD_FILM='country'` 可单独录制草地、骑乘、泛舟和小屋。设为 lake 可录制划船，updates 拍摄山竹、日记与躺下，orchard-wide 录制杨桃和星空。运行 `node sounds.mjs` 配合 FFmpeg 可重新生成合成音效与音乐。
 
+## 微信资源分包
+
+微信打包时，[资源准备脚本](wechat-packs.mjs)只处理临时 Creator 工程。主包保留代码和启动场景，`resources` 保留界面、手部、材质和短音效。地表与植物、天空、宠物、牧场分别放入 `orchard-land`、`orchard-sky`、`orchard-pets`、`orchard-herd`。首次建立三维场景会加载这四包，保证已有动物和坐骑在操作前就绪。16 个模型在构建时无损压缩，读入后解压并释放压缩副本。
+
+户外曲目和共用曲目归入 `orchard-music`，小屋专属曲目与虫鸣归入 `orchard-cabin`，首次播放对应曲目时才请求。加载失败时仍能游玩，切换场景或重开声音可重试。Web 和 TapTap 转换仍使用原始素材，包体分别计算。
+
+新增内容时，把同一功能的资源分配到同一个包。修改脚本中的 `groups`，为新包指定独立名称、稳定 UUID 和互不重叠的文件匹配规则。分包内资源须通过 `assetsFor` 获取所属包，不能继续直接从 `resources` 读取。新增模型需核对解压、数组顺序与旧存档。新曲目需核对静音、切场景、返回前台和迟到回调。不要直接编辑导出的 `game.json`。
+
+运行 `pnpm --dir games/local/my-orchard test`，再构建微信工程，检查 `wechat-manifest.json` 中的 `mainBytes`、`subpackageBytes` 和 `totalBytes`。本项目将各资源包预算设为 4 MiB，仍执行仓库的主包 4 MiB 和总计 20 MiB 检查。局部分包接近预算时按功能再拆，总计接近预算时优先压缩或评估版本化的远程资源。实际上传上限以该账号校验为准。
+
 [交互和验收](docs/design/README.md) · [可点击总图](docs/design/atlas.html) · [美术、授权与提示词](docs/design/prompts.md) · [上架资料](publishing/STATUS.md)

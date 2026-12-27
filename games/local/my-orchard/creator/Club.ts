@@ -15,6 +15,7 @@ import {
   view,
 } from 'cc';
 import { gain } from './Soundscape';
+import { assetsFor } from './Assets';
 import { nativeEditor } from './Keyboard';
 import { Paint } from './Paint';
 import { Game, clips, pictures } from './Game';
@@ -51,12 +52,26 @@ export class Club extends Component {
     } else if (!this.loadingSounds.has(name)) {
       source.stop();
       this.loadingSounds.add(name);
-      resources.load(name, AudioClip, (err, clip) => {
-        this.loadingSounds.delete(name);
-        if (err || !this.isValid) return;
-        this.sounds[name] = clip;
-        if (this.wanted.get(source) === name) this.loop(source, name);
-      });
+      void this.loadTrack(name);
+    }
+  }
+  private async loadTrack(name: string) {
+    try {
+      const pack = await assetsFor(name);
+      if (!this.isValid) return;
+      const clip = await new Promise<AudioClip>((resolve, reject) =>
+        pack.load(name, AudioClip, (error, audio) => (error ? reject(error) : resolve(audio))),
+      );
+      if (!this.isValid) return;
+      this.sounds[name] = clip;
+      for (const [source, wanted] of this.wanted) {
+        if (wanted === name) this.loop(source, name);
+      }
+    } catch {
+      // Optional audio can be requested again on the next scene or sound toggle.
+      console.warn('Orchard audio unavailable', name);
+    } finally {
+      this.loadingSounds.delete(name);
     }
   }
   private sounds: Record<string, AudioClip> = {};

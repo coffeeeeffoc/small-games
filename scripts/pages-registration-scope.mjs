@@ -310,8 +310,9 @@ function stripNativeWiring(current, additions, games, context) {
 /**
  * Prove combined additive registration, native and source-service wiring. Every
  * importer matches its manifest; external tuples must already exist verbatim in
- * a baseline importer. Removing only these proven additions must restore every
- * remaining byte, including all documents, settings, resolutions and snapshots.
+ * a baseline importer, except the pinned Orchard transitive dependency below.
+ * Removing these additions must restore every remaining byte, including all
+ * documents, settings, resolutions and snapshots.
  */
 function lockWiringSources(before, after, additions, games, context) {
   const normalize = (text) => text.replaceAll('\r\n', '\n');
@@ -450,6 +451,41 @@ function lockWiringSources(before, after, additions, games, context) {
       !newImporterIsWiring(next, updated, orchard, proof)
     )
       throw new Error('Unproven Orchard test runner');
+    current = current.replace(next, prior);
+    sources.add(orchard);
+  }
+  // WeChat bundles use a direct dev dependency on the already resolved inflater.
+  // Keep this exception local: no other importer may reuse the new tuple.
+  const inflater = '      fflate:\n        specifier: 0.8.3\n        version: 0.8.3\n';
+  if (
+    prior?.endsWith(runner + '\n') &&
+    next === prior.replace(runner, inflater + runner) &&
+    changedPaths.includes(manifest) &&
+    games.some(
+      (game) => game.id === 'my-orchard' && game.source === orchard && game.output === 'dist',
+    )
+  ) {
+    const pkg = JSON.parse(readBase(manifest));
+    const updated = JSON.parse(readHead(manifest));
+    const resolution =
+      '  fflate@0.8.3:\n    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}\n';
+    // pnpm 12 stores the package manager in a separate YAML document.
+    const workspace = base.split('\n---\n').find((doc) => doc.includes(prior));
+    const [packages, snapshots] = workspace.split('\nsnapshots:\n');
+    if (
+      !packages.split('\npackages:\n')[1]?.includes('\n' + resolution) ||
+      !snapshots?.includes('\n  fflate@0.8.3: {}\n') ||
+      pkg.name !== '@coffeeeeffoc/my-orchard' ||
+      pkg.coffeeeeffoc?.role !== 'game' ||
+      pkg.scripts?.build !== 'node build.mjs' ||
+      Object.hasOwn(pkg.devDependencies, 'fflate') ||
+      !newImporterIsWiring(prior, pkg, orchard, proof) ||
+      !isDeepStrictEqual(updated, {
+        ...pkg,
+        devDependencies: { ...pkg.devDependencies, fflate: '0.8.3' },
+      })
+    )
+      throw new Error('Unproven Orchard WeChat inflater');
     current = current.replace(next, prior);
     sources.add(orchard);
   }

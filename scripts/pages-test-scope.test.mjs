@@ -2489,6 +2489,62 @@ test('Orchard tests can reuse only the locked tsx tuple with no other manifest c
     );
 });
 
+test('Orchard WeChat only promotes the locked fflate resolution to a pinned dev dependency', () => {
+  const game = registration('my-orchard');
+  const manifest = game.source + '/package.json';
+  const read = (file) =>
+    execFileSync('git', ['show', 'a7d00de166c07b1f2e9552f377fe3685eead3678:' + file], {
+      encoding: 'utf8',
+    });
+  const pkg = JSON.parse(read(manifest));
+  const updated = { ...pkg, devDependencies: { ...pkg.devDependencies, fflate: '0.8.3' } };
+  const base = read(LOCK);
+  const insert = (lock) =>
+    lock.replace(
+      /(\n  games\/local\/my-orchard:\n    devDependencies:\n[^]*?)(      tsx:\n)/,
+      '$1      fflate:\n        specifier: 0.8.3\n        version: 0.8.3\n$2',
+    );
+  const shell = JSON.stringify({ name: '@games/shell', dependencies: {} });
+  const head = insert(base);
+  function classify({ old = base, lock = head, next = updated, games = [game] } = {}) {
+    const before = {
+      [REGISTRY]: JSON.stringify(games),
+      [SHELL]: shell,
+      [manifest]: JSON.stringify(pkg),
+      [LOCK]: old,
+    };
+    const after = { ...before, [manifest]: JSON.stringify(next), [LOCK]: lock };
+    return registrationFileScopes({
+      changedPaths: [LOCK, manifest],
+      gameSources: [game.source],
+      readBase: (file) => before[file],
+      readHead: (file) => after[file],
+    }).get(LOCK);
+  }
+  assert.deepEqual(classify(), [game.source]);
+  for (const old of [
+    base.replace('sha512-tbZNuJrL', 'sha512-other'),
+    base.replace('  fflate@0.8.3: {}', ''),
+  ])
+    assert.equal(classify({ old, lock: insert(old) }), undefined);
+  assert.equal(classify({ games: [game, game] }), undefined);
+  assert.equal(classify({ next: pkg }), undefined);
+  assert.equal(
+    classify({ next: { ...updated, scripts: { ...pkg.scripts, postinstall: 'other' } } }),
+    undefined,
+  );
+  assert.equal(
+    classify({
+      lock: head.replace(
+        '      fflate:\n        specifier: 0.8.3',
+        '      fflate:\n        specifier: ^0.8.3',
+      ),
+    }),
+    undefined,
+  );
+  assert.equal(classify({ lock: head + '  other: {}\n' }), undefined);
+});
+
 test('Porcelain studio lock proof accepts only the pinned offline addition', () => {
   const source = 'games/local/porcelain-puzzle',
     manifest = source + '/package.json';

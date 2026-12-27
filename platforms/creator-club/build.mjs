@@ -16,9 +16,14 @@ import { prepareH5Ads } from '../../scripts/h5-ad-config.mjs';
 import { gameRoot, repo, stageProject, json, save, localApi } from './stage.mjs';
 
 const scene = 'f27199d8-c180-4b95-b262-6c55c538c3b2';
-export async function compileCreator(id, target, appId) {
+export async function compileCreator(id, target, appId, { orchardPacks = false } = {}) {
   await access(editor);
   const { stage, game, root } = await stageProject(id, target);
+  if (orchardPacks) {
+    assert(id === 'my-orchard' && target === 'wechatgame');
+    const { preparePacks } = await import('../../games/local/my-orchard/wechat-packs.mjs');
+    await preparePacks(path.join(stage, 'assets'));
+  }
   const file = path.join(stage, 'build-config.json');
   const { orientation } = game;
   const config = {
@@ -132,7 +137,9 @@ export async function buildClub(id, target, options = {}) {
     );
   if (native && env.COMPETITION_SERVICE_ENABLED === '1')
     assert(wx.apiUrl, 'Missing WeChat API URL');
-  const { out, game } = await compileCreator(id, target, wx?.appId);
+  // TapTap conversion calls compileCreator directly with a WeChat intermediate.
+  const orchardPacks = native && id === 'my-orchard';
+  const { out, game } = await compileCreator(id, target, wx?.appId, { orchardPacks });
   if (native) {
     const entry = path.join(out, 'game.js');
     await writeFile(path.join(out, 'club-host.js'), await wechatHost(wx, { buildType }, id));
@@ -153,6 +160,10 @@ export async function buildClub(id, target, options = {}) {
       configured: wx.configured,
       variable: 'WECHAT_APP_ID',
     });
+    if (orchardPacks) {
+      const { verifyPacks } = await import('../../games/local/my-orchard/wechat-packs.mjs');
+      budget.subpackageBytes = await verifyPacks(out);
+    }
     await save(path.join(out, 'wechat-manifest.json'), {
       game: id,
       version: game.version,

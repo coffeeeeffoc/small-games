@@ -18,6 +18,8 @@ import {
 import { Frame, Geometry, Texture, far, near } from './Geometry';
 import { reflection, reflectable, targetSize } from './Water';
 import { animalFiles } from './HerdRig';
+import { assetsFor } from './Assets';
+import { modelBuffer } from './PackagePlan';
 
 const mirrorLayer = 1 << 17;
 type Entry = { mesh: Mesh; revision: number; nodes: Node[]; active: number; last: number };
@@ -61,21 +63,26 @@ export class NativeField {
         resources.load('orchard', EffectAsset, (e, r) => (e ? reject(e) : resolve(r))),
       ),
       Promise.all(
-        animalFiles.map(
-          (file) =>
-            new Promise<ArrayBuffer>((resolve, reject) => {
-              resources.load(file, BufferAsset, (e, r) => (e ? reject(e) : resolve(r.buffer())));
-            }),
-        ),
+        animalFiles.map(async (file) => {
+          const pack = await assetsFor(file);
+          const data = await new Promise<ArrayBuffer>((resolve, reject) =>
+            pack.load(file, BufferAsset, (e, r) => (e ? reject(e) : resolve(r.buffer()))),
+          );
+          const decoded = modelBuffer(data);
+          if (decoded !== data) pack.release(file, BufferAsset);
+          return decoded;
+        }),
       ),
       Promise.all(
         (['terrain', 'plants', 'fur', 'sunrise', 'starlight', 'horizonA', 'horizonB'] as const).map(
-          (name) =>
-            new Promise<[Texture, Texture2D]>((resolve, reject) => {
-              resources.load(name + '/texture', Texture2D, (e, r) =>
+          async (name) => {
+            const pack = await assetsFor(name);
+            return new Promise<[Texture, Texture2D]>((resolve, reject) => {
+              pack.load(name + '/texture', Texture2D, (e, r) =>
                 e ? reject(e) : resolve([name, r]),
               );
-            }),
+            });
+          },
         ),
       ),
     ]);
