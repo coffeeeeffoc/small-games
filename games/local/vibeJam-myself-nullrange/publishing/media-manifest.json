@@ -1,7 +1,7 @@
 {
-  "verified": "2026-12-26",
+  "verified": "2026-12-27",
   "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c",
-  "scope": "Current files are named in current. All other file records are historical.",
+  "scope": "Current files are named in current. All other file records are historical. The gameplay video has its own sourceHash. The top-level sourceHash covers the original capture batch.",
   "current": [
     "copy/introduction.md",
     "copy/tagline.md",
@@ -13,7 +13,7 @@
     "gameplay/screenshots/sortie-03-intercept.png",
     "gameplay/screenshots/sortie-04-lock.png",
     "gameplay/screenshots/sortie-05-ridge.png",
-    "gameplay/videos/sortie-combat.mp4",
+    "gameplay/videos/sortie-dawn-report.mp4",
     "promo/videos/sortie-trailer.mp4"
   ],
   "environment": "Chromium desktop 1280x720, release-mode gameplay, no state injection",
@@ -44,6 +44,13 @@
       "source": "n-cpu-fleet",
       "t": 9.14
     },
+    "gameplay/videos/sortie-dawn-report.mp4": [
+      [
+        "review-flight/full.webm",
+        0,
+        29.4755
+      ]
+    ],
     "gameplay/videos/sortie-combat.mp4": [
       [
         "n-single-fleet",
@@ -191,6 +198,19 @@
           "duration": "21.966667"
         }
       }
+    },
+    {
+      "path": "gameplay/videos/sortie-dawn-report.mp4",
+      "sourceHash": "233ae79c2c743960303faabe4563a63a9c1a52d5f299c940a2e0dee73adcefc9",
+      "bytes": 17388171,
+      "sha256": "9649cb0a3bb92e91270d99376214a7fbc086d114f046b6dabfb88a6600dca849",
+      "width": 1280,
+      "height": 720,
+      "duration": 29.4755,
+      "video": "h264",
+      "audio": "aac",
+      "pix_fmt": "yuv420p",
+      "fps": 30
     },
     {
       "path": "gameplay/videos/sortie-combat.mp4",
