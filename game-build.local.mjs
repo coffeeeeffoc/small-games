@@ -93,7 +93,11 @@ const nightBuild = {
       backend: [true],
       appIds: { 'night-overwatch': 'wx8f283351143d2dd3' },
       resourceUrls: {
-        'night-overwatch': 'https://nas.hc2a5c9f0.nyat.app:29549/night-wechat/{version}/',
+        'night-overwatch': {
+          test: 'https://nas.hc2a5c9f0.nyat.app:29549/night-wechat/{version}/',
+          production:
+            'https://small-games-1304037822.cos.ap-shanghai.myqcloud.com/small-games/releases/night-wechat/{version}/',
+        },
       },
       latestDirs: {
         'night-overwatch': '../outputs-night-overwatch/wechat-mini-game',

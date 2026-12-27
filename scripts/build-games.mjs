@@ -323,7 +323,17 @@ export function parseGameBuildConfig(config) {
       assert(
         record(resourceUrls) &&
           Object.entries(resourceUrls).every(
-            ([game, url]) => allowedGames.includes(game) && typeof url === 'string' && url.length,
+            ([game, url]) =>
+              allowedGames.includes(game) &&
+              ((typeof url === 'string' && url.trim()) ||
+                (game === 'night-overwatch' &&
+                  record(url) &&
+                  Object.keys(url).length === 2 &&
+                  ['test', 'production'].every(
+                    (key) =>
+                      Object.hasOwn(url, key) && typeof url[key] === 'string' && url[key].trim(),
+                  ) &&
+                  url.test !== url.production)),
           ),
         'BUILD_RESOURCE_URLS',
       );
@@ -411,10 +421,11 @@ function planWechatJob(job, target, settings, config) {
     game === 'tower-brake' ||
     game === 'carrom-club' ||
     wechatCreatorGames.includes(game);
-  const resourceUrl = target.resourceUrls[game];
+  const resources = target.resourceUrls[game];
+  const resourceUrl = record(resources) ? resources[release ? 'production' : 'test'] : resources;
   if (bundled) assert(!resourceUrl, 'BUILD_BUNDLED_RESOURCES: ' + game);
   if (
-    wechatCreatorGames.includes(game) &&
+    (wechatCreatorGames.includes(game) || record(resources)) &&
     settings.buildType &&
     release !== (settings.buildType === 'production')
   )

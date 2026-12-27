@@ -39,6 +39,58 @@ const h5Configuration = {
   targets: [{ platform: 'taptap', type: 'h5' }],
 };
 
+test('Night WeChat selects matching API and resource environments before reserving a version', () => {
+  const game = 'night-overwatch';
+  const pair = {
+    test: 'https://test.nyat.app:29549/night/{version}/',
+    production: 'https://cdn.example.com/night/{version}/',
+  };
+  const plan = (urls, type, options = {}) =>
+    gameBuildPlan(
+      parseGameBuildConfig({
+        version: 2,
+        games: [game],
+        buildType: 'production',
+        ads: [false],
+        backend: [true],
+        apiUrls: {
+          test: 'https://test.nyat.app:29549/api',
+          production: 'https://api.example.com/v1',
+        },
+        targets: [
+          {
+            platform: 'wechat',
+            type: 'minigame',
+            buildType: 'test',
+            appIds: { [game]: 'wx0123456789abcdef' },
+            resourceUrls: { [game]: urls },
+            ...options,
+          },
+        ],
+      }),
+      type,
+    )[0];
+  for (const type of [undefined, 'development', 'test', 'production']) {
+    const job = plan(pair, type);
+    const production = type === 'production';
+    assert.equal(job.release, production);
+    assert.equal(job.resourceUrl, production ? pair.production : pair.test);
+    assert.equal(
+      job.apiUrl,
+      production ? 'https://api.example.com/v1' : 'https://test.nyat.app:29549/api',
+    );
+  }
+  assert.equal(plan(pair.production, 'production').resourceUrl, pair.production);
+  for (const invalid of [
+    { test: pair.test },
+    { ...pair, production: pair.test },
+    { ...pair, dev: 'x' },
+  ])
+    assert.throws(() => plan(invalid, 'production'), /BUILD_RESOURCE_URLS/);
+  assert.throws(() => plan(pair, 'production', { release: false }), /BUILD_RELEASE/);
+  assert.throws(() => plan(pair.test, 'production'), /test tunnel/);
+});
+
 test('Orchard defaults to H5 and WeChat releases, with native TapTap opt-in', () => {
   const config = (env = {}) => {
     const setup = spawnSync(

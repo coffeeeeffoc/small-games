@@ -225,7 +225,9 @@ pnpm build:games --package-local path/to/manifest.json
 
 ## 夜航微信目标与发布版本号
 
-`wechat` / `minigame` 目标通过 `appIds[gameId]` 填微信 AppID，通过 `resourceUrls[gameId]` 填资源站根地址。URL 中的 `{version}` 在实际打包时替换为该变体预留的版本号，部署时以 `builds.json` 记录为准。`production` 默认走原生发布模式，需要有效 AppID 和 HTTPS 资源地址。也可用目标的 `release` 显式控制 Creator 预览／发布模式。正式发布前应为目标配置该版本的正式资源站。独立命令 `pnpm --filter @coffeeeeffoc/night-overwatch build:wechat` 继续使用单游戏配置。产物验证和导入流程见[微信接入说明](../../games/local/night-overwatch/docs/wechat.md)。
+`wechat` / `minigame` 目标通过 `appIds[gameId]` 填微信 AppID。夜航的 `resourceUrls['night-overwatch']` 支持旧版单地址或 `{ test, production }` 两个不同的资源站根地址。使用分环境配置时，开发／测试包取 `test`，正式包取 `production`，显式 `release` 不得与构建类型冲突。正式模式要求有效 AppID 和 HTTPS 资源地址，API 与资源均拒绝测试隧道 `nyat.app`。URL 中的 `{version}` 在实际打包时替换为该变体预留的版本号，部署时以同批 `builds.json` 记录为准。
+
+夜航微信目标默认是测试包。正式包须指定 `SMALL_GAMES_BUILD_PROFILE=night-overwatch` 和 `--target wechat-minigame --build-type production`，先用 `--dry-run` 核对。独立命令 `pnpm --filter @coffeeeeffoc/night-overwatch build:wechat` 继续使用单游戏配置。产物验证和导入流程见[微信接入说明](../../games/local/night-overwatch/docs/wechat.md)。
 
 夜航每次实际前端编译/打包先从 `games/local/night-overwatch/publishing/versions.json` 预留 `nextVersion`，再将补丁位加一；必须显式维护 `major.minor.patch` 格式的起始版本和 `backendVersion` 兼容绑定。每个目标的广告/后端变体分别分配编号，失败的构建也消耗编号，避免重用已生成过的包身份。普通 Creator 构建和统一打包入口共用这项规则；Turbo 不缓存该游戏构建。
 

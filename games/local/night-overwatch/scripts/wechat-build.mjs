@@ -19,6 +19,8 @@ export function wechatConfiguration(release = {}, env = process.env, production 
     let url;
     try { url = new URL(value); } catch { throw Error(`WeChat ${name} URL is required`); }
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (production) assert(!/(^|\.)nyat\.app\.?$/i.test(url.hostname),
+      `WeChat production ${name} URL cannot use the test tunnel`);
     assert(!url.username && !url.password && !url.search && !url.hash &&
       ((url.protocol === 'https:' && (!production || !loopback)) ||
         (!production && loopback && url.protocol === 'http:')), `Invalid WeChat ${name} URL`);

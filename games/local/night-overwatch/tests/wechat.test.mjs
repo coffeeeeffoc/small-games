@@ -18,6 +18,12 @@ test('WeChat preview/release use separate resources and reject invalid public co
   for (const url of ['http://example.com/', 'https://user:password@example.com/', 'https://example.com/?secret=bad'])
     assert.throws(() => wechatConfiguration({ wechatResourceUrl: url }, {}), /URL/);
   assert.throws(() => wechatConfiguration({ wechatAdUnitId: '1054323' }, {}), /adunit/);
+  for (const key of ['wechatResourceUrl', 'wechatApiUrl']) {
+    const config = { wechatAppId: 'wx0123456789abcdef', wechatResourceUrl: 'https://cdn.example.com/',
+      [key]: 'https://test.nyat.app:29549/night/' };
+    assert.throws(() => wechatConfiguration(config, {}, true), /test tunnel/);
+    assert.doesNotThrow(() => wechatConfiguration(config, {}, false));
+  }
   const release = wechatConfiguration({}, { WECHAT_APP_ID: 'wx0123456789abcdef',
     NIGHT_WECHAT_RESOURCE_URL: 'https://cdn.example.com/night/1.1.5',
     NIGHT_WECHAT_API_URL: 'https://api.example.com/v1/', NIGHT_WECHAT_AD_UNIT_ID: 'adunit-1234abcd' }, true);

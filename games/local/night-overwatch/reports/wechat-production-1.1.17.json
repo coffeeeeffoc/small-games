@@ -1,0 +1,316 @@
+{
+  "asOf": "2026-12-26T01:17:58+08:00",
+  "game": "night-overwatch",
+  "appId": "wx8f283351143d2dd3",
+  "platform": "wechat-minigame",
+  "filing": "passed as reported by user",
+  "build": {
+    "batch": "20261225T161657400Z-d62cc7",
+    "headAtBuild": "77f9b7cd7fd9f7cd663424be5fdf8cac17408dd7",
+    "workingTreeChanges": true,
+    "canonicalSourceHash": "5e02ccac63f9d3b65aa5584da106d58e4a668c324ff11099d47e6b9a262cdef4",
+    "stagedSourceHash": "989123fc5e5c821562b67a1111d073f39689963f0f0043f289eaa368f3ef2821",
+    "sourceComparedUsingGameVerifier": true,
+    "creator": "3.8.8",
+    "buildType": "production",
+    "devMode": false,
+    "ads": false,
+    "apiUrl": "https://api.nenggongzhiren.cn/small-games/v1",
+    "originalMainIncludingManifests": {
+      "files": 27,
+      "bytes": 4076135
+    },
+    "importProject": {
+      "files": 24,
+      "bytes": 3969836,
+      "runtimeFiles": 23,
+      "runtimeSha256": "c1b390f1689f2f0a0ef3fbd1acfb3aece25aa639974a5fedd99174a983338f6e"
+    },
+    "archives": [
+      {
+        "archive": "night-overwatch-wechat-1.1.17.zip",
+        "entries": 24,
+        "bytes": 1922756,
+        "sha256": "63f277d0e8e71f7f22bd54f82468ead18a113794ca4098b1ad5d0b50074775eb"
+      },
+      {
+        "archive": "night-overwatch-wechat-1.1.17-remote.zip",
+        "entries": 105,
+        "bytes": 52291059,
+        "sha256": "138f789e9d6b85c28208c0ac88aa7912981dcd4fb54a3e1d7c1c52d21a7badba"
+      }
+    ]
+  },
+  "resources": {
+    "checkedAt": "2026-12-25T16:20:28.265283+00:00",
+    "resourceUrl": "https://small-games-1304037822.cos.ap-shanghai.myqcloud.com/small-games/releases/night-wechat/1.1.17/",
+    "files": 105,
+    "bytes": 56313998,
+    "publicGetWithoutRedirect": true,
+    "allSha256Match": true,
+    "inventorySha256": "8d679a6d3ddd53ce8731a4fb92ef9f3217a3f2b8fc18845ab9bb5a52f4922037"
+  },
+  "server": {
+    "configBase": 19,
+    "publishedConfig": 20,
+    "knownInstancesApplied": true,
+    "changedTarget": "wechat only; existing TapTap recommendation unchanged",
+    "release": {
+      "version": "1.1.17",
+      "backendVersion": "1.1.0",
+      "channel": "wechat",
+      "buildId": "night-wechat-d4ffd550efd60f344fa6a5c53e744b11be0487cbd1a5faedd37766ded86fba4c",
+      "ranked": "night-input-replay-v18",
+      "multiplayer": "night-duel-v12"
+    },
+    "adapterVerification": {
+      "checkedAt": "2026-12-25T16:24:26.325Z",
+      "client": "1.1.17 runtime bootstrap with isolated wx.request/storage adapter; real production API, not WeChat domain validation",
+      "apiUrl": "https://api.nenggongzhiren.cn/small-games/v1",
+      "requests": [
+        {
+          "method": "POST",
+          "route": "/small-games/v1/sessions/guest",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "route": "/small-games/v1/games/night-overwatch",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "route": "/small-games/v1/games/night-overwatch/rooms",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "route": "/small-games/v1/games/night-overwatch/runs",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "route": "/small-games/v1/games/night-overwatch/runs/:id/resume",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "route": "/small-games/v1/games/night-overwatch/runs/:id/cancel",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "route": "/small-games/v1/sessions/logout",
+          "status": 200
+        }
+      ],
+      "release": {
+        "currentBuildId": "night-wechat-d4ffd550efd60f344fa6a5c53e744b11be0487cbd1a5faedd37766ded86fba4c",
+        "currentVersion": "1.1.17",
+        "backendVersion": "1.1.0",
+        "latestBuildId": null,
+        "latestVersion": null,
+        "update": "none",
+        "canStartNewGames": true,
+        "admissions": {
+          "ranked": true,
+          "multiplayer": true
+        },
+        "action": "reopen"
+      },
+      "rules": {
+        "ranked": "night-input-replay-v18",
+        "multiplayer": "night-duel-v12"
+      },
+      "adsAvailable": false,
+      "startedAndResumed": true,
+      "qaRunCancelled": true,
+      "qaLoggedOut": true
+    }
+  },
+  "wechat": {
+    "devtoolsVersion": "2.02.2612010",
+    "baseLibraryVersion": "3.18.2",
+    "domainCheck": true,
+    "domainsRefreshed": {
+      "request": "https://api.nenggongzhiren.cn",
+      "downloadFile": "https://small-games-1304037822.cos.ap-shanghai.myqcloud.com"
+    },
+    "nativeDownload": {
+      "path": "remote/resources/config.4e9b8.json",
+      "statusCode": 200,
+      "errMsg": "downloadFile:ok",
+      "bytes": 6732
+    },
+    "network": {
+      "checkedAt": "2026-12-26T00:41:19.6839576+08:00",
+      "scope": "WeChat DevTools rolling network buffer, api.nenggongzhiren.cn only; requests and responses counted separately",
+      "expectedBuild": "night-wechat-d4ffd550efd60f344fa6a5c53e744b11be0487cbd1a5faedd37766ded86fba4c",
+      "observedRequests": 84,
+      "withExpectedBuild": 84,
+      "observedResponses": 83,
+      "ok200": 83,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/small-games/v1/games/night-overwatch",
+          "requests": 2,
+          "responses": 2,
+          "statusCodes": [
+            200
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/small-games/v1/games/night-overwatch/chat",
+          "requests": 24,
+          "responses": 24,
+          "statusCodes": [
+            200
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/small-games/v1/games/night-overwatch/runs/:id",
+          "requests": 5,
+          "responses": 5,
+          "statusCodes": [
+            200
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/small-games/v1/games/night-overwatch/social",
+          "requests": 24,
+          "responses": 24,
+          "statusCodes": [
+            200
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/small-games/v1/games/night-overwatch/presence",
+          "requests": 25,
+          "responses": 24,
+          "statusCodes": [
+            200
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/small-games/v1/games/night-overwatch/runs",
+          "requests": 1,
+          "responses": 1,
+          "statusCodes": [
+            200
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/small-games/v1/games/night-overwatch/runs/:id/actions",
+          "requests": 2,
+          "responses": 2,
+          "statusCodes": [
+            200
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/small-games/v1/games/night-overwatch/runs/:id/cancel",
+          "requests": 1,
+          "responses": 1,
+          "statusCodes": [
+            200
+          ]
+        }
+      ]
+    },
+    "interaction": [
+      "first successful load with production domains",
+      "online home",
+      "start action",
+      "single-player level selection",
+      "start 001",
+      "fire: 120 to 119",
+      "pause",
+      "confirm return to base",
+      "home",
+      "return to online home after recompile"
+    ],
+    "simulatorProfiles": {
+      "iPhone 12/13 (Pro)": [
+        "online home",
+        "single player 001",
+        "fired",
+        "cancelled",
+        "recompiled"
+      ],
+      "Pixel 9": [
+        "opened training",
+        "night view",
+        "enhanced view",
+        "thermal view",
+        "night view restored",
+        "paused"
+      ]
+    },
+    "originalDeviceRestored": true,
+    "backgroundObservation": "During a background check the screenshot was black, then showed loading in the foreground. The game returned to the online home screen and session refresh returned HTTP 200. When switching back from the Pixel 9 profile the simulator displayed a prolonged unresponsiveness notice, then recovered to the online home screen. No physical device inference.",
+    "consoleErrorMatchesAfterRecompile": 0,
+    "diagnosticNote": "Standalone diagnostic calls had IDE task serialization and callback errors. Successful download verified by the wx.downloadFile callback and live API by game network records. Subsequent clean recompile returned to home.",
+    "screenshotsSha256": {
+      "wechat-1.1.17/online-home.jpg": "e4a30d54e4c7e66df666d652485683c26542add49cf0095e21ea360f597b4278",
+      "wechat-1.1.17/select-mode.jpg": "9f03cb93147f8d1c50d967cceafc4eaa2902410bc627e8ecd40152e083bd6295",
+      "wechat-1.1.17/levels.jpg": "3ef43683a9dfeba42decd19512af9bed7e09f9d1216eb3f9d6eabfc36992ee30",
+      "wechat-1.1.17/before-fire.jpg": "f88327b2e062136fb6c805ee62bab6a2cbc1f2a98e5106b05a2a8e47b0931ef6",
+      "wechat-1.1.17/after-fire.jpg": "964b717babaf0957b0400aafad96a911f84a1400cb4cde4d4a61e9dcdf45c875",
+      "wechat-1.1.17/pixel9-training.jpg": "75837046de90a7d0d91b71b444da6b220dbab707f98d8122580b72ed78a6265d",
+      "wechat-1.1.17/pixel9-view.jpg": "598a01c1fc39cef3f1c49ae859ef0f3b93998a6d20ed960066e3b1b785f18162",
+      "wechat-1.1.17/pixel9-thermal.jpg": "cf735052278b64e3193fff27dcb19beacb2399d047e8d118d0d2cbf86739d971"
+    }
+  },
+  "materials": {
+    "categories": 8,
+    "sha256Verified": 43,
+    "videosFullyDecoded": 11,
+    "existingMedia": "original H5 captures; not physical-device evidence"
+  },
+  "upload": {
+    "tool": "WeChat DevTools cli.bat upload",
+    "appId": "wx8f283351143d2dd3",
+    "version": "1.1.17",
+    "description": "微信小游戏首版，支持横屏触控、车队护送、单人关卡、装备成长和双人对战。",
+    "uploadFinishedAt": "2026-12-26T00:30:50+08:00",
+    "exitCode": 0,
+    "successLine": "√ upload",
+    "bytes": 4036840,
+    "runtimeSha256": "c1b390f1689f2f0a0ef3fbd1acfb3aece25aa639974a5fedd99174a983338f6e",
+    "developerVersionListed": "1.1.17 in WeChat version management, confirmed by user",
+    "scope": "development version upload; no review status in CLI receipt"
+  },
+  "review": {
+    "version": "1.1.17",
+    "status": "under_review",
+    "platformLabel": "审核中",
+    "submittedBy": "user",
+    "submittedByAssistant": false,
+    "confirmationSource": "User reported manual submission and the under-review status in the WeChat console. Browser site access was restricted, so the assistant did not independently verify the console.",
+    "receipt": null,
+    "submittedAt": null,
+    "automaticPublicationRequested": false,
+    "publicationMode": null
+  },
+  "ageNotice": {
+    "suggestion": "16+",
+    "basis": "Near-realistic aircraft imagery, gunfire, explosions and combat. Public lobby text chat and private messages are present.",
+    "savedOnPlatform": null
+  },
+  "unverified": [
+    "physical device",
+    "complete two-player game",
+    "independent review receipt and timestamp",
+    "age notice save status",
+    "review outcome",
+    "live WeChat publication"
+  ]
+}

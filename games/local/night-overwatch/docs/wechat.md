@@ -2,6 +2,23 @@
 
 微信使用 Creator 3.8.8 官方 `wechatgame` 导出、同一套玩法与 Cocos 输入／音频／生命周期。构建时在独立暂存工程把 `resources` 设为远程 Asset Bundle，脚本保留在主包。未配置 API 或广告位时，对应能力关闭。
 
+## 2026-12-26 生产包 1.1.17
+
+微信原生横屏小游戏，AppID `wx8f283351143d2dd3`。批次 `20261225T161657400Z-d62cc7` 使用 Creator 3.8.8，正式联网、开发模式关闭、广告关闭。下一预留版本以 [versions.json](../publishing/versions.json) 为准。下方 1.1.16 的隧道配置仅用于当时的联调。
+
+| 环节 | 本次证据 |
+| --- | --- |
+| 交付 | 原批次 27 个文件共 4,076,135 字节，游戏验证器已比对源码及资源。上传工程仅保留 24 个文件共 3,969,836 字节，未打入三份构建元数据。官方 CLI 返回上传成功，编译后 4,036,840 字节。 |
+| 生产服务 | API 为 `https://api.nenggongzhiren.cn/small-games/v1`。正式后管配置 19 → 20，仅补微信 1.1.17 的准入映射，后台组 1.1.0，回放 v18，对战 v12，保留 TapTap 推荐。用真实启动脚本和隔离请求适配器验证游客登录、元数据、房间列表、建局、恢复、取消与退出会话，均返回 200。 |
+| 生产资源 | `https://small-games-1304037822.cos.ap-shanghai.myqcloud.com/small-games/releases/night-wechat/1.1.17/` 下 105 个资源共 56,313,998 字节。逐个匿名 HTTPS GET 返回 200，无跳转，大小及 SHA-256 一致。 |
+| 微信侧 | 首次报 `url not in domain list`。用户在公众平台补上 request 和 downloadFile 域名后，开发者工具刷新域名列表，保留校验开启。原生下载 `remote/resources/config.4e9b8.json` 返回 200、6,732 字节。 |
+| 微信模拟器 | 2.02.2612010／基础库 3.18.2。[联网首页](../reports/wechat-1.1.17/online-home.jpg) → [开始行动](../reports/wechat-1.1.17/select-mode.jpg) → [选择 001](../reports/wechat-1.1.17/levels.jpg) → [开火前 120](../reports/wechat-1.1.17/before-fire.jpg) → [开火后 119](../reports/wechat-1.1.17/after-fire.jpg) → 暂停并确认返回基地。网络窗口内 84 条游戏请求均携带该包标识，记录到的 83 条响应均为 200，含建局、两次操作上报和取消。请求与响应按滚动窗口独立计数。重新编译后回到联网首页，未检出控制台错误。 |
+| 补充验证 | 工具在后台时一度截到黑屏，恢复前台后重新加载到联网首页，游客刷新返回 200。切换 Pixel 9 模拟器，进入[火控训练](../reports/wechat-1.1.17/pixel9-training.jpg)，实测夜景 → [增强](../reports/wechat-1.1.17/pixel9-view.jpg) → [热像](../reports/wechat-1.1.17/pixel9-thermal.jpg) → 夜景和暂停。切回 iPhone 12/13 (Pro) 时开发者工具曾提示模拟器长时间无响应，随后恢复至联网首页。真机和完整双人对局未验收。 |
+| 审核状态 | 用户在公众平台「版本管理」确认 1.1.17 可见，手动提交后反馈后台显示「审核中」。受浏览器工具的站点安全策略限制，本次未直接读取审核编号、受理时间或发布方式。未执行发布。 |
+| 适龄提示 | 本版自评建议 16+，背景为虚构山谷救援行动。首页与模式图偏写实，实战含炮击和爆炸。主线为单人护送，另有双人对战。公共大厅和私信支持文字交流，陌生人社交应选「有」。此为填表建议，未确认后台保存结果。 |
+
+[结构化证据](../reports/wechat-production-1.1.17.json)含准确构建标识、原始批次源码摘要、验证范围和开发版回执摘要。本次开发版说明为「微信小游戏首版，支持横屏触控、车队护送、单人关卡、装备成长和双人对战。」
+
 ## 2026-11-16 当前包启动排障
 
 固定导入目录中的 **1.1.16** 在微信开发者工具 2.02.2608080／基础库 3.18.0 停留在加载页，控制台实际报错为 `downloadFile:fail createDownloadTask:fail url not in domain list`。同时，包内资源地址的 `remote/resources/config.4e9b8.json` 返回404；测试后端也尚未登记该包的准确构建标识。这三项分别检查，重新打包不能代替资源部署、合法域名配置和版本准入。
@@ -31,7 +48,16 @@
 
 ## 统一打包
 
-从仓库根目录运行 `pnpm build:games --target wechat-minigame --dry-run` 查看计划，去掉 `--dry-run` 构建。根配置中的微信目标默认使用 FRP 测试 API，广告关闭。微信开发者工具可固定导入 `F:/playground/playground-ai/outputs-night-overwatch/wechat-mini-game`，每次统一打包成功后会更新该目录。`builds.json` 记录实际版本、资源 URL 和主包／资源目录，将批次中的 `-remote` 目录内容上传到本次资源 URL，保留 `remote/resources` 层级。根配置字段见[统一构建指南](../../../../docs/operations/game-builds.md#夜航微信目标与发布版本号)。下方独立预览命令使用游戏自己的 `release-config.local.json`。
+在仓库根目录新开的 PowerShell 中先选夜航配置。根默认选的是其他游戏。下列命令只查看微信生产包计划。
+
+```powershell
+$env:SMALL_GAMES_BUILD_PROFILE = 'night-overwatch'
+pnpm build:games --target wechat-minigame --build-type production --dry-run
+```
+
+核对计划只有本游戏、正式 AppID、正式 API 及 COS 版本目录后，去掉 `--dry-run` 构建一次。省略 `--build-type production` 会构建使用 FRP 的测试包。两种预设均关闭广告。根配置字段见[统一构建指南](../../../../docs/operations/game-builds.md#夜航微信目标与发布版本号)。
+
+以当批 `builds.json` 记录的版本、资源 URL 和主包／资源目录为准。将 `-remote` **目录内的内容**部署到该版本的 URL，保留 `remote/resources` 层级。仅将主包的运行文件、游戏配置和 `project.config.json` 复制到独立上传工程。构建清单、日志、私有设置和后端准入资料留在工程外。固定目录 `F:/playground/playground-ai/outputs-night-overwatch/wechat-mini-game` 会被后续统一构建更新，且开发者工具可能写入私有配置。正式验收要检查实际导入目录的域名校验和运行文件。下方独立预览命令使用游戏自己的 `release-config.local.json`。
 
 ## 本地预览
 
@@ -66,7 +92,7 @@ pnpm --filter @coffeeeeffoc/night-overwatch build:wechat --release
 node games/local/night-overwatch/scripts/build.mjs wechatgame --check-output --release
 ```
 
-把 **`build/wechatgame-remote` 的内容**上传到资源 URL 根目录，保留其中 `remote/resources` 层级；主包单独导入开发者工具上传。建议资源 URL 含版本目录，保留旧版本资源，避免覆盖仍在使用的包。按微信后台要求配置资源下载域名及联网请求域名，正式验收保留域名校验。配置变化必须重建。
+把 **`build/wechatgame-remote` 的内容**上传到资源 URL 根目录，保留其中 `remote/resources` 层级。主包单独导入开发者工具上传。建议资源 URL 含版本目录，保留旧版本资源，避免覆盖仍在使用的包。按微信后台要求配置资源下载域名及联网请求域名，正式验收保留域名校验。包内配置变化须重建。只补后台域名时，在开发者工具「详情 → 项目配置 → 域名信息」刷新，重新编译并验证当前包即可。
 
 主包执行仓库保守的 4 MiB 门禁（包括构建清单），远程文件单独记录大小与 SHA-256。`wechat-manifest.json` 记录原始／暂存源码摘要、版本、规则、资源 URL 和公开配置；`platform-manifest.json` 记录外层交付证据。统一小游戏构建入口也交付同级 `-remote` 目录，不能只复制主包。每次实际微信编译消耗夜航共享版本号，失败编号不复用。
 
