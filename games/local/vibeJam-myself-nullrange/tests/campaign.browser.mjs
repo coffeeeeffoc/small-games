@@ -210,6 +210,18 @@ try {
           action,
         );
     }
+    if (i === 0) {
+      const next = result.controls.find((c) => c.id === 'next');
+      assert.ok(next?.disabled, 'post-flight taps must not skip the report');
+      await page.touchscreen.tap(
+        (next.x + next.w / 2) * result.scale,
+        (next.y + next.h / 2) * result.scale,
+      );
+    }
+    await page.waitForFunction(() =>
+      SmallGamesDev.inspect().game.controls.some((c) => c.id === 'restart' && !c.disabled),
+    );
+    assert.equal((await snap()).screen, 'result');
     await shot('result-' + id);
     report.runs.push({
       mission: id,
@@ -234,6 +246,22 @@ try {
     assert.equal(result.state.status, 'won', id + ': ' + result.state.reason);
     assert.ok(result.progress.completed[id]);
     console.log('PASS normal touch campaign', id, result.state.tick / 60, 'seconds');
+  }
+  if (limit === 1) {
+    await tap('next');
+    assert.equal((await snap()).screen, 'missions');
+    assert.equal((await snap()).state.mission.id, ids[1]);
+    await tap('home');
+    await tap('page:orders');
+    const task = (await snap()).controls.find((c) => c.id.startsWith('trade:task:') && !c.disabled);
+    assert.ok(task);
+    await shot('claimable');
+    await tap(task.id);
+    await page.waitForFunction(
+      (id) => SmallGamesDev.inspect().game.controls.find((c) => c.id === id)?.disabled,
+      task.id,
+    );
+    await shot('claimed');
   }
   const saved = (await snap()).progress;
   await page.reload();

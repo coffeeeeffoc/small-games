@@ -217,8 +217,12 @@ export async function pilotPage(
     page.off('request', track);
     assert(beforeConsent > 0, 'the air game connects without a mode prompt');
     if (!(await read()).operations.page) {
-      await tap('privacy', 'policy');
-      await snap('policy');
+      const home = await read();
+      assert.ok(!home.controls.some((c) => c.id === 'privacy'));
+      assert.ok(home.onlineCount >= 1);
+      await tap('presence', 'friends');
+      await wait((s) => !s.operations.notice.includes('同步'));
+      await snap('presence');
       await tap('back', 'home');
     }
   } else if (connected) {

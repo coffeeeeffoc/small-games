@@ -26,7 +26,7 @@ import { UI } from './UI';
 import type { Screen } from './UI';
 import { World } from './World';
 import { Archive } from './sortie/Archive';
-import { Operations } from './sortie/Operations';
+import { FlightOperations } from './FlightDeck';
 import { airOrders } from './sortie/arena';
 import { dogfight } from './core/duel';
 import { rating } from './core/progress';
@@ -47,7 +47,7 @@ export class NullRange extends Component {
   controls!: FlightInput;
   progress!: Progress;
   archive!: Archive;
-  ops!: Operations;
+  ops!: FlightOperations;
   adBusy = false;
   adSerial = 0;
   adTaken = false;
@@ -91,7 +91,7 @@ export class NullRange extends Component {
       ) || MISSIONS[0],
       craftById(this.progress.selectedCraft),
     );
-    this.ops = new Operations(this.archive, dogfight, MISSIONS, {
+    this.ops = new FlightOperations(this.archive, dogfight, MISSIONS, {
       refresh: () => {
         this.uiClock = 1;
       },
@@ -178,6 +178,7 @@ export class NullRange extends Component {
         adBusy: this.adBusy,
         wheelAngle: this.ui.wheelAngle,
         wheelStop: this.ops.spinStop,
+        onlineCount: this.ops.team.online ? this.ops.team.mail.onlineCount : null,
         adTaken: this.adTaken,
         crashTime: this.crashTime,
         practice: this.practice,
@@ -260,6 +261,7 @@ export class NullRange extends Component {
     this.controls.clear();
     this.accumulator = 0;
     this.screen = screen;
+    if (screen === 'result') this.ui.resultAge = 0;
     this.engine.stop();
     if (screen !== 'result') this.stopSounds();
     web.NullRangeHost?.display(
@@ -438,6 +440,17 @@ export class NullRange extends Component {
     const o = this.ops;
 
     if (o.current) {
+      if (id === 'challenge' && o.current.name === 'peer' && !o.inRoom && o.team.online) {
+        const peer = o.current.data;
+        const team = o.team;
+        if (!peer?.id || team.messageDelay) return;
+        void o.work('更新房间', async () => {
+          await o.room('create');
+          if (this.isValid && team === o.team && !team.closed && team.room?.status === 'waiting')
+            await o.send(peer, '', true);
+        });
+        return;
+      }
       if (o.current.name === 'wheel' && !o.busy && !o.spinning) {
         this.ui.spinFrom = this.ui.wheelAngle;
         if (['pause', 'back', 'page:odds', 'page:history'].includes(id)) {
@@ -472,10 +485,7 @@ export class NullRange extends Component {
       if (id === 'pause') o.pause();
       return;
     }
-    if (id === 'privacy' && this.screen === 'home') {
-      o.open('policy');
-      return;
-    }
+    if (id === 'presence' && this.screen === 'home' && o.team.online) id = 'page:friends';
     if (this.screen === 'home' && id.startsWith('page:')) {
       const section = id.slice(5);
       o.open(section);
@@ -519,20 +529,26 @@ export class NullRange extends Component {
       }
       return;
     }
+    if (id === 'verify' && this.screen === 'result' && this.ui.resultReady && o.team.pending) {
+      const team = o.team;
+      void o.work('核验记录', async () => {
+        await team.verify();
+        if (this.isValid && o.team === team && !team.closed) this.syncAccount();
+      });
+      return;
+    }
     if (id === 'next') {
-      if (this.practice) {
-        o.gearTrial = '';
-        this.testFlight = false;
-        this.practice = false;
-        this.selectNext();
-        this.change('missions');
+      const next = MISSIONS[MISSIONS.indexOf(this.state.mission) + 1];
+      if (
+        this.screen !== 'result' ||
+        !this.ui.resultReady ||
+        this.practice ||
+        this.state.status !== 'won' ||
+        !next ||
+        !missionUnlocked(this.progress, next.id)
+      )
         return;
-      }
-      const i = MISSIONS.indexOf(this.state.mission);
-      this.state = createRun(
-        MISSIONS[Math.min(i + 1, MISSIONS.length - 1)],
-        craftById(this.state.craft.id),
-      );
+      this.state = createRun(next, this.state.craft);
       this.change('missions');
       return;
     }
@@ -697,8 +713,17 @@ export class NullRange extends Component {
     if (!this.world) return;
     const o = this.ops;
     const landing = o.spinStart > 0;
+    const elapsed = Math.min(0.08, Math.max(0, dt));
+    if (this.screen === 'result') {
+      this.ui.resultAge += elapsed;
+      if (this.ui.resultAge < 1.25 && !this.progress.reduced) this.uiClock = 1;
+    }
+    o.advanceWheel(elapsed);
     o.tick(this.screen !== 'playing');
-    if (landing && !o.spinStart && o.current?.name === 'wheel') this.sound('pickup');
+    if (landing && !o.spinStart) {
+      o.wheelMs = 0;
+      if (o.current?.name === 'wheel') this.sound('pickup');
+    }
     const f = o.fight;
     this.world.livery = (o.battle ? o.gear['皮肤'] : o.preview) || 'standard';
     this.world.ion = o.gear['特效'] === 'comet';

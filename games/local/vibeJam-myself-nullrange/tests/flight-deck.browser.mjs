@@ -48,8 +48,11 @@ try {
     );
   };
   await tap('page:orders', 'orders');
+  await snap('orders');
   await tap('trade:sign');
   await wait((s) => s.operations.balance === 30);
+  await snap('signed');
+  assert.ok((await read()).controls.find((c) => c.id === 'trade:sign').disabled);
   await tap('back', 'home');
   await tap('page:wheel', 'wheel');
   await snap('wheel');
@@ -61,6 +64,11 @@ try {
   await page.waitForTimeout(180);
   assert.ok((await read()).wheelAngle > a);
   await snap('rotating');
+  await page.waitForTimeout(750);
+  const turning = await read();
+  assert.ok(turning.operations.spinning);
+  assert.ok(turning.wheelAngle > Math.PI * 2);
+  assert.ok(turning.controls.find((c) => c.id === 'trade:drawPaid').disabled);
   await finish();
   await snap('landed');
   const first = await read();
@@ -88,13 +96,18 @@ try {
   await reply('pending');
   const video = await point('wheel-video');
   await page.touchscreen.tap(...video);
-  await page.waitForFunction(() => typeof window.finishVideo === 'function', null, {timeout:5000});
+  await page.waitForFunction(() => typeof window.finishVideo === 'function', null, {
+    timeout: 5000,
+  });
   await page.touchscreen.tap(...video);
   await page.evaluate(() => window.finishVideo());
   await wait((s) => s.operations.spinning);
   await finish();
   const winner = await read();
-  assert.equal(winner.operations.balance, second.operations.balance + [5,30,10,100,15,50,20,0][winner.wheelStop]);
+  assert.equal(
+    winner.operations.balance,
+    second.operations.balance + [5, 30, 10, 100, 15, 50, 20, 0][winner.wheelStop],
+  );
   assert.equal(await page.evaluate(() => window.placements.length), 4);
   assert.ok(!winner.controls.some((c) => c.id === 'wheel-video'));
   await snap('video-result');

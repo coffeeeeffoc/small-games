@@ -1,5 +1,6 @@
 import { cockpit } from './Cockpit';
 import { FlightDeck } from './FlightDeck';
+import type { FlightOperations } from './FlightDeck';
 import { menuBottom } from './sortie/Deck';
 import { MISSILE_RANGE } from './core/content';
 import { WATER_LEVEL } from './core/terrain';
@@ -38,7 +39,7 @@ import {
   distanceText,
 } from './core/presentation';
 import type { Insets } from './core/presentation';
-import type { Operations } from './sortie/Operations';
+
 export type Screen =
   | 'station'
   | 'home'
@@ -73,10 +74,14 @@ const color = (hex: string) => new Color().fromHEX(hex);
 const center = Label.HorizontalAlign.CENTER,
   right = Label.HorizontalAlign.RIGHT;
 export class UI {
-  ops!: Operations;
+  ops!: FlightOperations;
   adReady = false;
   trial = false;
   wheelReady = false;
+  resultAge = 0;
+  get resultReady() {
+    return this.resultAge >= 1;
+  }
   spinFrom = 0;
   wheelAngle = 0;
   spinItems: { coins?: number; label?: string }[] = [];
@@ -442,7 +447,10 @@ export class UI {
     );
     size = Math.min(size, Math.max(1, w - 2) / units);
     // A higher source resolution keeps labels sharp when scaled by the Canvas.
-    const res = this.scale > 1.07 ? Math.min(this.scale, 2) : 1;
+    const res = Math.min(
+      2,
+      Math.max(this.scale, id.startsWith('deck-') || id.startsWith('button:') ? 1.6 : 1),
+    );
     size *= res;
     l.node.setScale(1 / res, 1 / res, 1);
     l.fontSize = size;
@@ -624,6 +632,38 @@ export class UI {
       line(10, -10, 10, -5);
       line(-10, -10, -5, -10);
       line(-10, -10, -10, -5);
+    } else if (id === 'collect') {
+      line(0, -10, 0, 3);
+      line(-5, -2, 0, 3);
+      line(5, -2, 0, 3);
+      line(-9, 3, -9, 9);
+      line(-9, 9, 9, 9);
+      line(9, 9, 9, 3);
+    } else if (id === 'message') {
+      poly(
+        [
+          [-10, -8],
+          [10, -8],
+          [10, 5],
+          [0, 5],
+          [-6, 10],
+          [-6, 5],
+          [-10, 5],
+        ],
+        '',
+      );
+      line(-5, -1, 5, -1);
+    } else if (id === 'check') {
+      line(-8, 0, -2, 6);
+      line(-2, 6, 9, -6);
+    } else if (id === 'people') {
+      this.circle(x - 3 * k, y - 4 * k, 4 * k, '', ink, 1.7 * k);
+      line(-11, 8, -8, 3);
+      line(-8, 3, 2, 3);
+      line(2, 3, 5, 8);
+      line(5, -8, 8, -5);
+      line(8, -5, 5, -1);
+      line(7, 2, 11, 7);
     } else if (id === 'settings') {
       this.circle(x, y, 7 * k, '', ink, 2);
       this.circle(x, y, 2 * k, '', ink, 2);
@@ -701,45 +741,44 @@ export class UI {
     fs = 17,
   ) {
     const pressed = !disabled && this.pressed.has(id);
-    const ink = disabled ? '#91a7bb' : primary ? '#121e2d' : '#f2faff';
-    const fill = disabled
-      ? '#142839dd'
-      : pressed
-        ? primary
-          ? '#ffe59d'
-          : '#27547a'
-        : primary
-          ? C.amber
-          : '#0c2942ad';
-    const cut = Math.min(10, w * 0.12, h * 0.23);
-    const top = y + (pressed ? 3 : 1),
-      bottom = y + h - 2;
-    const shape = [
-      [x, top],
-      [x + w, top],
-      [x + w, bottom - cut],
-      [x + w - cut, bottom],
-      [x, bottom],
-    ];
-    this.polygon(shape, fill, disabled ? '#3a5060' : primary ? '#ffe5b9cf' : '#83b1ce92');
-    if (!disabled) {
-      this.polygon(
-        [
-          [x + 1, top + 1],
-          [x + w - 1, top + 1],
-          [x + w - 1, top + h * 0.22],
-          [x + 1, top + h * 0.55],
-        ],
-        primary ? '#ffffd433' : '#cfebff0e',
-      );
-      this.line(x + 1, top + 1, x + w - 1, top + 1, primary ? '#fff0c499' : '#c3e8ff44', 1.6);
-      this.line(x + 1, bottom - 1, x + w - cut - 1, bottom - 1, '#050f202d', 1.8);
+    const main = primary && !disabled;
+    const ink = disabled ? '#93aabd' : main ? '#102338' : '#deeffa';
+    const cy = y + h / 2 + (pressed ? 1.5 : 0);
+    const height = Math.min(h - 3, id === 'start' ? 52 : main ? 42 : 36);
+    const width = Math.min(w, id === 'start' ? w : main ? 210 : 192);
+    const left = x + (w - width) / 2,
+      top = cy - height / 2;
+    this.plate(
+      left,
+      top,
+      width,
+      height,
+      disabled
+        ? '#13283aad'
+        : main
+          ? pressed
+            ? '#ffe49c'
+            : C.amber
+          : pressed
+            ? '#265675'
+            : '#0c2b43dc',
+      disabled ? '#4d69826b' : main ? '#ffe2a8' : '#7bb8d778',
+      5,
+    );
+    if (main) {
+      this.line(left + 6, top + 1, left + width - 1, top + 1, '#fff6c7cc', 1.5);
+      this.line(left + 1, top + height - 2, left + width - 6, top + height - 2, '#4a27072a', 2);
     }
-    const drawIcon = icon && w > 114;
-    const d = drawIcon ? 30 : 0;
-    const yy = (top + bottom) * 0.5;
-    if (drawIcon) this.icon(icon, x + 22, yy, 21, ink);
-    this.text('button:' + id, label, x + 7 + d, yy, fs, ink, w - 14 - d, center, true);
+    if (!label) return;
+    const textSize = Math.min(fs, main ? 16 : 14);
+    const showIcon = icon && width >= 90;
+    const textW = Math.min(width - (showIcon ? 40 : 14), textSize * label.length + 5);
+    const tx = x + (w - textW + (showIcon ? 29 : 0)) / 2;
+    if (showIcon) {
+      if (icon === 'coins') this.badge(17, tx - 16, cy, 24);
+      else this.icon(icon, tx - 16, cy, 21, main ? ink : disabled ? ink : C.cyan);
+    }
+    this.text('button:' + id, label, tx, cy, textSize, ink, textW, center, main && !showIcon);
   }
   hit(x: number, y: number) {
     return this.controls.find(

@@ -127,7 +127,7 @@ function home(u: UI, s: State) {
     r = u.headerRight;
   u.shade('left', 0.56);
   wash(u, true, Math.max(68, cy * 2.8), 0.7);
-  const { account, coinEnd, coins } = homeRail(a.left, r, size, u.headerSplit);
+  const { account, coinEnd, coins, presence } = homeRail(a.left, r, size, u.headerSplit);
   u.hot('page:profile', '飞行员档案', a.left, top, account, size);
   if (u.pressed.has('page:profile')) u.plate(a.left, top, account, size, '#366281bb', edge);
   u.badge(0, a.left + 23, cy, 44);
@@ -143,18 +143,53 @@ function home(u: UI, s: State) {
     1.2,
   );
   const config: [string, string][] = [
-    ['privacy', '隐私政策'],
     ['help', '飞行手册'],
     ['settings', '设置'],
   ];
   const bar = r - config.length * size;
+  if (t.online) {
+    const count = t.mail?.onlineCount;
+    const live = !t.fault && Number.isSafeInteger(count) && count >= 0;
+    const value = live ? String(count) : '—';
+    const left = bar - presence;
+    const compact = presence < 75;
+    u.hot(
+      'presence',
+      live ? '在线玩家 ' + value + ' 人' : '查看在线玩家',
+      left,
+      top,
+      presence,
+      size,
+    );
+    u.plate(
+      left + 2,
+      cy - 15,
+      presence - 5,
+      30,
+      u.pressed.has('presence') ? '#205569' : '#092b36bf',
+      '#59dcb762',
+      5,
+    );
+    const ink = live ? '#81f2ce' : soft;
+    u.icon('people', left + (compact ? 12 : 18), cy, compact ? 15 : 20, ink);
+    u.text(
+      'presence',
+      compact ? value : value + ' 在线',
+      left + (compact ? 20 : 29),
+      cy,
+      13,
+      ink,
+      presence - (compact ? 25 : 35),
+      mid,
+    );
+  }
   u.plate(bar, top + 3, r - bar, size - 6, '#05182b56', '#b2e1ff55', 6);
   config.forEach(([id, label], i) => {
     const x = bar + i * size;
     u.hot(id, label, x, top, size, size);
     if (i) u.line(x, cy - 9, x, cy + 9, edge);
     if (u.pressed.has(id)) u.circle(x + size / 2, cy, 17, '#296183', '');
-    u.icon(id === 'privacy' ? 'shield' : id, x + size / 2, cy, 22);
+    u.icon(id, x + size / 2, cy, 22);
   });
   u.plate(coinEnd - coins, cy - 15, coins, 30, '#03172a86', '#ffd38661', 4);
   u.badge(17, coinEnd - coins + 19, cy, 26);
@@ -295,7 +330,7 @@ function home(u: UI, s: State) {
     7,
   );
   u.badge(8, hx + 26, hy + size / 2, size * 0.86);
-  u.text('hangar', '机库', hx + 48, hy + size / 2, 18, white, hw - 73, mid, true);
+  u.text('hangar', '机库', hx + 48, hy + size / 2, 15, soft, hw - 73, mid);
   u.icon('chevron', hx + hw - 16, hy + size / 2, 17, u.accent);
 }
 
@@ -749,26 +784,36 @@ function pause(u: UI, s: State) {
   u.button('resume', '继续飞行', x + small + 12, b - h, w - small - 12, h, true, 'play', u.adBusy);
 }
 
-function result(u: UI, s: State, practice: boolean) {
+function result(u: UI, s: State, p: Progress, practice: boolean) {
   const a = u.safe,
     won = s.status === 'won',
     stars = missionRating(s);
-  const w = Math.min(a.width * 0.53, 412),
-    x = a.right - w,
-    h = a.height,
-    top = a.top,
-    bh = Math.max(50, u.touch);
-  u.shade('right', 0.97);
-  u.plate(x, top, w, h, '#061b30e9', edge, 9);
-  u.line(x + 9, top + 1, x + w * 0.38, top + 1, won ? u.accent : '#ff8967', 2);
+  const w = Math.min(a.width - 24, 440),
+    x = a.left + (a.width - w) / 2,
+    h = Math.min(338, a.height - 20),
+    top = a.top + (a.height - h) / 2,
+    bh = u.touch;
+  u.rect(0, 0, u.width, u.height, '#020e1daf');
+  u.plate(x, top, w, h, '#061b30f5', '#7dacc791', 10);
+  u.line(x + w * 0.3, top + 1, x + w * 0.7, top + 1, won ? u.accent : '#ff8967', 2);
+  u.text(
+    'result-mission',
+    serial(MISSIONS.indexOf(s.mission) + 1) + '   ' + s.mission.title,
+    x,
+    top + 18,
+    13,
+    soft,
+    w,
+    mid,
+  );
   const cx = x + w / 2;
   const body = h - bh - 32;
   u.text(
     'result-title',
     won ? '任务完成' : '任务失败',
     x + 18,
-    top + body * 0.125,
-    29,
+    top + body * 0.18,
+    25,
     won ? white : '#ff946e',
     w - 36,
     mid,
@@ -782,17 +827,18 @@ function result(u: UI, s: State, practice: boolean) {
           r = j % 2 ? 7 : 16;
         points.push([
           cx + (i - 1) * 44 + Math.cos(theta) * r,
-          top + body * 0.274 + Math.sin(theta) * r,
+          top + body * 0.335 + Math.sin(theta) * r,
         ]);
       }
-      u.polygon(points, i < stars ? u.accent : '#304659', i < stars ? '#fff3b8' : '#8ea5bc');
+      const lit = i < stars && (u.ops.bridge.reduced() || u.resultAge > 0.12 + i * 0.16);
+      u.polygon(points, lit ? u.accent : '#294159', lit ? '#fff3b8' : '#59748c');
     }
   } else
     u.text(
       'reason',
       s.reason || '机体受损',
       x + 12,
-      top + body * 0.275,
+      top + body * 0.335,
       16,
       '#ffb89d',
       w - 24,
@@ -800,39 +846,75 @@ function result(u: UI, s: State, practice: boolean) {
     );
   const duration = Math.floor(s.tick * DT);
   const cells = [
-    ['任务得分', String(s.score)],
-    ['击落敌机', String(s.kills)],
-    ['回收残骸', String(s.recovered)],
-    ['飞行时间', serial(Math.floor(duration / 60)) + ':' + serial(duration % 60)],
+    ['得分', String(s.score)],
+    ['击落', String(s.kills)],
+    ['回收', String(s.recovered)],
+    ['用时', serial(Math.floor(duration / 60)) + ':' + serial(duration % 60)],
   ];
+  const col = (w - 32) / cells.length;
+  u.plate(x + 16, top + body * 0.48, w - 32, body * 0.31, '#17344aa6', '', 6);
   cells.forEach(([label, value], i) => {
-    const px = x + 12 + ((i % 2) * (w - 24)) / 2,
-      py = top + body * (0.43 + 0.235 * Math.floor(i / 2)),
-      bw = (w - 24) / 2;
-    u.text('meta' + i, label, px, py, 14, soft, bw, mid);
-    u.text('value' + i, value, px, py + body * 0.103, 21, white, bw, mid, true);
+    const px = x + 16 + i * col;
+    if (i) u.line(px, top + body * 0.54, px, top + body * 0.73, edge);
+    u.text('meta' + i, label, px, top + body * 0.565, 13, soft, col, mid);
+    u.text('value' + i, value, px, top + body * 0.693, 21, i ? white : cyan, col, mid, true);
   });
-  u.line(cx, top + body * 0.405, cx, top + body * 0.816, edge);
   const note =
     u.ops.toast ||
     (practice
       ? '练习飞行 · 不计成绩'
-      : u.ops.settlement || (won && stars < 3 ? '保留 80% 机体可获三星' : s.mission.title));
-  u.text('result-note', note, x + 15, top + body * 0.94, 14, soft, w - 30, mid);
-  const width = (w - 48) / 3;
-  const next = won && !practice && s.mission !== MISSIONS[MISSIONS.length - 1];
-  if (u.trial) u.button('home', '返回机库', x + 16, a.bottom - bh - 15, (w - 40) / 2, bh);
-  else u.shortcut('home', '首页', 'home', x + 16, a.bottom - bh - 15 + (bh - u.touch) / 2);
+      : won
+        ? u.ops.settlement || '正在记录战绩'
+        : '调整航线，再试一次');
+  const paid = note.endsWith('金币');
+  u.text(
+    'result-note',
+    paid ? note.slice(0, -2).trim() : note,
+    x + 15 + (paid ? 12 : 0),
+    top + body * 0.92,
+    14,
+    paid ? '#ffcf72' : soft,
+    w - 30,
+    mid,
+  );
+  if (paid) u.badge(17, cx - 53, top + body * 0.92, 24);
+  const team = u.ops.team;
+  const pending = won && !practice && !!team.pending;
+  const next = won && !practice && MISSIONS[MISSIONS.indexOf(s.mission) + 1];
+  const ready = next && missionUnlocked(p, next.id);
+  const extra = pending || ready;
+  const locked = won && !u.resultReady;
+  const y = top + h - bh - 14;
+  // Keep all actions away from the right thumb's fire and missile controls.
+  const left = x + 22;
+  const retry = extra ? 134 : 173;
+  if (u.trial) u.button('home', '返回机库', left, y, 153, bh, false, 'plane', locked);
+  else u.shortcut('home', '首页', 'home', left, y, locked);
   u.button(
     'restart',
     '再飞一次',
-    next ? x + width + 24 : u.trial ? cx + 4 : x + u.touch + 26,
-    a.bottom - bh - 15,
-    next ? width : u.trial ? (w - 40) / 2 : w - u.touch - 42,
+    extra ? left + bh + 16 : x + w - retry - 22,
+    y,
+    retry,
     bh,
-    !next,
+    !extra,
+    'refresh',
+    locked,
   );
-  if (next) u.button('next', '下一关', x + 2 * width + 32, a.bottom - bh - 15, width, bh, true);
+  if (pending) {
+    const checking = !!team.verifying || !!u.ops.busy;
+    u.button(
+      'verify',
+      checking ? '核验中' : '重试核验',
+      x + w - 180,
+      y,
+      158,
+      bh,
+      true,
+      'refresh',
+      locked || checking,
+    );
+  } else if (ready) u.button('next', '下一关', x + w - 180, y, 158, bh, true, 'chevron', locked);
 }
 
 export function cockpit(u: UI, screen: Screen, s: State, p: Progress, practice: boolean) {
@@ -850,6 +932,6 @@ export function cockpit(u: UI, screen: Screen, s: State, p: Progress, practice: 
     case 'paused':
       return pause(u, s);
     case 'result':
-      return result(u, s, practice);
+      return result(u, s, p, practice);
   }
 }

@@ -92,6 +92,8 @@ try {
   assert.equal(launch.screen, 'home');
   assert.equal(launch.operations.networkChoice, null);
   assert.ok(!launch.operations.page);
+  assert.equal(launch.onlineCount, null);
+  assert.ok(!launch.controls.some((c) => ['privacy', 'policy', 'presence'].includes(c.id)));
   for (const id of [
     'start',
     'missions',
@@ -106,7 +108,6 @@ try {
     'page:bag',
     'page:profile',
     'station',
-    'privacy',
     'settings',
     'help',
   ]) {
@@ -459,16 +460,11 @@ try {
     'page:mail',
     'page:ranks',
     'station',
-    'privacy',
     'prepare',
   ]) {
     await tap(id);
     const destination = await snap();
-    assert.equal(
-      destination.operations.page || destination.screen,
-      id === 'privacy' ? 'policy' : id.replace('page:', ''),
-      id,
-    );
+    assert.equal(destination.operations.page || destination.screen, id.replace('page:', ''), id);
     await layout();
     await tap('back');
     assert.equal((await snap()).screen, 'home', id + ' returns to home');

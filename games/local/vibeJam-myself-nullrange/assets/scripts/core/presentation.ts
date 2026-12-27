@@ -44,13 +44,20 @@ export function homeRail(
 ) {
   const bar = right - 3 * touch;
   const coinsOnLeft = split && bar - split.rightStart < 79;
-  const coinEnd = coinsOnLeft ? split.leftEnd : bar - 6;
+  const extra = Math.min(
+    44,
+    Math.max(
+      0,
+      coinsOnLeft ? bar - split.rightStart : bar - (split?.rightStart ?? left + 195) - 114,
+    ),
+  );
+  const coinEnd = coinsOnLeft ? split.leftEnd : bar - extra - 6;
   const account = Math.min(195, split && !coinsOnLeft ? split.leftEnd - left : coinEnd - left - 81);
   const coins = Math.max(
     73,
     Math.min(108, coinEnd - (split && !coinsOnLeft ? split.rightStart : left + account)),
   );
-  return { account, coinEnd, coins };
+  return { account, coinEnd, coins, presence: touch + extra };
 }
 // Heading-up radar: screen-up is the aircraft's actual forward vector, not world north.
 export function radarContacts(s: State, range = RADAR_RANGE) {
@@ -92,11 +99,15 @@ export function salvageContacts(s: State) {
   });
 }
 // Use the wallet receipt as the stop. Never pick a second prize for presentation.
+export const SPIN_MS = 2650;
 export function wheelAngle(start: number, stop: number, elapsed: number, count = 8) {
   const turn = 2 * Math.PI;
   const delta = ((((-stop * turn) / count - start) % turn) + turn) % turn;
-  const progress = Math.max(0, Math.min(1, elapsed / 1550));
-  return start + (turn * 3 + delta) * (1 - (1 - progress) ** 3);
+  const t = Math.max(0, Math.min(1, elapsed / SPIN_MS));
+  // Integrate a short acceleration and a long coast down to the receipt.
+  const ramp = 0.14;
+  const travel = t < ramp ? (t * t) / ramp : 1 - (1 - t) ** 2 / (1 - ramp);
+  return start + (turn * 4 + delta) * travel;
 }
 export const missionRating = rating;
 export function objectiveText(s: State) {

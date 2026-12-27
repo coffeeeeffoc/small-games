@@ -9,6 +9,7 @@ import {
   radarContacts,
   salvageContacts,
   wheelAngle,
+  SPIN_MS,
   missionRating,
   objectiveText,
   engagementHint,
@@ -42,11 +43,13 @@ test('TapTap menu segments keep account, wallet and actions usable on compact fr
         const menuEnd = ((centered ? width / 2 + 50 : width - 12) + 6) / scale;
         const split = splitHeader(leftEnd, safe.right, menuEnd, touch);
         const right = split ? safe.right : leftEnd;
-        const { account, coinEnd, coins } = homeRail(safe.left, right, touch, split);
+        const { account, coinEnd, coins, presence } = homeRail(safe.left, right, touch, split);
         assert.ok(account >= touch && safe.left + account <= leftEnd);
         assert.ok(safe.left + account <= coinEnd - coins + 1e-5);
         assert.ok(coinEnd <= leftEnd || coinEnd - coins >= menuEnd - 1e-5);
-        assert.ok(coinEnd < right - 3 * touch);
+        assert.ok(presence >= touch);
+        assert.ok(coinEnd <= right - 2 * touch - presence);
+        if (split) assert.ok(right - 2 * touch - presence >= menuEnd - 1e-5);
         assert.ok(right <= leftEnd || right - 3 * touch >= menuEnd);
       }
   }
@@ -189,9 +192,10 @@ test('wheel advances from any old sector and settles on the receipt without a fi
       assert.equal(angle(0) - start, 0);
       assert.ok(angle(600) > angle(300));
       assert.ok(angle(1300) - angle(1200) < angle(500) - angle(400));
-      assert.ok(angle(1550) - start >= Math.PI * 6 - 1e-8);
-      assert.ok(Math.abs(Math.cos(angle(1550) + (Math.PI * stop) / 4) - 1) < 1e-10);
-      assert.equal(angle(1550), angle(2000));
+      assert.ok(angle(200) - angle(100) > angle(100) - start);
+      assert.ok(angle(SPIN_MS) - start >= Math.PI * 8 - 1e-8);
+      assert.ok(Math.abs(Math.cos(angle(SPIN_MS) + (Math.PI * stop) / 4) - 1) < 1e-10);
+      assert.equal(angle(SPIN_MS), angle(SPIN_MS + 500));
     }
 });
 test('radar salvage is local to heading and distinguishes vertical separation from pickup range', () => {

@@ -162,6 +162,7 @@ async function exercise(fixture, game) {
       await p.wait((s) => choice(s) && !s.operations.notice.includes('同步'));
       await p.tap(choice(await p.read()).id, target);
     }
+    const front = game === 'ashfall-front';
     const a = await open('one');
     await a.snap('home');
     await a.tap('station', 'station');
@@ -187,6 +188,14 @@ async function exercise(fixture, game) {
     await a.tap('online', 'online');
     await a.snap('connected');
     const b = await open('two');
+    if (!front) {
+      assert.equal((await b.read()).onlineCount, 2);
+      await b.tap('presence', 'friends');
+      await select(b, 'person:', 'peer');
+      await b.snap('presence-card');
+      await b.tap('back', 'friends');
+      await b.tap('back', 'home');
+    }
     await b.tap('online', 'online');
     await a.tap('page:friends', 'friends');
     await select(a, 'person:', 'peer');
@@ -230,7 +239,14 @@ async function exercise(fixture, game) {
     await b.tap('transmit', 'mail');
     await b.wait((s) => s.operations.notice === '消息已发送');
     await b.tap('back', 'online');
-    await a.tap('room:create', 'room');
+    if (front) await a.tap('room:create', 'room');
+    else {
+      await a.tap('back', 'home');
+      await a.tap('presence', 'friends');
+      await select(a, 'person:', 'peer');
+      await a.tap('challenge', 'room');
+      await a.wait((s) => s.operations.notice === '约战已送达');
+    }
     const code = (await a.read()).operations.room.code;
     await a.tap('share');
     const { templateId, sceneParam } = await a.page.evaluate(() => window.card);
@@ -335,7 +351,6 @@ async function exercise(fixture, game) {
       denied++;
       return route.abort('internetdisconnected');
     });
-    const front = game === 'ashfall-front';
     if (!front) await a.tap('missions');
     await a.tap('start', 'practice-offer');
     assert(denied > 0);
@@ -404,17 +419,19 @@ async function exercise(fixture, game) {
       await a.tap('station', 'station');
       await a.tap('reconnect', 'privacy');
       await a.tap('policy', 'policy');
+      for (let i = 1; i < 5; i++) {
+        await a.tap('policy-next', 'policy');
+        assert.equal((await a.read()).operations.index, i);
+      }
+      await a.snap('policy-rights');
+      await a.tap('back-cancel', 'privacy');
     } else {
-      assert.equal((await a.read()).operations.networkChoice, false);
-      assert.equal((await a.read()).operations.connected, false);
-      await a.tap('privacy', 'policy');
+      const local = await a.read();
+      assert.equal(local.operations.networkChoice, false);
+      assert.equal(local.operations.connected, false);
+      assert.equal(local.onlineCount, null);
+      assert.ok(!local.controls.some((c) => ['privacy', 'presence'].includes(c.id)));
     }
-    for (let i = 1; i < 5; i++) {
-      await a.tap('policy-next', 'policy');
-      assert.equal((await a.read()).operations.index, i);
-    }
-    await a.snap('policy-rights');
-    await a.tap('back-cancel', front ? 'privacy' : 'home');
     assert.equal(calls, 0, 'network was contacted before renewed consent');
     if (front) await a.tap('privacy-online');
     else {
