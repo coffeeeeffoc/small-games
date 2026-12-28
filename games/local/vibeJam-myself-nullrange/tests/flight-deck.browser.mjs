@@ -47,6 +47,10 @@ try {
       wheelStop >= 0 && Math.abs(Math.cos(wheelAngle + (wheelStop * Math.PI) / 4) - 1) < 1e-6,
     );
   };
+  const home = await read();
+  for (const [id, label] of [['page:wheel', '转盘'], ['page:friends', '在线玩家']])
+    assert.equal(home.controls.find((c) => c.id === id)?.label, label);
+  await snap('home');
   await tap('page:orders', 'orders');
   await snap('orders');
   await tap('trade:sign');
@@ -56,6 +60,20 @@ try {
   await tap('back', 'home');
   await tap('page:wheel', 'wheel');
   await snap('wheel');
+  const trial = await point('wheel-preview');
+  await page.touchscreen.tap(...trial);
+  await wait((s) => s.wheelPreview && s.wheelAngle > 0.2);
+  const preview = await read();
+  assert.equal(preview.operations.spinning, false);
+  assert.equal(preview.wheelStop, -1);
+  assert.equal(preview.operations.balance, 30);
+  await snap('preview');
+  await wait((s) => !s.wheelPreview && s.wheelAngle === 0);
+  assert.equal((await read()).operations.balance, 30);
+  assert.equal(await page.evaluate(() => window.placements.length), 0);
+  // A real draw can take over immediately without waiting for the preview.
+  await page.touchscreen.tap(...trial);
+  await wait((s) => s.wheelPreview);
   const pos = await point('trade:draw');
   await page.touchscreen.tap(...pos);
   await wait((s) => s.operations.spinning);
@@ -72,8 +90,14 @@ try {
   await finish();
   await snap('landed');
   const first = await read();
+  assert.equal(first.wheelPreview, false);
   assert.ok(first.controls.find((c) => c.id === 'trade:draw').disabled);
   assert.equal(first.operations.balance, 30 + [5, 30, 10, 100, 15, 50, 20, 0][first.wheelStop]);
+  await tap('wheel-preview');
+  await wait((s) => s.wheelPreview && s.wheelAngle > first.wheelAngle);
+  await wait((s) => !s.wheelPreview && s.wheelAngle === first.wheelAngle);
+  assert.equal((await read()).operations.balance, first.operations.balance);
+  assert.equal((await read()).wheelStop, first.wheelStop);
   await tap('trade:drawPaid', 'confirm');
   await tap('back-cancel', 'wheel');
   assert.equal((await read()).operations.balance, first.operations.balance);
@@ -122,7 +146,9 @@ try {
   await tap('page:wheel', 'wheel');
   assert.ok(!(await read()).controls.some((c) => c.id === 'wheel-video'));
   assert.equal((await read()).operations.balance, winner.operations.balance);
+  await tap('wheel-preview');
   await tap('back', 'home');
+  assert.equal((await read()).wheelPreview, false);
   await tap('start', 'playing');
   await tap('pause', 'paused');
   await snap('pause');
@@ -152,7 +178,7 @@ try {
   assert.ok((await read()).state.scanTime > 0);
   assert.deepEqual(errors, []);
   console.log(
-    'PASS rotating wheel, odds, sign, free/paid/video, duplicate taps, shared video grant after reload, direct pause reward, late completion, magnetic pickup',
+    'PASS wheel preview before and after a draw, spin takeover, odds, sign, free/paid/video, duplicate taps, shared video grant after reload, direct pause reward, late completion, magnetic pickup',
   );
 } finally {
   await browser.close();

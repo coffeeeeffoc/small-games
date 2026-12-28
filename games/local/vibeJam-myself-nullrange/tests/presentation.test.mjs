@@ -9,6 +9,8 @@ import {
   radarContacts,
   salvageContacts,
   wheelAngle,
+  previewAngle,
+  PREVIEW_MS,
   SPIN_MS,
   missionRating,
   objectiveText,
@@ -20,6 +22,15 @@ import { createRun } from '../assets/scripts/core/rules.ts';
 import { MISSIONS } from '../assets/scripts/core/content.ts';
 import { dogfight } from '../assets/scripts/core/duel.ts';
 import { readCue, cues } from '../scripts/sound-bank.mjs';
+test('wheel preview coasts through one turn and returns to the original slot', () => {
+  const angle = (t) => previewAngle(PREVIEW_MS * (1 - t), false);
+  assert.equal(angle(0), 0);
+  assert.equal(angle(1), 2 * Math.PI);
+  assert.ok(angle(0.25) > 0 && angle(0.25) < angle(0.75));
+  assert.ok(angle(0.25) > angle(1) - angle(0.75));
+  assert.ok(previewAngle(PREVIEW_MS / 2, true) <= 0.12);
+  assert.ok(Math.abs(previewAngle(0, true)) < 1e-9);
+});
 test('TapTap menu segments keep account, wallet and actions usable on compact frames', () => {
   for (const [width, height] of [
     [568, 320],

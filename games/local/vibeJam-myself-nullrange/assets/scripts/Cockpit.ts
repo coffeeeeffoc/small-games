@@ -107,10 +107,10 @@ function ribbon(
 }
 const entries: [string, string, number][] = [
   ['page:orders', '签到', 1],
-  ['page:wheel', '补给', 4],
+  ['page:wheel', '转盘', 4],
   ['page:shop', '商店', 2],
   ['page:bag', '背包', 3],
-  ['page:friends', '战友', 5],
+  ['page:friends', '在线玩家', 5],
   ['page:mail', '信箱', 6],
   ['page:ranks', '排行', 7],
   ['station', '中队', 0],
@@ -147,14 +147,15 @@ function home(u: UI, s: State) {
     ['settings', '设置'],
   ];
   const bar = r - config.length * size;
-  if (t.online) {
+  if (t.online || t.configured) {
+    const id = t.online ? 'presence' : 'connect-players';
     const count = t.mail?.onlineCount;
-    const live = !t.fault && Number.isSafeInteger(count) && count >= 0;
-    const value = live ? String(count) : '—';
+    const live = t.online && !t.fault && Number.isSafeInteger(count) && count >= 0;
+    const value = live ? String(count) : t.connecting ? '连接中' : t.online ? '刷新' : '联机';
     const left = bar - presence;
     const compact = presence < 75;
     u.hot(
-      'presence',
+      id,
       live ? '在线玩家 ' + value + ' 人' : '查看在线玩家',
       left,
       top,
@@ -166,20 +167,20 @@ function home(u: UI, s: State) {
       cy - 15,
       presence - 5,
       30,
-      u.pressed.has('presence') ? '#205569' : '#092b36bf',
+      u.pressed.has(id) ? '#205569' : '#092b36bf',
       '#59dcb762',
       5,
     );
     const ink = live ? '#81f2ce' : soft;
-    u.icon('people', left + (compact ? 12 : 18), cy, compact ? 15 : 20, ink);
+    if (!compact) u.icon('people', left + 17, cy, 20, ink);
     u.text(
       'presence',
-      compact ? value : value + ' 在线',
-      left + (compact ? 20 : 29),
+      live ? '在线 ' + value : value,
+      left + (compact ? 4 : 29),
       cy,
-      13,
+      compact ? 12 : 13,
       ink,
-      presence - (compact ? 25 : 35),
+      presence - (compact ? 9 : 35),
       mid,
     );
   }
@@ -206,7 +207,7 @@ function home(u: UI, s: State) {
   );
 
   // Anchor to the top rail, leaving the jet visible even on a tall 4:3 display.
-  const dock = Math.max(size + 6, Math.min(65, h * 0.156)),
+  const dock = Math.max(size + 6, Math.min(70, h * 0.174)),
     dy = a.bottom - dock;
   wash(u, false, dock + 54, 0.94);
   u.rect(0, dy + 7, u.width, u.height - dy - 7, '#04152952');
@@ -225,24 +226,22 @@ function home(u: UI, s: State) {
       (id === 'station' && o.inRoom);
     const side = Math.min(dx, Math.max(size, dock - 3));
     u.hot(id, i === 0 ? '签到与任务' : label, cx - side / 2, dy + dock - side, side, side);
-    const iconSize = Math.min(45, dock * 0.74);
-    if (on) u.circle(cx, dy + dock * 0.57, iconSize * 0.62, '#5395b84b', cyan);
-    u.badge(art, cx, dy + dock * 0.57 + (on ? 2 : 0), iconSize);
-    if (available) u.circle(cx + iconSize * 0.46, dy + 11, 4.5, '#ff7843', '#fff2d1');
-    if (on) {
-      u.plate(cx - 27, dy - 21, 54, 25, '#081727dd', edge, 4);
-      u.text(
-        'dock' + i,
-        i === 0 && t.wallet.lastSign === t.day ? '任务' : label,
-        cx - 25,
-        dy - 9,
-        14,
-        white,
-        50,
-        mid,
-        true,
-      );
-    }
+    const iconSize = Math.min(41, dock - 25);
+    const iy = dy + 8 + iconSize / 2;
+    if (on) u.circle(cx, iy, iconSize * 0.55, '#5395b84b', cyan);
+    u.badge(art, cx, iy + (on ? 2 : 0), iconSize);
+    if (available) u.circle(cx + iconSize * 0.46, dy + 13, 4.5, '#ff7843', '#fff2d1');
+    u.text(
+      'dock' + i,
+      i === 0 && t.wallet.lastSign === t.day ? '任务' : label,
+      cx - side / 2,
+      a.bottom - 7,
+      Math.min(13, side / 4.2),
+      on ? u.accent : id === 'page:friends' ? '#95ffdb' : white,
+      side,
+      mid,
+      true,
+    );
   });
   const x = a.left + Math.max(5, Math.min(20, w * 0.02)),
     col = Math.min(296, Math.max(222, w * 0.35));

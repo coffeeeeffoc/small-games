@@ -191,9 +191,27 @@ async function exercise(fixture, game) {
     if (!front) {
       assert.equal((await b.read()).onlineCount, 2);
       await b.tap('presence', 'friends');
+      await b.snap('online-players');
       await select(b, 'person:', 'peer');
+      for (const id of ['send', 'friend:request', 'challenge'])
+        assert((await b.read()).controls.some((c) => c.id === id && !c.disabled));
       await b.snap('presence-card');
       await b.tap('back', 'friends');
+      await b.tap('back', 'home');
+      await b.tap('page:wheel', 'wheel');
+      const before = (await b.read()).operations.balance;
+      await b.tap('wheel-preview');
+      await b.wait((s) => s.wheelPreview && s.wheelAngle > 0);
+      await b.wait((s) => !s.wheelPreview);
+      assert.equal((await b.read()).operations.balance, before);
+      await b.tap('trade:draw');
+      await b.wait((s) => s.operations.spinning && s.wheelAngle > 0);
+      await b.snap('online-spin');
+      await b.wait((s) => !s.operations.spinning);
+      const won = await b.read();
+      assert.ok(Math.abs(Math.cos(won.wheelAngle + (won.wheelStop * Math.PI) / 4) - 1) < 1e-6);
+      assert.equal(won.operations.balance, before + [5, 30, 10, 100, 15, 50, 20, 0][won.wheelStop]);
+      await b.snap('online-receipt');
       await b.tap('back', 'home');
     }
     await b.tap('online', 'online');
@@ -204,6 +222,12 @@ async function exercise(fixture, game) {
     await b.tap('page:friends', 'friends');
     await b.tap('tab:2');
     await select(b, 'person:', 'peer');
+    if (!front) {
+      for (const id of ['send', 'friend:accept', 'friend:decline', 'challenge'])
+        assert((await b.read()).controls.some((c) => c.id === id && !c.disabled));
+      await b.tap('send', 'radio');
+      await b.tap('back', 'peer');
+    }
     await b.tap('friend:accept');
     await b.wait((s) => s.controls.some((c) => c.id === 'friend:remove'));
     await b.snap('friends');
@@ -431,10 +455,17 @@ async function exercise(fixture, game) {
       assert.equal(local.operations.connected, false);
       assert.equal(local.onlineCount, null);
       assert.ok(!local.controls.some((c) => ['privacy', 'presence'].includes(c.id)));
+      await a.tap('page:friends', 'friends');
+      await a.snap('players-local');
+      assert((await a.read()).controls.some((c) => c.id === 'reconnect' && !c.disabled));
+      await a.tap('back', 'home');
     }
     assert.equal(calls, 0, 'network was contacted before renewed consent');
     if (front) await a.tap('privacy-online');
     else {
+      await a.tap('connect-players', 'friends');
+      await a.tap('back', 'home');
+      assert.equal(calls, 0, 'opening the player list must not reset the local preference');
       await a.tap('page:profile', 'profile');
       await a.tap('reconnect');
     }

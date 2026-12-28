@@ -177,6 +177,7 @@ export class NullRange extends Component {
         operations: this.ops.snapshot(),
         adBusy: this.adBusy,
         wheelAngle: this.ui.wheelAngle,
+        wheelPreview: this.ops.previewMs > 0,
         wheelStop: this.ops.spinStop,
         onlineCount: this.ops.team.online ? this.ops.team.mail.onlineCount : null,
         adTaken: this.adTaken,
@@ -452,6 +453,12 @@ export class NullRange extends Component {
         return;
       }
       if (o.current.name === 'wheel' && !o.busy && !o.spinning) {
+        if (id === 'wheel-preview') {
+          o.previewWheel();
+          this.draw();
+          return;
+        }
+        o.previewMs = 0;
         this.ui.spinFrom = this.ui.wheelAngle;
         if (['pause', 'back', 'page:odds', 'page:history'].includes(id)) {
           o.spinResult = '';
@@ -485,7 +492,8 @@ export class NullRange extends Component {
       if (id === 'pause') o.pause();
       return;
     }
-    if (id === 'presence' && this.screen === 'home' && o.team.online) id = 'page:friends';
+    if (this.screen === 'home' && (id === 'presence' || id === 'connect-players'))
+      id = 'page:friends';
     if (this.screen === 'home' && id.startsWith('page:')) {
       const section = id.slice(5);
       o.open(section);

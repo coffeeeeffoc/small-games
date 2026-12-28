@@ -42,7 +42,10 @@ nav{gap:6px;flex-wrap:wrap;margin-top:20px}nav a{font-size:13px;padding:6px 10px
 .hang em{background:linear-gradient(90deg,#80e5ff var(--val),#203952 var(--val));width:17cqw;height:.71cqw}
 .rotor{position:absolute;left:11%;top:23%;width:28%;aspect-ratio:1;border:5px double #85aed4;border-radius:50%;background:repeating-conic-gradient(from -22.5deg,#22638c 0 44deg,#081e31 44deg 45deg,#113955 45deg 89deg,#051625 89deg 90deg)}
 .rotor b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--a)) translateY(-9cqw) rotate(calc(-1 * var(--a)))}
-.rotor:after{content:"▼";position:absolute;left:45%;top:-6%;font-size:3cqw;color:#ffbd64}
+.rotor:after{content:"点击试转";position:absolute;inset:33%;display:grid;place-items:center;background:#07263c;border:2px solid #7de1ff;border-radius:50%;font-size:1.65cqw;color:#a4f3ff}
+.rotor{cursor:pointer;color:white;font:inherit}
+.rotor:before{content:"▼";position:absolute;left:45%;top:-6%;font-size:3cqw;color:#ffbd64}
+.home footer a{line-height:1.7cqw;font-size:1.55cqw}
 .draws{position:absolute;right:6%;width:41%;top:23%;display:grid;gap:1.55cqw}
 .wrap .go,.draws .go{justify-content:center}.wrap .row{justify-content:space-between}
 
@@ -85,13 +88,13 @@ recover:['联机中断','正在恢复身份和原有座位。比赛时间继续�
 alias:['更换呼号','选取前缀、代号与尾号。编号、战绩和好友不受影响。','随机生成:alias 使用呼号:profile 取消:profile'],
 radio:['战术通信','确认收件人，选择游戏内短语。','发送私信:mail 取消:card'],
 profile:['我的名片','呼号　回声　 /　编号 0217　 /　积分 1210','修改呼号:alias 战绩:ranks 资产:bag'],
-friends:['在线与好友','同名玩家可核对编号，私信只有两人可见。','发出申请:card 撤回申请:friends 同意:card 拒绝:friends'],
-card:['队员名片','苍鹰　 /　编号 0913　 /　空闲','私信:radio 约战:create 解除好友:friends'],
+friends:['在线玩家','点呼号查看名片，可发消息、加好友或约战。','苍鹰:card 我的好友:friends 收到申请:friends 已发申请:friends'],
+card:['战友名片','苍鹰　 /　编号 0913　 /　在线','发消息:radio 加为好友:friends 开房约战:create'],
 chat:['公共频道','这里发送的消息所有在线玩家都能看到。','发言:chat 表情:chat 公开约战:create'],
 mail:['信箱','公告、补给与玩家消息分栏。','私信:card 邀请:join 公告:mail 领取补偿:receipt'],
 ranks:['行动排行','按通关、得分、用时或对战表现查看。','进度:ranks 得分:ranks 速通:ranks 积分:ranks 胜率:ranks'],
 tasks:['行动任务','每天与每周分别刷新，及时领取已完成任务。','签到:receipt 日常:tasks 周常:tasks 成长:tasks'],
-wheel:['补给转盘','每天零点刷新。','每日免费:receipt 30金币:receipt 看完加转:receipt'],
+wheel:['补给转盘','点盘面试转，不消耗次数，不发奖。','每日免费:receipt 30金币:receipt 看完加转:receipt'],
 odds:['奖池概率','5 / 30 / 10 / 100 / 15 / 50 / 20 金币及装扮','返回:wheel'],
 receipt:['补给到账','同一份补给只会发放一次。','查看背包:bag 返回:hub'],
 shop:['机库商店','涂装只改变外观。购买前可预览，确认价格和期限。','预览:theme 购买:buy 我的物品:bag'],
@@ -102,8 +105,8 @@ settings:['飞行设置','操作灵敏度','返回:home']
 }
 const stage=document.querySelector('main')
 const icon=i=>'<i style="--x:'+i%3*50+'%;--y:'+Math.floor(i/3)*50+'%"></i>'
-const dock=[['签到','tasks',1],['补给','wheel',4],['商店','shop',2],['背包','bag',3],['战友','friends',5],['信箱','mail',6],['排行','ranks',7],['中队','hub',0]]
-const home='<div class="row"><a href="#profile">'+icon(0)+'夜鹰 07</a><span><i class="cash"></i>1,280</span><a href="#friends" title="在线玩家" style="color:#83efca">● 12 在线</a><a href="#help" title="手册">？</a><a href="#settings" title="设置">⚙</a></div><div class="wing"><strong>NULL RANGE</strong><h1>零域</h1><a class="btn go" href="#play"><b>出 击</b><small>01　晨雾巡航　❯</small></a><div class="row"><a class="btn" href="#levels">选择任务</a><a class="btn" href="#duel">空中对决</a></div></div><a class="btn" style="position:absolute;bottom:24%;right:3%;width:16%" href="#prepare">'+icon(8)+'机库</a><footer>'+dock.map(([label,k,i])=>'<a aria-label="'+label+'" href="#'+k+'">'+icon(i)+'</a>').join('')+'</footer>'
+const dock=[['签到','tasks',1],['转盘','wheel',4],['商店','shop',2],['背包','bag',3],['在线玩家','friends',5],['信箱','mail',6],['排行','ranks',7],['中队','hub',0]]
+const home='<div class="row"><a href="#profile">'+icon(0)+'夜鹰 07</a><span><i class="cash"></i>1,280</span><a href="#friends" title="在线玩家" style="color:#83efca">● 12 在线</a><a href="#help" title="手册">？</a><a href="#settings" title="设置">⚙</a></div><div class="wing"><strong>NULL RANGE</strong><h1>零域</h1><a class="btn go" href="#play"><b>出 击</b><small>01　晨雾巡航　❯</small></a><div class="row"><a class="btn" href="#levels">选择任务</a><a class="btn" href="#duel">空中对决</a></div></div><a class="btn" style="position:absolute;bottom:24%;right:3%;width:16%" href="#prepare">'+icon(8)+'机库</a><footer>'+dock.map(([label,k,i])=>'<a aria-label="'+label+'" href="#'+k+'">'+icon(i)+label+'</a>').join('')+'</footer>'
 function render(){
  const key=location.hash.slice(1) in pages?location.hash.slice(1):'home'
  const [title,copy,links]=pages[key]
@@ -116,13 +119,20 @@ function render(){
  else if(key==='prepare')stage.innerHTML=header+'<aside class="hang"><h2>霜翼　　拦截型</h2>'+['巡航','加力','转向','护盾','机体','导弹','热量'].map((t,i)=>'<div>'+t+'<em style="--val:'+ [87,97,92,57,65,55,70][i]+'%"></em>'+[275,450,0.92,60,95,5,10][i]+'</div>').join('')+'</aside><footer>'+['战隼','红隼','守望','霜翼','游隼','雷鲸'].map(t=>'<a class="btn" href="#prepare">'+t+'</a>').join('')+'<a class="btn go" href="#practice">免费试飞</a></footer>'
  else if(key==='pause')stage.innerHTML='<div class="wrap"><div class="modal"><div class="row"><a href="#settings">⚙</a><h2>晨雾巡航</h2><a href="#help">?</a></div><p>击落 2 / 6　·　02:14</p><a class="btn" href="#reward">▶ 看完补给　盾 +40 / 导弹 +2　转练习</a><div class="row"><a href="#home">退出</a><a class="btn go" href="#play">继续飞行</a></div></div></div>'
  else if(key==='tasks')stage.innerHTML=header+'<section class="tasks"><aside><i class="cash"></i><h2>每日签到</h2><strong>+30</strong><a href="#receipt">✓ 已签到</a></aside>'+['今日出勤','本周出击','完成首局','完成三局','完成十局'].map((name,i)=>'<article>'+name+'<strong><i class="cash"></i> +'+[15,60,20,40,80][i]+'</strong><progress value="1" max="'+[1,5,1,3,10][i]+'"></progress>'+(i===0?'<small>✓ 已领</small>':i===2?'<a class="claim" href="#receipt">领取</a>':'<small>1 / '+[1,5,1,3,10][i]+'</small>')+'</article>').join('')+'</section>'
- else if(key==='wheel')stage.innerHTML=header.replace('#help','#odds').replace('？','？　◴')+'<div class="rotor">'+[5,30,10,100,15,50,20,'装扮'].map((n,i)=>'<b style="--a:'+i*45+'deg">'+n+'</b>').join('')+'</div><div class="draws"><h2>每日补给</h2>'+actions+'<small>'+copy+'</small></div>'
+ else if(key==='wheel')stage.innerHTML=header.replace('#help','#odds').replace('？','？　◴')+'<button type="button" class="rotor" aria-label="点击试转">'+[5,30,10,100,15,50,20,'装扮'].map((n,i)=>'<b style="--a:'+i*45+'deg">'+n+'</b>').join('')+'</button><div class="draws"><h2>每日补给</h2>'+actions+'<small>'+copy+'</small></div>'
  else if(key==='play') stage.innerHTML='<div class="row">'+copy+'<span>864 km/h</span><a href="#pause">暂停</a></div><section>'+links.split(' ').slice(1).map(btn).join('')+'</section>'
  else if(key==='settings') stage.innerHTML=header+'<div class="form"><label>战斗音效<span>开</span></label><label>减弱动态<span>关</span></label><label>操作灵敏度 <output>1.00×</output></label><input aria-label="操作灵敏度" type="range" min="50" max="150" value="100" oninput="this.previousElementSibling.lastElementChild.value=(this.value/100).toFixed(2)+\'×\'"></div>'
  else if(key==='levels') stage.innerHTML=header+'<section><div class="cards">'+['晨雾巡航','山脊截击','回声回收'].map((name,i)=>'<a href="#'+(i?'locked':'prepare')+'"><div style="--x:'+i*50+'%"></div><b>0'+(i+1)+'　'+name+'</b></a>').join('')+'</div><div class="options"><a class="btn" href="#levels">下一组</a><a class="btn" href="#prepare">机库</a><a class="btn go" href="#play">出击</a></div></section>'
  else if(modal)stage.innerHTML='<div class="wrap"><div class="modal"><h2>'+title+'</h2><p>'+copy+'</p><div class="options">'+actions+'</div></div></div>'
  else stage.innerHTML=header+'<section><div class="row">'+copy+'</div><div class="options">'+actions+'</div></section>'
  document.querySelector('nav').innerHTML=Object.entries(pages).map(([id,[name]],i)=>'<a href="#'+id+'" class="'+(id===key?'on':'')+'">'+String(i+1).padStart(2,'0')+' '+name+'</a>').join('')
+ if(key==='wheel'){
+   const rotor=stage.querySelector('.rotor')
+   rotor.onclick=()=>rotor.querySelectorAll('b').forEach(b=>{
+     const keyframe=turn=>'translate(-50%,-50%) rotate(calc(var(--a) + '+turn+'deg)) translateY(-9cqw) rotate(calc(-1 * var(--a) - '+turn+'deg))'
+     b.animate([{transform:keyframe(0)},{transform:keyframe(360)}],{duration:1100,easing:'ease-out'})
+   })
+ }
 }
 window.onhashchange=render
 window.onkeydown=e=>{if(e.key==='Escape')location.hash='home'}

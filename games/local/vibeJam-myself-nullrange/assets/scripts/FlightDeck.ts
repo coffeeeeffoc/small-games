@@ -1,5 +1,5 @@
 import { SPIN_COST, MAX_PAID_SPINS } from './sortie/club-wallet.js';
-import { SPIN_MS, wheelAngle } from './core/presentation';
+import { PREVIEW_MS, previewAngle, SPIN_MS, wheelAngle } from './core/presentation';
 import { Deck, wrap, clock } from './sortie/Deck';
 import { difficultyNames } from './sortie/Fight';
 import { guide, transition } from './sortie/Panels';
@@ -36,7 +36,7 @@ const titles: Record<string, string> = {
   orders: '任务与签到',
   shop: '军需商店',
   bag: '我的背包',
-  friends: '战友',
+  friends: '在线玩家',
   mail: '信箱',
   online: '空中对决',
   ranks: '排行榜',
@@ -51,10 +51,23 @@ type Action = [string, string, boolean?, boolean?];
 export class FlightOperations extends Operations {
   wheelMs = 0;
   glow = 0;
+  previewMs = 0;
+  previewWheel() {
+    if (this.previewMs || this.busy || this.spinning || this.current?.name !== 'wheel') return;
+    this.glow = 0;
+    this.previewMs = PREVIEW_MS;
+  }
   get spinning() {
     return this.spinStart > 0 && this.wheelMs < SPIN_MS;
   }
   advanceWheel(dt: number) {
+    if (this.previewMs > 0) {
+      this.previewMs =
+        this.current?.name === 'wheel' && !this.spinStart
+          ? Math.max(0, this.previewMs - dt * (this.bridge.reduced() ? 3000 : 1000))
+          : 0;
+      this.refreshed = true;
+    }
     if (!this.spinStart) {
       this.wheelMs = 0;
       if (this.glow > 0) {
@@ -528,6 +541,51 @@ export class FlightDeck extends Deck {
     );
     this.row(options);
   }
+  private players() {
+    const o = this.op,
+      t = o.team;
+    this.header('在线玩家');
+    if (!t.online) {
+      this.title(t.connecting ? '正在连接中队' : '联网查看在线玩家', 124);
+      this.hint('点玩家名片，可以发消息、加好友或约战', 169);
+      this.hint(t.fault || (!t.configured ? '当前版本仅支持本机游玩' : o.status), 216);
+      this.row([
+        ['back-cancel', '返回'],
+        ['reconnect', t.fault ? '重新连接' : '连接服务', true, !t.configured || t.connecting],
+      ]);
+      return;
+    }
+    const tab = o.current.tab;
+    this.tabs(['在线 ' + t.mail.onlineCount, '我的好友', '收到申请', '已发申请']);
+    const tip = ['发消息 · 加好友 · 约战', '发消息 · 约战', '查看申请', '查看申请'][tab];
+    this.list(
+      o.people,
+      118,
+      298,
+      (peer, x, y, w, h) => {
+        const id = 'person:' + peer.id;
+        const online = t.mail.online.some((p: any) => p.id === peer.id);
+        this.panel(x, y, w, h - 4, this.ui.pressed.has(id) ? '#205569' : this.ink);
+        this.disk(x + 14, y + 17, 4, online ? '#7efad3' : '#758a9c');
+        this.text(peer.name, x + 26, y + 17, w - 124, 16, white, 0, true);
+        this.text('编号 ' + peer.publicId, x + w - 97, y + 17, 86, 12, muted, 2);
+        this.text(tip, x + 26, y + h - 19, w - 58, 13, blue);
+        this.text('›', x + w - 33, y + h - 20, 25, 23, gold, 1);
+        this.hot(id, peer.name + '，' + tip, x, y, w, h - 4);
+      },
+      [
+        t.fault || '目前只有你在线。其他玩家上线后，点刷新查看名片。',
+        '还没有好友，去在线列表点玩家名片加好友。',
+        '暂无好友申请。',
+        '还没有发送过申请。',
+      ][tab],
+      [
+        ['refresh', '刷新'],
+        ['page:mail', '信箱'],
+      ],
+      2,
+    );
+  }
   private peer() {
     const o = this.op,
       t = o.team,
@@ -553,7 +611,7 @@ export class FlightDeck extends Deck {
     this.button('friend:' + relation, label, this.w - 144, 87, 128, 54, !(friend || outgoing));
     const extra = t.owned('tea-stickers');
     this.row(
-      [h ? ['friend:decline', '婉拒申请'] : ['send', '发私信'], ['page:mail', '查看信箱']],
+      [['send', '发消息'], h ? ['friend:decline', '婉拒申请'] : ['page:mail', '查看信箱']],
       171,
     );
     this.row(
@@ -568,7 +626,7 @@ export class FlightDeck extends Deck {
     const bw = Math.min(315, this.w * 0.71);
     this.button(
       inLobby ? 'invite' : 'challenge',
-      inLobby ? '邀请到我的房间' : '公开开房并邀请',
+      inLobby ? '约战 · 邀请到我的房间' : '开房约战（公开）',
       (this.w - bw) * 0.5,
       303,
       bw,
@@ -702,18 +760,27 @@ export class FlightDeck extends Deck {
     const paid = free ? MAX_PAID_SPINS : Math.max(0, MAX_PAID_SPINS - (w.paidSpins || 0));
     const locked = !!o.busy || o.spinning || t.connecting || !!t.order;
     this.header('补给转盘');
-    const items = o.spinStop >= 0 && u.spinItems.length ? u.spinItems : t.prizes;
+    const items = o.spinStop >= 0 && u.spinItems.length ? u.spinItems.slice() : t.prizes;
+    // A retried receipt may predate the last cosmetic leaving the prize pool.
+    if (o.spinStop >= 0 && o.spinResult) {
+      const amount = /获得 (\d+) 金币$/.exec(o.spinResult);
+      if (amount || o.spinResult.includes('已放入背包'))
+        items[o.spinStop] = { coins: amount ? Number(amount[1]) : 0 };
+    }
     this.dial(items, o.spinStop);
-    const reward = /获得 (\d+) 金币$/.exec(o.spinResult);
-    if (o.spinning) {
+    if (o.previewMs) {
+      this.text('试转中', left, 88, span, 21, blue, 1, true);
+    } else if (o.spinning) {
       const progress = Math.min(1, o.wheelMs / SPIN_MS);
       this.text('抽取中', left, 88, span, 16, blue, 1);
       this.panel(left + span * 0.25, 105, span * 0.5 * progress, 3, blue, '');
-    } else if (reward) {
-      this.credit('+' + reward[1], left, 91, span, 24 + 4 * o.glow);
-    } else this.text(o.spinResult || '每日补给', left, 93, span, 20, gold, 1, true);
+    } else {
+      this.text(o.spinResult || '每日补给', left, 91, span, 22 + 3 * o.glow, gold, 1, true);
+    }
     this.text(
-      '每日 0 点刷新   ·   加转剩余 ' + paid + ' / ' + MAX_PAID_SPINS + ' 次',
+      o.previewMs
+        ? '不消耗金币和次数 · 不发奖'
+        : '每日 0 点刷新   ·   加转剩余 ' + paid + ' / ' + MAX_PAID_SPINS + ' 次',
       left,
       127,
       span,
@@ -773,13 +840,25 @@ export class FlightDeck extends Deck {
       cy = 208;
     const r = Math.min(125, cx - 10);
     const o = this.op;
+    const preview = o.previewMs > 0;
+    const moving = o.spinning || preview;
+    const step = (2 * Math.PI) / items.length;
+    const rest = selected >= 0 ? -step * selected : 0;
     const angleNow = o.spinning
       ? wheelAngle(this.ui.spinFrom, selected, o.wheelMs, items.length)
-      : selected >= 0
-        ? (-2 * Math.PI * selected) / items.length
-        : 0;
+      : rest + (preview ? previewAngle(o.previewMs, o.bridge.reduced()) : 0);
     this.ui.wheelAngle = angleNow;
-    const step = (2 * Math.PI) / items.length;
+    const radius = r + 8;
+    this.ui.hot(
+      'wheel-preview',
+      '点盘面试转，不消耗次数，不发奖',
+      this.x + (cx - radius) * this.scale,
+      this.y + (cy - radius) * this.scale,
+      2 * radius * this.scale,
+      2 * radius * this.scale,
+      !!o.busy || moving,
+      true,
+    );
     const spot = (angle: number, radius: number) => [
       cx + Math.cos(angle) * r * radius,
       cy + Math.sin(angle) * r * radius,
@@ -789,23 +868,23 @@ export class FlightDeck extends Deck {
     for (let i = 0; i < 32; i++) {
       const [x, y] = spot((i * Math.PI) / 16, 1.045);
       const chase = Math.cos((i * Math.PI) / 8 - 2 * angleNow) > 0.5;
-      const bright = glow || (o.spinning && chase);
-      this.disk(x, y, bright ? 2.5 : 1.6, bright ? '#ffe399' : i % 4 ? '#42668b' : '#9ee8ff', '');
+      const bright = glow || (moving && chase);
+      this.disk(x, y, bright ? 3 : 1.8, bright ? (preview ? blue : '#ffe399') : i % 4 ? '#42668b' : '#9ee8ff', '');
     }
     this.disk(cx, cy, r + 2, '#061422', '#7298b9');
     this.disk(cx, cy, r, '#30465c', '#bbdef2');
     this.disk(cx, cy, r - 3, '#081621', '#112430');
     items.forEach((g, i) => {
       const angle = i * step - Math.PI / 2 + angleNow;
-      const picked = o.spinning
+      const picked = moving
         ? Math.cos(i * step + angleNow) > Math.cos(step / 2)
         : selected === i;
       const rim = Array.from({ length: 9 }, (_, j) => spot(angle + (j - 4) * step * 0.121, 0.956));
       const inner = Array.from({ length: 9 }, (_, j) => spot(angle + (4 - j) * step * 0.121, 0.34));
       this.ui.polygon(
         rim.concat(inner).map(([x, y]) => [this.x + x * this.scale, this.y + y * this.scale]),
-        picked ? '#ffbf5e' : !g.coins ? '#493575' : i % 2 ? '#133d57' : '#16314b',
-        picked ? '#fff4ae' : '#42617c',
+        picked ? (preview ? blue : '#ffbf5e') : !g.coins ? '#573e89' : i % 2 ? '#165070' : '#16314b',
+        picked ? white : '#547fa1',
         this.scale,
       );
       const [x, y] = spot(angle, 0.675);
@@ -829,8 +908,18 @@ export class FlightDeck extends Deck {
         true,
       );
     });
-    this.disk(cx, cy, 0.335 * r, '#0a2134', '#7dabc4');
-    this.emblem(cx, cy, (0.23 + glow * 0.035) * r, 'wheel');
+    const landed = !moving && selected >= 0;
+    const ink = landed ? gold : blue;
+    this.disk(cx, cy, 0.335 * r, '#0a2134', ink);
+    this.disk(cx, cy, 0.3 * r, this.ui.pressed.has('wheel-preview') ? '#256186' : '#10314b', '#38607f');
+    if (landed) {
+      const coins = items[selected]?.coins;
+      this.text(coins ? '+' + coins : '装扮', cx - 32, cy - 7, 64, 21 + 3 * glow, gold, 1, true);
+      this.text('再试转', cx - 28, cy + 14, 56, 11, blue, 1);
+    } else {
+      this.ui.icon('refresh', this.x + cx * this.scale, this.y + (cy - 10) * this.scale, 21 * this.scale, ink);
+      this.text(moving ? (preview ? '试转中' : '抽取中') : '点我试转', cx - 32, cy + 11, 64, 13, white, 1, true);
+    }
     if (glow) {
       for (let i = 0; i < 12; i++) {
         const angle = (Math.PI * i) / 6,
@@ -840,13 +929,14 @@ export class FlightDeck extends Deck {
         this.line(x, y, ex, ey, '#ffefa0', glow * 2);
       }
     }
+    const flick = moving && !o.bridge.reduced() ? 6 * Math.sin(angleNow * items.length) : 0;
     this.ui.polygon(
       [
         [cx - 11, cy - r - 10],
         [cx + 11, cy - r - 10],
-        [cx, cy - r + 12],
+        [cx + flick, cy - r + 12],
       ].map(([a, b]) => [this.x + a * this.scale, this.y + b * this.scale]),
-      '#ffb03b',
+      preview ? blue : '#ffb03b',
       '#fff2ca',
       1.5,
     );
@@ -1001,6 +1091,8 @@ export class FlightDeck extends Deck {
         return this.callsign();
       case 'profile':
         return this.pilot();
+      case 'friends':
+        return this.players();
       case 'peer':
         return this.peer();
       case 'detail':
@@ -1025,7 +1117,7 @@ export class FlightDeck extends Deck {
           p.data === 'friends'
             ? [
                 '在线玩家',
-                '首页点在线人数，选择呼号打开名片。可发私信、加好友，或开房邀请对方。在线人数包含自己。',
+                '点呼号打开名片，选择短语发消息、加好友或开房约战。人数含自己，名单只列出其他玩家。',
               ]
             : guide[p.data] || guide.station;
         const rules = ['online', 'room', 'duel-end', 'pause-match'].includes(p.data)

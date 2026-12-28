@@ -100,6 +100,13 @@ export function salvageContacts(s: State) {
 }
 // Use the wallet receipt as the stop. Never pick a second prize for presentation.
 export const SPIN_MS = 2650;
+export const PREVIEW_MS = 1100;
+// A tap coasts through one complete turn and returns to the same slot.
+export function previewAngle(remaining: number, reduced: boolean) {
+  const t = 1 - Math.max(0, Math.min(1, remaining / PREVIEW_MS));
+  if (reduced) return 0.12 * Math.sin(Math.PI * t);
+  return 2 * Math.PI * (1 - (1 - t) ** 2.5);
+}
 export function wheelAngle(start: number, stop: number, elapsed: number, count = 8) {
   const turn = 2 * Math.PI;
   const delta = ((((-stop * turn) / count - start) % turn) + turn) % turn;
