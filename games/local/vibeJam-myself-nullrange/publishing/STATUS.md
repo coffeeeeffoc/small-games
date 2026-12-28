@@ -4,7 +4,7 @@
 
 首页底部第二项「转盘」、第五项「在线玩家」常显名称。轻点盘面空转一圈，不消耗金币和次数，也不发奖。正式抽奖先加速，再减速停在回执对应的奖格。点开在线玩家的名片可发送预设短语、加好友或公开开房约战。
 
-[TapTap 版本记录](https://developer.taptap.cn/v3/492506/app/1206035/store/version-records) `V-20261229`，横屏包体 `409263`，H5 `1038451`。北京时间 2026-12-29 01:00 平台智能预审通过并提交审核，版本记录显示「审核中」。Android、iOS 保持正式上线，过审后立即发布。四项资质已通过。核验八类现用资料中 12 个文件与清单一致，两段视频完整解码。沿用宣图 1 张、截图 5 张、视频 2 段及激励广告位 `1065044`。
+[TapTap 版本记录](https://developer.taptap.cn/v3/492506/app/1206035/store/version-records) `V-20261229`，横屏包体 `409263`，H5 `1038451`，已上线。北京时间 2026-12-29 01:00 智能预审通过并提交审核，01:02 审核通过，同分钟记录「游戏上线」。Android、iOS 保持正式上线，过审后立即发布。四项资质已通过。核验八类现用资料中 12 个文件与清单一致，两段视频完整解码。沿用宣图 1 张、截图 5 张、视频 2 段及激励广告位 `1065044`。
 
 从 `34e873d5ff6ac307e9b7963662f64ca9d1d233c9` 更新至正式构建提交 `7117863b52d2a4b9cca5140d0684a9e516b7e34b`，使用干净工作树，批次 `20261228T165742809Z-80c24b`。归档 `outputs/archives/20261229-7117863b5/game.zip` 共 13,237,400 字节，SHA-256 为 `a93d7a5e5ebebbdccb8c6b617a7613525ad5973ae6fc9aa8454373a8dce25641`。见[验证范围](../docs/design/sortie/validation.md)、[构建提交 CI](https://github.com/coffeeeeffoc/small-games/actions/runs/52341770464) 和 [Pages](https://github.com/coffeeeeffoc/small-games/actions/runs/52341770458)。
 
