@@ -43,6 +43,8 @@ export function drawHome(c: CarromTable, v: TableView, preview = false) {
     if (quick && firstShot()) c.newSolo(LEVELS[0].id, 'classic');
     else c.go('modes');
   });
+  if (quick)
+    v.button('自选玩法', 111, y - 55, 168, 47, go('modes'));
   const both = !!roomResume && resume;
   if (resume)
     v.button('继续棋局', both ? 26 : 109, y - 55, 168, 47, () => c.continueGame(), false, '', '', '继续本机棋局');

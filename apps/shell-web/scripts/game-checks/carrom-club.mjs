@@ -57,7 +57,8 @@ export async function assertCarromGameplay(frame, mobile) {
   if ((await ui.state()).targets.some((t) => t.name === '继续棋局')) {
     await ui.tap('继续棋局');
   } else {
-    await ui.tap('开始对局');
+    const first = (await ui.state()).targets.some((t) => t.name === '试打首杆');
+    await ui.tap(first ? '自选玩法' : '开始对局');
     await ui.tap('经典对战');
   }
   await ui.tap('设置与规则');
