@@ -1170,6 +1170,7 @@ export async function validateTree({
         'scripts/vite-patch-scope.test.mjs',
         'scripts/prune-turbo-cache.test.mjs',
         'scripts/prune-actions-cache.test.mjs',
+        'scripts/workspace-space.test.mjs',
         'apps/shell-web/scripts/pages-validation.test.mjs',
       ],
       root,

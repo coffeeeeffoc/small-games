@@ -53,6 +53,8 @@ export { reviewedSharedFileScopes } from './publication-scopes.mjs';
 const loadFormatter = createRequire(import.meta.url);
 
 export const cacheToolPaths = Object.freeze([
+  'scripts/workspace-space.mjs',
+  'scripts/workspace-space.test.mjs',
   'scripts/prune-turbo-cache.mjs',
   'scripts/prune-turbo-cache.test.mjs',
   'scripts/prune-actions-cache.mjs',

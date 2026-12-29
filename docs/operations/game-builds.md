@@ -177,6 +177,8 @@ MiniApp Secret 只配置到 Runtime 的 `COMPETITION_PLATFORM_CONFIG`，通过�
 
 版本 2 可用 `outputRoot` 指定公共产物目录，支持绝对路径或相对于工作树根的路径。当前根配置使用 `../small-games-artifacts/outputs`，批次位于 `<outputRoot>/game-builds/<batch>/`。每次构建都会创建新的公共批次，同时更新游戏内的固定目录。省略 `outputRoot` 时默认使用 `outputs/`，H5 还会在游戏内 `dist/h5-packages/<batch>/` 保留历史副本。批次子目录须是普通目录。
 
+日常开发可用[工作树与本地产物清理](workspace-space.md)中的稀疏检出和批次预览命令，减少重复检出及历史包占用。
+
 批次根的 `builds.json` 汇总各目标的交付文件。TapTap H5 在 `taptap-h5/` 下输出 ZIP 和 JSON，ZIP 入口为 `dist/index.html`。微信在 `wechat-minigame/` 下输出每个变体的小游戏工程。夜航另附同级 `-remote` 目录；克朗棋的棋面与音频随工程内的 `resources` 分包分发。历史批次单独保留。
 
 ### 游戏内固定包目录
