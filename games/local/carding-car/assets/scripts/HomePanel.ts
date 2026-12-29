@@ -331,7 +331,7 @@ export class HomePanel {
     this.flag(logo, -193, 225, 27);
     this.star(logo, -321, 224, 13, '#fff2ac');
     const go = this.button('选择比赛  →', 280, -160, 300, () => this.show('setup'), true, 100, true, '');
-    this.label('开赛', 0, 2, 172, 76, 49, '#ffffff', go);
+    this.label('选赛道', 0, 2, 172, 76, 43, '#ffffff', go);
     this.arrow(go, 1, 117, 0, '#fff6c9');
     const goArt = this.graphics(go, 'GoFlags');
     this.flag(goArt, -131, 25, 27);

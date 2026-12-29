@@ -20,6 +20,13 @@ import { Game } from './game/Game';
 import { createDevSession } from '../../../platforms/dev-tools/session.mjs';
 
 const { ccclass } = _decorator;
+
+const openingMove: Record<string, string> = {
+  'cops-robbers': '拖动蓝队员到相邻路口，堵住小偷的退路',
+  'cops-robbers-realtime': '分头堵路，两名队员一起围住小偷',
+  'xiangqi-five': '车马炮照常走，同色连成五子就赢',
+  'courtyard-chess': '狼跳过羊就能吃，羊围住狼就能赢',
+};
 type Question = {
   title: string;
   body: string;
@@ -79,6 +86,8 @@ export class Club extends Component {
   pendingEntry: Question | null = null;
   private loading = false;
   private loadError = false;
+  private artTotal = 0;
+  private artReady = 0;
   private saveReady = false;
   private devRelease?: () => void;
   private ready = false;
@@ -208,6 +217,8 @@ export class Club extends Component {
       'paper',
     ];
     if (this.v.style === 'patrol') files.push('reactions');
+    this.artTotal = files.length;
+    this.artReady = files.filter((name) => this.v.frames[name]).length;
     await Promise.all(
       files
         .filter((name) => !this.v.frames[name])
@@ -220,6 +231,8 @@ export class Club extends Component {
                   const frame = new SpriteFrame();
                   frame.texture = texture;
                   this.v.frame(name, frame);
+                  this.artReady++;
+                  this.refresh();
                 }
                 resolve();
               });
@@ -669,8 +682,16 @@ export class Club extends Component {
     v.begin();
     if (!this.ready) {
       v.box(-v.left, -v.top, v.screenW, v.screenH, '#102634');
+      const y = v.h / 2;
       const status = this.loadError ? '图像加载未完成' : '正在准备';
-      v.text(this.g.title + '  ·  ' + status, v.mid, v.h / 2, 22, '#FFF5D8', v.w - 30, true);
+      v.text(this.g.title + '  ·  ' + status, v.mid, y - 32, 22, '#FFF5D8', v.w - 30, true);
+      if (!this.loadError) {
+        const width = Math.min(v.w - 64, 266);
+        const progress = this.artTotal ? this.artReady / this.artTotal : 0;
+        v.box(v.mid - width / 2, y, width, 6, '#264553', 3);
+        if (progress) v.box(v.mid - width / 2, y, width * progress, 6, '#FFCA61', 3);
+        v.text(openingMove[this.g.id] || '', v.mid, y + 36, 15, '#D1E7EB', v.w - 34, true);
+      }
       if (this.loadError)
         v.button(
           '重新加载',

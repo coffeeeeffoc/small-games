@@ -241,7 +241,7 @@ export function interfaceFor(prefs, signal, trip, supplies) {
       tip.dataset.step = String(mask);
       noticeTime = run.time;
     }
-    return done || run.time - noticeTime > 3.75 ? mask : 0;
+    return done || (mask !== 16 && run.time - noticeTime > 3.75) ? mask : 0;
   }
   const velocity = $('speed').querySelector('b');
   function hud(run, input) {

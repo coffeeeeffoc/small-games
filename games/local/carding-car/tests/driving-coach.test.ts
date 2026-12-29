@@ -46,7 +46,8 @@ test('coach requires driving, charged release and an actual nitro trigger; pause
   kart.nitroCooldown = 6;
   tick();
   assert.equal(coach.step, 5);
-  assert.match(coach.hint(false), /完成/);
+  assert.match(coach.hint(false), /完成.*3 圈/);
+  assert.match(coach.hint(true, 1), /完成.*1 圈/);
   coach.enabled = false;
   coach.step = 0;
   tick();

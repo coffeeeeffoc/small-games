@@ -464,7 +464,8 @@ export async function mountSkybound(host = localHost()) {
         if (e.type !== 'star') log(Math.floor(e.d) + ' m · ' + e.type + ' ' + (e.value || ''));
     world.draw(dt, prefs.reduced);
     sound.step(run, wingAt(run, run.d));
-    const taught = ui.hud(run, command);
+    const crossed = !run.practice && run.clearedGaps && !(trip.seen & 16) ? 16 : 0;
+    const taught = ui.hud(run, command) | crossed;
     if (taught) {
       trip.learn(trip.seen | taught);
     }

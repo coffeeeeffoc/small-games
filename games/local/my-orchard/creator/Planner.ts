@@ -122,7 +122,7 @@ export class Planner {
     const r = this.chooseCity(g),
       c = g.save.climate,
       sky = forecast(r, g.save.now + c.skew, c.policy.seed);
-    g.text('先选一处家，再挑四份开园礼', mid, y + 65, 17, leaf);
+    g.text('开园礼已选好，点卡片可以换', mid, y + 65, 17, leaf);
     g.rect(mid, y + 126, 310, 84, '#e7f1d2', 18, '#a8be79');
     g.text(
       r.name + ' · ' + sky.temp + '℃  ' + weatherName(sky.weather),
@@ -162,7 +162,7 @@ export class Planner {
             g.yard.reset();
             g.play();
             g.audio('magic');
-            g.message('左侧点背包选种，右侧点图鉴看生长日历', 5);
+            g.message('先点果树靠近，再点熟果摘下第一颗', 3);
           },
         ),
     );

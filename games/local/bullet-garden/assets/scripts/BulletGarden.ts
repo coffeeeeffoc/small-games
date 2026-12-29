@@ -645,15 +645,18 @@ export class BulletGarden extends Component {
           u.line(u.ui, x + dx * 10, y, x + dx * 5, y + 5, GOLD, 2.5);
         }
         u.heading(this.swipeHint, w / 2 + 16, y, 15, 178);
+      } else if (s.time < 2.5 && this.movedRuns.has(s)) {
+        u.box(u.ui, w / 2 - 113, y - 19, 226, 38, '#043c46', 19, 238);
+        u.heading('靠近怪物自动开火，边走边打', w / 2, y, 15, 208);
       } else if (s.time >= 2.5) {
         const charged = s.skillSlots.some(
           (slot: any) => slot.energy >= SKILLS[slot.kind].energyMax,
         );
         const step =
-          s.time < 7 && !this.guided('dash')
-            ? 'dash'
-            : charged && !this.guided('cast')
-              ? 'cast'
+          charged && !this.guided('cast')
+            ? 'cast'
+            : s.time < 7 && !this.guided('dash')
+              ? 'dash'
               : '';
         if (step) {
           const hint = step === 'dash' ? '点闪电，沿移动方向冲刺' : '按住技能，拖进战场松手释放';

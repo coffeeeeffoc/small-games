@@ -14,6 +14,22 @@ import {
   FIXED_STEP,
 } from '../src/core.mjs';
 import { LEVELS, validateLevels, createEndlessLevel } from '../src/levels.mjs';
+import { catchHint } from '../src/pages.mjs';
+
+test('rescue tip follows the first landing and clears after the catch', () => {
+  const s = createGame();
+  assert.equal(catchHint(s), '');
+  const first = { ...s.people[0], r: 10, x: 90, y: 420, status: 'falling' };
+  s.people = [{ ...first, x: 290, y: 360 }, first];
+  s.paddle.x = 195;
+  assert.match(catchHint(s), /向左/);
+  s.paddle.x = 90;
+  assert.match(catchHint(s), /正中/);
+  first.status = 'rescued';
+  assert.match(catchHint(s), /向右/);
+  s.people[0].status = 'rescued';
+  assert.equal(catchHint(s), '');
+});
 
 function advance(state, seconds, input = {}) {
   for (let remaining = seconds; remaining > 1e-8; remaining -= FIXED_STEP)

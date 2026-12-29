@@ -24,7 +24,7 @@ export function drawBoard(u: Paint, x: number, y: number, side: number, preview 
   const candidate = training
     ? lesson[v.lessonStep]?.index
     : game && v.guide && v.level.number === 1 && !v.puzzle.placed.length && !v.puzzle.mistakes
-      ? 14
+      ? lesson[0].index
       : -1;
   const rim = skin === 2 ? '#5180ab' : skin === 1 ? '#c67555' : '#b16c3a';
   u.box(x - 9, y - 2, side + 18, side + 18, 18, '#482a29', '#261b30', 2);
@@ -163,6 +163,13 @@ function playText(u: Paint) {
     return v.race.kind === 'duo' ? '同一道题，比谁用时更短。' : '赶在陪练前让所有小兔回家。';
   if (v.daily) return '每日题独立解谜，不用提示。';
   if (p.placed.length === 0 && v.guide && v.level.number === 1 && !p.mistakes) return v.guide;
+  if (
+    !v.challenge &&
+    v.level.number === 1 &&
+    p.placed.length === 1 &&
+    p.placed[0] === lesson[0].index
+  )
+    return '看看右边的草场，斜着挨在一起也不行。';
   if (p.placed.length === 1) return '同行、同列和同色草场都不能再放兔。';
   if (p.placed.length === v.level.size - 1) return '只差最后一只了！';
   return v.meadow.assist && !v.challenge

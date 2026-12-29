@@ -341,13 +341,17 @@ test('campaign timeout switches to an offline run and ignores a late start respo
 test('a stuck services connection still starts an offline run and quartermaster refresh never blocks a start', async t => {
  t.mock.timers.enable({apis:['setTimeout']});
  const g=mission();g.sim.phase='briefing';g.hud.t=(text:string)=>text;let starts=0;
- g.servicesReady=new Promise(()=>{});
+ let connected!:()=>void;
+ g.servicesReady=new Promise<void>(resolve=>{connected=resolve;});
  g.online={rankStatus:'local',leave(){},cancelRanking(){},connect:async()=>{},startRanking:async()=>{starts++;return{loadout:{version:'night-growth-v1',level:1,effects:[],skipped:[]}};},recorder:{record(){},startOffline(){}},
    async startOffline(){this.rankStatus='offline';return {version:'night-growth-v1',level:1,effects:[],skipped:[]};}};
  g.quartermaster={refresh:()=>new Promise(()=>{})};
  g.beginCampaign();await new Promise(resolve=>setImmediate(resolve));
- t.mock.timers.tick(12000);await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+ t.mock.timers.tick(3499);await new Promise(resolve=>setImmediate(resolve));assert.equal(g.sim.phase,'briefing');
+ t.mock.timers.tick(1);await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
  assert.equal(starts,0);assert.equal(g.sim.phase,'playing');assert.equal(g.servicesReady,undefined,'the next start reconnects');
+ connected();await new Promise(resolve=>setImmediate(resolve));t.mock.timers.tick(12000);
+ assert.equal(starts,0,'late connection cannot create a second run');assert.equal(g.online.rankStatus,'offline');
  g.platform.dispose();
 });
 

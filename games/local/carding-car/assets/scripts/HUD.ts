@@ -358,7 +358,7 @@ export class HUD {
       (r.networked ? this.rulesVisible : this.coach.enabled) && (r.phase === 'racing' || r.phase === 'countdown');
     this.coaching.string = r.networked
       ? '合法完成 3 圈比用时 · 首车冲线后 60 秒截止 · 房间中不暂停比赛'
-      : this.coach.hint(keyboardHints);
+      : this.coach.hint(keyboardHints, r.laps);
     this.nitro.string = k.nitroCooldown > 0 ? `${k.nitroCooldown.toFixed(1)}s` : '氮气';
     this.racingHUD.active = r.phase === 'racing' || r.phase === 'countdown';
     this.settings.active = this.settingsVisible;

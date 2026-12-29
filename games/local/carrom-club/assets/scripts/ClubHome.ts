@@ -1,5 +1,6 @@
 import type { CarromTable } from './CarromTable';
 import type { TableView } from './TableView';
+import { LEVELS } from '../../src/content.mjs';
 
 export function drawHome(c: CarromTable, v: TableView, preview = false) {
   const d = c.save.data,
@@ -33,7 +34,15 @@ export function drawHome(c: CarromTable, v: TableView, preview = false) {
   const roomResume = c.community.enabled && (room || c.community.rooms.recoverable);
   // Keep the main action and navigation fixed, even with two resumable games.
   const y = h * 0.738;
-  v.homeAction('开始对局', 73, y, 244, h * 0.088, go('modes'));
+  const firstShot = () =>
+    !preview && !c.trial && !d.table && !d.legacy.match && !d.best &&
+    !c.community.rooms.room && !c.community.rooms.recoverable &&
+    !c.clubWallet.games && !earnedStars.length;
+  const quick = firstShot();
+  v.homeAction(quick ? '试打首杆' : '开始对局', 73, y, 244, h * 0.088, () => {
+    if (quick && firstShot()) c.newSolo(LEVELS[0].id, 'classic');
+    else c.go('modes');
+  });
   const both = !!roomResume && resume;
   if (resume)
     v.button('继续棋局', both ? 26 : 109, y - 55, 168, 47, () => c.continueGame(), false, '', '', '继续本机棋局');

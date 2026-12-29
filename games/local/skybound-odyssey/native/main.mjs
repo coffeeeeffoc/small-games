@@ -366,6 +366,7 @@ export async function start(sdk, config, globals) {
     if (run.live) run.live.tick(input, dt);
     else advance(run, input, dt, run.attempt?.input);
     updateRace(run);
+    if (!run.practice && run.clearedGaps && !(trip.seen & 16)) trip.learn(trip.seen | 16);
     const tip = lesson(run, input, trip.seen, prefs.tilt);
     help = tip?.[1] || '';
     if (tip) {
@@ -373,7 +374,7 @@ export async function start(sdk, config, globals) {
         helpStep = tip[0];
         helpAt = run.time;
       }
-      if (tip[2] || run.time - helpAt > 3.75) trip.learn(trip.seen | tip[0]);
+      if (tip[2] || (tip[0] !== 16 && run.time - helpAt > 3.75)) trip.learn(trip.seen | tip[0]);
     }
     for (const e of run.events) {
       if (dev && e.type !== 'star')

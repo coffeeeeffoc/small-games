@@ -220,10 +220,10 @@ export function draw(g: Game) {
     const label = g.number === 0 ? '开始练习' : '出发';
     v.button('出发', label, bx, y, wide ? margin - 9 : w - 40, 55, () => g.launch(), 'hot', -1, 20);
     const tip = g.local
-      ? '拖动双方队员  ·  同屏指挥'
+      ? '点「' + label + '」，双方拖动队员'
       : g.control === 'robber'
-        ? '躲开追捕，抵达绿色出口'
-        : '选人后点道路，两人夹击';
+        ? '点「' + label + '」，逃到绿色出口'
+        : '点「' + label + '」，选人点路夹击';
     const top = wide ? cy - height / 2 + 16 : cy + height * 0.5 - 14;
     v.box(cx - 114, top - 13, 228, 28, '#0D253AED', 14);
     v.text(tip, cx, top, 14, '#FFEDCE', 217, true);

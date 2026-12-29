@@ -93,8 +93,8 @@ export function section(v, a, id, title, items) {
 function tour(v, a) {
   const first = !a.p.guides.includes('purpose');
   if (!first && a.p.guides.includes('customize')) return;
-  const title = first ? '先选学习用途' : '常用功能可以自己排',
-    desc = first ? '先看词库再练习。「编辑常用」可自选入口。' : '选最多 6 项，用上下箭头换顺序。',
+  const title = first ? '切换学习用途' : '常用功能可以自己排',
+    desc = first ? '可以直接练习，也能切换到课前预习或快速复习。' : '选最多 6 项，用上下箭头换顺序。',
     x = v.pad,
     y = v.y,
     c = v.c;

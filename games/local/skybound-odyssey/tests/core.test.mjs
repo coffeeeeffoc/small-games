@@ -26,6 +26,25 @@ import {
 } from '../src/flight.mjs';
 import { finish, nextFlight, openArchive, readProgress, unlocked } from '../src/archive.mjs';
 import { gravity, lean, toLocal } from '../src/controls.mjs';
+import { lesson } from '../src/tutorial.mjs';
+
+test('jump coaching distinguishes a premature tap, low energy and a jump on the bell', () => {
+  const run = newRun('snowline', 1);
+  const jump = () => lesson(run, { jump: true }, 0, false);
+  assert.match(jump()[1], /双铃.*现在起跳/);
+  run.air = 0.5;
+  assert.equal(jump()[2], false);
+  run.air = 0;
+  run.energy = 0;
+  assert.match(jump()[1], /回能/);
+  run.items.find((o) => o.type === 'gap').chimed = true;
+  assert.equal(jump()[0], 16);
+  run.air = 0.5;
+  assert.equal(jump()[0], 1);
+  run.air = 0;
+  run.clearedGaps = 1;
+  assert.equal(jump()[0], 1);
+});
 import { floorHeight, location } from '../src/world/terrain.mjs';
 import { blend } from '../src/world/ink.mjs';
 

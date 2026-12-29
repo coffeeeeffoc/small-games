@@ -14,11 +14,23 @@ import {
   SPIN_MS,
   missionRating,
   objectiveText,
+  campaignNotice,
   engagementHint,
   navigationTarget,
   distanceText,
 } from '../assets/scripts/core/presentation.ts';
 import { createRun } from '../assets/scripts/core/rules.ts';
+
+test('first patrol teaches one action per wave without covering urgent messages', () => {
+  const s = createRun(MISSIONS[0]);
+  for (const [i, expected] of [/按住开火/, /散热/, /锁定/].entries()) {
+    s.wave = i;
+    s.notice = `${i + 1}/3 · ${s.mission.waves[i].label}`;
+    assert.match(campaignNotice(s), expected);
+    s.notice = '导弹来袭';
+    assert.equal(campaignNotice(s), s.notice);
+  }
+});
 import { MISSIONS } from '../assets/scripts/core/content.ts';
 import { dogfight } from '../assets/scripts/core/duel.ts';
 import { readCue, cues } from '../scripts/sound-bank.mjs';

@@ -348,7 +348,20 @@ export function tips(g: Game) {
   )
     return;
   if (!Object.prototype.hasOwnProperty.call(advice, key) || c.data.helpSeen[key]) return;
-  const [title, body] = help[advice[key]];
+  const canTry = () =>
+    c.page === 'setup' &&
+    c.tab === 'ai' &&
+    !c.trial &&
+    !g.saved &&
+    !c.pendingEntry &&
+    !c.online &&
+    !c.net.active &&
+    !c.net.recover &&
+    !c.net.joining;
+  const quick = canTry();
+  const [title, body] = quick
+    ? ['先试一盘狼羊棋？', '你来当狼，跳过一只羊就能吃掉它。也可以自己挑棋、选阵营和难度。']
+    : help[advice[key]];
   const v = c.v;
   const pictures: Record<string, string | number> = {
     setup: c.tab === 'pass' ? 'rivals' : 'robot',
@@ -401,7 +414,7 @@ export function tips(g: Game) {
     ),
   );
 
-  row(v, b, b.bottom - 49, [
+  const actions: Action[] = [
     [
       '跳过引导',
       () => {
@@ -412,13 +425,27 @@ export function tips(g: Game) {
       'quiet',
     ],
     [
-      '知道了',
+      quick ? '自己选棋' : '知道了',
       () => {
         c.data.helpSeen[key] = true;
         c.save.write();
         c.refresh();
       },
-      'hot',
+      quick ? 'light' : 'hot',
     ],
-  ]);
+  ];
+  if (quick)
+    actions.push([
+      '试下狼羊棋',
+      () => {
+        if (!canTry()) return c.refresh();
+        c.data.helpSeen.setup = true;
+        g.mode = 'wolf-plain';
+        g.first = 0;
+        g.remember();
+        g.open('practice', g.mode, g.first);
+      },
+      'hot',
+    ]);
+  row(v, b, b.bottom - 49, actions, 48, 6, quick ? 15 : 16);
 }

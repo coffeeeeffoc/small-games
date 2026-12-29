@@ -290,7 +290,7 @@ try {
     await wait(async () => (await p.names()).includes('底 线 摆 位')).toBe(true);
     assert.ok(!(await p.names()).some(n => ['在线玩家','我的信箱','消息','棋友','棋社公告'].includes(n)));
   };
-  await b.tap('开始对局'); await b.tap('经典对战');
+  await b.tap('选择玩法'); await b.tap('经典对战');
   await cleanTable(b);
   await png(b.page, '11-单打棋桌');
   const shots = (await b.ui.state()).shots;

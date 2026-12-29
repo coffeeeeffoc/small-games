@@ -718,7 +718,10 @@ export class RescueApp {
       this.accum -= FIXED_STEP;
       stepGame(s, FIXED_STEP, input);
       this.recorder?.record(input, 1);
-      if (s.events.length) this.fx.on(this, s.events);
+      if (s.events.length) {
+        this.fx.on(this, s.events);
+        if (this.settings.guide && s.events.some((e) => e.type === 'rescue')) this.done('catch');
+      }
       if (s.phase === 'won' || s.phase === 'lost') {
         this.finishSolo();
         break;

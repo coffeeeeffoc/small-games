@@ -206,7 +206,7 @@ export class OrbitPages extends OrbitPanel {
     }
     u.button(
       'levels',
-      '开始挑战',
+      '选关挑战',
       dc - bw * 0.467,
       upper,
       bw * 0.934,
@@ -215,13 +215,13 @@ export class OrbitPages extends OrbitPanel {
       false,
       3,
       'play',
-      '开始挑战',
+      '选关挑战',
       Math.min(30, buttonH * 0.417),
     );
     const half = (bw - 10) * 0.5;
     u.button(
       'start',
-      '经典',
+      '经典无尽',
       bx,
       lower,
       half,
@@ -230,8 +230,8 @@ export class OrbitPages extends OrbitPanel {
       false,
       3,
       'b:14',
-      '经典',
-      Math.min(24, rowH * 0.42),
+      '经典无尽',
+      Math.min(22, rowH * 0.42, (half - 46) / 4),
     );
     u.button(
       'battle',

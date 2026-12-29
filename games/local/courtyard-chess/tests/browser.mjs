@@ -44,6 +44,34 @@ try {
   await p.enter();
   assert.equal((await p.state()).ads, false);
   await checkView();
+  const fresh = await phone(browser, id, {
+    url: server.base + id + '/',
+    offline: true,
+    label: 'first-wolf',
+    viewport: { width: 320, height: 568 },
+  });
+  try {
+    await fresh.enter();
+    await fresh.tap('人机对战');
+    const intro = await fresh.state();
+    for (const name of ['跳过引导', '自己选棋', '试下狼羊棋']) {
+      const hit = intro.hits.find((h) => h.id === name);
+      assert(hit && hit.w >= 44 && hit.h >= 44 && hit.x >= 0 && hit.x + hit.w <= intro.w);
+    }
+    await fresh.tap('试下狼羊棋');
+    await fresh.screen('play');
+    const wolf = (await fresh.state()).game;
+    assert.equal(wolf.variant, 'wolf-plain');
+    assert.equal(wolf.side, 0);
+    assert.equal(wolf.kind, 'practice');
+    assert(wolf.saved && wolf.tutorial > 0);
+    await fresh.steps('收起教学', '暂停', '返回首页', '人机对战');
+    const setup = await fresh.state();
+    assert(has(setup, '继续上局') && !has(setup, '试下狼羊棋'));
+    assert.deepEqual(fresh.errors, []);
+  } finally {
+    await fresh.clean();
+  }
   await p.steps('人机对战', '跳过引导');
   const pick = await p.state();
   assert(pick.text.includes('想玩哪种棋？'));

@@ -35,6 +35,7 @@ import {
   salvageContacts,
   objectiveText,
   navigationTarget,
+  campaignNotice,
   engagementHint,
   distanceText,
 } from './core/presentation';
@@ -1261,7 +1262,7 @@ export class UI {
             ? s.notice
                 .replace('扫描可干扰来袭导弹', '干扰可解除导弹追踪')
                 .replace('扫描干扰', '点按干扰')
-            : s.notice
+            : campaignNotice(s)
           : '';
     if (message) {
       this.plate(cx - 156, a.bottom - 55, 312, 25, '#102538dc', '', 4);

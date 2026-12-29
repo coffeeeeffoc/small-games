@@ -154,7 +154,7 @@ test('home is a sparse plaza while setup keeps both native scene windows uncover
   assert.equal(content.getChildByName('ThemePostcard'), undefined);
   assert.deepEqual(panel.snapshot().preview, { x: -80, y: -15, width: 300, height: 230 });
   assert.deepEqual(panel.snapshot().buttons.map(button => button.label), ['设置', '选择比赛  →', '生涯 / 领奖', '商店 / 升级']);
-  assert.ok(labels(content).includes('开赛'));
+  assert.ok(labels(content).includes('选赛道'));
   assert.ok(!labels(content).some(text => /已完赛|当前装备|成长|金币|下一站/.test(text)), 'details live on the career page');
   assert.deepEqual(button('选择比赛  →').position, { x: 280, y: -160, z: 0 });
   assert.deepEqual(button('生涯 / 领奖').position, { x: -390, y: -180, z: 0 });
@@ -163,7 +163,7 @@ test('home is a sparse plaza while setup keeps both native scene windows uncover
   tap('选择比赛  →');
   assert.ok(content.getChildByName('ThemePostcard'));
   assert.ok(labels(content).includes('出发！'));
-  assert.ok(!labels(content).includes('开赛'));
+  assert.ok(!labels(content).includes('选赛道'));
   assert.deepEqual(panel.snapshot().preview, { x: 234, y: 36, width: 404, height: 196 });
   assert.deepEqual(panel.snapshot().sceneryPreview, { x: -232, y: 36, width: 408, height: 196 });
   assert.deepEqual(panel.snapshot().buttons.filter(button => button.label.startsWith('下一')).map(button => [button.designX, button.designY]),

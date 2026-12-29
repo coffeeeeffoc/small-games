@@ -68,7 +68,18 @@ export async function loadAssets(web = false): Promise<GameAssets> {
     'plaza',
     'pursuit',
   ];
-  const [models, image, sky, portImage, stone, pics, sounds, archive] = await Promise.all([
+  const audio: GameAssets['audio'] = {};
+  const loadAudio = () =>
+    Promise.all(
+      cues.map(async (key) => {
+        try {
+          audio[key] = await load(key, cc.AudioClip, ['plaza', 'pursuit'].includes(key) ? '.mp3' : '.wav');
+        } catch {
+          // A missing cue should not prevent racing.
+        }
+      }),
+    );
+  const [models, image, sky, portImage, stone, pics, archive] = await Promise.all([
     load('city-models', cc.JsonAsset, '.json'),
     ...['walls', 'horizon', 'port', 'quay'].map((key) =>
       load(web ? key : key + '/texture', web ? cc.ImageAsset : cc.Texture2D, '.jpg'),
@@ -79,20 +90,11 @@ export async function loadAssets(web = false): Promise<GameAssets> {
         return [key, im.data || im];
       }),
     ),
-    Promise.all(
-      cues.map(async (key) => {
-        try {
-          return [
-            key,
-            await load(key, cc.AudioClip, ['plaza', 'pursuit'].includes(key) ? '.mp3' : '.wav'),
-          ];
-        } catch {
-          return [key, null];
-        }
-      }),
-    ),
     new Archive().open(),
+    web ? undefined : loadAudio(),
   ]);
+  // Let the first interactive frame and the service connection proceed on slow audio downloads.
+  if (web) void loadAudio();
   const texture = (asset: any) => {
     const t: cc.Texture2D = web ? new cc.Texture2D() : asset;
     if (web) t.image = asset;
@@ -105,7 +107,7 @@ export async function loadAssets(web = false): Promise<GameAssets> {
     horizon: texture(sky),
     port: texture(portImage),
     quay: texture(stone),
-    audio: Object.fromEntries(sounds),
+    audio,
     images: Object.fromEntries(pics),
     archive,
   };
@@ -329,7 +331,8 @@ export class ChaseGame {
     const playing = this.screen === 'running';
     const should =
       this.progress.music && this.inputCount > 0 && !this.hidden && !this.rewardPending;
-    const key = should ? (playing ? 'pursuit' : 'plaza') : '';
+    const wanted = playing ? 'pursuit' : 'plaza';
+    const key = should && this.assets.audio[wanted] ? wanted : '';
     if (key === this.track) return;
     this.track = key;
     this.music.stop();

@@ -347,17 +347,24 @@ export class Overwatch extends Component {
       this.hud.missionsOpen = true; this.hud.modalKey = 'rebuild';
     };
     const deadline = new Promise<boolean | 'offline'>(resolve => {
-      const timer = setTimeout(() => {
-        if (current()) {
-          timedOut = true;
-          online.cancelRanking?.();
-          this.servicesReady = undefined;
-          resolve('offline');
-        } else resolve(false);
-      }, 12000);
-      attempt.cancel = () => { clearTimeout(timer); resolve(false); };
+      // A pending identity lookup can use the local journal early. Once a run
+      // has been requested, keep the full confirmation window for its receipt.
+      const expire = () => {
+        if (!current() || timedOut) { resolve(false); return; }
+        timedOut = true;
+        online.cancelRanking?.();
+        this.servicesReady = undefined;
+        resolve('offline');
+      };
+      const connection = setTimeout(() => {
+        if (stage === 'services' && online.recorder?.startOffline) expire();
+      }, 3500);
+      const timer = setTimeout(expire, 12000);
+      attempt.cancel = () => { clearTimeout(connection); clearTimeout(timer); resolve(false); };
     });
     void Promise.race([start(), deadline]).catch(() => 'offline' as const).then(async ready => {
+      // The deadline applies to the service only, never to committing an offline journal.
+      attempt.cancel();
       if (ready === 'offline' && current()) ready = await offline();
       if (current()) { if (ready) begin(); else failed(); }
     }).catch(failed).finally(() => {

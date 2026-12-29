@@ -135,6 +135,16 @@ export function objectiveText(s: State) {
   }
   return `击落 ${s.kills}/${totalEnemies(s.mission)} · 波次 ${s.wave + 1}/${s.mission.waves.length}`;
 }
+// Replace only the opening wave titles, never a warning or a combat event.
+export function campaignNotice(s: State) {
+  const wave = s.mission.waves[s.wave];
+  if (s.mission.id !== 'dawn-patrol' || !wave) return s.notice;
+  const count = `${s.wave + 1}/${s.mission.waves.length}`;
+  if (s.notice !== `${count} · ${wave.label}`) return s.notice;
+  const tip = ['拖摇杆对准敌机，按住开火', '短点射，松开开火让机炮散热', '瞄准重机，锁定后发射导弹'][s.wave];
+  return tip ? `${count} · ${tip}` : s.notice;
+}
+
 export const distanceText = (metres: number) =>
   metres >= 1000 ? `${(metres / 1000).toFixed(1)}km` : `${Math.round(metres)}m`;
 export function engagementHint(s: State, point: { x: number; y: number; z: number }) {

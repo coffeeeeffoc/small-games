@@ -122,7 +122,7 @@ async function studyFlow() {
   const p = await phone();
   const capture = async (name) => shot(p, 'study-' + name);
   await capture('welcome');
-  await tap(p, '先选学习用途');
+  await tap(p, '切换学习用途');
   await capture('purpose');
   await tap(p, '课前预习');
   await capture('custom');
@@ -133,7 +133,7 @@ async function studyFlow() {
   await screen(p, 'home');
   assert.equal((await profile(p)).purpose, 'preview');
   assert.equal((await profile(p)).favorite[0], 'radio');
-  assert.equal(await by(p, '先选学习用途').count(), 0);
+  assert.equal(await by(p, '切换学习用途').count(), 0);
   await capture('home');
   await tap(p, '预习新词', '遮住释义', '选中 wave');
   await capture('overview');
@@ -180,7 +180,7 @@ async function studyFlow() {
   await tap(p, '学习日志 ›', '本周 ›');
   await capture('week');
   await tap(p, '返回', '返回', '首页', '设置', '重看引导');
-  await by(p, '先选学习用途').waitFor();
+  await by(p, '切换学习用途').waitFor();
   await tap(p, '跳过', '选词库');
   await capture('library');
   await p.context().close();

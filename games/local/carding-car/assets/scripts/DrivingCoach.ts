@@ -34,7 +34,7 @@ export class DrivingCoach {
     this.previousNitro = kart.nitroCooldown;
   }
 
-  hint(keyboard: boolean) {
+  hint(keyboard: boolean, laps = 3) {
     return [
       keyboard ? '1/5 起步：按住 W / ↑，加速到 32 km/h' : '1/5 起步：赛车自动加速，两手就位',
       keyboard
@@ -47,7 +47,7 @@ export class DrivingCoach {
       keyboard
         ? '5/5 氮气：直道按 Shift 冲刺，6 秒后可再用'
         : '5/5 氮气：直道点击氮气冲刺，6 秒后可再用',
-      '驾驶入门完成！沿赛道跑完 3 圈，挑战本机纪录',
+      `驾驶入门完成！跑完 ${laps} 圈，挑战本机纪录`,
     ][this.step];
   }
 }

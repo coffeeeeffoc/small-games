@@ -2,7 +2,14 @@ import { HEROES, GOODS, xpFor } from './progression.mjs';
 
 export function lesson(run, input, seen, tilt) {
   if (run.practice) return null;
-  if (!(seen & 16) && !run.clearedGaps) return [16, '听到双铃，点起跳', !!input.jump];
+  if (!(seen & 16) && !run.clearedGaps) {
+    // Ignore early and rejected taps. Move on to steering during a well-timed jump.
+    const gap = run.items.find((o) => o.type === 'gap' && !o.passed);
+    if (!(run.air > 0 && gap?.chimed)) {
+      const text = run.energy < run.stats.jumpCost ? '松开加速，回能再跳' : '等双铃或「现在起跳」再跳';
+      return [16, text, false];
+    }
+  }
   if (!(seen & 1) && run.d < 165)
     return [1, tilt ? '左右倾斜避晶' : '左右拖动避晶', Math.abs(input.steer) > 0.15];
   if (!(seen & 32) && run.d > 150 && run.d < 225) return [32, '点小圆印施技能', !!input.skill];
