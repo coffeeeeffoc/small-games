@@ -7,7 +7,7 @@
 
 /* The small-page illustrations are cropped from the approved references. */
 .records-button{position:absolute;right:75px;top:max(18px,var(--tap-top,env(safe-area-inset-top)));z-index:2}.records-button svg{fill:none;stroke-width:1.8}.records-button svg path{stroke-width:1.8}
-#home-page{background:linear-gradient(180deg,#e8ebd350,transparent 42%)}.home-title{margin-top:clamp(68px,11dvh,96px)}.home-title h1{color:#173f46;text-shadow:0 1px 0 #fff0c2,0 4px 12px #e4e9ca70}.home-title>span{color:#19484b;text-shadow:0 1px 5px #fff4dd;border-color:#2b646b60}.home-links{justify-content:center}.home-links #home-levels{width:80%;background:linear-gradient(145deg,#4d9087,#2a6967);border:2px solid #e2cf9d;color:#fff0cc;box-shadow:inset 0 2px 0 #afd0b57a,0 4px 0 #183f43}
+#home-page{background:linear-gradient(180deg,#e8ebd350,transparent 42%)}.home-title{margin-top:clamp(68px,11dvh,96px)}.home-title h1{color:#ffedac;text-shadow:0 3px 0 #143c3e,0 5px 0 #102e33,0 5px 12px #092729;-webkit-text-stroke:3px #103e40;paint-order:stroke fill}.home-title>span{color:#fff4c8;text-shadow:0 1px 3px #0a3337;border-color:#f6d99099;background:#153c42c4;border-radius:18px}.home-links{justify-content:center}.home-links #home-levels{width:80%;background:linear-gradient(145deg,#4d9087,#2a6967);border:2px solid #e2cf9d;color:#fff0cc;box-shadow:inset 0 2px 0 #afd0b57a,0 4px 0 #183f43}
 #tryout{margin:15px 7px 8px;padding:13px;background:#214b4bdd;border:1px solid #d8bb79;border-radius:17px}.tryout-label{margin-bottom:8px;font-size:11px}#tryout-choices button{background:#fff0d3;color:#315c56;border-color:#c9b083;min-height:44px}
 .pause-art{height:170px;border:2px solid #cbb079;border-radius:20px;background:url('./assets/art/pause-illustration.webp') center/cover;position:relative;margin:14px 0 44px;padding:0}.pause-art span{display:none}.pause-art p{position:absolute;bottom:-33px;width:100%;font-size:12px!important}
 .hint-art{height:156px;width:100%;font-size:0;border:2px solid #cbb079;border-radius:20px;margin:12px auto 24px;background:url('./assets/art/hint-illustration.webp') center/cover;box-shadow:0 4px 10px #9d885a40}.hint-text{min-height:140px;margin-bottom:20px!important}
@@ -34,3 +34,26 @@
 [data-tap-viewport] #home-settings { right: max(18px, var(--menu-inset)); }
 [data-tap-viewport] #home-records { right: calc(57px + max(18px, var(--menu-inset))); }
 [data-tap-viewport] .play-header { padding-right: max(0px, calc(var(--menu-inset) - 12px)); }
+
+/* Keep the same traveller as the playable scene. The illustration gets only
+   the space left by the title and actions and never receives touches. */
+#home-page::after {
+  content: "";
+  order: 1;
+  flex: 1;
+  min-height: 0;
+  pointer-events: none;
+  margin: 10px 0;
+  background: url('./assets/art/xiaocha.png') center / contain no-repeat;
+  filter: drop-shadow(0 6px 6px #172f34a8);
+}
+.home-actions { order: 2; }
+.home-title p { max-width: 100%; letter-spacing: 2px; }
+@media (orientation: landscape) and (max-height: 600px) {
+  #home-page { grid-template-rows: auto minmax(0, 1fr); padding-block: 18px; }
+  .home-title { grid-area: 1 / 1; }
+  .home-title h1 { font-size: clamp(40px, 15dvh, 65px); margin: 3px 0; }
+  .home-title p { padding-inline: 9px; letter-spacing: 1px; }
+  #home-page::after { grid-area: 2 / 1; align-self: stretch; margin-bottom: 0; }
+  .home-actions { grid-area: 1 / 2 / 3 / 3; }
+}
