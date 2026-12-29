@@ -1,5 +1,26 @@
 # 浪湾卡丁车上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/984547) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+漂移是最直接的卖点。联调发现联网测试包仍会隐藏好友，房间也可能连到旧网关。主页明确下一步选赛道，教学完成后按实际模式提示一圈或三圈。修正联网包隐藏好友和房间地址随旧构建走的问题。
+
+先展示海湾弯道和漂移火花，再放冰川、丹霞及城市路线。第 2 张为本轮浏览器联机实拍，两个独立测试玩家同场发车。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1254×1254](icon/kart-1254.png)
+- 宣传图　[JPG 1920×1080](promo/images/seaside-1920x1080.jpg)
+- 游戏截图　[1 · JPG 1280×720](gameplay/screenshots/seaside-2.jpg)、[2 · JPG 1920×1080 · 新](gameplay/screenshots/taptap/race-for-two-1920x1080.jpg)、[3 · JPG 1280×720](gameplay/screenshots/glacier-2.jpg)、[4 · JPG 1280×720](gameplay/screenshots/danxia-2.jpg)、[5 · JPG 1280×720](gameplay/screenshots/city-2.jpg)
+- 实机录屏　[MP4 1280×720 · 22.00 秒](gameplay/videos/seaside-1280x720.mp4)
+- 宣传片　[MP4 1280×720 · 18.00 秒](promo/videos/routes-1280x720.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · 本机直连 · 批次 `20261229T182920974Z-3e9c16` · SHA-256 `3c66413b7714191c0e3f0287fab568f2202bff67b29bc1b5363b8d6ef7e4efa6`。
+
+Chrome 触控验证通过。单人进入赛道。另用两个独立浏览器上下文建房、加入、准备、同场发车，双方都有 WebSocket 收发，未跑完全程。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap H5 顶部适配**
 
 [TapTap 后台](https://developer.taptap.cn/v3/492506/app/984547/store/update) `V-20261103`，H5 `999693`，包体 `388271`，已上线。首页入口与驾驶界面在换算画布比例后避开胶囊。平台曾提示有可继续提审的资质待办，未改动资质声明。

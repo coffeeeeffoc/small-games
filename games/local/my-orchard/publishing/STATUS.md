@@ -1,5 +1,26 @@
 # 我的果园 · 上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1182956) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+风景、猫狗和种植容易盖过进园马上能摘果这一点。开园礼显示已选好的组合和直接安家后的采摘动作。
+
+采摘近景先于风景，接上走动和猫狗互动，日记靠后。首张为从本轮浏览器测试包直接截取的苹果采摘近景。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/orchard.png)
+- 宣传图　[JPG 1440×1440](promo/images/cover.jpg)、[JPG 1920×1080](promo/images/promo.jpg)
+- 游戏截图　[1 · JPG 720×1280 · 新](gameplay/screenshots/taptap/apple-close-720x1280.jpg)、[2 · JPG 720×1280](gameplay/screenshots/cherry.jpg)、[3 · JPG 720×1280](gameplay/screenshots/walk.jpg)、[4 · JPG 720×1280](gameplay/screenshots/cat.jpg)、[5 · JPG 720×1280](gameplay/screenshots/dog.jpg)、[6 · JPG 720×1280](gameplay/screenshots/rider.jpg)、[7 · JPG 720×1280](gameplay/screenshots/blossom.jpg)、[8 · JPG 720×1280](gameplay/screenshots/boat.jpg)、[9 · JPG 720×1280](gameplay/screenshots/journal.jpg)
+- 实机录屏　[MP4 720×1280 · 32.55 秒](gameplay/videos/picking.mp4)
+- 宣传片　[MP4 1280×720 · 32.50 秒](promo/videos/orchard.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T173418600Z-cfaf9c` · SHA-256 `5227b94555dbbb8f065362bb9415a1da69ece9af8add6bfd8ee8ed72af6b4b8b`。
+
+Chrome 触控验证通过。选好开园礼并安家，靠近果树，对准后摘得首果，果篮数量增加。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap 胶囊位置延迟更新**
 
 [TapTap 后台](https://developer.taptap.cn/v3/492506/app/1182956/store/update) `V-20261226`，H5 `1001486`，包体 `389239`，已上线。按授权将待发包 `387960` 换为补齐动态修复的新包，过审后立即发布。另在 320×568 依次进入果园、牧场和鱼塘，复测两种胶囊位置。

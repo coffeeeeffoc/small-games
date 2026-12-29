@@ -1,5 +1,26 @@
 # 词屿上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/987557) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+功能列表很长，第一次使用容易以为要先配置学习计划。首页说明可以直接练习，学习用途是可选的切换入口。
+
+用拼写、配对、词卡说明具体怎么学，日历放在练习之后。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/ciyu-1024.png)
+- 宣传图　[JPG 1920×1080](promo/images/ciyu-landscape.jpg)、[JPG 1440×1440](promo/images/ciyu-square.jpg)
+- 游戏截图　[1 · PNG 1080×1920](gameplay/screenshots/01-tiles.png)、[2 · PNG 1080×1920](gameplay/screenshots/04-spelling.png)、[3 · PNG 1080×1920](gameplay/screenshots/05-pairs.png)、[4 · PNG 1080×1920](gameplay/screenshots/02-card.png)、[5 · PNG 1080×1920](gameplay/screenshots/06-context.png)、[6 · PNG 1080×1920](gameplay/screenshots/09-calendar.png)
+- 实机录屏　[MP4 1080×1920 · 42.67 秒](gameplay/videos/ciyu-six-words-1080x1920.mp4)
+- 宣传片　[MP4 1440×810 · 30.60 秒](promo/videos/ciyu-journey-1440x810.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T174458405Z-1d4f14` · SHA-256 `fc2725f664b91de7cffe0f86c3a513cbb38941c13cc6354ef0d797263e4fa829`。
+
+Chrome 触控验证通过。跳过用途设置，直接开始学习。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 ## 2.4.0 图标与辅助文字
 
 - 北京时间 2026-12-27。游戏提交 `bacbe6e404938fa28317dab79b5c7cde3542335d`。图标主导分组入口，浅色文字辅助说明。详见[画面对照](../docs/design/voyage/study/review.html)和[触控复测](../docs/design/voyage/validation.md)。

@@ -1,5 +1,26 @@
 # 空间俄罗斯方块上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1191893) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+双人合作文案容易让一个人来的玩家以为得先找搭档。在首页区分选关挑战和直接开始的经典无尽。
+
+至少一张侧视图和一张连消图在前，双人分工放第三张。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/taptap/orbit-1024.png)
+- 宣传图　[JPG 1920×1080](promo/images/taptap/orbit-landscape-1920x1080.jpg)、[JPG 1440×1440](promo/images/taptap/orbit-square-1440x1440.jpg)
+- 游戏截图　[1 · JPG 720×1280](gameplay/screenshots/taptap/20261221/02-orbit.jpg)、[2 · JPG 720×1280](gameplay/screenshots/taptap/20261221/06-combo.jpg)、[3 · JPG 720×1280](gameplay/screenshots/taptap/20261221/04-together.jpg)、[4 · JPG 720×1280](gameplay/screenshots/taptap/20261221/01-fold.jpg)、[5 · JPG 720×1280](gameplay/screenshots/taptap/20261221/05-relay.jpg)
+- 实机录屏　[MP4 720×1280 · 25.97 秒](gameplay/videos/taptap/layer-master-720x1280.mp4)
+- 宣传片　[MP4 1920×1080 · 45.50 秒](promo/videos/taptap/orbit-20261221-1080p.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T174532486Z-4b378d` · SHA-256 `17d0a35523685e1d25f75bf35cc89a46a87749a69dc3ecccac6266ebe090aa26`。
+
+Chrome 触控验证通过。从选关挑战进入第一题。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · 下一关修复**
 
 [TapTap 版本记录](https://developer.taptap.cn/v3/492506/app/1191893/store/version-records) `V-20261227-1`，H5 `1001576`，包体 `389284`，已过审并上线。竖屏，激励广告与正式服务开启。04:11（北京时间）核对版本记录，当前版本为「已上线」，前一版 `V-20261227` 为「已发布」。

@@ -1,5 +1,26 @@
 # 围捕小队上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/982507) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+同为街区追逃，单看海湾围捕的题材很难和实时版区分。加载时显示真实资源进度和第一步走法，保留原关卡与续局规则。
+
+首图显示可走路口和剩余出口，开头强调轮流走，和街区围捕区分。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1254×1254](icon/icon.png)
+- 宣传图　[JPG 1440×1440](promo/images/cover-1440x1440.jpg)、[JPG 1920×1080](promo/images/cover-1920x1080.jpg)
+- 游戏截图　[1 · JPG 780×1688](gameplay/screenshots/01-patrol-780x1688.jpg)、[2 · JPG 780×1688](gameplay/screenshots/03-pursuit-780x1688.jpg)、[3 · JPG 780×1688](gameplay/screenshots/02-trial-780x1688.jpg)、[4 · JPG 780×1688](gameplay/screenshots/04-duel-780x1688.jpg)
+- 实机录屏　[MP4 780×1688 · 27.57 秒](gameplay/videos/gameplay-780x1688.mp4)
+- 宣传片　[MP4 1280×720 · 20.53 秒](promo/videos/promo-1280x720.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T173418600Z-cfaf9c` · SHA-256 `be4d4ca8e330f763839f65fcd67a3ad8e1dceae19b47f22b02d403a8fc83a7f6`。
+
+Chrome 触控验证通过。进入第 1 张地图，选择队员并走到相邻路口。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap H5 顶部适配**
 
 复用共享布局，居中胶囊下实点设置和每日任务均能打开。仅作为布局回归，不上传或提审。

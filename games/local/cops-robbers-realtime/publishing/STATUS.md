@@ -1,5 +1,26 @@
 # 别跑！街区围捕上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/980554) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+和回合版的题材相近，实时追逃需要一开场就告诉双方下一步怎么操作。出发前按追方、逃方或同机模式分别提示第一步操作。
+
+桥口包抄和动态路线在前，开头就让玩家知道行动不会等回合。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1254×1254](icon/icon.png)
+- 宣传图　[JPG 1440×1440](promo/images/cover-1440x1440.jpg)、[JPG 1920×1080](promo/images/cover-1920x1080.jpg)
+- 游戏截图　[1 · JPG 1688×780](gameplay/screenshots/02-bridge-1688x780.jpg)、[2 · JPG 1688×780](gameplay/screenshots/01-pursuit-1688x780.jpg)、[3 · JPG 1688×780](gameplay/screenshots/04-intercept-1688x780.jpg)、[4 · JPG 1688×780](gameplay/screenshots/03-streets-1688x780.jpg)
+- 实机录屏　[MP4 1688×780 · 26.61 秒](gameplay/videos/gameplay-1688x780.mp4)
+- 宣传片　[MP4 1280×720 · 20.80 秒](promo/videos/promo-1280x720.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T173418600Z-cfaf9c` · SHA-256 `75050bf16b9ffa495addc6491a8487ee4874b4055f1d439ebb14d4bf4cf8ec14`。
+
+Chrome 触控验证通过。出发后指挥队员移向路口，再原地守候。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap H5 顶部适配**
 
 复用共享布局，横屏与竖屏分别检查十组。居中胶囊下实点设置和每日任务均能打开。仅作为布局回归，不上传或提审。

@@ -1,5 +1,26 @@
 # 童年石子棋 · 上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1199571) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+怀旧场景有辨识度，初次在多种民间棋里选规则仍有门槛。首次人机对战可直接试下狼羊棋，已有棋局优先续局。
+
+先给狼羊棋残局，再展示散窑和别的棋种，说明有多少种玩法。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/courtyard.png)
+- 宣传图　[JPG 1440×1440](promo/images/friends.jpg)、[JPG 1920×1080](promo/images/summer.jpg)
+- 游戏截图　[1 · PNG 720×1280](gameplay/screenshots/01-wolf-chain.png)、[2 · PNG 720×1280](gameplay/screenshots/03-kiln.png)、[3 · PNG 720×1280](gameplay/screenshots/02-gourd.png)、[4 · PNG 720×1280](gameplay/screenshots/09-dragon.png)、[5 · PNG 720×1280](gameplay/screenshots/04-cat.png)、[6 · PNG 720×1280](gameplay/screenshots/07-horn.png)
+- 实机录屏　[MP4 720×1280 · 42.80 秒](gameplay/videos/wolf.mp4)
+- 宣传片　[MP4 1280×720 · 53.23 秒](promo/videos/after-school.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T173418600Z-cfaf9c` · SHA-256 `7c39fb05ea968556312bd3d2706fa30eeff1aaef708ce615e3b58815e4fb35be`。
+
+Chrome 触控验证通过。首次人机直达狼羊棋，走子后电脑回应。暂停回首页再续局，保留双方两手棋。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap H5 顶部适配**
 
 [TapTap 后台](https://developer.taptap.cn/v3/492506/app/1199571/store/update) `V-20261224`，H5 `999298`，包体 `388050`，已上线。首页资料、金币与信箱按可用宽度排布。320×568 居中胶囊下点击金币进入每日任务，首次进入的引导仍可操作。

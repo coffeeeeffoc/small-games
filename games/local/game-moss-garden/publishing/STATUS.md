@@ -1,5 +1,26 @@
 # 一行一只兔上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1000893) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+标题已说明主要规则，第一只兔放下后还要自己发现斜角约束。第一关正确放下首兔后，补充邻格推理提示，不自动揭示答案。
+
+第一张就能看见格子约束，后续用不同棋盘展示难度。首张直接截自本轮浏览器测试包，展示首兔之后的邻格提示。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/moon-1024.png)
+- 宣传图　[JPG 1440×1440](promo/images/meadow-1440.jpg)、[JPG 1920×1080](promo/images/meadow-1920x1080.jpg)
+- 游戏截图　[1 · JPG 720×1280 · 新](gameplay/screenshots/taptap/first-clue-720x1280.jpg)、[2 · PNG 720×1280](gameplay/screenshots/04-challenge-720x1280.png)、[3 · PNG 720×1280](gameplay/screenshots/02-daily-720x1280.png)、[4 · PNG 720×1280](gameplay/screenshots/03-race-720x1280.png)、[5 · PNG 720×1280](gameplay/screenshots/05-complete-720x1280.png)
+- 实机录屏　[MP4 720×1280 · 41.97 秒](gameplay/videos/single-board-720x1280.mp4)
+- 宣传片　[MP4 1280×720 · 35.70 秒](promo/videos/moon-trailer-1280x720.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · 单机 · 批次 `20261229T175952702Z-3809e9` · SHA-256 `9ebb6b2268799fe6dc0e480596f63e84e3fe242c96739e94ac9d3e231cd5a321`。
+
+Chrome 触控验证通过。放下首兔触发第二条线索，正确放完四只兔后进入第 2 关。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap H5 顶部适配**
 
 [TapTap 后台](https://developer.taptap.cn/v3/492506/app/1000893/store/update) `V-20261226`，H5 `999633`，包体 `388239`，已上线。首页与二级页同步更新胶囊旁的按钮位置和触区。

@@ -1,5 +1,26 @@
 # 乌龙城 · 上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/987537) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+商店标签含知识问答，游戏却要求直接触碰和拖动机关。旧图没有把反常行为放在前面。首页加入小岔和操作提示，增强标题对比度。平板横屏并排显示场景和操作区，补通本地身份接口。
+
+公开标签含知识问答，实际是触控机关解谜。优先申请更贴切的机关或解谜标签，用角色和风扇的互动取代单人站姿。两张风扇封面用原角色与游戏机关作参考，由 AI 辅助绘制，仅作宣传图。五张截图和 26 秒无声宣传片取自本轮浏览器测试包，保留原风扇关实录。备选配乐未能保存，成片无音轨。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[JPG 1024×1024](icon/icon-1024.jpg)
+- 宣传图　[JPG 1920×1080 · 新](promo/images/taptap/fan-1920x1080.jpg)、[JPG 1440×1440 · 新](promo/images/taptap/fan-1440x1440.jpg)
+- 游戏截图　[1 · JPG 1280×720 · 新](gameplay/screenshots/taptap/01-run-door-1280x720.jpg)、[2 · JPG 1280×720 · 新](gameplay/screenshots/taptap/02-heavy-1280x720.jpg)、[3 · JPG 1280×720 · 新](gameplay/screenshots/taptap/03-wind-1280x720.jpg)、[4 · JPG 1280×720 · 新](gameplay/screenshots/taptap/04-lift-shy-1280x720.jpg)、[5 · JPG 1280×720 · 新](gameplay/screenshots/taptap/05-remote-close-1280x720.jpg)
+- 实机录屏　[MP4 1280×720 · 29.88 秒](gameplay/videos/fan-1280x720.mp4)
+- 宣传片　[MP4 1280×720 · 26.00 秒 · 新](promo/videos/taptap/four-quirks-1280x720.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · 本机直连 · 批次 `20261229T182920974Z-3e9c16` · SHA-256 `31f3fdf1e9508018718eea25189c2497e15195ab35c962964d103dbb2ad4b033`。
+
+Chrome 触控验证通过。实际解开第 1、2、21、25、26 关并看到结果。另测 320×568 至 1280×720 共六种视窗和多指旋转。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 - 游戏为 `wulong-city` · 《乌龙城》。更新于 2026-12-27（北京时间）。
 - 目标为 TapTap H5 横屏正式构建。源码 `e0decdc89e7838307402b640366e7f9492d01354`，构建批次 `20261226T161318343Z-0af174`。H5 版本 `999300`，包体 `388053`。
 - 第 21 关已跑通。接通风扇并调整朝向，按住移动穿过机关，结算后再玩一次。见[复审实录](gameplay/videos/fan-1280x720.mp4)。

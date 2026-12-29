@@ -1,5 +1,26 @@
 # 子弹花园 · 晨露温室上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1000882) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+空场图看不出弹幕密度。玩家观察几秒才滑动，可能错过按时间消失的提示。首次滑动后留出时间说明自动开火，技能蓄满时优先提示拖放，提示同步给读屏。
+
+战斗密集帧做第一张，展示走位和技能覆盖，撤掉空场截图。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/dew.png)
+- 宣传图　[JPG 1440×1440](promo/images/dew-square.jpg)、[JPG 1920×1080](promo/images/dew-wide.jpg)
+- 游戏截图　[1 · JPG 720×1280](gameplay/screenshots/dew/dew-03.jpg)、[2 · JPG 720×1280](gameplay/screenshots/dew/dew-04.jpg)、[3 · JPG 720×1280](gameplay/screenshots/dew/dew-01.jpg)、[4 · JPG 720×1280](gameplay/screenshots/dew/dew-06.jpg)、[5 · JPG 720×1280](gameplay/screenshots/dew/dew-05.jpg)
+- 实机录屏　[MP4 720×1280 · 41.50 秒](gameplay/videos/dew-garden.mp4)
+- 宣传片　[MP4 1920×1080 · 26.00 秒](promo/videos/dew-trailer.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · 单机 · 批次 `20261229T183358648Z-3be489` · SHA-256 `c9b6c923f37a5568e15665c54d8e8d17d9cc260b46a090c3203e7eaa5814651e`。
+
+Chrome 触控验证通过。等 3 秒再移动仍收到自动开火提示，点按冲刺。另用挑战局蓄满技能并拖放一次。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap 胶囊位置延迟更新**
 
 [TapTap 后台](https://developer.taptap.cn/v3/492506/app/1000882/store/update) `V-20261227`，H5 `1000774`，包体 `388856`，已上线。

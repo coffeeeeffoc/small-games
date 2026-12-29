@@ -1,5 +1,26 @@
 # 克朗棋上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1191890) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+从大堂决定桌型到理解反向拉杆，第一杆前要做多次选择。首页可直接试打首杆，也能自选玩法。本机续局和联网房间保持优先。
+
+首图展示双进袋，后接开球和磁力机关，减少大厅说明。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/红后-1024.png)
+- 宣传图　[JPG 1440×1440](promo/images/taptap/carrom-1440x1440.jpg)、[JPG 1920×1080](promo/images/taptap/carrom-1920x1080.jpg)
+- 游戏截图　[1 · JPG 1080×1920](gameplay/screenshots/taptap/20261221/06-double-pocket.jpg)、[2 · JPG 1080×1920](gameplay/screenshots/taptap/20261221/01-break.jpg)、[3 · JPG 1080×1920](gameplay/screenshots/taptap/20261221/03-magnets.jpg)、[4 · JPG 1080×1920](gameplay/screenshots/taptap/20261221/05-ice.jpg)、[5 · JPG 1080×1920](gameplay/screenshots/taptap/20261221/02-four-players.jpg)、[6 · JPG 1080×1920](gameplay/screenshots/taptap/20261221/07-practice.jpg)
+- 实机录屏　[MP4 1080×1920 · 21.13 秒](gameplay/videos/taptap/four-in-a-row-1080x1920.mp4)
+- 宣传片　[MP4 1920×1080 · 37.00 秒](promo/videos/taptap/carrom-20261221-1080p.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T181300866Z-869295` · SHA-256 `2560c5ad999c92e42d0e372d1175334b694a1f2761fef356aa62fd18940ce86f`。
+
+Chrome 触控验证通过。回拉松手完成首杆并三星结算，教学开始与结束都收到服务回执。在 320 和 390 宽的竖屏另测自选经典桌，取消后出杆只计一次。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap H5 顶部适配**
 
 [TapTap 后台](https://developer.taptap.cn/v3/492506/app/1191890/store/update) `V-20261226`，H5 `999684`，包体 `388265`，已上线。维持后台原有的广告关闭设置，校验桌面边距和控件命中区域。

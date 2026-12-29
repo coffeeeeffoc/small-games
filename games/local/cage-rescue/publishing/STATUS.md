@@ -1,5 +1,26 @@
 # 打破笼子接住人 · 上架基础资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1000885) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+看懂打球很容易，球和伞同时落下时不清楚先往哪边接。首次救援按最近落地者的实际预测落点提示左、右或对准，接住再结束。
+
+先放多伞同时下落，再展示雷翼与分裂球，排除商店和转盘图。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/sky-1024.png)
+- 宣传图　[JPG 1440×1440](promo/images/sky-1440x1440.jpg)、[JPG 1920×1080](promo/images/sky-1920x1080.jpg)
+- 游戏截图　[1 · JPG 780×1688](gameplay/screenshots/sky-02-parachutes.jpg)、[2 · JPG 780×1688](gameplay/screenshots/sky-01-bolt.jpg)、[3 · JPG 780×1688](gameplay/screenshots/sky-04-split.jpg)、[4 · JPG 780×1688](gameplay/screenshots/sky-03-rose.jpg)、[5 · JPG 780×1688](gameplay/screenshots/sky-05-race.jpg)
+- 实机录屏　[MP4 780×1688 · 19.07 秒](gameplay/videos/sky-rescue-780x1688.mp4)
+- 宣传片　[MP4 1920×1080 · 23.60 秒](promo/videos/sky-1920x1080.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T174458405Z-1d4f14` · SHA-256 `8847a289882f181c8ec90dc57267993cb05d48622ca961147cc6323eccf4ec88`。
+
+Chrome 触控验证通过。开始救援，发球并横向移动救生艇。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap H5 顶部适配**
 
 [TapTap 后台](https://developer.taptap.cn/v3/492506/app/1000885/store/update) `V-20261226`，H5 `999688`，包体 `388266`，已上线。首页与局内按局部遮挡计算可用区域，保留左右贴边操作。

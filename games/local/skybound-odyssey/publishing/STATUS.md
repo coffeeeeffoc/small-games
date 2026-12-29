@@ -1,5 +1,26 @@
 # 无界滑行 · 上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1188194) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+关键动作依赖风铃，静音浏览时容易错过起跳。起跳有声音与文字双提示，成功跨越才记为学会。
+
+鹰背和云隙先出现，再展示雪岭、瀑布、列车和星空。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/courier-1024.png)
+- 宣传图　[JPG 1920×1080](promo/images/skybound-1920x1080.jpg)
+- 游戏截图　[1 · JPG 1920×1080](gameplay/screenshots/04-cloud-1920x1080.jpg)、[2 · JPG 1920×1080](gameplay/screenshots/01-snow-1920x1080.jpg)、[3 · JPG 1920×1080](gameplay/screenshots/03-falls-1920x1080.jpg)、[4 · JPG 1920×1080](gameplay/screenshots/06-rail-1920x1080.jpg)、[5 · JPG 1920×1080](gameplay/screenshots/09-rift-1920x1080.jpg)、[6 · JPG 1920×1080](gameplay/screenshots/10-orbit-1920x1080.jpg)
+- 实机录屏　[MP4 1920×1080 · 93.62 秒](gameplay/videos/tilt-journey-1920x1080.mp4)
+- 宣传片　[MP4 1920×1080 · 40.40 秒](promo/videos/skybound-1920x1080.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T174458405Z-1d4f14` · SHA-256 `87979a2f2e929a6abf7225bd3d22bae6b7bb0715e12d48850d48166d3232593d`。
+
+Chrome 触控验证通过。看到双铃起跳文字，按时跳过云隙并进入转向教学。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap H5 顶部适配**
 
 [TapTap 后台](https://developer.taptap.cn/v3/492506/app/1188194/store/update) `V-20261222`，H5 `999299`，包体 `388051`，已上线。首页与驿站按胶囊位置调整头像、金币和操作区，保留真实屏幕边距。

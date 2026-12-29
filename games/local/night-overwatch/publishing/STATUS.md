@@ -1,5 +1,26 @@
 # 夜航守望 · 交付状态
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/987511) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+公开评价有进不了关卡和想开镜的反馈。有人在更新后补充已能进关。单人入口和触控教学提示双指放大、单指瞄准。连接身份服务超过 3.5 秒时尝试本地记录，已发出的开局请求保留 12 秒确认窗口。
+
+宣传图和前三张先交代护送、热像和移动目标，减少选关及结算图。关注量高，优先排查能否真正开局。第 2、4 张是 1.1.23 浏览器实战截图。只对本地网关登记了该构建，未改生产许可清单。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/icon-1024.png)
+- 宣传图　[JPG 1920×1080](promo/images/night-convoy-20261227-1920x1080.jpg)
+- 游戏截图　[1 · PNG 1920×1080](gameplay/screenshots/2026-11-07-garrison/infantry-1920.png)、[2 · JPG 1920×1080 · 新](gameplay/screenshots/taptap/burst-1920x1080.jpg)、[3 · PNG 1280×720](gameplay/screenshots/2026-11-04-support/thermal-1280.png)、[4 · JPG 1920×1080 · 新](gameplay/screenshots/taptap/night-sight-1920x1080.jpg)
+- 实机录屏　[MP4 1920×1080 · 89.91 秒](gameplay/videos/night-overwatch-army-2026-11-07-1920x1080.mp4)
+- 宣传片　[MP4 1920×1080 · 30.00 秒](promo/videos/night-overwatch-action-2026-11-05-1920x1080.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 1.1.23 · 本机直连 · 批次 `20261229T183647975Z-d949ad` · SHA-256 `89c54e3c0c06d8e4aad77ba8ae4c9c5c6f2ca935bc53e32334f29ec1ea307156`。
+
+Chrome 触控验证通过。正常联网、登录延迟、开局确认延迟及断网均能开局，恢复后核对本地记录同步。实战切换三种成像，双指从 1 倍放大至约 4.33 倍。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 ## 2026-12-27 · TapTap H5 顶部适配
 
 - 横屏版 1.1.20，源码 `6b508f1aee6d928a1e641ac56d5364b1cebed68d`，[后台](https://developer.taptap.cn/v3/492506/app/987511/store/update)版本 `V-20261226`，H5 `999629`，包体 `388238`。ZIP 的 SHA-256 为 `3f8b49c01e31a5d27a4829b42d5f04f89966e396f3f715d390dc3dbc6a9ef70e`，本机归档于 `outputs/archives/20261227-388238/`。

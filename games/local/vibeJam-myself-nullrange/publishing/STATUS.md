@@ -1,5 +1,26 @@
 # 零域上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1206035) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+原简介有追击，六架可直接试飞的区别靠后。实录开头残留任务页。晨雾巡航改成三波分步提示，保留临时告警。
+
+先亮追击准星，再展示导弹锁定和山脊。六架试飞挪到首段。从已有实录剪去开头约 0.2 秒的任务界面，保留原声。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/sortie-1024.png)
+- 宣传图　[JPG 1920×1080](promo/images/sortie-1920x1080.jpg)
+- 游戏截图　[1 · PNG 1280×720](gameplay/screenshots/sortie-01-pursuit.png)、[2 · PNG 1280×720](gameplay/screenshots/sortie-04-lock.png)、[3 · PNG 1280×720](gameplay/screenshots/sortie-05-ridge.png)、[4 · PNG 1280×720](gameplay/screenshots/sortie-02-pass.png)、[5 · PNG 1280×720](gameplay/screenshots/sortie-03-intercept.png)
+- 实机录屏　[MP4 1280×720 · 29.29 秒 · 新](gameplay/videos/taptap/dawn-opening-1280x720.mp4)
+- 宣传片　[MP4 1280×720 · 25.90 秒](promo/videos/sortie-trailer.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · 本机直连 · 批次 `20261229T175656268Z-c1c351` · SHA-256 `dd8c0efc9c88fa3b5c20d3fff819d03ce4e0ee3860189438e57b3a0f2ef08f43`。
+
+Chrome 触控验证通过。出击后拖动摇杆，战机进入操控状态。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-29 · 盘面试转、在线玩家与约战**
 
 首页底部第二项「转盘」、第五项「在线玩家」常显名称。轻点盘面空转一圈，不消耗金币和次数，也不发奖。正式抽奖先加速，再减速停在回执对应的奖格。点开在线玩家的名片可发送预设短语、加好友或公开开房约战。

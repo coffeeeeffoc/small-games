@@ -1,5 +1,26 @@
 # 小贼哪里跑 · 上架资料
 
+## 2026-12-30 · TapTap dev1 候选（未提审）
+
+[商店页](https://www.taptap.cn/app/1003107) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
+
+实录闪过上一局结算。启动时慢音频会拖住开始按钮。网页不再等待 14 段可选音频再开放操作，晚到的音乐就绪后按设置播放。
+
+实录先放越障，去掉开头上一场的结算，图集先跳跃再下滑。从已有实录剪去开头约 0.2 秒的上局结算，保留原声。
+
+- 文案　[一句话](copy/taptap/20261230/tagline.md)、[游戏介绍](copy/taptap/20261230/introduction.md)、[开发者的话](copy/taptap/20261230/developer-note.md)
+- 图标　[PNG 1024×1024](icon/harbor.png)
+- 宣传图　[JPG 1440×1440](promo/images/harbor-square.jpg)、[JPG 1920×1080](promo/images/harbor-wide.jpg)
+- 游戏截图　[1 · JPG 720×1280](gameplay/screenshots/harbor-01-overpass.jpg)、[2 · JPG 720×1280](gameplay/screenshots/harbor-02-slide.jpg)、[3 · JPG 720×1280](gameplay/screenshots/harbor-05-pursuit.jpg)、[4 · JPG 720×1280](gameplay/screenshots/harbor-03-duel.jpg)、[5 · JPG 720×1280](gameplay/screenshots/harbor-08-lighthouse.jpg)、[6 · JPG 720×1280](gameplay/screenshots/harbor-07-recapture.jpg)
+- 实机录屏　[MP4 720×1280 · 29.40 秒 · 新](gameplay/videos/taptap/harbor-opening-720x1280.mp4)
+- 宣传片　[MP4 1280×720 · 26.67 秒](promo/videos/harbor-race-1280x720.mp4)
+
+本轮已提供并逐件核对以上八类。图片读取尺寸并看图，视频解码并抽帧，沿用素材保留原始录制环境。图集按建议顺序排列。
+
+TapTap H5 测试包 · SakuraFrp · 批次 `20261229T174532486Z-4b378d` · SHA-256 `56cd726ed5cc53a2cba48c9a693ce3181babfde6420771927bfb707aeff46abd`。
+
+Chrome 触控验证通过。模拟 14 段音频都未返回，已能开始追捕、上滑跳跃并前进。开发模式和广告关闭，未在 TapTap 客户端、真机或生产服验证。
+
 **2026-12-27 · TapTap H5 顶部适配**
 
 [TapTap 后台](https://developer.taptap.cn/v3/492506/app/1003107/store/update) `V-20261226`，H5 `999829`，包体 `388340`，已上线。另处理 WebGL 改变尺寸后的贴图失效。普通 Web 复测改变窗口大小后仍可见，微信保留原贴图生命周期。
