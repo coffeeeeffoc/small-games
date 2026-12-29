@@ -27,6 +27,8 @@ try {
     assert(!initial.buttons.some((b) => b.id === 'move'), 'the fixed stick has no touch target');
     assert.equal(initial.controls.swipeOrigin, null);
     assert.equal(initial.controls.swipeHint, '滑动屏幕移动，松手停下');
+    // A player who reads the first reminder still gets time to read the next one.
+    if (width === 320) await advance(3);
     const area = initial.viewport.battle;
     const j = { x: width * 0.5, y: area.y + area.h - 31 };
     let before = initial.state.player;
@@ -47,6 +49,8 @@ try {
     assert(a.state.player.x > before.x + 15, 'drag over opening text moves the character');
     assert.equal(a.controls.swipeOrigin.x, width - 12 - 18, 'the dial follows a long swipe');
     assert.equal(a.controls.swipeHint, '');
+    assert.match(a.controls.actionHint, /自动开火/);
+    assert((await p.locator('[role=status]').allTextContents()).includes(a.controls.actionHint));
     before = a.state.player;
     await s.touch('touchMove', 1, { x: width - 52, y: j.y });
     await advance();

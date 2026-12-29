@@ -45,7 +45,10 @@ try {
   for (const viewport of [
     { width: 320, height: 568 },
     { width: 390, height: 844 },
+    { width: 568, height: 320 },
     { width: 844, height: 390 },
+    { width: 1024, height: 768 },
+    { width: 1280, height: 720 },
   ]) {
     const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
     const page = await context.newPage();
@@ -95,6 +98,12 @@ try {
     await pageIs(page, 'play');
     await expect(page.locator('#home-levels')).toBeHidden();
     await touchTargets(page, ['#left', '#right', '#jump', '#hint', '#pause', '#menu']);
+    if (viewport.width > viewport.height) {
+      const stage = await page.locator('#stage').boundingBox();
+      const controls = await page.locator('.controls').boundingBox();
+      assert(stage.x + stage.width <= controls.x, 'landscape controls should sit beside the board');
+      assert(Math.abs(stage.width / stage.height - 480 / 520) < 0.015, 'preserve scene proportions');
+    }
     await expect(page.locator('#pause')).toHaveAccessibleName('暂停');
     assert(!/[Ⅱπ⏸]|\|\|/.test(await page.locator('#pause').textContent()));
     await screenshot(page, `${viewport.width}-play`);

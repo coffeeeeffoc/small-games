@@ -79,7 +79,12 @@ export class BulletGarden extends Component {
   catalog = 'plants';
   presses = new Map<number, Press>();
   moveTouch: number | null = null;
-  private readonly movedRuns = new WeakSet<object>();
+  private readonly firstMoveAt = new WeakMap<object, number>();
+  private actionHint = '';
+  private rememberMove() {
+    const state = this.session.state;
+    if (state && !this.firstMoveAt.has(state)) this.firstMoveAt.set(state, state.time);
+  }
   swipeHint = '';
   skillTouch: number | null = null;
   private skillTip: { index: number; until: number } | null = null;
@@ -467,6 +472,7 @@ export class BulletGarden extends Component {
         .map((p) => p.control),
     );
     this.swipeHint = '';
+    this.actionHint = '';
     u.scene = s.profile.journal.equipped.scene;
     u.begin(s.screen === 'playing' || s.screen === 'lesson', s.screen);
     if (!u.ready) {
@@ -494,6 +500,7 @@ export class BulletGarden extends Component {
       const notice =
         this.skillTip ||
         this.swipeHint ||
+        this.actionHint ||
         this.aim ||
         u.controls.some((c) => c.id.startsWith('skip:'));
       const inset = s.screen === 'lesson' && u.landscape ? 116 : notice ? 56 : 0;
@@ -633,7 +640,11 @@ export class BulletGarden extends Component {
       u.heading(this.skillHint, w / 2 + 15, y, 15, width - 48);
     } else if (settings.hints && !this.practice) {
       const y = edge - 31;
-      if (s.time < 5 && !this.movedRuns.has(s)) {
+      const moved = this.firstMoveAt.get(s);
+      const showCast =
+        !this.guided('cast') &&
+        s.skillSlots.some((slot: any) => slot.energy >= SKILLS[slot.kind].energyMax);
+      if (s.time < 5 && moved === undefined) {
         // The tip is paint only. A drag right on the text also starts movement.
         this.swipeHint = '滑动屏幕移动，松手停下';
         u.box(u.ui, w / 2 - 113, y - 19, 226, 38, '#043c46', 19, 238);
@@ -645,28 +656,21 @@ export class BulletGarden extends Component {
           u.line(u.ui, x + dx * 10, y, x + dx * 5, y + 5, GOLD, 2.5);
         }
         u.heading(this.swipeHint, w / 2 + 16, y, 15, 178);
-      } else if (s.time < 2.5 && this.movedRuns.has(s)) {
+      } else if (!showCast && moved !== undefined && moved < 5 && s.time - moved < 2.4) {
+        this.actionHint = '靠近怪物自动开火，边走边打';
         u.box(u.ui, w / 2 - 113, y - 19, 226, 38, '#043c46', 19, 238);
-        u.heading('靠近怪物自动开火，边走边打', w / 2, y, 15, 208);
-      } else if (s.time >= 2.5) {
-        const charged = s.skillSlots.some(
-          (slot: any) => slot.energy >= SKILLS[slot.kind].energyMax,
-        );
-        const step =
-          charged && !this.guided('cast')
-            ? 'cast'
-            : s.time < 7 && !this.guided('dash')
-              ? 'dash'
-              : '';
+        u.heading(this.actionHint, w / 2, y, 15, 208);
+      } else {
+        const step = showCast ? 'cast' : s.time < 7 && !this.guided('dash') ? 'dash' : '';
         if (step) {
-          const hint = step === 'dash' ? '点闪电，沿移动方向冲刺' : '按住技能，拖进战场松手释放';
+          this.actionHint = step === 'dash' ? '点闪电，沿移动方向冲刺' : '按住技能，拖进战场松手释放';
           if (!settings.reduced && step === 'dash') {
             const p = (s.time % 1.8) / 1.8;
             u.circle(u.glints, dashX, dashY, 28 + 7 * p, CREAM, Math.round(210 * (1 - p)), 2);
           }
           u.target('skip:' + step, '跳过这条提示', w / 2 + 89, y, 50, 44);
           u.box(u.ui, w / 2 - 116, y - 17, 232, 34, '#063e49', 15, 232);
-          u.text(hint, w / 2 - 21, y, 13, CREAM, 180, 24);
+          u.text(this.actionHint, w / 2 - 21, y, 13, CREAM, 180, 24);
           u.heading('跳过', w / 2 + 89, y, 13, 38, GOLD);
         }
       }
@@ -740,7 +744,7 @@ export class BulletGarden extends Component {
         press.x = p.x - (dx / distance) * SWIPE_RADIUS;
         press.y = p.y - (dy / distance) * SWIPE_RADIUS;
       }
-      if (this.session.screen === 'playing') this.movedRuns.add(this.session.state);
+      if (this.session.screen === 'playing') this.rememberMove();
       return;
     }
     if (id === this.skillTouch && press.moved) {
@@ -863,7 +867,7 @@ export class BulletGarden extends Component {
     if (this.moveTouch === null) this.keyboardMove();
     if (first && e.keyCode === KeyCode.SPACE && dash(this.session.state, this.move))
       this.completeHint('dash');
-    if (this.move.x || this.move.y) this.movedRuns.add(this.session.state);
+    if (this.move.x || this.move.y) this.rememberMove();
   }
   keyUp(e: EventKeyboard) {
     this.keys.delete(e.keyCode);
@@ -872,7 +876,7 @@ export class BulletGarden extends Component {
   syncAccessibility() {
     if (!this.accessibility) return;
     const status =
-      this.skillHint || this.swipeHint || (this.session.screen === 'quests' ? this.message : '');
+      this.skillHint || this.swipeHint || this.actionHint || (this.session.screen === 'quests' ? this.message : '');
     const key = status + JSON.stringify(this.ui.controls.map((b) => [b.id, b.label, b.disabled]));
     if (key === this.a11yKey) return;
     this.a11yKey = key;
@@ -926,6 +930,7 @@ export class BulletGarden extends Component {
         swipeActive: this.moveTouch !== null,
         swipeOrigin: this.swipeOrigin,
         swipeHint: this.swipeHint,
+        actionHint: this.actionHint,
         skillHint: this.skillHint,
         skillAiming: this.skillTouch !== null,
         move: { ...this.move },
