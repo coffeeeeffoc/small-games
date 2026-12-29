@@ -509,8 +509,8 @@ export function tutorialText(event: string, lang: Language, touch: boolean) {
     return text(
       touch
         ? [
-            '左手拖动战场，把准星移到菱形敌人前方。',
-            'Drag the battlefield. Aim ahead of a diamond.',
+            '双指张开放大，单指把准星拖到菱形敌人前方。',
+            'Spread to zoom. Drag to aim ahead of a diamond.',
           ]
         : ['移动鼠标，把准星移到菱形敌人前方。', 'Move the mouse. Aim ahead of a diamond.'],
       lang,
