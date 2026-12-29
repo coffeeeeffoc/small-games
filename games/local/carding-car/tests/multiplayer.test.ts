@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RaceManager } from '../assets/scripts/RaceManager.ts';
+import { packagedKartEndpoint } from '../assets/scripts/MultiplayerClient.ts';
+
+test('TapTap rooms follow the selected API gateway, including a custom tunnel port', () => {
+  const url = 'https://example.test:29549/games-test/api/competition/v1';
+  assert.equal(packagedKartEndpoint({ competitionEnabled: true, apiUrl: url }), 'wss://example.test:29549/kart');
+  assert.equal(packagedKartEndpoint({ competitionEnabled: true, apiUrl: 'http://127.0.0.1:43003/api/competition/v1' }), 'ws://127.0.0.1:43003/kart');
+  assert.equal(packagedKartEndpoint({ competitionEnabled: false, apiUrl: url }), '');
+  assert.equal(packagedKartEndpoint(), '');
+});
 
 const stopped = { steer: 0, throttle: 0, brake: true, drift: false };
 const drive = { ...stopped, brake: false, throttle: 1 };

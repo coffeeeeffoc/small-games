@@ -108,9 +108,11 @@ export async function prepareH5Ads(game, directory, options = {}) {
   const gated = config.adsEnabled && ['ashfall-front', 'vibeJam-myself-nullrange'].includes(game);
   const enableRewards = 'globalThis.SmallGamesEnableRewards = () => import("./game-rewards.js");\n';
   // Older packages use this flag to suppress a second, built-in client.
-  // These games use the injected service exclusively, even when no ad is configured.
+  // These games still need their own gameplay client when the service is enabled.
+  // In particular, the injected guest session does not open the kart room socket.
   const offline =
     ![
+      'carding-car',
       'skybound-odyssey',
       'my-orchard',
       'cage-rescue',

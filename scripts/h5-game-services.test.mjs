@@ -85,13 +85,16 @@ test('five-game delivery enables verified slots and a separate no-UI service boo
       const html = await readFile(path.join(dir, 'index.html'), 'utf8');
       assert(html.indexOf('game-service-config') < html.indexOf('entry.js'));
       assert(!html.includes('competition-renderer'));
-      if (
-        ['skybound-odyssey', 'my-orchard', 'cage-rescue', 'chase-thief', 'travel-bund'].includes(
-          game,
-        )
-      ) {
+      const ownsClient = [
+        'skybound-odyssey',
+        'my-orchard',
+        'cage-rescue',
+        'chase-thief',
+        'travel-bund',
+      ].includes(game);
+      if (ownsClient || game === 'carding-car') {
         assert.equal(html.split('game-service-config').length, 2);
-        assert(!html.includes('game-bootstrap.js'));
+        assert.equal(html.includes('game-bootstrap.js'), !ownsClient);
         for (const online of [true, false]) {
           await prepareH5Ads(game, dir, {
             env: { COMPETITION_SERVICE_ENABLED: online ? '1' : '0' },

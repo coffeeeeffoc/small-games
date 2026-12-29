@@ -7,6 +7,12 @@ import {
   type ServerMessage,
 } from './MultiplayerProtocol.ts';
 
+export function packagedKartEndpoint(config?: { competitionEnabled?: boolean; apiUrl?: string }): string {
+  if (!config?.competitionEnabled || !config.apiUrl) return '';
+  const api = new URL(config.apiUrl);
+  return (api.protocol === 'https:' ? 'wss://' : 'ws://') + api.host + '/kart';
+}
+
 /** Cocos' native/mini-game WebSocket adapter and browser WebSocket share this API. */
 export class MultiplayerClient {
   endpoint: string;

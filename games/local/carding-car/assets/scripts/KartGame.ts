@@ -35,7 +35,7 @@ import { palette, requestedArt } from './SceneArt';
 import { AudioFeedback } from './AudioFeedback';
 import { addRecord, readRecords, type RaceRecord } from './RankingSystem';
 import { setThemeLighting } from './GlacierSample';
-import { MultiplayerClient } from './MultiplayerClient';
+import { MultiplayerClient, packagedKartEndpoint } from './MultiplayerClient';
 import { MultiplayerPanel } from './MultiplayerPanel';
 import { multiplayerVersion, type RoomState } from './MultiplayerProtocol';
 import { readInvitation, platformSharing } from './Invitation';
@@ -694,13 +694,20 @@ export class KartGame extends Component {
     client!.send({ type: 'prepared', revision: room.revision });
   }
   setupMultiplayer() {
-    if ((globalThis as typeof globalThis & { SmallGamesH5Package?: { offline: boolean } }).SmallGamesH5Package?.offline) return;
+    const host = globalThis as typeof globalThis & {
+      SmallGamesH5Package?: { offline: boolean };
+      __COMPETITION_CONFIG__?: { competitionEnabled?: boolean; apiUrl?: string };
+    };
+    const packaged = host.SmallGamesH5Package;
+    if (packaged?.offline) return;
     resources.load('multiplayer', JsonAsset, (error, asset) => {
       if (!this.isValid) return;
       const query = sys.isBrowser ? new URLSearchParams(location.search) : undefined;
       const configured =
         !error && typeof asset.json?.serverUrl === 'string' ? asset.json.serverUrl : '';
-      const endpoint =
+      // TapTap hosts the web files separately. The package gateway owns /kart,
+      // even when the cached Creator build or an invite has a different URL.
+      const endpoint = packaged ? packagedKartEndpoint(host.__COMPETITION_CONFIG__) :
         query?.get('kartServer') ||
         (globalThis as typeof globalThis & { __kartServerUrl?: string }).__kartServerUrl ||
         configured ||
