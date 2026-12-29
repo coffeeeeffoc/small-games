@@ -5491,8 +5491,9 @@ function creatorClubFileScopes({
     };
     let h5,
       checkedSortie = false;
-    for (const [file, reviewed] of files) {
+    for (const [file, change] of files) {
       try {
+        const reviewed = change === 'wulongPreview' ? 'sortiePreview' : change;
         // The proxy and setup scripts keep every existing club consumer.
         // The single-game preset only builds the two supported channels.
         const letters = reviewed.startsWith('letters');
@@ -5544,6 +5545,24 @@ function creatorClubFileScopes({
               : trio),
           ...targets[group],
         ];
+        if (change === 'wulongPreview') {
+          const dir = 'games/local/wulong-city';
+          const entries = games.filter((g) => g.id === 'wulong-city' || g.source === dir);
+          assert.equal(entries.length, 1);
+          assert(
+            entries[0].id === 'wulong-city' &&
+              entries[0].source === dir &&
+              entries[0].output === 'dist',
+          );
+          assert.equal(packages.find((p) => p.dir === dir)?.name, '@coffeeeeffoc/wulong-city');
+          assert(
+            literalDeclaration(
+              readHead('scripts/h5-game-services.mjs'),
+              'h5BasicServiceGames',
+            ).includes('wulong-city'),
+          );
+          consumers.push(dir);
+        }
         if (group.startsWith('sortie') && !checkedSortie) {
           assertSortieConsumers(games, packages, readHead);
           checkedSortie = true;

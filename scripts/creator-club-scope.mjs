@@ -295,11 +295,13 @@ const sortieInputs = Object.freeze({
     group: 'sortiePreview',
     before: '375afe903ac297f77bb23b2cf0276e523280cae35740cbd98f4b9a0e7297cecc',
     after: '571fef2f1027b6a5ba570f1628d5e535af220dbdc6ddaecaf1839b6616f6b6b7',
+    wulong: '5df879f2ffe7f0aa0959b30b9f43922aa57097552a7bcf9b75e7caf19aa62dbb',
   },
   'scripts/club-preview.mjs': {
     group: 'sortiePreview',
     before: 'f655b2ffaa0fd4f393e406c03fb61851a27394d93728625fa09d50be19779880',
     after: 'eca586d3f96f44dc3625792a34b2d1c240e44f1fa614e655ba3b6638821a1b40',
+    wulong: '54848c101e71cba477f0986c67e6dd89456fa3b129f06f5edd43be3e1d60fe2a',
   },
   'scripts/competition-gateway.mjs': {
     group: 'sortiePreview',
@@ -385,6 +387,16 @@ export function clubInputGroup(file, { readBase, readHead, readBaseEntry }) {
       // Consent-gated loading can follow the landscape registration or both
       // reviewed changes can arrive together on the saved Pages snapshot.
       return [input.before, input.after].includes(digest(readBase(file))) ? input.group : null;
+    }
+    // Keep the earlier preview consumers when the local metadata route lands
+    // together with the landscape and/or vocabulary release.
+    if (head === input.wulong) {
+      const base = digest(readBase(file));
+      return base === input.after ||
+        base === input.before ||
+        (input.before === lettersRevisions[file] && base === courtyardRevisions[file])
+        ? 'wulongPreview'
+        : null;
     }
     if (head === input.after) {
       if (input.before === null) return readBaseEntry?.(file) === '' ? input.group : null;

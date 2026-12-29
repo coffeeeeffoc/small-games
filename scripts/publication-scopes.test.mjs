@@ -7790,6 +7790,44 @@ test('sortie shared modules select both games, the server simulator and checked 
     );
 });
 
+test('乌龙城本地联调只增加游戏信息路径，保留原网关消费者', async () => {
+  const { workspacePackages } = await import('./validation-plan.mjs');
+  const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));
+  const readHead = (file) =>
+    readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const games = JSON.parse(readHead('apps/shell-web/src/standalone-games.json'));
+  const changedPaths = ['infra/docker/carrom-preview.conf', 'scripts/club-preview.mjs'];
+  const readBase = (file) =>
+    file === changedPaths[0]
+      ? readHead(file).replace('carding-car|wulong-city|my-orchard', 'carding-car|my-orchard')
+      : readHead(file).replace("  '/games/wulong-city',\n", '');
+  const context = { games, packages, readHead, readBase, changedPaths };
+  const scopes = reviewedSharedFileScopes(context);
+  for (const file of changedPaths) {
+    for (const game of [
+      'wulong-city',
+      'carding-car',
+      'my-orchard',
+      'chase-thief',
+      'letters-words2',
+    ])
+      assert(scopes.get(file)?.includes('games/local/' + game), file + ' ' + game);
+    assert(scopes.get(file).includes('services/runtime-api'));
+    for (const change of [
+      { readHead: (f) => (f === file ? readHead(f) + 'extra' : readHead(f)) },
+      { readBase: (f) => readBase(f) + 'extra' },
+      { games: games.filter((g) => g.id !== 'wulong-city') },
+      {
+        readHead: (f) =>
+          f === 'scripts/h5-game-services.mjs'
+            ? readHead(f).replace("'wulong-city',", '')
+            : readHead(f),
+      },
+    ])
+      assert(!reviewedSharedFileScopes({ ...context, ...change }).has(file));
+  }
+});
+
 test('词屿和横屏游戏累积发布时保留两次变更的消费者及文件校验', async () => {
   const { workspacePackages } = await import('./validation-plan.mjs');
   const packages = await workspacePackages(fileURLToPath(new URL('../', import.meta.url)));

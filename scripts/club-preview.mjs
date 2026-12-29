@@ -32,6 +32,7 @@ export const testApiRoutes = [
   '/games/letters-words2/club/rankings',
   '/games/letters-words2/rooms',
   '/games/carding-car',
+  '/games/wulong-city',
   '/boards/carding-car',
 ];
 
