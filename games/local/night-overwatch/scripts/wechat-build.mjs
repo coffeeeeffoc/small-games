@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { clearOutput } from '../../carding-car/scripts/clear-output.mjs';
-import { nativeConfigSource } from '../../../../platforms/bilibili/build.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export function wechatConfiguration(release = {}, env = process.env, production = false, { bundledResources = false } = {}) {
@@ -39,7 +38,8 @@ export function wechatCreatorOptions(config) {
   };
 }
 
-export async function wechatBootstrapSource(config) {
+// The isolated WeChat project contains no other channel builders.
+export async function wechatBootstrapSource(config, serializeConfig = JSON.stringify) {
   const { build } = await import(process.env.NIGHT_WECHAT_VITE_ENTRY || 'vite');
   const result = await build({ configFile: false, publicDir: false, logLevel: 'silent',
     resolve: { alias: {
@@ -54,7 +54,7 @@ export async function wechatBootstrapSource(config) {
   const chunks = (Array.isArray(result) ? result : [result]).flatMap((part) => part.output);
   assert(chunks.length === 1 && chunks[0].type === 'chunk' && !chunks[0].imports.length &&
     !chunks[0].dynamicImports.length, 'WeChat bootstrap must be self-contained');
-  return chunks[0].code + `\nNightWechat.installWechatRuntime(${nativeConfigSource(config)});\n`;
+  return chunks[0].code + `\nNightWechat.installWechatRuntime(${serializeConfig(config)});\n`;
 }
 
 const mainManifests = ['wechat-manifest.json', 'platform-manifest.json', 'artifact-manifest.json'];

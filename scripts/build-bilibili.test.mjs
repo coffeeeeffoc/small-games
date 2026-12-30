@@ -6,7 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { catalog, testAppId } from '../platforms/bilibili/catalog.mjs';
 import { creatorGames } from '../platforms/bilibili/creator.mjs';
 import { nativeConfigSource } from '../platforms/bilibili/build.mjs';
-import { batchJobs, jobFor, kartBridge, packageSizes, previewEngine } from './build-bilibili.mjs';
+import {
+  batchJobs,
+  creatorHost,
+  jobFor,
+  kartBridge,
+  packageSizes,
+  previewEngine,
+} from './build-bilibili.mjs';
 
 test('the live TapTap roster maps to separate native Bilibili projects, including H5 sources', () => {
   assert.equal(catalog.length, 17);
@@ -74,6 +81,35 @@ test('release preflight blocks test identity, placeholders, duplicates, private 
   });
   assert(valid.configured && valid.release && valid.ads && valid.backend);
   assert.equal(valid.adUnitId, 'slot');
+});
+
+test('Night receives the Bilibili SDK guard from the batch launcher, even without wx', async () => {
+  const night = catalog.find((item) => item.id === 'night-overwatch');
+  const job = jobFor(night, { appId: 'biligameabc12345', adUnitId: 'night-slot' }, true);
+  const script = new Script(await creatorHost(job));
+  for (const [SDKVersion, enabled] of [
+    ['3.9.9', false],
+    ['4.0.0', true],
+  ]) {
+    const context = {
+      setTimeout,
+      clearTimeout,
+      bl: {
+        getSystemInfoSync: () => ({ SDKVersion }),
+        createRewardedVideoAd() {
+          assert.fail('no startup ad');
+        },
+        request() {
+          assert.fail('offline build');
+        },
+      },
+    };
+    script.runInNewContext(context);
+    assert.equal(context.SmallGamesServices, undefined);
+    assert.equal(context.__nightStorage.source, 'bilibili');
+    assert.equal(context.SmallGamesPublishingConfig.adsEnabled, enabled);
+    assert.equal(context.SmallGamesPublishingConfig.adUnitId, enabled ? 'night-slot' : '');
+  }
 });
 
 test('only Kart can opt into a room endpoint and the Bilibili SDK receives the exact URL', async () => {
