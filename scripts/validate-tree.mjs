@@ -1208,7 +1208,7 @@ export async function validateTree({
       full || consumerPaths.some((file) => file === pkg.dir || file.startsWith(pkg.dir + '/')),
   );
   for (const pkg of direct.filter((pkg) => pkg.dir.startsWith('games/'))) {
-    const { command } = ruleTask(pkg);
+    const { command } = ruleTask(pkg, root);
     assert(command, `${pkg.name}: missing rules tests`);
     await assertNodeOnly(command, path.join(root, pkg.dir));
   }
@@ -1349,19 +1349,23 @@ export async function validateTree({
   // Unknown runner or dependencies block instead of masquerading as success.
   for (const pkg of direct) {
     if (pkg.coffeeeeffoc?.role !== 'game' && !pkg.dir.startsWith('games/')) continue;
-    const { command, args } = ruleTask(pkg);
+    const { command, args, buildArgs } = ruleTask(pkg, root);
     assert(
       command,
       `${pkg.name}: missing reviewed test:rules task; add explicit pure rule test files`,
     );
     await assertNodeOnly(command, path.join(root, pkg.dir));
-    if (deferIdenticalRulesToAggregate && rulesCoveredByAggregate(pkg, manifest, aggregateTasks)) {
+    if (
+      deferIdenticalRulesToAggregate &&
+      rulesCoveredByAggregate(pkg, manifest, aggregateTasks, root)
+    ) {
       console.log(
         `${pkg.name}: identical rules command required in subsequent full aggregate test.`,
       );
       continue;
     }
     execute(pnpm, args, root, clean, 'logged');
+    if (buildArgs) execute(pnpm, buildArgs, root, clean, 'logged');
   }
   execute(pnpm, ['check:dependencies'], root, clean);
   if (incrementalScope?.browser) {

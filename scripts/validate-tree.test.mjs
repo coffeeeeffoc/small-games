@@ -2432,6 +2432,72 @@ test('the H5 Tap multiplayer checker prepares the browser before mandatory defau
   );
 });
 
+test('Orchard validates every pure suite and runs its generated bundle contract separately', async (t) => {
+  const { readFile, readdir } = await import('node:fs/promises');
+  const { ruleTask } = await import('./rule-tasks.mjs');
+  const dir = 'games/local/my-orchard';
+  const pkg = { ...JSON.parse(await readFile(dir + '/package.json', 'utf8')), dir };
+  const task = ruleTask(pkg);
+  const contract = 'tests/wechat-packs.test.mjs';
+  const prefix = ['--filter', pkg.name, 'exec', 'tsx', '--test'];
+  const files = (await readdir(dir + '/tests'))
+    .filter((file) => file.endsWith('.test.mjs'))
+    .map((file) => 'tests/' + file);
+  assert.deepEqual(task.args, [...prefix, ...files.filter((file) => file !== contract).sort()]);
+  assert.deepEqual(task.buildArgs, [...prefix, contract]);
+  assert.equal(task.command, task.args.slice(3).join(' '));
+  await assertNodeOnly(task.command, path.resolve(dir));
+  await assert.rejects(
+    assertNodeOnly(pkg.scripts.test, path.resolve(dir)),
+    /Unreviewed executable dependency/,
+  );
+  for (const change of [
+    { dir: 'games/local/other' },
+    { name: 'other' },
+    { scripts: { test: pkg.scripts.test + ' extra.test.mjs' } },
+  ])
+    assert.equal(ruleTask({ ...pkg, ...change }).buildArgs, undefined);
+
+  const root = await mkdtemp(path.join(os.tmpdir(), 'orchard-candidate-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, dir, 'tests'), { recursive: true });
+  await mkdir(path.join(root, 'apps/shell-web/src'), { recursive: true });
+  await writeFile(path.join(root, 'apps/shell-web/src/standalone-games.json'), '[]');
+  await writeFile(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      volta: { node: process.versions.node },
+      packageManager: 'pnpm@12.6.0',
+    }),
+  );
+  await writeFile(path.join(root, dir, 'package.json'), JSON.stringify(pkg));
+  const extra = path.join(root, dir, 'tests/future.test.mjs');
+  await writeFile(extra, 'export {};');
+  assert.throws(() => ruleTask(pkg, root), /Unexpected Orchard test layout/);
+  await writeFile(path.join(root, dir, contract), 'import(generated);');
+  const calls = [];
+  const validate = () =>
+    validateTree({
+      root,
+      env: {},
+      selectScope: async () => ({ required: true, full: false }),
+      execute(command, args) {
+        if (command === 'git') return dir + '/tests/future.test.mjs\0';
+        if (args[0] === '--version') return '12.6.0';
+        if (!args.includes('--test')) return;
+        calls.push(args);
+        if (args.includes(contract)) throw Error('bundle regression');
+      },
+    });
+  await assert.rejects(validate(), /bundle regression/);
+  assert.deepEqual(calls, [
+    [...prefix, 'tests/future.test.mjs'],
+    [...prefix, contract],
+  ]);
+  await writeFile(extra, 'import(unknown);');
+  await assert.rejects(validate(), /Unreviewed executable dependency/);
+});
+
 test('standalone chess separates the exact subprocess contract without relaxing pure rule traversal', async () => {
   const { readFile } = await import('node:fs/promises');
   const { ruleTask, xiangqiRulePolicy } = await import('./rule-tasks.mjs');

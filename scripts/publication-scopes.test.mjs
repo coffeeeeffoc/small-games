@@ -7768,10 +7768,15 @@ test('sortie shared modules select both games, the server simulator and checked 
       encoding: 'utf8',
     },
   );
-  const transition = { ...context, readBase: () => registered };
+  // The consent-only transition predates the kart gameplay client change.
+  // Keep both endpoints fixed. The loop above still checks the live build inputs.
+  const consent = execFileSync('git', ['show', '8ffe873c695de7f4ee318e99059374f1f25ff0c4:' + ads], {
+    encoding: 'utf8',
+  });
+  const transition = { ...context, readBase: () => registered, readHead: () => consent };
   assert.equal(clubInputGroup(ads, transition), 'h5');
   assert.equal(
-    clubInputGroup(ads, { ...transition, readHead: () => readHead(ads).replace('!gated', 'true') }),
+    clubInputGroup(ads, { ...transition, readHead: () => consent.replace('!gated', 'true') }),
     null,
   );
   assert.equal(

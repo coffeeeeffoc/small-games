@@ -1,3 +1,6 @@
+import { globSync } from 'node:fs';
+import path from 'node:path';
+
 // Pure Cocos rules belong to validation policy, outside the Creator build inputs.
 // Keep test changes from invalidating unchanged engine artifacts.
 export const cocosRuleCommands = {
@@ -20,9 +23,39 @@ export const xiangqiRulePolicy = Object.freeze({
     'node --test build.test.js game.test.js rooms.test.js computer.test.js computer-hints.test.js computer-undo.test.js challenges.test.js rewarded-hints.test.js',
 });
 
-export function ruleTask(pkg) {
+// The Orchard bundle test imports the generated PackagePlan.ts. Only that
+// contract runs outside the pure rules graph, even as more test files appear.
+function orchardTestTasks(pkg, root) {
+  const pack = 'wechat-packs.test.mjs';
+  const files = globSync('*.test.mjs', { cwd: path.join(root, pkg.dir, 'tests') });
+  if (
+    files.length < 2 ||
+    !files.includes(pack) ||
+    !files.every((file) => /^[\w-]+\.test\.mjs$/.test(file))
+  )
+    throw Error('Unexpected Orchard test layout');
+  const runner = ['tsx', '--test'];
+  const rules = files
+    .filter((file) => file !== pack)
+    .sort()
+    .map((file) => 'tests/' + file);
+  const prefix = ['--filter', pkg.name, 'exec'];
+  return {
+    command: [...runner, ...rules].join(' '),
+    args: [...prefix, ...runner, ...rules],
+    buildArgs: [...prefix, ...runner, 'tests/' + pack],
+  };
+}
+
+export function ruleTask(pkg, root = process.cwd()) {
   const declared = pkg.scripts?.['test:rules'];
   if (declared) return { command: declared, args: ['--filter', pkg.name, 'test:rules'] };
+  if (
+    pkg.dir === 'games/local/my-orchard' &&
+    pkg.name === '@coffeeeeffoc/my-orchard' &&
+    pkg.scripts?.test === 'tsx --test tests/*.test.mjs'
+  )
+    return orchardTestTasks(pkg, root);
   if (
     pkg.dir === xiangqiRulePolicy.source &&
     pkg.name === xiangqiRulePolicy.name &&
@@ -47,12 +80,12 @@ export function aggregateRunsAllTests(manifest) {
   );
 }
 
-export function rulesCoveredByAggregate(pkg, manifest, tasks = new Map()) {
+export function rulesCoveredByAggregate(pkg, manifest, tasks = new Map(), root) {
   const task = tasks.get(pkg.name);
   return (
     aggregateRunsAllTests(manifest) &&
     !!pkg.scripts?.test &&
-    ruleTask(pkg).command === pkg.scripts.test &&
+    ruleTask(pkg, root).command === pkg.scripts.test &&
     task?.command === pkg.scripts.test &&
     task.directory.replaceAll('\\', '/') === pkg.dir
   );
