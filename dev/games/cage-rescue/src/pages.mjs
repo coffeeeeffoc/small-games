@@ -1,6 +1,6 @@
 import { ink, brown, clamp } from './paint.mjs';
 import { drawPlay, ambient, landscape, airman, sparkle, ship, mini } from './render.mjs';
-import { LEVELS, boltTarget } from './core.mjs';
+import { LEVELS, boltTarget, getPersonLandingX } from './core.mjs';
 import { shopPage } from './shop.mjs';
 import { socialPage } from './social-pages.mjs';
 const { sin, cos, PI } = Math;
@@ -324,6 +324,18 @@ function levels(u, a, v) {
   a.teach('levels', /^level-/, '点航点查看阵型，再按开始出发');
 }
 
+// Match the on-court arrow, even when wind moves the parachute sideways.
+export function catchHint(s) {
+  let next;
+  for (const p of s.people) {
+    if (p.status === 'falling' && (!next || p.y + p.r > next.y + next.r)) next = p;
+  }
+  if (!next) return '';
+  const dx = getPersonLandingX(s, next) - s.paddle.x;
+  if (Math.abs(dx) <= s.paddle.w * 0.19) return '对准了！保持位置，正中接人 +200 分';
+  return dx < 0 ? '向左拖滑杆，对准落点箭头接人' : '向右拖滑杆，对准落点箭头接人';
+}
+
 function play(u, a) {
   drawPlay(u, a);
   const s = a.game,
@@ -339,7 +351,10 @@ function play(u, a) {
       );
     return;
   }
-  if (s.phase === 'ready') {
+  const landing = a.settings.guide && !a.data.steps.catch && catchHint(s);
+  if (landing) {
+    a.teach('catch', /^never$/, landing, 76);
+  } else if (s.phase === 'ready') {
     if (s.revivePrep && !a.paintedNotice) {
       u.rect(91, 54, 139, 30, 15, '#0d344bef', '#fff3cd', 1.5);
       u.icon('pause', 109, 69, 22, '#ffdd63');
@@ -355,9 +370,7 @@ function play(u, a) {
     a.teach('bolt', /^bolt$/, '点闪电召回球，击穿高亮吊笼', 76);
   } else if (!a.data.steps.steer) {
     a.teach('steer', /^paddle/, '横拖底部滑杆，接住球和队员', 76);
-  } else if (s.people.some((p) => p.status === 'falling')) {
-    a.teach('catch', /^never$/, '看落点箭头，正中接人 +200 分', 76);
-    if (s.rescued) a.done('catch');
+
   }
 }
 

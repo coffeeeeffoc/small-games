@@ -20,7 +20,7 @@
     ],
     [
       "ChaseGame.ts",
-      "50979811e0df6fe849e6758bc9cfa1244e0afb7ea9ce13de0c511c9ba76677d5"
+      "6d95b679f0986e4008534b8f27d2ca6b96a101347376ac312a20f803f24a5abd"
     ],
     [
       "Clubhouse.ts",
@@ -127,7 +127,7 @@
       "cbe0f2fc59e8cc5e903afe5297b7229b4ed7eeb2d28dc617b5b1d236167ed283"
     ]
   ],
-  "artifactSha256": "9afb09b41cc5cbc8ef08768210fd293ea2b6a27441f38dbe19662c79a4ecf201",
+  "artifactSha256": "ef6a9825b95ec6da1c993cc5585d276be95ac8f08afa348604f3803ee6f1b956",
   "runtimeFiles": [
     {
       "path": "art/charge.wav",
@@ -296,8 +296,8 @@
     },
     {
       "path": "game/ChaseGame.js",
-      "bytes": 35437,
-      "sha256": "f2b14d7656bfb5243d491d3925a841180f845534929b1cdf16112368a294e00e"
+      "bytes": 35669,
+      "sha256": "827cd7b17f8d61db74cb2623362637099fac6bdda21a29a3dec423b78435af44"
     },
     {
       "path": "game/client.js",
