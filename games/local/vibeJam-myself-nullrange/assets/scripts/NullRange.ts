@@ -205,6 +205,7 @@ export class NullRange extends Component {
         state: this.state,
         lock: targetInCone(this.state, 25, MISSILE_RANGE)?.id,
         targetMarker: this.ui.targetMarker,
+        gunsight: this.ui.gunsight,
         navigationBox: this.ui.navigationBox,
         progress: this.progress,
         engine: 'Cocos Creator 3.8.8',
@@ -702,6 +703,9 @@ export class NullRange extends Component {
         {
           shield: 'hit',
           phase: 'scan',
+          gate: 'pickup',
+          dive: 'scan',
+          interrupt: 'hit',
           wave: 'scan',
           'escort-hit': 'damage',
           danger: 'damage',
@@ -802,7 +806,7 @@ export class NullRange extends Component {
       this.ui.width / this.ui.height,
     );
     this.uiClock += dt;
-    if (this.uiClock > (this.screen === 'playing' ? 1 / 30 : 0.08)) {
+    if (this.screen === 'playing' || this.uiClock > 0.08) {
       this.uiClock = 0;
       this.draw();
     }

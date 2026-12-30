@@ -1,28 +1,28 @@
 {
-  "verified": "2026-12-27",
-  "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c",
-  "scope": "Current files are named in current. All other file records are historical. The gameplay video has its own sourceHash. The top-level sourceHash covers the original capture batch.",
+  "verified": "2026-12-30",
+  "sourceHash": "81a4beb48470e9e9dc9dc542061b8f13c5b43cb97322e9c52f3b11ca8da6a6af",
+  "scope": "Current lists the 12 local delivery files. The source hash identifies the new gameplay footage and stills. Reused assets carry their capture batch hash. Previous media are retained as historical records.",
   "current": [
     "copy/introduction.md",
     "copy/tagline.md",
     "copy/developer-note.md",
     "icon/sortie-1024.png",
     "promo/images/sortie-1920x1080.jpg",
-    "gameplay/screenshots/sortie-01-pursuit.png",
-    "gameplay/screenshots/sortie-02-pass.png",
-    "gameplay/screenshots/sortie-03-intercept.png",
-    "gameplay/screenshots/sortie-04-lock.png",
-    "gameplay/screenshots/sortie-05-ridge.png",
-    "gameplay/videos/sortie-dawn-report.mp4",
-    "promo/videos/sortie-trailer.mp4"
+    "gameplay/screenshots/flight-01-lead.png",
+    "gameplay/screenshots/flight-02-gates.png",
+    "gameplay/screenshots/flight-03-dive.png",
+    "gameplay/screenshots/flight-04-interrupt.png",
+    "gameplay/screenshots/flight-05-clouds.png",
+    "gameplay/videos/flight-dawn-patrol.mp4",
+    "promo/videos/flight-trailer.mp4"
   ],
-  "environment": "Chromium desktop 1280x720, release-mode gameplay, no state injection",
+  "environment": "Windows desktop Chromium 1280x720, Cocos Creator 3.8.8 Web Mobile, dev disabled, no state injection",
   "deviceVerified": false,
   "normalStateMutations": false,
   "promoContainsExplicitFixtures": false,
   "audio": true,
   "videoAudio": "Game sound effects, AAC, no added soundtrack or narration",
-  "gameplay": "Continuous dawn-patrol mission",
+  "gameplay": "Continuous dawn-patrol mission from first engagement to results, 1964 simulation ticks, no edits or speed changes",
   "clips": {
     "gameplay/screenshots/sortie-01-pursuit.png": {
       "source": "n-cpu-fleet",
@@ -94,19 +94,88 @@
         14.4,
         4.67
       ]
+    ],
+    "gameplay/screenshots/flight-01-lead.png": {
+      "source": "dawn5",
+      "t": 4.75
+    },
+    "gameplay/screenshots/flight-02-gates.png": {
+      "source": "ridge5",
+      "t": 0.08
+    },
+    "gameplay/screenshots/flight-03-dive.png": {
+      "source": "dawn5",
+      "t": 7.48
+    },
+    "gameplay/screenshots/flight-04-interrupt.png": {
+      "source": "dawn5",
+      "t": 22.54
+    },
+    "gameplay/screenshots/flight-05-clouds.png": {
+      "source": "tour5",
+      "t": 28.9
+    },
+    "gameplay/videos/flight-dawn-patrol.mp4": [
+      [
+        "dawn5",
+        0,
+        34.9505
+      ]
+    ],
+    "promo/videos/flight-trailer.mp4": [
+      [
+        "dawn5",
+        0.05,
+        2.2
+      ],
+      [
+        "ridge5",
+        0.05,
+        7.9
+      ],
+      [
+        "tour5",
+        7.92,
+        3.4
+      ],
+      [
+        "tour5",
+        25.68,
+        4.9
+      ],
+      [
+        "peak5",
+        60.2,
+        3.7
+      ],
+      [
+        "dawn5",
+        5.12,
+        4.25
+      ],
+      [
+        "dawn5",
+        20.94,
+        3.34
+      ],
+      [
+        "dawn5",
+        30.4,
+        4.32
+      ]
     ]
   },
   "files": [
     {
       "path": "copy/developer-note.md",
-      "bytes": 235,
-      "sha256": "3f9b0252c2c05876032c6513ab114a03d33fe92288366c1c829c8a830f985f2d",
+      "bytes": 274,
+      "sha256": "289d33544f774c564912902e27e404ac45510ce9c84c6f20c129cb42a48685e3",
       "encoding": "UTF-8 LF"
     },
     {
       "path": "copy/introduction.md",
-      "bytes": 580,
-      "sha256": "fc9d7c947bad1aa672254a256b285b8dfbd9550497d9029f23be0b3d4ed9713e",
+      "bytes": 598,
+      "sha256": "071de56b155d1151c07fe9b0e59152b4cfe6f8b0949c0ddb4b148bd6a0bb1fcd",
       "encoding": "UTF-8 LF"
     },
     {
@@ -145,7 +214,8 @@
       "sha256": "384f1368e640eb00204e057ab5a1a7014d58452b309b8ec9d87d161385862aeb",
       "width": 1280,
       "height": 720,
-      "pngColorType": 2
+      "pngColorType": 2,
+      "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c"
     },
     {
       "path": "gameplay/screenshots/sortie-02-pass.png",
@@ -153,7 +223,8 @@
       "sha256": "de0b628e2c288d6bde7a85c6039a5dda0e26818347e891560496c91b4d5c6f44",
       "width": 1280,
       "height": 720,
-      "pngColorType": 2
+      "pngColorType": 2,
+      "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c"
     },
     {
       "path": "gameplay/screenshots/sortie-03-intercept.png",
@@ -161,7 +232,8 @@
       "sha256": "449c667d886d3c214f3bbc976a6766c9fd9c9150ec59e6c6553f9649a82528e2",
       "width": 1280,
       "height": 720,
-      "pngColorType": 2
+      "pngColorType": 2,
+      "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c"
     },
     {
       "path": "gameplay/screenshots/sortie-04-lock.png",
@@ -169,7 +241,8 @@
       "sha256": "6e9df25f37fcd996705b8106dda034309b83f574504983ab5168ea17920bcd9b",
       "width": 1280,
       "height": 720,
-      "pngColorType": 2
+      "pngColorType": 2,
+      "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c"
     },
     {
       "path": "gameplay/screenshots/sortie-05-ridge.png",
@@ -177,7 +250,8 @@
       "sha256": "c769210bbd6030ef0714fd812bf098f5fe0282597df1e05e8dd2f9a08d6556c5",
       "width": 1280,
       "height": 720,
-      "pngColorType": 2
+      "pngColorType": 2,
+      "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c"
     },
     {
       "path": "gameplay/videos/01-patrol-desktop-touch-1280x720.mp4",
@@ -238,7 +312,8 @@
       "sha256": "fe8644de8033ad2c3540268871ae3835a90a4105f0ecce935c83e16dd8b2ee34",
       "width": 1024,
       "height": 1024,
-      "pngColorType": 2
+      "pngColorType": 2,
+      "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c"
     },
     {
       "path": "promo/images/nullrange-airspace-1920x1080.jpg",
@@ -265,7 +340,8 @@
       "bytes": 552299,
       "sha256": "1519de28f157d4f9268122d2ecd4eecba2a94b42238b0dc05bbe509c16b25d33",
       "width": 1920,
-      "height": 1080
+      "height": 1080,
+      "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c"
     },
     {
       "path": "promo/videos/nullrange-airspace-trailer-1280x720.mp4",
@@ -294,6 +370,71 @@
       "width": 1280,
       "height": 720,
       "duration": 25.903333,
+      "video": "h264",
+      "audio": "aac",
+      "pix_fmt": "yuv420p",
+      "fps": 30,
+      "sourceHash": "0bb7efd17f54b3d73d181cf5531fd51a78b952596c58691b542a5fca56cb625c"
+    },
+    {
+      "path": "gameplay/screenshots/flight-01-lead.png",
+      "bytes": 980504,
+      "sha256": "0be0dc28b844cb30c0f8edb6bc76a8ec3c55b3f4c17422fac6a0a5bf53a202ad",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
+      "path": "gameplay/screenshots/flight-02-gates.png",
+      "bytes": 802454,
+      "sha256": "0c6cc1e30604f94381fdf906ca2dd527a114620b0493404831aec8ddd120ae39",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
+      "path": "gameplay/screenshots/flight-03-dive.png",
+      "bytes": 1027542,
+      "sha256": "836682ae15d2f5e375c0fdccab65d8504ddfe45204fdcd7e7b5850ed0601e5df",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
+      "path": "gameplay/screenshots/flight-04-interrupt.png",
+      "bytes": 966076,
+      "sha256": "23b07541181f0c9150a9865d819dc453169142208283f89f6000c1b710acbab5",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
+      "path": "gameplay/screenshots/flight-05-clouds.png",
+      "bytes": 810764,
+      "sha256": "079de06b1b9b6014d36209bb82c8bde22454c13dc4169663aedbf5d7e76c949e",
+      "width": 1280,
+      "height": 720,
+      "pngColorType": 2
+    },
+    {
+      "path": "gameplay/videos/flight-dawn-patrol.mp4",
+      "bytes": 16154862,
+      "sha256": "b297c00981ac5c845bd5982d3a07cae4812308f20257c7f17802710fde13a4de",
+      "width": 1280,
+      "height": 720,
+      "duration": 34.9505,
+      "video": "h264",
+      "audio": "aac",
+      "pix_fmt": "yuv420p",
+      "fps": 30
+    },
+    {
+      "path": "promo/videos/flight-trailer.mp4",
+      "bytes": 10938707,
+      "sha256": "280e153ee8135cf60e29fc9be3071b553227a5e8eea43c189ff80d9c532e085c",
+      "width": 1280,
+      "height": 720,
+      "duration": 34.166667,
       "video": "h264",
       "audio": "aac",
       "pix_fmt": "yuv420p",

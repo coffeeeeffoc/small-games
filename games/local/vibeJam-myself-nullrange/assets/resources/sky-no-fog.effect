@@ -24,6 +24,7 @@ CCProgram sky-vs %{
 CCProgram sky-fs %{
   precision highp float;
   #include <legacy/output-standard>
+  #include <builtin/uniforms/cc-global>
   in vec2 uv;
   uniform sampler2D mainTexture;
   uniform SkyColor { vec4 tint; };
@@ -35,7 +36,10 @@ CCProgram sky-fs %{
     vec4 color = texture(mainTexture, vec2(1.0 - abs(mod(uv.x, 2.0) - 1.0), v)) * tint;
     color.rgb = SRGBToLinear(color.rgb);
     #if USE_ATMOSPHERE
-      color.rgb = mix(color.rgb, vec3(0.55, 0.68, 0.79), smoothstep(0.455, 0.505, uv.y));
+      float high = smoothstep(1600.0,9000.0,cc_cameraPos.y);
+      color.rgb *= mix(vec3(1.0),vec3(0.34,0.50,0.75),high*(1.0-smoothstep(0.27,0.47,uv.y)));
+      vec3 horizon=mix(vec3(0.55,0.68,0.79),vec3(0.23,0.41,0.62),high*smoothstep(0.455,0.575,uv.y));
+      color.rgb = mix(color.rgb, horizon, smoothstep(0.455, 0.505, uv.y));
     #endif
     return CCFragOutput(color);
   }

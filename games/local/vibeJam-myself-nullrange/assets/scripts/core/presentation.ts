@@ -59,6 +59,103 @@ export function homeRail(
   );
   return { account, coinEnd, coins, presence: touch + extra };
 }
+// A fast crossing target can lead beyond the view. Show a chevron pointing
+// to the intercept without moving the actual crosshair away from the shot.
+export function leadArrow(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  safe: ReturnType<typeof safeBounds>,
+  warning: boolean,
+) {
+  const cx = width / 2,
+    cy = height / 2;
+  const dx = x - cx,
+    dy = y - cy;
+  const top = safe.top + (warning ? 91 : 61);
+  if (
+    x >= 0 &&
+    x < width &&
+    y >= 0 &&
+    y < height &&
+    !(y < top - 10 && Math.abs(x - (safe.left + safe.right) / 2) < 124)
+  )
+    return null;
+  const n = Math.hypot(dx, dy);
+  if (n < 1) return null;
+  const t = Math.max(
+    0,
+    Math.min(
+      dx ? ((dx < 0 ? safe.left + 110 : safe.right - 150) - cx) / dx : Infinity,
+      dy ? ((dy < 0 ? top : safe.bottom - 80) - cy) / dy : Infinity,
+    ),
+  );
+  return { x: cx + t * dx, y: cy + t * dy, dx: dx / n, dy: dy / n };
+}
+// Labels must leave the target, projectile sight and altitude column clear
+// even when the assisted pulse and the missile target move apart.
+export function lockCaption(
+  a: ReturnType<typeof safeBounds>,
+  mx: number,
+  my: number,
+  sight: { x: number; y: number; visible: boolean } | null,
+) {
+  const minY = a.top + 103,
+    maxY = a.bottom - 82;
+  const above = Math.min(maxY, my - 32),
+    below = Math.max(minY, my + 32);
+  let labelY = above >= minY ? above : below;
+  if (sight?.visible && Math.abs(sight.y - labelY) < 26 && Math.abs(sight.x - mx) < 88) {
+    if (above >= minY && below <= maxY) labelY = below;
+    else if (above >= minY && sight.y - 27 >= minY) labelY = sight.y - 27;
+    else if (below <= maxY && sight.y + 27 <= maxY) labelY = sight.y + 27;
+  }
+  const left = a.left + (labelY > a.bottom - 129 ? 119 : 99);
+  const right = a.right - 140 - (labelY > a.bottom - 188 ? 162 : 6);
+  let labelX = Math.max(left, Math.min(right, mx - 70));
+  if (sight?.visible && Math.abs(sight.y - labelY) < 26 && Math.abs(sight.x - labelX - 70) < 88) {
+    if (sight.x - 158 >= left && (sight.x >= mx || sight.x + 18 > right)) labelX = sight.x - 158;
+    else if (sight.x + 18 <= right) labelX = sight.x + 18;
+  }
+  return { labelX, labelY };
+}
+// The escort and its attacker can share a bearing. Keep the fixed aiming
+// marks in place and move only the secondary navigation caption.
+export function navigationCaption(
+  a: ReturnType<typeof safeBounds>,
+  height: number,
+  nx: number,
+  sight: { x: number; y: number; visible: boolean } | null,
+  lock: { x: number; y: number; labelX: number; labelY: number } | null,
+) {
+  const w = 146,
+    h = 20,
+    left = a.left + 121,
+    right = a.right - 163 - w,
+    top = a.top + 98,
+    bottom = Math.min(a.bottom - 84, height * 0.46 + 34);
+  if (right < left || bottom < top) return null;
+  const preferred = Math.max(left, Math.min(right, nx - w / 2));
+  for (const x of [preferred, left, right]) {
+    const pointer = nx >= x && nx <= x + w;
+    for (let y = bottom; ; y = Math.max(top, y - 26)) {
+      const overlaps = (cx: number, cy: number, rx: number, ry: number) =>
+        (Math.abs(x + w / 2 - cx) < w / 2 + rx && Math.abs(y + h / 2 - cy) < h / 2 + ry) ||
+        (pointer && Math.abs(nx - cx) < 6 + rx && Math.abs(y - 8 - cy) < 6 + ry);
+      if (
+        !(sight?.visible && overlaps(sight.x, sight.y, 17, 17)) &&
+        !(
+          lock &&
+          (overlaps(lock.x, lock.y, 22, 22) || overlaps(lock.labelX + 70, lock.labelY, 74, 14))
+        )
+      )
+        return { x, y, w, h, pointer };
+      if (y === top) break;
+    }
+  }
+  return null;
+}
 // Heading-up radar: screen-up is the aircraft's actual forward vector, not world north.
 export function radarContacts(s: State, range = RADAR_RANGE) {
   const c = Math.cos(s.player.yaw),
@@ -141,7 +238,7 @@ export function campaignNotice(s: State) {
   if (s.mission.id !== 'dawn-patrol' || !wave) return s.notice;
   const count = `${s.wave + 1}/${s.mission.waves.length}`;
   if (s.notice !== `${count} · ${wave.label}`) return s.notice;
-  const tip = ['拖摇杆对准敌机，按住开火', '短点射，松开开火让机炮散热', '瞄准重机，锁定后发射导弹'][s.wave];
+  const tip = ['拖摇杆，十字对准敌机后按住开火', '高门补弹，低门回盾清热', '重机蓄能时，连中两炮打断齐射'][s.wave];
   return tip ? `${count} · ${tip}` : s.notice;
 }
 

@@ -608,7 +608,7 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
     assert.equal(firstCase.start, 'plazaS');
     for (const [id, version] of [
       ['ashfall-front', 'ashfall-relay-v1'],
-      ['vibeJam-myself-nullrange', 'nullrange-dogfight-v1'],
+      ['vibeJam-myself-nullrange', 'nullrange-dogfight-v2'],
     ]) {
       const sortie = rankedRules.find((item) => item.id === id);
       assert.equal(sortie.version, version);

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   logicalInsets,
+  lockCaption,
+  navigationCaption,
   safeBounds,
   homeRail,
   splitHeader,
@@ -21,19 +23,74 @@ import {
 } from '../assets/scripts/core/presentation.ts';
 import { createRun } from '../assets/scripts/core/rules.ts';
 
-test('first patrol teaches one action per wave without covering urgent messages', () => {
-  const s = createRun(MISSIONS[0]);
-  for (const [i, expected] of [/按住开火/, /散热/, /锁定/].entries()) {
-    s.wave = i;
-    s.notice = `${i + 1}/3 · ${s.mission.waves[i].label}`;
-    assert.match(campaignNotice(s), expected);
-    s.notice = '导弹来袭';
-    assert.equal(campaignNotice(s), s.notice);
-  }
-});
 import { MISSIONS } from '../assets/scripts/core/content.ts';
 import { dogfight } from '../assets/scripts/core/duel.ts';
 import { readCue, cues } from '../scripts/sound-bank.mjs';
+test('first patrol teaches the gunsight, supply choice and interrupt without covering warnings', () => {
+  const s = createRun(MISSIONS[0]);
+  assert.match(campaignNotice(s), /十字.*按住开火/);
+  s.wave = 1;
+  s.notice = '穿门二选一 · 高门补弹，低门回盾清热';
+  assert.equal(campaignNotice(s), s.notice);
+  s.wave = 2;
+  s.notice = '3/3 · ' + s.mission.waves[2].label;
+  assert.match(campaignNotice(s), /连中两炮打断齐射/);
+  for (const warning of ['导弹来袭', '齐射已打断 · 追击反攻', '俯冲突袭 · 拉起，6 秒内 6 发强化弹']) {
+    s.notice = warning;
+    assert.equal(campaignNotice(s), warning);
+  }
+});
+test('the flight label clears both the projectile sight and the altitude / dive readouts', () => {
+  for (const width of [690, 710, 844, 932]) {
+    const a = safeBounds(width, 390, { left: 31, top: 7, right: 13, bottom: 19 }, ZERO_INSETS);
+    for (let x = 20; x < width; x += 17)
+      for (let y = 5; y < 390; y += 11)
+        for (const offset of [-90, -49, 0, 43, 87]) {
+          const sight = { visible: true, x: x + offset, y: y + Math.sign(offset) * 32 };
+          const c = lockCaption(a, x, y, sight);
+          assert.ok(c.labelX >= a.left + 99 && c.labelX + 140 <= a.right);
+          assert.ok(c.labelY >= a.top + 103 && c.labelY <= a.bottom - 82);
+          assert.ok(Math.abs(c.labelY - y) >= 28);
+          assert.ok(
+            Math.abs(c.labelX + 70 - sight.x) >= 87.9 || Math.abs(c.labelY - sight.y) >= 25.9,
+            JSON.stringify({ c, x, y, sight }),
+          );
+        }
+  }
+});
+test('transport guidance clears an overlapping enemy range, target ring and cannon lead', () => {
+  // Heavy charging at the transport at the start of Valley Escort, 844 x 390.
+  const sight = { x: 422, y: 153, visible: true };
+  const lock = { x: 422, y: 182, labelX: 352, labelY: 214 };
+  const a = safeBounds(844, 390, ZERO_INSETS, ZERO_INSETS);
+  const escort = navigationCaption(a, 390, 424, sight, lock);
+  assert.ok(escort?.pointer && escort.y + escort.h < sight.y - 16);
+  for (const width of [520, 690, 844, 932]) {
+    const safe = safeBounds(width, 390, { left: 25, top: 7, right: 12, bottom: 19 }, ZERO_INSETS);
+    for (let y = 70; y <= 295; y += 7)
+      for (const dx of [-150, -39, 0, 75, 145]) {
+        const aim = { x: width / 2 + dx, y, visible: true };
+        const marker = { x: width / 2, y: y + 29, ...lockCaption(safe, width / 2, y + 29, aim) };
+        const nx = width / 2 + dx / 2;
+        const box = navigationCaption(safe, 390, nx, aim, marker);
+        if (!box) {
+          assert.ok(width < 690);
+          continue;
+        }
+        assert.ok(box.x >= safe.left + 121 && box.x + box.w <= safe.right - 163);
+        assert.ok(box.y >= safe.top + 98 && box.y + box.h <= 234);
+        for (const [cx, cy, rx, ry] of [
+          [aim.x, aim.y, 16, 16],
+          [marker.x, marker.y, 21, 21],
+          [marker.labelX + 70, marker.labelY, 73, 13],
+        ]) {
+          assert.ok(Math.abs(box.x + 73 - cx) >= 73 + rx || Math.abs(box.y + 10 - cy) >= 10 + ry);
+          if (box.pointer)
+            assert.ok(Math.abs(nx - cx) >= 6 + rx || Math.abs(box.y - 8 - cy) >= 6 + ry);
+        }
+      }
+  }
+});
 test('wheel preview coasts through one turn and returns to the original slot', () => {
   const angle = (t) => previewAngle(PREVIEW_MS * (1 - t), false);
   assert.equal(angle(0), 0);

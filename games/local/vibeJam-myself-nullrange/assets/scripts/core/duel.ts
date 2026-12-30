@@ -1,6 +1,5 @@
 import { CRAFTS, MISSIONS, MISSILE_RANGE, PULSE_RANGE } from './content.ts';
 import { airframeContact, surfaceHeight } from './flight-geometry.ts';
-import { FLIGHT_CEILING } from './terrain.ts';
 import {
   createRun,
   advanceFlight,
@@ -12,7 +11,9 @@ import {
   clamp,
   DT,
   lineClear,
-  interceptPoint,
+  muzzlePosition,
+  pulseAim,
+  PULSE_SPEED,
   sweptDistance,
   damagePlayer,
 } from './rules.ts';
@@ -66,9 +67,10 @@ function striking(g: Dogfight, seat: number, o: Input) {
   const cosine = ((other.x - p.x) * d.x + (other.y - p.y) * d.y + (other.z - p.z) * d.z) / n;
   const visible =
     n <= MISSILE_RANGE && cosine >= Math.cos((25 * Math.PI) / 180) && lineClear(p, other);
-  const from = { x: p.x + 15 * d.x, y: p.y + 15 * d.y, z: p.z + 15 * d.z };
+  const from = muzzlePosition(p, craft);
   function launch(target: Point, missile: boolean) {
-    const factor = (missile ? 750 : 1100) / (distance(from, target) || 1);
+    const length = distance(from, target);
+    const factor = (missile ? 750 : PULSE_SPEED) / (length || 1);
     const v = {
       x: (target.x - from.x) * factor,
       y: (target.y - from.y) * factor,
@@ -81,21 +83,18 @@ function striking(g: Dogfight, seat: number, o: Input) {
       target: 1 - seat,
       velocity: v,
       missile,
-      life: missile ? 5.3 : 1.7,
+      // A retreating target can be inside acquisition range while its
+      // intercept lies farther away. Allow the pulse to reach that point.
+      life: missile ? 5.3 : Math.max(1.7, length / PULSE_SPEED + DT),
       owner: 'player',
     });
     s.events.push(missile ? 'missile' : 'shoot');
   }
   if (shoot) {
-    const v = direction(other.yaw, other.pitch);
-    for (const k of axes) v[k] *= other.speed;
-    const tracked = visible && n <= PULSE_RANGE && cosine > Math.cos((12 * Math.PI) / 180);
-    launch(
-      tracked
-        ? interceptPoint(from, other, v, 1100)
-        : { x: p.x + d.x * 300, y: p.y + d.y * 300, z: p.z + d.z * 300 },
-      false,
-    );
+    const tracked = visible && n <= PULSE_RANGE && cosine >= Math.cos((12 * Math.PI) / 180);
+    const aim = pulseAim(p, craft, tracked ? other : undefined, 2);
+    s.burst = { ...aim, tick: s.tick };
+    launch(aim.point, false);
   }
   if (o.special) {
     if (consumeMissile(s, visible)) launch(other, true);
@@ -115,10 +114,6 @@ function step(g: Dogfight, inputs: Input[], tick: number) {
     const p = s.player,
       order = inputs[i];
     s.boosting = advanceFlight(p, craft, order, s.boosting);
-    if (p.y > FLIGHT_CEILING) {
-      p.y = FLIGHT_CEILING;
-      p.pitch = -0.25;
-    }
     const contact = airframeContact(before[i], p, craft.samples);
     if (contact) {
       Object.assign(p, contact, { hull: 0, shield: 0, speed: 0 });

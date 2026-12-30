@@ -154,14 +154,7 @@ function home(u: UI, s: State) {
     const value = live ? String(count) : t.connecting ? '连接中' : t.online ? '刷新' : '联机';
     const left = bar - presence;
     const compact = presence < 75;
-    u.hot(
-      id,
-      live ? '在线玩家 ' + value + ' 人' : '查看在线玩家',
-      left,
-      top,
-      presence,
-      size,
-    );
+    u.hot(id, live ? '在线玩家 ' + value + ' 人' : '查看在线玩家', left, top, presence, size);
     u.plate(
       left + 2,
       cy - 15,
@@ -684,7 +677,7 @@ function manual(u: UI) {
     u.line(sx + sign * 27, sy, sx + sign * 41, sy, cyan, 2);
     u.line(sx, sy + sign * 27, sx, sy + sign * 41, cyan, 2);
   }
-  u.text('pitch', '转向 / 升降', sx - 58, sy - 67, 14, soft, 116, mid, true);
+  u.text('pitch', '上推爬升 · 下压俯冲', sx - 68, sy - 67, 13, soft, 136, mid, true);
   const px = x + width * 0.582;
   for (const [i, id, label] of [
     [0, 'scan', '磁吸'],
@@ -701,14 +694,20 @@ function manual(u: UI) {
   const rx = x + width + 17,
     rw = a.right - rx;
   for (const [i, id, title, body] of [
-    [0, 'missile', '锁定导弹', '进入前方 25°、' + MISSILE_RANGE / 1000 + ' 公里内发射'],
-    [1, 'fire', '机炮点射', '短点射能避免炮管过热'],
-    [2, 'scan', '磁吸回收', '6 秒内吸引 900 米内蓝点，回盾和能量'],
+    [
+      0,
+      'fire',
+      '十字点射 · 金框导弹',
+      '十字预判弹道，松火散热。导弹射程 ' + MISSILE_RANGE / 1000 + ' 公里',
+    ],
+    [1, 'boost', '俯冲突袭', '俯冲降高 180 米，6 秒内 6 发机炮增伤 50%'],
+    [2, 'missile', '打断齐射', '红圈蓄能时升降避开。两发机炮或一枚导弹可打断'],
+    [3, 'scan', '穿门与回收', '高门导弹 +2，低门回盾清热。磁吸收 900 米内蓝点'],
   ] as const) {
-    const yy = top + h * (0.115 + i * 0.266);
+    const yy = top + h * (0.065 + i * 0.209);
     u.icon(id, rx + 15, yy, 22, u.accent);
     u.text('help-title' + i, title, rx + 43, yy, 17, white, rw - 48, 0, true);
-    u.text('help-detail' + i, body, rx + 43, yy + h * 0.105, 14, soft, rw - 48);
+    u.text('help-detail' + i, body, rx + 43, yy + h * 0.086, 14, soft, rw - 48);
   }
   if (typeof navigator !== 'undefined' && navigator.maxTouchPoints === 0)
     u.text(
@@ -841,6 +840,18 @@ function result(u: UI, s: State, p: Progress, practice: boolean) {
       16,
       '#ffb89d',
       w - 24,
+      mid,
+    );
+  const { passes, dives, breaks } = s.tactics;
+  if (passes || dives || breaks)
+    u.text(
+      'tactics',
+      `穿门 ${passes}　·　俯冲突袭 ${dives}　·　打断齐射 ${breaks}`,
+      x + 15,
+      top + body * 0.427,
+      12,
+      cyan,
+      w - 30,
       mid,
     );
   const duration = Math.floor(s.tick * DT);

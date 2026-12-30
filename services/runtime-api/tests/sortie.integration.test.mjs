@@ -12,8 +12,11 @@ import { frontBattle } from '../../../games/local/ashfall-front/src/duel.mjs';
 import { LEVELS, chooseUpgrade, stepRun } from '../../../games/local/ashfall-front/src/core.mjs';
 import { naturalInput } from '../../../games/local/ashfall-front/tests/pilot.mjs';
 import { dogfight } from '../../../games/local/vibeJam-myself-nullrange/assets/scripts/core/duel.ts';
-import { step } from '../../../games/local/vibeJam-myself-nullrange/assets/scripts/core/rules.ts';
-import { pilot } from '../../../games/local/vibeJam-myself-nullrange/tests/pilot.mjs';
+import {
+  sightSolution,
+  step,
+} from '../../../games/local/vibeJam-myself-nullrange/assets/scripts/core/rules.ts';
+import { approachGate, pilot } from '../../../games/local/vibeJam-myself-nullrange/tests/pilot.mjs';
 import {
   Log,
   neutralOrders,
@@ -26,7 +29,7 @@ import {
 const url = process.env.COMPETITION_TEST_DATABASE_URL;
 const json = (x) => JSON.parse(JSON.stringify(x));
 const controls = { ...neutralOrders(), x: 1, fire: true };
-function campaign(solo, id, seed) {
+function campaign(solo, id, seed, flightPilot = pilot) {
   const state = solo.create('campaign', seed, id).run.game;
   const log = new Log('fixture', 1, seed);
   let frame = 0;
@@ -49,7 +52,7 @@ function campaign(solo, id, seed) {
       stepRun(state, groundCommands(o));
     } else {
       if (state.status !== 'running') break;
-      const o = airOrders(pilot(state));
+      const o = airOrders(flightPilot(state));
       log.input(o);
       step(state, flightCommands(o));
     }
@@ -58,6 +61,32 @@ function campaign(solo, id, seed) {
   expect(state.status ?? state.phase).toBe('won');
   return { batches: json(log.batches), score: state.score, time: Math.round((frame * 1000) / 60) };
 }
+it.each(['arm', 'repair'])(
+  'replays the %s route, dive and interruption from controls alone',
+  (kind) => {
+    const stage = 'dawn-patrol-falcon',
+      seed = 1;
+    const played = campaign(rangeRanked, stage, seed, (s) => {
+      const gate = s.gates.find((g) => g.kind === kind);
+      return gate
+        ? { ...approachGate(s.player, gate), fire: !!sightSolution(s).tracked }
+        : pilot(s);
+    });
+    let verified = rangeRanked.create('campaign', seed, stage);
+    for (const frames of played.batches) verified = rangeRanked.apply(json(verified), frames);
+    expect(verified.run.game.tactics).toEqual({
+      passes: 1,
+      dives: kind === 'repair' ? 1 : 0,
+      breaks: 1,
+    });
+    expect(verified.run.score).toBe(played.score);
+    expect(rangeRanked.result(verified)).toMatchObject({
+      cleared: true,
+      eligible: true,
+      secondary: played.time,
+    });
+  },
+);
 it.each([
   ['frost', 1],
   ['swift', 3],

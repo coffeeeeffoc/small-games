@@ -1,7 +1,8 @@
 // Rendering and collision use the same triangles, including across recycled tile seams.
 export const TERRAIN_STEP = 64;
 export const TILE_SIZE = 1536;
-export const FLIGHT_CEILING = 6000;
+export const FLIGHT_CEILING = 9000;
+export const LEVEL_OFF_HEIGHT = 1800;
 export const CRUISE_ALTITUDE = 1600;
 export const WATER_LEVEL = 18;
 export const valleyCenter = (z: number) =>
@@ -123,26 +124,32 @@ export function horizonGeometry(cx: number, cz: number) {
     maxX = (cx + 4) * TILE_SIZE;
   const minZ = (cz - 3) * TILE_SIZE,
     maxZ = (cz + 4) * TILE_SIZE;
+  // Keep every 64 m seam sample, then spread the outer rows quadratically.
+  // At 9 km altitude the 35 km horizon fits in the same mesh budget.
+  const sample = (i: number, origin: number) => {
+    const beyond = i < 24 ? i - 24 : Math.max(0, i - 66);
+    return origin + i * step + 46 * beyond * Math.abs(beyond);
+  };
   const positions: number[] = [],
     normals: number[] = [],
     indices: number[] = [];
   const heights = Array.from({ length: (count + 1) ** 2 }, (_, i) =>
-    terrainVertex(left + (i % (count + 1)) * step, top + Math.floor(i / (count + 1)) * step),
+    terrainVertex(sample(i % (count + 1), left), sample(Math.floor(i / (count + 1)), top)),
   );
   for (let z = 0; z <= count; z++)
     for (let x = 0; x <= count; x++) {
       const i = z * (count + 1) + x,
-        wx = left + x * step,
-        wz = top + z * step;
+        wx = sample(x, left),
+        wz = sample(z, top);
       positions.push(wx, heights[i], wz);
       const nx =
         (heights[z * (count + 1) + Math.max(0, x - 1)] -
           heights[z * (count + 1) + Math.min(count, x + 1)]) /
-        step;
+        ((sample(x + 1, left) - sample(x - 1, left)) / 2);
       const nz =
         (heights[Math.max(0, z - 1) * (count + 1) + x] -
           heights[Math.min(count, z + 1) * (count + 1) + x]) /
-        step;
+        ((sample(z + 1, top) - sample(z - 1, top)) / 2);
       const length = Math.hypot(nx, 2, nz);
       normals.push(nx / length, 2 / length, nz / length);
     }
@@ -160,8 +167,8 @@ export function horizonGeometry(cx: number, cz: number) {
   // Join every fine boundary vertex to the coarse ring; vertical skirts created false cliffs.
   for (let z = 0; z < count; z++)
     for (let x = 0; x < count; x++) {
-      const wx = left + x * step,
-        wz = top + z * step;
+      const wx = sample(x, left),
+        wz = sample(z, top);
       if (wx >= minX && wx < maxX && wz >= minZ && wz < maxZ) continue;
       const a = z * (count + 1) + x,
         b = a + count + 1;
@@ -185,7 +192,7 @@ export function horizonGeometry(cx: number, cz: number) {
       }
       if (polygon.length === 4) indices.push(a, b, a + 1, a + 1, b, b + 1);
       else {
-        const center = vertex(wx + step / 2, wz + step / 2);
+        const center = vertex((wx + sample(x + 1, left)) / 2, (wz + sample(z + 1, top)) / 2);
         for (let k = 0; k < polygon.length; k++)
           indices.push(center, polygon[k], polygon[(k + 1) % polygon.length]);
       }

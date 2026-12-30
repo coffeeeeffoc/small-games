@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices } from '@playwright/test';
-import { pilot } from './pilot.mjs';
+import { approachGate, pilot } from './pilot.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   port = 43174;
 const report = {
@@ -127,6 +127,7 @@ try {
       first = null,
       maxDraws = 0,
       maxTriangles = 0,
+      simultaneousLabels = 0,
       lastLog = 0,
       captured = false,
       missilePulse = false,
@@ -146,6 +147,16 @@ try {
         continue;
       }
       seenTick = state.tick;
+      if (s.navigationBox && s.targetMarker) {
+        const { x, y, w, h } = s.navigationBox;
+        const { labelX, labelY } = s.targetMarker;
+        assert.ok(
+          Math.abs(x + w / 2 - labelX - 70) >= w / 2 + 74 ||
+            Math.abs(y + h / 2 - labelY) >= h / 2 + 14,
+          id + ' navigation obscured missile range at tick ' + state.tick,
+        );
+        simultaneousLabels++;
+      }
       const escorts = state.enemies.filter((e) => !e.priority);
       const input = pilot(i === 1 && escorts.length ? { ...state, enemies: escorts } : state),
         next = new Map(),
@@ -153,6 +164,16 @@ try {
           const c = s.controls.find((c) => c.id === name);
           return { id, x: (c.x + c.w / 2 + dx) * s.scale, y: (c.y + c.h / 2 + dy) * s.scale };
         };
+      // Take the low option in the tutorial and the high option in the chase.
+      // The remaining missions also have to work without taking any supplies.
+      if (i < 2 && state.gates.length && !state.tactics.passes) {
+        const gate = state.gates.find((g) => g.kind === (i ? 'arm' : 'repair'));
+        Object.assign(input, approachGate(state.player, gate), {
+          boost: false,
+          fire: !!s.gunsight?.tracked,
+          missile: false,
+        });
+      }
       if (i === 1) input.boost = false;
       const enabled = (name) => s.controls.some((c) => c.id === name && !c.disabled);
       next.set(1, point('stick', 1, input.x * 45, -input.y * 45));
@@ -235,6 +256,8 @@ try {
       firstContact: first,
       kills: result.state.kills,
       recovered: result.state.recovered,
+      tactics: result.state.tactics,
+      simultaneousLabels,
       hull: result.state.player.hull,
       progress: result.progress,
       maxDraws,
@@ -244,6 +267,9 @@ try {
     await writeFile(root + 'reports/campaign/report.json', JSON.stringify(report, null, 2));
     assert.equal(result.practice, false);
     assert.equal(result.state.status, 'won', id + ': ' + result.state.reason);
+    if (i < 2) assert.ok(result.state.tactics.passes > 0, id + ' missed its first supply gate');
+    if (i === 0) assert.ok(result.state.tactics.dives > 0);
+    if (id === 'valley-escort') assert.ok(simultaneousLabels > 0);
     assert.ok(result.progress.completed[id]);
     console.log('PASS normal touch campaign', id, result.state.tick / 60, 'seconds');
   }

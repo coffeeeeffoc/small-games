@@ -49,8 +49,8 @@ test('distant ring extends fixed world terrain and leaves the detailed collision
   assert.ok(mesh.positions.every(Number.isFinite) && mesh.normals.every(Number.isFinite));
   assert.ok(mesh.indices.every((i) => i >= 0 && i < vertexCount));
   assert.ok(mesh.indices.length / 3 < 16000);
-  assert.equal(mesh.positions[0], (cx - 7) * TILE_SIZE);
-  assert.equal(mesh.positions[90 * 3], (cx + 8) * TILE_SIZE);
+  assert.ok(mesh.positions[0] <= cx * TILE_SIZE - 35000);
+  assert.ok(mesh.positions[90 * 3] >= (cx + 1) * TILE_SIZE + 35000);
   const used = new Set(mesh.indices);
   const boundary = new Set();
   for (const i of used) {

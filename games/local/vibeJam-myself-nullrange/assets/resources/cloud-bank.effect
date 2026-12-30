@@ -1,0 +1,69 @@
+CCEffect %{
+  techniques:
+  - passes:
+    - vert: bank-vs:vert
+      frag: bank-fs:frag
+      rasterizerState: { cullMode: none }
+      depthStencilState: { depthTest: true, depthWrite: false }
+      blendState:
+        targets:
+        - { blend: true, blendSrc: src_alpha, blendDst: one_minus_src_alpha, blendSrcAlpha: one, blendDstAlpha: one_minus_src_alpha }
+      properties:
+        mainTexture: { value: grey }
+}%
+CCProgram bank-vs %{
+  precision highp float;
+  #include <legacy/input>
+  #include <builtin/uniforms/cc-global>
+  out vec3 origin;
+  out vec3 ray;
+  out vec3 radii;
+  out vec2 params;
+  vec4 vert () {
+    vec4 p; CCVertInput(p);
+    vec3 center = p.xyz - cc_cameraPos.xyz;
+    center.xz = mod(center.xz + 12000.0,24000.0)-12000.0;
+    float d = length(center);
+    float alpha = (1.0-smoothstep(7400.0,11930.0,d)) * smoothstep(0.45,1.52,d/a_normal.x);
+    params = vec2(a_normal.z,alpha);
+    radii = a_normal.xyx;
+    origin = -center/radii;
+    vec3 plane = (cc_matView * vec4(center,0.0)).xyz;
+    plane.xy += (a_texCoord*2.0-1.0)*a_normal.x*1.22;
+    ray = (cc_matViewInv * vec4(plane,0.0)).xyz/radii;
+    return cc_matProj * vec4(plane,1.0);
+  }
+}%
+CCProgram bank-fs %{
+  precision highp float;
+  in vec3 origin;
+  in vec3 ray;
+  in vec3 radii;
+  in vec2 params;
+  uniform sampler2D mainTexture;
+  vec4 frag () {
+    // Intersect a view ray with each scaled ellipsoid. Sample the visible
+    // surface in cloud coordinates so the billows keep their shape in a turn.
+    vec3 v=normalize(ray);
+    vec3 mid=origin-v*dot(origin,v);
+    float rho=dot(mid,mid);
+    if (rho>1.0 || params.y<0.01) discard;
+    float thickness=sqrt(max(0.0,1.0-rho));
+    vec3 surface=mid-v*thickness;
+    // Keep most density variation on the central section. Using only the
+    // outer shell stretches the noise into long streaks on grazing rays.
+    vec3 billow = mid-v*thickness*0.38;
+    vec2 uv=(billow.xz+billow.y*vec2(0.41,0.85))*0.28+params.x*3.7;
+    vec3 eddy=texture(mainTexture,uv).rgb;
+    vec3 curl=texture(mainTexture,uv*2.71+eddy.rb*0.09).rgb;
+    float noise=(eddy.r-0.5)*1.20+(curl.b-0.5)*0.51;
+    float density=thickness + noise;
+    vec3 n=normalize(surface/radii);
+    float sun=dot(n,normalize(vec3(0.65,0.57,-0.6)));
+    float light=0.36+sun*0.25+surface.y*0.24+(eddy.g-0.5)*0.18+(curl.g-0.5)*0.065+noise*0.58;
+    vec3 white=mix(vec3(0.59,0.68,0.79),vec3(1.0,0.966,0.90),smoothstep(0.0,0.9,light));
+    white+=vec3(0.1,0.09,0.062)*smoothstep(0.52,0.99,light)*(1.0-thickness);
+    float opacity=mix(0.27,0.69,smoothstep(0.12,0.45,radii.y/radii.x));
+    return vec4(white, params.y*opacity*smoothstep(0.14,0.52,thickness)*smoothstep(0.34,1.02,density));
+  }
+}%

@@ -43,7 +43,11 @@ CCProgram lake-fs %{
     water+=vec3(1.0,0.9,0.63)*light*0.66;
     float glint=sin(position.x*0.09+position.z*0.21+flow.x)*cos(position.z*0.08+flow.x*0.66);
     water+=vec3(0.10,0.23,0.26)*smoothstep(0.76,1.0,glint)*(0.12+fresnel);
-    float haze = smoothstep(4000.0, 10000.0, distance(cc_cameraPos.xz, position.xz));
-    return CCFragOutput(vec4(mix(water, vec3(0.55, 0.68, 0.79), haze), 1.0));
+    float height=max(0.0, cc_cameraPos.y-1350.0);
+    float haze = smoothstep(4000.0+height*1.24, 10000.0+height*3.20, distance(cc_cameraPos.xz, position.xz));
+    water=mix(water,vec3(0.18,0.32,0.45),smoothstep(1000.0,9000.0,cc_cameraPos.y)*0.77);
+    float polar=acos(clamp(-eye.y,-1.0,1.0))*0.30557749;
+    vec3 horizon=mix(vec3(0.55,0.68,0.79),vec3(0.23,0.41,0.62),smoothstep(1600.0,9000.0,cc_cameraPos.y)*smoothstep(0.455,0.575,polar));
+    return CCFragOutput(vec4(mix(water, horizon, haze), 1.0));
   }
 }%

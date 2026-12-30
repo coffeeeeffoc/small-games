@@ -4,7 +4,7 @@ export const INTRO_MS = 2500;
 export const ROUND_MS = 90000;
 export const durationMs = INTRO_MS + ROUND_MS;
 export const versionOf = (id: string) =>
-  id === FRONT ? 'ashfall-relay-v1' : 'nullrange-dogfight-v1';
+  id === FRONT ? 'ashfall-relay-v1' : 'nullrange-dogfight-v2';
 export type Orders = {
   x: number;
   y: number;

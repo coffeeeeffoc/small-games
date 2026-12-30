@@ -1,5 +1,19 @@
 # 零域上架资料
 
+## 2026-12-30 · 双航门版 TapTap 候选
+
+沿用[图标](icon/sortie-1024.png)和[横版宣传图](promo/images/sortie-1920x1080.jpg)。替换[一句话](copy/taptap/flight/tagline.md)、[游戏介绍](copy/taptap/flight/introduction.md)、[开发者的话](copy/taptap/flight/developer-note.md)，区分穿过低门的护盾、冷却效果与连续俯冲触发的强化弹。晨雾巡航依次介绍机炮十字、航门选择和打断齐射，保留低空及来袭告警。
+
+商店先展示[两道航门](gameplay/screenshots/flight-02-gates.png)，再看[机炮预判](gameplay/screenshots/flight-01-lead.png)、[俯冲突袭](gameplay/screenshots/flight-03-dive.png)、[打断齐射](gameplay/screenshots/flight-04-interrupt.png)和[云层高度](gameplay/screenshots/flight-05-clouds.png)。使用[完整首关实录](gameplay/videos/flight-dawn-patrol.mp4)和[飞行宣传片](promo/videos/flight-trailer.mp4)。截图和视频取自下方飞行改版验证批次，保留实际录制指纹。旧版候选只留作对照。
+
+**2026-12-30 · 飞行、瞄准与战术升级 · 本地验证**
+
+`vibeJam-myself-nullrange`，目标为 TapTap 横屏 H5。Cocos Creator 3.8.8 本地 Web Mobile 源码指纹为 `81a4beb48470e9e9dc9dc542061b8f13c5b43cb97322e9c52f3b11ca8da6a6af`。本次未上传、提审、发布或部署服务端。下方 12 月 29 日上线记录对应上一版本。
+
+机炮十字指向实际预判交会点，导弹另用金框锁定。爬升、俯冲影响速度，左侧高度表显示海拔、升降率和距升限的余量。单人任务可选航门、积攒俯冲强化弹、打断重机齐射。[首关实录](gameplay/videos/flight-dawn-patrol.mp4)从起飞交战到任务报告，穿门、俯冲突袭、打断齐射各一次，击落 6 架，得分 1350。重飞和下一关均须主动选择，见[验收记录](../docs/design/sortie/validation.md)。
+
+本次沿用现有身份、存档和激励广告接口。今后发布时需让客户端和 Runtime 同步采用 `nullrange-dogfight-v2` 进行战役核验与对战，再复测目标宿主。手动试飞与实际战役的统计范围见[玩法说明](../README.md)。
+
 ## 2026-12-30 · TapTap dev1 候选（未提审）
 
 [商店页](https://www.taptap.cn/app/1206035) · [17 款对照与验证范围](../../../../docs/operations/taptap-dev1-20261230.md)。仅供本地比较，线上版本和提审记录未变。
@@ -68,21 +82,20 @@ Chrome 触控验证通过。出击后拖动摇杆，战机进入操控状态。�
 
 ## 本批八类资料
 
-下表为 2026-12-27 复审资料，其中实机录屏来自当日正式配置的 Creator Web 构建。录制使用 Windows 桌面 Chromium 的横屏游戏画面，未在手机宿主录屏。
+2026-12-30 在本机核对。两份长文案、五张截图和两段视频已更新，沿用推荐语、图标和横版主视觉。游戏画面来自同一次 Creator Web Mobile 构建，在 Windows 桌面 Chromium 以 1280×720 横屏、关闭开发入口录制。未改战斗状态，音频只含游戏本身的声音。
 
-| 类别         | 状态   | 文件和规格                                                                                                                                                                                                                                                       | 验证方法                              |
-| ------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| 游戏简介     | 已提供 | [简介](copy/introduction.md)                                                                                                                                                                                                                                     | 核对任务、机体和空战规则              |
-| 一句话推荐语 | 已提供 | [推荐语](copy/tagline.md)                                                                                                                                                                                                                                        | 18 字符，含标点                       |
-| 开发者的话   | 已提供 | [开发者的话](copy/developer-note.md)                                                                                                                                                                                                                             | 核对操控和新手建议                    |
-| 图标         | 已提供 | [方图](icon/sortie-1024.png)，1024×1024 PNG，不透明                                                                                                                                                                                                              | 检查尺寸和 RGB 通道                   |
-| 宣传图       | 已提供 | [横版主视觉](promo/images/sortie-1920x1080.jpg)，1920×1080 JPG                                                                                                                                                                                                   | 检查 16:9、标题与边距                 |
-| 宣传视频     | 已提供 | [宣传片](promo/videos/sortie-trailer.mp4)，1280×720，25.90 秒                                                                                                                                                                                                    | H.264/AAC、30 fps，解码并抽帧核对     |
-| 游戏内截图   | 已提供 | [追击](gameplay/screenshots/sortie-01-pursuit.png)、[掠过山口](gameplay/screenshots/sortie-02-pass.png)、[拦截](gameplay/screenshots/sortie-03-intercept.png)、[锁定](gameplay/screenshots/sortie-04-lock.png)、[越岭](gameplay/screenshots/sortie-05-ridge.png) | 五张 1280×720 PNG，同一画幅，对照实录 |
-| 游戏内录屏   | 已提供 | [连续战役](gameplay/videos/sortie-dawn-report.mp4)，1280×720，29.48 秒                                                                                                                                                                                                | H.264/AAC、30 fps，完整解码，片内连续 |
+| 类别 | 状态 | 文件和规格 | 验证方法 |
+| --- | --- | --- | --- |
+| 游戏简介 | 已提供 | [简介](copy/introduction.md) | 对照六机、六关、瞄准与航门规则 |
+| 一句话推荐语 | 已提供 | [推荐语](copy/tagline.md) | 18 字符，含标点 |
+| 开发者的话 | 已提供 | [开发者的话](copy/developer-note.md) | 按提示复现第二波俯冲与穿门 |
+| 图标 | 已提供 | [方图](icon/sortie-1024.png)，1024×1024 PNG，不透明 | 核对尺寸、RGB 通道与文件摘要 |
+| 宣传图 | 已提供 | [横版主视觉](promo/images/sortie-1920x1080.jpg)，1920×1080 JPG | 检查 16:9、标题与边距 |
+| 宣传视频 | 已提供 | [空域与实战](promo/videos/flight-trailer.mp4)，1280×720，34.17 秒 | H.264/AAC、30 fps，解码并逐段核对 |
+| 游戏内截图 | 已提供 | [提前量](gameplay/screenshots/flight-01-lead.png)、[双航门](gameplay/screenshots/flight-02-gates.png)、[俯冲](gameplay/screenshots/flight-03-dive.png)、[齐射预警](gameplay/screenshots/flight-04-interrupt.png)、[云上](gameplay/screenshots/flight-05-clouds.png) | 五张 1280×720 RGB PNG，逐张对照原始实录 |
+| 游戏内录屏 | 已提供 | [首关连续战役](gameplay/videos/flight-dawn-patrol.mp4)，1280×720，34.95 秒 | H.264/AAC、30 fps，完整解码，无剪接、无变速 |
 
-[媒体清单](media-manifest.json)区分本批文件和历史版本，并记录采集片段与编码。十月素材仍在原目录。本批仅录制横屏，不需要竖屏录屏的方形封面。规格依据[上架资料规范](../../../../docs/game-publishing.md)及当日渠道表单核对。
-
+[媒体清单](media-manifest.json)列明本批 12 个文件、采集片段与摘要。文案以 UTF-8 LF 计算。保留旧版本图片和视频。本批按[仓库上架资料规范](../../../../docs/game-publishing.md)检查，未改渠道表单、未提交审核。
 ## 包体验证
 
 更新包 `V-20261226` 来自批次 `20261225T194852800Z-76d6f5`，共 13021140 字节，SHA-256 为 `c03c656e0e53b0d33a1d002bcd013cc277889f1d6c3f66cdff652c47a6420288`。首发包 `378829` 保留作回溯，其 SHA-256 为 `e2a8e12f3d9d27fab827bac5439591f56b029962ab967bc747d5b4c77d852945`。本应用广告变现状态为「已生效」，包内横屏激励视频位为 `1065044`，开发开关关闭。

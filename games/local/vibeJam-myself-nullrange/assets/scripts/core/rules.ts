@@ -1,9 +1,20 @@
 import { CRAFTS, MISSIONS, PULSE_RANGE, MISSILE_RANGE, validateMission } from './content.ts';
 import type { Craft, EnemyKind, Mission } from './content.ts';
-import { FLIGHT_CEILING, CRUISE_ALTITUDE } from './terrain.ts';
-import { airframeFloor, airframeContact, surfaceHeight } from './flight-geometry.ts';
+import { FLIGHT_CEILING, CRUISE_ALTITUDE, LEVEL_OFF_HEIGHT } from './terrain.ts';
+import {
+  airframeContact,
+  surfaceHeight,
+  supplyGates,
+  gateDistance,
+  crossesGate,
+} from './flight-geometry.ts';
+import type { SupplyGate } from './flight-geometry.ts';
 export { terrainHeight } from './terrain.ts';
 export const DT = 1 / 60;
+export const PULSE_SPEED = 1100;
+export const DIVE_DROP = 180;
+export const CHARGE_SECONDS = 1.65;
+const ENEMY_CEILING = FLIGHT_CEILING - 15;
 export type Point = { x: number; y: number; z: number };
 export type Controls = {
   x: number;
@@ -29,6 +40,17 @@ export const direction = (yaw: number, pitch = 0): Point => ({
   z: -Math.cos(yaw) * Math.cos(pitch),
 });
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+// Sample the next three seconds along the velocity to catch intervening ridges.
+export function terrainAlert(p: Aircraft) {
+  if (p.speed <= 0) return false;
+  const d = direction(p.yaw, p.pitch);
+  for (let i = 0; i <= 12; i++) {
+    const r = (p.speed * i) / 4;
+    if (p.y + d.y * r < surfaceHeight(p.x + d.x * r, p.z + d.z * r) + (i === 0 ? 100 : 65))
+      return true;
+  }
+  return false;
+}
 export function interceptPoint(from: Point, target: Point, velocity: Point, speed: number): Point {
   const x = target.x - from.x,
     y = target.y - from.y,
@@ -78,6 +100,8 @@ export type Enemy = Point & {
   phase: number;
   stage: number;
   telegraph: number;
+  chargeHits?: number;
+  salvo?: Point;
   priority: boolean;
   travel: number;
   speed: number;
@@ -91,6 +115,7 @@ export type Shot = Point & {
   missile: boolean;
   life: number;
   source?: number;
+  charged?: boolean;
 };
 export type Impact = Point & {
   kind: 'hit' | 'shield' | 'kill' | 'pickup' | 'damage' | 'crash';
@@ -108,17 +133,29 @@ export function advanceFlight(
   const x = Number.isFinite(input.x) ? clamp(input.x!, -1, 1) : 0,
     y = Number.isFinite(input.y) ? clamp(input.y!, -1, 1) : 0;
   p.yaw = angleDelta(p.yaw + x * craft.turn * DT, 0);
+  // The available climb rate tapers to zero over the last 1.8 km.
+  // Negative input always works, including on the ceiling itself.
+  const climb = Math.sqrt(clamp((FLIGHT_CEILING - p.y) / LEVEL_OFF_HEIGHT, 0, 1));
+  const limit = p.pitch < 0 ? 1.02 : 0.94;
+  const response = p.pitch * y > 0 ? 1 - 0.74 * (p.pitch / limit) ** 2 : 1.15;
   p.pitch = clamp(
-    p.pitch + y * craft.pitch * DT - p.pitch * DT * (Math.abs(y) < 0.05 ? 1.1 : 0.1),
-    -0.7,
-    0.7,
+    p.pitch + y * craft.pitch * response * DT - p.pitch * DT * (Math.abs(y) < 0.05 ? 1.5 : 0.1),
+    -1.02,
+    0.94 * climb,
   );
   p.roll += (-x * 0.65 - p.roll) * DT * 7;
   boosting = input.boost === true && p.energy > (boosting ? 0 : 12);
   p.energy = clamp(p.energy + DT * (boosting ? -29 : 20), 0, 100);
-  p.speed += ((boosting ? craft.boost : craft.speed) - p.speed) * DT * 3;
   const d = direction(p.yaw, p.pitch);
+  const cruise = boosting ? craft.boost : craft.speed;
+  // Gravity builds speed on the way down. Carry some of it through the pull-out.
+  const target = cruise - craft.speed * d.y * (d.y < 0 ? 0.34 : 0.22);
+  p.speed += (target - p.speed) * DT * (boosting ? 3 : 1.4);
   for (const k of ['x', 'y', 'z'] as const) p[k] += d[k] * p.speed * DT;
+  if (p.y >= FLIGHT_CEILING) {
+    p.y = FLIGHT_CEILING;
+    p.pitch = Math.min(0, p.pitch);
+  }
   return boosting;
 }
 export function advanceWeapons(w: Weapon, craft: Craft, fire: boolean) {
@@ -163,7 +200,12 @@ export function createRun(mission: Mission = MISSIONS[0], craft: Craft = CRAFTS[
     },
     enemies: [] as Enemy[],
     shots: [] as Shot[],
+    burst: null as (PulseAim & { tick: number }) | null,
     pickups: [] as (Point & { id: number; life: number })[],
+    gates: [] as SupplyGate[],
+    gateExpiry: 0,
+    dive: { drop: 0, rounds: 0, until: 0, armed: true },
+    tactics: { passes: 0, dives: 0, breaks: 0 },
     events: [] as string[],
     impacts: [] as Impact[],
     nextId: 100,
@@ -215,15 +257,35 @@ function random(s: State) {
   s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0;
   return s.seed / 4294967296;
 }
-export function lineClear(a: Point, b: Point) {
-  const n = Math.max(1, Math.ceil(distance(a, b) / 12));
+// Use the same terrain samples for line of sight, projectiles and the free
+// gunsight. Refine the first contact only when it will be drawn on screen.
+function firstObstruction(a: Point, b: Point, n: number) {
   for (let i = 0; i <= n; i++) {
     const t = i / n,
       x = a.x + (b.x - a.x) * t,
       z = a.z + (b.z - a.z) * t;
-    if (a.y + (b.y - a.y) * t < surfaceHeight(x, z)) return false;
+    if (a.y + (b.y - a.y) * t < surfaceHeight(x, z)) return i;
   }
-  return true;
+  return -1;
+}
+export function lineClear(a: Point, b: Point) {
+  return firstObstruction(a, b, Math.max(1, Math.ceil(distance(a, b) / 12))) === -1;
+}
+function freeAim(from: Point, d: Point) {
+  const at = (r: number) => ({ x: from.x + d.x * r, y: from.y + d.y * r, z: from.z + d.z * r });
+  const far = at(PULSE_RANGE);
+  const steps = Math.ceil(PULSE_RANGE / 12);
+  const index = firstObstruction(from, far, steps);
+  if (index <= 0) return far;
+  let hi = (index * PULSE_RANGE) / steps,
+    lo = hi - PULSE_RANGE / steps;
+  for (let i = 0; i < 10; i++) {
+    const m = (lo + hi) / 2,
+      p = at(m);
+    if (p.y < surfaceHeight(p.x, p.z)) hi = m;
+    else lo = m;
+  }
+  return at(hi);
 }
 export function targetInCone(s: State, degrees = 12, range = PULSE_RANGE) {
   const p = s.player,
@@ -235,12 +297,47 @@ export function targetInCone(s: State, degrees = 12, range = PULSE_RANGE) {
     const length = distance(e, p);
     if (e.hp <= 0 || length < 1 || length > range) continue;
     const dot = ((e.x - p.x) * d.x + (e.y - p.y) * d.y + (e.z - p.z) * d.z) / length;
-    if (dot >= cone && dot - length * 0.00006 > rank && lineClear(p, e)) {
-      rank = dot - length * 0.00006;
+    // Prefer the aircraft actually under the nose, using range to break close ties.
+    const weight = dot - (0.003 * length) / range;
+    if (dot >= cone && weight > rank && lineClear(p, e)) {
+      rank = weight;
       result = e;
     }
   }
   return result;
+}
+export type PulseAim = { from: Point; point: Point; tracked: number };
+type MovingTarget = Point & { yaw: number; pitch: number; speed: number };
+export function muzzlePosition(p: Aircraft, craft: Craft): Point {
+  // Probe 3 is the authored nose tip for all six meshes.
+  const n = -craft.samples[3][2],
+    d = direction(p.yaw, p.pitch);
+  return { x: p.x + d.x * n, y: p.y + d.y * n, z: p.z + d.z * n };
+}
+export function pulseAim(p: Aircraft, craft: Craft, target?: MovingTarget, id = 0): PulseAim {
+  const from = muzzlePosition(p, craft);
+  const d = direction(p.yaw, p.pitch);
+  if (target && distance(p, target) > -craft.samples[3][2] + 1) {
+    const v = direction(target.yaw, target.pitch);
+    const point = interceptPoint(
+      from,
+      target,
+      {
+        x: v.x * target.speed,
+        y: v.y * target.speed,
+        z: v.z * target.speed,
+      },
+      PULSE_SPEED,
+    );
+    point.y = Math.min(FLIGHT_CEILING, point.y);
+    if (lineClear(from, point)) return { from, point, tracked: id };
+  }
+  return { from, point: freeAim(from, d), tracked: 0 };
+}
+export function sightSolution(s: State) {
+  if (s.burst?.tick === s.tick) return s.burst;
+  const tracked = targetInCone(s);
+  return pulseAim(s.player, s.craft, tracked, tracked?.id);
 }
 /** Relative swept segment handles projectile and target movement in one tick. */
 export function sweptDistance(a: Point, b: Point, oldTarget: Point, target: Point) {
@@ -278,7 +375,10 @@ function spawnWave(s: State) {
       z = anchor.z + Math.sin(yaw) * side - Math.cos(yaw) * forward;
     s.enemies.push({
       x,
-      y: Math.min(FLIGHT_CEILING - 30, Math.max(alt, s.player.y, surfaceHeight(x, z) + 260)),
+      y: Math.min(
+        FLIGHT_CEILING - 30,
+        Math.max(anchor.y + alt - CRUISE_ALTITUDE, surfaceHeight(x, z) + 260),
+      ),
       z,
       id: s.nextId++,
       kind: spec.kind,
@@ -287,7 +387,7 @@ function spawnWave(s: State) {
       shield: spec.shield || 0,
       yaw: spec.priority ? yaw : angleDelta(yaw + Math.PI, 0),
       pitch: 0,
-      cooldown: 0.65 + random(s) * 0.6,
+      cooldown: (spec.kind === 'heavy' || spec.kind === 'elite' ? 2.3 : 0.65) + random(s) * 0.6,
       phase: random(s) * 6.28,
       stage: 1,
       telegraph: 0,
@@ -297,8 +397,61 @@ function spawnWave(s: State) {
       disengageUntil: 0,
     });
   }
-  tell(s, `${s.wave + 1}/${s.mission.waves.length} · ${w.label}`);
+  s.gates = w.supply ? supplyGates(s.player, w.supply === 'high-left') : [];
+  s.gateExpiry = s.tick + 12 * 60;
+  tell(
+    s,
+    s.gates.length
+      ? '穿门二选一 · 高门补弹，低门回盾清热'
+      : `${s.wave + 1}/${s.mission.waves.length} · ${w.label}`,
+  );
   s.events.push('wave');
+}
+function passGates(s: State, before: Point) {
+  if (!s.gates.length) return;
+  const p = s.player;
+  if (s.tick >= s.gateExpiry) {
+    s.gates = [];
+    return;
+  }
+  if (gateDistance(s.gates[0], p) > 0) return;
+  const gate = s.gates.find((g) => crossesGate(g, before, p));
+  s.gates = [];
+  if (!gate) return;
+  if (gate.kind === 'arm') {
+    s.missiles += 2;
+    s.missileCooldown = 0;
+    tell(s, '高门穿越 · 导弹 +2，立即可发射');
+  } else {
+    const added = Math.max(0, Math.min(30, s.craft.shield + 30 - p.shield));
+    p.shield += added;
+    s.heat = 0;
+    s.overheated = false;
+    tell(s, `低门穿越 · 护盾 +${Math.round(added)}，机炮冷却`);
+  }
+  s.tactics.passes++;
+  s.events.push('gate');
+  impact(s, 'pickup', p);
+}
+function chargeDive(s: State, oldY: number) {
+  const d = s.dive;
+  if (s.tick >= d.until) d.rounds = 0;
+  if (s.player.pitch > -0.08) d.armed = true;
+  // A steady approach to the low ring counts. Small corrections during
+  // the approach don't cancel the dive until the pilot levels out.
+  if (!d.armed || d.rounds || s.player.pitch > (d.drop ? -0.08 : -0.14)) {
+    d.drop = 0;
+    return;
+  }
+  d.drop += Math.max(0, oldY - s.player.y);
+  if (d.drop < DIVE_DROP) return;
+  d.armed = false;
+  d.drop = 0;
+  d.rounds = 6;
+  d.until = s.tick + 360;
+  s.tactics.dives++;
+  s.events.push('dive');
+  tell(s, '俯冲突袭 · 拉起，6 秒内 6 发强化弹');
 }
 function canSpawn(s: State) {
   const w = s.mission.waves[s.wave + 1];
@@ -329,7 +482,7 @@ export function damagePlayer(s: State, amount: number, reason: string) {
   tell(s, reason);
   if (!s.player.hull) finish(s, false, reason);
 }
-function hit(s: State, e: Enemy, amount: number) {
+function hit(s: State, e: Enemy, amount: number, missile: boolean) {
   if (e.hp <= 0) return;
   if (e.kind === 'elite' && s.enemies.some((a) => a.hp > 0 && a.kind !== 'elite')) {
     tell(s, '精英护盾链接 · 先击落护航机');
@@ -347,13 +500,29 @@ function hit(s: State, e: Enemy, amount: number) {
   e.hp = Math.max(floor, e.hp - amount);
   s.events.push('hit');
   impact(s, 'hit', e);
+  if (e.hp > 0 && e.telegraph > 0) {
+    e.chargeHits = (e.chargeHits || 0) + (missile ? 2 : 1);
+    if (e.chargeHits >= 2) {
+      e.telegraph = 0;
+      e.cooldown = 5;
+      e.chargeHits = 0;
+      delete e.salvo;
+      s.tactics.breaks++;
+      s.events.push('interrupt');
+      impact(s, 'shield', e);
+      tell(s, '齐射已打断 · 追击反攻');
+    }
+  }
   if (e.kind === 'elite' && e.stage < 3 && e.hp <= floor) {
     e.stage++;
     s.eliteStage = e.stage;
     e.shield = 80;
     e.cooldown = 2.2;
+    e.telegraph = 0;
+    e.chargeHits = 0;
+    delete e.salvo;
     while (canSpawn(s)) spawnWave(s);
-    tell(s, `精英阶段 ${e.stage}/3 · 护盾链接重新建立`);
+    tell(s, `精英阶段 ${e.stage}/3 · 先清护航` + (s.gates.length ? '，可穿门补给' : ''));
     s.events.push('phase');
   }
   if (!e.hp) {
@@ -379,6 +548,7 @@ function spawnShot(
   speed: number,
   target = 0,
   source = 0,
+  charged = false,
 ) {
   if (s.shots.length >= 96) return;
   const n = distance(from, to) || 1;
@@ -388,6 +558,7 @@ function spawnShot(
     owner,
     target,
     source,
+    charged,
     missile: !!target,
     life: target ? 8 : 4,
     velocity: {
@@ -430,7 +601,7 @@ function advanceEnemy(s: State, e: Enemy) {
     heavy = e.kind === 'heavy' || e.kind === 'elite';
   let yaw = Math.atan2(target.x - e.x, -(target.z - e.z));
   if (!e.priority) {
-    if (dist < 550 && s.tick >= e.disengageUntil + 240) e.disengageUntil = s.tick + 300;
+    if (dist < 620 && s.tick >= e.disengageUntil + 210) e.disengageUntil = s.tick + 330;
     if (e.kind === 'skirmisher' && dist < 1100)
       yaw += Math.sin(s.tick * DT * 0.35 + e.phase) > 0 ? 0.85 : -0.85;
     else if (dist < 500) yaw += 1.7;
@@ -446,14 +617,20 @@ function advanceEnemy(s: State, e: Enemy) {
       }
     }
     yaw = Math.atan2(Math.sin(yaw) + avoidX, Math.cos(yaw) - avoidZ);
-    if (s.tick < e.disengageUntil) yaw = e.yaw;
+    // Extend straight after the merge. Following every change of player
+    // altitude here makes the two aircraft spiral around an unreachable offset.
+    const extending = s.tick < e.disengageUntil;
+    if (extending) yaw = e.yaw;
     const rate = heavy ? 0.3 : e.kind === 'skirmisher' ? 0.57 : 0.66;
     e.yaw = angleDelta(e.yaw + clamp(angleDelta(yaw, e.yaw), -rate * DT, rate * DT), 0);
     const look = direction(e.yaw),
-      safeY = Math.max(
-        CRUISE_ALTITUDE * 0.7,
-        target.y + Math.sin(e.phase) * 180,
-        surfaceHeight(e.x + look.x * 700, e.z + look.z * 700) + 240,
+      safeY = Math.min(
+        ENEMY_CEILING,
+        Math.max(
+          CRUISE_ALTITUDE * 0.7,
+          extending ? e.y : target.y + Math.sin(e.phase) * Math.min(200, dist * 0.12),
+          surfaceHeight(e.x + look.x * 700, e.z + look.z * 700) + 240,
+        ),
       );
     const pitch = Math.atan2(
       safeY - e.y,
@@ -463,26 +640,41 @@ function advanceEnemy(s: State, e: Enemy) {
   }
   const speed = e.priority
     ? 155
-    : heavy
-      ? dist > 1100
-        ? 240
-        : 185
-      : e.kind === 'skirmisher'
-        ? dist > 1400
-          ? 290
-          : 230
-        : dist > 900
-          ? 310
-          : 225;
+    : s.tick < e.disengageUntil
+      ? heavy
+        ? 270
+        : 340
+      : heavy
+        ? dist > 1100
+          ? 240
+          : 185
+        : e.kind === 'skirmisher'
+          ? dist > 1400
+            ? 290
+            : 230
+          : dist > 900
+            ? 310
+            : 225;
   const d = direction(e.yaw, e.priority ? 0 : e.pitch);
   e.speed = speed;
   for (const k of ['x', 'y', 'z'] as const) e[k] += d[k] * speed * DT;
   e.travel += speed * DT;
-  e.y = clamp(Math.max(e.y, surfaceHeight(e.x, e.z) + 30), 40, FLIGHT_CEILING - 15);
+  e.y = clamp(Math.max(e.y, surfaceHeight(e.x, e.z) + 30), 40, ENEMY_CEILING);
+  if (e.y === ENEMY_CEILING && e.pitch > 0) e.pitch = 0;
   e.cooldown -= DT;
-  e.telegraph = heavy && e.cooldown > 0 && e.cooldown < 1.2 ? 1 - e.cooldown / 1.2 : 0;
   if (e.priority) return;
-  if (e.cooldown <= 0) {
+  if (heavy && e.cooldown > 0 && e.cooldown <= CHARGE_SECONDS) {
+    const forward = (target.x - e.x) * d.x + (target.y - e.y) * d.y + (target.z - e.z) * d.z;
+    if (dist > 2450 || dist < 120 || forward < 0.65 * dist || !lineClear(e, target)) {
+      e.cooldown = CHARGE_SECONDS;
+      e.telegraph = 0;
+      e.chargeHits = 0;
+      delete e.salvo;
+      return;
+    }
+    e.telegraph = 1 - e.cooldown / CHARGE_SECONDS;
+  }
+  if (e.cooldown <= 0 || (heavy && e.telegraph > 0 && !e.salvo)) {
     const heading = direction(target.yaw, target === p ? p.pitch : 0);
     const targetSpeed =
       target === p
@@ -490,12 +682,27 @@ function advanceEnemy(s: State, e: Enemy) {
         : s.mission.objective.kind === 'escort'
           ? s.mission.objective.speed
           : 0;
-    const aim = interceptPoint(
-      e,
-      target,
-      { x: heading.x * targetSpeed, y: heading.y * targetSpeed, z: heading.z * targetSpeed },
-      heavy ? 560 : 510,
-    );
+    // Commit to a point before the volley so changing altitude can evade it.
+    const lead = Math.max(0, e.cooldown);
+    const aim =
+      e.salvo ||
+      interceptPoint(
+        { x: e.x + d.x * speed * lead, y: e.y + d.y * speed * lead, z: e.z + d.z * speed * lead },
+        {
+          x: target.x + heading.x * targetSpeed * lead,
+          y: target.y + heading.y * targetSpeed * lead,
+          z: target.z + heading.z * targetSpeed * lead,
+        },
+        { x: heading.x * targetSpeed, y: heading.y * targetSpeed, z: heading.z * targetSpeed },
+        heavy ? 560 : 510,
+      );
+    if (e.cooldown > 0) {
+      e.salvo = aim;
+      return;
+    }
+    delete e.salvo;
+    e.telegraph = 0;
+    e.chargeHits = 0;
     if (enemyCanFire(e, target, aim)) {
       const count = e.kind === 'elite' ? e.stage * 2 + 1 : heavy ? 3 : 1;
       for (let i = 0; i < count; i++) {
@@ -510,9 +717,8 @@ function advanceEnemy(s: State, e: Enemy) {
         if (enemyCanFire(e, target, to)) spawnShot(s, 'enemy', e, to, heavy ? 560 : 510, 0, e.id);
       }
       e.cooldown = heavy ? 4.8 - e.stage * 0.5 : 2.8 + random(s);
-      e.telegraph = 0;
       s.events.push('enemy-fire');
-    } else if (heavy) e.cooldown = 1.2;
+    } else if (heavy) e.cooldown = CHARGE_SECONDS;
   }
 }
 export function step(s: State, input: Partial<Controls> = {}) {
@@ -533,7 +739,6 @@ export function step(s: State, input: Partial<Controls> = {}) {
   s.damageAgo += DT;
   const previousPose = { ...p };
   s.boosting = advanceFlight(p, s.craft, input, s.boosting);
-  const floor = airframeFloor(p, s.craft.samples);
   const contact = airframeContact(previousPose, p, s.craft.samples);
   if (contact) {
     Object.assign(p, contact);
@@ -546,53 +751,26 @@ export function step(s: State, input: Partial<Controls> = {}) {
     finish(s, false, '撞击地形 · 机体损毁');
     return;
   }
-  const ahead = direction(p.yaw, p.pitch);
-  const closingTerrain = surfaceHeight(p.x + ahead.x * p.speed * 2, p.z + ahead.z * p.speed * 2);
-  if (
-    (p.y - floor < 140 || p.y + ahead.y * p.speed * 2 < closingTerrain + 80) &&
-    s.tick % 90 === 0
-  ) {
-    tell(s, '地形迫近 · 立即拉升');
-    s.events.push('danger');
-  }
-  if (p.y > FLIGHT_CEILING) {
-    p.y = FLIGHT_CEILING;
-    p.pitch = -0.2;
-    tell(s, '空域上限 · 降低高度');
-  }
+  if (s.tick % 90 === 0 && terrainAlert(p)) s.events.push('danger');
   if (s.status !== 'running') return;
+  passGates(s, previousPose);
+  chargeDive(s, previousPose.y);
   // Training and supply confer a one-off overshield, not a higher recharge cap.
   if (s.damageAgo > 5 && p.shield < s.craft.shield)
     p.shield = Math.min(s.craft.shield, p.shield + 7 * DT);
-  const d = direction(p.yaw, p.pitch),
-    muzzle = { x: p.x + d.x * 15, y: p.y + d.y * 15, z: p.z + d.z * 15 };
   if (advanceWeapons(s, s.craft, input.fire === true)) {
-    const tracked = targetInCone(s);
-    const velocity = tracked ? direction(tracked.yaw, tracked.pitch) : d;
-    const target = tracked
-      ? interceptPoint(
-          muzzle,
-          tracked,
-          {
-            x: velocity.x * tracked.speed,
-            y: velocity.y * tracked.speed,
-            z: velocity.z * tracked.speed,
-          },
-          1100,
-        )
-      : {
-          x: p.x + d.x * 600,
-          y: p.y + d.y * 600,
-          z: p.z + d.z * 600,
-        };
-    spawnShot(s, 'player', muzzle, target, 1100);
+    const aim = sightSolution(s);
+    s.burst = { ...aim, tick: s.tick };
+    const charged = s.dive.rounds > 0;
+    spawnShot(s, 'player', aim.from, aim.point, PULSE_SPEED, 0, 0, charged);
+    if (charged) s.dive.rounds--;
     s.events.push('shoot');
     if (s.overheated) tell(s, '武器过热 · 松开开火冷却');
   }
   if (input.missile === true) {
     const target = targetInCone(s, 25, MISSILE_RANGE);
     if (consumeMissile(s, !!target)) {
-      spawnShot(s, 'player', muzzle, target!, 740, target!.id);
+      spawnShot(s, 'player', muzzlePosition(p, s.craft), target!, 740, target!.id);
       s.events.push('missile');
     } else if (!target) tell(s, '未锁定 · 将目标带入前方锁定框');
     else if (!s.missiles) tell(s, '导弹耗尽 · 使用脉冲炮');
@@ -628,7 +806,7 @@ export function step(s: State, input: Partial<Controls> = {}) {
     if (shot.owner === 'player') {
       for (const e of s.enemies)
         if (e.hp > 0 && sweptDistance(a, shot, before.get(e.id) || e, e) < 12 && lineClear(a, e)) {
-          hit(s, e, shot.missile ? 90 : 18);
+          hit(s, e, shot.missile ? 90 : shot.charged ? 27 : 18, shot.missile);
           shot.life = 0;
           break;
         }

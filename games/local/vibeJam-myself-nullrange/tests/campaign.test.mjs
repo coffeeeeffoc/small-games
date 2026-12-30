@@ -81,7 +81,7 @@ test('shooting the two visible escorts first still permits interception without 
 test('six normal-input missions, real first-to-six unlock chain, replay and idempotent results', async () => {
   const storage = memory(),
     p = readProgress(storage);
-  assert.equal(RULE_VERSION, 'nullrange-airspace-v2');
+  assert.equal(RULE_VERSION, 'nullrange-airspace-v3');
   for (const [i, m] of MISSIONS.entries()) {
     assert.ok(missionUnlocked(p, m.id));
     const craft = CRAFTS[i < 2 ? 0 : i < 4 ? 1 : 2];
@@ -190,6 +190,7 @@ test('forward fire, heavy telegraph and newly spawned swept collisions never tar
   assert.ok(enemyCanFire(e, { x: 0, y: 200, z: -200 }));
   assert.equal(enemyCanFire(e, { x: 0, y: 200, z: 200 }), false);
   e.cooldown = 0.6;
+  Object.assign(s.player, { x: 0, y: 200, z: -1050 });
   step(s);
   assert.ok(e.telegraph > 0);
   const wave = createRun();
