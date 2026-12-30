@@ -29,6 +29,17 @@ CCProgram exhaust-fs %{
   in vec2 uv;
   uniform ExhaustColor { vec4 tint; };
   vec4 frag () {
+    #if SUPPLY_GATE
+      float band = abs(uv.x*2.0-1.0);
+      float core = 1.0-smoothstep(0.08,0.34,band);
+      float rail = 1.0-smoothstep(0.02,0.12,abs(band-0.68));
+      float tick = smoothstep(0.78,0.86,cos(uv.y*100.530965));
+      float gap = smoothstep(-0.96,-0.78,cos(uv.y*25.132741));
+      float flare = (1.0-band)*(1.0-band);
+      float opacity = max(core,rail*0.86)*gap+tick*flare+flare*0.72;
+      vec3 glow=mix(tint.rgb,vec3(1.0),min(1.0,rail*0.78+tick*core*0.9));
+      return vec4(glow,tint.a*min(1.0,opacity));
+    #endif
     #if WING_WAKE
       float v = clamp(uv.y,0.0,1.0);
       float mist = smoothstep(0.0,0.13,v) * (1.0-smoothstep(0.16,1.0,v));

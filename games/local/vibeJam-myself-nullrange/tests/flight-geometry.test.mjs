@@ -5,6 +5,7 @@ import {
   airframeFloor,
   airframeContact,
   airframeSamples,
+  airframeRotation,
   cameraView,
   surfaceHeight,
 } from '../assets/scripts/core/flight-geometry.ts';
@@ -60,7 +61,7 @@ test('continuous airframe sweep catches a surface between clear endpoints', () =
   assert.ok(Math.abs(contact.y - airframeFloor(contact)) < 0.1);
 });
 
-test('banked airframe probes match independent Cocos YZX quaternion transform', () => {
+test('banked airframe probes and model use local roll without deflecting the nose', () => {
   const p = { x: 20, y: 100, z: -30, yaw: 1.7, pitch: 0.4, roll: -0.65 };
   const sx = Math.sin(p.pitch / 2),
     cx = Math.cos(p.pitch / 2),
@@ -70,11 +71,13 @@ test('banked airframe probes match independent Cocos YZX quaternion transform', 
     cz = Math.cos(p.roll / 2);
   const q = {
     x: sx * cy * cz + cx * sy * sz,
-    y: cx * sy * cz + sx * cy * sz,
+    y: cx * sy * cz - sx * cy * sz,
     z: cx * cy * sz - sx * sy * cz,
-    w: cx * cy * cz - sx * sy * sz,
+    w: cx * cy * cz + sx * sy * sz,
   };
   const actual = airframeSamples(p);
+  assert.deepEqual(airframeRotation(p), q);
+  assert.deepEqual(actual[3], airframeSamples({ ...p, roll: 0 })[3]);
   AIRFRAME_SAMPLES.forEach(([x, y, z], i) => {
     const ix = q.w * x + q.y * z - q.z * y,
       iy = q.w * y + q.z * x - q.x * z,

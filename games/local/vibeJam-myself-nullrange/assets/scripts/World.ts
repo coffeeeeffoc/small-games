@@ -13,13 +13,15 @@ import {
   Vec3,
   Vec4,
   director,
+  gfx,
   instantiate,
   primitives,
   resources,
   utils,
 } from 'cc';
 import { WingVortices } from './WingVortices';
-import { cameraView } from './core/flight-geometry';
+import { cloudGeometry, cloudNoise, hoopGeometry } from './Airspace';
+import { airframeRotation, cameraView } from './core/flight-geometry';
 import type { State, Point } from './core/rules';
 import {
   TILE_SIZE,
@@ -98,6 +100,10 @@ export class World {
   private loadedTextures = 0;
   private spawned = 0;
   private vapour?: WingVortices;
+  private clouds?: Node;
+  private cloudTexture?: Texture2D;
+  private hoops: Node[] = [];
+  private muzzleFlash?: Node;
   private paintId = '';
   ion = false;
   livery = 'standard';
@@ -155,7 +161,7 @@ export class World {
     this.camera.clearFlags = Camera.ClearFlag.SOLID_COLOR;
     this.camera.clearColor = tint('#91b7cb');
     this.camera.near = 0.8;
-    this.camera.far = 24000;
+    this.camera.far = 45000;
     this.camera.fov = 54;
     const globals = parent.scene!.globals;
     globals.skybox.enabled = false;
@@ -184,6 +190,7 @@ export class World {
         ridgeEffect,
         alloyEffect,
         combustionEffect,
+        cloudEffect,
         ...textures
       ] = await Promise.all([
         this.resource('sky-no-fog', EffectAsset),
@@ -193,6 +200,7 @@ export class World {
         this.resource('ridge', EffectAsset),
         this.resource('alloy', EffectAsset),
         this.resource('combustion', EffectAsset),
+        this.resource('cloud-bank', EffectAsset),
         ...[
           'cirrus-panorama',
           'ground-albedo',
@@ -225,7 +233,7 @@ export class World {
       lakeMaterial.setProperty('skyTexture', panorama);
       this.materials.set('lake', lakeMaterial);
       const lakeMesh = utils.createMesh(
-        primitives.plane({ width: 24000, length: 24000, widthSegments: 1, lengthSegments: 1 }),
+        primitives.plane({ width: 75000, length: 75000, widthSegments: 1, lengthSegments: 1 }),
       );
       this.meshes.push(lakeMesh);
       this.lake = this.node('ShallowValleyWater', this.root);
@@ -311,6 +319,54 @@ export class World {
       });
       ribbon.setProperty('tint', new Vec4(0.74, 0.89, 1, 0.51));
       this.materials.set('wake', ribbon);
+      const banks = new Material();
+      // The cloud mesh covers the whole sky. Its single sorting origin
+      // cannot describe the distance to each bank, so draw it before cues.
+      banks.initialize({ effectAsset: cloudEffect as EffectAsset, states: { priority: 32 } });
+      this.cloudTexture = cloudNoise();
+      banks.setProperty('mainTexture', this.cloudTexture);
+      this.materials.set('clouds', banks);
+      const cloudMesh = utils.createMesh(cloudGeometry());
+      this.meshes.push(cloudMesh);
+      this.clouds = this.node('CloudBanks', this.root);
+      const field = this.clouds.addComponent(MeshRenderer);
+      field.mesh = cloudMesh;
+      field.setSharedMaterial(banks, 0);
+      const hoop = utils.createMesh(hoopGeometry());
+      this.meshes.push(hoop);
+      for (const kind of ['arm', 'repair']) {
+        const n = this.node('Gate-' + kind, this.root);
+        const mat = new Material();
+        mat.initialize({
+          effectAsset: exhaustEffect as EffectAsset,
+          defines: { SUPPLY_GATE: true },
+          states: {
+            blendState: {
+              targets: [
+                {
+                  blend: true,
+                  blendSrc: gfx.BlendFactor.SRC_ALPHA,
+                  blendDst: gfx.BlendFactor.ONE_MINUS_SRC_ALPHA,
+                  blendSrcAlpha: gfx.BlendFactor.ONE,
+                  blendDstAlpha: gfx.BlendFactor.ONE_MINUS_SRC_ALPHA,
+                },
+              ],
+            },
+          },
+        });
+        mat.setProperty(
+          'tint',
+          kind === 'arm' ? new Vec4(1, 0.44, 0.04, 0.96) : new Vec4(0.03, 0.94, 0.98, 0.97),
+        );
+        this.materials.set('gate-' + kind, mat);
+        const renderer = n.addComponent(MeshRenderer);
+        renderer.mesh = hoop;
+        renderer.setSharedMaterial(mat, 0);
+        n.active = false;
+        this.hoops.push(n);
+      }
+      this.muzzleFlash = this.shape(this.player, '#fff0a5', [0, 0, -14], [1.25, 1.25, 4.5]);
+      this.muzzleFlash.active = false;
       this.vapour = new WingVortices(this.node('Vortices', this.root), ribbon);
       const plumeMesh = utils.createMesh({
         positions: [
@@ -341,9 +397,9 @@ export class World {
           const a = (i / 96) * Math.PI * 2,
             polar = (j / 24) * Math.PI;
           positions.push(
-            Math.sin(a) * Math.sin(polar) * 18000,
-            Math.cos(polar) * 18000,
-            -Math.cos(a) * Math.sin(polar) * 18000,
+            Math.sin(a) * Math.sin(polar) * 40000,
+            Math.cos(polar) * 40000,
+            -Math.cos(a) * Math.sin(polar) * 40000,
           );
           // The vertical mapping reserves the lower hemisphere for horizon haze.
           uvs.push((i / 96) * 2 + 0.5, (j / 24) * 0.96);
@@ -513,11 +569,11 @@ export class World {
       cam = this.camera.node;
     this.player.setPosition(p.x, p.y + (menu ? 18 : 0), p.z);
     this.player.setScale(menu ? 1.55 : 1, menu ? 1.55 : 1, menu ? 1.55 : 1);
-    this.player.setRotationFromEuler(
-      (p.pitch * 180) / Math.PI + (menu ? 8 : 0),
-      (-p.yaw * 180) / Math.PI,
-      (p.roll * 180) / Math.PI + (menu ? 28 : 0),
-    );
+    if (menu) this.player.setRotationFromEuler(8, 0, 28);
+    else {
+      const q = airframeRotation(p);
+      this.player.setRotation(q.x, q.y, q.z, q.w);
+    }
     const crashed = s.impacts.some((e) => e.kind === 'crash');
     const visualTick = s.tick + (crashed ? crashTime * 60 : 0);
     const view = cameraView(p, menu, reduced ? 0 : s.tick);
@@ -558,6 +614,9 @@ export class World {
       view.position.z,
     );
     cam.lookAt(new Vec3(view.target.x, view.target.y, view.target.z));
+    // HUD projection happens before Creator's render pass, when the previous
+    // frame's view/projection matrix would otherwise still be cached.
+    if (!menu) this.camera.camera.update(true);
     if (!this.ready) return;
     this.paint();
     this.vapour?.update(s, !menu && !crashed && !reduced);
@@ -573,6 +632,24 @@ export class World {
     }
     this.player.active = screen !== 'missions' && (menu || !crashed);
     this.background.setPosition(p.x, p.y, p.z);
+    if (this.clouds) {
+      this.clouds.active = !menu;
+      this.clouds.setPosition(p.x, 0, p.z);
+    }
+    for (let i = 0; i < this.hoops.length; i++) {
+      const gate = s.gates[i],
+        hoop = this.hoops[i];
+      hoop.active = !menu && !!gate;
+      if (gate) {
+        hoop.setPosition(gate.x, gate.y, gate.z);
+        hoop.setRotationFromEuler(0, (-gate.yaw * 180) / Math.PI, 0);
+      }
+    }
+    if (this.muzzleFlash) {
+      this.muzzleFlash.active =
+        !menu && !crashed && !reduced && !!s.burst && s.tick - s.burst.tick < 3;
+      if (this.muzzleFlash.active) this.muzzleFlash.setPosition(0, 0, s.craft.samples[3][2] - 1.8);
+    }
     this.terrain(p);
     this.lake?.setPosition(p.x, WATER_LEVEL, p.z);
     this.materials.get('lake')?.setProperty('flow', new Vec4(reduced ? 0 : s.tick / 60, 0, 0, 0));
@@ -616,7 +693,15 @@ export class World {
     }
     for (const b of s.shots) {
       const kind =
-        b.owner === 'enemy' ? 'enemy-shot' : b.missile ? 'missile' : this.ion ? 'ion' : 'pulse';
+        b.owner === 'enemy'
+          ? 'enemy-shot'
+          : b.missile
+            ? 'missile'
+            : b.charged
+              ? 'charged'
+              : this.ion
+                ? 'ion'
+                : 'pulse';
       const n = object(b.id, kind, () =>
         this.shape(
           this.root,
@@ -624,11 +709,13 @@ export class World {
             ? '#ff8055'
             : b.missile
               ? '#eef3e5'
-              : this.ion
-                ? '#56fbff'
-                : '#f6bb69',
+              : b.charged
+                ? '#6cffff'
+                : this.ion
+                  ? '#56fbff'
+                  : '#f6bb69',
           [0, 0, 0],
-          b.missile ? [1.9, 1.9, 13] : [1.25, 1.25, 24],
+          b.missile ? [1.9, 1.9, 13] : b.charged ? [2.2, 2.2, 33] : [1.25, 1.25, 24],
         ),
       );
       n.setPosition(b.x, b.y, b.z);
@@ -778,6 +865,12 @@ export class World {
       terrainSpan: TILE_SIZE * 7,
       terrainKeys: this.tiles.map((t) => t.key),
       camera: {
+        fov: this.camera.fov,
+        forward: {
+          x: this.camera.node.forward.x,
+          y: this.camera.node.forward.y,
+          z: this.camera.node.forward.z,
+        },
         x: this.camera.node.position.x,
         y: this.camera.node.position.y,
         z: this.camera.node.position.z,
@@ -801,6 +894,7 @@ export class World {
     this.tiles.forEach((t) => t.mesh?.destroy());
     this.horizon?.mesh?.destroy();
     this.vapour?.dispose();
+    this.cloudTexture?.destroy();
     this.meshes.forEach((m) => m.destroy());
     this.materials.forEach((m) => m.destroy());
   }

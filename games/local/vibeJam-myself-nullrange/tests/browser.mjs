@@ -3,7 +3,8 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices } from '@playwright/test';
-import { pilot } from './pilot.mjs';
+import { pilot, approachGate } from './pilot.mjs';
+import { distance, DT, PULSE_SPEED, sightSolution } from '../assets/scripts/core/rules.ts';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   port = Number(process.env.NULLRANGE_TEST_PORT || 43172);
 const report = {
@@ -12,7 +13,67 @@ const report = {
   checks: [],
   errors: [],
   engineDiagnostics: [],
+  aim: { frames: 0, launched: 0, assisted: 0, maxErrorPx: 0 },
 };
+// Reconstruct the projection from the rendered camera without using
+// Creator's worldToScreen, the layout's safe area or a fixed reticle offset.
+function verifyProjection(sample) {
+  const { state, width, height, gunsight, targetMarker } = sample;
+  if (sample.navigationBox) {
+    const { x, y, w, h } = sample.navigationBox;
+    assert.ok(y + h <= height * 0.6, 'navigation stays clear of the aircraft nose');
+    if (targetMarker)
+      assert.ok(
+        Math.abs(x + w / 2 - targetMarker.labelX - 70) >= w / 2 + 74 ||
+          Math.abs(y + h / 2 - targetMarker.labelY) >= h / 2 + 14,
+        'navigation and missile range must remain separately legible',
+      );
+  }
+  const camera = sample.world.camera,
+    f = camera.forward;
+  const n = Math.hypot(f.x, f.z),
+    rx = -f.z / n,
+    rz = f.x / n;
+  function compare(point, marker) {
+    const x = point.x - camera.x,
+      y = point.y - camera.y,
+      z = point.z - camera.z;
+    const depth = f.x * x + f.y * y + f.z * z;
+    const scale = height / (2 * Math.tan((camera.fov * Math.PI) / 360) * depth);
+    const px = width / 2 + scale * (rx * x + rz * z);
+    const py = height / 2 - scale * (-rz * f.y * x + n * y + rx * f.y * z);
+    const error = Math.hypot(px - marker.x, py - marker.y) * sample.scale;
+    assert.ok(
+      error < 0.75,
+      `projection error ${error}px at ${state.tick}: expected ${px},${py}, got ${marker.x},${marker.y}`,
+    );
+    report.aim.maxErrorPx = Math.max(report.aim.maxErrorPx, error);
+  }
+  if (targetMarker)
+    compare(
+      state.enemies.find((e) => e.id === targetMarker.id),
+      targetMarker,
+    );
+  assert.equal(gunsight.tick, state.tick);
+  const aim = sightSolution(state);
+  assert.equal(gunsight.tracked, aim.tracked);
+  if (aim.tracked) report.aim.assisted++;
+  report.aim.frames++;
+  compare(aim.point, gunsight);
+  if (state.burst?.tick !== state.tick) return;
+  const shot = state.shots.findLast((b) => b.owner === 'player' && !b.missile);
+  if (!shot || distance(shot, aim.from) > PULSE_SPEED * DT + 0.01) return;
+  const t = distance(aim.point, aim.from) / PULSE_SPEED - DT;
+  compare(
+    {
+      x: shot.x + shot.velocity.x * t,
+      y: shot.y + shot.velocity.y * t,
+      z: shot.z + shot.velocity.z * t,
+    },
+    gunsight,
+  );
+  report.aim.launched++;
+}
 await mkdir(root + 'reports/browser', { recursive: true });
 const server = spawn(process.execPath, ['scripts/serve.mjs', '--port', String(port)], {
   cwd: root,
@@ -217,13 +278,8 @@ try {
       'distance label leaves the target bracket unobscured',
     );
     assert.ok(Number.isFinite(running.targetMarker.x) && Number.isFinite(running.targetMarker.y));
-    assert.ok(
-      Math.hypot(
-        running.targetMarker.x - running.width / 2,
-        running.targetMarker.y - running.height * 0.46,
-      ) > 10,
-      'lock bracket is not pinned to the central gunsight',
-    );
+    assert.ok(running.gunsight.visible);
+    verifyProjection(running);
     await layout();
     await shot(`flight-${width}x${height}`);
     report.checks.push({ viewport: `${width}x${height}`, world: running.world });
@@ -242,9 +298,73 @@ try {
   }
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForTimeout(250);
-  await tap('missions');
-  await tap('start');
   const cdp = await context.newCDPSession(page);
+  for (const index of [0, 1]) {
+    await tap('missions');
+    await tap('mission:ridge-intercept');
+    await tap('start');
+    const initial = await snap(),
+      control = initial.controls.find((c) => c.id === 'stick');
+    const gate = initial.state.gates[index];
+    const origin = await point(control.x + control.w / 2, control.y + control.h / 2);
+    await shot('route-' + gate.kind);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ id: 7, ...origin }],
+    });
+    let sample = await snap(),
+      captured = false;
+    const deadline = Date.now() + 30000;
+    while (sample.state.gates.length) {
+      assert.equal(sample.screen, 'playing');
+      assert.ok(Date.now() < deadline);
+      verifyProjection(sample);
+      const input = approachGate(sample.state.player, gate);
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [
+          {
+            id: 7,
+            x: origin.x + input.x * 45 * sample.scale,
+            y: origin.y - input.y * 45 * sample.scale,
+          },
+        ],
+      });
+      if (!captured && sample.state.tick > 235) {
+        await shot('approach-' + gate.kind);
+        captured = true;
+      }
+      await page.waitForTimeout(48);
+      sample = await snap();
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.equal(sample.state.tactics.passes, 1, gate.kind);
+    assert.equal(sample.state.missiles, initial.state.missiles + (index === 0 ? 2 : 0));
+    assert.equal(sample.state.dive.rounds, index === 1 ? 6 : 0);
+    await shot('pass-' + gate.kind);
+    await tap('pause');
+    await tap('home');
+    check('normal stick flight through ' + gate.kind + ' gate');
+  }
+  await tap('missions');
+  await tap('mission-page');
+  await tap('mission:valley-escort');
+  await tap('start');
+  await page.waitForFunction(() =>
+    SmallGamesDev.inspect().game.state.enemies.some((e) => e.kind === 'heavy' && e.telegraph > 0),
+  );
+  const escort = await snap();
+  assert.ok(escort.state.transport && escort.targetMarker && escort.navigationBox);
+  verifyProjection(escort);
+  await shot('escort-range');
+  await tap('pause');
+  await tap('home');
+  check('the threatened transport and locked enemy have separate captions');
+  await tap('missions');
+  if (!(await snap()).controls.some((c) => c.id === 'mission:dawn-patrol'))
+    await tap('mission-page');
+  await tap('mission:dawn-patrol');
+  await tap('start');
   const s = await snap(),
     stick = s.controls.find((c) => c.id === 'stick'),
     fire = s.controls.find((c) => c.id === 'fire');
@@ -300,12 +420,8 @@ try {
           JSON.stringify(sample.targetMarker),
       );
     if (state.status !== 'running') break;
+    verifyProjection(sample);
     const lock = sample.targetMarker;
-    if (sample.navigationBox) {
-      const { y, h } = sample.navigationBox;
-      assert.ok(y + h <= sample.height * 0.6, 'navigation stays clear of the aircraft nose');
-      assert.ok(y - 13 > sample.height * 0.46 + 16, 'direction marker clears the reticle');
-    }
     for (const label of [
       sample.navigationBox,
       lock && { x: lock.labelX, y: lock.labelY - 10, w: 140, h: 20 },
@@ -337,6 +453,11 @@ try {
   for (const key of held) await page.keyboard.up(key);
   const won = await snap();
   report.victory = won.state;
+  assert.ok(
+    report.aim.launched > 0 && report.aim.assisted > 0,
+    'observe a live pulse and lead in flight',
+  );
+  check(`independent sight and lock projection ${JSON.stringify(report.aim)}`);
   assert.equal(won.state.status, 'won');
   assert.equal(won.screen, 'result');
   assert.equal(won.progress.best, 314, 'development run does not write best');
@@ -516,6 +637,7 @@ try {
     assert.equal((await snap()).screen, 'missions');
     await tap('start');
     await layout();
+    verifyProjection(await snap());
     await shot(`safe-flight-${width}x${height}`);
     await tap('pause');
     await layout();

@@ -2,7 +2,7 @@ import { CRUISE_ALTITUDE } from './terrain.ts';
 export const PULSE_RANGE = 1800;
 export const MISSILE_RANGE = 3200;
 export const RADAR_RANGE = 6000;
-export const RULE_VERSION = 'nullrange-airspace-v2';
+export const RULE_VERSION = 'nullrange-airspace-v3';
 export const GAME_ID = 'vibeJam-myself-nullrange';
 export type CraftId = 'falcon' | 'kestrel' | 'warden' | 'frost' | 'swift' | 'orca';
 export type Craft = {
@@ -202,6 +202,7 @@ export type EnemySpec = {
 };
 export type Wave = {
   label: string;
+  supply?: 'high-left' | 'high-right';
   gate: { kind: 'clear' } | { kind: 'recovered' | 'route' | 'phase'; value: number };
   enemies: EnemySpec[];
 };
@@ -220,13 +221,16 @@ export type Mission = {
   objective: Objective;
   waves: Wave[];
 };
-const enemy = (kind: EnemyKind, x: number, forward: number, hp = 90, shield = 0): EnemySpec => ({
+const enemy = (
+  kind: EnemyKind,
+  x: number,
+  forward: number,
+  hp = 90,
+  shield = 0,
+  height = kind === 'heavy' ? 120 : kind === 'skirmisher' ? -100 : 0,
+): EnemySpec => ({
   kind,
-  offset: [
-    x * 3,
-    CRUISE_ALTITUDE + (kind === 'heavy' ? 120 : kind === 'skirmisher' ? -100 : 0),
-    forward * 2.5,
-  ],
+  offset: [x * 3, CRUISE_ALTITUDE + height, forward * 2.5],
   hp,
   shield,
 });
@@ -234,19 +238,31 @@ const wave = (
   label: string,
   enemies: EnemySpec[],
   gate: Wave['gate'] = { kind: 'clear' },
-): Wave => ({ label, enemies, gate });
+  supply?: Wave['supply'],
+): Wave => ({ label, enemies, gate, supply });
 export const MISSIONS: readonly Mission[] = [
   {
     id: 'dawn-patrol',
     title: '晨雾巡航',
     seed: 20261029,
     timeLimit: 180,
-    briefing: '三段巡航：转向追击、松火散热、锁定重机。清除后立即进入下一段；磁吸残骸恢复护盾。',
+    briefing: '十字跟随机炮弹道，金框锁定导弹。穿过高门补弹或低门回盾，重机蓄能时连中两炮打断。',
     objective: { kind: 'clear' },
     waves: [
-      wave('初次接触', [enemy('interceptor', 0, 300, 72), enemy('interceptor', 100, 500, 90)]),
-      wave('侧翼来袭', [enemy('skirmisher', -220, 650, 110), enemy('interceptor', 180, 850, 90)]),
-      wave('重机压制', [enemy('heavy', 0, 750, 200, 60), enemy('interceptor', -220, 650, 90)]),
+      wave('机炮看十字 · 导弹看金框', [
+        enemy('interceptor', 0, 300, 72),
+        enemy('interceptor', 100, 500, 90),
+      ]),
+      wave(
+        '侧翼来袭',
+        [enemy('skirmisher', -220, 650, 110, 0, -210), enemy('interceptor', 180, 850, 90, 0, 300)],
+        undefined,
+        'high-right',
+      ),
+      wave('重机蓄能时连中两炮打断', [
+        enemy('heavy', 0, 750, 200, 60),
+        enemy('interceptor', -220, 650, 90, 0, -210),
+      ]),
     ],
   },
   {
@@ -257,11 +273,16 @@ export const MISSIONS: readonly Mission[] = [
     briefing: '黄菱形为信标主目标，红框为护航敌机。长按加速接近，3.2公里内对准发导弹。',
     objective: { kind: 'intercept', escapeDistance: 35000 },
     waves: [0, 1, 2].map((i) =>
-      wave(['前哨信标', '山脊接力', '最后拦截'][i], [
-        { ...enemy('skirmisher', 0, 880, 420, 180), priority: true },
-        enemy('interceptor', (i % 2 ? 1 : -1) * 150, 420, 100),
-        enemy('heavy', 200, 600, 140),
-      ]),
+      wave(
+        ['前哨信标', '山脊接力', '最后拦截'][i],
+        [
+          { ...enemy('skirmisher', 0, 880, 420, 180, [0, 380, -240][i]), priority: true },
+          enemy('interceptor', (i % 2 ? 1 : -1) * 150, 420, 100),
+          enemy('heavy', 200, 600, 140),
+        ],
+        undefined,
+        i === 1 ? undefined : i === 0 ? 'high-left' : 'high-right',
+      ),
     ),
   },
   {
@@ -276,11 +297,12 @@ export const MISSIONS: readonly Mission[] = [
       wave(
         ['寻找回声', '重建坐标', '收集黑匣', '回声闭合'][i],
         [
-          enemy('skirmisher', -220, 700, 130, 35),
-          enemy('heavy', 180, 850, 210, 50),
+          enemy('skirmisher', -220, 700, 130, 35, i % 2 ? 260 : -260),
+          enemy('heavy', 180, 850, 210, 50, i % 2 ? -180 : 300),
           enemy('interceptor', 0, 1000, 110),
         ],
         i ? { kind: 'recovered', value: i * 3 } : { kind: 'clear' },
+        i % 2 ? undefined : i === 0 ? 'high-right' : 'high-left',
       ),
     ),
   },
@@ -308,6 +330,7 @@ export const MISSIONS: readonly Mission[] = [
         ['离港掩护', '峡口伏击', '沿河突围', '侧翼封锁', '终点防卫'][i],
         [enemy('heavy', i % 2 ? 250 : -250, 500, 180, 40), enemy('skirmisher', 0, 750, 130)],
         i ? { kind: 'route', value: i * 0.2 } : { kind: 'clear' },
+        i === 1 ? 'high-left' : i === 3 ? 'high-right' : undefined,
       ),
     ),
   },
@@ -320,11 +343,16 @@ export const MISSIONS: readonly Mission[] = [
       '突破五组交叉火网。左右交替来袭，近地转弯风险更高；重机蓄能时侧移，利用残骸补给继续压制。',
     objective: { kind: 'clear' },
     waves: Array.from({ length: 5 }, (_, i) =>
-      wave(`火网 ${i + 1} / 5`, [
-        enemy('interceptor', (i % 2 ? 1 : -1) * 320, 800, 130),
-        enemy('skirmisher', (i % 2 ? -1 : 1) * 190, 1100, 170, 40),
-        enemy('heavy', 60, 1250, 240, 65),
-      ]),
+      wave(
+        `火网 ${i + 1} / 5`,
+        [
+          enemy('interceptor', (i % 2 ? 1 : -1) * 320, 800, 130, 0, i % 2 ? -350 : 470),
+          enemy('skirmisher', (i % 2 ? -1 : 1) * 190, 1100, 170, 40, i % 2 ? 560 : -330),
+          enemy('heavy', 60, 1250, 240, 65),
+        ],
+        undefined,
+        i % 2 ? undefined : i === 2 ? 'high-left' : 'high-right',
+      ),
     ),
   },
   {
@@ -336,20 +364,27 @@ export const MISSIONS: readonly Mission[] = [
       '击破精英三阶段。护航机存在时精英护盾免伤；阶段变化会召入新护航。观察蓄能，错开正面齐射。',
     objective: { kind: 'elite' },
     waves: [
-      wave('守卫阵列', [
-        enemy('elite', 0, 750, 1200, 160),
-        enemy('heavy', -200, 500, 160),
-        enemy('skirmisher', 200, 600, 140),
-      ]),
+      wave(
+        '守卫阵列',
+        [
+          enemy('elite', 0, 750, 1200, 160),
+          enemy('heavy', -200, 500, 160, 0, 310),
+          enemy('skirmisher', 200, 600, 140, 0, -240),
+        ],
+        undefined,
+        'high-left',
+      ),
       wave(
         '第二阶段 · 交叉齐射',
         [enemy('interceptor', -260, 600, 150, 40), enemy('heavy', 220, 800, 210, 60)],
         { kind: 'phase', value: 2 },
+        'high-right',
       ),
       wave(
         '第三阶段 · 超载追击',
         [enemy('skirmisher', -230, 650, 190, 40), enemy('heavy', 240, 900, 240, 60)],
         { kind: 'phase', value: 3 },
+        'high-left',
       ),
     ],
   },
@@ -370,6 +405,7 @@ export function validateMission(m: Mission) {
     if (
       !w.enemies.length ||
       w.enemies.length > 6 ||
+      (w.supply !== undefined && !['high-left', 'high-right'].includes(w.supply)) ||
       !['clear', 'recovered', 'route', 'phase'].includes(w.gate.kind) ||
       (i === 0 && w.gate.kind !== 'clear') ||
       ('value' in w.gate && (!finite(w.gate.value) || w.gate.value <= 0)) ||

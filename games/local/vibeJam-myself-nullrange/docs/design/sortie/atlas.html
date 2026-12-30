@@ -34,8 +34,11 @@ h2{font-size:3.1cqw;margin:0 0 1.3cqw}.modal p{line-height:1.65;margin:1.5cqw au
 .cards a:first-child{border-color:orange}.cards div{height:16.6cqw;background:url(../../../assets/resources/textures/mission-atlas.jpg) var(--x) 0/300% 200%}.cards b{display:inline-block;padding:1.2cqw 1.4cqw 0;font-size:2.2cqw}
 .form{width:68%;margin:3cqw auto;padding:2.2cqw 3.2cqw;background:#081c2fee;border-top:2px solid #76cafa}
 .form label{display:flex;align-items:center;justify-content:space-between;min-height:6cqw;border-bottom:1px solid #63849c66}.form span{color:#ffbb51}input{accent-color:#ffb448;width:100%;height:4cqw}
-.field{background-image:linear-gradient(0deg,#0c3146aa,transparent 30%),url(../../../assets/resources/textures/alpine.jpg)}
-.field:before{background:transparent}.field .btn{border-radius:50%;width:8cqw;height:8cqw}.field section{display:flex;margin:24cqw 6cqw 0;gap:2cqw}.field a:first-child{margin-right:auto}
+.field{background:linear-gradient(0deg,#0c314665,transparent 50%),url(../../../assets/resources/textures/mission-atlas.jpg) left top/300% 200%}
+.field:before{background:transparent}.field>*{position:absolute;box-shadow:0 0 0 .09cqw #b6e7ff66;font:600 1.48cqw/2.45cqw 'Microsoft YaHei',sans-serif;letter-spacing:.03cqw}
+.field .meter{background:#061e32de;padding:.7cqw 1.4cqw;border-radius:.52cqw}.field .btn{display:grid;border-radius:50%;width:7cqw;height:7cqw;background:#061e3288;border-color:#ebfbff}
+.field .hoop{border:.34cqw solid currentColor;border-radius:50%;width:8cqw;height:8cqw;box-shadow:0 0 1cqw currentColor,inset 0 0 .7cqw currentColor;display:grid;place-items:center}
+.hoop small{position:absolute;left:115%;white-space:nowrap;background:#081d31da;padding:.05cqw .7cqw}.field .aim{color:#dafdff;text-shadow:0 0 .5cqw #063849;box-shadow:none;font-size:3.5cqw}
 nav{gap:6px;flex-wrap:wrap;margin-top:20px}nav a{font-size:13px;padding:6px 10px;color:#9dbcd6;background:#122132}.on,a:hover{color:#7af1ff}main a:hover{filter:brightness(1.25);color:inherit}
 .hang{position:absolute;right:2%;top:16%;width:38%;padding:1.5cqw;background:#061d32ed;border-top:2px solid #80e5ff}
 .hang div{display:flex;align-items:center;justify-content:space-between;height:3.37cqw}
@@ -70,9 +73,9 @@ prepare:['出击整备','战隼   /   均衡机体　240 m/s　导弹 × 6','起
 practice:['隔离试飞','本次体验不记战绩或奖励。','出发:play 返回:prepare'],
 play:['晨雾巡航','护盾 ▰▰▰▰▱　击落 2 / 6','暂停:pause 磁吸:help 开火:win 导弹:loss'],
 pause:['飞行暂停','晨雾巡航   /   战隼','继续飞行:play 设置:settings 看完补给:reward 退出:home'],
-help:['操作指引','拉杆切入目标后方，红框收紧时点击导弹。','演示:play 跳过:home 重看引导:hub'],
+help:['操作指引','十字指向机炮交会点，金框是导弹目标。<br>穿高门补弹，低门回盾清热。俯冲蓄势后拉起。<br>红圈蓄能时升降躲避，或连中两炮打断。','演示:play 跳过:home 重看引导:hub'],
 reward:['可选补给','完整观看后领取本局补给，不计正式成绩。','取消:pause 完整观看:play 未完成:pause'],
-win:['任务完成','01 晨雾巡航　★ ★ ★<br>得分 960　击落 6　回收 3　时间 00:39','首页:home 重飞:play 下一关:levels'],
+win:['任务完成','01 晨雾巡航　★ ★ ★<br>穿门 1　俯冲突袭 1　打断齐射 1<br>得分 1350　击落 6　回收 5　时间 00:32','首页:home 重飞:play 下一关:levels'],
 loss:['任务失败','左翼擦过山脊。','重试:play 返回:home'],
 hub:['联队 · 机库','联队频率   /   选择行动，查看记录与补给。','对战:duel 名片:profile 频道:chat 好友:friends 信箱:mail 排行:ranks 任务:tasks 补给:wheel 商店:shop 背包:bag 外观:theme 设置:settings'],
 duel:['双机空战','同型机进入山谷，率先击落对手。','随机匹配:match 好友房:rooms 同机轮流:local 人机:practice 联队:hub'],
@@ -120,7 +123,17 @@ function render(){
  else if(key==='pause')stage.innerHTML='<div class="wrap"><div class="modal"><div class="row"><a href="#settings">⚙</a><h2>晨雾巡航</h2><a href="#help">?</a></div><p>击落 2 / 6　·　02:14</p><a class="btn" href="#reward">▶ 看完补给　盾 +40 / 导弹 +2　转练习</a><div class="row"><a href="#home">退出</a><a class="btn go" href="#play">继续飞行</a></div></div></div>'
  else if(key==='tasks')stage.innerHTML=header+'<section class="tasks"><aside><i class="cash"></i><h2>每日签到</h2><strong>+30</strong><a href="#receipt">✓ 已签到</a></aside>'+['今日出勤','本周出击','完成首局','完成三局','完成十局'].map((name,i)=>'<article>'+name+'<strong><i class="cash"></i> +'+[15,60,20,40,80][i]+'</strong><progress value="1" max="'+[1,5,1,3,10][i]+'"></progress>'+(i===0?'<small>✓ 已领</small>':i===2?'<a class="claim" href="#receipt">领取</a>':'<small>1 / '+[1,5,1,3,10][i]+'</small>')+'</article>').join('')+'</section>'
  else if(key==='wheel')stage.innerHTML=header.replace('#help','#odds').replace('？','？　◴')+'<button type="button" class="rotor" aria-label="点击试转">'+[5,30,10,100,15,50,20,'装扮'].map((n,i)=>'<b style="--a:'+i*45+'deg">'+n+'</b>').join('')+'</button><div class="draws"><h2>每日补给</h2>'+actions+'<small>'+copy+'</small></div>'
- else if(key==='play') stage.innerHTML='<div class="row">'+copy+'<span>864 km/h</span><a href="#pause">暂停</a></div><section>'+links.split(' ').slice(1).map(btn).join('')+'</section>'
+ else if(key==='play') stage.innerHTML=`<div class="meter" style="left:2%;top:1%">护盾　━━━━━　 80%<br>机体　━━━━━━ 100%<br>击落 2/6　·　波次 2/3</div>
+ <div class="meter" style="left:37%;width:26%;text-align:center">864 km/h　·　海拔 1600 m<br>028°　 离地 1582 m　 167s</div>
+ <a class="meter" href="#pause" aria-label="暂停" style="right:2%;top:1%">暂停</a>
+ <div class="meter" style="top:33%;left:2%;border-right:.35cqw solid #79e4ff">山脊<br>↑ 72 m/s<br>1600 m</div>
+ <div class="hoop" style="color:#ffbe55;left:59%;top:15%">▲<small>导弹 +2</small></div>
+ <div class="hoop" style="color:#79fffa;left:33%;top:47%">▼<small style="left:auto;right:115%">回盾 · 清热</small></div>
+ <span class="aim" style="left:48.3%;top:36%">＋</span><span class="aim" style="left:51%;top:39%;color:#ffbf61">⌖</span>
+ <a class="btn" href="#help" style="left:3%;bottom:6%;width:12cqw;height:12cqw">操纵</a>
+ <a class="btn" href="#help" style="right:12%;bottom:21%">磁吸</a><a class="btn" href="#play" style="right:3%;bottom:23%">加速</a>
+ <a class="btn" href="#win" style="right:2%;bottom:3%;width:8.8cqw;height:8.8cqw;border-color:#ffbc55">开火</a><a class="btn" href="#loss" style="right:13%;bottom:3%">导弹</a>
+ <div class="meter" style="left:39%;bottom:4%">穿门补给 · 上下二选一</div>`
  else if(key==='settings') stage.innerHTML=header+'<div class="form"><label>战斗音效<span>开</span></label><label>减弱动态<span>关</span></label><label>操作灵敏度 <output>1.00×</output></label><input aria-label="操作灵敏度" type="range" min="50" max="150" value="100" oninput="this.previousElementSibling.lastElementChild.value=(this.value/100).toFixed(2)+\'×\'"></div>'
  else if(key==='levels') stage.innerHTML=header+'<section><div class="cards">'+['晨雾巡航','山脊截击','回声回收'].map((name,i)=>'<a href="#'+(i?'locked':'prepare')+'"><div style="--x:'+i*50+'%"></div><b>0'+(i+1)+'　'+name+'</b></a>').join('')+'</div><div class="options"><a class="btn" href="#levels">下一组</a><a class="btn" href="#prepare">机库</a><a class="btn go" href="#play">出击</a></div></section>'
  else if(modal)stage.innerHTML='<div class="wrap"><div class="modal"><h2>'+title+'</h2><p>'+copy+'</p><div class="options">'+actions+'</div></div></div>'

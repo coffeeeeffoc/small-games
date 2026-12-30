@@ -3,7 +3,8 @@ import { FlightDeck } from './FlightDeck';
 import type { FlightOperations } from './FlightDeck';
 import { menuBottom } from './sortie/Deck';
 import { MISSILE_RANGE } from './core/content';
-import { WATER_LEVEL } from './core/terrain';
+import { projectedAim, drawSight, gateLabels, altitudeTape, flightData } from './FlightHUD';
+import type { Gunsight } from './FlightHUD';
 import {
   Camera,
   Sprite,
@@ -23,11 +24,13 @@ import {
   sys,
   view,
 } from 'cc';
-import { DT, distance, targetInCone, terrainHeight } from './core/rules';
+import { DT, distance, lineClear, targetInCone } from './core/rules';
 import type { State, Point } from './core/rules';
 import type { Progress } from './core/progress';
 import {
   logicalInsets,
+  lockCaption,
+  navigationCaption,
   splitHeader,
   safeBounds,
   ZERO_INSETS,
@@ -171,6 +174,7 @@ export class UI {
   pressed = new Set<string>();
   stick = { x: 0, y: 0 };
   project?: (p: Point) => { x: number; y: number; visible: boolean };
+  gunsight: Gunsight | null = null;
   navigationBox: { x: number; y: number; w: number; h: number } | null = null;
   targetMarker: { id: number; x: number; y: number; labelX: number; labelY: number } | null = null;
   constructor(parent: Node) {
@@ -905,6 +909,7 @@ export class UI {
       C.amber,
     );
     const duel = this.ops.fight;
+    const flight = flightData(s);
     this.text(
       'objective',
       duel
@@ -922,7 +927,7 @@ export class UI {
       'speed',
       duel
         ? '命中伤害    ' + duel.scores.join('    /    ')
-        : `${Math.round(s.player.speed * 3.6)} km/h  ·  海拔 ${Math.round(s.player.y)}m`,
+        : `${Math.round(s.player.speed * 3.6)} km/h  ·  俯仰 ${Math.round((s.player.pitch * 180) / Math.PI)}°`,
       mid - 105,
       headingY + 11,
       12,
@@ -975,18 +980,12 @@ export class UI {
     );
     this.icon('pause', a.right - edge / 2, py + edge / 2, 22);
     const target = targetInCone(s, 25, MISSILE_RANGE),
-      cx = x + w / 2,
-      cy = this.height * 0.46;
-    for (const sign of [-1, 1]) {
-      this.line(cx + sign * 7, cy, cx + sign * 16, cy, '#03202d', 2.4);
-      this.line(cx, cy + sign * 7, cx, cy + sign * 16, '#03202d', 2.4);
-      this.line(cx + sign * 7, cy, cx + sign * 15, cy, C.white);
-      this.line(cx, cy + sign * 7, cx, cy + sign * 15, C.white);
-    }
+      cx = x + w / 2;
+    const aim = (this.gunsight = projectedAim(this, s));
     this.targetMarker = null;
     for (const enemy of s.enemies) {
       const marker = this.project?.(enemy);
-      if (!marker?.visible || enemy === target) continue;
+      if (!marker?.visible || enemy === target || !lineClear(s.player, enemy)) continue;
       const ex = marker.x * this.width,
         ey = marker.y * this.height;
       if (enemy.priority)
@@ -1007,12 +1006,7 @@ export class UI {
     if (target && marker?.visible) {
       const mx = marker.x * this.width,
         my = marker.y * this.height;
-      const labelY =
-        my - 30 >= a.top + 103 ? Math.min(a.bottom - 82, my - 30) : Math.max(a.top + 103, my + 30);
-      const labelX = Math.max(
-        a.left + (labelY > a.bottom - 129 ? 119 : 4),
-        Math.min(a.right - 140 - (labelY > a.bottom - 188 ? 162 : 6), mx - 70),
-      );
+      const { labelX, labelY } = lockCaption(a, mx, my, aim);
       this.targetMarker = { id: target.id, x: mx, y: my, labelX, labelY };
       for (const sx of [-1, 1])
         for (const sy of [-1, 1]) {
@@ -1133,39 +1127,38 @@ export class UI {
       const heading = Math.atan2(Math.sin(delta), Math.cos(delta));
       // Keep the pointer accurate but fit its caption inside the corridor between the sticks.
       const nx = cx + Math.max(-150, Math.min(150, heading * 110));
-      const labelWidth = 146;
-      const left = Math.max(
-        a.left + 121,
-        Math.min(a.right - 163 - labelWidth, nx - labelWidth * 0.5),
-      );
-      // Leave a gap below the reticle and keep the caption above the aircraft nose.
-      const top = Math.min(a.bottom - 84, cy + 34);
-      const labelHeight = 20;
-      this.navigationBox = { x: left, y: top, w: labelWidth, h: labelHeight };
-      this.polygon(
-        [
-          [nx, top - 13],
-          [nx + 5, top - 8],
-          [nx, top - 3],
-          [nx - 5, top - 8],
-        ],
-        '',
-        navColor,
-        1.5,
-      );
-      this.rect(left, top, labelWidth, labelHeight, '#102538dc');
-      this.text(
-        'navigation',
-        `${heading < -0.3 ? '‹ ' : heading > 0.3 ? '› ' : ''}${nav.label} ${distanceText(distance(nav.point, s.player))} ${nav.point.y - s.player.y > 80 ? '↑' : nav.point.y - s.player.y < -80 ? '↓' : ''}`,
-        left,
-        top + labelHeight / 2,
-        11,
-        navColor,
-        labelWidth,
-        center,
-      );
+      const box = navigationCaption(a, this.height, nx, aim, this.targetMarker);
+      this.navigationBox = box;
+      if (box) {
+        const { x: left, y: top, w: labelWidth, h: labelHeight } = box;
+        if (box.pointer)
+          this.polygon(
+            [
+              [nx, top - 13],
+              [nx + 5, top - 8],
+              [nx, top - 3],
+              [nx - 5, top - 8],
+            ],
+            '',
+            navColor,
+            1.5,
+          );
+        this.rect(left, top, labelWidth, labelHeight, '#102538dc');
+        this.text(
+          'navigation',
+          `${heading < -0.3 ? '‹ ' : heading > 0.3 ? '› ' : ''}${nav.label} ${distanceText(distance(nav.point, s.player))} ${nav.point.y - s.player.y > 80 ? '↑' : nav.point.y - s.player.y < -80 ? '↓' : ''}`,
+          left,
+          top + labelHeight / 2,
+          11,
+          navColor,
+          labelWidth,
+          center,
+        );
+      }
     }
-    const threat = s.enemies.find((e) => e.telegraph > 0.1);
+    const threat = s.enemies
+      .filter((e) => e.telegraph > 0)
+      .sort((a, b) => a.cooldown - b.cooldown)[0];
     if (threat) {
       const heading = Math.atan2(threat.x - s.player.x, -(threat.z - s.player.z)) - s.player.yaw;
       const relative = Math.atan2(Math.sin(heading), Math.cos(heading));
@@ -1179,23 +1172,26 @@ export class UI {
               : '前方';
       const marker = this.project?.(threat);
       if (marker?.visible)
-        this.circle(
-          marker.x * this.width,
-          marker.y * this.height,
-          17 + threat.telegraph * 5,
-          '',
-          C.red,
-          1.5,
-        );
-      this.rect(cx - 100, y + 66, 200, 20, '#102538dc');
+        this.arc(marker.x * this.width, marker.y * this.height, 22, threat.telegraph, C.red, 2.7);
+      const warningY = headingY + 67;
+      const protectedElite =
+        threat.kind === 'elite' && s.enemies.some((e) => e.kind !== 'elite' && e.hp > 0);
+      const response = protectedElite
+        ? '护盾链接，升降躲避'
+        : threat.chargeHits
+          ? '再中一炮打断'
+          : s.transport
+            ? '两炮打断'
+            : '升降躲避或两炮打断';
+      this.rect(mid - 108, warningY - 10, 216, 20, '#291622e9');
       this.text(
         'threat',
-        `${bearing}${threat.kind === 'elite' ? '精英' : '重机'}蓄能 · 规避`,
-        cx - 100,
-        y + 76,
+        `${bearing}${s.transport ? '瞄准友机' : '齐射'} ${threat.cooldown.toFixed(1)}s · ${response}`,
+        mid - 108,
+        warningY,
         12,
         C.red,
-        200,
+        216,
         center,
         true,
       );
@@ -1213,7 +1209,7 @@ export class UI {
     );
     this.text(
       'clearance',
-      `离地 ${Math.max(0, Math.round(s.player.y - Math.max(WATER_LEVEL, terrainHeight(s.player.x, s.player.z))))}m`,
+      `离地 ${Math.round(flight.clearance)}m`,
       mid - 70,
       headingY + 31,
       11,
@@ -1247,14 +1243,12 @@ export class UI {
             edge + ['aa', '65', '42', '27', '13'][i],
           );
     }
-    const hit = !reduced && s.impacts.some((e) => e.kind === 'hit' && s.tick - e.tick < 12);
-    if (hit) {
-      for (const a of [-1, 1])
-        for (const b of [-1, 1])
-          this.line(cx + a * 5, cy + b * 5, cx + a * 9, cy + b * 9, C.amber, 2);
-    }
+    const flightWarning = altitudeTape(this, s, flight, !!duel);
+    gateLabels(this, s);
+    drawSight(this, s, reduced);
     const message =
-      s.mission.objective.kind === 'intercept' && nav && s.enemies.some((e) => e.priority)
+      flightWarning ||
+      (s.mission.objective.kind === 'intercept' && nav && s.enemies.some((e) => e.priority)
         ? engagementHint(s, nav.point)
         : s.noticeTime > 0
           ? duel
@@ -1262,17 +1256,35 @@ export class UI {
                 .replace('扫描可干扰来袭导弹', '干扰可解除导弹追踪')
                 .replace('扫描干扰', '点按干扰')
             : s.notice
-          : '';
+          : '');
     if (message) {
-      this.plate(cx - 156, a.bottom - 55, 312, 25, '#102538dc', '', 4);
-      this.text('notice', message, cx - 153, a.bottom - 43, 12, C.white, 306, center);
+      this.plate(
+        cx - 156,
+        a.bottom - 55,
+        312,
+        25,
+        flight.danger ? '#4e1821ef' : '#102538dc',
+        '',
+        4,
+      );
+      this.text(
+        'notice',
+        message,
+        cx - 153,
+        a.bottom - 43,
+        12,
+        flight.danger ? '#ffb793' : C.white,
+        306,
+        center,
+      );
     }
     if (practice) {
-      this.plate(x, y + 79, 52, 20, '#081a2cdc', '', 4);
-      this.text('practice', '练习', x, y + 89, 12, C.cyan, 52, center, true);
+      this.plate(x + 111, y + 79, 52, 20, '#081a2cdc', '', 4);
+      this.text('practice', '练习', x + 111, y + 89, 12, C.cyan, 52, center, true);
     }
   }
   draw(screen: Screen, s: State, p: Progress, practice: boolean) {
+    this.gunsight = null;
     this.controls = [];
     this.used = 0;
     for (const b of this.badges) b.node.active = false;

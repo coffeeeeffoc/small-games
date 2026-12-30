@@ -1,4 +1,16 @@
 import { surfaceHeight } from '../assets/scripts/core/flight-geometry.ts';
+import { angleDelta, clamp } from '../assets/scripts/core/rules.ts';
+
+export function approachGate(p, gate) {
+  const a = gate.x - p.x,
+    b = p.z - gate.z;
+  const yaw = angleDelta(Math.atan2(a, b), p.yaw),
+    pitch = Math.atan2(gate.y - p.y, Math.hypot(a, b));
+  const x = clamp(yaw * 4, -1, 1),
+    y = clamp((pitch - p.pitch) * 5, -1, 1);
+  const r = Math.max(1, Math.hypot(x, y));
+  return { x: x / r, y: y / r };
+}
 // Pure control policy: no state writes, clock changes, teleporting, or injected damage.
 export function pilot(s) {
   const p = s.player,
