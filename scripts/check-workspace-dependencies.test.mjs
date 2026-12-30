@@ -405,6 +405,48 @@ test('Night browser acceptance imports only its exact Runtime fixture tool', asy
   );
 });
 
+test('Bilibili shares manifest and Creator tools only between the exact build scripts', async (t) => {
+  const manifest = "import '../../../../platforms/bilibili/build.mjs';";
+  const tools = [
+    '../creator-club/build.mjs',
+    '../creator-club/stage.mjs',
+    '../../games/local/bullet-garden/scripts/prepare.mjs',
+    '../../games/local/carding-car/scripts/cocos-branding.mjs',
+    '../../games/local/carding-car/scripts/prepare-art.mjs',
+    '../../games/local/carding-car/scripts/toolchain.mjs',
+    '../../games/local/carrom-club/scripts/creator-project.mjs',
+  ];
+  const imports = tools.map((file) => `import '${file}';`).join('\n');
+  const root = await createWorkspace([
+    ...['cage-rescue', 'carrom-club', 'letters-words2'].map((game) => ({
+      path: 'games/local/' + game,
+      manifest: { name: game },
+      files: {
+        [game === 'carrom-club' ? 'scripts/build-platform.mjs' : 'native/build.mjs']: manifest,
+        'src/main.js': manifest,
+        'scripts/other.mjs': manifest,
+      },
+    })),
+    {
+      path: 'platforms/bilibili',
+      manifest: { name: '@coffeeeeffoc/platform-bilibili' },
+      files: {
+        'creator.mjs': imports + "\nimport '../creator-club/other.mjs';",
+        'other.mjs': imports,
+      },
+    },
+  ]);
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const issues = await validateWorkspace(root);
+  assert(issues.every((item) => item.code === 'cross-package-relative'));
+  assert.equal(issues.length, 6 + tools.length + 1);
+  for (const { message } of issues)
+    assert.match(
+      message.replaceAll('\\', '/'),
+      /(?:src\/main\.js|scripts\/other\.mjs|bilibili\/other\.mjs) imports |creator\.mjs imports .*creator-club\/other\.mjs$/,
+    );
+});
+
 test('allows shared Creator tooling only in declared build scripts', async (t) => {
   const root = await createWorkspace([
     {
