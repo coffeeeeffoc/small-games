@@ -14,7 +14,24 @@ export const readyLayout = {
   mode: { x: -282, y: -103, width: 284, height: 44 },
 };
 export function menuShift() {
-  const tap = (globalThis as any).SmallGamesTapViewport?.project(960, 540);
+  const root = globalThis as any;
+  const tap = root.SmallGamesTapViewport?.project(960, 540);
+  if (root.__COMPETITION_CONFIG__?.platform === 'bilibili') {
+    try {
+      // SHOW_ALL fits the 960x540 design inside the physical viewport.
+      const { windowWidth: w, windowHeight: h } = root.bl.getSystemInfoSync();
+      const menu = root.bl.getMenuButtonBoundingClientRect?.();
+      const scale = Math.min(w / 960, h / 540);
+      if (!menu || !(scale > 0)) return 0;
+      const x = (w - 960 * scale) / 2, y = (h - 540 * scale) / 2;
+      if (menu.bottom > y + 22 * scale && menu.top < y + 70 * scale &&
+          menu.right > x + 660 * scale && menu.left < x + 934 * scale)
+        return Math.max(-320, (menu.left - x - 8) / scale - 934);
+    } catch {
+      // Some hosts don't expose a menu rectangle.
+    }
+    return 0;
+  }
   return tap && tap.below(660, 22, 274, 48) > 22 ? tap.rightAt(934, 22, 48) - 934 : 0;
 }
 export const settingsLayout = {

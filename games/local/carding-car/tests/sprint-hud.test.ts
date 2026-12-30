@@ -188,6 +188,32 @@ test('settings keeps preference feedback separate from row labels and omits brow
   assert.equal(hud.help.node.parent.active, true);
 });
 
+test('Bilibili gear remains clickable beside the capsule in SHOW_ALL coordinates', () => {
+  const root = globalThis as any;
+  const sdk = root.bl, config = root.__COMPETITION_CONFIG__;
+  const menu = { left: 645, right: 726, top: 8, bottom: 38 };
+  try {
+    root.bl = {
+      getSystemInfoSync: () => ({ windowWidth: 736, windowHeight: 414 }),
+      getMenuButtonBoundingClientRect: () => menu,
+    };
+    root.__COMPETITION_CONFIG__ = { platform: 'bilibili' };
+    const gear = settingsLayout.open;
+    assert.ok((480 + gear.x + gear.width / 2) * 736 / 960 <= menu.left - 8);
+    assert.ok(contains(gear, gear.x, gear.y));
+    assert.equal(contains(gear, 430, 224), false);
+    root.__COMPETITION_CONFIG__ = { platform: 'wechat' };
+    assert.equal(settingsLayout.open.x, 430);
+    root.__COMPETITION_CONFIG__ = { platform: 'bilibili' };
+    menu.top = 80;
+    menu.bottom = 110;
+    assert.equal(settingsLayout.open.x, 430);
+  } finally {
+    if (sdk === undefined) delete root.bl; else root.bl = sdk;
+    if (config === undefined) delete root.__COMPETITION_CONFIG__; else root.__COMPETITION_CONFIG__ = config;
+  }
+});
+
 test('compact settings switches retain full-row touch targets and separate close action', () => {
   const actions = ['sound', 'help', 'close'] as const;
   for (const action of actions) {

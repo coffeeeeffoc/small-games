@@ -2,11 +2,11 @@ import '../../../../platforms/competition/legacy-polyfills.js';
 import { connectGameServices } from '../../../../platforms/competition/game-bootstrap.js';
 import { installCreatorAdBridge } from '../../../../packages/native-game-shell/src/creator-ads.ts';
 
-/** Installed before Creator; wx owns storage and networking, Creator owns Canvas and lifecycle. */
-export function installWechatRuntime(config, sdk = globalThis.wx) {
-  if (!sdk) throw new Error('WeChat SDK is unavailable');
+/** Installed before Creator. The channel owns storage, Creator owns the Canvas. */
+export function installWechatRuntime(config, sdk = config.service.platform === 'bilibili' ? globalThis.bl : globalThis.wx) {
+  if (!sdk) throw new Error(config.service.platform === 'bilibili' ? 'Bilibili SDK is unavailable' : 'WeChat SDK is unavailable');
   const storage = {
-    source: 'wechat',
+    source: config.service.platform === 'bilibili' ? 'bilibili' : 'wechat',
     get length() { return sdk.getStorageInfoSync().keys.length; },
     key(index) { return sdk.getStorageInfoSync().keys[index] ?? null; },
     getItem(key) { const value = sdk.getStorageSync(key); return value == null || value === '' ? null : value; },

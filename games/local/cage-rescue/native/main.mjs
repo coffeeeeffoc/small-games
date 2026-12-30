@@ -9,10 +9,10 @@ import { nativeAudio } from '../src/audio.mjs';
 import { artFiles, clamp } from '../src/paint.mjs';
 import { RANKED_RULE_VERSION } from '../src/core.mjs';
 
-const sdk = globalThis.wx;
-const canvas = sdk.createCanvas(),
-  ctx = canvas.getContext('2d');
 const config = globalThis.__COMPETITION_CONFIG__;
+const sdk = config.platform === 'bilibili' ? globalThis.bl : globalThis.wx;
+const canvas = (config.platform === 'bilibili' && globalThis.__biliGameCanvas) || sdk.createCanvas(),
+  ctx = canvas.getContext('2d');
 const dev = globalThis.__SMALL_GAMES_BUILD__?.type === 'development';
 const session = dev
   ? createDevSession({ wx: sdk, console: globalThis.console }, true, [

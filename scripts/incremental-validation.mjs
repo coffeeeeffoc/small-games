@@ -14,6 +14,7 @@ import {
   nineNativeDependencyPlan,
 } from './nine-native-scope.mjs';
 import {
+  bilibiliBatchPaths,
   competitionToolPlan,
   competitionServiceScopePaths,
   competitionReviewScopePaths,
@@ -344,6 +345,11 @@ export function incrementalPlan({
     browser: ids.size > 0,
     browser_ids: [...ids].sort(),
     admin_console_checks: adminConsoleChecks,
+    ...(paths.some(
+      (file) => bilibiliBatchPaths.includes(file) || file.startsWith('platforms/bilibili/'),
+    )
+      ? { bilibili_batch_checks: true }
+      : {}),
     xiangqi_build_checks:
       paths.some(
         (file) =>

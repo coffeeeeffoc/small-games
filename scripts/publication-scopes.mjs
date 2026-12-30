@@ -5604,6 +5604,11 @@ function creatorClubFileScopes({
   return result;
 }
 
+export const bilibiliBatchPaths = Object.freeze([
+  'scripts/build-bilibili.mjs',
+  'scripts/build-bilibili.test.mjs',
+]);
+
 export function reviewedSharedFileScopes({
   changedPaths,
   readBase,
@@ -5667,6 +5672,19 @@ export function reviewedSharedFileScopes({
   });
   for (const file of changedPaths) {
     try {
+      if (bilibiliBatchPaths.includes(file)) {
+        // This CLI only assembles native projects. Keep the two package owners
+        // and run the roster, host and archive contracts for the whole batch.
+        const [builder, tests] = bilibiliBatchPaths;
+        const source = readHead(builder);
+        for (const part of ['build', 'catalog', 'creator'])
+          assert(importsModule(source, '../platforms/bilibili/' + part + '.mjs'));
+        assert(importsModule(readHead(tests), './build-bilibili.mjs'));
+        const owners = ['platforms/bilibili', 'apps/shell-minigame'];
+        for (const dir of owners) assert.equal(packages.filter((pkg) => pkg.dir === dir).length, 1);
+        scopes.set(file, owners);
+        continue;
+      }
       if (sortieRules.has(file)) {
         const source = sortieRules.get(file);
         assert.equal(

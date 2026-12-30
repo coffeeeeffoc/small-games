@@ -109,6 +109,33 @@ test('cold and hot sidebar/desktop returns collect once per Beijing day and surv
   assert.equal(next.writes(), 0);
 });
 
+test('game center and desktop returns each collect once, ignoring stale navigation and sidebar', () => {
+  const f = fixture({ stored: '' });
+  let action;
+  f.sdk.navigateToScene = (options) => {
+    assert.equal(options.scene, 'gamecenter');
+    action = options;
+  };
+  const entry = attachBilibiliEntry(f.sdk, { gameId: 'game', now, gameCenter: true });
+  assert.equal(entry.getSnapshot().writable, true);
+  assert.equal(f.calls.includes('probe'), false);
+  entry.menuActions[0].run();
+  assert.equal(f.writes(), 0);
+  f.emit({ scene: 10004 });
+  const message = entry.getSnapshot().message;
+  action.fail();
+  action.success();
+  assert.equal(entry.getSnapshot().message, message);
+  f.emit({ scene: '10004' });
+  f.emit({ scene: '021036' });
+  f.emit({ scene: '10002' });
+  assert.equal(f.writes(), 2);
+  const next = fixture({ stored: f.stored(), initial: { scene: '10004' } });
+  const restarted = attachBilibiliEntry(next.sdk, { gameId: 'game', now, gameCenter: true });
+  assert.equal(restarted.getSnapshot().count, 2);
+  assert.equal(next.writes(), 0);
+});
+
 test('real navigation and shortcut callbacks never award a stamp without entry scene', () => {
   const f = fixture();
   const entry = attachBilibiliEntry(f.sdk, { gameId: 'game', now });

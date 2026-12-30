@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { build } from 'vite';
 import { wechatPlatform } from '../../../../platforms/wechat/build.mjs';
+import { bilibiliPlatform } from '../../../../platforms/bilibili/build.mjs';
 import { localApi } from '../../../../platforms/creator-club/stage.mjs';
 import { verifyNativeOutput } from '../../carding-car/scripts/native-targets.mjs';
 import { wechatHost } from '../../carrom-club/scripts/build-platform.mjs';
@@ -11,15 +12,16 @@ import { artFiles } from '../src/paint.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export async function buildRescue(job) {
-  assert(job.game === 'cage-rescue' && job.platform === 'wechat' && job.type === 'minigame');
+  const bili = job.platform === 'bilibili';
+  assert(job.game === 'cage-rescue' && (bili || job.platform === 'wechat') && job.type === 'minigame');
   const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-  const directory = path.join(root, 'build', 'wechatgame');
+  const directory = path.join(root, 'build', bili ? 'biligame' : 'wechatgame');
   const { appId, configured, backend, ads, buildType } = job;
   const adUnitId = ads && buildType !== 'development' ? job.adUnitId : '';
   const apiUrl = backend ? job.apiUrl : '';
-  assert(!ads || adUnitId, 'Explicit WeChat ad unit required');
+  assert(!ads || adUnitId, 'Explicit channel ad unit required');
   assert(!backend || apiUrl, 'Server URL required');
-  const files = wechatPlatform.files({ game: job.game, appId, version });
+  const files = (bili ? bilibiliPlatform : wechatPlatform).files({ game: job.game, appId, version });
   const game = files['game.json'];
   game.subpackages = [{ name: 'resources', root: 'resources/' }];
   Object.assign(files['project.config.json'].setting, {
@@ -28,9 +30,9 @@ export async function buildRescue(job) {
     ignoreUploadUnusedFiles: false,
     ignoreDevUnusedFiles: false,
   });
-  if (!configured && !job.release && apiUrl === localApi)
+  if (!bili && !configured && !job.release && apiUrl === localApi)
     files['project.private.config.json'] = { setting: { urlCheck: false } };
-  const prelude = await wechatHost({ apiUrl, appId, adUnitId }, { buildType }, job.game);
+  const prelude = await wechatHost({ apiUrl, appId, adUnitId }, { buildType, platform: job.platform }, job.game);
   const result = await build({
     configFile: false,
     publicDir: false,
@@ -46,7 +48,7 @@ export async function buildRescue(job) {
   assert(chunks.length === 1 && chunks[0].type === 'chunk' && !chunks[0].imports.length);
   const polyfill =
     'if(typeof globalThis==="undefined"&&typeof GameGlobal!=="undefined")GameGlobal.globalThis=GameGlobal;' +
-    'if(typeof wx!=="undefined"&&!globalThis.wx)globalThis.wx=wx;\n';
+    (bili ? 'globalThis.bl=bl;\n' : 'if(typeof wx!=="undefined"&&!globalThis.wx)globalThis.wx=wx;\n');
   await rm(directory, { recursive: true, force: true });
   const pack = path.join(directory, 'resources');
   await mkdir(path.join(directory, 'art'), { recursive: true });
@@ -63,16 +65,16 @@ export async function buildRescue(job) {
   const proof = await verifyNativeOutput(directory, {
     outputAppId: appId,
     configured,
-    variable: 'wechat',
+    variable: job.platform,
     orientation: 'portrait',
   });
-  assert(proof.mainBytes < 2 * 1024 * 1024, 'Keep room for compiled WeChat code');
+  assert(proof.mainBytes < 2 * 1024 * 1024, 'Keep room for compiled code');
   assert(
     proof.totalBytes - proof.mainBytes < 4 * 1024 * 1024,
-    'WeChat resource subpackage must fit 4 MiB',
+    'Resource subpackage must fit 4 MiB',
   );
   console.log(
-    'RESCUE_WECHAT_BYTES main=' +
+    'RESCUE_' + job.platform.toUpperCase() + '_BYTES main=' +
       proof.mainBytes +
       ' resources=' +
       (proof.totalBytes - proof.mainBytes),

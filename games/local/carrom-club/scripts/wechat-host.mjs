@@ -9,5 +9,6 @@ export function install(config) {
   globalThis.__COMPETITION_CONFIG__ = Object.freeze(config.service);
   globalThis.SmallGamesPublishingConfig = Object.freeze(config.ads);
   installCreatorAdBridge(config.ads);
-  globalThis.wx?.showShareMenu?.({ menus: ['shareAppMessage'] });
+  const sdk = config.service.platform === 'bilibili' ? globalThis.bl : globalThis.wx;
+  sdk?.showShareMenu?.({ menus: ['shareAppMessage'] });
 }

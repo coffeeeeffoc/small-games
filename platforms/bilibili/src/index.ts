@@ -14,26 +14,28 @@ export interface StandaloneBilibiliSdk extends NativeSdk {
     success(result: { isExist: boolean }): void;
     fail(): void;
   }): void;
-  navigateToScene(options: { scene: 'sidebar'; success(): void; fail(): void }): void;
+  navigateToScene(options: { scene: 'gamecenter'; success(): void; fail(): void }): void;
   addShortcut(options: { success(): void; fail(): void }): void;
   showToast(options: { title: string; icon: 'none' }): void;
 }
 
 /** Single game's launch screen owns Bilibili's daily entry gifts, not the game rules. */
 export async function startBilibiliGame(
-  sdk: StandaloneBilibiliSdk,
+  bl: StandaloneBilibiliSdk,
   game: ReviewedModule,
   title: string,
   adUnitId?: string,
 ) {
+  const sdk = bl;
   const key = `bilibili:${game.storageGameId ?? game.definition.manifest.gameId}:entry-gifts`;
   let scene = '';
-  let sidebar = false;
   let started = false;
   let disposed = false;
   let message = '';
   let writable = true;
-  let gifts: { count: number; sidebar?: string; desktop?: string } = { count: 0 };
+  let gifts: { count: number; sidebar?: string; desktop?: string; gamecenter?: string } = {
+    count: 0,
+  };
   const toast = (text: string) => {
     try {
       sdk.showToast({ title: text, icon: 'none' });
@@ -43,18 +45,23 @@ export async function startBilibiliGame(
   };
   try {
     const stored = sdk.getStorageSync(key);
-    const value = typeof stored === 'string' ? JSON.parse(stored) : null;
     if (stored !== undefined && stored !== null && stored !== '') {
+      const value = typeof stored === 'string' ? JSON.parse(stored) : null;
       if (!value || typeof value !== 'object') throw new Error('Invalid entry gifts');
       if (
         !Number.isSafeInteger(value.count) ||
         value.count < 0 ||
-        !['sidebar', 'desktop'].every(
+        !['sidebar', 'desktop', 'gamecenter'].every(
           (name) => value[name] === undefined || /^\d{4}-\d{2}-\d{2}$/.test(value[name]),
         )
       )
         throw new Error('Invalid entry gifts');
-      gifts = { count: value.count, sidebar: value.sidebar, desktop: value.desktop };
+      gifts = {
+        count: value.count,
+        sidebar: value.sidebar,
+        desktop: value.desktop,
+        gamecenter: value.gamecenter,
+      };
     }
   } catch {
     writable = false;
@@ -66,8 +73,9 @@ export async function startBilibiliGame(
   canvas.height = size.windowHeight;
   let visible = true;
   let draw = () => {};
-  const gift = (kind: 'sidebar' | 'desktop') => {
-    if (scene !== (kind === 'sidebar' ? '021036' : '10002')) return false;
+  const gift = (kind: 'sidebar' | 'desktop' | 'gamecenter') => {
+    if (scene !== (kind === 'sidebar' ? '021036' : kind === 'gamecenter' ? '10004' : '10002'))
+      return false;
     if (!writable) return true;
     const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
     if (gifts[kind] === today) {
@@ -90,6 +98,7 @@ export async function startBilibiliGame(
     visible = true;
     scene = String(options?.scene ?? '');
     gift('sidebar');
+    gift('gamecenter');
     gift('desktop');
     if (!started) draw();
   };
@@ -126,21 +135,21 @@ export async function startBilibiliGame(
   draw = () =>
     surface.draw({
       title,
-      lines: [`每日收藏签 ${gifts.count}`, message || '从侧边栏或桌面进入，每天各收藏一签。'],
+      lines: [`每日收藏签 ${gifts.count}`, message || '从小游戏中心或桌面进入，每天各收藏一签。'],
       actions: [
         { label: '开始游戏', run: start },
-        ...(sidebar
+        ...(typeof sdk.navigateToScene === 'function'
           ? [
               {
-                label: '侧边栏每日收藏',
+                label: '小游戏中心礼包',
                 run() {
-                  if (gift('sidebar')) return draw();
+                  if (gift('gamecenter')) return draw();
                   const fail = () => {
-                    message = '暂时无法打开侧边栏。';
+                    message = '暂时无法打开小游戏中心。';
                     draw();
                   };
                   try {
-                    sdk.navigateToScene({ scene: 'sidebar', success() {}, fail });
+                    sdk.navigateToScene({ scene: 'gamecenter', success() {}, fail });
                   } catch {
                     fail();
                   }
@@ -192,19 +201,7 @@ export async function startBilibiliGame(
   };
   try {
     draw();
-    sdk.launchSuccess();
-    try {
-      sdk.checkScene({
-        scene: 'sidebar',
-        success(result) {
-          sidebar = result.isExist === true;
-          draw();
-        },
-        fail() {},
-      });
-    } catch {
-      /* Older clients may not support sidebar entry. */
-    }
+    bl.launchSuccess();
     const instance = await startNativeGame(sdk, () => selected, {
       platformId: 'bilibili',
       canvas,

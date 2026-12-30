@@ -19,6 +19,39 @@ pnpm build:games --target wechat-minigame
 
 配置随 Git 管理，保留各 H5 应用的公开广告位与 Tap 服务信息。JavaScript 配置使用 `export default`，支持注释；显式配置也可为 `.js` / `.json`。默认 `.mjs` 缺失时才读取旧 `game-build.local.json`；语法或导入错误直接终止。
 
+## 哔哩哔哩小游戏批量构建
+
+在仓库根目录用 Node 24 和已安装的工作区依赖运行。游戏列表和对应的 TapTap 条目见 [catalog.mjs](../../platforms/bilibili/catalog.mjs)。不传游戏目录名时构建整个列表。Creator 项目需要 Cocos Creator 3.8.8，象五子棋需要已检出的子模块。每次选用新的批次名。
+
+```powershell
+node scripts/build-bilibili.mjs --batch bili-preview-01
+node scripts/build-bilibili.mjs --batch bili-preview-02 game-moss-garden wulong-city
+node scripts/build-bilibili.mjs --batch bili-review-01 --release --config outputs/bili-apps.json game-moss-garden
+```
+
+第一、二条使用官方测试号，关闭真实广告。将 `outputs/<批次>/preview/<游戏目录名>/game/` 直接导入哔哩哔哩开发者工具。其上一级有独立 ZIP 和 `build.json`，包含文件摘要、包体大小和版本。测试号下可能共享缓存。构建器按[分包规则](https://miniapp.bilibili.com/small-game-doc/ability/subpackage)让子目录排在父目录前，逐文件计算主包和各分包的大小，单包上限 4 MiB，合计 30 MiB。
+
+第三条需要平台已分配的正式 AppID。JSON 顶层以游戏目录名为键，每款可填写公开字段 `appId`、`version`（如 `1.0.0`）、`apiUrl` 和 `adUnitId`。留空服务地址或广告位会关闭相应功能。联机需要该游戏的 B 站接入、正式 HTTPS 服务和合法域名，登录密钥只放服务端。浪湾卡丁车的好友房还需在 `carding-car` 下同时配置身份服务 `apiUrl` 及 `multiplayerServerUrl`（`wss://已配置的域名/kart`），并核对 socket 允许域名。激励视频使用本游戏的 B 站广告位，运行时还需[基础库与广告接口支持](https://miniapp.bilibili.com/small-game-doc/api/ad/createRewardedVideoAd/)。正式包在 `release/` 下单独生成，不复用 `--engines` 联调缓存。完成包体与真机核对后再按[平台上传指引](https://miniapp.bilibili.com/small-game-doc/guide/publish)操作。构建命令不上传、不提审。
+
+在本地创建 `outputs/bili-apps.json`，将下例的空值替换为该游戏正式项目的公开参数。预览时不传广告位。每款正式游戏的 AppID 和已填写的广告位都必须唯一，禁止存放 AppSecret、访问令牌或签名材料。
+
+```json
+{
+  "game-moss-garden": { "appId": "", "version": "1.0.0", "adUnitId": "" },
+  "carding-car": {
+    "appId": "",
+    "version": "1.0.0",
+    "apiUrl": "",
+    "multiplayerServerUrl": "",
+    "adUnitId": ""
+  }
+}
+```
+
+Creator 先导出引擎工程，再接入校验过 SHA-256 的两份 B 站适配脚本及本渠道启动和存储接口。首次构建需要下载适配脚本。零域取 Git HEAD 的独立源码副本。夜航守望使用既有 `night-wechat/1.1.17/` 远端资源，构建时比对本地 `games/local/night-overwatch/outputs/wechat-release/1.1.17/game-remote/remote/`，资源变更时需同步处理远端版本。批次实测和限制见 [17 款联调记录](bilibili-20261230.md)。
+
+可运行 `node --test scripts/build-bilibili.test.mjs` 单独检查名单、配置隔离、主分包预算和广告开关，无需启动开发者工具。增量检查只登记此测试与对应构建入口，共用平台包及小游戏壳的检查仍保留。
+
 ## 无界滑行
 
 在根目录执行下列命令。第一条只检查配置，第二条生成同一批次的微信、TapTap、哔哩哔哩小游戏项目目录与 TapTap 横屏 H5 ZIP。等价的根配置为 `SMALL_GAMES_BUILD_PROFILE=skybound-odyssey`。

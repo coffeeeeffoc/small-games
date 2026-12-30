@@ -158,6 +158,7 @@ export async function writePublicBooks(dir) {
     [
       join(root, 'dist', 'assets', 'english-dict'),
       join(root, 'build', 'wechatgame', 'resources', 'english-dict'),
+      join(root, 'build', 'biligame', 'resources', 'english-dict'),
     ].includes(dir),
   );
   const { files } = await publicBooks();

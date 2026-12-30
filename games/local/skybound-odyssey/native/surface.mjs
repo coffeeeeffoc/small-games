@@ -35,8 +35,7 @@ export function viewportInfo(sdk) {
 
 // Create exactly one foreground WebGL2 canvas. The journal and HUD are a
 // transparent 2D texture; no DOM overlay or browser renderer is required.
-export function surface(sdk, image) {
-  const screen = sdk.createCanvas();
+export function surface(sdk, image, screen = sdk.createCanvas()) {
   const context = screen.getContext('webgl2', {
     alpha: false,
     depth: true,
@@ -65,7 +64,9 @@ export function surface(sdk, image) {
   const overlay = sdk.createCanvas();
   const ctx = overlay.getContext('2d');
   if (!ctx) throw Error('无法创建旅历画布');
-  const texture = new T.CanvasTexture(overlay);
+  // The Bilibili webview wraps its canvas. WebGL2 requires the backing
+  // HTMLCanvasElement when Three uploads it through texSubImage2D.
+  const texture = new T.CanvasTexture(globalThis.window?.__isWebviewMain && ctx.canvas ? ctx.canvas : overlay);
   texture.generateMipmaps = false;
   texture.minFilter = T.LinearFilter;
   const plane = new T.PlaneGeometry(2, 2);

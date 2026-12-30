@@ -3,7 +3,7 @@ import { startNativeLettersGame } from '../native.js';
 import { campaignVersion } from '../voyage/campaign.js';
 
 const config = globalThis.__COMPETITION_CONFIG__;
-const sdk = globalThis.wx;
+const sdk = config.platform === 'bilibili' ? globalThis.bl : globalThis.wx;
 const api = config.competitionEnabled
   ? createGameServices({
       gameId: 'letters-words2',
@@ -35,6 +35,7 @@ function loadBooks() {
 }
 export const instance = startNativeLettersGame(sdk, {
   ...config,
+  canvas: config.platform === 'bilibili' ? globalThis.__biliGameCanvas : undefined,
   services,
   assetBase: 'resources/english-dict/',
   loadBooks,

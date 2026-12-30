@@ -1,3 +1,5 @@
+import { nativeSdk } from './native-host.mjs';
+
 const GAME = 'carrom-club';
 const ACTIVE_KEY = 'carrom-friend-room-v2';
 const CODE = /^[A-F0-9]{12}$/;
@@ -17,7 +19,7 @@ export function readInvitation(value = globalThis.location?.href ?? '') {
 
 /** Read native launch and foreground invites; a normal foreground event rearms the same link. */
 export function listenForInvitations(host, open) {
-  const wx = host.wx;
+  const sdk = nativeSdk(host);
   let previous = '';
   function accept(value) {
     const code = readInvitation(value || '');
@@ -25,10 +27,10 @@ export function listenForInvitations(host, open) {
     previous = code;
   }
   const onShow = (options) => accept(options?.query?.pk);
-  wx?.onShow?.(onShow);
-  const entry = wx?.getEnterOptionsSync?.() ?? wx?.getLaunchOptionsSync?.();
+  sdk?.onShow?.(onShow);
+  const entry = sdk?.getEnterOptionsSync?.() ?? sdk?.getLaunchOptionsSync?.();
   accept(entry?.query?.pk || host.location?.href);
-  return () => wx?.offShow?.(onShow);
+  return () => sdk?.offShow?.(onShow);
 }
 
 export function invitationURL(code, href = globalThis.location?.href) {

@@ -9,6 +9,7 @@ import { clearOutput } from '../../carding-car/scripts/clear-output.mjs';
 import { brandCocos } from '../../carding-car/scripts/cocos-branding.mjs';
 import { wechatConfiguration } from '../../night-overwatch/scripts/wechat-build.mjs';
 import { prepareH5Ads } from '../../../../scripts/h5-ad-config.mjs';
+import { nativeConfigSource } from '../../../../platforms/bilibili/build.mjs';
 import { artifactManifest, verifyPrebuilt } from './artifact.mjs';
 import { stageProject } from './creator-project.mjs';
 import { carromH5Client, carromLocalApi } from '../network-config.mjs';
@@ -40,14 +41,16 @@ export function carromWechatConfiguration(settings, production) {
 
 export async function wechatHost(config, options,game='carrom-club') {
   const { build } = await import('vite');
+  const platform = options.platform ?? 'wechat';
+  assert(['wechat','bilibili'].includes(platform));
   const ads = {
-    platform: 'wechat',
+    platform,
     adsEnabled: Boolean(config.adUnitId),
     adUnitId: config.adUnitId,
   };
   const service = {
     game,
-    platform: 'wechat',
+    platform,
     enabled: Boolean(config.apiUrl),
     competitionEnabled: Boolean(config.apiUrl),
     apiUrl: config.apiUrl,
@@ -83,7 +86,7 @@ export async function wechatHost(config, options,game='carrom-club') {
   return (
     chunks[0].code +
     '\nCarromWechat.install(' +
-    JSON.stringify({
+    nativeConfigSource({
       service,
       ads,
       build: { type: options.buildType, endlessRules: options.endlessRules },
