@@ -19,7 +19,7 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import { Script } from 'node:vm';
-import { bilibiliPlatform } from '../platforms/bilibili/build.mjs';
+import { bilibiliPlatform, nativeConfigSource } from '../platforms/bilibili/build.mjs';
 import { catalog, testAppId } from '../platforms/bilibili/catalog.mjs';
 import { creatorGames, compile, nightCdn } from '../platforms/bilibili/creator.mjs';
 import { repo, json, save } from '../platforms/creator-club/stage.mjs';
@@ -170,21 +170,24 @@ export async function kartBridge(job) {
     (await text(path.join(repo, 'platforms/kart-sharing.js')))
   );
 }
-async function creatorHost(job) {
+export async function creatorHost(job) {
   const { game, appId, apiUrl, platform, buildType, adUnitId } = job;
-  const host = await wechatHost({ apiUrl, appId, adUnitId }, { platform, buildType }, game);
-  if (game === 'tetracube')
-    return host + (await bundle('games/local/tetracube/startup/wechat.js', 'TetraHost'));
-  if (game === 'carding-car') return host + (await kartBridge(job));
   if (game === 'night-overwatch') {
     const { wechatBootstrapSource } = await import(
       '../games/local/night-overwatch/scripts/wechat-build.mjs'
     );
-    return wechatBootstrapSource({
-      service: { game, platform, apiUrl, appId, competitionEnabled: !!apiUrl },
-      ads: { platform, adsEnabled: job.ads, adUnitId },
-    });
+    return wechatBootstrapSource(
+      {
+        service: { game, platform, apiUrl, appId, competitionEnabled: !!apiUrl },
+        ads: { platform, adsEnabled: job.ads, adUnitId },
+      },
+      nativeConfigSource,
+    );
   }
+  const host = await wechatHost({ apiUrl, appId, adUnitId }, { platform, buildType }, game);
+  if (game === 'tetracube')
+    return host + (await bundle('games/local/tetracube/startup/wechat.js', 'TetraHost'));
+  if (game === 'carding-car') return host + (await kartBridge(job));
   return host;
 }
 async function assemble(item, job, out, cache, input) {
