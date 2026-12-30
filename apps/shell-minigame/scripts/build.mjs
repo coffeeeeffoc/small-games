@@ -3,6 +3,7 @@ import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { build } from 'vite';
+import { nativeConfigSource } from '@coffeeeeffoc/platform-bilibili/build';
 import { games, platforms } from './games.mjs';
 import { nativeCompetitionConfiguration } from './competition-config.mjs';
 
@@ -16,10 +17,17 @@ const { values } = parseArgs({
     'ad-unit-id': { type: 'string' },
     config: { type: 'string' },
     preview: { type: 'boolean' },
+    'bilibili-runner': { type: 'boolean' },
     all: { type: 'boolean' },
   },
 });
 let config = {};
+const runner = values['bilibili-runner'];
+if (
+  runner &&
+  (values.platform !== 'bilibili' || !['moss-garden', 'wulong-city'].includes(values.game))
+)
+  throw new Error('--bilibili-runner requires a supported Bilibili Canvas game');
 if (values.config) config = JSON.parse(await readFile(path.resolve(values.config), 'utf8'));
 if (values.all && (values.platform || values.game || values['app-id'] || values['ad-unit-id']))
   throw new Error('--all uses per-game configuration, not single-target flags');
@@ -47,6 +55,8 @@ const checked = targets.map(({ game, platform }) => {
     throw new Error('Invalid advertising placement');
   if (adUnitId && platforms[platform].advertising === false)
     throw new Error(`${platform} rewarded advertising is not yet verified; omit the placement`);
+  if (runner && adUnitId && values.preview)
+    throw new Error('Bilibili runner requires a supported release for advertising');
   const competitionConfig = nativeCompetitionConfiguration({
     enabled: games[game].configureCompetition,
     platform,
@@ -70,7 +80,7 @@ for (const { game, platform, appId, adUnitId, competitionConfig } of checked) {
     await readFile(path.join(gameRoot, selected.manifest ?? 'src/manifest.json'), 'utf8'),
   );
   const version = manifest.version;
-  const outDir = path.join(root, 'dist', platform, game);
+  const outDir = path.join(root, 'dist', runner ? 'bilibili-runner' : platform, game);
   const virtual = '\0standalone-game';
   const entry = path.join(root, 'src/index.ts').replaceAll('\\', '/');
   await build({
@@ -93,12 +103,29 @@ for (const { game, platform, appId, adUnitId, competitionConfig } of checked) {
         },
         load(id) {
           if (id !== virtual) return;
-          return `import { ${adapter.start} } from ${JSON.stringify(adapter.module)};
+          // The batch launcher owns the one visible canvas and bl.launchSuccess().
+          // A runner is staged separately and only mounted after the welcome screen.
+          const start = runner
+            ? `import { startNativeGame } from '@coffeeeeffoc/native-game-shell';`
+            : `import { ${adapter.start} } from ${JSON.stringify(adapter.module)};`;
+          const guarded = runner && adUnitId;
+          const runtime = guarded
+            ? `const biliAds = ${nativeConfigSource({ platform, adUnitId, adsEnabled: true })};`
+            : '';
+          const unit = guarded ? 'adUnitId: biliAds.adUnitId,' : '';
+          const configured = guarded ? 'biliAds.adsEnabled' : Boolean(adUnitId);
+          const mount = runner
+            ? `startNativeGame(bl, async () => reviewed, { ${unit} platformId: 'bilibili', canvas: globalThis.__biliGameCanvas, sessionId: 'bilibili-' + Date.now() + '-' + Math.random().toString(36).slice(2) })`
+            : `${adapter.start}(typeof ${adapter.sdk} === 'undefined' ? undefined : ${adapter.sdk}, reviewed${adapter.entryArguments({ title: selected.title, adUnitId }) ? ', ' + adapter.entryArguments({ title: selected.title, adUnitId }) : ''})`;
+          return `${start}
           import { ${selected.definition} as original, ${selected.content} as content } from ${JSON.stringify(selected.module ?? `@coffeeeeffoc/game-${game}/canvas`)};
           ${competitionConfig ? `globalThis.__COMPETITION_CONFIG__ = ${JSON.stringify(competitionConfig)};` : ''}
+          ${runtime}
           const definition = { ...original, manifest: { ...original.manifest, entry: 'game.js', loadModes: ['native-package'] } };
-          const reviewedContent = ${selected.configureAdvertising ? `{...content,payload:{...content.payload,advertisingConfigured:${Boolean(adUnitId)}}}` : 'content'};
-          export const ready = ${adapter.start}(typeof ${adapter.sdk} === 'undefined' ? undefined : ${adapter.sdk}, { definition, content: reviewedContent, storageGameId: ${JSON.stringify(selected.storageGameId)} }${adapter.entryArguments({ title: selected.title, adUnitId }) ? ', ' + adapter.entryArguments({ title: selected.title, adUnitId }) : ''});
+          ${guarded && !manifest.capabilities.includes('advertising') ? "if (biliAds.adsEnabled) definition.manifest.capabilities = [...definition.manifest.capabilities, 'advertising'];" : ''}
+          const reviewedContent = ${selected.configureAdvertising || guarded ? `{...content,payload:{...content.payload,advertisingConfigured:${configured}}}` : 'content'};
+          const reviewed = { definition, content: reviewedContent, storageGameId: ${JSON.stringify(selected.storageGameId)} };
+          export const ready = ${mount};
           ready.catch(error => { console.error('小游戏启动失败', error); });`;
         },
         async generateBundle() {

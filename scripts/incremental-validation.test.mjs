@@ -53,6 +53,43 @@ test('cache maintenance paths run tooling checks without game consumers; sibling
   assert.throws(() => plan(['scripts/prune-unknown-cache.mjs']), /Incremental scope undefined/);
 });
 
+test('Bilibili packaging selects both native owners and checks the batch without launching an IDE', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { runIncrementalToolChecks } = await import('./validate-tree.mjs');
+  const owners = ['apps/shell-minigame', 'platforms/bilibili'];
+  const native = owners.map((dir) => ({ dir, name: dir.split('/')[1] }));
+  const readHead = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const changedPaths = ['scripts/build-bilibili.mjs', 'scripts/build-bilibili.test.mjs'];
+  const input = { changedPaths, readHead, packages: native, games: [] };
+  const fileScopes = reviewedSharedFileScopes(input);
+  for (const file of changedPaths) {
+    const result = plan([file], {
+      packages: native,
+      fileScopes: new Map([[file, fileScopes.get(file)]]),
+    });
+    assert.deepEqual(result.consumer_sources.toSorted(), owners);
+    assert.equal(result.browser, false);
+    const calls = [];
+    runIncrementalToolChecks({
+      plan: result,
+      packages: native,
+      root: '/snapshot',
+      env: {},
+      execute: (_, args) => calls.push(args),
+    });
+    assert.deepEqual(calls, [['--test', 'scripts/build-bilibili.test.mjs']]);
+  }
+  assert.equal(reviewedSharedFileScopes({ ...input, packages: native.slice(1) }).size, 0);
+  assert.equal(
+    reviewedSharedFileScopes({
+      ...input,
+      readHead: (file) => readHead(file).replace('bilibili/catalog.mjs', 'other/catalog.mjs'),
+    }).size,
+    0,
+  );
+  assert.throws(() => plan(['scripts/build-bilibili-extra.mjs']), /Incremental scope undefined/);
+});
+
 test('Tianxia engine changes retain the actual service dependency and complete rule suite', () => {
   const source = 'games/local/tianxia-chalu';
   const consumer = {

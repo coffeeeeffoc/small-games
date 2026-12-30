@@ -4,7 +4,14 @@ import type { Paint } from './Paint';
 
 export const host = globalThis as any;
 const platform = host.__COMPETITION_CONFIG__?.platform;
-export const sdk = platform === 'wechat' ? host.wx : platform === 'taptap' ? host.tap : null;
+export const sdk =
+  platform === 'bilibili'
+    ? host.bl
+    : platform === 'wechat'
+      ? host.wx
+      : platform === 'taptap'
+        ? host.tap
+        : null;
 export function uuid() {
   if (host.crypto?.randomUUID) return host.crypto.randomUUID();
   const bytes = new Uint8Array(16);

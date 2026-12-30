@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { wechatPlatform } from '../../../../platforms/wechat/build.mjs';
-import { bilibiliPlatform } from '../../../../platforms/bilibili/build.mjs';
+import { bilibiliPlatform, nativeConfigSource } from '../../../../platforms/bilibili/build.mjs';
 import { taptapPlatform } from '../../../../platforms/taptap/build.mjs';
 import { localApi } from '../../../../platforms/creator-club/stage.mjs';
 import { verifyNativeOutput } from '../../carding-car/scripts/native-targets.mjs';
@@ -73,7 +73,7 @@ async function compile(dir, config, library) {
     import {start} from './main.mjs';
     const sdk=typeof ${sdk}!=='undefined'?${sdk}:globalThis.${sdk};
     globalThis.${sdk}??=sdk;
-    const ready=start(sdk,${JSON.stringify(config)},{${sdk}:sdk});
+    const ready=start(sdk,${nativeConfigSource(config)},{${sdk}:sdk});
     ${config.buildType === 'development' ? 'globalThis.__skyboundDebug=ready;' : ''}
     ready.catch(e=>{
       console.error('Skybound startup',e.message);

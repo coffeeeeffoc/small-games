@@ -39,6 +39,7 @@ declare module '*generated/core.js' {
   export function skillTarget(state: any, target: any, index: number): any;
   export function getRunLevel(state: any): any;
   export function createPlatformAdProvider(options: any): any;
+  export function creatorRewards(port: unknown): { readonly available: boolean; show(request: unknown): Promise<{ status: string }> };
   export const GOOD: Record<string, any>,
     GOODS: any[],
     GROUPS: Record<string, string>,

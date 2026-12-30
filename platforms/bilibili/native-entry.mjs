@@ -5,7 +5,7 @@
  * https://miniapp.bilibili.com/small-game-doc/api/open/sidebar/bl.checkScene
  * https://miniapp.bilibili.com/small-game-doc/ability/scene-type
  */
-export function attachBilibiliEntry(sdk, { gameId, now = Date.now } = {}) {
+export function attachBilibiliEntry(sdk, { gameId, now = Date.now, gameCenter = false } = {}) {
   if (typeof gameId !== 'string' || !gameId) throw new Error('Bilibili entry requires gameId');
   const key = `bilibili:${gameId}:entry-gifts`;
   const listeners = new Set();
@@ -21,8 +21,10 @@ export function attachBilibiliEntry(sdk, { gameId, now = Date.now } = {}) {
   let gifts = { count: 0 };
   const showMethods = typeof sdk?.onShow === 'function' && typeof sdk?.offShow === 'function';
   let removableShow = showMethods;
-  let sidebarSupported =
-    typeof sdk?.checkScene === 'function' && typeof sdk?.navigateToScene === 'function'
+  const revisit = gameCenter ? 'gamecenter' : 'sidebar';
+  let sidebarSupported = gameCenter
+    ? typeof sdk?.navigateToScene === 'function'
+    : typeof sdk?.checkScene === 'function' && typeof sdk?.navigateToScene === 'function'
       ? null
       : false;
   const desktopSupported = typeof sdk?.addShortcut === 'function';
@@ -60,7 +62,8 @@ export function attachBilibiliEntry(sdk, { gameId, now = Date.now } = {}) {
     Number.isFinite(Date.parse(`${value}T00:00:00Z`)) &&
     new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
   const collect = (kind) => {
-    if (!removableShow || scene !== (kind === 'sidebar' ? '021036' : '10002')) return false;
+    const expected = kind === 'desktop' ? '10002' : gameCenter ? '10004' : '021036';
+    if (!removableShow || scene !== expected) return false;
     if (!writable) {
       message = '收藏暂时无法读取，请稍后重试。';
       return true;
@@ -92,7 +95,7 @@ export function attachBilibiliEntry(sdk, { gameId, now = Date.now } = {}) {
     launchOptions = options && typeof options === 'object' ? { ...options } : {};
     scene = String(launchOptions.scene ?? '');
     if (!ready) return;
-    collect('sidebar');
+    collect(revisit);
     collect('desktop');
     publish();
   };
@@ -116,15 +119,15 @@ export function attachBilibiliEntry(sdk, { gameId, now = Date.now } = {}) {
         Array.isArray(value) ||
         !Number.isSafeInteger(value.count) ||
         value.count < 0 ||
-        !['sidebar', 'desktop'].every((kind) => value[kind] === undefined || validDay(value[kind]))
+        !['sidebar', 'desktop', 'gamecenter'].every(
+          (kind) => value[kind] === undefined || validDay(value[kind]),
+        )
       ) {
         throw new Error('Invalid entry collection');
       }
-      gifts = {
-        count: value.count,
-        ...(value.sidebar ? { sidebar: value.sidebar } : {}),
-        ...(value.desktop ? { desktop: value.desktop } : {}),
-      };
+      gifts = { count: value.count };
+      for (const key of ['sidebar', 'desktop', 'gamecenter'])
+        if (value[key]) gifts[key] = value[key];
     }
   } catch {
     writable = false;
@@ -138,7 +141,7 @@ export function attachBilibiliEntry(sdk, { gameId, now = Date.now } = {}) {
     }
   }
   ready = true;
-  collect('sidebar');
+  collect(revisit);
   collect('desktop');
   if (sidebarSupported === null) {
     let settled = false;
@@ -165,15 +168,17 @@ export function attachBilibiliEntry(sdk, { gameId, now = Date.now } = {}) {
       return;
     }
     if (
-      (kind === 'sidebar' && sidebarSupported !== true) ||
+      (kind === revisit && sidebarSupported !== true) ||
       (kind === 'desktop' && !desktopSupported)
     ) {
       message =
-        kind === 'sidebar'
-          ? sidebarSupported === null
-            ? '正在检查侧边栏能力，请稍后重试。'
-            : '当前客户端不支持侧边栏入口。'
-          : '当前客户端不支持添加桌面。';
+        kind === 'gamecenter'
+          ? '当前客户端无法打开小游戏中心。'
+          : kind === 'sidebar'
+            ? sidebarSupported === null
+              ? '正在检查侧边栏能力，请稍后重试。'
+              : '当前客户端不支持侧边栏入口。'
+            : '当前客户端不支持添加桌面。';
       publish();
       return;
     }
@@ -187,17 +192,21 @@ export function attachBilibiliEntry(sdk, { gameId, now = Date.now } = {}) {
       // A fresh onShow takes precedence over an older navigation callback.
       if (revision !== before) return;
       message = success
-        ? kind === 'sidebar'
-          ? '请从首页侧边栏进入，每天可收藏一签。'
-          : '已添加，从桌面进入可领取每日收藏签。'
-        : kind === 'sidebar'
-          ? '暂时无法打开侧边栏，请稍后重试。'
-          : '暂时无法添加桌面，请稍后重试。';
+        ? kind === 'gamecenter'
+          ? '从小游戏中心「最近在玩」进入可领收藏签。'
+          : kind === 'sidebar'
+            ? '请从首页侧边栏进入，每天可收藏一签。'
+            : '已添加，从桌面进入可领取每日收藏签。'
+        : kind === 'gamecenter'
+          ? '暂时无法打开小游戏中心，请稍后重试。'
+          : kind === 'sidebar'
+            ? '暂时无法打开侧边栏，请稍后重试。'
+            : '暂时无法添加桌面，请稍后重试。';
       publish();
     };
     const options = { success: () => finish(true), fail: () => finish(false) };
     try {
-      if (kind === 'sidebar') sdk.navigateToScene({ ...options, scene: 'sidebar' });
+      if (kind === revisit) sdk.navigateToScene({ ...options, scene: revisit });
       else sdk.addShortcut(options);
     } catch {
       finish(false);
@@ -208,9 +217,9 @@ export function attachBilibiliEntry(sdk, { gameId, now = Date.now } = {}) {
     get menuActions() {
       return [
         {
-          label: '侧边栏每日收藏',
+          label: gameCenter ? '小游戏中心礼包' : '侧边栏每日收藏',
           available: sidebarSupported === true,
-          run: () => run('sidebar'),
+          run: () => run(revisit),
         },
         { label: '添加桌面 · 每日收藏', available: desktopSupported, run: () => run('desktop') },
       ];

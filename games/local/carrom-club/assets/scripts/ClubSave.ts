@@ -1,8 +1,10 @@
 import { readControls } from '../../src/aim.mjs';
 import { GOODS, newWallet, SPIN_HISTORY_LIMIT, transact } from '../../src/club-wallet.mjs';
 import { readSave, validMatch } from '../../src/storage.mjs';
+import { nativeSdk } from '../../src/native-host.mjs';
 const KEY = 'club-house-v2';
 const host = globalThis as any;
+const sdk = nativeSdk(host);
 const number = (v: any) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
 // The previous factory pair was persisted even when the player never tuned the guides.
 function storedControls(value: any) {
@@ -14,7 +16,7 @@ function fresh() {
   let legacy;
   try {
     legacy = readSave(
-      host.wx ? { getItem: (k: string) => host.wx.getStorageSync(k) } : host.localStorage,
+      sdk ? { getItem: (k: string) => sdk.getStorageSync(k) } : host.localStorage,
     );
   } catch {
     legacy = readSave(null);
@@ -102,9 +104,9 @@ export class ClubSave {
   async open() {
     this.data = fresh();
     try {
-      if (host.wx?.getStorageSync) {
+      if (sdk?.getStorageSync) {
         this.native = true;
-        const raw = host.wx.getStorageSync(KEY);
+        const raw = sdk.getStorageSync(KEY);
         if (raw) this.data = restore(JSON.parse(raw), this.data);
       } else {
         this.db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -126,7 +128,7 @@ export class ClubSave {
   readHandControls() {
     try {
       const key = KEY + '/controls';
-      const raw = host.wx ? host.wx.getStorageSync(key) : host.localStorage.getItem(key);
+      const raw = sdk ? sdk.getStorageSync(key) : host.localStorage.getItem(key);
       if (raw) return storedControls(JSON.parse(raw));
     } catch {}
     return readControls(this.data.controls);
@@ -136,7 +138,7 @@ export class ClubSave {
     try {
       const key = KEY + '/controls',
         raw = JSON.stringify(next);
-      if (host.wx) host.wx.setStorageSync(key, raw);
+      if (sdk) sdk.setStorageSync(key, raw);
       else host.localStorage.setItem(key, raw);
     } catch {
       await this.edit((d) => {
@@ -199,7 +201,7 @@ export class ClubSave {
       const { result, next } = apply(JSON.parse(JSON.stringify(this.data)));
       if (this.native) {
         try {
-          host.wx.setStorageSync(KEY, JSON.stringify(next));
+          sdk.setStorageSync(KEY, JSON.stringify(next));
         } catch {
           this.memoryOnly();
         }

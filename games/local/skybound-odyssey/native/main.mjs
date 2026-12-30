@@ -37,7 +37,7 @@ export async function start(sdk, config, globals) {
     globals,
   );
   const load = resources(sdk, config);
-  const display = surface(sdk, load.image);
+  const display = surface(sdk, load.image, config.platform === 'bilibili' ? globalThis.__biliGameCanvas : undefined);
   const { world } = display;
   const host = nativeArchive(sdk);
   const animation =

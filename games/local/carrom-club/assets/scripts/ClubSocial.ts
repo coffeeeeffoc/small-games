@@ -1,6 +1,7 @@
 import { Graphics } from 'cc';
 import { ClubList } from './ClubList';
 import { invitationURL } from '../../src/friends.mjs';
+import { nativeSdk } from '../../src/native-host.mjs';
 import type { CarromTable } from './CarromTable';
 import { LEVELS, CHAPTERS, CHAPTER_SIZE } from '../../src/content.mjs';
 import { STICKERS } from '../../src/club-wallet.mjs';
@@ -180,7 +181,7 @@ export class ClubSocial {
       if (m.roomCode) {
         this.half('加入这张棋桌', 0, 406, () => c.joinRoom(m.roomCode));
         this.half('分享邀请', 1, 406, () => c.act(async () => {
-          const native = (globalThis as any).wx;
+          const native = nativeSdk(globalThis);
           if (native?.shareAppMessage) {
             native.shareAppMessage({title:'来我的克朗棋桌',query:'pk=' + m.roomCode});
           } else {

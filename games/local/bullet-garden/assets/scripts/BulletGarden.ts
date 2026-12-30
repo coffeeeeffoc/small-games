@@ -31,6 +31,7 @@ import {
   dash,
   castSkill,
   createPlatformAdProvider,
+  creatorRewards,
 } from './generated/core.js';
 import channel from './generated/channel';
 const { ccclass } = _decorator;
@@ -49,6 +50,7 @@ const host = globalThis as typeof globalThis & {
   BulletGardenLoading?: { progress(n: number): void; ready(): void; fail(s: string): void };
   __bulletGarden?: { snapshot(): unknown };
   tap?: { createRewardedVideoAd?: unknown };
+  SmallGamesPublishingConfig?: { adsEnabled?: boolean };
   SmallGamesRewardAds?: {
     available: boolean;
     show(request: unknown): Promise<{ status: string }>;
@@ -122,18 +124,19 @@ export class BulletGarden extends Component {
     if (this.disposed) return;
     const guide = this.archive.read(GUIDE_KEY);
     if (Array.isArray(guide)) this.seen = new Set(guide.filter((k) => typeof k === 'string'));
-    const adAvailable = () =>
+    const bili = channel.platform === 'bilibili' ? creatorRewards(host.SmallGamesRewardAds) : null;
+    const adAvailable = () => bili ? bili.available :
       (sys.isBrowser && host.SmallGamesRewardAds
         ? host.SmallGamesRewardAds.available
         : channel.adsEnabled &&
           (sys.isBrowser ? channel.platform === 'taptap-h5' : channel.platform === 'taptap')) &&
       typeof host.tap?.createRewardedVideoAd === 'function';
-    const provider =
+    const provider = bili ?? (
       sys.isBrowser && host.SmallGamesRewardAds
         ? host.SmallGamesRewardAds
         : channel.adsEnabled
           ? createPlatformAdProvider({ platform: channel.platform, adUnitId: channel.adUnitId })
-          : null;
+          : null);
     this.session = new GardenSession({
       profile: this.archive.read(SAVE_KEY),
       provider,
@@ -966,7 +969,7 @@ export class BulletGarden extends Component {
         : null,
       profile: JSON.parse(JSON.stringify(s.profile)),
       ads: {
-        configured: channel.adsEnabled,
+        configured: channel.platform === 'bilibili' ? host.SmallGamesPublishingConfig?.adsEnabled === true : channel.adsEnabled,
         platform: channel.platform,
         pending: !!s.pending,
         used: { ...s.used },

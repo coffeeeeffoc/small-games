@@ -13,7 +13,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "node --test tests/native-entry.test.mjs"
+    "test": "node --test tests/native-entry.test.mjs tests/native-resources.test.mjs tests/welcome.test.mjs"
   },
   "dependencies": {
     "@coffeeeeffoc/native-game-shell": "workspace:*",

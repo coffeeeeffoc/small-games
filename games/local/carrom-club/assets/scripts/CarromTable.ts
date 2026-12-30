@@ -40,6 +40,7 @@ import {
   worldToSeat,
 } from '../../src/friends-core.mjs';
 import { listenForInvitations, readInvitation } from '../../src/friends.mjs';
+import { nativeSdk, tableBounds } from '../../src/native-host.mjs';
 import { FRIEND_COLORS, FRIEND_LEVELS } from '../../src/friends-content.mjs';
 import { createClubCommunity } from '../../src/community.mjs';
 import { createLessonRanking } from '../../src/lesson-rank.mjs';
@@ -336,28 +337,12 @@ export class CarromTable extends Component {
     this.fraction = 0;
   }
   private fit(force = false) {
-    const s = view.getVisibleSize(), tap = !host.wx && host.SmallGamesTapViewport,
+    const s = view.getVisibleSize(), sdk = nativeSdk(host), tap = !sdk && host.SmallGamesTapViewport,
       key = s.width + '/' + s.height + '/' + (tap ? tap.top + '/' + JSON.stringify(tap.menu) : '');
     if (this.viewKey === key && !force) return;
     if (!force) this.v.finishTransition();
     this.viewKey = key;
-    let w = s.width,
-      h = s.height,
-      dx = 0,
-      dy = 0;
-    try {
-      const win = host.wx?.getWindowInfo?.(),
-        safe = win?.safeArea;
-      if (safe && win.windowWidth && win.windowHeight) {
-        const top = Math.max(safe.top, host.wx.getMenuButtonBoundingClientRect?.()?.bottom || 0);
-        const sx = s.width / win.windowWidth,
-          sy = s.height / win.windowHeight;
-        w = (safe.right - safe.left) * sx;
-        h = (safe.bottom - top) * sy;
-        dx = ((safe.right + safe.left - win.windowWidth) * sx) / 2;
-        dy = ((win.windowHeight - top - safe.bottom) * sy) / 2;
-      }
-    } catch {}
+    let { w, h, dx, dy } = tableBounds(sdk, s.width, s.height);
     if (tap?.top) {
       const reserve = tap.top * s.height / host.innerHeight;
       h -= reserve;

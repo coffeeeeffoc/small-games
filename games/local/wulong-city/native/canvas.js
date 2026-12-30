@@ -4,6 +4,7 @@ import { LEVEL_DATA } from '../levels-data.js';
 import { LEVEL_ROUTE as route } from '../level-order.js';
 import { registerLevels } from '../levels.js';
 import '../render.js';
+import '../reward-hints.js';
 
 export const wulongCityManifest = gameManifestSchema.parse(manifest);
 export const defaultWulongCityEnvelope = {
@@ -37,7 +38,17 @@ export const wulongCityCanvasDefinition = {
     let savedLevel = route.order[0], sound = true, hintStep = 0, chapter = 0, recordPage = 0;
     let unlocked = new Set([route.order[0]]), records = {}, version = null, saveWork = Promise.resolve();
     let buttons = [], drag = null, last = Date.now(), notice = '';
+    let pendingDirection = null;
     const held = new Map(), assets = {}, levels = {}, zones = new Map(), voices = new Map();
+    let guideMessage = '';
+    const guide = globalThis.WulongRewardHints({
+      provider: envelope.payload.advertisingConfigured === true && host.session.adAuthority !== 'none' &&
+        typeof host.ads?.offer === 'function' ? {
+          show: ({ opportunityId }) => host.ads.offer({
+            id: opportunityId, reward: { kind: 'highlight', seconds: 30 }
+          })
+        } : undefined
+    });
     const characterRequests = new Set(['xiaocha']);
     assets.loadCharacter = (character) => {
       const profile = globalThis.WulongArt.characters[character];
@@ -68,7 +79,7 @@ export const wulongCityCanvasDefinition = {
       near: (x, range = 65) => Math.abs(s.p.x - x) < range,
       say: (value) => { if (s) s.feedback = value; }, tone,
       hit(id, label, x, y, w, h, click, move, up) {
-        const minimum = 44 / (sceneScale() * target.canvas.width / 390);
+        const minimum = 44 / (sceneScale() * layoutScale());
         const width = Math.max(w, minimum), height = Math.max(h, minimum);
         zones.set(id, { id, label, x: Math.max(0, Math.min(480 - width, x - (width - w) / 2)),
           y: Math.max(0, Math.min(490 - height, y - (height - h) / 2)), w: width, h: height, click, move, up });
@@ -96,18 +107,43 @@ export const wulongCityCanvasDefinition = {
     }
     function clearInput() {
       held.clear();
+      pendingDirection = null;
       if (drag) { levels[s.id]?.cancel?.(s); drag = null; }
       for (const voice of voices.values()) voice.stop();
     }
-    function show(next) { if(next==='hint'&&s)s.hintsUsed=Math.max(s.hintsUsed||0,hintStep+1); clearInput(); page = next; last = Date.now(); render(); }
+    function show(next) {
+      if (next === 'hint' && s) s.hintsUsed = Math.max(s.hintsUsed || 0, hintStep + 1);
+      else { guide.cancel(); guideMessage = ''; }
+      clearInput(); page = next; last = Date.now(); render();
+    }
+    async function requestGuide() {
+      if (page !== 'hint' || !guide.available || guide.remaining > 0 || !zones.size || s.won) return;
+      if (guide.pending) { guide.cancel(); return; }
+      const levelRun = run;
+      clearInput(); guideMessage = '';
+      const result = guide.offer();
+      render();
+      const { status } = await result;
+      if (disposed || run !== levelRun || page !== 'hint') return;
+      if (status === 'completed') {
+        if (!suspended) { show('play'); return; }
+        guideMessage = '回到关卡即可查看指引';
+      } else guideMessage = status === 'dismissed' ? '未完整观看，仍可免费查看文字提示' : '视频暂不可用，仍可免费查看文字提示';
+      render();
+    }
     function start(id) {
       if (!levels[id] || !unlocked.has(id)) return;
+      guide.reset(); guideMessage = '';
       clearInput(); run++; hintStep = 0; savedLevel = id;
       s = { id, run, t: 0, p: { x: 65, y: 436, vx: 0, vy: 0, dir: 1, grounded: true },
         won: false, feedback: '', hintsUsed: 0, ...levels[id].init() };
       W.s = s; W.say(LEVEL_DATA[id].intro); zones.clear(); page = 'play'; save(); render();
     }
-    const logicalHeight = () => Math.max(700, target.canvas.height * 390 / target.canvas.width);
+    // The host can reserve a capsule above the viewport. Fit the full control
+    // strip and apply the same horizontal inset when mapping touches back.
+    const layoutScale = () => Math.min(target.canvas.width / 390, target.canvas.height / 700);
+    const layoutLeft = () => (target.canvas.width - 390 * layoutScale()) / 2;
+    const logicalHeight = () => target.canvas.height / layoutScale();
     const sceneScale = () => Math.min(358 / 480, (logicalHeight() - 360) / 520);
     const sceneBox = () => {
       const scale = sceneScale();
@@ -138,7 +174,7 @@ export const wulongCityCanvasDefinition = {
         ctx.restore();
         if (control === 'jump') text('跳跃', cx, y + h - 20, 12, '#6b481b');
       } else text(label, x + w / 2, y + h / 2, options.size ?? 17, primary ? '#614217' : '#23484a');
-      const minimum = 44 * 390 / target.canvas.width;
+      const minimum = 44 / layoutScale();
       const touchW = Math.max(w, minimum), touchH = Math.max(h, minimum);
       buttons.push({ label, x: x - (touchW - w) / 2, y: y - (touchH - h) / 2,
         w: touchW, h: touchH, run: runAction, ...options });
@@ -208,6 +244,11 @@ export const wulongCityCanvasDefinition = {
       ctx.beginPath(); ctx.roundRect(box.x, box.y, 480 * box.scale, box.h, 20); ctx.clip();
       ctx.translate(box.x, box.y); ctx.scale(box.scale, box.scale);
       zones.clear(); levels[s.id].draw(s);
+      if (guide.remaining > 0 && !s.won) {
+        ctx.save(); ctx.strokeStyle = '#ffbd28'; ctx.lineWidth = 5;
+        for (const zone of zones.values()) ctx.strokeRect(zone.x, zone.y, zone.w, zone.h);
+        ctx.restore();
+      }
       if (!s.hideActor) actor(s.p.x, s.p.y, s.p.dir, 1, s.id === 3 ? 'grab' : 'normal');
       ctx.restore();
       rect(14, box.y + box.h + 13, 362, 66, '#fff1d2e6', 15, '#b69458');
@@ -236,6 +277,12 @@ export const wulongCityCanvasDefinition = {
       button('回去试试', 41, h - 218, 308, 58, () => show('play'), { primary: true, size: 21 });
       button(hintStep < 2 ? '再明确一点' : '重新看第一条', 70, h - 140, 250, 50,
         () => { hintStep = (hintStep + 1) % 3; s.hintsUsed=Math.max(s.hintsUsed||0,hintStep+1); render(); });
+      if (guide.available && zones.size && !s.won) {
+        if (guideMessage) text(guideMessage, 195, 448, 13, '#88572d');
+        const label = guide.pending ? '准备中 · 点此取消' : guide.remaining > 0
+          ? `机关指引剩余 ${Math.ceil(guide.remaining)} 秒` : '自愿看广告 · 机关指引 30 秒';
+        button(label, 65, h - 76, 260, 46, requestGuide, { disabled: guide.remaining > 0, size: 15 });
+      }
     }
     function drawRecords(h) {
       heading('奇遇手记');
@@ -272,8 +319,8 @@ export const wulongCityCanvasDefinition = {
     }
     function render() {
       if (disposed) return;
-      const h = logicalHeight(), scale = target.canvas.width / 390;
-      ctx.save(); ctx.setTransform(scale, 0, 0, scale, 0, 0); buttons = [];
+      const h = logicalHeight(), scale = layoutScale();
+      ctx.save(); ctx.setTransform(scale, 0, 0, scale, layoutLeft(), 0); buttons = [];
       rect(0, 0, 390, h, '#153d47', 0, null);
       if (assets.city) ctx.drawImage(assets.city, 0, 0, 390, h);
       const gradient = ctx.createLinearGradient(0, 0, 0, h);
@@ -297,7 +344,13 @@ export const wulongCityCanvasDefinition = {
       if (s.p.grounded && !s.locked) { s.p.vy = -410; s.p.grounded = false; tone(340); }
     }
     function physics(dt) {
-      const p = s.p, axis = Number([...held.values()].includes('right')) - Number([...held.values()].includes('left'));
+      const controls = [...held.values()];
+      // A short tap may begin and end between two 30 Hz simulation steps.
+      // Consume it once. A held direction continues at the normal speed.
+      if (pendingDirection && !controls.includes('left') && !controls.includes('right'))
+        controls.push(pendingDirection.control);
+      pendingDirection = null;
+      const p = s.p, axis = Number(controls.includes('right')) - Number(controls.includes('left'));
       p.vx = s.locked || s.won ? 0 : axis * 145;
       if (axis && !s.locked && !s.won) p.dir = axis;
       if (s.manual) return;
@@ -314,12 +367,14 @@ export const wulongCityCanvasDefinition = {
     const contains = (item, x, y) => x >= item.x && x <= item.x + item.w && y >= item.y && y <= item.y + item.h;
     function pointer(event) {
       if (disposed || suspended) return;
-      const x = event.x * 390 / target.canvas.width, y = event.y * 390 / target.canvas.width;
+      const x = (event.x - layoutLeft()) / layoutScale(), y = event.y / layoutScale();
       if (event.phase === 'down') {
         const item = [...buttons].reverse().find(b => !b.disabled && contains(b, x, y));
         if (item) {
           if (item.control && page === 'play' && !s.won) {
-            held.set(event.pointerId, item.control); if (item.control === 'jump') jump();
+            held.set(event.pointerId, item.control);
+            if (item.control === 'jump') jump();
+            else pendingDirection = { pointerId: event.pointerId, control: item.control };
           } else held.set(event.pointerId, item);
           return;
         }
@@ -338,6 +393,8 @@ export const wulongCityCanvasDefinition = {
         render();
       } else {
         const item = held.get(event.pointerId); held.delete(event.pointerId);
+        if (event.phase === 'cancel' && pendingDirection?.pointerId === event.pointerId)
+          pendingDirection = null;
         if (drag?.pointerId === event.pointerId) {
           const active = drag; drag = null;
           if (event.phase === 'cancel') levels[s.id]?.cancel?.(s);
@@ -354,7 +411,7 @@ export const wulongCityCanvasDefinition = {
       const now = Date.now(), dt = Math.min((now - last) / 1000, 1 / 30); last = now;
       if (disposed || suspended || page !== 'play' || !s) return;
       s.t += dt;
-      if (!s.won) { physics(dt); levels[s.id].update?.(s, dt); }
+      if (!s.won) { guide.tick(dt); physics(dt); levels[s.id].update?.(s, dt); }
       else if (s.t > s.finishAt) show('result');
       render();
     }, 1000 / 30);
@@ -369,7 +426,7 @@ export const wulongCityCanvasDefinition = {
       resume() { suspended = false; last = Date.now(); render(); },
       async dispose() {
         if (disposed) return;
-        disposed = true; clearInput(); clearInterval(timer); stopInput();
+        disposed = true; guide.reset(); clearInput(); clearInterval(timer); stopInput();
         for (const voice of voices.values()) voice.dispose();
         await saveWork;
         ctx.clearRect(0, 0, target.canvas.width, target.canvas.height);

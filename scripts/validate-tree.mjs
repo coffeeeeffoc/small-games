@@ -446,6 +446,8 @@ export function runIncrementalToolChecks({
   stage = 'all',
 }) {
   assert(['all', 'core'].includes(stage), 'Unknown tool validation stage');
+  if (plan.bilibili_batch_checks)
+    execute(process.execPath, ['--test', 'scripts/build-bilibili.test.mjs'], root, env, 'logged');
   if (plan.platform_process_checks)
     execute(process.execPath, ['--test', 'scripts/platform-process.test.mjs'], root, env, 'logged');
   if (plan.game_config_checks)
