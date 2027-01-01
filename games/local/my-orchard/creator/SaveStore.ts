@@ -8,8 +8,14 @@ export class SaveStore {
     return this.media.db;
   }
   private canWrite = false;
+  // An unreadable store is playable for this session. A failed transaction
+  // on a writable save must instead leave the previous balance intact.
+  get volatile() {
+    return !this.canWrite && this.failed && !this.conflict && !this.full && !this.newerOnDisk;
+  }
   private previous?: string;
   conflict = false;
+  newerOnDisk = false;
   private pending = Promise.resolve();
   private queued?: { value: string; done: Promise<boolean> };
   failed = false;
@@ -17,7 +23,19 @@ export class SaveStore {
   constructor(sdk: any) {
     this.media = new SaveMedia(sdk);
   }
-  async open() {
+  private opening?: Promise<Save>;
+  open() {
+    return (this.opening ??= this.restoreCurrent().finally(() => {
+      this.opening = undefined;
+    }));
+  }
+  private async restoreCurrent() {
+    // The native boot screen can retry after an unrelated asset failed.
+    // A second read must not inherit permission to replace the first save.
+    await this.pending;
+    this.previous = undefined;
+    this.canWrite = false;
+    this.failed = this.conflict = this.full = this.newerOnDisk = false;
     try {
       await this.media.connect();
       const raw = await this.media.read(key);
@@ -40,7 +58,8 @@ export class SaveStore {
       )
         await this.write(garden);
       return garden;
-    } catch {
+    } catch (error: any) {
+      this.newerOnDisk = error?.message === 'NEWER_GARDEN_ON_DISK';
       this.failed = true;
       return { ...fresh(), welcome: true };
     }
@@ -67,6 +86,10 @@ export class SaveStore {
         this.failed = this.full = false;
       })
       .catch((error) => {
+        if (error?.message === 'NEWER_GARDEN_ON_DISK') {
+          this.newerOnDisk = true;
+          this.canWrite = false;
+        }
         if (error?.message === 'STALE_SAVE') {
           this.conflict = true;
           this.canWrite = false;

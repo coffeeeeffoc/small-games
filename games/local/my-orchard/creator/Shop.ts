@@ -23,22 +23,23 @@ import {
   unlocked,
   values,
 } from './Orchard';
-import { species, grades, plantPrice, canFeed, columns, varieties } from './Crops';
+import { species, grades, plantPrice, canFeed, columns, varieties, occupiedPlots } from './Crops';
 
 export function market(g: Game) {
   const { save: s, p } = g;
   const y = g.panel('果园商店', 598, () => g.closeShop());
   g.button(
     'gallery',
-    '花园图鉴 · 装饰 / 天气 / 时光',
-    mid,
+    '花园图鉴',
+    114,
     y + 555,
-    298,
+    145,
     () => g.planner.gallery(g, 0),
     'green',
     43,
     16,
   );
+  g.button('building-shop', '建材铺', 276, y + 555, 145, () => g.builder.market(g), 'milk', 43, 16);
   p.image('art9', 66, y + 61, 22);
   g.text(s.coins, 111, y + 61, 16, brown, 66);
   if (g.host.debug)
@@ -127,12 +128,12 @@ export function market(g: Game) {
       active ? '#678647' : '#d7af70',
       1.4,
     );
-    if (secret) g.text('?', x - 43, cy, 34, '#ad8343');
+    if (secret) p.image('@lock', x - 43, cy, 35);
     else if (pet) p.image(icon(n), x, cy - 21, 90, 64);
     else p.image(icon(n), seed ? x - 43 : x, cy - (seed ? 0 : 29), seed ? 57 : 111);
     const cx = seed ? x + 29 : x,
       ty = cy + (seed ? -18 : pet ? 14 : 46);
-    g.text(label, cx, ty, seed ? 14 : 16, brown, seed ? 94 : 138);
+    g.caption(label, cx, ty, seed ? 14 : 15, seed ? 94 : 138);
     if (has || secret)
       g.text(
         secret
@@ -203,7 +204,8 @@ export function detail(g: Game) {
   const has = owned(s, n),
     room = seed ? seedRoom(s) : 99,
     packed = seed && !secret && !room,
-    empty = s.plots.length - plantCount(s),
+    covered = occupiedPlots(s).size,
+    empty = s.plots.length - plantCount(s) - covered,
     unit = seed ? plantPrice(kind, g.grade) : prices[n],
     inventory = stock(s, g.grade),
     unitName = seed && g.grade ? ' 棵' : ' 袋',
@@ -306,7 +308,11 @@ export function detail(g: Game) {
     }
     if (packed) {
       g.text(
-        empty ? '背包里的树种够种完空地了' : '每块地都种上了果树',
+        empty
+          ? '背包里的树种够种完空地了'
+          : covered
+            ? '院子占了 ' + covered + ' 块地，可收起构件'
+            : '每块地都种上了果树',
         mid,
         top + 334,
         17,

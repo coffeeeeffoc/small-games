@@ -38,6 +38,7 @@ export class NativeField {
   private shift = new Vec4(0, 0, 1, 0);
   private climate = new Vec4();
   private atmosphere = new Vec4();
+  private lights = [new Vec4(), new Vec4(), new Vec4()];
   private constructor(parent: Node) {
     const ui =
       parent.getComponent(Canvas)?.cameraComponent ?? parent.getComponentInChildren(Camera);
@@ -211,6 +212,12 @@ export class NativeField {
     if (this.shift.w !== reflect) {
       this.shift.w = reflect;
       for (const m of this.materials.values()) m.setProperty('viewportShift', this.shift);
+    }
+    for (const [i, light] of this.lights.entries()) {
+      const [x, y, z, power] = frame.lights?.[i] ?? [0, 0, 0, 0];
+      if (light.x === x && light.y === y && light.z === z && light.w === power) continue;
+      light.set(x, y, z, power);
+      for (const m of this.materials.values()) m.setProperty('lantern' + i, light);
     }
     this.climate.set(Number(frame.night), frame.wind, frame.lamp, frame.focus ?? 0);
     this.atmosphere.set(frame.weather ?? 0, frame.dogZ ?? 100, frame.land ?? 0, frame.hour ?? 12);

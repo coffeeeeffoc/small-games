@@ -1,5 +1,8 @@
-import { validPolicy, changeRhythm, day, fictionalPolicy } from './Climate';
+import { validPolicy, changeRhythm, day, gardenPolicy } from './Climate';
 import { Planner } from './Planner';
+import { Builder } from './Builder';
+import { buildingMenu } from './BuildMenu';
+import { physicalPieces, screened } from './Walkways';
 import {
   Save,
   copySave,
@@ -19,12 +22,12 @@ import {
   sowingRow,
   dryRow,
 } from './Orchard';
-import { available, phase, water, fertilize, species, origin, full } from './Crops';
+import { available, phase, water, fertilize, species, origin, full, occupiedPlots } from './Crops';
 import { pasted, postcard, readCard } from './Invite';
 import { Board, PaintPort, mid, cream } from './Board';
 import { Action } from './Controls';
 import { Frame, V, add, along, clamp, len, pointAt, project, rad, ray, sub } from './Geometry';
-import { Area, bankRadius, hut, onPasture, pond, west } from './Paths';
+import { Area, bankRadius, drinking, hut, onPasture, pond, west } from './Paths';
 import { pondCount, residents } from './Husbandry';
 import { Diary } from './Diary';
 import { Bulletins } from './Bulletins';
@@ -71,6 +74,7 @@ export const pictures = [
   'satchel',
   'pen',
   'mailbox',
+  'signs',
   ...species.slice(8).map((_, i) => 'fruit' + (i + 8)),
   ...['fetch', 'follow', 'sit', 'greet', 'circle', 'thirsty', 'sleep', 'receive'].map(
     (n) => 'cmd' + n,
@@ -86,6 +90,12 @@ export const clips = [
   'pluck2',
   'pluck3',
   'drop',
+  'saw',
+  'twine',
+  'stitch',
+  'mix',
+  'clay',
+  'knock',
   'heart',
   'coin',
   'magic',
@@ -105,7 +115,8 @@ export type Host = {
   sound: (clip: string) => void;
   music: (track: string, ambience: string, ended: (name: string) => void) => void;
   buzz?: () => void;
-  share: (card: string) => Promise<string>;
+  share: (card: string, copy?: boolean) => Promise<string>;
+  canCopyCode?: boolean;
   readCode?: () => Promise<string>;
   pasteNote?: () => Promise<string>;
   editText?: Editor;
@@ -123,6 +134,7 @@ export type Host = {
 };
 
 export type Page =
+  | 'build'
   | 'devfunds'
   | 'welcome'
   | 'choose'
@@ -161,6 +173,7 @@ export type Page =
 export class Game extends Board {
   page: Page = 'home';
   planner = new Planner();
+  builder = new Builder();
   grade = 0;
   shopPage = 0;
   atlasPage = 0;
@@ -270,7 +283,7 @@ export class Game extends Board {
         skewBefore = state.skew;
       if (reply.policy) {
         if (!validPolicy(reply.policy) || reply.policy.version !== reply.version) return;
-        state.policy = fictionalPolicy(reply.policy);
+        state.policy = gardenPolicy(this.save, reply.policy);
         if (
           this.page === 'city' &&
           !state.policy.regions.some((r) => r.id === this.planner.previewCity)
@@ -291,7 +304,22 @@ export class Game extends Board {
       this.planner.synced = false;
     }
   }
-  async enterRegion(id: number) {
+  private unrecorded?: { save: Save; city: number; id: number; progress: number };
+  retryVideo(id: number) {
+    const r = this.unrecorded;
+    return (
+      !!r &&
+      r.id === id &&
+      r.save === this.save &&
+      this.save.climate.city === r.city &&
+      this.save.videos[id] === r.progress &&
+      !this.trial &&
+      !this.visitor &&
+      !this.store.conflict &&
+      !this.store.newerOnDisk
+    );
+  }
+  async enterRegion(id: number, payment?: 'coins' | 'video' | 'visit') {
     if (
       this.busy ||
       this.saving ||
@@ -303,8 +331,19 @@ export class Game extends Board {
       return;
     const current = this.save.climate.city;
     const owned = hasGarden(this.save, id) || current < 0;
-    const video = !owned && !!this.host.ads?.available;
+    // Keep the offer the player saw. Ad inventory may change between the
+    // preview frame and a tap, and must never trigger an unapproved debit.
+    const method =
+      payment ??
+      (owned
+        ? 'visit'
+        : this.retryVideo(id) || (!this.trial && this.host.ads?.available)
+          ? 'video'
+          : 'coins');
+    if (owned !== (method === 'visit')) return this.message('果园状态已更新，请重新选择');
+    const video = method === 'video';
     const arrive = () => {
+      this.unrecorded = undefined;
       if (this.save.climate.city !== id) {
         this.message('开园进度 ' + this.save.videos[id] + '/' + requiredVideos + ' · 下次可继续');
         return;
@@ -312,11 +351,12 @@ export class Game extends Board {
       this.home();
       this.play();
       this.audio('magic');
-      if (!owned) this.message('新园已开，苹果熟了！各地果园独立经营');
+      if (!owned) this.message('新园苹果熟了！各园共用 ' + this.save.coins + ' 金币');
     };
     if (id === current) return arrive();
-    if (video) {
+    if (video && !this.retryVideo(id)) {
       if (this.trial) return this.message('试用副本不播放广告');
+      if (!this.host.ads?.available) return this.message('视频暂不可用，没有扣除金币');
       if (this.store.failed || this.store.conflict)
         return this.message('存档不可写，恢复保存后再看视频');
       const token = ++this.reward;
@@ -339,11 +379,13 @@ export class Game extends Board {
         result?.status !== 'completed'
       )
         return this.message('视频未完成，保留原进度');
+      // A completed offer may outlive a transient disk failure. Retain
+      // only this visit and progress count, never a transferable reward.
+      this.unrecorded = { save: this.save, city: current, id, progress: this.save.videos[id] };
     }
-    await this.trade(
-      (n) => enterGarden(n, id, owned ? 'visit' : video ? 'video' : 'coins'),
-      arrive,
-    );
+    await this.trade((n) => enterGarden(n, id, method), arrive, true);
+    if (video && this.retryVideo(id) && this.page === 'city' && this.planner.previewCity === id)
+      this.message('本次视频已看完 · 请重试保存，不必重看');
   }
   async adjustWeather() {
     if (this.visitor || this.busy || this.saving || this.page !== 'rhythm') return;
@@ -402,6 +444,7 @@ export class Game extends Board {
     return ['settings', 'help', 'credits'].includes(this.page);
   }
   get input() {
+    if (this.page === 'build' && this.builder.screen === 'site') return this.builder.view;
     return this.page === 'city' || this.page === 'bloom'
       ? this.yard.tour
       : this.preview
@@ -427,15 +470,22 @@ export class Game extends Board {
         });
   }
   saving = false;
-  async trade(change: (next: Save) => boolean, receipt: () => void) {
+  async trade(change: (next: Save) => boolean, receipt: () => void, durable = false) {
     if (this.saving || this.visitor) return;
     const next = copySave(this.save);
     if (!change(next)) return;
     const token = this.token;
     this.saving = true;
-    const saved = this.trial || (await this.store.write(next));
+    const saved = this.trial || (await this.store.write(next).catch(() => false));
     this.saving = false;
     this.dirty = true;
+    if (durable && !saved && !this.store.volatile) {
+      if (token === this.token)
+        this.message(
+          this.store.conflict ? '其他窗口已更新，请刷新' : '保存失败，原有金币和材料已保留',
+        );
+      return;
+    }
     Object.assign(this.save, next);
     if (token !== this.token) return;
     receipt();
@@ -487,6 +537,7 @@ export class Game extends Board {
     if (page !== 'play') this.quiet = false;
     if (page !== 'map') this.rowPreview = false;
     if (page === 'basket') this.basketPage = 0;
+    if (page !== 'basket' && page !== 'receipt') this.builder.funding = false;
     this.page = page;
     if (page !== 'city' && page !== 'bloom') {
       this.yard.tour.stop();
@@ -499,6 +550,7 @@ export class Game extends Board {
   }
 
   home() {
+    this.builder.reset();
     this.shopTrail = false;
     this.mapBack = this.shopBack = 'play';
     this.grade = 0;
@@ -673,10 +725,12 @@ export class Game extends Board {
   }
   down(id: number, x: number, y: number, pan = false) {
     if (this.hidden || this.saving) return;
+    if (this.page === 'build' && this.builder.grab(this, id, x, y)) return;
     this.controls.down(this.input, id, x, y, pan);
     this.dirty = true;
   }
   move(id: number, x: number, y: number) {
+    if (this.page === 'build' && this.builder.stroke(this, id, x, y)) return;
     this.controls.move(id, x, y);
     if (this.controls.active) this.dirty = true;
   }
@@ -687,6 +741,7 @@ export class Game extends Board {
     if (!pinch || !camera) return;
     const { cx, cy, first, ratio } = pinch;
     const x = cx + this.pad;
+    if (this.page === 'build') return this.builder.view.magnify(ratio);
     if (this.page === 'city' || this.page === 'bloom') {
       camera.zoomBy(this.planner.snapshot ?? this.garden, ratio, x, cy);
       return;
@@ -694,6 +749,7 @@ export class Game extends Board {
     if (
       first &&
       !camera.mount &&
+      !camera.sitting &&
       camera.area === 'orchard' &&
       camera.mode === 'walk' &&
       camera.zoom === 1 &&
@@ -713,9 +769,11 @@ export class Game extends Board {
   }
   up(id: number, x: number, y: number) {
     if (this.hidden || this.saving) return this.cancel(id);
+    if (this.page === 'build' && this.builder.release(this, id, x, y)) return;
     this.gesture();
     const hit = this.controls.up(id, x, y);
     if (hit) this.perform(hit);
+    else if (hit === null && this.page === 'build') this.builder.touch(this, x + this.pad, y);
     else if (hit === null && this.page === 'city' && y < this.h - 210)
       this.yard.tour.point(this.planner.snapshot ?? this.garden, x + this.pad, y);
     else if (hit === null && this.page === 'play') {
@@ -725,6 +783,7 @@ export class Game extends Board {
     this.dirty = true;
   }
   cancel(id?: number) {
+    this.builder.cancel(id);
     this.controls.cancel(id);
     if (id == null) this.camera.stop();
     this.dirty = true;
@@ -748,7 +807,13 @@ export class Game extends Board {
         );
       if (code === 'Equal' || code === 'Minus')
         this.wheel(mid, this.h / 2, code === 'Minus' ? 140 : -140);
-      if (code === 'KeyM' && this.camera.area === 'orchard' && !this.camera.mount) this.map();
+      if (
+        code === 'KeyM' &&
+        this.camera.area === 'orchard' &&
+        !this.camera.mount &&
+        !this.camera.sitting
+      )
+        this.map();
       if (code === 'KeyH') this.scenery();
     }
     this.dirty = true;
@@ -763,6 +828,10 @@ export class Game extends Board {
   wheel(x: number, y: number, dy: number) {
     const camera = this.input;
     if (!camera || this.saving || this.hidden || !dy) return;
+    if (this.page === 'build') {
+      this.dirty = true;
+      return this.builder.view.magnify(Math.exp(clamp(-dy * 0.0028, -0.72, 0.72)));
+    }
     if (this.page === 'city' || this.page === 'bloom') {
       camera.zoomBy(
         this.planner.snapshot ?? this.garden,
@@ -773,6 +842,7 @@ export class Game extends Board {
       return;
     }
     if (!camera.mount && camera.area === 'orchard' && camera.mode === 'walk') {
+      if (camera.sitting) return;
       if (dy > 0) return;
       const plot = this.nearTree(x, y);
       if (!plot) return;
@@ -863,17 +933,25 @@ export class Game extends Board {
     // The throw and the splash confirm the action without covering the hand.
     this.yard.farm.sprinkle(point ?? aim);
   }
+  cabinDoor() {
+    const c = this.camera;
+    if (this.visitor || c.area !== 'orchard' || c.mode !== 'walk' || c.sitting || c.mount) return;
+    const point: V = [hut[0], 1.45, hut[2] + 3];
+    const door = project(c.view, point);
+    if (
+      door.z > 0.1 &&
+      door.z < 21 &&
+      !screened(physicalPieces(this.garden.lot), c.view.eye, point)
+    )
+      return door;
+  }
   private countryTap(x: number, y: number) {
     const c = this.camera;
     if (this.visitor || c.mount || c.mode !== 'walk') return false;
     if (c.area === 'cabin') return this.cabinTap(x, y);
     if (c.area === 'orchard') {
-      const door = project(c.view, [hut[0], 1.44, hut[2] + 3]);
-      if (
-        door.z > 0 &&
-        door.z < 21 &&
-        Math.hypot(x - door.x, y - door.y) < Math.max(33, (this.h * 0.9) / door.z)
-      ) {
+      const door = this.cabinDoor();
+      if (door && Math.hypot(x - door.x, y - door.y) < Math.max(33, (this.h * 0.9) / door.z)) {
         this.visit('cabin');
         return true;
       }
@@ -940,11 +1018,30 @@ export class Game extends Board {
       const group = this.yard.farm.grazing,
         animal = group.find(i);
       const low = animal.height < 0.52;
-      const range = Math.max(1.46, animal.height * 2.78);
+      const range = [1.28, 1.42, 2.26, 4.41, 4.96][animal.kind];
       const places = [1.02, -1.02, 1.76, -1.76, 0.11].map((a) => {
         const p = add(animal.pos, rad(animal.yaw + a, range));
         const q = onPasture(group.avoid(onPasture(p, 0.29), 0.29), 0.29);
-        return { q, score: len(sub(p, q)) };
+        // Leave a clear view of an animal lowering its muzzle to the
+        // trough, including when the pump is in front of the near bank.
+        const delta = sub(q, animal.pos);
+        const between = (point: V, r: number) => {
+          const t = sub(point, animal.pos),
+            d2 = Math.max(0.001, delta[0] ** 2 + delta[2] ** 2);
+          const ratio = (t[0] * delta[0] + t[2] * delta[2]) / d2;
+          return (
+            ratio > 0.09 &&
+            ratio < 1.09 &&
+            Math.hypot(t[0] - delta[0] * ratio, t[2] - delta[2] * ratio) < r
+          );
+        };
+        const blocked =
+          (animal.kind === 3 && len(sub(animal.pos, drinking)) < 2.2 && q[2] > animal.pos[2]) ||
+          between(add(drinking, [-0.387, 0, 0.92]), 0.92) ||
+          group.herd.some(
+            (o) => o !== animal && o.height > 0.42 && between(o.pos, o.radius + 0.34),
+          );
+        return { q, score: len(sub(p, q)) + (blocked ? 2.6 : 0) };
       });
       const feet = places.sort((a, b) => a.score - b.score)[0].q;
       const { yaw, pitch } = pointAt(add(feet, [0, low ? 0.66 : 1.55, 0]), animal.target);
@@ -986,6 +1083,8 @@ export class Game extends Board {
   }
   back() {
     if (this.saving) return;
+    if (this.page === 'build') return this.builder.back(this);
+    if (this.page === 'play' && this.camera.sitting) return this.builder.stand(this);
     if (this.page === 'play' && this.camera.mount) return this.dismount();
     if (this.quiet) return this.scenery();
     if (this.page === 'play' && this.camera.area !== 'orchard') {
@@ -1034,6 +1133,7 @@ export class Game extends Board {
       } catch {}
     if (!this.save.reduced) this.flights.push(pickFlight(f, tree, s.now, this.t, this.pad));
     if (!this.visitor) {
+      const first = !this.save.guided;
       this.guidance = false;
       this.save.guided = true;
       this.persist();
@@ -1044,6 +1144,7 @@ export class Game extends Board {
         );
         this.audio('magic');
       } else if (tree.picked === full) this.message('这一树摘完了，去果篮卖果子吧');
+      else if (first) this.message('按住图标看说明，右下锤子能搭院子', 3.4);
     }
   }
   openPreviousShop() {
@@ -1071,8 +1172,9 @@ export class Game extends Board {
     if (seed >= 0) {
       let best = Infinity,
         capacity = 0;
+      const blocked = occupiedPlots(s);
       s.plots.forEach((t, i) => {
-        if (t) return;
+        if (t || blocked.has(i)) return;
         const d = len(sub(atPlot(i), atPlot(s.tree)));
         const room = sowingRow(s, seed, i, this.grade).length;
         if (room > capacity || (room === capacity && d < best)) {
@@ -1204,9 +1306,12 @@ export class Game extends Board {
     if (!text) return;
     this.receive(pasted(text));
   }
-  async share() {
+  async share(copy = false) {
+    if (this.visitor || this.page === 'arrival' || this.save.welcome) return;
     const token = this.token;
-    const text = await this.host.share(postcard(this.save)).catch(() => '分享未完成，请再试一次');
+    const text = await this.host
+      .share(postcard(this.save), copy)
+      .catch(() => '分享未完成，请再试一次');
     if (token === this.token) this.message(text);
   }
   async spin(extra: boolean | 'coins' = false) {
@@ -1297,10 +1402,12 @@ export class Game extends Board {
       this.lastTick = this.clock;
       if (this.visitor) this.visitor.climate.viewTime = Date.now();
       if (this.page === 'city') this.planner.refreshPreview(this);
+      if (this.page === 'build' && this.builder.screen === 'dryer') this.dirty = true;
       if (['world', 'city', 'rhythm', 'welcome', 'gallery'].includes(this.page)) this.dirty = true;
       if (this.page === 'play' || this.page === 'map') this.dirty = true;
     }
     const live =
+      (this.page === 'build' && this.builder.screen === 'site') ||
       this.page === 'home' ||
       this.page === 'play' ||
       this.preview ||
@@ -1330,6 +1437,7 @@ export class Game extends Board {
       this.save.sensitivity - 1
     ];
     // The wheel is a HUD animation over a frozen garden. Keep the existing 3D frame.
+    if (this.page === 'build') this.builder.view.time = this.clock;
     if (!this.lottery.active || force)
       this.yard.render(
         this.planner.renderGarden(this),
@@ -1352,9 +1460,11 @@ export class Game extends Board {
             ? 20
             : -1,
         this.page === 'farm' ? this.animal : -1,
+        this.page === 'build' && this.builder.scene ? this.builder.view : undefined,
       );
     if (this.page === 'home') drawTitle(this);
     else if (this.page === 'play') drawScene(this);
+    else if (this.page === 'build') buildingMenu(this);
     else drawMenu(this);
     if (this.page === 'play' && this.clock - this.travelStart < 3.4) this.planner.travel(this);
     if (this.trial || this.store.failed) {
@@ -1362,17 +1472,20 @@ export class Game extends Board {
       this.text(
         this.trial
           ? '开发试用 · 不保存'
-          : this.store.full
-            ? '存储空间不足 · 原存档已保留'
-            : this.store.conflict
-              ? '其他窗口已更新，请刷新后再继续'
-              : '暂时无法保存 · 本次仅在内存中游玩',
+          : this.store.newerOnDisk
+            ? '存档暂不可读 · 恢复访问后请重新打开'
+            : this.store.full
+              ? '存储空间不足 · 原存档已保留'
+              : this.store.conflict
+                ? '其他窗口已更新，请刷新后再继续'
+                : '暂时无法保存 · 本次仅在内存中游玩',
         mid,
         h - 10,
         12,
         cream,
       );
     }
+    let noteY: number | undefined;
     if (this.note && this.expires > this.clock) {
       const y =
         this.page === 'play'
@@ -1383,13 +1496,19 @@ export class Game extends Board {
                 ? 153
                 : h - 243
             : 139
-          : this.page === 'diary'
-            ? Math.min(h * 0.35, h - 537)
-            : this.page === 'farm'
-              ? h - 230
-              : Math.min(h - 26, h / 2 + 307);
+          : this.page === 'build'
+            ? this.builder.screen === 'site'
+              ? h - 259
+              : Math.min(h - 25, h / 2 + 292)
+            : this.page === 'diary'
+              ? Math.min(h * 0.35, h - 537)
+              : this.page === 'farm'
+                ? h - 230
+                : Math.min(h - 26, h / 2 + 307);
       this.tag(this.note, mid, y, Math.min(362, this.note.length * 16 + 44), 15);
+      noteY = y;
     } else this.note = '';
+    this.hint(noteY);
     return true;
   }
 }

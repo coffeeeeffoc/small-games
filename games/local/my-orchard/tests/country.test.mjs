@@ -242,8 +242,17 @@ test('the full rigs deform, articulate the drinking chain and cast planted foot 
     rig.animate('walk', 0.2, 0.073);
     assert(p.some((x, k) => Math.abs(x - initial[k]) > 0.001));
     const lifted = rig.muzzle[1];
-    rig.animate('graze', 1, 0);
-    assert(rig.muzzle[1] < lifted && p.every(Number.isFinite));
+    // Individuals peck on different beats. Check the full cycle, including
+    // the brief instant the beak touches grass and the lift between pecks.
+    let lowest = Infinity,
+      highest = -Infinity;
+    for (let j = 0; j < 30; j++) {
+      rig.animate('graze', 0.05, 0);
+      lowest = Math.min(lowest, rig.muzzle[1]);
+      highest = Math.max(highest, rig.muzzle[1]);
+    }
+    assert(lowest < lifted * 0.45 && p.every(Number.isFinite));
+    if (rig.body.bird) assert(highest - lowest > lifted * 0.47);
     if (kind < 5) {
       rig.animate('drink', 0.86, 0, 0, kind < 2 ? 0.08 : 0.217);
       assert(rig.muzzle[1] < lifted);
@@ -456,6 +465,14 @@ test('album follows each swimmer above the card and returns the player to the sa
     const farm = game.yard.farm,
       v = farm.portrait(c.view, i, 2);
     const p = project(v, farm.swim(i, 2).pos);
+    const models = farm.draw(game.save, c, v, 2, 0, i);
+    assert(!models.some(({ mesh }) => mesh === farm.hull || mesh === farm.landing));
+    assert(models.some(({ mesh }) => mesh === farm.spines.get(i)?.mesh));
+    assert.equal(
+      models.filter(({ mesh }) => [...farm.spines.values()].some((spine) => spine.mesh === mesh))
+        .length,
+      1,
+    );
     assert(
       p.z > 0 &&
         Math.abs(p.x / v.width - 0.5) < 0.001 &&
@@ -465,6 +482,8 @@ test('album follows each swimmer above the card and returns the player to the sa
   }
   game.leaveAlbum();
   assert(c.boat && c.boatThird && c.area === 'pond');
+  const farm = game.yard.farm;
+  assert(farm.draw(game.save, c, c.view, 2, 0, -1).some(({ mesh }) => mesh === farm.hull));
   assert.equal(c.zoom, 1.35);
   assert.deepEqual(
     { feet: c.feet, yaw: c.yaw, pitch: c.pitch, boatYaw: c.boatYaw },

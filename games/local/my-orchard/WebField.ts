@@ -18,8 +18,8 @@ function source(effect: string, vertex: boolean) {
       )
       .replace(/#include <builtin\/uniforms\/cc-local>/, 'uniform mat4 cc_matWorld;')
       .replace(
-        'uniform Garden { vec4 climate; vec4 viewportShift; vec4 atmosphere; };',
-        'uniform vec4 climate; uniform vec4 viewportShift; uniform vec4 atmosphere;',
+        'uniform Garden { vec4 climate; vec4 viewportShift; vec4 atmosphere; vec4 lantern0; vec4 lantern1; vec4 lantern2; };',
+        'uniform vec4 climate; uniform vec4 viewportShift; uniform vec4 atmosphere; uniform vec4 lantern0; uniform vec4 lantern1; uniform vec4 lantern2;',
       )
       .replace(/\bin (vec[234])/g, vertex ? 'attribute $1' : 'varying $1')
       .replace(/\bout (vec[234])/g, 'varying $1')
@@ -242,6 +242,10 @@ export class WebField {
       frame.lamp,
       frame.focus ?? 0,
     );
+    for (let i = 0; i < 3; i++) {
+      const [x, y, z, power] = frame.lights?.[i] ?? [0, 0, 0, 0];
+      gl.uniform4f(gl.getUniformLocation(this.p, 'lantern' + i), x, y, z, power);
+    }
     // The mirror pass uses a small, reusable colour/depth pair. Unbind
     // it from *every* sampler before issuing any draw into that target.
     const shift = gl.getUniformLocation(this.p, 'viewportShift');

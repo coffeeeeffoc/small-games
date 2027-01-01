@@ -17,7 +17,7 @@ export const orchardClimate = {
 };
 // Public appearance only. Match the bounded postcard wire format in my-orchard/creator/Invite.
 // No owner-provided name, score, timestamp, player id, or wallet is accepted.
-export function validPostcard(code: string, cultivars?: string) {
+export function validPostcard(code: string, cultivars?: string, yard?: string) {
   if (!/^v2[A-Za-z0-9_-]{10,484}$/.test(code)) return false;
   const bytes = Buffer.from(code.slice(2), 'base64url');
   if (bytes.toString('base64url') !== code.slice(2) || bytes.length % 2 !== 1) return false;
@@ -56,6 +56,7 @@ export function validPostcard(code: string, cultivars?: string) {
         (pets & 240 && !(pets & (16 << ((meta >> 5) & 3))))
   )
     return false;
+  const decorations: number[] = [];
   if (flag - size >= 2) {
     // 16 seven-bit planting IDs, 4 four-bit options, 6 bytes of local climate.
     if (data.length < 28) return false;
@@ -67,7 +68,9 @@ export function validPostcard(code: string, cultivars?: string) {
       bits += 8;
       while (bits >= 7) {
         bits -= 7;
-        if (((word >>> bits) & 127) > 100) return false;
+        const id = (word >>> bits) & 127;
+        if (id > 100) return false;
+        decorations.push(id);
       }
     }
     const f = ext[14]!,
@@ -86,6 +89,7 @@ export function validPostcard(code: string, cultivars?: string) {
   } else if (flag !== size) {
     if (data.length < 26) return false;
     const slots = data.splice(-20);
+    decorations.push(...slots.slice(0, 16));
     const ends = [100, 112, 124, 138, 142];
     if (
       slots.some((n, i) => {
@@ -95,6 +99,7 @@ export function validPostcard(code: string, cultivars?: string) {
     )
       return false;
   }
+  const trees = new Set<number>();
   let plot = 0,
     selected = false;
   for (let i = 4; i < data.length; i += 2) {
@@ -106,6 +111,7 @@ export function validPostcard(code: string, cultivars?: string) {
       plot += b;
     } else {
       if ((a >> 5) + 8 * upper(plot) >= 30) return false;
+      trees.add(plot);
       const state = (a & 31) * 256 + b;
       if (state >= 6620 && state <= 6627) {
         if (plot === focus) selected = true;
@@ -121,5 +127,78 @@ export function validPostcard(code: string, cultivars?: string) {
       plot++;
     }
   }
-  return plot === size && selected;
+  return (
+    plot === size &&
+    selected &&
+    (yard === undefined ||
+      validYard(yard, code + (cultivars ? '~' + cultivars : ''), size, trees, decorations))
+  );
+}
+
+// Yard v1. The game sends three bytes per finished piece. Recheck physical
+// bounds and layer dependencies here so a visitor can always load the layout.
+function validYard(
+  yard: string,
+  base: string,
+  size: number,
+  trees: Set<number>,
+  decorations: number[],
+) {
+  if (!/^(?:[A-Za-z0-9_-]{4}){2,241}$/.test(yard)) return false;
+  const data = Buffer.from(yard, 'base64url');
+  if (data[0] !== 1 || data[1] !== yard.length / 4 - 1) return false;
+  const sum = [...Buffer.from(base), ...data.subarray(0, -1)].reduce(
+    (v, n) => (v * 31 + n) & 255,
+    0,
+  );
+  if (sum !== data.at(-1)) return false;
+  const clear = (x: number, z: number, ground: boolean, neighbour = false) => {
+    if (x < -22 || x > 26 || z < -18 || z > size / 3 - 18) return neighbour;
+    if (x % 4 === 0 && z % 4 === 0 && trees.has(53 + x / 4 + z * 3)) return false;
+    if ((x === 1 && z === 3) || (x === 2 && z >= -6 && z <= 0)) return false;
+    if (
+      !ground &&
+      ((x <= -20 && Math.abs(z - 2) <= 2) ||
+        (Math.abs(x - 6) <= 1 && z <= -16) ||
+        ((z === 6 || z === 7) && x >= -1 && x <= 3))
+    )
+      return false;
+    return !decorations.some(
+      (id, i) =>
+        id &&
+        Math.abs(1.2 * x - [-1.65, 1.45, 3.45, 6.45][i % 4]!) < 0.87 &&
+        Math.abs(1.2 * z - [1.17, -1.35, -3.62, -6.12][i >> 2]!) < 0.87,
+    );
+  };
+  const used = new Set<string>(),
+    roofs: number[] = [],
+    open: number[] = [];
+  for (let j = 2; j < data.length - 1; j += 3) {
+    const a = data[j]!,
+      b = data[j + 1]!,
+      c = data[j + 2]!;
+    const kind = a >> 1,
+      turn = b >> 6,
+      x = ((b & 15) << 2) + (c >> 6) - 22,
+      z = (c & 63) - 18;
+    if (kind > 27 || (a & 1 && kind !== 19 && kind !== 27) || !clear(x, z, kind < 6)) return false;
+    const cell = x + 64 * z;
+    let key: string;
+    if (kind >= 6 && kind < 12) {
+      const dx = [0, 1, 0, -1][turn]!,
+        dz = [1, 0, -1, 0][turn]!;
+      if (!clear(x + dx, z + dz, false, true)) return false;
+      key = 'edge' + (2 * x + dx + 128 * (2 * z + dz));
+    } else {
+      key = (kind < 6 ? 'floor' : kind === 12 ? 'frame' : kind < 17 ? 'roof' : 'item') + cell;
+      if (kind > 12 && kind < 17) roofs.push(cell);
+      if (kind === 25 || kind === 27) open.push(cell);
+    }
+    if (used.has(key)) return false;
+    used.add(key);
+  }
+  return (
+    roofs.every((cell) => used.has('frame' + cell)) &&
+    open.every((cell) => !used.has('frame' + cell))
+  );
 }

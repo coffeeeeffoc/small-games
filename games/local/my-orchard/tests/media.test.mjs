@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fresh } from '../creator/Orchard.ts';
+import { fresh, enterGarden } from '../creator/Orchard.ts';
 import { SaveStore } from '../creator/SaveStore.ts';
 import { gardenKey, journalKey } from '../creator/SaveMedia.ts';
 
@@ -53,7 +53,9 @@ test('native file storage can exceed the legacy character ceiling with a full KV
   await store.journal({ previous: '', next: notes });
   await store.journal({ previous: notes, next: '[]' });
   assert.equal(dev.files.size, 4);
-  assert.equal(dev.records.size, 1);
+  assert.equal(dev.records.get(gardenKey), JSON.stringify(old));
+  assert.equal(dev.records.has(journalKey), false);
+  assert.equal(dev.records.size, 2); // original KV and the file revision only
   const after = await reopen(dev);
   assert.equal(after.garden.coins, 107);
   assert.equal(await after.store.journal(), '[]');
@@ -173,4 +175,109 @@ test('temporarily unavailable file API, stale second instance and independent no
   assert.equal((await reopen(dev)).garden.coins, 999);
   assert.equal(await stale.store.write(garden), false);
   assert(stale.store.conflict);
+});
+
+test('a stale KV balance cannot overwrite a larger second garden on a cold start without file access', async () => {
+  const dev = device(),
+    fs = dev.getFileSystemManager;
+  const { store } = await reopen(dev);
+  const s = fresh();
+  s.coins = 3000;
+  assert(enterGarden(s, 0, 'visit'));
+  assert(await store.write(s));
+  const old = dev.records.get(gardenKey);
+  dev.nearlyFull = true;
+  assert(enterGarden(s, 1, 'coins'));
+  s.version = 3;
+  s.lot.pieces.push({ k: 24, x: 7, z: 9, r: 0, c: 0 });
+  s.lot.drying = [{ kind: 2, rack: 0, until: s.now + 80000 }];
+  assert(await store.write(s));
+  assert.equal(dev.records.get(gardenKey), old);
+  dev.getFileSystemManager = undefined;
+  dev.nearlyFull = false;
+  const blocked = new SaveStore(dev);
+  await blocked.open();
+  assert(blocked.failed && blocked.newerOnDisk && !blocked.volatile);
+  assert.equal(await blocked.write(fresh()), false);
+  dev.getFileSystemManager = fs;
+  const cold = await reopen(dev);
+  assert.equal(cold.garden.coins, 1800);
+  assert.equal(cold.garden.climate.city, 1);
+  assert.deepEqual(cold.garden.lot, s.lot);
+  assert(await cold.store.write(cold.garden));
+  dev.getFileSystemManager = undefined;
+  assert.equal((await reopen(dev)).garden.coins, 1800);
+});
+
+test('a denied KV read cannot reopen an older file as writable after a coin purchase', async () => {
+  const d = device(),
+    s = fresh();
+  s.coins = 3000;
+  assert(enterGarden(s, 0, 'visit'));
+  const { store } = await reopen(d);
+  assert(await store.write(s));
+  d.disk.full = true;
+  assert(enterGarden(s, 1, 'coins'));
+  assert(await store.write(s));
+  d.disk.full = false;
+  const read = d.getStorageSync;
+  d.getStorageSync = () => {
+    throw Error('offline');
+  };
+  const locked = new SaveStore(d);
+  const guest = await locked.open();
+  assert(locked.failed && locked.newerOnDisk);
+  d.getStorageSync = read;
+  assert.equal(await locked.write(guest), false);
+  const next = await locked.open();
+  assert(!locked.failed && !locked.newerOnDisk);
+  assert.equal(next.coins, 1800);
+  assert.equal(next.climate.city, 1);
+});
+test('a failed second boot cannot overwrite the successful boot using the old write permission', async () => {
+  const d = device(),
+    s = fresh();
+  s.coins = 3200;
+  assert(enterGarden(s, 0, 'visit') && enterGarden(s, 2, 'coins'));
+  const { store } = await reopen(d);
+  assert(await store.write(s));
+  const disk = d.disk.readFileSync,
+    kv = d.getStorageSync;
+  d.disk.readFileSync = d.getStorageSync = () => {
+    throw Error('offline');
+  };
+  const guest = await store.open();
+  assert(store.failed && guest.welcome);
+  d.disk.readFileSync = disk;
+  d.getStorageSync = kv;
+  assert(!(await store.write(guest)));
+  assert.equal((await reopen(d)).garden.climate.city, 2);
+  assert.equal((await store.open()).coins, 2000);
+  assert(!store.failed);
+});
+test('a late KV fallback yields to a newer file written during the asynchronous quota check', async () => {
+  const d = device(),
+    first = await reopen(d),
+    other = await reopen(d);
+  let resume, wait;
+  const called = new Promise((resolve) => {
+    wait = resolve;
+  });
+  const info = d.getStorageInfoSync;
+  d.getStorageInfoSync = undefined;
+  d.getStorageInfo = ({ success }) => {
+    resume = () => success({ limitSize: 10240, currentSize: 30 });
+    wait();
+  };
+  d.disk.full = true;
+  const slow = first.store.write({ ...first.garden, coins: 1520 });
+  await called;
+  d.disk.full = false;
+  d.nearlyFull = true;
+  d.getStorageInfoSync = info;
+  assert(await other.store.write({ ...other.garden, coins: 461 }));
+  resume();
+  assert.equal(await slow, false);
+  assert(first.store.conflict);
+  assert.equal((await reopen(d)).garden.coins, 461);
 });

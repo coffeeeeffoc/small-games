@@ -214,14 +214,26 @@ class Animal {
       }
     }
     if (this.action === 'drink') desired = this.kind < 2 ? -(this.kind ? 0.83 : 0.17) : -pi * 0.5;
-    else if (this.action === 'call' || (watch && this.action === 'rest'))
+    else if (this.action === 'call' || (watch && this.action === 'rest')) {
       desired = Math.atan2(dir[0], dir[2]);
+      // A bird inspects a visitor with the nearer eye, keeping its body in
+      // profile. Let it glance back without rotating both feet in unison.
+      if (watch && this.kind < 5 && this.action === 'rest')
+        desired -=
+          (angleDiff(this.yaw, desired) < 0 ? -1 : 1) * [0.87, 0.92, 0.61, 0.68, 0.74][this.kind];
+    }
     const limit = dt * (this.radius > 0.42 ? 1.57 : 3.24);
     const da = clamp(angleDiff(this.yaw, desired), -limit, limit);
     this.yaw += da;
     const curious = near < 4.2 && this.action !== 'drink' && this.action !== 'graze';
+    const lookLimit =
+      this.kind < 2
+        ? 0.137 + 0.071 * smooth(Math.sin(time * 3.16 + this.id) * 2)
+        : this.kind === 2
+          ? 0.206
+          : 0.386;
     const glance = curious
-      ? clamp(angleDiff(this.yaw, Math.atan2(dir[0], dir[2])), -0.49, 0.49)
+      ? clamp(angleDiff(this.yaw, Math.atan2(dir[0], dir[2])), -lookLimit, lookLimit)
       : 0.083 * Math.sin(time * 1.11 + this.id);
     this.look += (glance - this.look) * clamp(dt * 3.4);
     this.elapsed += dt;
@@ -230,7 +242,7 @@ class Animal {
   }
   draw(library: HerdLibrary, view: View) {
     const range = len(sub(this.pos, view.eye));
-    this.rig ??= library.create(this.kind);
+    this.rig ??= library.create(this.kind, this.id);
     const rig = this.rig;
     if (!rig) return [];
     const interval = range < this.height * 5 + 0.82 ? 0 : range < 8 ? 0.06 : 0.125;

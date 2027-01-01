@@ -1,3 +1,5 @@
+import { ways } from './Walkways';
+import type { Piece } from './Joinery';
 import { paddock, bankRadius, gateZ, gateHalf, gateX, pond, hut } from './Paths';
 import { district } from './District';
 import { windbreak } from './Windbreak';
@@ -478,7 +480,13 @@ function basin() {
   shade.disk([0, 0.002, 0], 0.268, 0.22, 0.82);
   return [v.finish(), shade.finish()];
 }
-function meadow(plants: Shape, x: number, z: number, plots: unknown[]) {
+function meadow(
+  plants: Shape,
+  x: number,
+  z: number,
+  plots: unknown[],
+  trim?: (x: number, z: number) => boolean,
+) {
   const rng = random((x + 81) * 19937 + (z + 56) * 93167);
   for (let i = 0; i < 460; i++) {
     const px = x * 6 + 6 * rng(),
@@ -529,7 +537,7 @@ function meadow(plants: Shape, x: number, z: number, plots: unknown[]) {
       ? clamp(1 - Math.hypot(px - 0.93 - dx * spacing, pz + 0.63 - dz * spacing) * 0.5)
       : 0;
     const c = (0.7 + rng() * 0.39) * (1 - 0.65 * shadow);
-    if (height < 0.038) continue;
+    if (height < 0.038 || trim?.(px, pz)) continue;
     for (let j = 0; j < (kind > 0.9 ? 2 : 1); j++) {
       const w = rad(a + j * pi * 0.5, width);
       plants.quad(
@@ -549,9 +557,14 @@ function meadow(plants: Shape, x: number, z: number, plots: unknown[]) {
 // and colours when the viewer approaches or turns back towards the field.
 const patchSize = 12;
 const patchHalf: V = [patchSize / 2 + 0.85, 0.4, patchSize / 2 + 0.85];
-function grassPatch(x: number, z: number, plots: unknown[]) {
+function grassPatch(
+  x: number,
+  z: number,
+  plots: unknown[],
+  trim?: (x: number, z: number) => boolean,
+) {
   const plants = new Shape('plants');
-  for (let i = 0; i < 4; i++) meadow(plants, x * 2 + (i % 2), z * 2 + (i >> 1), plots);
+  for (let i = 0; i < 4; i++) meadow(plants, x * 2 + (i % 2), z * 2 + (i >> 1), plots, trim);
   return plants.finish();
 }
 export class Meadow {
@@ -573,6 +586,8 @@ export class Meadow {
     land = 0,
     indoors = false,
     visible = frustum(v),
+    pieces: Piece[] = [],
+    construction = false,
   ) {
     const size = plots.length;
     const design = [size, layout[16], layout[17], land, indoors].join('/');
@@ -590,6 +605,9 @@ export class Meadow {
       ...this.bowl.map((g) => instance(g, bowl)),
     ];
     if (night) models.push(instance(this.constellations, v.eye));
+    // Do not recut a patch of grass for every drag of a tentative floor.
+    if (construction) return models;
+    const paths = pieces.length ? ways(pieces) : undefined;
     const b = bounds(size);
     const pending: { x: number; z: number; key: string; distance: number }[] = [];
     const keep = new Set<string>();
@@ -600,7 +618,8 @@ export class Meadow {
         const cx = (x + 0.5) * patchSize,
           cz = (z + 0.5) * patchSize;
         if (!visible([cx, 0.25, cz], patchHalf)) continue;
-        const key = x + ':' + z;
+        const cell = x + ':' + z,
+          key = cell + (paths?.patches.get(cell) ?? '');
         keep.add(key);
         const patch = this.patches.get(key);
         if (!patch) pending.push({ x, z, key, distance: Math.hypot(cx - v.eye[0], cz - v.eye[2]) });
@@ -610,7 +629,12 @@ export class Meadow {
     // reduced-motion frames. A turn never leaves a stale queue to drain.
     pending.sort((a, b) => a.distance - b.distance);
     for (const { x, z, key } of pending.slice(0, 3)) {
-      const patch = grassPatch(x, z, plots);
+      const patch = grassPatch(
+        x,
+        z,
+        plots,
+        paths?.patches.has(x + ':' + z) ? paths.trimmed : undefined,
+      );
       this.patches.set(key, patch);
       if (patch.indices16.length) models.push(instance(patch));
     }

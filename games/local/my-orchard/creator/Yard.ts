@@ -23,6 +23,9 @@ import {
   up,
 } from './Geometry';
 import { Cabin } from './Cabin';
+import { BuiltScene, type BuildView } from './BuildView';
+import { physicalPieces, screened } from './Walkways';
+import { rise } from './Walkways';
 import { paddock } from './Paths';
 import { inView } from './Water';
 import { HerdLibrary } from './HerdRig';
@@ -50,6 +53,7 @@ export class Yard {
   readonly kennel: Kennel;
   private field?: FarmScene;
   private room?: Cabin;
+  private construction = new BuiltScene();
   get farm() {
     return (this.field ??= new FarmScene(this.herd));
   }
@@ -92,25 +96,33 @@ export class Yard {
     render?: (frame: Frame) => void,
     demoSlot = -1,
     resident = -1,
+    site?: BuildView,
   ) {
     const camera = demoSlot === 20 ? this.tour : mode === 'shop' ? this.display : this.camera;
     camera.width = w;
     camera.height = h;
-    const dark = mode !== 'shop' && night(s);
-    const hour = mode === 'shop' ? 12 : solarHour(s),
+    // The work table has daylight even when the player visits at midnight.
+    // Leave the simulation clock, forecast and the saved light untouched.
+    const workLight = mode === 'shop' || !!site;
+    const dark = !workLight && night(s);
+    const hour = workLight ? 12 : solarHour(s),
       land = localRegion(s).land;
     const sky = conditions(s).weather;
-    let dogZ: number | undefined;
+    let dogZ: number | undefined,
+      dogX = 0;
     const actors: Model[] = [];
     let view: View = camera.view;
     if (mode !== 'garden' || camera.area !== 'pond') this.field?.feeding.reset();
     camera.handsBusy = this.field?.feeding.active ?? false;
     let focus = -1;
-    if (mode === 'home') {
+    if (site) {
+      view = site.lens(w, h);
+    } else if (mode === 'home') {
       const dog = this.kennel.preview(5, reduced ? 0 : dt, 0, true, reduced);
       if (dog) {
         actors.push(...dog.draw());
         dogZ = dog.pos[2];
+        dogX = dog.pos[0];
       }
       view = { eye: [2.35, 1.08, 2.67], yaw: 0.016, pitch: -0.105, fov: 1.18, width: w, height: h };
       s = this.cover;
@@ -153,12 +165,17 @@ export class Yard {
         !camera.boat &&
         !this.field?.feeding.active &&
         !camera.lying &&
+        !camera.sitting &&
         camera.rest === 0 &&
         camera.mode === 'walk' &&
         !camera.turning &&
         view.pitch < -0.4
-      )
-        actors.push(...camera.walker.draw(camera.feet, camera.yaw, s.outfit));
+      ) {
+        const body = camera.walker.draw(camera.feet, camera.yaw, s.outfit);
+        const lift = camera.area === 'orchard' ? rise(physicalPieces(s.lot), camera.feet) : 0;
+        if (lift) for (const piece of body) piece.pos = add(piece.pos, [0, lift, 0]);
+        actors.push(...body);
+      }
     }
     if (!render) return;
     if (demoSlot >= 0 && demoSlot !== 20) {
@@ -201,8 +218,29 @@ export class Yard {
       for (const pet of this.kennel.pets)
         if (visible(pet.pos, [1.5, 1.5, 1.5])) actors.push(...pet.draw(camera));
     }
-    const indoors = mode === 'garden' && demoSlot < 0 && camera.area === 'cabin';
-    const garden = this.meadow.draw(view, dark, s.plots, layout, land, indoors, visible);
+    const indoors = !site && mode === 'garden' && demoSlot < 0 && camera.area === 'cabin';
+    const garden = this.meadow.draw(
+      view,
+      dark,
+      s.plots,
+      layout,
+      land,
+      indoors,
+      visible,
+      site ? [] : physicalPieces(s.lot),
+      !!site,
+    );
+    if (mode === 'garden')
+      garden.push(
+        ...this.construction.draw(
+          s.lot,
+          view,
+          visible,
+          site,
+          s.now,
+          site || demoSlot >= 0 ? undefined : camera.subject,
+        ),
+      );
     if (indoors) garden.push(...(this.room ??= new Cabin()).draw(camera.rest > 0.38, s.outfit));
     // Keep local simulation running while riding, feeding or rowing, even
     // if the player turns away. Elsewhere only the actual lens matters.
@@ -215,21 +253,29 @@ export class Yard {
         this.farm.feeding.splash = false;
       }
     }
-    const weather = mode === 'shop' ? 1 : sky,
-      period = layout[19] ? layout[19] - 138 : s.light || mode === 'home' ? 0 : timeOfDay(s);
+    const weather = workLight ? 1 : sky,
+      period = site
+        ? 0
+        : layout[19]
+          ? layout[19] - 138
+          : s.light || mode === 'home'
+            ? 0
+            : timeOfDay(s);
     if (weather !== this.weather) {
       this.drops = precipitation(weather);
       this.weather = weather;
     }
     if (this.drops) garden.push(instance(this.drops));
-    const trees = this.grove.draw(
-      demoSlot === 16 || demoSlot === 17 ? s.plots.map(() => null) : s.plots,
-      s.now,
-      view,
-      focus,
-      this.clock,
-      visible,
-    );
+    const trees = site
+      ? this.grove.survey(s.plots, visible)
+      : this.grove.draw(
+          demoSlot === 16 || demoSlot === 17 ? s.plots.map(() => null) : s.plots,
+          s.now,
+          view,
+          focus,
+          this.clock,
+          visible,
+        );
     const lamp =
       camera.area !== 'orchard' || camera.mount
         ? 1
@@ -240,7 +286,14 @@ export class Yard {
             : 0;
     render({
       models: [...garden, ...trees, ...actors],
-      reflectPond: countryside && inView(view, visible),
+      reflectPond: !site && countryside && inView(view, visible),
+      // With the lamps off, use the first position for the title dog's grass trail.
+      lights:
+        dogZ !== undefined
+          ? [[dogX, 0, dogZ, 0]]
+          : mode === 'garden' && !indoors
+            ? this.construction.lights(s.lot, view, this.clock, site)
+            : undefined,
       view,
       night: dark,
       weather,
@@ -250,7 +303,7 @@ export class Yard {
       dogZ,
       wind: this.clock,
       lamp,
-      focus: demoSlot >= 0 ? 0 : mode === 'home' ? 2.4 : camera.focus,
+      focus: site || demoSlot >= 0 ? 0 : mode === 'home' ? 2.4 : camera.focus,
     });
   }
   get daytime() {
@@ -268,7 +321,8 @@ export class Yard {
       if (!tree) continue;
       const base = atPlot(i),
         height = trunkHeight(tree, s.now);
-      const p = project(view, along(base, up, height * 0.51));
+      const center = along(base, up, height * 0.51);
+      const p = project(view, center);
       const h = height * p.scale,
         w = Math.min(h, 2.75 * p.scale);
       if (
@@ -277,7 +331,8 @@ export class Yard {
         p.x + w / 2 < 0 ||
         p.x - w / 2 > view.width ||
         p.y + h / 2 < 0 ||
-        p.y - h / 2 > view.height
+        p.y - h / 2 > view.height ||
+        screened(physicalPieces(s.lot), view.eye, center)
       )
         continue;
       visible.push({ ...p, w, h, site: -1, radius: 0, plot: i });
@@ -302,7 +357,15 @@ export class Yard {
         if (len(toEye) > 0.58 && dot(rad(angle), toEye) < -0.1) continue;
         const p = project(view, center),
           r = p.scale * radius;
-        if (p.z < radius || p.y < 0 || p.y > view.height || p.x < 0 || p.x > view.width) continue;
+        if (
+          p.z < radius ||
+          p.y < 0 ||
+          p.y > view.height ||
+          p.x < 0 ||
+          p.x > view.width ||
+          screened(physicalPieces(s.lot), view.eye, center)
+        )
+          continue;
         if (
           trees.some(
             (t) =>

@@ -129,6 +129,29 @@ class Body {
     }
     const indices16 = new Uint16Array(m.indices);
     for (let j = 0; j < m.indices; j++, off += 2) indices16[j] = v.getUint16(off, true);
+    // Short, cupped pinnae pivot at the existing poll. The tips on the
+    // source model read like horns when viewed from the front.
+    if (kind === 4) {
+      const ears = new Set([names.indexOf('Ear_L'), names.indexOf('Ear_R')]);
+      for (let i = 0; i < count; i++) {
+        const j = i * 3;
+        for (let k = 4 * i; k < 4 * i + 4; k++) {
+          const joint = joints[k] / 12;
+          if (!ears.has(joint) || !weights[k]) continue;
+          const [x, y, z] = bind[joint],
+            t = smooth((pos[j + 1] - y) / 0.15);
+          const gain = weights[k] * t;
+          pos[j] += (pos[j] - x) * gain * 0.18 + Math.sign(x) * 0.013 * gain;
+          pos[j + 1] -= (pos[j + 1] - y) * gain * 0.245;
+          pos[j + 2] += (0.016 - 0.19 * (pos[j + 2] - z)) * gain;
+          if (normals[j + 2] > 0.1 && colors[4 * i + 3] === 24) {
+            colors[4 * i] += gain * 0.19;
+            colors[4 * i + 1] += gain * 0.068;
+            colors[4 * i + 2] += gain * 0.036;
+          }
+        }
+      }
+    }
     const mesh = coat(kind, m.eye, m.nose, {
       vertices: pos,
       normals,
@@ -162,11 +185,11 @@ export class HerdLibrary {
     const raw = this.data[animalFiles.indexOf('hand')];
     if (raw) return (this.hands ??= handTemplate(raw));
   }
-  create(kind: number) {
+  create(kind: number, individual = kind) {
     const raw = this.data[models.length + kind];
     if (!raw) return;
     if (!this.bodies.has(kind)) this.bodies.set(kind, new Body(kind, raw));
-    return new HerdRig(this.bodies.get(kind)!);
+    return new HerdRig(this.bodies.get(kind)!, individual);
   }
 }
 
@@ -183,7 +206,10 @@ export class HerdRig {
   private last = '';
   private bones: Bone[] = [];
   muzzle: V = zero;
-  constructor(readonly body: Body) {
+  constructor(
+    readonly body: Body,
+    private individual = body.kind,
+  ) {
     const { vertices, normals, vertices4, uvs, indices16, meta, feet } = body;
     this.geometry = {
       positions: vertices.slice(),
@@ -222,6 +248,8 @@ export class HerdRig {
       stride = bind.length * 4;
     const read = (k: number): Quat => [values[k], values[k + 1], values[k + 2], values[k + 3]];
     const locals: Bone[] = [];
+    const time = clock + this.individual * 1.683;
+    const { kind, bird } = this.body;
     for (let i = 0; i < bind.length; i++) {
       const j = index * stride + i * 4;
       let q = i ? blend(read(j), read(j + stride), f) : identity();
@@ -235,17 +263,36 @@ export class HerdRig {
       const joint = names[i];
       if (joint === 'Neck1' || joint === 'Head')
         q = spin(turn(look * (joint === 'Head' ? 0.51 : 0.49)), q);
-      if (joint.startsWith('Ear'))
-        q = spin(bend(-0.24 * Math.pow(Math.max(0, Math.cos(clock * 2.41 + i * 1.7)), 58)), q);
-      if (joint === 'Tail1')
-        q = spin(
-          turn(
-            0.13 * Math.sin(clock * 3) + 0.42 * Math.pow(Math.max(0, Math.sin(clock * 1.63)), 7),
-          ),
-          q,
-        );
-      if (joint === 'Jaw' && (action === 'drink' || action === 'graze'))
-        q = spin(bend(0.05 + 0.05 * Math.sin(12 * clock)), q);
+      if (joint.startsWith('Ear')) {
+        const side = joint.endsWith('_L') ? 1 : -1;
+        const flick = Math.max(0, Math.cos(time * (1.81 + 0.195 * side) + i * 1.7)) ** 35;
+        q = spin(turn(look * 0.39 + side * 0.266 * flick), spin(bend(-0.298 * flick), q));
+      }
+      if (joint === 'Tail1') {
+        const swing = Math.max(0, Math.cos(time * 1.27 + 0.51 * Math.sin(time * 0.39))) ** 3;
+        const whisk = Math.sin(time * 6.14) * swing;
+        q = spin(turn(0.044 * Math.sin(time * 2.3) + (kind === 2 ? 0.207 : 0.684) * whisk), q);
+      }
+      if (joint === 'Jaw') {
+        if (bird && (action === 'drink' || action === 'graze')) {
+          const contact = 1 - smooth(Math.abs((phase % 1) - 0.555) * 6.1);
+          q = spin(bend(contact * (0.033 + 0.044 * Math.cos(time * 15))), q);
+        } else if (!bird && (action === 'drink' || action === 'graze' || action === 'rest')) {
+          const chew =
+            time * (kind === 4 ? 7.4 : kind === 3 ? 5.63 : 6.37) + 0.42 * Math.sin(time * 1.19);
+          const active =
+            action === 'rest'
+              ? kind === 4
+                ? 0
+                : 0.49 * smooth(Math.sin(time * 0.83))
+              : action === 'drink'
+                ? 0.61
+                : 1;
+          const side =
+            action === 'drink' ? 0 : Math.cos(chew) * active * (kind === 4 ? 0.009 : 0.025);
+          q = spin(turn(side), spin(bend((0.046 + 0.043 * Math.sin(chew)) * active), q));
+        }
+      }
       locals.push({ p, q });
     }
     return locals;
@@ -337,13 +384,14 @@ export class HerdRig {
       const stride = animalScale[kind] * paces[kind][name === 'Trot' ? 1 : 0] * duration;
       this.phase += distance / (stride + extraStride[kind]);
     }
-    const sip = 0.5 - 0.5 * Math.cos(this.changed * 3.2);
+    const cadence = 1 + 0.074 * Math.sin(this.individual * 4.18);
+    const sip = 0.5 - 0.5 * Math.cos(this.changed * 3.2 * cadence);
     const phase = moving
       ? this.phase
       : action === 'drink' && bird
         ? 0.555
         : action === 'graze' && bird
-          ? this.changed / duration
+          ? (this.changed * cadence) / duration + ((this.individual * 0.386) % 1)
           : this.clock / duration;
     const locals = this.sample(name, phase, this.clock, look, action);
     if (moving && bird) this.birdWalk(locals, look);
@@ -369,7 +417,11 @@ export class HerdRig {
     this.muzzle = add(bones[head].p, rotate(bones[head].q, sub(meta.nose, meta.bind[head])));
     for (let i = 0; i < bones.length; i++) skinMatrix(this.palette, i * 12, bones[i], meta.bind[i]);
     this.contact();
-    const blink = clamp(1 - Math.abs(((this.clock + kind * 0.72) % 4.23) - 3.93) * 13);
+    const beat = 3.47 + 0.77 * Math.sin(this.individual * 5.36);
+    const blink = smooth(
+      1 -
+        Math.abs(((this.clock + this.individual * 0.721) % beat) - beat * 0.85) * (bird ? 17 : 8.2),
+    );
     const { vertices, normals, weights, joints } = this.body;
     deform(
       this.geometry,

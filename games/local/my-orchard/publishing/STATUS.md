@@ -1,5 +1,28 @@
 # 我的果园 · 上架资料
 
+## 2027-01-02 · 我的果园 · 自由搭建与八地经营
+
+游戏 `my-orchard`，本地 v1.0.0 开发候选。以下为本次可直接查看的资料，未提交商店。[设计与试玩记录](../docs/design/yard-20270102/verification.md) · [微信说明](copy/wechat.md) · [核对清单](SHA256SUMS)
+
+| 资料 | 状态 | 文件 |
+| --- | --- | --- |
+| 一句话 | 已提供 | [摘一篮苹果，给自己搭座乘凉的棚子。](copy/taptap/20270102/tagline.md) |
+| 介绍 | 已提供 | [从采摘到动手建造](copy/taptap/20270102/introduction.md) |
+| 开发者的话 | 已提供 | [给木屋找门](copy/taptap/20270102/developer-note.md) |
+| 图标 | 已提供 | [PNG 1024×1024](icon/orchard.png) |
+| 宣传图 | 已提供 | [方版 JPG 1440×1440](promo/images/cover.jpg) · [横版 JPG 1920×1080](promo/images/promo.jpg) |
+| 游戏截图 | 已提供 | 以下十张 JPG，均为 720×1280 |
+| 游戏实录 | 已提供 | [零金币出发，亲手搭架晾苹果](gameplay/videos/yard-20270102.mp4) · MP4 720×1280，49.65 秒 |
+| 宣传片 | 已提供 | [木工台到林间果摊](promo/videos/yard-tour-20270102.mp4) · MP4 1280×720，34.23 秒 |
+
+[1 木屋](gameplay/screenshots/taptap/20270102/house.jpg) · [2 图册](gameplay/screenshots/taptap/20270102/book.jpg) · [3 选址](gameplay/screenshots/taptap/20270102/build.jpg) · [4 拉锯](gameplay/screenshots/taptap/20270102/saw.jpg) · [5 备料](gameplay/screenshots/taptap/20270102/costs.jpg) · [6 晾果](gameplay/screenshots/taptap/20270102/drying.jpg) · [7 金毛](gameplay/screenshots/taptap/20270102/dog.jpg) · [8 橘猫](gameplay/screenshots/taptap/20270102/cat.jpg) · [9 休息](gameplay/screenshots/taptap/20270102/quilt.jpg) · [10 世界果园](gameplay/screenshots/taptap/20270102/gardens.jpg)
+
+2027-01-02 逐项读文、看图、读取尺寸并对视频抽帧和整段解码。两段新视频为 H.264、30 帧、AAC，直接录自本机 Chromium WebGL 游戏和游戏音轨。竖屏从开园礼的成树采摘，至三颗苹果上架，晾好出售另见试玩记录。横屏和图集包含独立拍摄存档。拍摄关闭开发面板，不代表真机性能。图标和宣传图沿用原素材。
+
+本机测试批次 `20270101T190510454Z-29aa78`。微信与 TapTap H5 均为测试服、广告关闭、开发模式关闭。H5 ZIP 为 15,607,450 字节，SHA-256 为 `dcb316e0aba81f6d3a3e31f1d833877fcabe879a10a342efeebe5540779b6079`。微信按构建清单计主包 2,789,325 字节，合计 18,351,811 字节，另计本地私有配置与清单 1,152 字节。七个分包逐一核对，最大的地景包为 3,529,990 字节。核对图标图集，八份猫狗模型解压后与源文件逐字节一致。
+
+本机微信开发者工具无法识别工程模板里的 AppID，提示「不存在此 AppID」。仅在隔离的模拟器副本改用本机已登录账号下对应的小游戏标识，逐项比对 335 个文件，除 `project.config.json` 的 AppID 外内容一致。仓库与构建制品未改标识。模拟器截图见[试玩记录](../docs/design/yard-20270102/verification.md)。尚未进行真机、真实广告及正式环境验收，未上传或提审。
+
 **2026-12-30 · 哔哩哔哩小游戏 IAA 联调**
 
 测试包 v1.0.0（竖屏），独立 ZIP 的 SHA-256 前 12 位为 `4267f1d55379`。[联调批次与制品位置](../../../../docs/operations/bilibili-20261230.md) · [上架文案和试玩路径](copy/bilibili.md)。

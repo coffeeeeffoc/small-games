@@ -5,6 +5,8 @@ import {
   AudioClip,
   Node,
   SpriteFrame,
+  Rect,
+  Size,
   Texture2D,
   resources,
   input,
@@ -20,8 +22,9 @@ import { nativeEditor } from './Keyboard';
 import { Paint } from './Paint';
 import { Game, clips, pictures } from './Game';
 import { SaveStore } from './SaveStore';
-import { postcard, joinFields, shareFields } from './Invite';
+import { postcard, joinFields, shareQuery, clipboardCard, yardKeys } from './Invite';
 import { NativeField } from './NativeField';
+import { frames } from './Signs';
 const env = globalThis as any;
 const sdk = env.__COMPETITION_CONFIG__?.platform === 'taptap' ? env.tap : env.wx;
 const { ccclass } = _decorator;
@@ -86,25 +89,39 @@ export class Club extends Component {
   private store = new SaveStore(sdk);
   private opening: any;
   private onLaunch = (options: any) => {
+    // Ad returns can replay the original launch query. An invitation must
+    // not cancel a running reward or move the player out of a payment.
+    if (this.orchard?.busy || this.orchard?.saving) return;
     if (options?.query?.visit) {
-      const card = joinFields(options.query.visit, options.query.grove, options.query.cultivars);
+      const q = options.query;
+      const card = joinFields(
+        q.visit,
+        q.grove,
+        q.cultivars,
+        yardKeys.map((key) => q[key]),
+      );
       if (this.orchard) this.orchard.receive(card);
       else this.opening = card;
     }
   };
   private invitation = (code: string) => {
-    const { visit, grove, cultivars } = shareFields(code);
     return {
       title: '来我的果园串门吧',
-      query:
-        'visit=' +
-        visit +
-        (grove ? '&grove=' + grove : '') +
-        (cultivars ? '&cultivars=' + cultivars : ''),
+      query: shareQuery(code),
     };
   };
-  private shareMenu = () =>
-    this.orchard ? this.invitation(postcard(this.orchard.save)) : { title: '我的果园' };
+  private shareMenu = () => {
+    const g = this.orchard;
+    if (
+      !g ||
+      g.visitor ||
+      g.page === 'arrival' ||
+      g.save.welcome ||
+      (g.page === 'city' && g.planner.previewCity !== g.save.climate.city)
+    )
+      return { title: '我的果园' };
+    return this.invitation(postcard(g.save));
+  };
   start() {
     this.v = new Paint(this.node, 'patrol');
     this.bg = this.node.addComponent(AudioSource);
@@ -156,7 +173,17 @@ export class Club extends Component {
               new Promise<void>((ok, fail) => {
                 resources.load(name + '/texture', Texture2D, (error, tex) => {
                   if (error) return fail(error);
-                  if (this.isValid) {
+                  if (this.isValid && name === 'signs') {
+                    frames((id, x, y, size) => {
+                      const frame = new SpriteFrame();
+                      frame.reset({
+                        texture: tex,
+                        rect: new Rect(x, y, size, size),
+                        originalSize: new Size(size, size),
+                      });
+                      v.frame(id, frame);
+                    });
+                  } else if (this.isValid) {
                     const f = new SpriteFrame();
                     f.texture = tex;
                     v.frame(name, f);
@@ -223,15 +250,16 @@ export class Club extends Component {
         editText: nativeEditor(sdk),
         readCode: readClipboard,
         pasteNote: readClipboard,
-        share: async (code) => {
-          if (sdk?.shareAppMessage) {
+        canCopyCode: !!sdk?.setClipboardData && !!sdk?.shareAppMessage,
+        share: async (code, copy) => {
+          if (!copy && sdk?.shareAppMessage) {
             sdk.shareAppMessage(this.invitation(code));
             return '已请求打开分享';
           }
           if (sdk?.setClipboardData)
             return new Promise((resolve) =>
               sdk.setClipboardData({
-                data: code,
+                data: clipboardCard(code),
                 success: () => resolve('果园码已复制'),
                 fail: () => resolve('复制未完成'),
               }),

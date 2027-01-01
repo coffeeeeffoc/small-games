@@ -1,3 +1,4 @@
+import { physicalPieces, avoidBuildings, rise } from './Walkways';
 import { Tree, available, columns, origin, phase, spacing } from './Crops';
 import { Save, currentTree } from './Orchard';
 import { Grove, atPlot, scaffolds, siteAt, touchCrown, treeSize, trunkHeight } from './Botany';
@@ -62,7 +63,9 @@ export function freePoint(p: V, s: Save, radius: number, ignoreBowl = false) {
   };
   if (s.plots[i]) avoid(atPlot(i), radius + 0.135);
   if (!ignoreBowl) avoid(bowl, radius + 0.155);
-  return q;
+  return physicalPieces(s.lot).length
+    ? inside(avoidBuildings(q, physicalPieces(s.lot), radius), s.plots.length, radius + 0.14)
+    : q;
 }
 // Anchors live in unscaled tree coordinates so growth cannot move them off screen.
 type Anchor = {
@@ -121,6 +124,7 @@ export class CameraRig {
     );
   }
   lying = false;
+  sitting = false;
   rest = 0;
   private breath = 0;
   private savedWalk?: { feet: V; yaw: number; pitch: number };
@@ -140,6 +144,7 @@ export class CameraRig {
     return freePoint(p, s, r, lean);
   }
   place(area: Area, p: V, yaw: number, pitch: number) {
+    this.sitting = false;
     this.back(true);
     this.area = area;
     this.feet = [...p];
@@ -208,8 +213,8 @@ export class CameraRig {
     if (this.lying) {
       this.savedWalk = { feet: this.feet, yaw: this.yaw, pitch: this.pitch };
       this.feet = add(bed, [0, 0, -0.838]);
-      this.yaw = pi + 0.084;
-      this.pitch = -0.038;
+      this.yaw = pi;
+      this.pitch = -0.101;
     } else if (this.savedWalk) {
       Object.assign(this, this.savedWalk);
       this.savedWalk = undefined;
@@ -246,6 +251,7 @@ export class CameraRig {
     fov: pi * 0.36,
   };
   focus = 0;
+  subject?: V;
   anchor?: Anchor;
   private azimuth = 0;
   private elevation = 0;
@@ -301,6 +307,7 @@ export class CameraRig {
     this.walker.reset();
   }
   reset() {
+    this.sitting = false;
     this.area = 'orchard';
     this.berth = moored;
     this.homePoint = this.savedWalk = undefined;
@@ -409,7 +416,8 @@ export class CameraRig {
     const d = ray(this.view, x, y);
     if (d[1] > -0.038) return;
     const p = along(this.view.eye, d, -this.view.eye[1] / d[1]);
-    if (!this.lying) this.waypoint = this.footpoint(p, s, this.mount?.radius ?? 0.39);
+    if (!this.lying && !this.sitting)
+      this.waypoint = this.footpoint(p, s, this.mount?.radius ?? 0.39);
   }
   private pickAnchor(s: Save, i: number): Anchor {
     const t = currentTree(s),
@@ -571,11 +579,12 @@ export class CameraRig {
       x * Math.sin(this.yaw) + y * Math.cos(this.yaw),
     ];
     const fast = !!key('ShiftLeft', 'ShiftRight');
-    const pace = this.lying
-      ? 0
-      : this.boat
-        ? 1.93
-        : (this.mount?.pace(fast) ?? (this.area === 'cabin' ? 1.02 : fast ? 2.57 : 1.52));
+    const pace =
+      this.lying || this.sitting
+        ? 0
+        : this.boat
+          ? 1.93
+          : (this.mount?.pace(fast) ?? (this.area === 'cabin' ? 1.02 : fast ? 2.57 : 1.52));
     const radius = this.mount?.radius ?? 0.29;
     let speed =
       Math.min(len(v), 1) * pace * (1 - (0.32 * Math.abs(x)) / (len(v) || 1) - 0.21 * clamp(y));
@@ -639,11 +648,13 @@ export class CameraRig {
       this.breath += 1.62 * dt;
       this.rest = clamp(this.rest + (this.lying ? 1 : -1) * dt * 1.18);
       if (this.lying)
-        return add(this.feet, [0, 1.035 + (reduced ? 0 : 0.005 * Math.sin(this.breath)), 0]);
+        return add(this.feet, [0, 1.079 + (reduced ? 0 : 0.005 * Math.sin(this.breath)), 0]);
     }
     if (this.boat) return seated(this.feet, this.boatYaw, this.bob);
+    if (this.sitting) return add(this.feet, [0, 1.22 + rise(physicalPieces(s.lot), this.feet), 0]);
     if (this.mount) return this.mount.step(this.feet, this.yaw, delta, dt, reduced);
     const eye = this.walker.step(this.feet, this.yaw, delta, dt, reduced);
+    if (this.area === 'orchard') eye[1] += rise(physicalPieces(s.lot), this.feet);
     if (this.area === 'orchard') this.lowView = false;
     if (this.lowView) eye[1] -= 0.89;
     return eye;
@@ -669,7 +680,9 @@ export class CameraRig {
       v.eye = this.walk(s, dt, reduced);
       // Lean over the boots without pushing the eye through a nearby trunk.
       const lean =
-        this.mount || this.boat || this.lying ? 0 : 0.305 * smooth((-this.pitch - 0.54) / 0.95);
+        this.mount || this.boat || this.lying || this.sitting
+          ? 0
+          : 0.305 * smooth((-this.pitch - 0.54) / 0.95);
       if (lean) {
         const p = this.footpoint(add(v.eye, rad(-this.yaw, -lean)), s, 0.19, true);
         v.eye = [p[0], v.eye[1], p[2]];
@@ -748,13 +761,29 @@ export class CameraRig {
       pivot = mix(body, detail, smooth(high) + 0.14 * pet.drinking * (1 - smooth(high)));
       // Keep the muzzle in frame through the turn back to the owner.
       pivot = mix(pivot, pet.mouth, pet.retrieving * (0.39 + 0.61 * smooth(high)));
-      distance = (size * clamp((this.height / this.width) * 0.91, 1.3, 2.2)) / this.zoom;
+      // Short portraits have a narrower vertical lens and two rows of
+      // commands below the feet. Reserve their space through the first
+      // zoom stop. Deeper zoom still moves in on the muzzle and eyes.
+      let range = clamp((this.height / this.width) * 0.91, 1.3, 2.2);
+      if (!preview) {
+        const sideButtons = this.width >= 800;
+        const portrait = 1 - smooth((this.zoom - 1.7) / 0.89);
+        const step = clamp((this.zoom - 1) / 0.65);
+        const span =
+          (sideButtons ? 1.91 * (0.68 + 0.32 * step) : 2.7 * (0.8 + 0.2 * step)) * portrait;
+        range = Math.max(range, span / (2 * Math.tan(v.fov / 2)));
+        const lower = sideButtons ? 0.032 : 0.19 * clamp((862 - this.height) / 134);
+        const free = (1 - pet.retrieving) * (1 - pet.drinking) * (1 - pet.sleeping);
+        pivot = along(pivot, up, -pet.head * lower * smooth(step) * portrait * free);
+      }
+      distance = (size * range) / this.zoom;
       elevation = clamp(this.elevation + 0.135 * pet.sleeping + 0.18 * pet.drinking, 0.024, 1.21);
       this.focus = distance * (0.9 + 0.093 * high);
     } else {
       this.mode = 'walk';
       return this.update(s, 0, reduced);
     }
+    this.subject = pivot;
     if (pivot) {
       const min = Math.asin(clamp((0.055 - pivot[1]) / distance, -1, 1));
       elevation = Math.max(elevation, min);

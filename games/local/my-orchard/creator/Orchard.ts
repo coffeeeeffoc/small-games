@@ -1,5 +1,16 @@
 import { newStock, validStock } from './Husbandry';
-import { blankClimate, validClimate, timeOfDay, hour, relocate, fictionalPolicy } from './Climate';
+import { copyLot, newLot } from './Joinery';
+import { blankBook, copyBook, validBook } from './Blueprint';
+import { validLot, visiting } from './Construction';
+import {
+  blankClimate,
+  validClimate,
+  timeOfDay,
+  hour,
+  relocate,
+  fictionalPolicy,
+  gardenPolicy,
+} from './Climate';
 import { rewards, validRewards, monday } from './Rewards';
 import { blankCollection, validCollection } from './Collection';
 import { validBulletinLedger } from './BulletinReceipt';
@@ -13,6 +24,7 @@ import {
   maxRows,
   mature,
   origin,
+  occupiedPlots,
   phase,
   seedling,
   seedPrices,
@@ -137,6 +149,8 @@ function singleGarden(now: number) {
   return {
     version: 2,
     welcome: false,
+    lot: newLot(),
+    buildGuide: false,
     livestock: newStock(),
     wildSeeds: 0,
     climate: blankClimate(),
@@ -176,6 +190,7 @@ function singleGarden(now: number) {
 type Base = ReturnType<typeof singleGarden>;
 function plotState(s: Base) {
   const {
+    lot,
     now,
     plots,
     tree,
@@ -194,6 +209,7 @@ function plotState(s: Base) {
     climate,
   } = s;
   return {
+    lot,
     now,
     plots,
     tree,
@@ -216,6 +232,7 @@ type Estate = ReturnType<typeof plotState>;
 export function fresh(now = Date.now()) {
   return {
     ...singleGarden(now),
+    blueprints: blankBook(),
     estates: [] as Estate[],
     videos: Array<number>(15).fill(0),
     bulletinReceipts: [] as string[],
@@ -243,6 +260,7 @@ export function previewGarden(s: Save, id: number): Save {
 // One transaction per completed video, recorded against this region only.
 // The third completion and opening the new orchard are a single save.
 export function enterGarden(s: Save, id: number, method: 'visit' | 'coins' | 'video') {
+  if (visiting.has(s)) return false;
   const c = s.climate;
   if (s.welcome || id === c.city || !c.policy.regions.some((r) => r.id === id)) return false;
   const owned = hasGarden(s, id);
@@ -269,6 +287,8 @@ export function enterGarden(s: Save, id: number, method: 'visit' | 'coins' | 'vi
 export const currentTree = (s: Save) => s.plots[s.tree]!;
 export const copySave = (s: Save): Save => ({
   ...s,
+  blueprints: copyBook(s.blueprints),
+  lot: copyLot(s.lot),
   estates: [...s.estates],
   videos: [...s.videos],
   bulletinReceipts: [...s.bulletinReceipts],
@@ -286,9 +306,35 @@ export const copySave = (s: Save): Save => ({
 });
 const counts = (list: number[], length = species.length) =>
   Array.isArray(list) && list.length === length && list.every((n) => uint(n));
+// A short-lived local draft stored one tray for the entire garden. Keep
+// that batch on the first real rack. All other shapes still require the
+// normal strict validation, including an absolute deadline and fruit id.
+function upgradeTray<T extends Estate>(record: T): T {
+  if (!record?.lot) return record;
+  const tray = record.lot.drying as unknown;
+  if (tray === null) return { ...record, lot: { ...record.lot, drying: [] } };
+  if (
+    typeof tray === 'object' &&
+    !Array.isArray(tray) &&
+    'kind' in tray &&
+    'until' in tray &&
+    Object.keys(tray).length === 2 &&
+    typeof tray.kind === 'number' &&
+    typeof tray.until === 'number' &&
+    Array.isArray(record.lot.pieces)
+  ) {
+    const rack = record.lot.pieces.findIndex((p) => p?.k === 24);
+    return {
+      ...record,
+      lot: { ...record.lot, drying: [{ rack, kind: tray.kind, until: tray.until }] },
+    };
+  }
+  return record;
+}
 // Upgrade only complete eight-slot inventories. Do not mask truncated saves.
 function expandInventory<T extends Estate>(record: T): T {
-  const expanded = { ...record };
+  const expanded = { ...upgradeTray(record) };
+  if (!Object.prototype.hasOwnProperty.call(expanded, 'lot')) expanded.lot = newLot();
   for (const key of ['seeds', 'saplings', 'adults', 'basket'] as const) {
     const list = record?.[key];
     if (Array.isArray(list) && list.length === 8)
@@ -315,6 +361,7 @@ function common(s: Save) {
 export function valid(s: Save) {
   if (
     !validActive(s) ||
+    !validBook(s.blueprints) ||
     !validBulletinLedger(s.bulletinReceipts, s.bulletinPending) ||
     !counts(s.videos, 15) ||
     s.videos.some((n) => n >= requiredVideos) ||
@@ -325,9 +372,19 @@ export function valid(s: Save) {
   const ids = new Set([s.climate.city]);
   return s.estates.every((e) => {
     const id = e?.climate?.city;
-    if (!uint(id, 14) || ids.has(id) || e.now > s.now) return false;
+    if (
+      !uint(id, 14) ||
+      ids.has(id) ||
+      e.now > s.now ||
+      !e.lot ||
+      'coins' in e ||
+      'blueprints' in e
+    )
+      return false;
     ids.add(id);
-    return validActive({ ...s, ...e, rewards: rewards(e.now) });
+    // Explicit fields must come from this estate. A damaged secondary
+    // record must never inherit a neighbour's harvest or stock.
+    return validActive({ ...s, ...plotState(e as Save), rewards: rewards(e.now) });
   });
 }
 function validActive(s: Save) {
@@ -335,7 +392,7 @@ function validActive(s: Save) {
     i === -1 || ((offset === 0 ? catIds : dogIds).includes(i) && !!(s.pets & (1 << i)));
   return (
     common(s) &&
-    s.version === 2 &&
+    (s.version === 2 || s.version === 3) &&
     validCollection(s.collection) &&
     validRewards(s.rewards, s.now) &&
     uint(s.now, 253402300799999) &&
@@ -353,6 +410,8 @@ function validActive(s: Save) {
     counts(s.saplings) &&
     counts(s.adults) &&
     typeof s.welcome === 'boolean' &&
+    typeof s.buildGuide === 'boolean' &&
+    validLot(s) &&
     validClimate(s.climate) &&
     counts(s.feed, 2) &&
     uint(s.discovered, 3) &&
@@ -376,9 +435,28 @@ export const legacyPlots = [
 // Preserve the old 12 fruit locations as bit identities. Old saves crossed
 // midnight under the old rule before the orchard acquired a local timeline.
 export function restore(raw: unknown, now = Date.now()): Save {
+  // A v2 writer does not switch construction state with the trees. From
+  // the first material or build transaction use v3, which old builds refuse
+  // to overwrite. Legacy, untouched orchards can still be opened in v2.
+  let saved = raw as Save;
+  if (saved?.version === 3) {
+    if (Array.isArray(saved.estates))
+      saved = { ...upgradeTray(saved), estates: saved.estates.map(upgradeTray) };
+    if (!valid(saved)) throw Error('Incomplete orchard');
+    return {
+      ...saved,
+      climate: { ...saved.climate, policy: gardenPolicy(saved, saved.climate.policy) },
+      estates: saved.estates.map((e) => ({
+        ...e,
+        climate: { ...e.climate, policy: fictionalPolicy(e.climate.policy) },
+      })),
+    };
+  }
   const s = expandInventory(raw as Save & { fruit: number[] });
   if (s?.version === 2) {
     const upgraded = {
+      blueprints: blankBook(),
+      buildGuide: false,
       livestock: newStock(),
       wildSeeds: 0,
       estates: [] as Estate[],
@@ -408,7 +486,10 @@ export function restore(raw: unknown, now = Date.now()): Save {
       if (c.layout[18]) upgraded.climate.until = now + 24 * hour;
     }
     if (valid(upgraded)) {
-      upgraded.climate = { ...upgraded.climate, policy: fictionalPolicy(upgraded.climate.policy) };
+      upgraded.climate = {
+        ...upgraded.climate,
+        policy: gardenPolicy(upgraded, upgraded.climate.policy),
+      };
       upgraded.estates = upgraded.estates.map((estate) => ({
         ...estate,
         climate: { ...estate.climate, policy: fictionalPolicy(estate.climate.policy) },
@@ -508,13 +589,12 @@ export const owned = (s: Save, n: number) =>
     ? !!(s.pets & (1 << petId(n)))
     : n >= 16 && n < 20 && !!(s.clothes & (1 << (n - 16)));
 export const amount = (s: Save) => total(s.basket.map((n, i) => n * values[i]));
-const snapshots = new WeakSet<Save>();
 export function asVisitor(s: Save) {
-  snapshots.add(s);
+  visiting.add(s);
   return s;
 }
 export function pick(s: Save, i: number, random = Math.random) {
-  if (snapshots.has(s)) return false;
+  if (visiting.has(s)) return false;
   const t = currentTree(s);
   if (!uint(i, 11) || !(available(t, s.now) & (1 << i))) return false;
   t.picked |= 1 << i;
@@ -594,6 +674,7 @@ export function plant(s: Save, kind: number, plot: number, grade = 0) {
     !uint(kind, species.length - 1) ||
     !availableStock(s, grade, kind) ||
     !uint(plot, s.plots.length - 1) ||
+    occupiedPlots(s).has(plot) ||
     s.plots[plot]
   )
     return false;
@@ -608,11 +689,17 @@ export function plant(s: Save, kind: number, plot: number, grade = 0) {
 // an aisle or starting the next row always needs another player choice.
 export function sowingRow(s: Save, kind: number, start: number, grade = 0) {
   const plots: number[] = [];
-  if (!uint(start, s.plots.length - 1) || s.plots[start] || !uint(kind, species.length - 1))
+  const blocked = occupiedPlots(s);
+  if (
+    !uint(start, s.plots.length - 1) ||
+    s.plots[start] ||
+    blocked.has(start) ||
+    !uint(kind, species.length - 1)
+  )
     return plots;
   const end = start + columns - (start % columns);
   for (let i = start; i < end && plots.length < availableStock(s, grade, kind); i++)
-    if (!s.plots[i]) plots.push(i);
+    if (!s.plots[i] && !blocked.has(i)) plots.push(i);
   return plots;
 }
 export function dryRow(s: Save, plot: number) {

@@ -11,7 +11,7 @@ type Intent =
   | { action: 'claim-announcement'; id: string }
   | { action: 'visit' | 'like'; owner: string }
   | { action: 'list'; sort: string; page: number }
-  | { action: 'publish'; card: string; cultivars?: string }
+  | { action: 'publish'; card: string; cultivars?: string; yard?: string }
   | { action: 'close' };
 export type Network = (
   input: Intent,
@@ -19,6 +19,8 @@ export type Network = (
 ) => Promise<
   Board & {
     cultivars?: string;
+    yard?: string;
+    yardVersion?: number;
     card?: string;
     liked?: boolean;
     policy?: import('./Climate').Policy;
@@ -33,6 +35,8 @@ const sorts = ['likes', 'guests', 'trips'],
 const names = (id: string) => '园丁 ' + id.slice(0, 6).toUpperCase();
 
 export class Neighbors {
+  private yardSupported = false;
+  private offerBasic = false;
   board?: Board;
   private lastPlayer = '';
   private failed = '';
@@ -61,6 +65,7 @@ export class Neighbors {
     }
     if (g.page === 'rank' && this.busy && this.topic === topic && this.page === page) return;
     this.failed = '';
+    this.offerBasic = false;
     this.retrying = false;
     this.owner = '';
     this.topic = topic;
@@ -118,6 +123,7 @@ export class Neighbors {
       if (token !== g.token) return;
       if (input.action === 'list') {
         if (!result?.me || !Array.isArray(result.entries)) throw Error('invalid board');
+        this.yardSupported = result.yardVersion === 1;
         if (this.lastPlayer !== result.me) this.cache.clear();
         this.lastPlayer = result.me;
         this.board = result;
@@ -126,7 +132,9 @@ export class Neighbors {
         this.cache.set(key, result);
       } else if (input.action === 'visit') {
         const card = readCard(
-          result.cultivars ? result.card + '~' + result.cultivars : result.card,
+          (result.card ?? '') +
+            (result.cultivars ? '~' + result.cultivars : '') +
+            (result.yard ? '.' + result.yard : ''),
         );
         if (!card) throw Error('invalid');
         this.cache.clear();
@@ -142,8 +150,15 @@ export class Neighbors {
         this.cache.clear();
         this.publishing = false;
         this.busy = false;
+        const basic = this.offerBasic;
         this.open(g, this.topic);
-        g.message(input.action === 'publish' ? '已公开当前果园明信片' : '已关闭参观，果园不再展示');
+        g.message(
+          input.action === 'publish'
+            ? basic
+              ? '已公开简版明信片'
+              : '已公开当前果园明信片'
+            : '已关闭参观，果园不再展示',
+        );
       }
     } catch (e) {
       if (token !== g.token) return;
@@ -154,6 +169,18 @@ export class Neighbors {
           this.cache.clear();
           this.board = undefined;
         }
+      } else if (
+        input.action === 'publish' &&
+        code === 'INVALID_INPUT' &&
+        !this.yardSupported &&
+        !input.yard &&
+        input.cultivars &&
+        readCard(input.card, g.save.now)
+      ) {
+        // Servers predating the expanded nursery only accept the v2 base.
+        // Let the player opt in: the low three bits select a different tree.
+        this.offerBasic = true;
+        g.message('旧榜单只支持基础树种，尚未发布');
       } else
         g.message(input.action === 'visit' ? '暂时无法入园，请刷新榜单' : '连接未确认，请稍后重试');
     } finally {
@@ -288,14 +315,31 @@ export class Neighbors {
       );
       return;
     }
-    g.text('开放后展示此刻的景物和宠物，访客不能摘果', mid, y + 483, 13, brown, 315);
+    g.text(
+      this.offerBasic
+        ? '简版替换新树种、隐藏搭建物，完整分享请用邀请'
+        : !this.yardSupported && g.save.lot.pieces.length
+          ? '榜单暂不展示搭建物，可用邀请链接分享'
+          : '开放后展示果树、宠物和完工的庭院，访客只能参观',
+      mid,
+      y + 483,
+      13,
+      brown,
+      315,
+    );
     g.button(
-      'publish',
-      mine ? '更新明信片' : '开放果园',
+      this.offerBasic ? 'publish-basic' : 'publish',
+      this.offerBasic ? '公开简版' : mine ? '更新明信片' : '开放果园',
       mine ? 121 : mid,
       y + 524,
       146,
-      () => void this.request(g, { action: 'publish', ...publicCard(postcard(g.save)) }),
+      () => {
+        const fields = publicCard(postcard(g.save, this.yardSupported));
+        void this.request(g, {
+          action: 'publish',
+          ...(this.offerBasic ? { card: fields.card } : fields),
+        });
+      },
       this.busy ? 'off' : 'green',
       45,
       16,

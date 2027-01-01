@@ -71,6 +71,10 @@ const profiles = [
     aspect,
   }),
 );
+export const peelColour = (kind: number) =>
+  kind < 8
+    ? [0xd73326, 0xec946f, 0xef8e1e, 0x9cbd43, 0x9d1826, 0x642546, 0x8ad5ef, 0xffbf34][kind]
+    : profiles[kind - 8].peel;
 export const extraTrees = profiles.map((p) => [
   p.height,
   p.radius,

@@ -1,4 +1,5 @@
 import type { Game } from './Game';
+import { yardMarkers } from './Construction';
 import {
   stock,
   availableStock,
@@ -22,6 +23,7 @@ import {
   rowName,
   count,
   available,
+  occupiedPlots,
 } from './Crops';
 import { clamp } from './Geometry';
 import { brown, leaf, mid } from './Board';
@@ -35,6 +37,8 @@ export function mapPage(g: Game) {
     else g.go(g.mapBack);
   });
   const item = s.plots[g.plot];
+  const blocked = occupiedPlots(s);
+  const buildings = yardMarkers(s);
   const row = visitor ? [] : sowingRow(s, g.seed, g.plot, g.grade);
   const dry = visitor ? [] : dryRow(s, g.plot);
   const preview = g.rowPreview && row.length > 0;
@@ -139,11 +143,28 @@ export function mapPage(g: Game) {
             brown,
             d - 1,
           );
-      } else if (selected) p.image('spade', x, v, d * 0.8);
+      } else if (blocked.has(index)) p.image('hut', x, v, d * 0.91);
+      else if (selected) p.image('spade', x, v, d * 0.8);
       else if (big) g.text(rowName(index), x, v, 12, '#fff4d1', d - 1, '#614029');
+      const badge = buildings.get(index);
+      if (badge && (!blocked.has(index) || badge.work)) {
+        const icon = badge.work ? 'spade' : 'hut';
+        if (plot || selected || blocked.has(index)) {
+          const size = big ? 19 : 14;
+          g.rect(x + d * 0.21, v - d * 0.21, size, size, '#fff5ca', 5);
+          p.image(icon, x + d * 0.21, v - d * 0.21, size - 1);
+        } else p.image(icon, x, v, d * 0.84);
+      }
       g.hit(
         'plot-' + index,
-        rowName(index) + ' ' + (plot ? species[plot.kind] + phases[phase(plot, s.now)] : '空地'),
+        rowName(index) +
+          ' ' +
+          (plot
+            ? species[plot.kind] + phases[phase(plot, s.now)]
+            : blocked.has(index)
+              ? '院子'
+              : '空地') +
+          (badge?.work ? ' · 工地' : badge && !blocked.has(index) ? ' · 附近有院子' : ''),
         x,
         v,
         d,
@@ -195,8 +216,38 @@ export function mapPage(g: Game) {
     : g.seed >= 0
       ? '准备种' + species[g.seed] + grades[g.grade]
       : '空地';
-  const selection = preview ? '准备种 ' + row.length + ' 棵' + species[g.seed] : value;
-  g.text(rowName(g.plot) + '  ' + selection, mid, y + 446, 17, brown, 312);
+  const marker = buildings.get(g.plot);
+  const covered = blocked.has(g.plot);
+  const shortcut = marker && (!covered || (marker.work && marker.piece >= 0));
+  const selection = covered
+    ? marker?.work
+      ? '施工中'
+      : '已搭建 · 收起后可栽树'
+    : preview
+      ? '准备种 ' + row.length + ' 棵' + species[g.seed]
+      : value;
+  g.text(
+    rowName(g.plot) + '  ' + selection,
+    shortcut ? 139 : mid,
+    y + 446,
+    shortcut ? 15 : 17,
+    brown,
+    shortcut ? 202 : 312,
+  );
+  if (shortcut) {
+    const work = marker.work && !covered;
+    g.button(
+      'map-nearby',
+      work ? '去工地' : '看院子',
+      296,
+      y + 446,
+      95,
+      () => g.builder.locate(g, g.plot, work),
+      'milk',
+      40,
+      15,
+    );
+  }
   if (!locked) {
     g.button(
       'select-seed',
@@ -240,27 +291,32 @@ export function mapPage(g: Game) {
   }
   const sow = !item && !locked && g.seed >= 0 && availableStock(s, g.grade, g.seed) > 0;
   g.button(
-    item ? 'locate' : sow ? 'sow' : 'choose',
-    item
-      ? '去树下'
-      : sow
-        ? preview
-          ? '种植 ×' + row.length
-          : g.grade
-            ? '栽种'
-            : '播种'
-        : locked
-          ? '空地'
-          : '选树种',
+    covered ? 'map-build' : item ? 'locate' : sow ? 'sow' : 'choose',
+    covered
+      ? marker?.work
+        ? '去工地'
+        : '看院子'
+      : item
+        ? '去树下'
+        : sow
+          ? preview
+            ? '种植 ×' + row.length
+            : g.grade
+              ? '栽种'
+              : '播种'
+          : locked
+            ? '空地'
+            : '选树种',
     mid,
     y + 507,
     99,
     () => {
-      if (item) g.inspect(g.plot, true);
+      if (covered) g.builder.locate(g, g.plot, marker?.work);
+      else if (item) g.inspect(g.plot, true);
       else if (sow) g.sow();
       else if (!locked) g.openBag();
     },
-    !item && locked ? 'off' : 'green',
+    !item && locked && !covered ? 'off' : 'green',
     47,
     16,
   );
@@ -269,13 +325,15 @@ export function mapPage(g: Game) {
       ? '从所选格向右，跳过果树，只种金色空地'
       : dry.length > 1
         ? '只浇本排的 ' + dry.length + ' 株，不消耗肥料'
-        : n === s.plots.length
-          ? '所有地块都种好了'
-          : locked
-            ? '选择果树，去朋友的树下看看'
-            : g.seed >= 0
-              ? '点空地确认种植，关闭后保留在背包'
-              : '点地块选位置，放大后可以精确选择',
+        : n + blocked.size === s.plots.length && blocked.size
+          ? '收起院里构件可腾出树位'
+          : n === s.plots.length
+            ? '所有地块都种好了'
+            : locked
+              ? '选择果树，去朋友的树下看看'
+              : g.seed >= 0
+                ? '点空地确认种植，关闭后保留在背包'
+                : '点地块选位置，放大后可以精确选择',
     mid,
     y + 553,
     13,

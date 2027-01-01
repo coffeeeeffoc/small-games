@@ -1,3 +1,4 @@
+import { coveredSpot } from './Construction';
 import type { Save } from './Orchard';
 import { uint } from './Crops';
 
@@ -150,7 +151,7 @@ export function arrange(s: Save, id: number, spot: number, remove = false) {
     layout[slot] = 0;
     return true;
   }
-  if (layout[slot] === id) return false;
+  if (layout[slot] === id || (slot < 16 && coveredSpot(s.lot, slot))) return false;
   if (!owned.includes(id)) {
     if (s.coins < item.price) return false;
     s.coins -= item.price;

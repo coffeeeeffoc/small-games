@@ -15,7 +15,66 @@ import {
 import { Geometry, Shape, V, add, smooth, clamp, len, mix, sub, zero } from './Geometry';
 
 import { PetCoat } from './PetCoat';
+import { PawContact } from './Canter';
 import { waterLevel } from './Meadow';
+
+// Repair isolated flipped normals on the retriever's neck before baking
+// occlusion. Only smooth the continuous coat, never a hair ribbon, ear or eye.
+function smoothRuff(
+  p: Float32Array,
+  n: Float32Array,
+  uv: Float32Array,
+  colors: Float32Array,
+  joints: Uint16Array,
+  faces: Uint16Array,
+) {
+  const neighbours = new Map<number, Set<number>>();
+  for (let i = 0; i < p.length / 3; i++) {
+    const x = Math.abs(p[3 * i]),
+      y = p[3 * i + 1],
+      z = p[3 * i + 2];
+    if (
+      x <= 0.024 ||
+      y <= 0.47 ||
+      y >= 0.616 ||
+      z <= 0.165 ||
+      z >= 0.379 ||
+      joints[4 * i] < 36 ||
+      joints[4 * i] > 60
+    )
+      continue;
+    if (
+      colors[4 * i + 3] < 3 ||
+      colors[4 * i + 3] >= 3.5 ||
+      (uv[2 * i] === 0.375 && uv[2 * i + 1] === 0.375)
+    )
+      continue;
+    neighbours.set(i, new Set());
+  }
+  for (let i = 0; i < faces.length; i += 3)
+    for (let j = 0; j < 3; j++) {
+      neighbours
+        .get(faces[i + j])
+        ?.add(faces[i + ((j + 1) % 3)])
+        .add(faces[i + ((j + 2) % 3)]);
+    }
+  const fixes = new Map<number, V>();
+  for (const [i, ring] of neighbours) {
+    if (ring.size < 4) continue;
+    let x = 0,
+      y = 0,
+      z = 0;
+    for (const j of ring) {
+      x += n[3 * j];
+      y += n[3 * j + 1];
+      z += n[3 * j + 2];
+    }
+    const l = Math.hypot(x, y, z);
+    if (l > 0.8 * ring.size && x * n[3 * i] + y * n[3 * i + 1] + z * n[3 * i + 2] < 0.72 * l)
+      fixes.set(i, [x / l, y / l, z / l]);
+  }
+  for (const [i, normal] of fixes) n.set(normal, 3 * i);
+}
 function pigment(a: number, b: number, t: number) {
   const k = smooth(t);
   const channel = (s: number) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
@@ -41,9 +100,12 @@ export type Pose = {
   drink: number;
   wag: number;
   look: number;
+  curve?: number;
+  root?: { pos: V; yaw: number };
   affection?: number;
   dip?: number;
   jaw?: number;
+  pant?: number;
   offer?: number;
 };
 export const still = (): Pose => ({
@@ -60,6 +122,7 @@ export class Rig {
   readonly geometry: Geometry;
   readonly shadow: Geometry;
   private paws: number[];
+  private contacts = new PawContact();
   readonly reach: number;
   readonly speed: { Walk: number; Trot: number; Run: number };
   readonly height: number;
@@ -73,6 +136,7 @@ export class Rig {
   private locals: V[];
   private palette: Float32Array;
   private previous: Bone[] = [];
+  private unplanted: Bone[] = [];
   private plume?: PetCoat;
   private detailed = false;
   private tongue: [number, number, number][] = [];
@@ -230,8 +294,14 @@ export class Rig {
         if (w > 0 && z > m.eye[2] - h * 0.12) this.eyelids.push([i * 4 + 3, 3 + w]);
       } else if (surface === 4) {
         this.eyelids.push([i * 4 + 3, 4]);
+        // Follow the outward-facing optical axis of each curved cornea.
+        // A planar XY pupil sat on the inner corner in a profile view.
         const r = m.eye[0] * (id < 4 ? 0.384 : 0.347);
-        colors[i * 4] = (positions[i * 3] - Math.sign(positions[i * 3]) * m.eye[0]) / r;
+        const side = Math.sign(positions[i * 3]);
+        const forward = positions[i * 3 + 2] - m.eye[2];
+        const right = positions[i * 3] - side * m.eye[0];
+        const horizontal = m.eye[0] * (id < 4 ? 0.42 : 0.409);
+        colors[i * 4] = (right - side * forward * (id < 4 ? 0.34 : 0.245)) / horizontal;
         colors[i * 4 + 1] = (positions[i * 3 + 1] - m.eye[1]) / r;
         colors[i * 4 + 2] = petId;
       } else if (surface === 17) {
@@ -245,7 +315,19 @@ export class Rig {
         sum += weights[i * 4 + j] = v.getUint8(off + 20 + j);
       }
       for (let j = 0; j < 4; j++) weights[i * 4 + j] /= sum || 1;
+      if (surface === 0 && joints[4 * i] === 72 && weights[4 * i] === 1 && colors[4 * i] > 0.9) {
+        // The finest whiskers are thinner than a pixel in the album. Let
+        // the tips fade into the coat instead of flashing pure white.
+        const t = Math.abs(positions[3 * i]) / this.shoulder;
+        const tint =
+          id >= 4
+            ? 0.45 + 0.1 * smooth(t / 0.22)
+            : 0.54 + 0.17 * smooth((t - 0.05) / 0.14) - 0.23 * smooth((t - 0.2) / 0.18);
+        colors.set([tint, tint * 0.928, tint * 0.82], i * 4);
+      }
     }
+    for (let i = 0; i < m.indices; i++, off += 2) indices16[i] = v.getUint16(off, true);
+    if (id === 5) smoothRuff(positions, normals, uvs, colors, joints, indices16);
     // Keep the mouth centre, leg lengths and paws from the locomotion rig.
     // Shape the cheeks, ear bases and chest with continuous weights across
     // material boundaries, including the actual 3-D eyes and whiskers.
@@ -265,24 +347,72 @@ export class Rig {
       const muzzle = smooth((z - e[2]) / (m.nose[2] - e[2]));
       const ear = smooth((y - e[1] - 0.037 * h0) / (0.144 * h0));
       const chest = smooth((z / h0 + 0.27) / 0.68) * smooth((y / h0 - 0.42) / 0.24) * (1 - skull);
-      const gain = dog ? [0.099, 0.269, 0.217, 0.182][id - 4] : [0.034, -0.025, 0.012, 0.025][id];
+      const gain = dog ? [0.157, 0.407, 0.31, 0.278][id - 4] : [0.051, 0.015, 0.031, 0.049][id];
       const belly = smooth((y / h0 - 0.44) / 0.25) * smooth((1.18 - y / h0) / 0.22) * (1 - skull);
       const core = smooth((y / h0 - 0.25) / 0.24) * smooth((1.21 - y / h0) / 0.32) * (1 - skull);
       const toes = (1 - smooth((y / h0 - 0.056) / 0.08)) * smooth((Math.abs(x) / h0 - 0.05) / 0.1);
       positions[j] *=
         1 +
         gain * skull * (1 - muzzle * 0.66 + 0.086 * ear) +
-        (dog ? -0.105 * chest - 0.045 * belly : 0.073 * belly - 0.03 * chest);
+        (dog ? -0.108 * chest - 0.047 * belly : 0.062 * belly - 0.037 * chest);
       // Ease the shelf across the brisket and blend the shoulders into the ribcage.
       positions[j + 2] -=
-        core * smooth((z - bind[4][2] + 0.17 * h0) / (0.29 * h0)) * h0 * (dog ? 0.045 : 0.027);
+        core * smooth((z - bind[4][2] + 0.17 * h0) / (0.29 * h0)) * h0 * (dog ? 0.059 : 0.027);
+      // The visible sternum tapers into the forelegs. Leave the elbow and
+      // pastern on the source locomotion rig, especially for short breeds.
+      const height = y / h0,
+        side = Math.abs(x) / h0;
+      const brisket =
+        smooth((height - 0.43) / 0.23) *
+        smooth((1.04 - height) / 0.28) *
+        smooth((z / h0 - 0.26) / 0.31) *
+        (1 - skull);
+      positions[j + 2] -= h0 * brisket * (dog ? (id === 4 ? 0.031 : 0.071) : 0.077);
+      positions[j] *= 1 - (dog ? 0.087 : 0.126) * brisket;
+      positions[j + 1] += h0 * brisket * (dog ? 0.017 : 0.028);
+      if (id === 5) {
+        // A retriever has a broad cheek, a substantial stop and pendulous
+        // ears. Bring the thin outer edge closer to the jaw and let it fall
+        // below the cheek, without pulling on the ear root or whiskers.
+        const flap =
+          smooth((side - 0.112) / 0.096) *
+          smooth((height - 1.08) / 0.16) *
+          smooth((0.93 - z / h0) / 0.15) *
+          smooth((z / h0 - 0.38) / 0.19);
+        positions[j] *= 1 - 0.19 * flap;
+        positions[j + 1] -= h0 * flap * (0.008 + 0.014 * smooth((1.48 - height) / 0.21));
+        positions[j + 2] -= 0.004 * h0 * flap;
+        const cheek =
+          smooth((height - 1.14) / 0.14) *
+          smooth((1.43 - height) / 0.124) *
+          smooth((z / h0 - 0.59) / 0.26) *
+          smooth((1.058 - z / h0) / 0.151);
+        positions[j] *= 1 + 0.18 * cheek;
+        positions[j + 1] -= h0 * 0.015 * cheek;
+      }
       if (dog && toes > 0 && colors[k + 3] < 3) {
+        if (id === 5 && colors[k + 3] === 0 && y > 0.011 && this.paws.includes(joints[k] / 12)) {
+          // The retriever's separate claws used to poke up through the
+          // dorsal fur. Seat them in the toe, leaving the pads untouched.
+          const root = smooth((y - 0.017) / 0.012);
+          positions[j + 1] -= 0.004 + 0.003 * root;
+          positions[j + 2] -= 0.007;
+          // Pale horn at the base, a slightly darker, worn tip.
+          colors[k] = 0.27 + 0.16 * root;
+          colors[k + 1] = 0.17 + 0.11 * root;
+          colors[k + 2] = 0.088 + 0.065 * root;
+        }
         const facing = clamp(normals[j + 2]);
         for (let axis = 0; axis < 3; axis++)
-          colors[k + axis] = Math.min(0.7, colors[k + axis] + toes * (0.07 + 0.075 * facing));
+          colors[k + axis] = Math.min(0.7, colors[k + axis] + toes * (0.127 + 0.106 * facing));
       }
-      positions[j + 1] += (y - e[1]) * skull * (dog ? 0.105 : 0.028) * (1 - muzzle);
-      if (dog) positions[j + 1] -= 0.018 * h0 * chest;
+      positions[j + 1] += (y - e[1]) * skull * (dog ? 0.204 : 0.028) * (1 - muzzle);
+      if (dog) {
+        positions[j + 1] -= 0.018 * h0 * chest;
+        // More depth behind the brow and a softer transition into the nape.
+        // Keep the nose, open jaw, paw anchors and ball pickup reach intact.
+        positions[j + 2] -= 0.036 * h0 * skull * (1 - muzzle) * smooth((e[2] - z) / (0.154 * h0));
+      }
       if (colors[k + 3] >= 3 && colors[k + 3] < 3.5) {
         // Occlusion under the jaw, in the crook of a leg and beneath the belly.
         const underside = clamp(-normals[j + 1]) * (1 - 0.53 * skull);
@@ -298,15 +428,35 @@ export class Rig {
           0.33 * underChin +
           0.21 * (1 - smooth((socket - 0.44) / 0.65)) +
           0.087 * fold;
-        const rgb = colors[k + 2];
+        let rgb = colors[k + 2];
+        if (petId === 0) {
+          const wave = ((z + y * 0.18) * 38) / h0 + 0.87 * Math.sin(22 * y) + 2 * x;
+          const stripe = smooth(
+            (Math.sin(wave + 0.43 * Math.sin(2.1 * wave + height * 15)) - 0.07) / 0.8,
+          );
+          const back = smooth((y / h0 - 0.35) / 0.51) * (1 - skull);
+          const bands =
+            smooth((z / h0 - 0.05) / 0.26) *
+            smooth((0.61 - height) / 0.26) *
+            smooth((Math.cos(55 * height + 7 * side) - 0.15) / 0.85);
+          rgb = pigment(rgb, 0x873915, stripe * back * 0.53 + bands * 0.52);
+          rgb = pigment(rgb, 0xffdfb2, chest * 0.69 * smooth((0.23 - side) / 0.12));
+        }
+        if (petId === 2) rgb = pigment(rgb, 0xb19c89, 0.28 * chest);
+        if (petId === 5) {
+          const bib = smooth((0.187 - Math.abs(x) / h0) / 0.147) * chest;
+          const under = 1 - smooth((y / h0 - 0.41) / 0.54);
+          rgb = pigment(rgb, 0xf7d398, 0.58 * bib + 0.26 * under);
+          const mantle = smooth((y / h0 - 0.86) / 0.32) * (1 - skull);
+          rgb = pigment(rgb, 0xc68340, mantle * 0.23);
+        }
         const light =
-          (1 - dark) * (0.96 + 0.068 * clamp(normals[j + 1]) + 0.026 * Math.cos((x + y - z) * 81));
+          (1 - dark) * (0.97 + 0.068 * clamp(normals[j + 1]) + 0.014 * Math.cos((x + y - z) * 81));
         const tint = (shift: number) => Math.min(255, Math.round(((rgb >> shift) & 255) * light));
         colors[k + 2] = tint(16) * 65536 + tint(8) * 256 + tint(0);
       }
     }
     this.height = top;
-    for (let i = 0; i < m.indices; i++, off += 2) indices16[i] = v.getUint16(off, true);
     this.geometry = {
       texture: 'fur',
       positions: positions.slice(),
@@ -414,17 +564,23 @@ export class Rig {
         (state.clip === 'Idle' || state.clip === 'Sit') && state.jaw == null ? 1 - state.drink : 0;
       const time = state.clock + this.petId * 1.461;
       const listen = Math.sin(time * 0.86) + 0.44 * Math.sin(time * 2.17);
+      const pant = state.pant ?? 0;
       const sniff = idle * Math.max(0, Math.cos(time * 1.173)) ** 7;
-      if (name === 'Tail1') {
+      const curve = state.curve ?? 0;
+      if (curve && name === 'Hips') {
+        q = spin(turn(-curve * 0.31), q);
+      } else if (curve && (name === 'Spine' || name === 'Chest')) {
+        q = spin(roll(-curve * 0.072), spin(turn(curve * 0.35), q));
+      } else if (name === 'Tail1') {
         const lift = this.id === 4 ? 0.29 : this.id === 7 ? 0.04 : this.id < 4 ? 0.5 : 0.68;
         q = spin(
-          turn(Math.sin(state.clock * 12) * state.wag * 0.54),
+          turn(Math.sin(state.clock * 12) * state.wag * 0.54 - curve * 0.23),
           spin(bend(state.wag * lift), q),
         );
       } else if (name === 'Head') {
         q = spin(
           spin(
-            roll(-0.245 * pat + idle * 0.066 * listen),
+            roll(-0.245 * pat + idle * (0.037 * listen - 0.21 * state.look)),
             turn(state.look + 0.13 * pat + idle * 0.046 * Math.sin(time * 1.24)),
           ),
           spin(
@@ -438,17 +594,30 @@ export class Rig {
           ),
         );
       } else if (name === 'Neck1') {
-        q = spin(bend(idle * (this.id >= 4 ? 0.155 : 0.055)), q);
+        q = spin(
+          turn(state.look * 0.19 * idle + curve * 0.16),
+          spin(bend(idle * (this.id >= 4 ? 0.121 : 0.047)), q),
+        );
       } else if (name === 'Neck2') {
         q = spin(bend(-0.18 * pat - idle * 0.053), q);
       } else if (name === 'Jaw' && this.id >= 4 && idle) {
-        q = spin(bend(0.036 * Math.sin(time * 9.8) - 0.036), q);
+        q = spin(
+          bend(
+            -0.093 +
+              0.103 * pant +
+              (0.008 + 0.041 * pant) * Math.sin(time * 9.4 + 0.42 * Math.sin(time * 0.81)),
+          ),
+          q,
+        );
       } else if (name.startsWith('Ear')) {
         const side = name.endsWith('_L') ? 1 : -1;
         const flick = Math.pow(Math.max(0, Math.cos(time * (1.42 + side * 0.134) + i * 0.41)), 36);
         q = spin(
-          roll(side * (0.061 * idle * listen - 0.14 * flick)),
-          spin(bend(-0.265 * flick + 0.22 * pat + 0.085 * sniff), q),
+          roll(side * (0.043 * idle * listen - 0.14 * flick)),
+          spin(
+            turn(state.look * (this.id < 4 ? 0.57 : 0.19) * idle),
+            spin(bend(-0.265 * flick + 0.22 * pat + 0.085 * sniff), q),
+          ),
         );
       }
       poses.push({ q: spin(parent.q, q), p: add(parent.p, rotate(parent.q, this.locals[i])) });
@@ -483,6 +652,18 @@ export class Rig {
         if (name.startsWith('Hind_Upper')) b.p[1] -= drop;
         if (name.startsWith('Hind_Lower')) b.p[1] -= drop * 0.29;
       } else b.p[1] -= drop;
+    }
+    // A relaxed sitting animal reaches its head a little forward of its
+    // forepaws. Translate the whole facial rig together to keep the jaw,
+    // corneas and ear bases attached while the neck takes up the reach.
+    const h = this.shoulder,
+      cat = this.id < 4;
+    const amount = 1 + 0.06 * Math.sin(clock * 1.7 + this.petId);
+    for (let i = 4; i < bones.length; i++) {
+      const neck = i === 4 ? 0.18 : i === 5 ? 0.6 : i <= 7 || /^(Eye|Ear)/.test(names[i]) ? 1 : 0;
+      if (!neck) continue;
+      bones[i].p[2] += neck * h * (cat ? 0.054 : this.id === 4 ? 0.033 : 0.086) * amount;
+      bones[i].p[1] -= neck * h * (cat ? 0.006 : 0.023) * amount;
     }
     if (this.id < 4)
       this.curlTail(
@@ -626,14 +807,17 @@ export class Rig {
   update(state: Pose, dt: number) {
     const bones = this.sample(state);
     if (this.was !== state.clip && this.previous.length) {
-      this.old = this.previous;
+      this.old = this.unplanted;
       this.blendTime = state.clip === 'Sit' || this.was === 'Sit' ? 0.34 : 0.145;
       this.transition = this.blendTime;
     }
     this.was = state.clip;
     this.transition = Math.max(0, this.transition - dt);
     const lap = state.dip ? this.lap(0, true) : state.drink ? this.lap(state.clock) : null;
-    const breathe = Math.sin(state.clock * 2.75) * 0.0023;
+    const breathe =
+      Math.sin(state.clock * (this.id < 4 ? 2.68 : 2.06) + this.petId * 1.41) *
+      this.shoulder *
+      0.007;
     for (let i = 0; i < bones.length; i++) {
       const b = bones[i];
       const adjust = (to: Bone, k: number) => {
@@ -656,30 +840,63 @@ export class Rig {
         b.p = add(head.p, rotate(head.q, this.locals[7]));
         b.q = spin(head.q, bend(state.jaw));
       }
-      skinMatrix(this.palette, i * 12, b, this.meta.bind[i]);
     }
+    // Preserve the sampled pose, before foot locking, for the next clip
+    // transition. A planted foot must never be corrected a second time.
+    this.unplanted = bones;
+    if (
+      state.root &&
+      this.id >= 4 &&
+      (state.clip in this.speed || (state.clip === 'Idle' && state.jaw == null)) &&
+      !state.dip &&
+      !state.drink &&
+      !state.rest
+    ) {
+      this.unplanted = bones.slice();
+      for (const j of this.paws)
+        for (let k = j - 2; k <= j; k++) this.unplanted[k] = { ...bones[k] };
+      this.contacts.plant(
+        bones,
+        this.paws,
+        this.meta.bind,
+        state.root,
+        state.curve ?? 0,
+        this.shoulder,
+      );
+    } else this.contacts.reset();
+    for (let i = 0; i < bones.length; i++)
+      skinMatrix(this.palette, i * 12, bones[i], this.meta.bind[i]);
     this.muzzle = this.nose(bones);
     this.grip = this.nose(bones, this.bite);
     this.face = mix(bones[6].p, this.muzzle, 0.39);
     this.previous = bones;
     this.ground(bones);
-    const pulse = Math.sin(state.clock * 9.8 + this.petId * 1.461);
+    const pant = state.pant ?? (state.clip === 'Run' ? 1 : 0);
+    const breathing = state.clock + this.petId * 1.461;
+    const pulse = Math.sin(breathing * 9.4 + 0.42 * Math.sin(breathing * 0.81));
     const tuck =
       state.rest ||
       (state.jaw != null
         ? 1
-        : state.clip === 'Idle' || state.clip === 'Sit'
-          ? 0.153 + 0.077 * pulse
-          : 0) *
+        : state.clip === 'Bark'
+          ? 0
+          : 0.92 - 0.72 * pant + (0.018 + 0.091 * pant) * pulse) *
         (1 - state.drink);
     for (const [j, y, z] of this.tongue) {
       const tip = smooth((this.meta.nose[1] - y) / (0.136 * this.shoulder));
-      this.vertices[j + 1] = y + this.shoulder * tip * 0.066 * tuck;
-      this.vertices[j + 2] = z - this.shoulder * tip * 0.048 * tuck;
+      this.vertices[j + 1] = y + this.shoulder * tip * 0.079 * tuck;
+      this.vertices[j + 2] = z - this.shoulder * tip * 0.089 * tuck;
     }
-    const beat = 4.18 + 0.39 * Math.sin(this.petId * 3.13);
-    const blink = clamp(
-      1 - Math.abs(((state.clock + this.petId * 0.49) % beat) - beat * 0.88) * 10,
+    const beat = 4.47 + 0.53 * Math.sin(this.petId * 1.78);
+    const t = (state.clock + this.petId * 0.73) % (beat * 3);
+    const lid = (a: number, width: number) =>
+      smooth(1 - Math.abs(a) / (a < 0 ? width * 0.48 : width));
+    const duration = this.id < 4 ? 0.203 : 0.139;
+    const blink = Math.max(
+      lid(t - beat * 0.73, duration),
+      lid(t - beat * 1.91, 0.122),
+      lid(t - beat * 2.56, duration),
+      0.71 * lid(t - beat * 2.56 - 0.32, 0.129),
     );
     this.skin(Math.max(state.rest, blink, (state.affection || 0) * (this.id < 4 ? 1 : 0.86)));
   }

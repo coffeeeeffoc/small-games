@@ -290,10 +290,10 @@ it('only passes one well-formed orchard postcard to the visitor', () => {
   expect(publicGameQuery(id, short + extra)).toBe('');
 });
 
-it('routes a full orchard as a single public snapshot with and without the cultivar extension', () => {
+it('routes a full orchard with optional cultivars and yard chunks as a single public snapshot', () => {
   const id = 'my-orchard';
-  const { query, extended } = fullOrchardCards();
-  for (const snapshot of [query, extended]) {
+  const { query, extended, snapshots, brokenYards } = fullOrchardCards();
+  for (const snapshot of snapshots) {
     const hash = gameRouteHash(id, snapshot + '&dev=1&session=private&coins=100');
     expect(hash).toBe('#/games/' + id + '?' + snapshot);
     const url = new URL(standaloneGameEntry(id, parseGameRoute(hash)!.search), entry);
@@ -306,6 +306,7 @@ it('routes a full orchard as a single public snapshot with and without the culti
     query + '&grove=extra',
     query + 'too-long',
     query + '%26secret',
+    ...brokenYards,
   ]) {
     expect(publicGameQuery(id, invalid)).toBe('');
   }

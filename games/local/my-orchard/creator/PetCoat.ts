@@ -194,15 +194,15 @@ export class PetCoat {
       ];
       const tangent = unit(along(dir, normal, -dot(dir, normal)));
       const across = unit(cross(normal, tangent));
-      const drape = long ? 0.048 : dog ? 0.036 : petId === 2 ? 0.033 : 0.025;
+      const drape = long ? 0.052 : dog ? 0.036 : petId === 2 ? 0.033 : 0.025;
       const rough =
         (0.57 + 0.64 * rng()) *
         (1 - 0.67 * face) *
         (1 - 0.47 * sleeve) *
-        (1 - 0.34 * head + 0.14 * chest + 0.47 * tail);
+        (1 - 0.34 * head + (long ? 0.43 : 0.14) * chest + 0.47 * tail);
       const length = h * drape * rough;
       const width = length * (0.036 + 0.045 * rng()) * (detailed ? 1 : 1.23);
-      const lean = 0.152 + rng() * 0.191;
+      const lean = 0.126 + rng() * 0.163;
       const from = along(pos, normal, -0.099 * length);
       const tip = along(
         along(along(pos, tangent, length), normal, lean * length),
@@ -210,7 +210,7 @@ export class PetCoat {
         length * (rng() - 0.5) * 0.34,
       );
       const tint = mix(unpack(c[4 * a + 2]), mix(unpack(c[4 * b + 2]), unpack(c[4 * d + 2]), s), t);
-      const packed = pack(tint, 0.905 + 0.155 * rng());
+      const packed = pack(tint, 0.93 + 0.118 * rng());
       const mask = clamp(
         (A * (c[4 * a + 3] % 32) + B * (c[4 * b + 3] % 32) + D * (c[4 * d + 3] % 32) - 3) / 0.45,
       );
@@ -219,7 +219,7 @@ export class PetCoat {
       for (const d of [-1, 1]) {
         point(
           along(from, across, d * width),
-          unit(along(normal, across, -d * 0.12)),
+          unit(along(normal, across, -d * 0.055)),
           packed,
           petId >= 8 ? 0.11 * mask : mask,
           u,
@@ -230,7 +230,7 @@ export class PetCoat {
       }
       point(
         tip,
-        unit(along(normal, tangent, -0.21)),
+        unit(along(normal, tangent, -0.08)),
         packed,
         petId >= 8 ? 0.11 * mask : mask,
         u,

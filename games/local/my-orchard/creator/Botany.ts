@@ -835,7 +835,39 @@ function wind(mesh: Geometry) {
   if (mesh.texture !== 'shadow')
     for (let i = 3; i < mesh.colors.length; i += 4) mesh.colors[i] += 256;
 }
+// A miniature sapling in the occupied square is legible from above.
+// The live orchard stays cached at full size while the player works.
+function surveyTree() {
+  const g = new Shape('solid');
+  g.rod([0, 0, 0], [0, 0.36, 0], 0.087, 0.048, rgb(0x946335), 8);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * turn) / 5;
+    g.rod(rad(a, 0.075, 0.06), rad(a, 0.23, 0.017), 0.045, 0.02, rgb(0x8b5c31), 6);
+    const top = rad(a, 0.208, 0.358 + i * 0.033);
+    g.rod([0, 0.18, 0], top, 0.031, 0.017, rgb(0x774b24), 5);
+    g.globe(
+      top,
+      [0.227, 0.165, 0.209],
+      rgb([0x699c2f, 0x598421, 0x7fa536, 0x80ad38, 0x638c1c][i]),
+      9,
+      6,
+    );
+  }
+  g.globe([0, 0.58, 0], [0.28, 0.165, 0.24], rgb(0x92b93a), 9, 6);
+  return g.finish();
+}
 export class Grove {
+  private marker?: Geometry;
+  survey(plots: (Tree | null)[], inFrame: ReturnType<typeof frustum>) {
+    const models: Model[] = [];
+    plots.forEach((t, i) => {
+      if (!t) return;
+      const pos = atPlot(i);
+      if (inFrame(pos, [0.51, 0.78, 0.51]))
+        models.push(instance((this.marker ??= surveyTree()), pos, i * 2.4));
+    });
+    return models;
+  }
   // Close inspection always uses the detailed crown. Distant leaves on
   // a small software framebuffer can share the existing mid-range sprays.
   detailedNeighbours = 2;

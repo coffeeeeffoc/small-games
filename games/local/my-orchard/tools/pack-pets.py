@@ -373,6 +373,82 @@ def animation_data(g,read,n):
     return metadata,b''.join(data)
 
 
+def mend_paws(vertices, indices):
+    """Cap tiny closed contours in the retriever's coat, leaving the ankle sockets open."""
+    from collections import Counter, defaultdict
+
+    def point(i):
+        return struct.unpack_from('<hhh', vertices, i * 25)
+
+    # An edge belonging to just one triangle is on a boundary. Follow it
+    # backwards so the added coat faces keep the surrounding winding.
+    edges = Counter()
+    for a, b, c in struct.iter_unpack('<HHH', indices):
+        if vertices[25 * a + 24] < 32:
+            continue
+        for u, v in ((a, b), (b, c), (c, a)):
+            if point(u)[1] < 1750 and point(v)[1] < 1750:
+                edges[u, v] += 1
+
+    links = defaultdict(list)
+    for (a, b), n in edges.items():
+        if n == 1 and not edges[b, a]:
+            links[b].append(a)
+
+    def span(a, b):
+        return sum((x - y)**2 for x, y in zip(point(a), point(b)))
+
+    # Pinched seams can have two openings sharing a vertex. Do not bridge
+    # the ankle itself. Only follow short rings up to 25 mm across.
+    def small(path):
+        for i in links.get(path[-1], ()):
+            if i == path[0] and len(path) >= 3:
+                yield path.copy()
+            elif (i > path[0] and i not in path and len(path) < 18
+                  and all(span(i, j) < 625**2 for j in path)):
+                yield from small(path + [i])
+
+    def outward(face):
+        a, b, c = map(point, face)
+        u = [x - y for x, y in zip(b, a)]
+        v = [x - y for x, y in zip(c, a)]
+        normals = [struct.unpack_from('<bbb', vertices, i * 25 + 6) for i in face]
+        normal = [sum(cs) for cs in zip(*normals)]
+        cross = [u[i-2] * v[i-1] - u[i-1] * v[i-2] for i in range(3)]
+        return sum(x * y for x, y in zip(cross, normal)) > 0
+
+    caps = bytearray()
+    for start in sorted(links):
+        for loop in small([start]):
+            if min(point(i)[1] for i in loop) < 212:
+                continue
+            if any(edges[loop[i-1], j] for i, j in enumerate(loop)):
+                continue
+            # Thin slits close best with short diagonals. Skip existing
+            # edges or triangles that would fold into the foot.
+            cap = []
+            while len(loop) > 2:
+                candidates = []
+                for i, c in enumerate(loop):
+                    a, b = loop[i-2], loop[i-1]
+                    if len(loop) > 3 and (edges[a, c] or edges[c, a]):
+                        continue
+                    if outward((a, b, c)):
+                        candidates.append((span(a, c), i))
+                if not candidates:
+                    break
+                _, k = min(candidates)
+                cap.append((loop[k-2], loop[k-1], loop[k]))
+                loop.pop(k - 1)
+            else:
+                for a, b, c in cap:
+                    edges[a, b] += 1
+                    edges[b, c] += 1
+                    edges[c, a] += 1
+                    caps.extend(struct.pack('<HHH', a, b, c))
+    return indices + caps
+
+
 def make(index, path):
     g,read,sha=load_glb(path)
     skin=g['skins'][0]
@@ -471,6 +547,8 @@ def make(index, path):
     assert count<65536
     vertex,ix=b''.join(vertices),b''.join(indices)
     assert len(vertex)==count*25
+    if index == 5:
+        ix = mend_paws(vertex, ix)
     metadata.update(count=count,indices=len(ix)//2)
     text=json.dumps(metadata,separators=(',',':')).encode()
     blob=struct.pack('<I',len(text))+text+vertex+ix+animation

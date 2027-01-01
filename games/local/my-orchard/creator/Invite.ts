@@ -1,4 +1,5 @@
 import { validLayout } from './Collection';
+import { capacity, type Piece } from './Joinery';
 import {
   earlyFruit,
   smallCrop,
@@ -51,7 +52,40 @@ function decode(code: string) {
 function check(bytes: number[]) {
   return bytes.reduce((c, b) => (c * 31 + b) & 255, 0);
 }
-export function postcard(s: Save) {
+// Completed pieces only. The yard has its own version and a check byte
+// bound to this exact postcard. Stock, prices and work sites stay local.
+function encodeYard(pieces: Piece[], base: string) {
+  const data = [1, pieces.length];
+  for (const p of pieces) {
+    data.push(
+      p.k * 2 + Number(!!p.off),
+      p.r * 64 + p.c * 16 + ((p.x + 22) >> 2),
+      ((p.x + 22) & 3) * 64 + p.z + 18,
+    );
+  }
+  data.push(check([...Array.from(base, (c) => c.charCodeAt(0)), ...data]));
+  return encode(data).slice(2);
+}
+function readYard(yard: string, base: string) {
+  const data = decode('v2' + yard);
+  if (data[0] !== 1 || data[1] < 1 || data[1] > capacity || data.length !== 3 + data[1] * 3)
+    return null;
+  if (data.pop() !== check([...Array.from(base, (c) => c.charCodeAt(0)), ...data])) return null;
+  const pieces: Piece[] = [];
+  for (let j = 2; j < data.length; j += 3) {
+    const [a, b, c] = data.slice(j, j + 3);
+    pieces.push({
+      k: a >> 1,
+      r: b >> 6,
+      c: (b >> 4) & 3,
+      x: ((b & 15) << 2) + (c >> 6) - 22,
+      z: (c & 63) - 18,
+      ...(a & 1 ? { off: true } : {}),
+    });
+  }
+  return pieces;
+}
+export function postcard(s: Save, includeYard = true) {
   // The original form contains one cat and one dog. Keep that form when
   // possible. Otherwise store the entire roster and pack the two favourites
   // in the unused high bits of the appearance byte, without growing the code.
@@ -138,10 +172,12 @@ export function postcard(s: Save) {
     bytes.push(...s.collection.layout);
   }
   bytes.push(check(bytes));
-  const card = encode(bytes);
-  if (!high.some(Boolean)) return card;
-  high.push(check([...bytes, ...high]));
-  return card + '~' + encode(high).slice(2);
+  let card = encode(bytes);
+  if (high.some(Boolean)) {
+    high.push(check([...bytes, ...high]));
+    card += '~' + encode(high).slice(2);
+  }
+  return includeYard && s.lot.pieces.length ? card + '.' + encodeYard(s.lot.pieces, card) : card;
 }
 export function readCard(code: unknown, now = Date.now()): Save | null {
   if (typeof code !== 'string') return null;
@@ -170,8 +206,14 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
       return null;
     }
   }
-  if (!/^v2[A-Za-z0-9_-]{10,484}(?:~[A-Za-z0-9_-]{42,58})?$/.test(code)) return null;
-  const [base, extension] = code.split('~');
+  if (
+    !/^v2[A-Za-z0-9_-]{10,484}(?:~[A-Za-z0-9_-]{42,58})?(?:\.(?:[A-Za-z0-9_-]{4}){2,241})?$/.test(
+      code,
+    )
+  )
+    return null;
+  const [card, yard] = code.split('.');
+  const [base, extension] = card.split('~');
   const bytes = decode(base);
   if (encode(bytes) !== base) return null;
   const high = extension ? decode('v2' + extension) : [];
@@ -298,32 +340,97 @@ export function readCard(code: unknown, now = Date.now()): Save | null {
     }
   }
   s.plots = plots;
+  if (yard) {
+    const pieces = readYard(yard, card);
+    if (!pieces) return null;
+    s.lot.pieces = pieces;
+  }
+  s.lot.stock.fill(0);
   return plots.length === size && valid(s) ? asVisitor(s) : null;
 }
 // Each H5 public share field is capped at 256 characters. Older builds can
-// still open the base garden, ignoring the additional cultivar information.
+// still open the base garden, ignoring the cultivar and yard information.
 export function publicCard(code: string) {
-  const [card, cultivars] = code.split('~');
-  return cultivars ? { card, cultivars } : { card };
+  const [base, yard] = code.split('.');
+  const [card, cultivars] = base.split('~');
+  return { card, ...(cultivars ? { cultivars } : {}), ...(yard ? { yard } : {}) };
 }
+export const yardKeys = ['yard', 'yard2', 'yard3', 'yard4'];
+const chunk = 244;
 export function shareFields(code: string) {
-  const { card, cultivars } = publicCard(code);
+  const { card, cultivars, yard } = publicCard(code);
+  const fields: Record<string, string> = {};
+  if (yard)
+    yardKeys.forEach((key, i) => {
+      if (i * chunk < yard.length) fields[key] = yard.slice(i * chunk, (i + 1) * chunk);
+    });
   return {
     visit: card.slice(0, 250),
     ...(card.length > 250 ? { grove: card.slice(250) } : {}),
     ...(cultivars ? { cultivars } : {}),
+    ...fields,
   };
 }
-export function joinFields(first: unknown, rest?: unknown, cultivars?: unknown) {
+export function shareQuery(code: string) {
+  return Object.entries(shareFields(code))
+    .map(([key, value]) => key + '=' + value)
+    .join('&');
+}
+// Old readers can still open the original garden and skip the extra fields.
+export function clipboardCard(code: string) {
+  return code.includes('.') ? '?' + shareQuery(code) : code;
+}
+export function joinFields(
+  first: unknown,
+  rest?: unknown,
+  cultivars?: unknown,
+  parts: unknown[] = [],
+) {
   if (typeof first !== 'string') return '';
+  if (!/^[A-Za-z0-9_-]{1,250}$/.test(first)) return 'invalid';
   if (
     rest != null &&
-    (typeof rest !== 'string' || !rest || first.length !== 250 || !first.startsWith('v2'))
+    (typeof rest !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,236}$/.test(rest) ||
+      first.length !== 250 ||
+      !first.startsWith('v2'))
   )
     return 'invalid';
-  if (cultivars != null && (typeof cultivars !== 'string' || !cultivars || !first.startsWith('v2')))
+  if (
+    cultivars != null &&
+    (typeof cultivars !== 'string' ||
+      !/^[A-Za-z0-9_-]{42,58}$/.test(cultivars) ||
+      !first.startsWith('v2'))
+  )
     return 'invalid';
-  return first + (rest || '') + (cultivars ? '~' + cultivars : '');
+  let yard = '';
+  for (const [i, part] of parts.entries()) {
+    if (part == null) continue;
+    if (
+      typeof part !== 'string' ||
+      !/^(?:[A-Za-z0-9_-]{4}){1,61}$/.test(part) ||
+      !first.startsWith('v2') ||
+      i >= yardKeys.length ||
+      yard.length !== i * chunk
+    )
+      return 'invalid';
+    yard += part;
+  }
+  if (yard && (yard.length < 8 || yard.length > 4 * (capacity + 1))) return 'invalid';
+  return first + (rest || '') + (cultivars ? '~' + cultivars : '') + (yard ? '.' + yard : '');
+}
+export function fromQuery(fields: (key: string) => string[]) {
+  const [first, rest, cultivars, ...pieces] = ['visit', 'grove', 'cultivars', ...yardKeys].map(
+    fields,
+  );
+  if (first.length !== 1 || [rest, cultivars, ...pieces].some((group) => group.length > 1))
+    return 'invalid';
+  return joinFields(
+    first[0],
+    rest[0],
+    cultivars[0],
+    pieces.map((group) => group[0]),
+  );
 }
 export function pasted(text: string) {
   const s = text.trim();
@@ -331,10 +438,5 @@ export function pasted(text: string) {
   const parts = s.split(/[?&#]/);
   const fields = (name: string) =>
     parts.filter((x) => x.startsWith(name + '=')).map((x) => x.slice(name.length + 1));
-  const visits = fields('visit'),
-    rest = fields('grove'),
-    cultivars = fields('cultivars');
-  return visits.length === 1 && rest.length < 2 && cultivars.length < 2
-    ? joinFields(visits[0], rest[0], cultivars[0])
-    : 'invalid';
+  return fromQuery(fields);
 }

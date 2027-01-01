@@ -1,4 +1,5 @@
 // Wall-clock time is in ms. Geometry is in metres. Stable plot numbers are row-major.
+import { designs, dirs, type Lot } from './Joinery';
 export const columns = 12;
 export const initialRows = 10;
 export const maxRows = 14;
@@ -81,17 +82,37 @@ export const total = (a: number[]) => a.reduce((sum, n) => sum + n, 0);
 export const plantCount = (s: { plots: Plot[] }) => s.plots.reduce((n, p) => n + Number(!!p), 0);
 // Each unused bag reserves a plot. A batch must fit in land the player
 // already owns. This also covers surprise seeds and pre-upgrade inventory.
-export const seedRoom = (s: {
-  plots: Plot[];
-  seeds: number[];
-  saplings?: number[];
-  adults?: number[];
-  wildSeeds?: number;
-}) =>
+type BuiltLand = { lot?: Lot };
+export function occupiedPlots(s: BuiltLand & { plots: Plot[] }) {
+  const blocked = new Set<number>();
+  if (!s.lot) return blocked;
+  const cover = (x: number, z: number) => {
+    if (x % 4 || z % 4) return;
+    const index = origin + x / 4 + (z / 4) * columns;
+    if (index >= 0 && index < s.plots.length) blocked.add(index);
+  };
+  const mark = ({ x, z, k, r }: Lot['pieces'][number]) => {
+    cover(x, z);
+    if (designs[k].layer === 'edge') cover(x + dirs[r][0], z + dirs[r][1]);
+  };
+  s.lot.pieces.forEach(mark);
+  s.lot.job?.pieces.forEach(mark);
+  return blocked;
+}
+export const seedRoom = (
+  s: BuiltLand & {
+    plots: Plot[];
+    seeds: number[];
+    saplings?: number[];
+    adults?: number[];
+    wildSeeds?: number;
+  },
+) =>
   Math.max(
     0,
     s.plots.length -
       plantCount(s) -
+      occupiedPlots(s).size -
       total(s.seeds) -
       total(s.saplings ?? []) -
       total(s.adults ?? []) -

@@ -97,6 +97,9 @@ export enum Surface {
   Bronze = 18.27,
   Snow = 18.39,
   Shade = 9.2,
+  Mark = 9.34,
+  Flame = 9.43,
+  Sail = 0.082,
   Peel = 15.25,
   Herb = 10.09,
   Needles = 10.22,
@@ -149,6 +152,7 @@ export type Frame = {
   lamp: number;
   focus?: number;
   reflectPond?: boolean;
+  lights?: [number, number, number, number][];
 };
 export const near = 0.009,
   far = 155;

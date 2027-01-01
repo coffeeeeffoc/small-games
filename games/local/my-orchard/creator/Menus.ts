@@ -129,10 +129,11 @@ export function drawMenu(g: Game) {
     case 'expand':
       return extension(g);
     case 'basket': {
+      const back = () => (g.builder.funding ? g.builder.show(g, 'bill') : g.play());
       const rows = s.basket.map((n, i) => ({ n, i })).filter((row) => row.n);
       const pages = Math.ceil(rows.length / 7);
       const h = 240 + Math.max(2, Math.min(7, rows.length)) * 43 + (pages > 1 ? 50 : 0),
-        y = g.panel('我的果篮', h, () => g.play());
+        y = g.panel('我的果篮', h, back);
       g.text('摘下的果子可以一直存着', mid, y + 63, 15);
       if (!rows.length) {
         p.image('art8', mid, y + 121, 104);
@@ -176,6 +177,7 @@ export function drawMenu(g: Game) {
               g.audio('coin');
               g.go('receipt');
             },
+            g.builder.funding,
           );
         },
         'green',
@@ -185,11 +187,16 @@ export function drawMenu(g: Game) {
       break;
     }
     case 'receipt': {
-      const y = g.panel('卖掉啦', 362, () => g.play());
+      const back = () => (g.builder.funding ? g.builder.show(g, 'bill') : g.play());
+      const y = g.panel('卖掉啦', 362, back);
       p.image('art9', mid, y + 111, 100);
       g.text('+ ' + g.receipt + ' 金币', mid, y + 193, 27, '#a55016');
       g.text('现在有 ' + s.coins + ' 金币', mid, y + 235);
-      g.button('continue', '回果园', 117, y + 301, 133, () => g.play(), 'milk');
+      if (g.builder.funding) {
+        g.button('continue', '回备料清单', mid, y + 301, 203, back);
+        break;
+      }
+      g.button('continue', '回果园', 117, y + 301, 133, back, 'milk');
       g.button('plant', '去商店', 269, y + 301, 147, () => g.shop());
       break;
     }
@@ -328,10 +335,39 @@ export function drawMenu(g: Game) {
         y + 224,
         18,
       );
-      g.text('走进园里看风景，能逗宠物，不能摘果', mid, y + 259, 15);
+      g.text(
+        garden.lot.pieces.length
+          ? '庭院已搭 ' + garden.lot.pieces.length + ' 件 · 能逗宠物，不能摘果或拆建'
+          : '走进园里看风景，能逗宠物，不能摘果',
+        mid,
+        y + 259,
+        15,
+        brown,
+        311,
+      );
       if (visit) g.button('visit', '去逛逛', mid, y + 336, 204, () => g.arrive());
       else {
-        g.button('share', '邀请朋友来玩', mid, y + 326, 214, () => void g.share());
+        const copy = g.host.canCopyCode;
+        g.button(
+          'share',
+          '邀请朋友来玩',
+          copy ? 121 : mid,
+          y + 326,
+          copy ? 154 : 214,
+          () => void g.share(),
+        );
+        if (copy)
+          g.button(
+            'copy-yard',
+            '复制果园码',
+            275,
+            y + 326,
+            133,
+            () => void g.share(true),
+            'milk',
+            46,
+            16,
+          );
         g.button(
           'preview',
           '看看朋友的视角',
@@ -371,7 +407,13 @@ export function drawMenu(g: Game) {
       if (g.host.buzz) settings.push(['轻震反馈', 'buzz']);
       settings.forEach(([label, key], i) => {
         const cy = y + 87 + i * (settings.length === 4 ? 58 : 78);
-        g.text(label, 107, cy, 17);
+        g.p.image(
+          { music: '@music', sound: '@sound', reduced: '@motion', buzz: '@vibrate' }[key],
+          76,
+          cy,
+          39,
+        );
+        g.caption(label, 143, cy, 15, 91);
         g.button(
           key,
           s[key] ? '开启' : '关闭',
@@ -389,7 +431,8 @@ export function drawMenu(g: Game) {
           15,
         );
       });
-      g.text('视角灵敏度', 98, y + 319, 16);
+      g.p.image('@sliders', 76, y + 319, 36);
+      g.caption('灵敏度', 134, y + 319, 14, 65);
       g.button(
         'slower',
         '−',
@@ -419,7 +462,9 @@ export function drawMenu(g: Game) {
         40,
         20,
       );
-      g.text('昼夜', 90, y + 375, 17);
+      g.p.image('sun', 77, y + 375, 33);
+      g.p.image('moon', 99, y + 382, 26);
+      g.caption('昼夜', 139, y + 375, 14, 59);
       g.button(
         'theme',
         s.collection.layout[19] ? '恢复默认时光' : ['跟随时间', '白天', '星夜'][s.light],
@@ -475,23 +520,29 @@ export function drawMenu(g: Game) {
     }
     case 'help': {
       const y = g.panel('果园小贴士', 598, () => g.go('settings'));
-      [
-        '左杆移动，拖动环顾，骑乘划船可切视角',
-        '双指捏合缩放，转动或平移双指看四周',
-        '左侧有邀请、手账、转盘、首页和背包',
-        '右侧从上到下：图鉴、牧场、鱼塘、小屋',
-        '点树靠近，拖动绕树，点熟果采摘',
-        '点找果子对准一颗，双指或滚轮放大',
-        '图鉴查天数，商店买种子、树苗或成树',
-        '点背包选树种，再到地图点空地种下',
-        '初次挂果三颗，商店可加速全园时间',
-        '点伙伴选一只，抛球后等它叼回来',
-        '邀请朋友进园赏景，宠物可过来、绕圈',
-        '手账领日周奖励，侧边转盘每天免费转',
-        '点天气开新园，切换后原园继续生长',
-        '联网点排行查名次，开放后可互访点赞',
-        '点首页返回，点赏景收起操作界面',
-      ].forEach((item, i) => g.text(item, mid, y + 71 + i * 31, 15, brown, 312));
+      g.caption('按住图标看说明，滑出按钮再松手可取消', mid, y + 61, 14, 315);
+      const pairs = [
+        ['@steps', '@eye', '左杆走动，拖动环顾，双指缩放'],
+        ['@orchard', 'lens', '点树靠近，用放大镜找熟果，点果采摘'],
+        ['art8', 'market', '卖出果篮里的水果，去商店买树种'],
+        ['satchel', 'map', '背包选种，在地图上点空地栽种'],
+        ['@work', '@store', '锤子打开搭建图册，工具箱买建材'],
+        ['@shift', '@select', '整理院子，框选喜欢的组合存成图纸'],
+        ['@globe', 'art9', '点地球开新园，金币共享，果树各自长'],
+        ['paw', 'cmdfetch', '点爪印找伙伴，抛球后等它叼回来'],
+        ['barn', 'koi', '逛牧场、骑马，去鱼塘喂鱼划船'],
+        ['hut', '@bed', '小屋里听音乐、写日记、躺下休息'],
+        ['book', 'wheel', '手账领每日和每周奖励，转盘每天免费'],
+        ['art13', 'cup', '邀请朋友赏景，联网查排行、互访点赞'],
+        ['sign', '@landscape', '路牌回首页，风景图收起界面'],
+      ];
+      pairs.forEach(([a, b, t], i) => {
+        const cy = y + 95 + i * 34;
+        if (i % 2 === 0) g.rect(mid, cy, 317, 33, '#fff9ece8', 9);
+        g.p.image(a, 58, cy, 28);
+        g.p.image(b, 88, cy, 28);
+        g.caption(t, 226, cy, 13, 239);
+      });
       g.button('learn', '去试试看', mid, y + 547, 211, () => {
         g.guidance = true;
         g.play();

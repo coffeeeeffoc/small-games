@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的果园 · 搭建效果图</title>
+<style>
+*{box-sizing:border-box}
+body{font:700 16px system-ui;color:#fff9e9;background:#234431;margin:24px auto;max-width:1610px;text-align:center}
+main{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
+article{width:390px;height:844px;position:relative;display:grid;place-items:center;color:#543520;background:center / cover url('../../publishing/gameplay/screenshots/walk.jpg')}
+section,footer{width:372px;padding:5px 26px 30px;background:center / 100% 100% url('../../creator/art/paper.png');display:flex;flex-direction:column;gap:14px}
+section{height:624px;box-shadow:0 0 0 100vmax #172a2566;clip-path:inset(-110px -9px)}
+header{width:240px;line-height:76px;background:center/contain no-repeat url('../../creator/art/plank.png');color:ivory;font-size:23px;align-self:center;margin:-24px auto 0;text-shadow:0 1px 3px #623420}
+nav,aside{display:flex;justify-content:space-evenly;gap:6px;align-items:center}
+div{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+span{font-size:16px;border:2px solid #dcb777;border-radius:16px;background:#fff8e9;padding:12px 2px;line-height:27px}
+small,b{display:block;font-size:14px;color:#3e7026}
+a{display:inline-grid;place-items:center;min-height:45px;min-width:54px;flex:1;border-radius:24px;color:#543520;background:#fff1d0;text-decoration:none;border:2px solid #fffae0;box-shadow:0 3px 0 #945e33,0 5px 5px #341c1377;padding:0 8px}
+a:last-child,span.active{background:#6b982c;color:#fff8eb}
+section>nav:last-child{margin-top:auto}
+img{width:42px;vertical-align:middle;margin-right:4px}
+#site{background:linear-gradient(#3f612852,#5f743110),url('../../creator/art/terrain.jpg') 0 0/4400px 2200px}
+footer{position:absolute;bottom:9px;border-radius:22px;background:#fff1d0f5;border:2px solid #ca9c61;padding:14px}
+aside{position:absolute;top:21px;width:360px}
+label{color:ivory;font-size:14px;border-radius:20px;background:#2d261bdc;padding:8px 14px}
+article>label{position:absolute;bottom:214px}
+article{overflow:hidden;border-radius:21px}
+article:target{outline:3px solid #ffe397}
+a,span{color:#826447;font-size:15px;font-weight:500}
+a{grid-auto-flow:column;justify-content:center;gap:4px}
+a:focus-visible{outline:3px solid #265514}
+.mark{display:inline-block;vertical-align:middle;height:32px;width:32px;flex:none;background:url('../../creator/art/signs.png') 0 0/1200% 1200%}
+span .mark{width:46px;height:46px;margin-right:4px}
+#book span{padding:4px 0}#book small{line-height:20px}
+#book nav:first-of-type a{min-width:0;padding:0}
+nav a{white-space:nowrap;padding:0 5px}
+nav.choice a{background:#fff1d0;color:#826447;padding:0 3px;font-size:14px}
+nav.choice a[aria-pressed=true]{background:#6b982c;color:#fff8eb}
+#materials{min-height:269px;align-content:start}
+#materials i{width:31px;height:31px}
+#materials span{padding:5px 0}
+@media(max-width:405px){body{margin:18px 0}main{display:block;overflow-x:auto}article{margin:12px auto}}
+</style>
+<h1>我的果园 · 从一块地板开始</h1>
+<p>竖屏设计稿 · 点按钮切换页面。悬停可看图标含义。实测画面见<a href="yard-20270102/verification.md">试玩记录</a></p>
+<main>
+<article id="world"><section>
+<header>世界果园</header>
+<b>已开 2 / 8　·　共用金币 72</b>
+<small>每座院子单独搭建，切换免费</small>
+<div id="places"></div>
+<small>点地点预览　·　新园 1200 金币</small>
+<nav><a href="#world">天气节奏</a><a href="#book">进入果园</a></nav>
+</section></article>
+<article id="book"><section>
+<header>搭建图册</header>
+<b>青竹湖畔　·　已建 6 / 240　·　72 金币</b>
+<nav class="choice"><a href="#book">地面</a><a href="#book">墙栏</a><a href="#book">屋架</a><a href="#book">生活</a><a href="#book" aria-pressed="true">组合</a><a href="#book">图纸</a></nav>
+<div id="drawings"></div>
+<small>点图纸，去院子里试摆</small>
+<nav><a href="#bill">建材铺</a><a href="#site">整理院子</a></nav>
+</section></article>
+<article id="site">
+<aside><a href="#book">图册</a><label>青竹湖畔　·　72 金币</label><a href="#world">回园</a></aside>
+<svg viewBox="0 0 390 500" width="390" height="500" style="margin-top:-120px" role="img" aria-label="斜俯视双格茅草凉棚效果图">
+<defs>
+<pattern id="field" patternUnits="userSpaceOnUse" width="110" height="81"><path d="M110 0H0V81" fill="none" stroke="#fff9da93" stroke-width="2"/></pattern>
+<pattern id="straw" patternUnits="userSpaceOnUse" width="12" height="10"><rect width="12" height="10" fill="#c99342"/><path d="M4 0L1 10 M9 0L6 10" stroke="#fed779" stroke-width="2"/></pattern>
+<pattern id="plank" patternUnits="userSpaceOnUse" width="110" height="14"><rect width="110" height="14" fill="#ca9056" stroke="#83532f"/><path d="M2 5Q27 10 106 6" stroke="#dba968" stroke-width="2" fill="none"/></pattern>
+</defs>
+<rect x="30" width="330" height="500" fill="url(#field)"/>
+<ellipse cx="220" cy="353" rx="149" ry="66" fill="#2e291d88"/>
+<rect x="80" y="256" width="220" height="88" fill="url(#plank)" stroke="#673d23" stroke-width="5"/>
+<path d="M86 337V181 M294 337V181 M86 256V122 M294 256V122 M90 215L123 182H254L292 216" fill="none" stroke="#734629" stroke-width="12"/>
+<path d="M72 182H309L295 103H87Z" stroke="#875427" stroke-width="8" fill="url(#straw)"/>
+<path d="M75 173H305 M76 144H301 M87 107H296" stroke="#8c6133" stroke-width="5"/>
+<path d="M75 249H55V280 M55 322V358H101 M302 249H322V280 M322 322V358H279" stroke="#ffe376" stroke-width="6" fill="none"/>
+</svg>
+<label>点地选位　·　拖动平移　·　双指缩放</label>
+<footer><b>草顶凉棚　·　6 件　·　2.4 × 1.2 米</b>
+<nav><a href="#site">转向</a><a href="#site">原木色</a><a href="#site">换视角</a></nav>
+<nav><a href="#book">取消</a><a href="#bill">备料清单</a></nav></footer>
+</article>
+<article id="bill"><section><header>备料清单</header>
+<b>草顶凉棚　·　余额 72 金币</b>
+<nav class="choice" id="methods"><a href="#bill">自己做</a><a href="#bill">半成品</a><a href="#bill">买成品</a></nav>
+<b>优先用仓库里的材料，只买缺的部分</b>
+<div id="materials"></div>
+<b id="steps"></b>
+<small id="remaining"></small>
+<nav><a href="#site">调整</a><a id="pay" href="#site">备料开工 −44</a></nav>
+</section></article>
+</main>
+<script>
+const symbol=i=>'<i aria-hidden="true" class="mark" style="background-position:'+((i%12)*100/11)+'% '+(Math.floor(i/12)*100/11)+'%"></i>';
+const grid=(names,info,icons)=>names.map((name,i)=>'<span>'+(icons?symbol(icons[i]):'')+name+'<small>'+info[i]+'</small></span>').join('');
+document.getElementById('places').innerHTML=grid(['青竹湖畔 · 当前','雪杉岭 · 已开','紫香原','暖沙绿洲','松风湾','蓝花屿','翠雨林','绯枫溪'],['5 棵 · 建 6 件','1 棵 · 建 2 件','薰衣草田','沙丘棕榈','海湾松林','蓝花海岸','热带花园','枫林石灯']);
+document.getElementById('drawings').innerHTML=grid(['草顶凉棚','果市小摊','围篱花园','林间小屋','葡萄茶座','伙伴角'],['44 起','70 起','89 起','229 起','92 起','41 起'],[28,29,30,31,32,33]);
+const icons={地面:0,墙栏:6,屋架:12,生活:17,组合:31,图纸:55,图册:61,回园:110,转向:45,原木色:54,换视角:46,取消:40,调整:36};
+const captions={建材铺:58,整理院子:53,天气节奏:93,进入果园:110,备料清单:77,自己做:56,半成品:75,买成品:18,'备料开工 −44':56};
+for(const a of document.querySelectorAll('main a')){
+  const name=a.textContent;
+  a.title=name;a.setAttribute('aria-label',name);
+  if(name in icons)a.innerHTML=symbol(icons[name]);
+  else if(name in captions)a.innerHTML=symbol(captions[name])+name;
+}
+const buttons = [...document.querySelectorAll('#methods a')];
+const prices = [
+  [['木板',4,12,63],['立木',4,16,64],['稻草',8,8,65],['麻绳',2,4,69],['铁钉',4,4,70]],
+  [['木地板',2,20,73],['榫卯柱组',2,26,75],['草苫',2,18,65]],
+  [['松木地台',2,28,0],['木屋架',2,36,12],['茅草顶',2,26,13]]
+];
+function showBill(index){
+  buttons.forEach((a,i)=>a.setAttribute('aria-pressed',String(index===i)));
+  const rows=prices[index], cost=rows.reduce((sum,r)=>sum+r[2],0);
+  document.getElementById('materials').innerHTML=grid(rows.map(r=>r[0]+' × '+r[1]),rows.map(r=>r[2]+' 金币'),rows.map(r=>r[3]));
+  document.getElementById('steps').textContent=['锯木编草　→　立架盖顶','铺地板　→　立木架　→　盖草顶','成品直接送到院子'][index];
+  document.getElementById('remaining').textContent=cost<=72?'付款后剩 '+(72-cost)+' 金币':'还差 '+(cost-72)+' 金币';
+  const pay=document.getElementById('pay');
+  pay.title=cost<=72?'备料开工 −'+cost:'回园卖果';
+  pay.href=cost<=72?'#site':'#world';
+  pay.setAttribute('aria-label',pay.title);
+  pay.innerHTML=symbol(cost<=72?56:107)+pay.title;
+}
+buttons.forEach((a,i)=>a.addEventListener('click',()=>showBill(i)));
+showBill(0);
+</script>
+</html>

@@ -1,3 +1,4 @@
+import { spotPosition } from './Construction';
 import {
   Surface,
   Shape,
@@ -25,7 +26,8 @@ import { evergreen } from './Evergreen';
 
 // Four small borders between rows. No tree plot, path or pet bowl is consumed.
 export function spotAt(i: number): V {
-  return [[-1.65, 1.45, 3.45, 6.45][i % 4], 0, [1.17, -1.35, -3.62, -6.12][i >> 2]];
+  const { x, z } = spotPosition(i);
+  return [x, 0, z];
 }
 
 function ornaments(g: Shape, item: Style, detail: boolean) {

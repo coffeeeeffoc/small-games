@@ -1,7 +1,7 @@
 import { residents, pondCount, care, careStatus } from './Husbandry';
 import { duration } from './Crops';
 import type { Game } from './Game';
-import { mid, leaf, brown } from './Board';
+import { mid, brown } from './Board';
 
 const habits = [
   '常带着雏鸡，在草根和落叶间找食。',
@@ -18,7 +18,10 @@ export function farmPage(g: Game) {
   const { action, cost, remaining } = careStatus(s, i);
   const y = g.h - 107;
   g.button('close', '继续逛', g.left + 62, g.safeY(40), 96, () => g.leaveAlbum(), 'milk', 44, 16);
-  g.tag('金币 ' + s.coins, g.right - 77, g.belowMenu(g.right - 77, 40, 116, 31), 116);
+  const coinY = g.belowMenu(g.right - 77, 40, 116, 31);
+  g.rect(g.right - 77, coinY, 116, 32, '#2d261be0', 16, '#fff3b590');
+  g.p.image('art9', g.right - 115, coinY, 24);
+  g.text(s.coins, g.right - 65, coinY, 15, '#fffaf0', 75);
   g.rect(mid, y, 352, 181, '#fff4dcf5', 24, '#b48647', 2);
   const start = pool ? 0 : pondCount,
     total = pool ? pondCount : residents.length - pondCount;
@@ -41,7 +44,7 @@ export function farmPage(g: Game) {
       ? '喜欢躲在水草间，细看触须和尾扇。'
       : '轻点水面撒鱼食，等它摆着尾巴游过来。'
     : habits[i - pondCount];
-  g.text(line, mid, y - 13, 14, leaf, 317);
+  g.caption(line, mid, y - 13, 14, 317);
   const label =
     action === 'buy'
       ? (pool ? '放养' : '领养') + '  −' + cost

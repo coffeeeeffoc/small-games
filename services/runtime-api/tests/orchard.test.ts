@@ -215,3 +215,61 @@ it('bounds orchard cultivar extensions, binds the two fields and keeps empty lan
   ])
     expect(orchardAction.safeParse(input).success).toBe(false);
 });
+
+it('checks the orchard yard against its postcard, crop positions, neighbours and support layers', () => {
+  const card = encode([170, 0, 0, 0, ...Array(168).fill([0, 6]).flat(), ...Array(22).fill(0)]);
+  const piece = (k: number, x = 7, z = 5, r = 0, off = false) => [
+    2 * k + Number(off),
+    64 * r + ((x + 22) >> 2),
+    ((x + 22) & 3) * 64 + z + 18,
+  ];
+  const pack = (parts: number[][], base = card) => {
+    const data = [1, parts.length, ...parts.flat()];
+    const check = [...Buffer.from(base), ...data].reduce((v, n) => (v * 31 + n) & 255, 0);
+    return Buffer.from([...data, check]).toString('base64url');
+  };
+  const request = (pieces: number[][]) => ({ action: 'publish', card, yard: pack(pieces) });
+  const house = request([piece(14), piece(12), piece(5), piece(19, 7, 5, 3, true), piece(8)]);
+  expect(orchardAction.safeParse(request([piece(7, 26, 5, 1), piece(6, -22, 7, 3)])).success).toBe(
+    true,
+  );
+  expect(orchardAction.parse(house)).toEqual(house);
+  const field = Array.from({ length: 240 }, (_, i) =>
+    piece(1, (i % 40) - 19, 9 + 2 * Math.floor(i / 40)),
+  );
+  const bits = [...Array(42).fill(1)];
+  bits.push(
+    [...Buffer.from(card.slice(2), 'base64url'), ...bits].reduce((v, n) => (v * 31 + n) & 255, 0),
+  );
+  const cultivars = Buffer.from(bits).toString('base64url');
+  const full = { action: 'publish', card, cultivars, yard: pack(field, card + '~' + cultivars) };
+  expect(full.yard).toHaveLength(964);
+  expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(2048);
+  expect(orchardAction.parse(full)).toEqual(full);
+  for (const pieces of [
+    [],
+    [piece(28)],
+    [piece(4, 27)],
+    [piece(0, 2, -3)],
+    [piece(0, 0, 0)],
+    [piece(8, 1, 5)],
+    [piece(7, 27, 5, 3)],
+    [piece(12, 0, 6)],
+    [piece(17, 7, 5, 0, true)],
+    [piece(14)],
+    [piece(7), piece(9, 7, 6, 2)],
+    [piece(1), piece(4)],
+    [piece(12), piece(27)],
+  ])
+    expect(orchardAction.safeParse(request(pieces)).success).toBe(false);
+  for (const input of [
+    { ...house, stock: [1] },
+    { ...house, yard: house.yard + 'AAAA' },
+    { ...full, cultivars: undefined },
+    { ...full, yard: full.yard.slice(4) },
+    { ...full, yard: full.yard + 'AAAA' },
+  ])
+    expect(orchardAction.safeParse(input).success).toBe(false);
+  const decorated = encode([121, 0, 0, 0, 0, 6, 255, 119, 1, ...Array(19).fill(0)]);
+  expect(validPostcard(decorated, undefined, pack([piece(0, -1, 1)], decorated))).toBe(false);
+});

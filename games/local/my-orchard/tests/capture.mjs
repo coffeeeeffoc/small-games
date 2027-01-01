@@ -46,7 +46,7 @@ function installRecorder() {
       callback(t);
       if (dirty && mirror) mirror(t);
     });
-  window.startFilm = async () => {
+  window.startFilm = async (silent = false) => {
     const source = document.getElementById('garden'),
       hud = document.getElementById('hud');
     const canvas = document.createElement('canvas');
@@ -55,9 +55,10 @@ function installRecorder() {
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!window.gardenMix) throw Error('Missing game audio');
     const stream = canvas.captureStream(30);
-    for (const track of window.gardenMix.stream.getAudioTracks()) stream.addTrack(track);
+    if (!silent)
+      for (const track of window.gardenMix.stream.getAudioTracks()) stream.addTrack(track);
     const recorder = new MediaRecorder(stream, {
-      mimeType: 'video/webm;codecs=vp8,opus',
+      mimeType: silent ? 'video/webm;codecs=vp8' : 'video/webm;codecs=vp8,opus',
       videoBitsPerSecond: 9000000,
       audioBitsPerSecond: 128000,
     });
@@ -113,6 +114,160 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
   const o = await fixtures(),
     mode = process.env.ORCHARD_FILM || 'all';
   const { origin } = o;
+  if (mode === 'yard') {
+    // Every coin in this continuous take comes from the first apple tree.
+    const p = await open({ ...options, viewport: { width: 720, height: 1280 } });
+    await p.addInitScript(installRecorder);
+    await p.reload();
+    const press = async (id, ms = 670) => {
+      await tap(p, id);
+      await pause(ms);
+    };
+    const pick = async (start) => {
+      for (let i = start; i < start + 3; i++) {
+        await press('seek', 280);
+        await still(p);
+        await press('pick-' + i, 730);
+        await wait(p, 'picked', i + 1);
+      }
+      await press('back-walk', 750);
+      await still(p);
+    };
+    const cut = async () => {
+      const y = 1280 - (130 * 720) / 390;
+      await p.mouse.move(146, y);
+      await p.mouse.down();
+      for (let i = 1; i <= 42; i++) {
+        await p.mouse.move(146 + 437 * Math.sin((i / 42) * Math.PI) ** 2, y);
+        await pause(25);
+        if (i === 22) await shot(p, 'photo-saw');
+      }
+      await p.mouse.up();
+      await pause(730);
+    };
+    await press('start');
+    await press('map', 150);
+    await press('plot-53', 140);
+    await press('locate', 530);
+    await still(p);
+    await p.evaluate(() => window.startFilm());
+    await pick(0);
+    await press('build', 1950);
+    await press('try-deck', 1660);
+    await press('plan-check', 1660);
+    await press('confirm-build', 840);
+    await cut();
+    await press('fit-0', 1470);
+    await press('try-dryer', 1220);
+    await press('paint', 940);
+    await press('plan-check', 1550);
+    await press('earn-build', 1330);
+    await press('sell', 1330);
+    await press('continue', 1540);
+    await shot(p, 'photo-costs');
+    await press('confirm-build', 1050);
+    await press('work-step', 1490);
+    await press('fit-0', 1670);
+    await press('walk-to', 2050);
+    await press('map', 690);
+    await press('plot-53', 590);
+    await press('locate', 590);
+    await still(p);
+    await pick(3);
+    await press('build', 1190);
+    await press('arrange', 1430);
+    await press('walk-piece', 1420);
+    await press('use-piece', 1840);
+    await press('dry-action', 3180);
+    await shot(p, 'photo-drying');
+    const bytes = await p.evaluate(() => window.endFilm());
+    await writeFile(out + 'yard.webm', Buffer.from(bytes, 'base64'));
+    await p.context().close();
+    return;
+  }
+  if (mode === 'yard-shots') {
+    // A separate photo save supplies completed inventory and pets. No
+    // test-only overlay is used in the gallery or in the recording above.
+    const p = await open({ ...options, viewport: { width: 720, height: 1280 } });
+    await state(p, 'home');
+    const now = await p.evaluate(() => Date.now());
+    const save = o.fresh(now);
+    save.climate.city = 0;
+    save.climate.until = now + 3600000;
+    save.pets = 33;
+    save.dog = 5;
+    save.cat = 0;
+    save.coins = 1843;
+    save.guided = true;
+    for (const [i, id] of [
+      [25, 0],
+      [26, 1],
+      [28, 0],
+      [30, 0],
+      [38, 2],
+      [40, 1],
+      [42, 0],
+      [49, 4],
+      [54, 1],
+      [65, 3],
+    ])
+      save.plots[i] = o.mature(id, now, i);
+    if (!o.valid(save)) throw Error('Invalid garden for photography');
+    await seed(p, save);
+    const press = async (...ids) => {
+      for (const id of ids) await tap(p, id);
+    };
+    const photo = async (name, time = 850) => {
+      await pause(time);
+      await shot(p, 'photo-' + name);
+    };
+    await press('start', 'build', 'skip-build', 'plans-4');
+    await photo('book');
+    await press('plan-31', 'paint');
+    await photo('build');
+    await press('plan-check', 'method-2', 'confirm-build');
+    await photo('roof', 1500);
+    await press('walk-to');
+    await photo('house', 1960);
+    await press('build', 'arrange', 'frame-box');
+    await photo('framing');
+    await press('save-box', 'store-0', 'sketch-0');
+    await photo('sketch');
+    await press('close', 'close', 'world');
+    await press('city-1', 'choose-city');
+    await state(p, 'play');
+    await wait(p, 'coins', 188);
+    await press('build', 'plans-4', 'plan-28', 'plan-check', 'method-2', 'confirm-build');
+    await wait(p, 'coins', 98);
+    await photo('shelter', 1570);
+    await press('walk-to', 'world');
+    await photo('gardens');
+    await press('city-0', 'choose-city');
+    await state(p, 'play');
+    await wait(p, 'coins', 98);
+    await press('pets', 'see-1');
+    await still(p);
+    await press('order-sit', 'zoom-in');
+    await photo('dog', 1620);
+    await press('zoom-in');
+    await photo('dog-near', 670);
+    await press('back-walk');
+    await still(p);
+    await press('pets', 'see-0');
+    await still(p);
+    await press('order-sit', 'zoom-in');
+    await photo('cat', 1620);
+    await press('zoom-in');
+    await photo('cat-near', 670);
+    await press('back-walk');
+    await still(p);
+    await press('cabin');
+    await pause(1150);
+    await press('rest');
+    await photo('quilt', 3700);
+    await p.context().close();
+    return;
+  }
   const takeShots = mode === 'all' || mode === 'shots';
   const landscape = async (wide, kind = 4, pets = false, orchard = false) => {
     const viewport = wide ? { width: 1280, height: 720 } : { width: 720, height: 1280 };
@@ -123,7 +278,7 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
     const garden = o.fresh(now);
     garden.coins = 185;
     garden.guided = true;
-    if (['country', 'lake', 'updates', 'orchard-wide'].includes(mode)) {
+    if (['country', 'lake', 'updates', 'orchard-wide', 'yard-tour'].includes(mode)) {
       garden.climate.city = 0;
       garden.collection.owned.push(125);
       garden.collection.layout[18] = 125;
@@ -187,9 +342,10 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
       if (takeShots) await shot(p, 'photo-' + name);
     };
     const film = async (name, action) => {
-      await p.evaluate(() => window.startFilm());
+      await p.evaluate((silent) => window.startFilm(silent), name === 'turn-lane');
       await action();
       const bytes = await p.evaluate(() => window.endFilm());
+      if (!bytes) throw Error('Empty recording: ' + name);
       await writeFile(out + name + '.webm', Buffer.from(bytes, 'base64'));
       console.log('RECORDED', name);
     };
@@ -238,6 +394,63 @@ export async function capture({ open, options, shot, tap, wait, state, still, pa
       close: () => p.context().close(),
     };
   };
+  if (mode === 'yard-tour') {
+    const { p, press, film, sweep, quiet, close } = await landscape(true, 0, true, true);
+    const stage = (name) =>
+      p.locator('#work-step[aria-label*="' + name + '"]').waitFor({ state: 'attached' });
+    const pull = async (turns, curve = false) => {
+      const ticks = turns * 28;
+      await p.mouse.move(493, 297);
+      await p.mouse.down();
+      for (let i = 1; i <= ticks; i++) {
+        const angle = (i / 28) * Math.PI;
+        await p.mouse.move(640 - 147 * Math.cos(angle), 297 + (curve ? 51 * Math.sin(angle) : 0));
+        await pause(32);
+      }
+      await p.mouse.up();
+    };
+    await film('yard-tour', async () => {
+      await pause(1360);
+      await press('build', 1350);
+      await press('skip-build', 590);
+      await press('plans-4', 1430);
+      await press('plan-29', 1820);
+      await press('plan-check', 1890);
+      await press('confirm-build', 950);
+      await stage('锯木');
+      await pull(2);
+      await stage('缝制');
+      await pause(930);
+      await pull(1);
+      await stage('砂浆');
+      await pause(780);
+      await pull(2, true);
+      await stage('铺平');
+      await pause(1330);
+      for (let i = 0; i < 4; i++) await press('work-step', 1390);
+      await press('walk-to', 2170);
+      await quiet();
+      await sweep(78, 11, 2650);
+      await pause(1380);
+    });
+    await close();
+    return;
+  }
+  if (mode === 'turns') {
+    const dog = await landscape(true, 0, true);
+    await dog.press('go-home');
+    await state(dog.p, 'home');
+    await dog.film('turn-lane', async () => pause(14400));
+    await dog.press('start', 360);
+    await dog.see(1);
+    await dog.film('turn-fetch', async () => {
+      await dog.press('order-fetch');
+      await wait(dog.p, 'pet', 'drop');
+      await pause(580);
+    });
+    await dog.close();
+    return;
+  }
   if (mode === 'updates') {
     const branch = await landscape(false, 29);
     await branch.locate();

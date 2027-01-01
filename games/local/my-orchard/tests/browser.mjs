@@ -5,6 +5,8 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const social = process.argv.includes('--social');
+const classicBoard = social && process.argv.includes('--classic-board');
+let expectedRejection;
 const bulletins = process.argv.includes('--bulletins');
 const record = process.argv.includes('--record');
 const release = process.argv.includes('--h5-release');
@@ -13,7 +15,9 @@ if (release)
     process.env.ORCHARD_DIST && !social,
     '--h5-release requires an extracted ORCHARD_DIST and simulated network',
   );
-const out = fileURLToPath(new URL('../outputs/check/', import.meta.url));
+const out = process.env.ORCHARD_CHECK_DIR
+  ? process.env.ORCHARD_CHECK_DIR + '/'
+  : fileURLToPath(new URL('../outputs/check/', import.meta.url));
 await mkdir(out, { recursive: true });
 const server = await context({});
 const { port } = await server.serve({
@@ -55,7 +59,17 @@ function observe(page) {
       r.request().postDataJSON()?.action === 'weather'
     )
       forecasts.set(page, r);
-    if (r.status() >= 400 && !r.url().endsWith('favicon.ico'))
+    if (
+      classicBoard &&
+      !expectedRejection &&
+      r.status() === 422 &&
+      r.url().endsWith('/games/my-orchard') &&
+      r.request().method() === 'POST' &&
+      r.request().postDataJSON()?.action === 'publish' &&
+      r.request().postDataJSON()?.cultivars
+    )
+      expectedRejection = r;
+    else if (r.status() >= 400 && !r.url().endsWith('favicon.ico'))
       errors.push(r.status() + ' ' + r.url());
   });
 }
@@ -63,6 +77,18 @@ const clock = (p, ms) => p.clock.setFixedTime(new Date(base + ms));
 async function open(opts = options, link = url) {
   const p = await (await browser.newContext(opts)).newPage();
   observe(p);
+  if (social && process.env.ORCHARD_TEST_LOOPBACK_PORT) {
+    const port = Number(process.env.ORCHARD_TEST_LOOPBACK_PORT);
+    assert(Number.isInteger(port) && port > 1024 && port < 65536);
+    await p.addInitScript((port) => {
+      window.__COMPETITION_CONFIG__ = {
+        game: 'my-orchard',
+        platform: 'h5',
+        competitionEnabled: true,
+        apiUrl: 'http://127.0.0.1:' + port + '/api/competition/v1',
+      };
+    }, port);
+  }
   if (!social) await clock(p, 0);
   if (process.argv.includes('--cabin'))
     await p.addInitScript(() => {
@@ -1082,6 +1108,556 @@ async function cabinFlow() {
   await p.context().close();
   console.log('ORCHARD_CABIN_OK');
 }
+async function animalFlow() {
+  const p = await open(options, url + '?dev=1');
+  const touch = async (...ids) => {
+    for (const id of ids) await tap(p, id);
+  };
+  await touch('start', 'funds', 'digit-5', 'digit-10', 'digit-10', 'digit-10', 'add-funds');
+  await wait(p, 'coins', 6000);
+  await touch('shop', 'tab-3');
+  for (const i of [12, 14, 15, 13]) {
+    await touch('item-' + i);
+    await state(p, 'detail');
+    await shot(p, 'companion-' + i);
+    if (i !== 13) await touch('close');
+  }
+  await touch('confirm');
+  await wait(p, 'mode', 'pet');
+  await still(p);
+  await touch('order-sit');
+  await wait(p, 'pet', 'sit');
+  await pause(1300);
+  await shot(p, 'collar');
+  await touch('zoom-in');
+  await shot(p, 'retriever');
+  await touch('order-fetch');
+  await wait(p, 'pet', 'bring');
+  await shot(p, 'carry');
+  await wait(p, 'pet', 'drop');
+  await touch('order-thirsty');
+  await wait(p, 'pet', 'drink');
+  await pause(880);
+  await shot(p, 'lapping');
+  await touch('back-walk');
+  await still(p);
+  await touch('shop', 'tab-2');
+  for (const i of [9, 10, 11, 8]) {
+    await touch('item-' + i);
+    await state(p, 'detail');
+    await shot(p, 'companion-' + i);
+    if (i !== 8) await touch('close');
+  }
+  await touch('confirm');
+  await wait(p, 'mode', 'pet');
+  await still(p);
+  await touch('order-sit');
+  await wait(p, 'pet', 'sit');
+  await pause(1100);
+  await touch('zoom-in');
+  await shot(p, 'tabby');
+  await touch('light');
+  await pause(850);
+  await shot(p, 'tabby-night');
+  await pause(472);
+  await shot(p, 'tabby-night-look');
+  await touch('light', 'back-walk');
+  await still(p);
+  await touch('farm', 'residents');
+  for (const id of ['hen', 'duck', 'sheep', 'cow', 'horse']) {
+    await state(p, 'farm');
+    await pause(582);
+    await shot(p, 'life-' + id);
+    await touch('animal-next');
+  }
+  await touch('close', 'return-garden', 'pond', 'residents');
+  for (let i = 0; i < 16; i++) {
+    if ([0, 1, 2, 5, 10, 11, 12, 13, 15].includes(i)) await shot(p, 'fish-' + i);
+    await touch('animal-next');
+  }
+  await p.close();
+}
+
+async function buildingFlow() {
+  const p = await open(options, url + '?dev=1');
+  const touch = async (...keys) => {
+    for (const id of keys) await tap(p, id);
+  };
+  const label = (id) => p.locator('#' + id).getAttribute('aria-label');
+  const visible = (id) => p.locator('#' + id).waitFor({ state: 'attached' });
+  const work = async () => {
+    await visible('work-step');
+    const before = await label('work-step');
+    await tap(p, 'work-step');
+    await p.waitForFunction(
+      (text) => document.getElementById('work-step')?.getAttribute('aria-label') !== text,
+      before,
+    );
+  };
+  await touch('start');
+  await state(p, 'play');
+  await shot(p, 'yard-start');
+  const emptyMarks = await p.evaluate(async () => {
+    const image = new Image();
+    image.src = './art/signs.png';
+    await image.decode();
+    const sheet = document.createElement('canvas');
+    sheet.width = image.width;
+    sheet.height = image.height;
+    const c = sheet.getContext('2d', { willReadFrequently: true });
+    c.drawImage(image, 0, 0);
+    const empty = [];
+    for (let y = 0; y < sheet.height; y += 72)
+      for (let x = 0; x < sheet.width; x += 72) {
+        const pixels = c.getImageData(x, y, 72, 72).data;
+        let count = 0;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 50) count++;
+        if (count < 80) empty.push([x, y]);
+      }
+    return empty;
+  });
+  assert.deepEqual(emptyMarks, []);
+  assert.equal(await label('build'), '搭建');
+  const [hammerX, hammerY] = await coords(p, 'build');
+  await p.mouse.move(hammerX, hammerY);
+  await p.mouse.down();
+  await shot(p, 'yard-hint');
+  await p.mouse.move(hammerX - 95, hammerY - 95, { steps: 5 });
+  await p.mouse.up();
+  await state(p, 'play');
+  await touch('build');
+  await state(p, 'build');
+  await shot(p, 'yard-guide');
+  await touch('try-deck');
+  await shot(p, 'yard-deck');
+  await touch('plan-check');
+  assert.match(await label('method-0'), / 0 金币/);
+  await touch('confirm-build');
+  await visible('work-step');
+  await shot(p, 'yard-saw');
+  await drag(p, [82, 716], [307, 716]);
+  await drag(p, [307, 716], [82, 716]);
+  await p.locator('#work-step[aria-label*="铺平"]').waitFor({ state: 'attached' });
+  // Before trying developer funds, verify a real interrupted save.
+  await p.reload();
+  await touch('start', 'build');
+  assert.match(await label('work-step'), /铺平/);
+  await work();
+  await visible('build-more');
+  await wait(p, 'coins', 0);
+  await touch('build-more');
+  await shot(p, 'yard-plans');
+  await touch('supplies');
+  await shot(p, 'yard-market');
+  await touch('shelf-1');
+  await shot(p, 'yard-parts');
+  await touch('shelf-2', 'supply-next', 'supply-next', 'supply-next');
+  await shot(p, 'yard-ready');
+  await touch('supply-return', 'close');
+  await state(p, 'play');
+  await touch('invite', 'share');
+  await p.waitForFunction(() => window.invitation?.includes('yard='));
+  const invitation = await p.evaluate(() => window.invitation);
+  assert.equal(new URL(invitation).searchParams.get('yard').length, 8);
+  const visitor = await open(options, invitation);
+  await state(visitor, 'arrival');
+  await shot(visitor, 'yard-guest-card');
+  await tap(visitor, 'visit');
+  await state(visitor, 'play');
+  assert.equal(await visitor.locator('#build,#use-piece,#shop,#diary,#basket').count(), 0);
+  await shot(visitor, 'yard-guest');
+  await visitor.close();
+  await p.bringToFront();
+  await touch('close');
+  await touch('funds', 'digit-2', 'digit-10', 'digit-10', 'digit-10', 'add-funds');
+  await wait(p, 'coins', 3000);
+  await touch('build', 'plans-4', 'plan-31');
+  await shot(p, 'yard-house');
+  await touch('orientation', 'paint');
+  await shot(p, 'yard-rotate');
+  await touch('orientation', 'orientation', 'orientation', 'plan-check');
+  await shot(p, 'yard-bill');
+  await p.mouse.move(...(await coords(p, 'confirm-build')));
+  await p.mouse.down();
+  await shot(p, 'yard-bill-pressed');
+  await p.mouse.move(187, 351);
+  await p.mouse.up();
+  await wait(p, 'coins', 3000);
+  await touch('method-1');
+  await shot(p, 'yard-bill-parts');
+  await touch('method-0', 'confirm-build');
+  await work();
+  await shot(p, 'yard-kiln');
+  assert.match(await label('work-step'), /自动完成.*制坯烧瓦/);
+
+  for (const i of [0, 2, 4, 6, 8, 0]) await p.touchscreen.tap(75 + i * 30, 716);
+  assert.match(await label('work-step'), /制坯烧瓦/);
+  await shot(p, 'yard-moulds');
+  for (const i of [1, 3, 5, 7]) await p.touchscreen.tap(75 + i * 30, 716);
+  await p.locator('#work-step[aria-label*="铺平"]').waitFor({ state: 'attached' });
+  await shot(p, 'yard-floor');
+  await touch('fit-0');
+  await p.locator('#fit-0').waitFor({ state: 'detached' });
+  await work();
+  await shot(p, 'yard-posts');
+  const balance = Number(await value(p, 'coins'));
+  assert(balance < 3000);
+  await touch('close');
+  await state(p, 'play');
+  await touch('world');
+  assert.match(await label('city-0'), /施工/);
+  await shot(p, 'yard-world');
+  await touch('city-1');
+  await shot(p, 'yard-snow');
+  await touch('choose-city');
+  await state(p, 'play');
+  await wait(p, 'coins', balance - 1200);
+  await touch('build');
+  await shot(p, 'yard-new');
+  await touch('supplies', 'supply-3', 'buy-supply');
+  await wait(p, 'coins', balance - 1203);
+  await touch('close', 'supply-return', 'close', 'world', 'city-0', 'choose-city');
+  await state(p, 'play');
+  await wait(p, 'coins', balance - 1203);
+  await touch('build');
+  await visible('work-step');
+  assert.match(await label('work-step'), /立柱/);
+  await work();
+  await work();
+  await shot(p, 'yard-frame');
+  await work();
+  await work();
+  await visible('walk-to');
+  await pause(800);
+  await shot(p, 'yard-finish');
+  await touch('walk-to');
+  await state(p, 'play');
+  await shot(p, 'yard-walk');
+  await touch('map');
+  const marker = p.locator('[id^="plot-"][aria-label*="院子"]').first();
+  await marker.waitFor({ state: 'attached' });
+  await touch(await marker.getAttribute('id'));
+  await shot(p, 'yard-marked');
+  await touch((await p.locator('#map-nearby').count()) ? 'map-nearby' : 'map-build');
+  await visible('cycle-layer');
+  await touch('leave-site', 'build', 'arrange');
+  assert.match(await label('hide-roof'), /看顶/);
+  await touch('hide-roof', 'hide-roof');
+  await shot(p, 'yard-edit');
+  await touch('pack', 'undo-edit', 'frame-box');
+  await shot(p, 'yard-select');
+  await p.touchscreen.tap(105, 315);
+  await pause(120);
+  await p.touchscreen.tap(191, 378);
+  await pause(200);
+  await shot(p, 'yard-corners');
+  await touch('move-box', 'paint', 'plan-check');
+  await visible('undo-edit');
+  await touch('undo-edit', 'frame-box', 'save-box');
+  await shot(p, 'yard-slots');
+  await touch('store-0', 'sketch-0');
+  await shot(p, 'yard-blueprint');
+  await touch('close', 'close');
+  await state(p, 'play');
+  await touch('world', 'city-1', 'choose-city');
+  await state(p, 'play');
+  await touch('build', 'plans-5', 'sketch-0', 'stamp');
+  await shot(p, 'yard-copy');
+  await touch('plan-check', 'method-2');
+  const price = Number((await label('method-2')).match(/\d+/)[0]);
+  assert(price > 300);
+  await touch('confirm-build');
+  await visible('walk-to');
+  await wait(p, 'coins', balance - 1203 - price);
+  await pause(900);
+  await shot(p, 'yard-new-home');
+  await touch('close', 'sketch-0', 'erase', 'change-sketch');
+  await p.locator('#sketch-0[aria-label*="框选"]').waitFor({ state: 'attached' });
+  await touch('close', 'world', 'city-0', 'choose-city');
+  await state(p, 'play');
+  await wait(p, 'coins', balance - 1203 - price);
+  await p.close();
+}
+async function workshopFlow() {
+  const p = await open();
+  const touch = async (...ids) => {
+    for (const id of ids) await tap(p, id);
+  };
+  const text = (id) => p.locator('#' + id).getAttribute('aria-label');
+  const stage = (name) =>
+    p.locator('#work-step[aria-label*="' + name + '"]').waitFor({ state: 'attached' });
+  const price = async (method, n) =>
+    assert.match(await text('method-' + method), new RegExp(' ' + n + ' 金币'));
+  // Use the starter wood to make a board by hand, then install it.
+  await touch('start', 'build', 'skip-build', 'supplies', 'shelf-1', 'supply-10');
+  await shot(p, 'shop-workbench');
+  await touch('craft');
+  await p.locator('#craft').waitFor({ state: 'detached' });
+  await touch('close', 'shelf-3');
+  assert.match(await text('supply-10'), /存 1/);
+  await touch('supply-build', 'plans-0', 'plan-0', 'plan-check', 'method-1');
+  await price(1, 0);
+  await touch('confirm-build');
+  await stage('铺平');
+  await touch('work-step', 'walk-to');
+  await state(p, 'play');
+  await wait(p, 'coins', 0);
+  // No developer tools or test credit. A full starter harvest is enough.
+  await touch('map', 'plot-53', 'locate');
+  await still(p);
+  for (let i = 0; i < 12; i++) {
+    await touch('seek');
+    await still(p);
+    await touch('pick-' + i);
+    await wait(p, 'picked', i + 1);
+  }
+  await touch('back-walk');
+  await still(p);
+  await touch('basket', 'sell', 'continue');
+  await wait(p, 'coins', 72);
+  await touch('build', 'plans-4');
+  await shot(p, 'shelter-book');
+  await touch('plan-28');
+  await shot(p, 'shelter-site');
+  await touch('plan-check');
+  await price(0, 44);
+  await price(1, 64);
+  await price(2, 90);
+  await shot(p, 'shelter-bill');
+  await touch('method-2');
+  assert.equal(await p.locator('#confirm-build').count(), 0);
+  await touch(
+    'adjust-build',
+    'cancel-preview',
+    'supplies',
+    'shelf-0',
+    'supply-2',
+    'five-more',
+    'less',
+  );
+  assert.match(await text('buy-supply'), /−5/);
+  await p.mouse.move(...(await coords(p, 'buy-supply')));
+  await p.mouse.down();
+  await shot(p, 'shelter-order');
+  await p.mouse.up();
+  await wait(p, 'coins', 67);
+  await touch('continue-buy', 'supply-build', 'plans-4', 'plan-28', 'plan-check', 'method-0');
+  await price(0, 39);
+  await touch('confirm-build');
+  await stage('锯木');
+  await wait(p, 'coins', 28);
+  await touch('stop-work', 'keep-work', 'work-step');
+  await stage('编草');
+  await touch('stop-work');
+  await shot(p, 'shelter-cancel');
+  await touch('return-stock', 'plans-4', 'plan-28', 'plan-check', 'method-0');
+  await price(0, 0);
+  await touch('confirm-build');
+  await stage('锯木');
+  await touch('work-step');
+  await stage('编草');
+  await shot(p, 'shelter-weave');
+  await drag(p, [55, 350], [330, 350]);
+  for (const name of ['铺平', '立柱', '铺草']) {
+    await stage(name);
+    await touch('work-step');
+  }
+  await p.locator('#walk-to').waitFor({ state: 'attached' });
+  await pause(1100);
+  await shot(p, 'shelter-built');
+  await touch('walk-to');
+  await wait(p, 'coins', 28);
+  await shot(p, 'shelter-garden');
+  await p.reload();
+  await touch('start');
+  await wait(p, 'coins', 28);
+  await p.context().close();
+  console.log('ORCHARD_FIRST_HARVEST_WORKSHOP_OK');
+}
+async function earningFlow() {
+  const p = await open();
+  const touch = async (...keys) => {
+    for (const id of keys) await tap(p, id);
+  };
+  const waitWork = (label) =>
+    p.locator('#work-step[aria-label*="' + label + '"]').waitFor({ state: 'attached' });
+  await touch('start', 'build', 'try-deck', 'plan-check', 'confirm-build');
+  await waitWork('锯木');
+  await touch('work-step');
+  await waitWork('铺平');
+  await touch('work-step', 'try-dryer', 'paint', 'orientation', 'plan-check');
+  await shot(p, 'earning-short');
+  await touch('earn-build');
+  await state(p, 'play');
+  await p.locator('#build[aria-label*="继续备料"]').waitFor({ state: 'attached' });
+  await touch('shop', 'building-shop', 'supply-return', 'close', 'world', 'city-0', 'choose-city');
+  await p.locator('#build[aria-label*="继续备料"]').waitFor({ state: 'attached' });
+  await touch('map', 'plot-53', 'locate');
+  await still(p);
+  const pickThree = async (from) => {
+    for (let i = from; i < from + 3; i++) {
+      await touch('seek');
+      await still(p);
+      await touch('pick-' + i);
+      await wait(p, 'picked', i + 1);
+    }
+  };
+  await pickThree(0);
+  await touch('back-walk');
+  await still(p);
+  await touch('build', 'earn-build');
+  await state(p, 'basket');
+  await shot(p, 'earning-basket');
+  await touch('close', 'earn-build', 'sell');
+  await state(p, 'receipt');
+  await wait(p, 'coins', 18);
+  await touch('continue');
+  await state(p, 'build');
+  await shot(p, 'earning-bill');
+  await touch('confirm-build');
+  await waitWork('锯木');
+  await wait(p, 'coins', 1);
+  await touch('work-step');
+  await waitWork('组装');
+  await touch('work-step', 'walk-to');
+  await state(p, 'play');
+  await shot(p, 'earning-rack');
+  await touch('map', 'plot-53', 'locate');
+  await still(p);
+  await pickThree(3);
+  await touch('back-walk');
+  await still(p);
+  await touch('build', 'arrange', 'walk-piece', 'use-piece', 'dry-action');
+  await state(p, 'play');
+  await p.reload();
+  await touch('start');
+  await wait(p, 'coins', 1);
+  await clock(p, 92000);
+  await touch('world');
+  await p.locator('#city-0[aria-label*="果干可收"]').waitFor({ state: 'attached' });
+  await touch('close', 'build', 'arrange', 'walk-piece', 'use-piece', 'dry-action');
+  await wait(p, 'coins', 31);
+  await shot(p, 'earning-sale');
+  await p.reload();
+  await touch('start');
+  await wait(p, 'coins', 31);
+  await p.close();
+  console.log('ORCHARD_EARN_AND_BUILD_OK');
+}
+async function fixtureFlow() {
+  const p = await open({ ...options, viewport: { width: 320, height: 568 } }, url + '?dev=1');
+  const touch = async (...ids) => {
+    for (const id of ids) await tap(p, id);
+  };
+  const action = async (name) => {
+    try {
+      await p
+        .locator('#use-piece[aria-label="' + name + '"]')
+        .waitFor({ state: 'attached', timeout: 3800 });
+    } catch (e) {
+      await shot(p, 'fixture-missing');
+      console.error(
+        'Wanted',
+        name,
+        'found',
+        await p
+          .locator('#use-piece')
+          .getAttribute('aria-label', { timeout: 1000 })
+          .catch(() => null),
+      );
+      throw e;
+    }
+    await tap(p, 'use-piece');
+  };
+  const place = async (k, name) => {
+    await touch('build', 'plans-3');
+    if (k === 22 || k === 23 || k >= 25) await touch('plans-next');
+    await touch('plan-' + k, 'plan-check', 'method-2', 'confirm-build', 'walk-to');
+    await state(p, 'play');
+    await still(p);
+    await shot(p, 'fixture-' + name);
+  };
+  await touch('start', 'funds', 'digit-2', 'digit-10', 'digit-10', 'digit-10', 'add-funds');
+  await wait(p, 'coins', 3000);
+  await touch('map', 'plot-53', 'locate');
+  await still(p);
+  for (let i = 0; i < 3; i++) {
+    await touch('seek');
+    await still(p);
+    await touch('pick-' + i);
+    await wait(p, 'picked', i + 1);
+  }
+  await touch('back-walk');
+  await still(p);
+  await touch('build', 'skip-build');
+  await shot(p, 'fixture-small');
+  await touch('close');
+  await place(24, 'dryer');
+  await action('晒果干');
+  await shot(p, 'fixture-drying');
+  await touch('dry-action');
+  await state(p, 'play');
+  const before = Number(await value(p, 'coins'));
+  await touch('world');
+  const card = p.locator('#city-0');
+  assert.match(await card.getAttribute('aria-label'), /晾晒/);
+  await clock(p, 91000);
+  await p.locator('#city-0[aria-label*="果干可收"]').waitFor({ state: 'attached' });
+  await shot(p, 'fixture-collect');
+  await touch('close');
+  await action('收果干');
+  await touch('dry-action');
+  await wait(p, 'coins', before + 30);
+  await place(17, 'seat');
+  await action('坐下');
+  await shot(p, 'fixture-seated');
+  await touch('stand-up', 'light');
+  await place(19, 'lamp');
+  await action('熄灯');
+  await shot(p, 'fixture-lamp-off');
+  await action('开灯');
+  await p.setViewportSize({ width: 844, height: 390 });
+  await pause(230);
+  await touch('build', 'plans-0', 'plan-0', 'overhead', 'line-length', 'line-length', 'line-width');
+  await shot(p, 'fixture-wide');
+  await touch('cancel-preview', 'plans-4');
+  await shot(p, 'fixture-wide-book');
+  await p.setViewportSize({ width: 390, height: 844 });
+  await pause(280);
+  await touch('plans-next', 'plan-34', 'plan-check', 'method-2', 'confirm-build');
+  await pause(900);
+  await shot(p, 'fixture-fire-circle');
+  await touch('walk-to');
+  await still(p);
+  await shot(p, 'fixture-evening');
+  await touch('build', 'plans-4', 'plan-29', 'plan-check', 'method-0', 'confirm-build');
+  const stage = (name) =>
+    p.locator('#work-step[aria-label*="' + name + '"]').waitFor({ state: 'attached' });
+  await stage('锯木');
+  await p.mouse.move(100, 355);
+  await p.mouse.down();
+  await p.mouse.move(300, 355, { steps: 10 });
+  await shot(p, 'bench-saw');
+  await p.mouse.move(85, 352, { steps: 11 });
+  await p.mouse.up();
+  await stage('缝制');
+  await p.mouse.move(61, 365);
+  await p.mouse.down();
+  await p.mouse.move(213, 365, { steps: 7 });
+  await shot(p, 'bench-canvas');
+  await p.mouse.move(322, 364, { steps: 9 });
+  await p.mouse.up();
+  await stage('砂浆');
+  await drag(p, [78, 332], [275, 388]);
+  await shot(p, 'bench-mortar');
+  await drag(p, [275, 348], [79, 389]);
+  await stage('铺平');
+  await touch('work-step', 'work-step', 'work-step', 'work-step');
+  await p.locator('#walk-to').waitFor({ state: 'attached' });
+  await pause(1150);
+  await shot(p, 'bench-stall');
+  await p.close();
+}
 async function regionalFlow() {
   const p = await open(options, url + '?dev=1');
   await p.touchscreen.tap(...(await coords(p, 'start')));
@@ -1389,11 +1965,49 @@ try {
       assert.equal(await p.locator('#bonus').count(), 0);
       await p.reload();
       await wait(p, 'coins', 150);
+      await tap(p, 'start');
+      await tap(p, 'world');
+      await tap(p, 'city-1');
+      const progress = (n) =>
+        p.locator('#choose-city[aria-label*="' + n + '/3"]').waitFor({ state: 'attached' });
+      await progress(0);
+      // A shortfall is displayed as a disabled button, never an active hit.
+      assert.equal(await p.locator('#open-coins').count(), 0);
+      await shot(p, 'h5-open-city');
+      await tap(p, 'choose-city');
+      await p.waitForFunction(() => window.adCalls.length === 1);
+      await progress(0);
+      await p.evaluate(() => (window.adOutcome = 'complete'));
+      await tap(p, 'choose-city');
+      await progress(1);
+      await wait(p, 'coins', 150);
+      await p.reload();
+      await tap(p, 'start');
+      await tap(p, 'world');
+      await tap(p, 'city-1');
+      await progress(1);
+      await p.evaluate(() => (window.adOutcome = 'complete'));
+      await tap(p, 'choose-city');
+      await progress(2);
+      await tap(p, 'choose-city');
+      await state(p, 'play');
+      await wait(p, 'coins', 150);
+      await tap(p, 'world');
+      await tap(p, 'city-0');
+      await tap(p, 'choose-city');
+      await state(p, 'play');
+      await wait(p, 'coins', 150);
+      assert.equal(await p.evaluate(() => window.adCalls.length), 2);
       console.log('ORCHARD_H5_RELEASE_REWARDS_OK');
     }
     console.log('ORCHARD_BULLETINS_OK');
   } else if (process.argv.includes('--media')) await mediaFlow();
   else if (process.argv.includes('--cabin')) await cabinFlow();
+  else if (process.argv.includes('--building')) await buildingFlow();
+  else if (process.argv.includes('--fixtures')) await fixtureFlow();
+  else if (process.argv.includes('--earning')) await earningFlow();
+  else if (process.argv.includes('--workshop')) await workshopFlow();
+  else if (process.argv.includes('--animals')) await animalFlow();
   else if (process.argv.includes('--regions')) await regionalFlow();
   else if (social) {
     const a = await open();
@@ -1438,6 +2052,13 @@ try {
     assert.match(await a.locator('#city-0').getAttribute('aria-label'), /青竹湖畔/);
     await tap(a, 'close');
     await privateDiary(a);
+    for (const key of ['build', 'try-deck', 'plan-check', 'confirm-build', 'work-step'])
+      await tap(a, key);
+    await a.locator('#work-step[aria-label*="铺平"]').waitFor({ state: 'attached' });
+    await tap(a, 'work-step');
+    await a.locator('#walk-to').waitFor({ state: 'attached' });
+    await tap(a, 'leave-site');
+    await state(a, 'play');
     const endpoint = '**/games/my-orchard';
     let interrupted = 0;
     const dropRead = async (route) => {
@@ -1449,10 +2070,36 @@ try {
     const first = await readBoard(a, 'ranking');
     assert.equal(interrupted, 1, 'transient failure was retried');
     assert.equal(first.mine, null);
-    const published = await readBoard(a, 'publish');
-    assert(published.mine.rank > 0);
-    await shot(a, 'rank');
+    const legacy = classicBoard || process.argv.includes('--legacy-board');
+    assert.equal(first.yardVersion, legacy ? undefined : 1);
+    const nextPost = () =>
+      a.waitForRequest(
+        (req) =>
+          req.url().endsWith('/games/my-orchard') &&
+          req.method() === 'POST' &&
+          req.postDataJSON()?.action === 'publish',
+      );
+    let original;
+    if (classicBoard) {
+      const firstPost = nextPost();
+      await tap(a, 'publish');
+      await a.locator('#publish-basic[aria-label="公开简版"]').waitFor({ state: 'attached' });
+      assert.equal((await expectedRejection.json()).error, 'INVALID_INPUT');
+      original = (await firstPost).postDataJSON();
+      assert(original.cultivars && !original.yard);
+      assert.equal(await a.locator('#unpublish').count(), 0);
+      await shot(a, 'classic-board');
+    }
+    const posting = nextPost();
+    const published = await readBoard(a, classicBoard ? 'publish-basic' : 'publish');
     try {
+      const publicInput = (await posting).postDataJSON();
+      if (classicBoard) assert.deepEqual(publicInput, { action: 'publish', card: original.card });
+      else assert(publicInput.cultivars);
+      const publicYard = publicInput.yard;
+      assert.equal(publicYard?.length, legacy ? undefined : 8);
+      assert(published.mine.rank > 0);
+      await shot(a, 'rank');
       await a.route(endpoint, dropRead, { times: 2 });
       await tap(a, 'rank-refresh');
       await a.locator('#retry').waitFor({ state: 'attached' });
@@ -1464,14 +2111,27 @@ try {
       await tap(b, 'start');
       const neighbors = await readBoard(b, 'ranking');
       assert.notEqual(neighbors.me, first.me);
+      const visiting = b.waitForResponse(
+        (res) =>
+          res.url().endsWith('/games/my-orchard') &&
+          res.request().method() === 'POST' &&
+          res.request().postDataJSON()?.action === 'visit',
+      );
       await visitOwner(b, neighbors, first.me);
+      assert.equal((await (await visiting).json()).yard, publicYard);
       await shot(b, 'visiting');
       await tap(b, 'map');
-      assert.match(await b.locator('#plot-53').getAttribute('aria-label'), /山竹/);
-      await shot(b, 'visiting-mangosteen');
+      assert.match(
+        await b.locator('#plot-53').getAttribute('aria-label'),
+        classicBoard ? /紫李/ : /山竹/,
+      );
+      await shot(b, classicBoard ? 'visiting-classic' : 'visiting-mangosteen');
       await tap(b, 'close');
       await state(b, 'play');
-      assert.equal(await b.locator('#diary,#cabin,#backup,#clear-cloud').count(), 0);
+      assert.equal(
+        await b.locator('#diary,#cabin,#backup,#clear-cloud,#build,#use-piece').count(),
+        0,
+      );
       assert.equal(await b.locator('[id^=pick-],#outfit,#basket,#shop,#water').count(), 0);
       const liked = b.waitForResponse(
         (res) =>
@@ -1501,6 +2161,12 @@ try {
     } finally {
       const closed = await readBoard(a, 'unpublish');
       assert.equal(closed.mine, null);
+      if (classicBoard) {
+        await tap(a, 'close');
+        await tap(a, 'map');
+        assert.match(await a.locator('#plot-53').getAttribute('aria-label'), /山竹/);
+        console.log('ORCHARD_CLASSIC_OPT_IN_OK');
+      }
       await a.context().close();
     }
     if (process.env.ORCHARD_TEST_PLAYERS) {

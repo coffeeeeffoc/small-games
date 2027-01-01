@@ -1,3 +1,4 @@
+import { avoidBuildings, physicalPieces, rise, walkOut } from './Walkways';
 import { Rig, Pose, still } from './Rig';
 import {
   Geometry,
@@ -28,6 +29,7 @@ import { bowl, waterLevel } from './Meadow';
 import { Save, catIds, breeds } from './Orchard';
 import { Passing, spawnPoint, separate } from './PetSpace';
 import { ball, glove } from './Fetch';
+import { DogTurn, lane } from './Canter';
 
 export type Activity =
   | 'walk'
@@ -104,7 +106,15 @@ export class Companion {
   private soaking = 0;
   private lift = 0;
   private passing = new Passing();
+  private turn = new DogTurn();
+  private bend = 0;
+  private lastYaw = 0;
+  private swung = 0;
   private gaitSpeed = 0;
+  private gazeUntil = 0;
+  private gaze = 0;
+  private attention = false;
+  private pant = 0;
   private previous: V = zero;
   private travel = 0;
   private arrived = false;
@@ -116,6 +126,7 @@ export class Companion {
   }
   private direction = 1;
   private targetYaw = 0;
+  private approach?: V;
   constructor(
     public rig: Rig,
     position: V,
@@ -171,11 +182,18 @@ export class Companion {
     return add(this.pos, [0, this.rig.height * (0.52 - 0.26 * this.pose.rest), 0]);
   }
   private start(state: Activity, seconds: number) {
+    this.approach = undefined;
     this.state = state;
     this.ageAt = this.age;
     this.remaining = seconds;
     this.arrived = false;
     this.direction = this.seed() < 0.5 ? -1 : 1;
+  }
+  bedtime(s: Save, place: V) {
+    this.manual = true;
+    const safe = walkOut(physicalPieces(s.lot), s.plots.length);
+    this.goal = freePoint(safe(freePoint(place, s, this.clearance)), s, 0.31);
+    this.start('settle', 5.6 + this.passing.tripLength(this, s) / (this.cat ? 0.58 : 0.87));
   }
   order(state: Activity, s: Save, owner: CameraRig, manual = true) {
     this.manual = manual;
@@ -196,6 +214,11 @@ export class Companion {
       this.thrownFrom = add(near, [0, 1.21, 0]);
       this.to = freePoint(
         ahead(owner, 4.2 + rng() * 1.76, (rng() - 0.5) * 3.7),
+        s,
+        0.35 + this.rig.pickupReach,
+      );
+      this.to = freePoint(
+        walkOut(physicalPieces(s.lot), s.plots.length)(this.to),
         s,
         0.35 + this.rig.pickupReach,
       );
@@ -242,27 +265,116 @@ export class Companion {
     this.order(activity, s, owner, false);
   }
   private steer(dt: number, s: Save, speed: number, others: Companion[]) {
-    const diff = sub(this.goal, this.pos),
-      distance = len(diff);
+    const target = this.passing.target(this, s);
+    const diff = sub(target, this.pos),
+      distance = xzDistance(this.goal, this.pos);
     const besideBowl = this.state === 'thirsty' || xzDistance(this.pos, bowl) < 0.42;
-    const yaw = this.passing.heading(this, others, s, face(diff), distance, speed, besideBowl);
+    const yaw = this.passing.heading(this, others, s, face(diff), len(diff), speed, besideBowl);
     const step = angleDiff(this.yaw, yaw);
-    if (distance > 0.02) this.yaw += clamp(step, -dt * 6.8, dt * 6.8);
+    const dog = !this.cat;
+    const turning = dog ? smooth((Math.abs(step) - 0.21) / 1.58) : 0;
     // Keep the last few paw lengths at a walk. An orbit has a moving
     // waypoint, so its distance isn't the length of the remaining trip.
-    const walk = this.rig.speed.Walk * 1.25;
+    const retrieving = dog && (this.state === 'thirsty' || this.state === 'fetch');
+    const walk = Math.max(
+      this.rig.speed.Walk * 1.25,
+      retrieving ? Math.min(this.rig.speed.Trot, 0.34) : 0,
+    );
     const approach =
       this.state === 'circle' ? speed : walk + (speed - walk) * smooth((distance - 0.4) / 1.6);
-    const desired =
-      Math.min(speed, approach, this.rig.speed.Run * 2.28, distance * 4.4) *
-      clamp(1.28 - Math.abs(step) * 0.47, 0.06, 1);
+    const cruise = Math.min(speed, approach, this.rig.speed.Run * 2.28, distance * 4.4);
+    // A U-turn is a few short steps, not a spin followed by a sprint.
+    const desired = dog
+      ? Math.min(cruise, 3.98 - 3.31 * turning, 0.24 + distance * 1.85)
+      : cruise * clamp(1.28 - Math.abs(step) * 0.47, 0.06, 1);
     this.vel += clamp(desired - this.vel, -dt * 8, dt * 5.9);
-    const motion = rad(this.yaw, Math.min(distance, this.vel * dt));
+    const sweep =
+      distance < 0.016
+        ? 0
+        : dog
+          ? this.turn.advance(this.yaw, yaw, dt, this.vel, this.rig.length)
+          : clamp(step, -dt * 6.8, dt * 6.8);
+    this.yaw += sweep;
+    const heading = this.yaw - (dog ? 0.5 * sweep : 0);
+    let stride = Math.min(distance, this.vel * dt);
+    for (const q of others) {
+      if (q === this || !['drink', 'sit', 'pickup', 'sleep', 'offer', 'drop'].includes(q.state))
+        continue;
+      const limit = this.clearance + q.clearance;
+      if (xzDistance(q.pos, this.pos) > limit + stride) continue;
+      const local = rot(sub(q.pos, this.pos), -heading);
+      if (local[2] > 0 && Math.abs(local[0]) < limit)
+        stride = Math.min(
+          stride,
+          Math.max(0, local[2] - Math.sqrt(limit * limit - local[0] * local[0])),
+        );
+    }
+    const motion = rad(heading, stride);
     const point = freePoint(add(this.pos, motion), s, 0.26, besideBowl);
     const delta = sub(point, this.pos),
       moved = len(delta);
     this.pos = moved > dt * 5.45 ? along(this.pos, delta, (dt * 5.45) / moved) : point;
     return distance;
+  }
+  private faceOwner(owner: CameraRig, s: Save, dt: number) {
+    const target = face(sub(owner.feet, this.pos));
+    const error = angleDiff(this.yaw, target);
+    if (this.cat) {
+      this.yaw += clamp(error, -dt * 4, dt * 4);
+      return;
+    }
+    // Small glances only need the neck. A bigger change of direction is
+    // taken around a tight arc, leaving room for the hind legs to follow.
+    if (Math.abs(error) < 0.043 || (Math.abs(error) < 0.43 && Math.abs(this.turn.rate) < 0.28)) {
+      this.turn.clear();
+      return;
+    }
+    const sweep = this.turn.advance(
+      this.yaw,
+      target - Math.sign(error) * 0.042,
+      dt,
+      0.54,
+      this.rig.length,
+    );
+    const length = Math.abs(sweep) * this.rig.length * 0.307;
+    const next = freePoint(
+      add(this.pos, rad(this.yaw + sweep * 0.5, length)),
+      s,
+      0.26,
+      xzDistance(this.pos, bowl) < 0.42,
+    );
+    const moved = xzDistance(this.pos, next);
+    if (moved <= length + 0.001) this.pos = next;
+    this.yaw += sweep;
+  }
+  // A bowl and a loose ball are both round. Approach from the bearing we
+  // actually arrived on instead of parking at one prescribed point and
+  // swivelling to reach down. Step clear first if standing over the prop.
+  private meet(s: Save, ball: boolean) {
+    const target = ball ? this.to : bowl;
+    const reach = ball ? this.rig.pickupReach : this.rig.reach;
+    const distance = xzDistance(this.pos, target);
+    const bearing = face(sub(target, this.pos));
+    const wrongWay = distance < reach + 0.075 && Math.abs(angleDiff(this.yaw, bearing)) > 0.66;
+    if ((distance < reach - 0.035 || wrongWay) && !this.approach) {
+      this.approach = freePoint(add(target, rad(this.yaw + 0.62, reach + 0.47)), s, 0.29, !ball);
+    }
+    if (this.approach) {
+      if (xzDistance(this.approach, this.pos) > 0.14 && distance < reach + 0.3) {
+        this.goal = this.approach;
+        return false;
+      }
+      this.approach = undefined;
+    }
+    const goal = add(target, rad(bearing, -reach));
+    if (xzDistance(goal, freePoint(goal, s, 0.259, !ball)) < 0.002) {
+      this.targetYaw = bearing;
+      this.goal = goal;
+    } else {
+      this.targetYaw = ball ? this.targetYaw : 0;
+      this.goal = add(target, rad(this.targetYaw, -reach));
+    }
+    return true;
   }
   step(
     s: Save,
@@ -290,6 +402,8 @@ export class Companion {
       (owner.mode !== 'walk' || xzDistance(this.pos, owner.feet) > 5);
     this.cooldown -= dt;
     this.previous = this.pos;
+    this.lastYaw = this.yaw;
+    this.turn.aim = 0;
     const ownerDistance = xzDistance(this.pos, owner.feet);
     const commandedBowl = this.state === 'thirsty' || this.state === 'drink';
     if (
@@ -355,17 +469,48 @@ export class Companion {
           0.38,
         );
         const distance = xzDistance(this.pos, this.goal);
-        if (distance < 0.17) this.arrived = true;
-        else if (distance > 0.38) this.arrived = false;
+        if (distance < (this.cat ? 0.17 : 0.25)) this.arrived = true;
+        else if (distance > (this.cat ? 0.38 : 0.95)) this.arrived = false;
         pace = this.arrived ? 0 : Math.min(4.65, 1.35 * distance + 0.75);
-      } else if (state === 'settle') pace = this.cat ? 0.63 : 0.94;
+      } else if (state === 'settle')
+        pace =
+          (this.cat ? 0.63 : 0.94) + 0.72 * smooth((xzDistance(this.pos, this.goal) - 1.4) / 2);
       else if (state === 'walk') pace = this.rig.speed.Walk * 1.41;
       else if (state === 'run' || state === 'fetch') pace = this.cat ? 2.65 : 3.94;
       else if (state === 'thirsty' && !this.waiting)
         pace = xzDistance(this.pos, this.goal) > 4 ? 4.1 : 1.56;
       if (pace) {
+        // Resolve the final centimetres independently of steering. The
+        // bearing of a zero-length vector cannot be used for alignment.
+        const docking =
+          !this.cat &&
+          (state === 'thirsty' || state === 'fetch') &&
+          this.meet(s, state === 'fetch');
+        const gap = xzDistance(this.goal, this.pos);
+        if (docking && gap < (state === 'fetch' ? 0.043 : 0.066)) {
+          this.vel = 0;
+          this.yaw += this.turn.advance(this.yaw, this.targetYaw, dt, 0.37, this.rig.length);
+          const remain = Math.abs(angleDiff(this.yaw, this.targetYaw));
+          this.pos = along(this.pos, sub(this.goal, this.pos), Math.min(1, dt * 7));
+          if (
+            remain < 0.027 &&
+            gap < 0.003 &&
+            (state !== 'fetch' || elapsed > this.duration + 0.33)
+          ) {
+            this.turn.clear();
+            this.pos = this.goal;
+            this.yaw = this.targetYaw;
+            if (state === 'fetch') this.start('pickup', 0.75);
+            else {
+              this.start('drink', 5.4);
+              sound('lap');
+            }
+          }
+          this.travel = xzDistance(this.previous, this.pos);
+          return;
+        }
         const dist = this.steer(dt, s, pace, others);
-        if (state === 'thirsty' && dist < 0.066) {
+        if (this.cat && state === 'thirsty' && dist < 0.066) {
           this.pos = this.goal;
           this.yaw += clamp(angleDiff(this.yaw, this.targetYaw), -dt * 6, dt * 6);
           if (Math.abs(angleDiff(this.yaw, this.targetYaw)) < 0.12) {
@@ -377,7 +522,7 @@ export class Companion {
         } else if (state === 'settle' && dist < 0.089) {
           this.vel = 0;
           this.start('sleep', this.manual ? 35 : 11 + this.seed() * 8);
-        } else if (state === 'fetch' && dist < 0.024) {
+        } else if (this.cat && state === 'fetch' && dist < 0.024) {
           // Stop short by the reach of the lowered head. Keep the ball still
           // through the bounce and the closing of the jaws.
           this.pos = this.goal;
@@ -397,15 +542,25 @@ export class Companion {
           this.start('idle', state === 'run' ? 0.63 : 2.2);
         }
       } else {
-        if (state !== 'pickup' && state !== 'bring' && (state !== 'idle' || ownerDistance < 3.7))
-          this.yaw += clamp(angleDiff(this.yaw, face(sub(owner.feet, this.pos))), -dt * 4, dt * 4);
+        if (
+          state !== 'pickup' &&
+          state !== 'bring' &&
+          (state !== 'idle' || ownerDistance < 3.7) &&
+          (this.cat || (!this.waiting && state !== 'offer' && state !== 'drop'))
+        )
+          this.faceOwner(owner, s, dt);
+        else this.turn.clear();
         this.vel = 0;
       }
-    } else this.vel = 0;
+    } else {
+      this.vel = 0;
+      this.turn.clear();
+    }
     this.travel = xzDistance(this.previous, this.pos);
   }
   finishStep(owner: CameraRig, dt: number, intermediate = false) {
     this.deferSkin = intermediate;
+    this.swung = angleDiff(this.lastYaw, this.yaw);
     const state = this.state;
     const wag =
       state === 'circle' ||
@@ -418,12 +573,24 @@ export class Companion {
         : state === 'follow'
           ? 0.46
           : 0.08;
-    const look =
-      this.state === 'idle'
-        ? 0.25 * Math.sin(this.age * 1.55)
-        : this.state === 'greet'
-          ? clamp(angleDiff(this.yaw, face(sub(owner.feet, this.pos))), -0.24, 0.24)
+    // Separate the idle attention rhythm from roaming RNG. A pet holds a
+    // glance, follows its owner for a moment, then notices something else.
+    if (this.age >= this.gazeUntil) {
+      const rng = random(this.id * 21417 + Math.floor(this.age * 1063) + 88171);
+      this.gazeUntil = this.age + 0.79 + 2.6 * rng();
+      this.gaze = (rng() - 0.5) * 0.42;
+      this.attention = rng() < (this.cat ? 0.37 : 0.67);
+    }
+    const calm = state === 'idle' || state === 'sit' || state === 'bark';
+    const follow =
+      state === 'greet' || (calm && this.attention && xzDistance(owner.feet, this.pos) < 4.8);
+    const glance =
+      follow || (!this.cat && state === 'follow' && this.arrived)
+        ? clamp(angleDiff(this.yaw, face(sub(owner.feet, this.pos))), -0.31, 0.31)
+        : calm
+          ? this.gaze
           : 0;
+    const look = this.cat ? glance : this.turn.aim || glance;
     const time = this.age - this.ageAt,
       opening = this.rig.opening;
     const picking = this.state === 'pickup',
@@ -450,7 +617,8 @@ export class Companion {
       // Only count the part of our own movement that survived contact.
       const dx = this.pos[0] - this.previous[0],
         dz = this.pos[2] - this.previous[2];
-      const forward = dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw);
+      const heading = this.yaw - this.swung * 0.5;
+      const forward = dx * Math.sin(heading) + dz * Math.cos(heading);
       this.gait(clamp(forward, 0, this.travel), dt, wag, look);
     }
     this.retrieving = clamp(
@@ -462,7 +630,8 @@ export class Companion {
   }
   private gait(distance: number, dt: number, wag: number, look = 0) {
     if (!dt && this.age > 0) return;
-    const measured = dt ? distance / dt : 0;
+    const turnDistance = this.cat ? 0 : Math.abs(this.swung) * this.rig.length * 0.235;
+    const measured = dt ? Math.hypot(distance, turnDistance) / dt : 0;
     // Smooth clip selection, never the distance advanced within that clip.
     this.gaitSpeed = measured - Math.max(0, measured - this.gaitSpeed) * Math.exp(-dt * 14);
     const speed = this.gaitSpeed;
@@ -501,7 +670,23 @@ export class Companion {
       (1 - this.pose.drink);
     this.pose.affection = pat;
     this.pose.wag += clamp(Math.max(wag, pat) - this.pose.wag, -dt * 5, dt * 5);
-    this.pose.look = look;
+    this.pose.look += (look - this.pose.look) * (1 - Math.exp(-dt * (this.cat ? 8 : 6)));
+    if (!this.cat) {
+      const turn =
+        walking && dt
+          ? clamp(
+              (this.swung * this.rig.length * 0.265) / (Math.max(0.63, this.gaitSpeed) * dt),
+              -0.56,
+              0.56,
+            )
+          : 0;
+      this.bend += (turn - this.bend) * (1 - Math.exp(-dt * 9.2));
+      this.pose.curve = this.bend;
+      this.pose.root = { pos: this.pos, yaw: this.yaw };
+      const hot = walking ? clamp((this.gaitSpeed - 0.7) * 0.57) : clip === 'Bark' ? 1 : 0.18 * wag;
+      this.pant += (hot - this.pant) * (1 - Math.exp(-dt * (hot > this.pant ? 2.4 : 0.59)));
+      this.pose.pant = this.pant;
+    }
     if (this.deferSkin) return;
     if (
       ((this.pose.jaw != null || (walking && !this.distant)) && dt > 0) ||
@@ -515,15 +700,22 @@ export class Companion {
     this.age += dt;
     if (cover) {
       // A short approach, pause to sniff, turn and trot back to the lane.
-      const t = reduced ? 1.6 : (this.age + 1.4) % 12;
-      const previous = this.pos;
-      const u = t < 2 ? smooth(t / 2) : 1 - smooth((t - 7) / 4);
-      this.pos = [2.39 - 0.097 * u, 0, -2.85 + u * 3.12];
-      this.yaw = pi * (smooth((t - 6.05) / 0.95) - smooth(t - 11)) - 0.031;
-      this.gait(xzDistance(previous, this.pos), dt, 0.76);
+      const point = lane(reduced ? 1 : this.age);
+      const previous = lane(reduced ? 1 : this.age - dt);
+      this.pos = point.pos;
+      this.yaw = point.yaw;
+      this.swung = angleDiff(previous.yaw, point.yaw);
+      this.gait(xzDistance(previous.pos, point.pos), dt, 0.76, point.look);
     } else {
       this.yaw = yaw;
-      this.animate('Idle', 1, dt, 0.37, 0.15 * Math.sin(this.age * 2.16));
+      const t = this.age + this.id * 1.7;
+      this.animate(
+        'Idle',
+        1,
+        dt,
+        0.23,
+        0.17 * Math.tanh(2.9 * Math.sin(t * 1.07)) + 0.023 * Math.cos(t * 1.74),
+      );
     }
   }
   get mouth() {
@@ -655,9 +847,27 @@ export class Kennel {
       for (const p of pets) p.waiting = p.state === 'thirsty' && p !== first;
       for (const p of pets) p.move(s, owner, slice, pets, sound, pets.length > 2);
       separate(pets, s, slice);
+      // A large dog's muzzle reaches beyond its paws. Resolve a capsule
+      // along its body even when it turns in place or a wall has just been
+      // built. A circular nose-length radius would seal narrow doorways.
+      const pieces = physicalPieces(s.lot);
+      if (pieces.length)
+        for (const pet of pets) {
+          const length = pet.rig.length;
+          for (const offset of [0, -0.155, -0.29, 0.18, 0.34, 0.41]) {
+            const point = add(pet.pos, rad(pet.yaw, offset * length));
+            const q = avoidBuildings(point, pieces, length * 0.216 + 0.032);
+            pet.pos = add(pet.pos, sub(q, point));
+          }
+        }
       for (const p of pets) p.finishStep(owner, slice, k + 1 < slices);
     }
-    return pets.flatMap((p) => p.draw(owner));
+    return pets.flatMap((p) => {
+      const drawn = p.draw(owner);
+      const height = rise(physicalPieces(s.lot), p.pos);
+      if (height) for (const model of drawn) model.pos = add(model.pos, [0, height, 0]);
+      return drawn;
+    });
   }
   preview(id: number, dt: number, yaw: number, home: boolean, reduced: boolean) {
     if (this.showcase?.id !== id) this.showcase = this.adopt(id, [2.4, 0, 0.7]);

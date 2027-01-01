@@ -1,3 +1,5 @@
+import { cellId, clearRun, physicalPieces, waypoints, ways } from './Walkways';
+import type { Piece } from './Joinery';
 import type { Companion } from './Pets';
 import type { Save } from './Orchard';
 import { freePoint, nearestPlot } from './Camera';
@@ -22,6 +24,40 @@ export function spawnPoint(pet: Companion, others: Companion[], s: Save) {
 export class Passing {
   private obstacle = -1;
   private side = 1;
+  private route?: { pieces: Piece[]; key: number; path: V[]; size: number };
+  tripLength(p: Companion, s: Save) {
+    this.target(p, s);
+    let last = p.pos,
+      distance = 0;
+    const path = this.route?.path ?? [];
+    for (let i = path.length - 1; i >= 0; i--) {
+      distance += gap(last, path[i]);
+      last = path[i];
+    }
+    return distance + gap(last, p.goal);
+  }
+  target(p: Companion, s: Save) {
+    const pieces = physicalPieces(s.lot);
+    if (!pieces.length || !ways(pieces).obstacles.length || clearRun(pieces, p.pos, p.goal)) {
+      this.route = undefined;
+      return p.goal;
+    }
+    // Re-plan only on a new destination or rebuild. Skip all corners in
+    // direct sight so that a dog can round a fence in one flowing arc.
+    const key = cellId(p.goal),
+      size = s.plots.length;
+    if (this.route?.pieces !== pieces || key !== this.route.key || size !== this.route.size) {
+      this.route = { pieces, key, size, path: waypoints(pieces, size, p.pos, p.goal) };
+    }
+    const path = this.route.path;
+    while (
+      path.length > 1 &&
+      (gap(path[path.length - 1], p.pos) < 0.24 || clearRun(pieces, p.pos, path[path.length - 2]))
+    )
+      path.pop();
+    if (path.length && gap(path[path.length - 1], p.pos) > 0.14) return path[path.length - 1];
+    return p.goal;
+  }
   heading(
     p: Companion,
     others: Companion[],
@@ -61,8 +97,14 @@ export class Passing {
       consider(q.pos, p.clearance + q.clearance + 0.06, q.id);
     }
     const i = nearestPlot(add(p.pos, rad(yaw, Math.min(reach, distance))), s.plots.length);
-    if (s.plots[i]) consider(atPlot(i), p.clearance + 0.18, 10 + i);
-    if (!ignoreBowl) consider(bowl, p.clearance + 0.2, 8);
+    if (s.plots[i]) consider(atPlot(i), p.clearance + 0.18, 20 + i);
+    if (!ignoreBowl) consider(bowl, p.clearance + 0.2, 12);
+    if (this.route && !this.route.path.length)
+      ways(this.route.pieces).obstacles.forEach((box, index) => {
+        if (Math.abs(p.pos[0] - box.x) > 3 || Math.abs(p.pos[2] - box.z) > 3) return;
+        const width = 0.26 + (p.clearance - 0.26) * Math.abs(Math.sin(yaw - p.yaw));
+        consider([box.x, 0, box.z], width + Math.max(box.w, box.d), 200 + index);
+      });
     this.obstacle = next;
     this.side = sign;
     return yaw + steer;

@@ -2,6 +2,7 @@
 // share one origin budget between IndexedDB and their private file system.
 export const gardenKey = 'my-orchard-v1';
 export const journalKey = 'my-orchard-diary-v1';
+const latest = gardenKey + '-latest';
 const saveLimit = 768 * 1024;
 export function storageBytes(text: string) {
   // Count UTF-8 including astral characters on mini-game runtimes without TextEncoder.
@@ -78,7 +79,8 @@ async function checkRoom(sdk: any, value: string, previous: string) {
 type Snapshot = { value: string; rev: number; side?: number };
 type Medium = {
   read(name: string): Promise<Snapshot>;
-  put(name: string, current: Snapshot, next: Snapshot): Promise<void>;
+  readSync?(name: string): Snapshot;
+  put(name: string, current: Snapshot, next: Snapshot, checkOther?: () => void): Promise<void>;
 };
 
 const empty = (): Snapshot => ({ value: '', rev: 0 });
@@ -131,10 +133,12 @@ function files(root: string, fs: any): Medium {
     return best;
   }
   return {
+    readSync: current,
     async read(name) {
       return current(name);
     },
-    async put(name, last, next) {
+    async put(name, last, next, checkOther) {
+      checkOther?.();
       // Synchronous native APIs run in the same JS turn. Recheck if a
       // different game instance wrote between the scan and this turn.
       try {
@@ -159,14 +163,16 @@ function files(root: string, fs: any): Medium {
 function channel(sdk: any, versioned: boolean): Medium {
   const read = (name: string) => unpack(sdk.getStorageSync(name), true);
   return {
+    readSync: read,
     async read(name) {
       return read(name);
     },
-    async put(name, last, next) {
+    async put(name, last, next, checkOther) {
       // Preserve plain JSON for legacy runtimes without a filesystem.
       const raw = versioned || last.rev ? frame(next) : next.value;
       if (name === gardenKey && raw.length > 496 * 1024) throw tooLarge();
       await checkRoom(sdk, raw, last.rev ? frame(last) : last.value);
+      checkOther?.();
       if (!same(read(name), last)) throw stale(name);
       sdk.setStorageSync(name, raw);
       if (sdk.getStorageSync(name) !== raw) throw Error('INCOMPLETE_SAVE');
@@ -275,6 +281,7 @@ export class SaveMedia {
   constructor(private sdk: any) {}
   async connect() {
     this.entries = [];
+    this.seen.clear();
     if (this.sdk) {
       let native = false;
       try {
@@ -326,6 +333,23 @@ export class SaveMedia {
     )
       best = last;
     if (!best.snapshot.value && failure?.message === 'INCOMPLETE_SAVE') throw failure;
+    // Native file and KV quotas are independent. A tiny revision stamp
+    // still fits when the new estate no longer fits the KV mirror. On a
+    // cold start do not spend a stale balance while the disk is offline.
+    if (name === gardenKey && this.sdk?.getStorageSync) {
+      // If the file system was full, the newest balance can be in KV
+      // alone. A denied read is not proof that the mirror is empty.
+      const channel = choices[choices.length - 1];
+      if (!channel.snapshot && (channel.error as any)?.message !== 'INCOMPLETE_SAVE')
+        throw Error('NEWER_GARDEN_ON_DISK');
+      let rev = 0;
+      try {
+        rev = Number(this.sdk.getStorageSync(latest));
+      } catch {
+        throw Error('NEWER_GARDEN_ON_DISK');
+      }
+      if (Number.isSafeInteger(rev) && rev > best.snapshot.rev) throw Error('NEWER_GARDEN_ON_DISK');
+    }
     return { best, choices };
   }
   async read(name: string) {
@@ -353,13 +377,47 @@ export class SaveMedia {
           continue;
         }
         try {
-          await medium.put(name, snapshot, next);
+          // After an async quota check the other medium might hold a
+          // newer purchase even if our own slot has not changed. Recheck
+          // before a primary/fallback write, not before mirroring a commit.
+          const checkOther = () => {
+            if (!this.sdk || name !== gardenKey) return;
+            for (const other of choices) {
+              if (other === choice || !other.medium.readSync) continue;
+              let current: Snapshot;
+              try {
+                current = other.medium.readSync(name);
+              } catch {
+                continue;
+              }
+              if (
+                current.rev > best.snapshot.rev ||
+                (other.snapshot && !same(current, other.snapshot))
+              )
+                throw stale(name);
+            }
+            if (
+              this.sdk.getStorageSync &&
+              Number(this.sdk.getStorageSync(latest)) > best.snapshot.rev
+            )
+              throw stale(name);
+          };
+          await medium.put(name, snapshot, next, checkOther);
           this.seen.set(name, { medium, snapshot: next });
           // A cold start cannot consult the previous process's in-memory
           // copy. Keep one current fallback when its own quota permits.
           // Never retry a stale write on a different medium.
           if (choice === choices[0]) {
             const backup = choices[1];
+            if (name === gardenKey && backup && this.sdk?.setStorageSync) {
+              try {
+                const last = Number(this.sdk.getStorageSync(latest)) || 0;
+                if (last < next.rev) this.sdk.setStorageSync(latest, String(next.rev));
+              } catch {
+                // A completed native file write remains valid even on a
+                // device whose entire KV store has become read-only.
+              }
+            }
             if (backup?.snapshot && !same(backup.snapshot, next)) {
               try {
                 await backup.medium.put(name, backup.snapshot, next);

@@ -295,3 +295,11 @@ All items separate, unboxed, centered on exact grid, no labels, no frames, no te
 ## 2026-12-26 · 果园与木屋声音
 
 使用 Sound 生成两段原创无歌词器乐及三段虫声素材，未引入第三方曲库或现成录音。树下的尼龙弦吉他与单簧管（canopy），轻盈的毡钢琴小圆舞曲（orchard-waltz）。轻风中的稀疏虫鸣（crickets）、草地夜色的蟋蟀（meadow-night）与树间高低交替的鸣声（chirrup）。用 FFmpeg 做电平调整、柔和起落和 MP3 编码，配乐 80 kb/s 双声道，虫声 48 kb/s 单声道。实际轮换见 [Soundscape.ts](../../creator/Soundscape.ts)。
+
+## 2027-01-02 · 动物、木工台和庭院
+
+动物沿用现有模型、骨骼、贴图和许可。[pack-pets.py](../../tools/pack-pets.py) 的 `mend_paws` 在金毛脚趾和脚背的细缝间补了 90 个三角面。保留脚腕、脚垫、原有顶点权重和动画，只增加 540 字节的三角索引。调整绒毛、脸部和爪尖，猫狗用实际落脚点和前后躯的错相做转弯，牧场用原模型补羽毛、蹄、羊毛和角。水生动物的鳃、鳍条和触须随身体摆动。木作、瓦片、编草、灯和工作台用游戏既有材质在 [Timber.ts](../../creator/Timber.ts) 和 [BenchScene.ts](../../creator/BenchScene.ts) 里建立几何体。
+
+图册 36 张缩略图由同一套构件绘制。另有 108 枚图形符号，含木板、稻草、水泥和常用操作。[paint-signs.mjs](../../tools/paint-signs.mjs) 定义矢量形状，[render-kits.mjs](../../tools/render-kits.mjs) 合成两端共用的 [图集](../../creator/art/signs.png)。这些改动未引入外部模型或生成式图像。
+
+在游戏目录用 `node sounds.mjs --workshop` 单独生成六个原创短音效，分别对应锯齿摩擦、麻绳绷紧、针脚穿过、压坯、抹刀搅拌和敲击安装。沿用游戏的本地合成脚本，32 kHz 单声道。拖动时根据实际加工进度触发，限频并遵守游戏音效开关。

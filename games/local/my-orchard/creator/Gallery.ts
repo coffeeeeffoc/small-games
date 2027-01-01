@@ -1,3 +1,4 @@
+import { coveredSpot } from './Construction';
 import type { Game } from './Game';
 import { mid, leaf, brown, cream } from './Board';
 import { buyWeather, arrange, byId, sections, slotFor, Style, styles } from './Collection';
@@ -244,20 +245,23 @@ export class Gallery {
     if (current)
       g.button('clear-style', '还原', 165, y + 57, 80, () => apply(true), 'milk', 44, 16);
     const affordable = owned || s.coins >= item.price;
+    const blocked = slot < 16 && coveredSpot(s.lot, slot);
     g.button(
       'apply-style',
-      current === item.id
-        ? '使用中'
-        : owned
-          ? '使用'
-          : (affordable ? '买入使用 ' : '还差 ') +
-            (affordable ? item.price : item.price - s.coins) +
-            ' 金币',
+      blocked
+        ? '工地占用，换一处'
+        : current === item.id
+          ? '使用中'
+          : owned
+            ? '使用'
+            : (affordable ? '买入使用 ' : '还差 ') +
+              (affordable ? item.price : item.price - s.coins) +
+              ' 金币',
       current ? 280 : 231,
       y + 57,
       current ? 131 : 211,
       () => apply(false),
-      current === item.id || !affordable ? 'off' : 'green',
+      blocked || current === item.id || !affordable ? 'off' : 'green',
       44,
       15,
     );

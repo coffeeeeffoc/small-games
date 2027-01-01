@@ -82,9 +82,41 @@ export function coat(kind: number, eye: V, nose: V, base: BindMesh) {
       continue;
     }
     if (material !== Surface.Livestock) {
-      if (kind < 2 && material === Surface.Matte) {
+      if (bird && material === Surface.Matte) {
         const p = triple(vertices, i * 3),
           c = triple(colors, i * 4);
+        // Horn on the bill and scales on the feet have an amber edge.
+        // Keep the creases and nostrils dark.
+        if (c[0] > 0.38 && c[1] > 0.255 && c[1] < c[0] * 0.92 && c[2] < 0.42) {
+          const top = smooth((base.normals[i * 3 + 1] + 0.56) / 1.42);
+          const tip = smooth((p[2] / nose[2] - 0.88) / 0.13);
+          const edge = rgb(p[1] > eye[1] * 0.64 ? 0xde9949 : 0xc1773b);
+          const horn = mul(mix(c, edge, 0.42 + 0.26 * tip), 0.786 + 0.295 * top);
+          colors.set(horn, i * 4);
+        }
+        if (p[1] < eye[1] * 0.058 && Math.abs(p[2]) < nose[2] * 0.38) {
+          const duck = kind === 1 || kind === 6;
+          const top = smooth((base.normals[3 * i + 1] + 0.6) / 1.46);
+          if (c[0] < 0.14) {
+            // The imported black toe tips turn into sharp silhouettes
+            // against grass. Distinguish keratin from the web or scales.
+            colors.set(
+              mix(rgb(duck ? 0x794520 : 0x583a23), rgb(duck ? 0xeab564 : 0xc7a168), top),
+              4 * i,
+            );
+          } else if (duck && p[2] > 0) {
+            const toTip = smooth(p[2] / (nose[2] * 0.31));
+            const web = smooth((0.038 - p[1] / eye[1]) / 0.02) * toTip;
+            colors.set(
+              mix(
+                triple(colors, i * 4),
+                rgb(kind === 1 ? 0xe69539 : 0x895738),
+                web * (0.25 + 0.33 * top),
+              ),
+              4 * i,
+            );
+          }
+        }
         if (kind === 0 && c[0] > 0.41 && c[1] < 0.25 && p[1] > 0.379) {
           p[1] +=
             (0.009 + 0.004 * Math.sin(412 * p[2])) * smooth((p[1] - 0.447) / 0.024) -
@@ -95,8 +127,9 @@ export function coat(kind: number, eye: V, nose: V, base: BindMesh) {
         }
         if (kind === 1 && p[2] > 0.253 && p[1] > 0.413) {
           const f = smooth((p[2] - 0.253) / 0.032);
-          p[1] += 0.185 * (p[1] - 0.444) * f;
-          p[0] *= 1 + 0.157 * f;
+          const tip = smooth((p[2] - 0.285) / 0.027);
+          p[1] += (0.16 - 0.34 * tip) * (p[1] - 0.444) * f;
+          p[0] *= 1 + (0.18 + 0.23 * tip) * f;
           vertices.set(p, i * 3);
         }
       }
@@ -110,7 +143,7 @@ export function coat(kind: number, eye: V, nose: V, base: BindMesh) {
     // at the poll so the ear flick still comes from the original joint.
     if (wool && width > 0.043 && y > 0.803 && z > 0.436 && z < 0.487) {
       const ear = smooth((width - 0.043) / 0.045);
-      p[0] *= 1 + 0.618 * ear;
+      p[0] *= 1 + 0.365 * ear;
       p[1] -= 0.022 * ear;
       p[2] += 0.033 * ear;
       vertices.set(p, 3 * i);
@@ -140,16 +173,32 @@ export function coat(kind: number, eye: V, nose: V, base: BindMesh) {
         c[2] * (0.9 + 0.025 * shade),
       ];
       if (wool) {
+        c = mul(c, 0.95);
+        if (width > 0.043 && y > 0.803 && z > 0.436 && z < 0.487) {
+          const ear =
+            smooth((width - 0.043) / 0.045) * smooth((base.normals[i * 3 + 2] + 0.4) / 1.2);
+          c = mix(c, rgb(0xd29589), 0.62 * ear);
+        }
         const muzzle = smooth((z - 0.533) / 0.065) * smooth((0.709 - y) / 0.044);
         c = mix(c, mul(rgb(0xac7566), 0.77 + 0.24 * shade), muzzle * 0.78);
         const lip = smooth((z - 0.582) / 0.012) * (1 - smooth(Math.abs(y - 0.644) / 0.0039));
         c = mul(c, 1 - 0.32 * lip);
       }
+    } else if (kind === 3) {
+      const high = base.normals[i * 3 + 1];
+      const under = 1 - smooth((y - 0.42) / 0.61);
+      const fur = baseColor[0] > 0.34;
+      c = mul(c, (fur ? 0.92 : 1.04) + 0.044 * high - 0.105 * under);
+      if (fur) c = mix(c, mul(rgb(0xcdac8a), 0.83 + 0.14 * high), 0.24 * under);
+      const muzzle = smooth((z - 1.12) / 0.124) * smooth((1.21 - y) / 0.139);
+      if (baseColor[0] > 0.18) c = mix(c, mul(rgb(0xc78076), 0.78 + 0.2 * high), muzzle * 0.69);
     } else if (horse && baseColor[0] > 0.196) {
       // Gentle variation across the shoulder, gaskins and barrel.
       const m = smooth((y - 0.38) / 0.92);
-      c = [1.23 * c[0], 1.19 * c[1], 1.26 * c[2]];
-      c = mul(c, 0.77 + 0.251 * m);
+      c = [1.29 * c[0], 1.31 * c[1], 1.33 * c[2]];
+      const belly = smooth((0.99 - y) / 0.31) * (1 - smooth((Math.abs(z) - 0.19) / 0.37));
+      const warm = 0.5 + 0.5 * Math.sin(z * 3.1 + y * 6.7);
+      c = mul(c, 0.742 + 0.245 * m + 0.071 * warm - 0.114 * belly);
       const soft = smooth((z - 1.387) / 0.157) * smooth((1.84 - y) / 0.2);
       c = mix(c, mul(rgb(0x493531), 0.78 + 0.24 * base.normals[i * 3 + 1]), soft * 0.87);
       const star = Math.hypot(x * 1.48, (y - 1.994) * 0.91, z - 1.333);
@@ -206,7 +255,7 @@ export function coat(kind: number, eye: V, nose: V, base: BindMesh) {
       const phase = rng() * turn,
         twist = 0.014 * rng();
       const c = mul(rgb(k % 3 === 0 ? 0x382720 : 0x2c201d), 0.64 + 0.4 * rng());
-      const span = 0.014 + 0.009 * rng();
+      const span = 0.012 + 0.008 * rng();
       const raised = 0.026 + 0.028 * Math.cos(u * 8.47) + 0.012 * rng();
       for (let j = 0; j <= 12; j++) {
         const t = j / 12,
@@ -257,8 +306,8 @@ export function coat(kind: number, eye: V, nose: V, base: BindMesh) {
     const axis = unit(cross(n, Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])),
       side = cross(n, axis);
     if (wool) {
-      const r = 0.019 + 0.017 * rng(),
-        h = r * (0.216 + 0.155 * rng());
+      const r = 0.014 + 0.012 * rng(),
+        h = r * (0.103 + 0.083 * rng());
       const c = mul(ink, 0.923 + 0.069 * rng());
       const mid = point(i, along(root, n, h), n, c);
       const start = added;
@@ -266,8 +315,8 @@ export function coat(kind: number, eye: V, nose: V, base: BindMesh) {
         const a = (k * turn) / 7;
         const v = along(mul(axis, Math.cos(a)), side, Math.sin(a));
         const p = along(root, v, r * (0.83 + 0.32 * rng()));
-        point(i, along(mix(root, p, 0.66), n, h * 0.684), unit(along(n, v, 0.303)), mul(c, 0.982));
-        point(i, along(p, n, -0.006), unit(along(n, v, 0.581)), mul(c, 0.867));
+        point(i, along(mix(root, p, 0.66), n, h * 0.684), unit(along(n, v, 0.189)), mul(c, 0.991));
+        point(i, along(p, n, -0.006), unit(along(n, v, 0.325)), mul(c, 0.947));
       }
       for (let k = 0; k < 7; k++) {
         const j = start + 2 * k,
@@ -291,15 +340,15 @@ export function coat(kind: number, eye: V, nose: V, base: BindMesh) {
         : chick
           ? 0.006 + rng() * 0.006
           : 0.017 + rng() * 0.021;
-      const h = horse ? 0.004 : size * 0.166,
+      const h = horse ? 0.004 : size * (chick ? 0.119 : wing ? 0.135 : 0.078),
         span = horse ? 0.0022 : size * (wing ? 0.234 : 0.273);
       let c = mul(ink, 0.893 + 0.11 * rng());
       if (kind === 0 && z < -0.115) c = mix(c, rgb(0x242d2e), 0.71);
-      const first = point(i, along(along(root, dir, -size * 0.25), n, -h * 0.63), n, mul(c, 0.826));
+      const first = point(i, along(along(root, dir, -size * 0.25), n, -h * 0.63), n, mul(c, 0.931));
       const high = along(along(root, dir, size * 0.27), n, h);
-      point(i, high, n, mul(c, 1.081));
+      point(i, high, n, mul(c, 1.047));
       for (const sign of [-1, 1]) {
-        const normal = unit(along(n, across, 0.229 * sign));
+        const normal = unit(along(n, across, 0.145 * sign));
         point(i, along(along(high, across, sign * span), n, -h * 0.68), normal, mul(c, 0.94));
         point(
           i,

@@ -1,4 +1,5 @@
 import { Controls } from './Controls';
+import { buttonArt } from './Signs';
 import { fruitArt } from './Crops';
 export type PaintPort = {
   image: (
@@ -81,7 +82,9 @@ export class Board {
     return this.controls.pressed;
   }
   hit = this.controls.hit.bind(this.controls);
+  private labelVisible = '';
   layout(p: PaintPort, h: number, w: number) {
+    this.labelVisible = '';
     this.controls.hits = [];
     this.h = h;
     this.w = w;
@@ -105,6 +108,42 @@ export class Board {
     edge = '',
   ) {
     this.p.text(String(value), x, y, size, color, max, true, 'center', edge);
+  }
+  // Quiet side captions on paper. Keep counts, warnings and financial
+  // amounts separate from the caption and in a stronger ink.
+  caption(label: string, x: number, y: number, size = 14, max = 300, inset = false) {
+    this.p.text(
+      label,
+      x,
+      y,
+      size,
+      inset ? '#fff9dd' : '#826447',
+      max,
+      false,
+      'center',
+      inset ? '#39561bcc' : '',
+    );
+  }
+  hint(avoidY?: number) {
+    const pressed = this.pressed;
+    if (!pressed || pressed === this.labelVisible) return;
+    const hit = this.hits.find((h) => h.id === pressed);
+    if (
+      !hit ||
+      hit.role !== 'ui' ||
+      hit.label.length > 18 ||
+      hit.label.length < 2 ||
+      hit.id === 'close'
+    )
+      return;
+    const width = Math.min(260, Math.max(75, 16 * hit.label.length + 24));
+    let y = hit.y < 110 ? hit.y + hit.h / 2 + 26 : hit.y - hit.h / 2 - 24;
+    if (avoidY !== undefined && Math.abs(y - avoidY) < 36) {
+      const below = hit.y + hit.h / 2 + 26;
+      y = below < this.h - 37 && Math.abs(below - avoidY) >= 36 ? below : avoidY - 36;
+    }
+    const x = Math.max(this.left + width / 2 + 7, Math.min(this.right - width / 2 - 7, hit.x));
+    this.tag(hit.label, x, y, width);
   }
   rect(x: number, y: number, w: number, h: number, c: string, r = 18, edge = '', stroke = 1) {
     this.p.box(x - w / 2, y - h / 2, w, h, c, r, edge, stroke);
@@ -143,17 +182,43 @@ export class Board {
     size = 17,
   ) {
     const yy = y + (this.pressed === id ? 3 : 0);
-    this.paper(x, yy, w, h, kind, h / 2);
-    this.text(
-      label,
-      x,
-      yy,
-      size,
-      this.clearHud ? cream : kind === 'green' ? cream : kind === 'off' ? '#67563d' : brown,
-      w - 14,
-      this.clearHud ? '#263622' : kind === 'green' ? '#315919' : '',
-    );
-    if (kind !== 'off') this.hit(id, label, x, y, w, h, run);
+    const art = buttonArt(id, label);
+    if (this.pressed === id && (!art || art[1] === label)) this.labelVisible = id;
+    const solo = art && !art[1];
+    const width = solo ? Math.min(w, id === 'start' ? 128 : Math.max(57, h * 1.63)) : w;
+    this.paper(x, yy, width, h, kind, h / 2);
+    if (art) {
+      const [key, title] = art;
+      const symbol = Math.min(
+        width - 9,
+        h * (solo ? 0.86 : 0.72),
+        title ? Math.max(20, width * 0.32) : h,
+      );
+      const cap = Math.min(size, 15);
+      const space = title ? Math.max(1, Math.min(width - symbol - 18, title.length * cap)) : 0;
+      const cx = x - (space ? space * 0.5 + 3 : 0);
+      this.p.image(key, cx, yy - 1, symbol);
+      if (title)
+        this.caption(
+          title,
+          x + symbol * 0.5 + 3,
+          yy,
+          cap,
+          space,
+          kind === 'green' || this.clearHud,
+        );
+      if (kind === 'off') this.rect(x, yy, width - 2, h - 2, '#cab9986b', h / 2);
+    } else
+      this.text(
+        label,
+        x,
+        yy,
+        size,
+        this.clearHud ? cream : kind === 'green' ? cream : kind === 'off' ? '#67563d' : brown,
+        w - 14,
+        this.clearHud ? '#263622' : kind === 'green' ? '#315919' : '',
+      );
+    if (kind !== 'off') this.hit(id, label, x, y, width, h, run);
   }
 
   tool(
@@ -168,16 +233,10 @@ export class Board {
   ) {
     const n = this.pressed === id ? 3 : 0;
     this.paper(x, y + n, size, size + 6, active ? 'green' : 'milk', 16);
-    this.p.image(key, x, y - 9 + n, size * 0.63);
-    this.text(
-      label,
-      x,
-      y + 16 + n,
-      13,
-      this.clearHud || active ? cream : brown,
-      size - 4,
-      this.clearHud ? '#233524' : '',
-    );
+    this.p.image(key, x, y - 1 + n, size * (id.startsWith('order-') ? 0.73 : 0.82));
+    if (id === 'shop-feed') this.p.image('art9', x + size * 0.26, y + size * 0.23 + n, size * 0.34);
+    if (id === 'build' && label.startsWith('继续'))
+      this.p.image('@time', x + size * 0.31, y + size * 0.24 + n, size * 0.37);
     this.hit(id, label, x, y, size + 2, size + 8, run);
   }
   chip(id: string, label: string, key: string, x: number, y: number, run: () => void, size = 42) {

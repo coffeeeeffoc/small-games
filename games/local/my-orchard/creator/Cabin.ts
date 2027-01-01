@@ -255,13 +255,12 @@ function quilt(occupied: boolean) {
       const edge = Math.max(0, Math.abs(u) - 0.82) * 5;
       const hem = (v >= 0 && v < 0.124) || v > 0.908 || k < 2 || k > cols - 2;
       const line = j === 6 || j === 8 || j === 35 || j === 36 || k === 4 || k === 40;
-      // One knee remains covered. The other emerges over a rolled fold,
-      // with a shallow compressed channel below the calf and stocking.
+      // Two shallow compression tracks under the lower legs. The duvet
+      // bunches up behind the thighs but leaves both knees and heels clear.
+      const track = Math.abs(u) - (0.145 + 0.058 * v);
+      const contact = Math.exp(-((track * 7.6) ** 2) - Math.max(0, v - 0.58) ** 2 * 100);
       const knees = occupied
-        ? 0.11 * Math.exp(-(((u - 0.24) * 5) ** 2) - (v - 0.28) ** 2 * 10) +
-          0.15 * Math.exp(-(((u + 0.13) * 4) ** 2) - v * v * 68) +
-          0.025 -
-          0.039 * Math.exp(-(((u + 0.32 - v * 0.8) * 6) ** 2))
+        ? -0.021 * contact + 0.015 * Math.sin(u * 37 + v * 8) * Math.exp(-v * v * 12)
         : 0;
       const fabric =
         0.646 -
@@ -271,19 +270,17 @@ function quilt(occupied: boolean) {
         0.025 * Math.exp(-((v - 0.115) ** 2) * 342) +
         knees;
       const fold =
-        0.838 +
-        0.013 * Math.sin(20 * u + 4 * v) +
-        0.022 * Math.cos(v * 32 + u * 3) -
-        0.65 * Math.max(0, v) -
-        0.27 * u * u;
+        0.881 +
+        0.006 * Math.sin(15 * u + v * 5) +
+        0.008 * Math.cos(18 * v + u * 4) -
+        2.02 * Math.max(0, v + 0.057) -
+        0.39 * u * u;
       const y = occupied
-        ? Math.max(fabric, 0.662 - 0.35 * edge, fold)
+        ? Math.max(fabric, 0.646 - 0.35 * edge, fold)
         : Math.max(fabric, 0.655 - 0.35 * edge);
       const p: V = [2.35 + 0.857 * u, y, -0.718 + 1.515 * v + 0.013 * Math.sin(9 * u)];
       const color = line || hem ? flax : k % 6 < 3 === j % 6 < 3 ? jade : rgb(0x478572);
-      const shade = occupied
-        ? 1 - 0.33 * Math.exp(-(((u + 0.36 - v * 0.79) * 5.6) ** 2) - (v - 0.37) ** 2 * 12)
-        : 1;
+      const shade = occupied ? 1 - 0.44 * contact : 1;
       const c: V = [color[0] * shade, color[1] * shade, color[2] * shade];
       const n = unit([
         Math.sign(u) * edge * 3 - 0.32 * Math.cos(28 * u + 6 * v),
@@ -295,128 +292,114 @@ function quilt(occupied: boolean) {
     }
   return g.finish();
 }
-function restingLeg(outfit: number) {
+function restingLegs(outfit: number) {
   const g = new Shape('solid');
   const { cloth, cuff, trim } = wardrobe[outfit];
-  const hip: V = [2.23, 0.684, -0.79],
-    knee: V = [2.132, 0.832, -0.307],
-    ankle: V = [2.403, 0.716, 0.079];
-  const pants: V[] = [
-    hip,
-    [2.195, 0.709, -0.628],
-    [2.159, 0.761, -0.482],
-    [2.156, 0.777, -0.443],
-    [2.15, 0.789, -0.424],
-    [2.139, 0.825, -0.356],
-    knee,
-    [2.156, 0.828, -0.259],
-    [2.195, 0.803, -0.22],
-    [2.253, 0.783, -0.14],
-    [2.307, 0.748, -0.065],
-    [2.329, 0.741, -0.032],
-  ];
-  g.branch(
-    pants,
-    [0.083, 0.118, 0.104, 0.11, 0.102, 0.096, 0.094, 0.089, 0.081, 0.084, 0.074, 0.073],
-    24,
-    rgb(cloth),
-    all,
-    Surface.Denim,
-  );
-  // Rolled hem and topstitching follow the curve of the bent knee.
-  g.branch(
-    [
-      [2.303, 0.75, -0.074],
-      [2.312, 0.748, -0.062],
-      [2.342, 0.737, -0.018],
-      [2.343, 0.736, -0.014],
-    ],
-    [0.072, 0.084, 0.082, 0.062],
-    24,
-    rgb(cuff),
-    all,
-    Surface.Denim,
-  );
-  g.rod(
-    [2.33, 0.742, -0.034],
-    [2.334, 0.74, -0.028],
-    0.084,
-    0.083,
-    rgb(trim),
-    24,
-    all,
-    Surface.Matte,
-  );
-  cord(
-    g,
-    [
-      [2.253, 0.835, -0.569],
-      [2.216, 0.885, -0.465],
-      [2.201, 0.903, -0.359],
-      [2.196, 0.904, -0.294],
-      [2.223, 0.879, -0.241],
-      [2.279, 0.859, -0.157],
-      [2.346, 0.822, -0.071],
-    ],
-    0.0026,
-    cuff,
-  );
-  embroidery(g, outfit, [2.136, 0.906, -0.429], [0, 0.916, -0.4], 0.041);
-  // Knit socks instead of outdoor soles on the quilt. Toe points up and
-  // slightly out, so the heel stays supported rather than floating.
-  const sock = rgb(0xffebc9),
-    toe = rgb(cuff);
-  g.branch(
-    [
-      [2.32, 0.744, -0.045],
-      [2.354, 0.725, 0.009],
-      ankle,
-      [2.431, 0.714, 0.117],
-      [2.443, 0.717, 0.133],
-    ],
-    [0.057, 0.062, 0.055, 0.054, 0.039],
-    22,
-    sock,
-    all,
-    Surface.Denim,
-  );
-  g.rod([2.357, 0.727, 0.012], [2.366, 0.723, 0.024], 0.063, 0.062, toe, 22, all, Surface.Denim);
-  g.globe([2.433, 0.71, 0.115], [0.061, 0.053, 0.062], sock, 18, 10, Surface.Denim);
-  g.branch(
-    [
-      [2.431, 0.703, 0.109],
-      [2.449, 0.748, 0.124],
-      [2.474, 0.809, 0.147],
-      [2.489, 0.849, 0.165],
-    ],
-    [0.056, 0.056, 0.051, 0.054],
-    22,
-    sock,
-    all,
-    Surface.Denim,
-  );
-  g.globe([2.489, 0.862, 0.168], [0.06, 0.049, 0.052], toe, 20, 10, Surface.Denim);
-  g.rod(
-    [2.475, 0.815, 0.15],
-    [2.478, 0.823, 0.153],
-    0.054,
-    0.054,
-    rgb(trim),
-    22,
-    all,
-    Surface.Matte,
-  );
+  const sock = rgb(0xffebc9);
+  for (const side of [-1, 1]) {
+    // The knee and ankle stay in line with each hip. A small stagger and
+    // outward rotation at the toes let both heels rest against the quilt.
+    const p = (x: number, y: number, z: number): V => [2.35 + side * x, y, z + 0.012 * side];
+    const pants = [
+      p(0.112, 0.723, -0.817),
+      p(0.115, 0.742, -0.68),
+      p(0.119, 0.753, -0.58),
+      p(0.121, 0.753, -0.513),
+      p(0.124, 0.751, -0.469),
+      p(0.126, 0.751, -0.448),
+      p(0.128, 0.749, -0.42),
+      p(0.132, 0.748, -0.355),
+      p(0.135, 0.744, -0.305),
+      p(0.139, 0.739, -0.233),
+      p(0.143, 0.733, -0.155),
+      p(0.146, 0.726, -0.071),
+      p(0.148, 0.722, -0.018),
+      p(0.15, 0.717, 0.021),
+      p(0.151, 0.714, 0.058),
+    ];
+    const widths = [
+      0.107, 0.113, 0.109, 0.104, 0.101, 0.105, 0.099, 0.096, 0.093, 0.088, 0.084, 0.076, 0.078,
+      0.071, 0.068,
+    ];
+    g.branch(pants, widths, 24, rgb(cloth), all, Surface.Denim);
+    cord(
+      g,
+      pants.map((c, i) => add(c, [side * 0.74 * widths[i], 0.677 * widths[i], 0])),
+      0.0021,
+      cuff,
+    );
+    g.branch(
+      [
+        p(0.149, 0.72, 0.002),
+        p(0.15, 0.719, 0.014),
+        p(0.151, 0.715, 0.058),
+        p(0.151, 0.713, 0.067),
+      ],
+      [0.071, 0.081, 0.078, 0.059],
+      24,
+      rgb(cuff),
+      all,
+      Surface.Denim,
+    );
+    g.rod(
+      p(0.15, 0.716, 0.041),
+      p(0.151, 0.716, 0.048),
+      0.08,
+      0.08,
+      rgb(trim),
+      24,
+      all,
+      Surface.Matte,
+    );
+    if (side < 0) embroidery(g, outfit, p(0.125, 0.855, -0.47), [0, 0.999, 0.013], 0.036);
+    const stripes = (z: number, r: number, tint: V) =>
+      g.rod(p(0.153, 0.709, z), p(0.154, 0.709, z + 0.008), r, r, tint, 22, all, Surface.Denim);
+    g.branch(
+      [p(0.15, 0.716, 0.04), p(0.153, 0.709, 0.087), p(0.154, 0.71, 0.142), p(0.158, 0.707, 0.194)],
+      [0.06, 0.06, 0.053, 0.05],
+      22,
+      sock,
+      all,
+      Surface.Denim,
+    );
+    stripes(0.087, 0.06, rgb(cuff));
+    stripes(0.105, 0.059, rgb(trim));
+    g.globe(p(0.158, 0.708, 0.194), [0.057, 0.055, 0.066], sock, 18, 10, Surface.Denim);
+    g.branch(
+      [
+        p(0.154, 0.705, 0.172),
+        p(0.165, 0.747, 0.181),
+        p(0.184, 0.803, 0.203),
+        p(0.202, 0.849, 0.217),
+      ],
+      [0.052, 0.054, 0.049, 0.055],
+      22,
+      sock,
+      all,
+      Surface.Denim,
+    );
+    g.rod(
+      p(0.186, 0.808, 0.205),
+      p(0.189, 0.816, 0.208),
+      0.052,
+      0.053,
+      rgb(trim),
+      22,
+      all,
+      Surface.Matte,
+    );
+    g.globe(p(0.204, 0.857, 0.219), [0.058, 0.046, 0.053], rgb(cuff), 20, 10, Surface.Denim);
+  }
   return g.finish();
 }
-
 export class Cabin {
   private models = interior();
   private quilt = [quilt(false), quilt(true)];
-  private legs = new Map<number, ReturnType<typeof restingLeg>>();
+  private legs = new Map<number, ReturnType<typeof restingLegs>>();
   draw(lying: boolean, outfit: number): Model[] {
     const room = [...this.models, instance(this.quilt[lying ? 1 : 0], hut)];
     if (lying) {
-      if (!this.legs.has(outfit)) this.legs.set(outfit, restingLeg(outfit));
+      if (!this.legs.has(outfit)) this.legs.set(outfit, restingLegs(outfit));
       room.push(instance(this.legs.get(outfit)!, hut));
     }
     return room;

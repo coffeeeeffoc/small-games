@@ -1,5 +1,7 @@
 import { conditions, displayTime } from './Climate';
+import { physicalPieces, screened } from './Walkways';
 import { weatherLabel } from './Planner';
+import { petCommandIcon, weatherIcon } from './Signs';
 import { earlyFruit } from './Crops';
 import type { Game } from './Game';
 import { brown, cream, mid } from './Board';
@@ -30,7 +32,7 @@ import { atPlot, treeSize } from './Botany';
 import { clamp, project, smooth, along, up } from './Geometry';
 import { weekly } from './Rewards';
 import { cabinActions } from './CabinMenu';
-import { hut } from './Paths';
+
 import { pondCount } from './Husbandry';
 import { petMood } from './Pets';
 
@@ -61,7 +63,17 @@ export function drawTitle(g: Game) {
     24,
   );
   if (!g.save.welcome)
-    g.button('estates', '我的果园', mid, h * 0.938, 153, () => g.planner.world(g), 'milk', 42, 16);
+    g.button(
+      'estates',
+      '世界果园 · ' + (g.save.estates.length + 1) + ' / ' + g.save.climate.policy.regions.length,
+      mid,
+      h * 0.938,
+      190,
+      () => g.planner.world(g),
+      'milk',
+      42,
+      16,
+    );
   if (g.host.debug) {
     p.image('art9', g.left + 28, 35, 26);
     g.text(g.save.coins + ' +', g.left + 79, 35, 17, cream, 76, '#382716');
@@ -90,12 +102,15 @@ function climateButton(g: Game) {
   const title = weatherLabel(s);
   const narrow = gearY(g) > 36 && g.w < 460;
   const y = centerY(g) + 56;
-  const sign = ['', '☀', '☁', '☂', '☂', '☂', '❄', '↻', '≈', '⌒', '❄', '❆', '↻', '≋', '☀'][
-    w
-  ];
-  g.text(sign + ' ' + title, mid, y - 10, 16, cream, narrow ? 138 : 238, '#243829');
-  g.text(displayTime(s) + '   ›', mid, y + 11, 13, '#fff7cc', narrow ? 138 : 160, '#243829');
-  g.hit('world', '果园天气 ' + title, mid, y, narrow ? 138 : 210, 47, () => g.planner.world(g));
+  const { city } = conditions(s);
+  g.rect(mid, y, narrow ? 142 : 169, 45, '#18311da1', 19, '#fff5c851');
+  g.p.image('@globe', mid - (narrow ? 49 : 60), y, 34);
+  g.p.image(weatherIcon(w), mid + (narrow ? 48 : 59), y, 31);
+  g.caption(city.name, mid, y - 9, 14, narrow ? 61 : 76, true);
+  g.text(displayTime(s), mid, y + 10, 13, '#fff7cc', 68, '#243829');
+  g.hit('world', '世界果园 · 果园天气 ' + title, mid, y, narrow ? 138 : 210, 47, () =>
+    g.planner.world(g),
+  );
 }
 type Shortcut = [string, string, string, () => void];
 function shortcuts(g: Game) {
@@ -259,6 +274,7 @@ function world(g: Game) {
   for (const pet of g.yard.kennel.pets) {
     if (c.mode === 'tree') continue;
     const watched = c.mode === 'pet' && pet.id === c.watching;
+    if (!watched && screened(physicalPieces(s.lot), c.view.eye, pet.center)) continue;
     const pt = project(c.view, watched && c.zoom > 1.6 ? pet.watch.face : pet.center);
     if (pt.z < 0.07 || pt.z > 9 || pt.x < 0 || pt.x > g.w || pt.y < 0 || pt.y > h) continue;
     const x = pt.x - pad,
@@ -327,7 +343,7 @@ function stick(g: Game) {
     g.text(sign < 0 ? '▲' : '▼', x, y + sign * 39, 12, cream, 20);
   }
   g.rect(x + d[0] * 28, y + d[1] * 28, 44, 44, '#f9eac5c7', 22, '#fffbdfef', 2);
-  g.text(g.camera.boat ? '划船' : '移动', x + d[0] * 28, y + d[1] * 28, 13, brown, 39);
+  g.p.image(g.camera.boat ? '@boat' : '@steps', x + d[0] * 28, y + d[1] * 28, 34);
   g.hit('move', g.camera.boat ? '划桨移动' : '前后左右走动', x, y, 113, 113, () => {}, 'stick');
   if (g.camera.waypoint) {
     const a = project(g.camera.view, g.camera.waypoint);
@@ -370,6 +386,18 @@ function walk(g: Game) {
     return;
   }
   const x = g.basketX;
+  g.tool(
+    'build',
+    s.lot.job ? '继续施工' : g.builder.canResume(s) ? '继续备料' : '搭建',
+    '@work',
+    g.right - 59,
+    h - 159,
+    () => g.builder.enter(g),
+    65,
+    true,
+  );
+  if (!s.buildGuide) g.p.image('art11', g.right - 34, h - 186, 28);
+  g.builder.actions(g);
   basket(g, x, y);
   g.tool('shop', '商店', 'market', x + 70, y, () => g.shop());
   g.tool('map', '地图', 'map', x + 140, y, () => g.map());
@@ -379,15 +407,8 @@ function walk(g: Game) {
     else if (s.pets & (s.pets - 1)) g.go('companions');
     else g.watchPet(Math.log2(s.pets));
   });
-  const door = project(g.camera.view, [hut[0], 1.45, hut[2] + 3]);
-  if (
-    door.z > 0.1 &&
-    door.z < 18 &&
-    door.x > 39 &&
-    door.x < g.w - 39 &&
-    door.y > 125 &&
-    door.y < h - 135
-  ) {
+  const door = g.cabinDoor();
+  if (door && door.z < 18 && door.x > 39 && door.x < g.w - 39 && door.y > 125 && door.y < h - 204) {
     g.tag('进屋', door.x - g.pad, door.y, 72, 15);
     g.hit('enter-hut', '进屋', door.x - g.pad, door.y, 92, 87, () => g.visit('cabin'));
   }
@@ -412,7 +433,13 @@ function walk(g: Game) {
       g.inspect(nearby.plot),
     );
   }
-  if (!g.note && nearby && !g.camera.walking && (!s.guided || g.guidance))
+  if (
+    !g.note &&
+    nearby &&
+    !g.hits.some((h) => h.id === 'use-piece') &&
+    !g.camera.walking &&
+    (!s.guided || g.guidance)
+  )
     g.tag('点树靠近，点果摘下', mid, h - 141, 139, 13);
 }
 function zoom(g: Game, titleY: number) {
@@ -634,6 +661,7 @@ function companion(g: Game) {
   const y = h - 52;
   g.button('back-walk', '回园', g.left + 48, y, 75, () => c.back(save.reduced), 'milk', 44);
   const receiving = pet.state === 'offer';
+  const landscape = g.w >= 800;
   const commands = [
     ['过来', 'greet'],
     ['绕圈', 'circle'],
@@ -654,9 +682,9 @@ function companion(g: Game) {
     g.tool(
       'order-' + action,
       label,
-      'cmd' + action,
-      top ? mid + (i - 5) * 87 : mid - 67 + i * 71,
-      top ? y - 77 : y,
+      petCommandIcon(action, pet.cat),
+      landscape ? g.right - 44 - (i % 2) * 73 : top ? mid + (i - 5) * 87 : mid - 67 + i * 71,
+      landscape ? y - 74 * Math.floor(i / 2) : top ? y - 77 : y,
       () => {
         if (action === 'receive') pet.receive();
         else g.command(state);
@@ -855,6 +883,11 @@ export function drawScene(g: Game) {
     return;
   }
   if (!g.visitor && g.camera.area !== 'orchard') return country(g);
+  if (g.camera.sitting) {
+    g.button('stand-up', '起身', mid, g.h - 69, 142, () => g.builder.stand(g));
+    g.tag('拖动环顾 · 坐看果园', mid, g.safeY(43), 192);
+    return;
+  }
   const names = world(g);
   if (g.quiet) {
     g.hit('show', '恢复界面', g.right - 38, g.belowMenu(g.right - 38, 38, 64, 64), 64, 64, () =>

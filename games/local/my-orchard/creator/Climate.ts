@@ -31,6 +31,23 @@ export function fictionalPolicy(policy: Policy): Policy {
     ? policy
     : { ...policy, regions };
 }
+// Weather updates may retire a destination from the offer. Travel to a
+// player's existing garden must survive that change and work offline.
+export function gardenPolicy(s: Save, policy: Policy) {
+  const regions = [...policy.regions];
+  for (const { climate } of [s, ...s.estates]) {
+    const id = climate.city;
+    if (id < 0 || regions.some((r) => r.id === id)) continue;
+    const previous =
+      climate.policy.regions.find((r) => r.id === id) ??
+      s.climate.policy.regions.find((r) => r.id === id) ??
+      defaults.regions[id];
+    if (previous) regions.push(previous);
+  }
+  return fictionalPolicy(
+    regions.length === policy.regions.length ? policy : { ...policy, regions },
+  );
+}
 export const hour = 3600000,
   day = hour * 24;
 export const rhythmCost = 45;

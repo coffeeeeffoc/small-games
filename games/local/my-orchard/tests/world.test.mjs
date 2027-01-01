@@ -403,20 +403,28 @@ test('wind advances in the garden and freezes for reduced motion and paused fram
   assert.equal(time(0.1, true), next);
   assert.equal(time(0, false), next);
 });
-test('pets walk short errands and keep paws still when turning or blocked by the group', () => {
+test('dogs step through a turn, cats pivot, and neither walks through a blocked step', () => {
   const s = fresh(now),
     c = new CameraRig();
   c.feet = [2, 0, 6];
   for (const [id, bytes] of data.entries()) {
     const start = [2, 0, 4];
-    const pet = new Companion(new Rig(id, bytes), start);
+    const turner = new Companion(new Rig(id, bytes), start);
     const clips = new Set();
-    pet.rig.update = ({ clip }) => clips.add(clip);
-    pet.yaw = Math.PI;
-    pet.order('idle', s, c);
-    for (let j = 0; j < 22; j++) pet.step(s, c, 0.04, [], () => {});
-    assert.notEqual(pet.yaw, Math.PI);
-    assert.deepEqual(pet.pos, start);
+    turner.rig.update = ({ clip }) => clips.add(clip);
+    turner.yaw = Math.PI;
+    turner.order('idle', s, c);
+    for (let j = 0; j < 22; j++) turner.step(s, c, 0.04, [], () => {});
+    assert.notEqual(turner.yaw, Math.PI);
+    if (turner.cat) {
+      assert.deepEqual(turner.pos, start);
+      assert.deepEqual([...clips], ['Idle']);
+    } else {
+      assert(len(sub(turner.pos, start)) > 0.22);
+      assert(clips.has('Walk'));
+    }
+    clips.clear();
+    const pet = new Companion(turner.rig, start);
     pet.yaw = 0;
     pet.order('run', s, c);
     pet.goal = [2, 0, 4.38];

@@ -2,10 +2,11 @@ import { gain } from './creator/Soundscape';
 import { journalEditor } from './WebDiary';
 import type { Network } from './creator/Neighbors';
 import { Game, pictures, clips, PaintPort } from './creator/Game';
+import { frames } from './creator/Signs';
 import { SaveStore } from './creator/SaveStore';
 import { shareChallenge } from '../../../platforms/h5/publishing.js';
 import { sceneScale, WebField } from './WebField';
-import { joinFields, shareFields } from './creator/Invite';
+import { fromQuery, shareFields } from './creator/Invite';
 import { currentTree } from './creator/Orchard';
 import { phase } from './creator/Crops';
 import { animalFiles } from './creator/HerdRig';
@@ -100,6 +101,8 @@ function showDialog(dialog: HTMLDialogElement) {
   dialog.showModal();
 }
 const images = new Map<string, HTMLImageElement>();
+const cuts = new Map<string, [number, number, number, number]>();
+frames((id, x, y, size) => cuts.set(id, [x, y, size, size]));
 const tiles = new Map<string, HTMLCanvasElement>();
 let tintedPixels = 0;
 const maxTintedPixels = 1024 * 1024;
@@ -141,11 +144,13 @@ function tinted(name: string, color: string) {
 const painter: PaintPort = {
   image(name, x, y, w, h = w, tint = '#ffffff', angle = 0) {
     if (w <= 0 || h <= 0) return;
-    const img = tinted(name, tint);
+    const tile = cuts.get(name);
+    const img = tile ? images.get('signs')! : tinted(name, tint);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate((-angle * Math.PI) / 180);
-    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    if (tile) ctx.drawImage(img, ...tile, -w / 2, -h / 2, w, h);
+    else ctx.drawImage(img, -w / 2, -h / 2, w, h);
     ctx.restore();
   },
   box(x, y, w, h, fill, r = 0, edge = '', stroke = 1) {
@@ -334,16 +339,8 @@ async function start() {
     },
   });
   if (world.software) game.yard.grove.detailedNeighbours = 0;
-  const params = new URLSearchParams(location.search),
-    codes = params.getAll('visit'),
-    rest = params.getAll('grove'),
-    cultivars = params.getAll('cultivars');
-  if (codes.length)
-    game.receive(
-      codes.length === 1 && rest.length < 2 && cultivars.length < 2
-        ? joinFields(codes[0], rest[0], cultivars[0])
-        : 'invalid',
-    );
+  const params = new URLSearchParams(location.search);
+  if (params.has('visit')) game.receive(fromQuery((key) => params.getAll(key)));
   let h = 780,
     w = 390,
     previous = '',

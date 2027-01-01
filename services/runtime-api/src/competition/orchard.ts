@@ -25,9 +25,10 @@ export const orchardAction = z.discriminatedUnion('action', [
       action: z.literal('publish'),
       card: z.string().max(486),
       cultivars: z.string().min(42).max(58).optional(),
+      yard: z.string().min(8).max(964).optional(),
     })
     .strict()
-    .refine(({ card, cultivars }) => validPostcard(card, cultivars)),
+    .refine(({ card, cultivars, yard }) => validPostcard(card, cultivars, yard)),
   z.object({ action: z.literal('close') }).strict(),
   z.object({ action: z.literal('visit'), owner: z.string().uuid() }).strict(),
   z.object({ action: z.literal('like'), owner: z.string().uuid() }).strict(),
@@ -47,7 +48,7 @@ export function registerOrchard(
 ) {
   routes.post(
     '/games/my-orchard',
-    { bodyLimit: 1024, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    { bodyLimit: 2048, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
     async (request) =>
       orchard(await player(request.headers.authorization), orchardAction.parse(request.body)),
   );
@@ -152,7 +153,7 @@ export function createOrchard(db: Database, now: () => number, control?: Competi
       if (input.action === 'publish' || input.action === 'close') {
         const data =
           input.action === 'publish'
-            ? { owner: me, card: input.card, cultivars: input.cultivars }
+            ? { owner: me, card: input.card, cultivars: input.cultivars, yard: input.yard }
             : { owner: me };
         await tx.execute(sql`insert into runtime.competition_matches(id,board,data,created_at)
         values(${'orchard:card:' + me},'orchard:card',${JSON.stringify(data)}::jsonb,${now()})
@@ -163,7 +164,7 @@ export function createOrchard(db: Database, now: () => number, control?: Competi
         const owner = input.owner;
         if (me === owner) throw new CompetitionError('OWN_GARDEN', 403);
         const card =
-          await tx.execute(sql`select data->>'card' as card, data->>'cultivars' as cultivars from runtime.competition_matches
+          await tx.execute(sql`select data->>'card' as card, data->>'cultivars' as cultivars, data->>'yard' as yard from runtime.competition_matches
         where id=${'orchard:card:' + owner} for share`);
         if (!card[0]?.card) throw new CompetitionError('GARDEN_CLOSED', 404);
         const id = 'orchard:visit:' + owner + ':' + me;
@@ -183,6 +184,7 @@ export function createOrchard(db: Database, now: () => number, control?: Competi
         return {
           card: card[0].card,
           cultivars: card[0].cultivars ?? undefined,
+          yard: card[0].yard ?? undefined,
           liked: visit[0]?.liked,
         };
       }
@@ -204,6 +206,7 @@ export function createOrchard(db: Database, now: () => number, control?: Competi
       ) select * from ranked where owner=${me} or (pos>${offset} and pos<=${offset + 6}) order by pos`);
       return {
         me,
+        yardVersion: 1,
         mine: rows.find((r) => r.owner === me) ?? null,
         entries: rows.filter((r) => Number(r.pos) > offset && Number(r.pos) <= offset + 5),
         more: rows.some((r) => Number(r.pos) === offset + 6),
