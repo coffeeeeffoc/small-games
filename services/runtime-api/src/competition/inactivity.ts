@@ -71,12 +71,17 @@ export async function expireRoom(tx: Pick<DB, 'execute'>, room: Room, rule: Rule
 // their own shorter, rule-specific settlement / handover paths.
 export async function sweepIdleRooms(db: DB, rules: Map<string, Rule>, at: number) {
   const versions = Object.fromEntries(
-    [...rules.values()].filter((rule) => !rule.lobby).map((rule) => [rule.id, rule.version]),
+    [...rules.values()]
+      .filter((rule) => !rule.lobby)
+      .map((rule) => [
+        rule.id,
+        rule.previous ? [rule.version, rule.previous.version] : [rule.version],
+      ]),
   );
   const clocks = [...rules.values()].filter((rule) => rule.turnClock).map((rule) => rule.id);
   await db.transaction(async (tx) => {
     const rows = await tx.execute(sql`select data from runtime.competition_rooms
-      where (${JSON.stringify(versions)}::jsonb->>(data->>'game'))=data->>'version'
+      where (${JSON.stringify(versions)}::jsonb->(data->>'game')) ? (data->>'version')
       and ((data->>'status'='waiting' and
         (expires_at<=${at} or (not (data ? 'lastActivityAt') and (data->>'createdAt')::bigint<=${at - gameIdleMs})))
         or (data->>'status'='playing' and not (${JSON.stringify(clocks)}::jsonb ? (data->>'game'))
@@ -85,7 +90,8 @@ export async function sweepIdleRooms(db: DB, rules: Map<string, Rule>, at: numbe
       order by expires_at, code limit 32 for update skip locked`);
     for (const row of rows) {
       const room = row.data as Room;
-      const rule = rules.get(room.game);
+      const current = rules.get(room.game);
+      const rule = current?.version === room.version ? current : current?.previous;
       if (!rule || rule.version !== room.version) continue;
       await expireRoom(tx, room, rule, at);
       await tx.execute(sql`update runtime.competition_rooms set data=${JSON.stringify(room)}::jsonb,

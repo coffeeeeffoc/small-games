@@ -7,6 +7,7 @@ export type Result = {
   outcome?: 'win' | 'loss' | 'draw';
 };
 export type Rule = {
+  previous?: Rule;
   rankedVersion?: string;
   progression?: import('./night-assets.js').ProgressionRules;
   configure?(state: unknown, snapshots: import('./night-assets.js').BattleLoadout[]): unknown;

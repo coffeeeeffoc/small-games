@@ -18,6 +18,7 @@ export type RankedResult = {
   secondary: number;
 };
 export type RankedRule = {
+  previous?: RankedRule;
   progression?: import('./night-assets.js').ProgressionRules;
   configure?(state: unknown, snapshot: import('./night-assets.js').BattleLoadout): unknown;
   boardKey?(board: string): string;

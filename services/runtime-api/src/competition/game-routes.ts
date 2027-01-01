@@ -1,4 +1,5 @@
 import { gameBuildId } from './night-release.js';
+import { flightVersion, nullrangeGame } from './nullrange-release.js';
 /* eslint-disable max-lines -- Game routes share the same identity, input and version boundary. */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -14,7 +15,9 @@ const roomCode = z.string().regex(/^(?:[0-9]{6}|[A-F0-9]{12})$/);
 const gameParams = (params: unknown) => z.object({ game: gameId }).parse(params);
 const runParams = (params: unknown) => z.object({ game: gameId, id: z.uuid() }).parse(params);
 const build = (game: string, headers: Record<string, unknown>) =>
-  game === 'night-overwatch' ? gameBuildId.optional().parse(headers['x-game-build']) : undefined;
+  game === 'night-overwatch'
+    ? gameBuildId.optional().parse(headers['x-game-build'])
+    : flightVersion(game, headers['x-game-build']);
 const frame = z
   .object({ ticks: z.number().int().min(0).max(2400), input: z.record(z.string(), z.unknown()) })
   .strict();
@@ -174,8 +177,18 @@ export function registerGameRoutes(
     const { game } = gameParams(request.params);
     const auth = await player(request.headers.authorization);
     assertGameScope(auth, game);
+    const flight = flightVersion(game, request.headers['x-game-build']);
     return {
       ...definition(game),
+      ...(flight
+        ? {
+            version: flight,
+            versions: {
+              ranked: ranked.boardFor(game, 'campaign', flight).rule.version,
+              multiplayer: store.ruleFor(game, flight).version,
+            },
+          }
+        : {}),
       ...(game === 'night-overwatch'
         ? await store.nightReleaseMetadata(auth, build(game, request.headers))
         : {}),
@@ -187,9 +200,10 @@ export function registerGameRoutes(
     const playerId = await player(request.headers.authorization);
     assertGameScope(playerId, game);
     definition(game);
+    const flight = flightVersion(game, request.headers['x-game-build']);
     if (ranked.rules.get(game)?.boards.some((item) => item.id === board)) {
       if (game === 'night-overwatch') await store.prepareNightBoards(playerId);
-      const { key, rule, definition: boardDefinition } = ranked.boardFor(game, board);
+      const { key, rule, definition: boardDefinition } = ranked.boardFor(game, board, flight);
       const query = z
         .object({
           ruleVersion: z
@@ -224,7 +238,10 @@ export function registerGameRoutes(
     }
     if (!definition(game).boards.some((item) => item.id === board))
       throw new CompetitionError('BOARD_UNAVAILABLE', 404);
-    return { ...(await store.board(game, playerId)), boardType: board };
+    const versus = flight
+      ? await store.board(game, playerId, flight)
+      : await store.board(game, playerId);
+    return { ...versus, boardType: board };
   });
   routes.post(
     '/games/:game/runs',
@@ -348,7 +365,12 @@ export function registerGameRoutes(
         })
         .strict()
         .parse(request.body);
-      return store.match(await player(request.headers.authorization), game, undefined, queue);
+      return store.match(
+        await player(request.headers.authorization),
+        game,
+        build(game, request.headers),
+        queue,
+      );
     }
     z.object({})
       .strict()
@@ -424,6 +446,7 @@ export function registerGameRoutes(
     return store.roomAction(await player(request.headers.authorization), code, 'get', {
       game,
       leaseId,
+      buildId: flightVersion(game, request.headers['x-game-build']),
     });
   });
   for (const operation of [
@@ -493,7 +516,8 @@ export function registerGameRoutes(
         return store.roomAction(await player(request.headers.authorization), code, operation, {
           ...input,
           game,
-          ...(operation === 'spectate' ||
+          ...(game === nullrangeGame ||
+          operation === 'spectate' ||
           operation === 'rematch' ||
           operation === 'connect' ||
           operation === 'ready'

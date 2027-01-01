@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import Fastify from 'fastify';
 import { openDatabase } from '@coffeeeeffoc/service-kit';
 import { it, expect } from 'vitest';
@@ -29,6 +30,26 @@ import {
 const url = process.env.COMPETITION_TEST_DATABASE_URL;
 const json = (x) => JSON.parse(JSON.stringify(x));
 const controls = { ...neutralOrders(), x: 1, fire: true };
+it('keeps the shipped v1 flight engine intact and separate from the new air routes', () => {
+  const dir = new URL('../rules/frozen/nullrange-v1/', import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL('manifest.json', dir), 'utf8'));
+  expect(air.previous.version).toBe(manifest.multiplayer);
+  expect(rangeRanked.previous.version).toBe(manifest.ranked);
+  for (const { file, sha256 } of manifest.files)
+    expect(
+      createHash('sha256')
+        .update(readFileSync(new URL(file, dir)))
+        .digest('hex'),
+    ).toBe(sha256);
+  const initial = (rule) => rule.create('campaign', 1, 'dawn-patrol-falcon');
+  const old = initial(rangeRanked.previous);
+  expect(old.run.game.gates).toBeUndefined();
+  // Gates only appear on supply waves. A new run starts before the first one.
+  expect(initial(rangeRanked).run.game.gates).toEqual([]);
+  const advanced = rangeRanked.previous.apply(json(old), [{ ticks: 60, input: controls }]);
+  expect(advanced.run.steps).toBe(30);
+  expect(advanced.run.game.tactics).toBeUndefined();
+});
 function campaign(solo, id, seed, flightPilot = pilot) {
   const state = solo.create('campaign', seed, id).run.game;
   const log = new Log('fixture', 1, seed);
@@ -189,11 +210,14 @@ for (const [engine, duel, solo, stage, locked] of [
         now,
       );
       await registerCompetition(app, store, {}, undefined, undefined, ranked);
-      async function call(path, who, body, status = 200) {
+      async function call(path, who, body, status = 200, client = version) {
         const response = await app.inject({
           method: body ? 'POST' : 'GET',
           url: '/api/competition/v1' + (who ? '/games/' + game : '') + path,
-          headers: who ? { authorization: 'Bearer ' + who.token } : {},
+          headers: {
+            ...(who ? { authorization: 'Bearer ' + who.token } : {}),
+            ...(engine === dogfight && client ? { 'x-game-build': client } : {}),
+          },
           ...(body ? { payload: body } : {}),
         });
         expect(
@@ -342,6 +366,62 @@ for (const [engine, duel, solo, stage, locked] of [
         expect((await call('/match', c, quick)).status).toBe('playing');
         await call('/rooms/' + q.code + '/leave', c, {});
         await call('/match', c, { ...quick, recover: true }, 404);
+        if (engine === dogfight) {
+          const old = (path, who, body, status) => call(path, who, body, status, null);
+          const v1 = 'nullrange-dogfight-v1',
+            v2 = 'nullrange-dogfight-v2';
+          expect((await old('', c)).versions).toEqual({ ranked: v1, multiplayer: v1 });
+          expect((await call('', c)).versions).toEqual({ ranked: v2, multiplayer: v2 });
+          await call('', c, undefined, 422, 'unknown-build');
+          for (const board of ['campaign', 'versus']) {
+            expect((await old('/leaderboards/' + board, c)).version).toBe(v1);
+            expect((await call('/leaderboards/' + board, c)).version).toBe(v2);
+          }
+          expect((await old('/club/rankings?board=points', a)).me?.value ?? 0).toBe(0);
+          const input = { board: 'campaign', levelId: stage, version: v1 };
+          expect((await call('/runs', c, input, 409)).error).toBe('RULE_VERSION_CHANGED');
+          const run = await old('/runs', c, input);
+          expect(run.version).toBe(v1);
+          at += 1000;
+          expect(
+            (
+              await old('/runs/' + run.id + '/actions', c, {
+                seq: 1,
+                frames: [{ ticks: 60, input: controls }],
+              })
+            ).seq,
+          ).toBe(1);
+          await old('/runs/' + run.id + '/cancel', c, {});
+          const room = await old('/rooms', a, { mode, visibility: 'public' });
+          expect(room.version).toBe(v1);
+          const join = { code: room.code };
+          expect((await call('/rooms/join', b, join, 409)).error).toBe('RULE_VERSION_CHANGED');
+          await old('/rooms/join', b, join);
+          const p = '/rooms/' + room.code;
+          await old(p + '/ready', a, { ready: true });
+          const started = await old(p + '/ready', b, { ready: true });
+          expect(started.status).toBe('playing');
+          at += 3100;
+          const play = { seq: 1, action: controls };
+          await call(p + '/actions', a, play, 409);
+          expect((await old(p + '/actions', a, play)).seq).toBe(1);
+          await old(p + '/leave', b, {});
+          const again = (await old(p + '/rematch', a, {})).rematch;
+          expect((await old('/rooms/' + again, a)).version).toBe(v1);
+          await old('/rooms/' + again + '/leave', a, {});
+          const legacyQueue = { mode, version: v1 };
+          const ticket = await old('/match', a, legacyQueue);
+          expect(ticket.version).toBe(v1);
+          const modern = await call('/match', b, quick);
+          expect(modern.code).not.toBe(ticket.code);
+          expect((await old('/match', c, legacyQueue)).code).toBe(ticket.code);
+          await old('/rooms/' + ticket.code + '/leave', c, {});
+          await call('/rooms/' + modern.code + '/leave', b, {});
+          const idle = await old('/rooms', a, { mode, visibility: 'public' });
+          at += 6 * 60_000;
+          await store.sweepRooms();
+          expect((await old('/rooms/' + idle.code, a)).status).toBe('expired');
+        }
       } finally {
         await app.close();
         await db.close();

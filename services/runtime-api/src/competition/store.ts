@@ -11,6 +11,7 @@ import {
   sweepIdleRooms,
 } from './inactivity.js';
 import { publishedNightRelease, retainedRule, type NightRelease } from './night-release.js';
+import { nullrangeGame } from './nullrange-release.js';
 import {
   createHash,
   randomBytes,
@@ -124,6 +125,7 @@ export function createCompetitionStore(
     return rule;
   }
   function clientRule(game: string, buildId?: string, currentRelease = release) {
+    if (game === nullrangeGame) return ruleFor(game, buildId);
     if (game !== 'night-overwatch' || !currentRelease) return ruleFor(game);
     const version = currentRelease.client(buildId)?.multiplayer;
     if (!version) throw new CompetitionError('RULE_VERSION_CHANGED');
@@ -830,7 +832,7 @@ export function createCompetitionStore(
           ticket = await create(
             auth,
             game,
-            { role: rule.roles?.[randomInt(rule.roles.length)], mode: queue?.mode },
+            { role: rule.roles?.[randomInt(rule.roles.length)], mode: queue?.mode, buildId },
             tx,
           );
           ticket.quickMatch = true;
@@ -1474,6 +1476,8 @@ export function createCompetitionStore(
         await assertResourceAuth(tx, auth, room.game, now());
       if (policy && policy.gameId !== room.game) throw new CompetitionError('WRONG_GAME');
       if (input.game && room.game !== input.game) throw new CompetitionError('WRONG_GAME', 409);
+      if (room.game === nullrangeGame && input.buildId && input.buildId !== room.version)
+        throw new CompetitionError('RULE_VERSION_CHANGED');
       if (input.createdAt !== undefined && room.createdAt !== input.createdAt)
         throw new CompetitionError('INVITATION_NOT_FOUND', 404);
       if (room.game === 'night-overwatch') {
@@ -1721,7 +1725,12 @@ export function createCompetitionStore(
           const next = await create(
             auth,
             room.game,
-            { mode: room.mode, role: member.role, initiative: room.initiative },
+            {
+              mode: room.mode,
+              role: member.role,
+              initiative: room.initiative,
+              ...(room.game === nullrangeGame ? { buildId: room.version } : {}),
+            },
             tx,
           );
           if (room.passwordHash) {
@@ -2175,7 +2184,7 @@ export function createCompetitionStore(
         );
       });
     },
-    async board(game: string, auth: PlayerAuth | null) {
+    async board(game: string, auth: PlayerAuth | null, version?: string) {
       assertGameScope(auth, game);
       const rule =
         game === 'carding-car'
@@ -2187,7 +2196,7 @@ export function createCompetitionStore(
               modes: undefined,
               roles: undefined,
             }
-          : ruleFor(game);
+          : ruleFor(game, version);
       const board =
         game === 'carding-car' ? 'carding-car-seaside-v1' : `${rule.id}:${rule.version}`;
       return {

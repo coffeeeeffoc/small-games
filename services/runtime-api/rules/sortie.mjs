@@ -12,6 +12,8 @@ import {
   createRun as fly,
   step,
 } from '../../../games/local/vibeJam-myself-nullrange/assets/scripts/core/rules.ts';
+import * as legacyContent from './frozen/nullrange-v1/content.ts';
+import * as legacyFlight from './frozen/nullrange-v1/rules.ts';
 import {
   FRONT,
   RANGE,
@@ -21,7 +23,7 @@ import {
   isOrder,
 } from '../../../platforms/competition/sortie/arena.ts';
 
-function generate(front, levelId, seed) {
+function generate(front, levelId, seed, flight) {
   if (front) {
     const index = LEVELS.findIndex((m) => m.id === levelId);
     if (index < 0) throw Error('Invalid stage');
@@ -31,6 +33,7 @@ function generate(front, levelId, seed) {
       game: createRun(index, { seed, singleLevel: true }),
     };
   }
+  const { MISSIONS, CRAFTS, fly } = flight;
   const mission = MISSIONS.find((m) => CRAFTS.some((c) => levelId === m.id + '-' + c.id));
   const craft = mission && CRAFTS.find((c) => levelId === mission.id + '-' + c.id);
   if (!craft) throw Error('Invalid mission or aircraft');
@@ -44,7 +47,7 @@ function generate(front, levelId, seed) {
 
 // The wire clock is 120 Hz. Both simulations run at 60 Hz. Menus cost no
 // simulation ticks and only a currently offered free upgrade can consume one.
-function replay(front, r, frames) {
+function replay(front, r, frames, flight) {
   let total = 0;
   if (!Array.isArray(frames) || !frames.length || frames.length > 1200)
     throw Error('Invalid frames');
@@ -70,13 +73,13 @@ function replay(front, r, frames) {
     for (let i = 0; i < ticks; i += 2) {
       if (front ? g.phase !== 'playing' : g.status !== 'running') throw Error('Unexpected input');
       if (front) stepRun(g, command);
-      else step(g, command);
+      else flight.step(g, command);
       r.steps++;
     }
   }
   r.score = Math.max(0, Math.round(g.score));
 }
-function ranked(id, title) {
+function ranked(id, title, flight) {
   const front = id === FRONT;
   return {
     id,
@@ -94,12 +97,12 @@ function ranked(id, title) {
     ],
     create(board, seed, levelId) {
       if (board !== 'campaign') throw Error('Invalid campaign');
-      return { run: { ...generate(front, levelId, seed), steps: 0, score: 0 } };
+      return { run: { ...generate(front, levelId, seed, flight), steps: 0, score: 0 } };
     },
     apply(state, frames) {
       // Reject a bad batch as a whole, including any valid inputs before it.
       const next = structuredClone(state);
-      replay(front, next.run, frames);
+      replay(front, next.run, frames, flight);
       return next;
     },
     result({ run }) {
@@ -117,4 +120,15 @@ function ranked(id, title) {
   };
 }
 export const frontRanked = ranked(FRONT, '灰烬防线');
-export const rangeRanked = ranked(RANGE, '零域');
+export const rangeRanked = {
+  ...ranked(RANGE, '零域', { MISSIONS, CRAFTS, fly, step }),
+  previous: {
+    ...ranked(RANGE, '零域', {
+      MISSIONS: legacyContent.MISSIONS,
+      CRAFTS: legacyContent.CRAFTS,
+      fly: legacyFlight.createRun,
+      step: legacyFlight.step,
+    }),
+    version: 'nullrange-dogfight-v1',
+  },
+};

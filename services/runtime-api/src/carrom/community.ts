@@ -1,11 +1,11 @@
 import { clubRoomClosed } from './room-setup.js';
 import { clubBoard } from './rankings.js';
 import { createCarromWallet, assertCarromSticker, bulletinCoins } from './wallet.js';
-import type { CarromAnnouncement, ClubGame } from '@coffeeeeffoc/service-kit';
+import type { CarromAnnouncement, ClubGame, openDatabase } from '@coffeeeeffoc/service-kit';
 import type { Room } from './types.js';
 import { sql } from 'drizzle-orm';
 import { emoteSchema, roomCodeSchema, clubPostSchema, friendActionSchema } from './club-input.js';
-import type { openDatabase } from '@coffeeeeffoc/service-kit';
+import { flightVersion } from '../competition/nullrange-release.js';
 import { assertResourceAuth, playerIdOf, type PlayerAuth } from '../competition/auth.js';
 import { assertGameControl, gamePolicy, type CompetitionControl } from '../competition/control.js';
 import { publicProfile } from '../competition/profile.js';
@@ -55,11 +55,11 @@ export function createClubStore(
   });
   return {
     wallet: createCarromWallet(db, now, control, game),
-    async board(auth: PlayerAuth, query: unknown) {
+    async board(auth: PlayerAuth, query: unknown, build?: unknown) {
       return db.transaction(async (tx) => {
         await access(tx, auth);
         if (!version) throw new CompetitionError('BOARD_UNAVAILABLE', 404);
-        return clubBoard(tx, game, version, playerIdOf(auth), query);
+        return clubBoard(tx, game, flightVersion(game, build) ?? version, playerIdOf(auth), query);
       });
     },
     async presence(auth: PlayerAuth) {
@@ -69,14 +69,14 @@ export function createClubStore(
         return { ok: true };
       });
     },
-    async lobby(auth: PlayerAuth) {
+    async lobby(auth: PlayerAuth, build?: unknown) {
       return db.transaction(async (tx) => {
         await access(tx, auth);
         const owner = playerIdOf(auth);
         await touch(tx, owner);
         const [me] = await tx.execute(sql`select p.id,p.display_name,p.carrom_public_id,
           coalesce(t.points,0) as points from runtime.competition_players p
-          left join ${game === 'carrom-club' ? sql`runtime.carrom_duel_totals` : sql`(select player_id,score as points from runtime.competition_best where board=${game + ':' + version})`} t on t.player_id=p.id where p.id=${owner}`);
+          left join ${game === 'carrom-club' ? sql`runtime.carrom_duel_totals` : sql`(select player_id,score as points from runtime.competition_best where board=${game + ':' + (flightVersion(game, build) ?? version)})`} t on t.player_id=p.id where p.id=${owner}`);
         if (!me) throw new CompetitionError('SESSION_EXPIRED', 401);
         const recent = now() - 7 * 86400000;
         const feed = async (direct: boolean) => {

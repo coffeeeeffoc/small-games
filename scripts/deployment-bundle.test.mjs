@@ -502,6 +502,7 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'services/runtime-api/rules/night-ranked.mjs',
       'services/runtime-api/rules/frozen/night-v16-v9',
       'services/runtime-api/rules/frozen/night-v17-v10',
+      'services/runtime-api/rules/frozen/nullrange-v1',
       'services/runtime-api/rules/tetracube-ranked.mjs',
       'services/runtime-api/rules/tetracube.mjs',
       'services/runtime-api/rules/skybound.mjs',
@@ -613,6 +614,17 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       const sortie = rankedRules.find((item) => item.id === id);
       assert.equal(sortie.version, version);
       assert.equal(sortie.boards[0].id, 'campaign');
+      if (id === 'vibeJam-myself-nullrange') {
+        const { default: air } = await import(
+          pathToFileURL(path.join(output, 'services/runtime-api/rules/nullrange.mjs')).href
+        );
+        assert.equal(air.version, version);
+        assert.equal(air.previous.version, 'nullrange-dogfight-v1');
+        assert.equal(sortie.previous.version, air.previous.version);
+        assert(air.previous.initial(7, 'dogfight').game);
+        const old = sortie.previous.create('campaign', 7, 'dawn-patrol-falcon');
+        assert.equal(old.run.game.gates, undefined);
+      }
     }
     const pursuit = rankedRules.find((item) => item.id === 'chase-thief');
     const run = pursuit.create('campaign', 7, 'port-1');

@@ -1898,6 +1898,27 @@ test('Night authenticated retired old-version reads are allowed without allowing
   });
 });
 
+test('Only the upgraded flight client selects the new simulation on the wire', async (t) => {
+  const gameId = 'vibeJam-myself-nullrange';
+  const owner = credential('a', Date.now() + 900000, gameId);
+  const f = authFixture(t, { initial: JSON.stringify(owner), config: { platform: 'h5' } });
+  const headers = [];
+  f.respond = async (_url, input) => {
+    headers.push(input.headers['X-Game-Build']);
+    return {};
+  };
+  for (const ruleVersion of ['nullrange-dogfight-v1', 'nullrange-dogfight-v2']) {
+    const api = createGameServices({ gameId, ruleVersion });
+    await api.metadata();
+    await api.leaderboard({ boardId: 'campaign' });
+  }
+  assert.deepEqual(headers, [
+    undefined,
+    undefined,
+    'nullrange-dogfight-v2',
+    'nullrange-dogfight-v2',
+  ]);
+});
 test('Night carries the stamped build on requests without weakening owner or version validation', async (t) => {
   const owner = credential('a', Date.now() + 900000, 'night-overwatch');
   const f = authFixture(t, {

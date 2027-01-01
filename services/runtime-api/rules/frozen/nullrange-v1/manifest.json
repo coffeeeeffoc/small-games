@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "7117863b52d2a4b9cca5140d0684a9e516b7e34b",
+  "ranked": "nullrange-dogfight-v1",
+  "multiplayer": "nullrange-dogfight-v1",
+  "files": [
+    {
+      "source": "games/local/vibeJam-myself-nullrange/assets/scripts/core/content.ts",
+      "file": "content.ts",
+      "sha256": "5db09312754ac630cd467ebec3317bd2b0bf156176d3bcd04c724b9285d98830"
+    },
+    {
+      "source": "games/local/vibeJam-myself-nullrange/assets/scripts/core/duel.ts",
+      "file": "duel.ts",
+      "sha256": "fe618b858f0a7b15a95f0aabf2ec7fe20158c6ce1c51fa3b126995ae226dc7be"
+    },
+    {
+      "source": "games/local/vibeJam-myself-nullrange/assets/scripts/core/flight-geometry.ts",
+      "file": "flight-geometry.ts",
+      "sha256": "9bc711ca2ce22af1be81f45daf14fe040d21a83eefcf4a33307ffed8442fcdcb"
+    },
+    {
+      "source": "games/local/vibeJam-myself-nullrange/assets/scripts/core/rules.ts",
+      "file": "rules.ts",
+      "sha256": "d4a37bc8e7ae8a1530d9b7d44e3c1144b054586b2e3fe28b0d50e66d2f4cdb2e"
+    },
+    {
+      "source": "games/local/vibeJam-myself-nullrange/assets/scripts/core/terrain.ts",
+      "file": "terrain.ts",
+      "sha256": "08bd30db69d5ab1d9ab7263c58fc628eb5c5fe15a83b9784ebd5125d8435b798"
+    }
+  ]
+}

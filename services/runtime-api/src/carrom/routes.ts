@@ -105,10 +105,14 @@ export function registerClubRoutes(
 ) {
   if (prefix !== '/carrom/club')
     routes.get(`${prefix}/rankings`, async (request) =>
-      store.board(await player(request.headers.authorization), request.query),
+      store.board(
+        await player(request.headers.authorization),
+        request.query,
+        request.headers['x-game-build'],
+      ),
     );
   routes.get(`${prefix}`, async (request) =>
-    store.lobby(await player(request.headers.authorization)),
+    store.lobby(await player(request.headers.authorization), request.headers['x-game-build']),
   );
   const options = { bodyLimit: 2048, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
   routes.post(`${prefix}/presence`, options, async (request) =>

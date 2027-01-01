@@ -1,0 +1,3 @@
+# Keep the original client simulation byte-for-byte.
+*.ts -text
+manifest.json -text

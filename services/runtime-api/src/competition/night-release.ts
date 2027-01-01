@@ -10,6 +10,7 @@ export {
 } from '@coffeeeeffoc/service-kit';
 import { CompetitionError, type Rule } from './types.js';
 import type { RankedRule } from './ranked-types.js';
+import { nullrangeGame } from './nullrange-release.js';
 
 function isNewerVersion(target: string | undefined, current: string) {
   const format = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -183,7 +184,7 @@ export function createNightRelease(
 }
 export type NightRelease = ReturnType<typeof createNightRelease>;
 
-export function retainedRule<T extends Rule | RankedRule>(
+export function retainedRule<T extends (Rule | RankedRule) & { previous?: T }>(
   rules: Map<string, T>,
   game: string,
   version?: string,
@@ -191,6 +192,12 @@ export function retainedRule<T extends Rule | RankedRule>(
 ): T | undefined {
   const current = rules.get(game);
   if (version === undefined) return current;
+  if (
+    game === nullrangeGame &&
+    current?.previous?.id === game &&
+    current.previous.version === version
+  )
+    return current.previous;
   return (
     (game === 'night-overwatch' ? retained?.get(version) : undefined) ??
     (current?.version === version ? current : undefined)
