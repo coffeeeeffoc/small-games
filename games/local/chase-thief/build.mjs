@@ -14,7 +14,12 @@ await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 for (const name of ['index.html', 'style.css', 'bootstrap.mjs', 'dev-mode.js'])
   await cp(new URL(name, root), new URL(name, output));
-await cp(new URL('vendor/', root), new URL('vendor/', output), { recursive: true });
+// Only ship the pinned engine, its licence and the verification record.
+await mkdir(new URL('vendor/cocos/', output), { recursive: true });
+for (const file of ['cc.js', 'LICENSE', 'provenance.json']) {
+  const name = 'vendor/cocos/' + file;
+  await cp(new URL(name, root), new URL(name, output));
+}
 await packArt(fileURLToPath(new URL('art/', output)), { web: true });
 const hashes = [];
 const shared = {
