@@ -5,6 +5,7 @@ export class Target {
   protected width = 0;
   protected height = 0;
   private ready = false;
+  private packedDepth = true;
   constructor(protected gl: WebGLRenderingContext) {
     this.frame = gl.createFramebuffer()!;
     this.color = gl.createTexture()!;
@@ -23,9 +24,24 @@ export class Target {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0);
       gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
-      this.ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      // The close focus lens needs a 9 mm near plane. With only 16 bits of
+      // depth the underside of a plank can win the depth test at yard scale.
+      // WebGL 1 exposes 24-bit depth in the packed depth/stencil format.
+      const attach = (format: number, point: number) => {
+        gl.renderbufferStorage(gl.RENDERBUFFER, format, w, h);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, point, gl.RENDERBUFFER, this.depth);
+        return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      };
+      if (this.packedDepth && !attach(gl.DEPTH_STENCIL, gl.DEPTH_STENCIL_ATTACHMENT)) {
+        gl.framebufferRenderbuffer(
+          gl.FRAMEBUFFER,
+          gl.DEPTH_STENCIL_ATTACHMENT,
+          gl.RENDERBUFFER,
+          null,
+        );
+        this.packedDepth = false;
+      }
+      this.ready = this.packedDepth || attach(gl.DEPTH_COMPONENT16, gl.DEPTH_ATTACHMENT);
     }
     if (!this.ready) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return this.ready;

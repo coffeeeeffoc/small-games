@@ -13,6 +13,7 @@ import {
   axes,
   clamp,
   instance,
+  near,
   pi,
   rad,
   ray,
@@ -136,7 +137,11 @@ export class BuildView extends CameraRig {
     // Aim just above the lower sheet. Tall roofs keep a clear silhouette.
     const offset = d * (Math.cos(pitch) + 0.1);
     const eye = add(this.focusPoint, rad(-this.yaw, offset, -Math.sin(pitch) * d));
-    return (this.view = { eye, yaw: this.yaw, pitch, fov, width, height });
+    // Keep the near plane well above the 3 m roof line, while resolving
+    // the 12 mm gap between boards and backing even at full zoom out on
+    // a 16-bit depth buffer. The workbench retains its macro lens.
+    const clip = Math.max(near, (eye[1] - 3) * 0.2);
+    return (this.view = { eye, yaw: this.yaw, pitch, fov, width, height, near: clip });
   }
   ground(x: number, y: number) {
     const v = this.view,

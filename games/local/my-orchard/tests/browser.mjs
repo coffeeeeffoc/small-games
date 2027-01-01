@@ -237,12 +237,19 @@ async function wait(p, key, v) {
 const state = (p, v) => wait(p, 'screen', v);
 const still = (p) => wait(p, 'turning', 'false');
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-async function coords(p, id) {
-  const btn = p.locator('#' + id);
-  await btn.waitFor({ state: 'attached' });
-  const b = await btn.boundingBox();
-  assert(b, id);
-  return [b.x + b.width / 2, b.y + b.height / 2];
+async function coords(p, id, settled = false) {
+  // The buttons and the picking canvas share the same viewport. Resolve the
+  // current target and read its position together, including after a seek.
+  const selector = (settled ? 'body[data-turning="false"] ' : '') + '#' + id;
+  return p.locator(selector).evaluate(
+    (el) => {
+      const b = el.getBoundingClientRect();
+      if (!b.width || !b.height) throw Error('No target bounds: ' + el.id);
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    },
+    undefined,
+    { timeout: settled ? motionTimeout.turning : undefined },
+  );
 }
 async function tap(p, id) {
   // Use the real picking ray even when several small fruit hit areas overlap.
@@ -339,8 +346,7 @@ async function harvest(p, offset = 0) {
   assert.equal(await p.locator('#auto-seek').count(), 0);
   for (let i = 0; i < 12; i++) {
     await tap(p, 'seek');
-    await still(p);
-    const [x, y] = await coords(p, 'pick-' + i);
+    const [x, y] = await coords(p, 'pick-' + i, true);
     const viewport = p.viewportSize();
     assert(Math.hypot(x - viewport.width / 2, y - viewport.height / 2) < 3, 'focus ' + i);
     await p.mouse.click(x, y);
@@ -1377,6 +1383,24 @@ async function buildingFlow() {
   await state(p, 'play');
   await wait(p, 'coins', balance - 1203 - price);
   await p.close();
+  // The first deck borders the water bowl. Continue on the free side
+  // without purchasing or putting the preview in the reserved cell.
+  const starter = await open();
+  for (const id of ['start', 'build', 'try-deck', 'plan-check', 'confirm-build'])
+    await tap(starter, id);
+  for (const action of ['锯木', '铺平']) {
+    await starter
+      .locator('#work-step[aria-label*="' + action + '"]')
+      .waitFor({ state: 'attached' });
+    await tap(starter, 'work-step');
+  }
+  await tap(starter, 'repeat-build');
+  await starter.locator('#plan-check').waitFor({ state: 'attached' });
+  await shot(starter, 'yard-extend');
+  await tap(starter, 'plan-check');
+  assert.match(await starter.locator('#method-0').getAttribute('aria-label'), / 7 金币/);
+  await wait(starter, 'coins', 0);
+  await starter.context().close();
 }
 async function workshopFlow() {
   const p = await open();

@@ -136,6 +136,7 @@ export type View = {
   yaw: number;
   pitch: number;
   fov: number;
+  near?: number;
   width: number;
   height: number;
 };
@@ -185,7 +186,7 @@ export function frustum(v: View) {
     plane(sub(horizontal, right)),
     plane(add(vertical, top)),
     plane(sub(vertical, top)),
-    plane(dir, near),
+    plane(dir, v.near ?? near),
     plane(mul(dir, -1), -far),
   ];
   return (center: V, half: V | number) => {
@@ -200,7 +201,7 @@ export function project(v: View, p: V) {
   const { dir, right, top, focal } = axes(v);
   const d = sub(p, v.eye),
     z = dot(d, dir),
-    scale = focal / Math.max(near, z);
+    scale = focal / Math.max(v.near ?? near, z);
   return {
     x: v.width / 2 + dot(d, right) * scale,
     y: v.height / 2 - dot(d, top) * scale,
@@ -216,7 +217,7 @@ export const pointAt = (eye: V, p: V) => {
   const d = sub(p, eye);
   return { yaw: Math.atan2(d[0], -d[2]), pitch: Math.atan2(d[1], Math.hypot(d[0], d[2])) };
 };
-export function viewMatrix(v: View, clip = near) {
+export function viewMatrix(v: View, clip = v.near ?? near) {
   const { dir, right, top, focal } = axes(v);
   const r = mul(right, (focal * 2) / v.width),
     u = mul(top, (focal * 2) / v.height),

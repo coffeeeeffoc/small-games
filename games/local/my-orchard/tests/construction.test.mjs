@@ -61,13 +61,19 @@ import {
 import { Workbench } from '../creator/Workbench.ts';
 import { BenchScene, benchLens, onBench } from '../creator/BenchScene.ts';
 import { SaveStore, storageBytes } from '../creator/SaveStore.ts';
-import { avoidBuildings, physicalPieces, rise, screened } from '../creator/Walkways.ts';
+import {
+  avoidBuildings,
+  floorHeight,
+  physicalPieces,
+  rise,
+  screened,
+} from '../creator/Walkways.ts';
 import { estateStatus } from '../creator/Planner.ts';
 import { drawBox, stamp, storeSketch, validBlueprint } from '../creator/Blueprint.ts';
 import { relocateGroup, yardMarkers } from '../creator/Construction.ts';
 import { walkOut } from '../creator/Walkways.ts';
 import { BuildView, BuiltScene, baseOf } from '../creator/BuildView.ts';
-import { project } from '../creator/Geometry.ts';
+import { project, ray, viewMatrix } from '../creator/Geometry.ts';
 import {
   postcard,
   readCard,
@@ -1288,4 +1294,92 @@ test('a classic board can offer a simpler card only on a definite rejection, nev
     }
     assert.equal(postcard(s), full);
   }
+});
+
+function extend(s, k, settings = {}) {
+  const g = new Game(s, { write: async () => true }, { music() {}, sound() {} });
+  g.trial = true;
+  const b = g.builder;
+  b.choose(g, k);
+  Object.assign(b, { x: 9, z: 9, c: 3, method: 2, ...settings });
+  b.update(g);
+  assert.equal(b.view.error, '');
+  b.show(g, 'bill');
+  b.confirm(g, b.bill(s).cost);
+  assert.equal(b.mode, 'finish');
+  const before = JSON.stringify(s);
+  b.again(g);
+  assert.equal(b.mode, 'place');
+  assert.equal(JSON.stringify(s), before);
+  assert.equal(b.method, 2);
+  return b;
+}
+
+test('a repeat next to the water bowl or garden boundary stays in the row without spending', () => {
+  const s = farm(listPrice(plans[0].cells, 2));
+  const b = extend(s, 0, { x: 0, z: 3 });
+  assert.equal(s.coins, 0);
+  assert.equal(b.view.error, '');
+  assert.deepEqual(b.view.preview, [piece(0, -1, 3, 0, 3)]);
+  assert.deepEqual(extend(farm(), 0).view.preview, [piece(0, 10, 9, 0, 3)]);
+  assert.deepEqual(extend(farm(), 0, { x: 26 }).view.preview, [piece(0, 25, 9, 0, 3)]);
+});
+
+test('repeat checks the whole rotated footprint and reveals floorboards under an existing roof', () => {
+  const s = farm();
+  start(s, [piece(0, 10, 4), piece(0, 10, 10), piece(12, 12, 7), piece(14, 12, 7)], 2);
+  const b = extend(s, 0, { r: 1, count: 3, width: 2 });
+  assert.equal(b.view.error, '');
+  assert.equal(b.view.layersHidden, true);
+  assert.deepEqual(
+    b.view.preview,
+    b.last.map((p) => ({ ...p, x: p.x + 2 })),
+  );
+  assert.equal(b.view.preview.length, 6);
+});
+
+test('repeat respects shared fence edges and support, leaving an impossible roof editable', () => {
+  const fence = farm();
+  start(fence, [piece(6, 10, 10, 2)], 2);
+  assert.deepEqual(extend(fence, 6).view.preview, [piece(6, 8, 9, 0, 3)]);
+  const supported = farm();
+  start(supported, [piece(12), piece(12, 9, 10)], 2);
+  assert.deepEqual(extend(supported, 13).view.preview, [piece(13, 9, 10, 0, 3)]);
+  const lone = farm();
+  start(lone, [piece(12)], 2);
+  const b = extend(lone, 13);
+  assert.match(b.view.error, /先立木屋架/);
+  assert.deepEqual(b.view.preview, [piece(13, 10, 9, 0, 3)]);
+  assert.equal(b.view.invalid.size, 1);
+});
+
+test('site zoom keeps even the far edge of a deck distinct from its backing at 16-bit depth', () => {
+  const camera = new BuildView();
+  const highest = Math.max(...designs.map((d) => d.height)) + floorHeight + 0.23;
+  for (const overhead of [true, false])
+    for (const range of [4.8, 9, 27])
+      for (const [w, h] of [
+        [390, 844],
+        [844, 390],
+        [320, 1200],
+      ]) {
+        camera.overhead = overhead;
+        camera.range = range;
+        const view = camera.lens(w, h);
+        const m = viewMatrix(view);
+        for (const y of [0, h / 2, h]) {
+          const dir = ray(view, w / 2, y);
+          const depth = (level) => {
+            const t = (level - view.eye[1]) / dir[1];
+            const p = view.eye.map((x, i) => x + t * dir[i]);
+            const coord = (i) => m[i] * p[0] + m[i + 4] * p[1] + m[i + 8] * p[2] + m[i + 12];
+            return Math.round((65535 * (1 + coord(2) / coord(3))) / 2);
+          };
+          assert(depth(highest) > 0);
+          assert(depth(floorHeight) < depth(floorHeight - 0.012));
+          assert(depth(floorHeight - 0.012) < 65535);
+        }
+      }
+  camera.bench = new Workbench();
+  assert.equal(camera.lens(390, 844).near, undefined);
 });

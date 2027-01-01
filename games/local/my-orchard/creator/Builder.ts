@@ -20,6 +20,7 @@ import {
   collectDried,
   drawWell,
   dryFruit,
+  limits,
   packPiece,
   placementError,
   purchaseSupply,
@@ -396,6 +397,8 @@ export class Builder {
     const v = this.view;
     v.preview = this.parts();
     if (v.preview.length === 1) this.reveal(g, v.preview[0]);
+    else if (this.repeat && designs[this.recipe].layer === 'ground')
+      for (const p of v.preview) this.reveal(g, p);
     if (this.mode === 'move')
       v.preview.forEach((p, j) => {
         const old = g.save.lot.pieces[v.omit[j]];
@@ -490,10 +493,27 @@ export class Builder {
     this.show(g, 'site');
   }
   again(g: Game) {
-    if (!this.canRepeat || this.mode !== 'finish' || g.save.lot.job) return;
+    if (!this.canRepeat || this.mode !== 'finish' || !this.last.length || g.save.lot.job) return;
     const [dx, dz] = dirs[this.r];
-    this.x += dz * this.count;
-    this.z -= dx * this.count;
+    const { left, right, back, front } = limits(g.save.plots.length);
+    // Extend the same row first, then try the two adjoining rows. A free
+    // first tile is not enough for a rotated deck or a run of shared edges.
+    const neighbours = [
+      [dz * this.count, -dx * this.count],
+      [-dz * this.count, dx * this.count],
+      [dx * this.width, dz * this.width],
+      [-dx * this.width, -dz * this.width],
+    ]
+      .map(([x, z]) => this.last.map((p) => ({ ...p, x: p.x + x, z: p.z + z })))
+      .filter((row) =>
+        row.every((p) => p.x >= left && p.x <= right && p.z >= back && p.z <= front),
+      );
+    // If boxed in, keep the nearest attempted extension editable with the
+    // normal placement error. Never jump to a distant site or start work here.
+    const next =
+      neighbours.find((row) => !placementError(g.save, row)) ?? neighbours[0] ?? this.last;
+    this.x = next[0].x;
+    this.z = next[0].z;
     this.mode = 'place';
     this.view.grid = true;
     this.update(g, true);

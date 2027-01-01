@@ -207,6 +207,7 @@ export class NativeField {
     const eye = this.camera.node;
     eye.setPosition(...v.eye);
     eye.setRotationFromEuler((v.pitch * 180) / Math.PI, (-v.yaw * 180) / Math.PI, 0);
+    this.camera.near = v.near ?? near;
     this.camera.fov = (360 / Math.PI) * Math.atan(Math.tan(v.fov / 2) * this.shift.z);
     const reflect = Number(this.reflect(frame));
     if (this.shift.w !== reflect) {

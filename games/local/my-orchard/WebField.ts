@@ -1,5 +1,6 @@
 import { reflection, reflectable, targetSize } from './creator/Water';
 import { Lens, Target } from './Lens';
+import { WebFrame } from './WebFrame';
 import { Frame, Geometry, Texture, viewMatrix } from './creator/Geometry';
 
 type Buffers = { vertex: WebGLBuffer[]; index: WebGLBuffer; revision: number; seen: number };
@@ -53,6 +54,7 @@ export function sceneScale(width: number, height: number, ratio: number, softwar
 
 export class WebField {
   readonly software: boolean;
+  private previous?: WebFrame;
   private cache = new Map<Geometry, Buffers>();
   private textures = new Map<Texture, WebGLTexture>();
   private tick = 0;
@@ -82,6 +84,7 @@ export class WebField {
       /swiftshader|llvmpipe|softpipe|lavapipe|software rasterizer|microsoft basic render/i.test(
         renderer,
       );
+    if (this.software) this.previous = new WebFrame();
     this.initialize();
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => this.initialize());
@@ -108,8 +111,12 @@ export class WebField {
     ]);
     return new WebField(canvas, effect, images);
   }
+  invalidate() {
+    this.previous?.reset();
+  }
   private initialize() {
     const gl = this.gl;
+    this.invalidate();
     this.textures.clear();
     this.cache.clear();
     this.mirror = undefined;
@@ -226,6 +233,7 @@ export class WebField {
   render(frame: Frame) {
     const gl = this.gl;
     if (gl.isContextLost()) return;
+    if (this.previous?.repeat(frame, this.canvas.width, this.canvas.height)) return;
     this.tick++;
     gl.useProgram(this.p);
     gl.uniform4f(
@@ -283,6 +291,7 @@ export class WebField {
       }
   }
   dispose() {
+    this.invalidate();
     for (const entry of this.cache.values())
       for (const b of [...entry.vertex, entry.index]) this.gl.deleteBuffer(b);
     for (const tex of this.textures.values()) this.gl.deleteTexture(tex);

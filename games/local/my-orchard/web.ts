@@ -370,6 +370,8 @@ async function start() {
     const resolution = sceneScale(width, height, devicePixelRatio, world.software);
     field.width = Math.round(width * resolution);
     field.height = Math.round(height * resolution);
+    // Assigning canvas dimensions clears its contents, even at the same size.
+    world.invalidate();
     game.cancel();
     previous = '';
     render(0, true);
@@ -463,19 +465,26 @@ async function start() {
     return [((e.clientX - r.left) * w) / r.width - game.pad, ((e.clientY - r.top) * h) / r.height];
   };
   nav.oncontextmenu = (e) => e.preventDefault();
+  const captured = new Set<number>();
   nav.onpointerdown = (e) => {
     if (e.button !== 0 && e.button !== 2) return;
     e.preventDefault();
     audio.unlock();
     nav.setPointerCapture(e.pointerId);
+    captured.add(e.pointerId);
     game.down(e.pointerId, ...point(e), e.button === 2 || e.shiftKey);
   };
   nav.onpointermove = (e) => game.move(e.pointerId, ...point(e));
   nav.onpointerup = (e) => {
+    captured.delete(e.pointerId);
     game.up(e.pointerId, ...point(e));
     render(0, true);
   };
-  nav.onpointercancel = nav.onlostpointercapture = (e) => game.cancel(e.pointerId);
+  // A normal pointerup already ended this gesture. Ignore its automatic
+  // capture release, while preserving a real interruption of a single finger.
+  nav.onpointercancel = nav.onlostpointercapture = (e) => {
+    if (captured.delete(e.pointerId)) game.cancel(e.pointerId);
+  };
   nav.addEventListener(
     'wheel',
     (e) => {
@@ -507,8 +516,15 @@ async function start() {
     } else yieldFrame = false;
     frame = requestAnimationFrame(animate);
   }
-  window.addEventListener('blur', () => game.cancel());
-  document.addEventListener('visibilitychange', () => game.visibility(document.hidden));
+  window.addEventListener('blur', () => {
+    captured.clear();
+    game.cancel();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) captured.clear();
+    else world.invalidate();
+    game.visibility(document.hidden);
+  });
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) {
       game.dispose();
