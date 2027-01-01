@@ -53,6 +53,8 @@ export function createGameServices({ gameId, ruleVersion, multiplayerVersion = r
 			if (typeof config.release.buildId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(config.release.buildId)) throw failure("INVALID_BUILD");
 			headers["X-Game-Build"] = config.release.buildId;
 		}
+		// The original TapTap build has no build header and keeps the v1 simulation.
+		if (gameId === "vibeJam-myself-nullrange" && ruleVersion === "nullrange-dogfight-v2") headers["X-Game-Build"] = ruleVersion;
 		if (owner === null || owner === void 0 ? void 0 : owner.token) headers.authorization = "Bearer " + owner.token;
 		let response;
 		try {

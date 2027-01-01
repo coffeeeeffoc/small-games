@@ -1,3 +1,0 @@
-# These pinned bytes are checked against provenance.json on every build.
-cc.js text eol=lf
-LICENSE text eol=lf

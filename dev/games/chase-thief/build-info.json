@@ -120,14 +120,14 @@
     ],
     [
       "../../../../../platforms/competition/game-services.js",
-      "f7d875ffd19e85ac3368465d30b0dd7274232949d42e13c46d90356c9f86e140"
+      "6b0d810b4a260899c2fd1f0b559f6fa0fb48a58b1ae19208632a45b65c56389e"
     ],
     [
       "../../../../../platforms/competition/client.js",
       "cbe0f2fc59e8cc5e903afe5297b7229b4ed7eeb2d28dc617b5b1d236167ed283"
     ]
   ],
-  "artifactSha256": "ef6a9825b95ec6da1c993cc5585d276be95ac8f08afa348604f3803ee6f1b956",
+  "artifactSha256": "c5a980a141083e49f5fa64208fe6c8f147e3c40aeec2eac6da8e0fc1ef66c2d9",
   "runtimeFiles": [
     {
       "path": "art/charge.wav",
@@ -396,8 +396,8 @@
     },
     {
       "path": "game/services.js",
-      "bytes": 54036,
-      "sha256": "f7d875ffd19e85ac3368465d30b0dd7274232949d42e13c46d90356c9f86e140"
+      "bytes": 54253,
+      "sha256": "6b0d810b4a260899c2fd1f0b559f6fa0fb48a58b1ae19208632a45b65c56389e"
     },
     {
       "path": "game/Silhouette.js",
@@ -438,11 +438,6 @@
       "path": "style.css",
       "bytes": 1615,
       "sha256": "e751a4d8bb55829849e10c4e0a8cd9bc136142c2c48306428a2860d3665eae43"
-    },
-    {
-      "path": "vendor/cocos/.gitattributes",
-      "bytes": 111,
-      "sha256": "468a29cc07304fa8653727e5f2e6d459c68f2429a3ffc25aedbbefd5f39c788a"
     },
     {
       "path": "vendor/cocos/cc.js",
