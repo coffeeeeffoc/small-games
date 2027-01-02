@@ -90,6 +90,7 @@ it('packages an executable carrom rule with its engine and content, without ship
       'services/runtime-api/rules/nullrange.mjs',
       'services/runtime-api/rules/sortie.mjs',
       'services/runtime-api/rules/frozen/nullrange-v1',
+      'services/runtime-api/rules/frozen/courtyard-v1',
       'services/runtime-api/rules/chase.mjs',
       'services/runtime-api/rules/bund.mjs',
       'games/local/travel-bund/src/night/trail.mjs',

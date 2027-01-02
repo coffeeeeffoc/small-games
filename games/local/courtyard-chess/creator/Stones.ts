@@ -2,7 +2,7 @@ import { glint } from './Summer';
 import type { Paint, Point } from '../../../../platforms/creator-club/src/Paint';
 import { boardFor } from '../rules/boards.mjs';
 import { hillPoint } from '../rules/special.mjs';
-import { TAKE, SOW, STOP } from '../rules/game.mjs';
+import { TAKE, SOW, STOP, fishExits } from '../rules/game.mjs';
 import type { Game } from './Game';
 
 export const teams = ['#CB4324', '#066A83', '#7560B1'];
@@ -337,7 +337,7 @@ export function position(
   const input = !lesson && g.input;
   const selected = lesson ? -1 : g.selected;
   const t = c.motion ? Math.min(1, age / 0.275) : 1;
-  const last = s.last,
+  const last = s.last?.reset ? null : s.last,
     f = s.family;
   v.box(x + 1, y + 4, size, size, '#45230D77', size * 0.052);
   v.image(key, x + size / 2, y + size / 2, size);
@@ -377,6 +377,15 @@ export function position(
         v.dot(p.x, p.y, w * 0.08, '#FDDC51');
       }
     });
+    if (f === 'cat' && s.winner === -1) {
+      for (const i of fishExits(s, 1 - s.turn)) {
+        const p = points[i];
+        const r = w * (s.cells[i] ? 0.51 : 0.31) + pulse * 1.8;
+        v.dot(p.x, p.y, r + 1.8, '', '#77320E', 3);
+        v.dot(p.x, p.y, r, '', '#FFDA54', 3);
+        glint(v, p.x + r * 0.7, p.y - r * 0.7, 4 + pulse);
+      }
+    }
     if (f === 'hill') hills(v, s, points, w, b, c.motion ? age : 2, skin, mini);
     else {
       if (c.motion && last?.from >= 0 && last.to >= 0)

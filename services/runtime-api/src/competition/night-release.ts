@@ -10,6 +10,7 @@ export {
 } from '@coffeeeeffoc/service-kit';
 import { CompetitionError, type Rule } from './types.js';
 import type { RankedRule } from './ranked-types.js';
+import { courtyardGame } from './courtyard-release.js';
 import { nullrangeGame } from './nullrange-release.js';
 
 function isNewerVersion(target: string | undefined, current: string) {
@@ -193,7 +194,7 @@ export function retainedRule<T extends (Rule | RankedRule) & { previous?: T }>(
   const current = rules.get(game);
   if (version === undefined) return current;
   if (
-    game === nullrangeGame &&
+    (game === nullrangeGame || game === courtyardGame) &&
     current?.previous?.id === game &&
     current.previous.version === version
   )

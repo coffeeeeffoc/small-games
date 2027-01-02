@@ -111,10 +111,18 @@ function construct({ family: f, key }) {
     for (let i = 0; i < 10; i++) point((i < 5 ? i : 9 - i) / 4, i < 5 ? 0.68 : 0.32);
     pitch = 0.24;
   } else {
-    const n = f === 'nail' ? 4 : f === 'wolf' && key === 'pack' ? 6 : 5;
+    const n =
+      f === 'nail'
+        ? 4
+        : (f === 'wolf' && key === 'pack') || (f === 'guns' && key === 'screen')
+          ? 6
+          : 5;
     pitch = 1 / (n - 1);
     const id = (x, y) => y * n + x;
-    const diagonal = ['wolf', 'ant', 'gourd'].includes(f) || key === 'cross';
+    const diagonal =
+      (f === 'wolf' && key !== 'plain') ||
+      ['ant', 'gourd'].includes(f) ||
+      (f === 'dragon' && key === 'cross');
     const gridX = f === 'gourd' ? 0.72 : 1;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) point(x * pitch * gridX, y * pitch);
     for (let y = 0; y < n; y++)
@@ -143,6 +151,10 @@ function construct({ family: f, key }) {
           if (line.length > 1) track(...line);
         }
       }
+    if ((f === 'guns' || f === 'siege') && key === 'cross') {
+      track(0, 6, 12, 18, 24);
+      track(4, 8, 12, 16, 20);
+    }
     if (f === 'wolf') {
       if (n === 6)
         put(
@@ -152,8 +164,9 @@ function construct({ family: f, key }) {
       else put([20, 22, 24], range(15));
     }
     if (f === 'guns' || f === 'siege') {
-      if (f === 'siege') put([21, 23], range(10));
-      else if (['close', 'cross'].includes(key)) put([21, 23], [...range(10), 11, 13]);
+      if (f === 'siege') put(key === 'grid' ? [20, 24] : [21, 23], range(10));
+      else if (key === 'screen') put([31, 34], range(18));
+      else if (['close', 'cross'].includes(key)) put([20, 24], [...range(10), 11, 13]);
       else put([20, 22, 24], range(15));
     }
     if (f === 'gourd') {

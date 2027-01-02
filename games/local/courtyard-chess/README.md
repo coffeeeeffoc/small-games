@@ -12,6 +12,15 @@
 
 残局共 16 关，每关在一手之内制胜，提示辅助不进服务器榜。看过的提示在同一局面可以再看。棋子与背景均无属性，试穿不扣金币。卸下已装备的棋子即可换回河石。练习存档与联机身份在 H5 使用 IndexedDB，微信使用平台存储。开发试用不写入正式进度。
 
+## 容易弄混的几手棋
+
+- **大炮小炮**　小炮贴住大炮可以封路。隔空打要排成「大炮、空点、小炮」。斜着打只能沿棋盘上画出的斜线。隔子打用六路盘，横竖隔一枚棋当炮架，瞄准第二枚棋。
+- **小猫钓鱼**　「鸡毛蒜皮，小猫钓鱼」是八步的数拍歌。每字走一步，同一轮能换另一颗棋走。对方两子挤在同一条短边时，堵上标出的两个出口就赢。
+- **仨子儿棋**　两人各放九颗。最后一放若成三，先取子再转走子。看到石子和箭头后，选自己的棋再点空位。三子拆开重连可以再取，原地保留的三连不重复计。
+- **钻牛角尖儿**　「堵住三次」每次封尖都记一分，点下一轮再继续。小牛闯入任一底角立即胜。第二次重复会提醒，第三次只重摆本轮，已得分保留。想一轮决胜可选「堵住一次」。
+
+每手最后五秒，计时牌变红并闪动。减弱动效时保持红底。联机对局的切换提示不会挡住落点，也不会暂停服务器时钟。
+
 ## 工程
 
 - `rules/` 定义棋图、合法着法、局面、判胜、残局和示范。Creator 客户端和 [Runtime 适配器](../../../services/runtime-api/rules/courtyard.mjs)使用同一套规则。服务器持有抽签、暗手、回合截止时间和结算。
@@ -26,6 +35,8 @@ pnpm --dir games/local/courtyard-chess preview
 ```
 
 `node games/local/courtyard-chess/tests/browser.mjs` 在 Web 产物上用触控和鼠标做交互检查。`node platforms/creator-club/tests/host.browser.mjs courtyard-chess` 仅在临时副本模拟广告、平台榜、云档和正式版关闭调试。`node games/local/courtyard-chess/tests/community.mjs` 需要已构建的 Runtime、Management 和 Docker，使用隔离的 PostgreSQL 与两个浏览器会话。追加 `--wait-for-timeout` 可实测单人排队 90 秒后重新匹配并取消。同样环境下运行 `node games/local/courtyard-chess/tests/duels.mjs` 可让两个临时访客按 31 种玩法依次下完整局，核对双方结果、暗选、连续动作和重复提交。
+
+在游戏目录运行 `node tests/transitions.mjs` 验证换阶段、分轮和超时，运行 `node tests/balance.mjs` 查看固定种子模拟。每行依次为模式、各方胜场和和局数、平均操作次数。每模式八局入门和八局普通，仅用于发现异常开局和死循环。
 
 ## 联网测试包
 

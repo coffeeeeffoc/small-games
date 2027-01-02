@@ -40,12 +40,26 @@ export function sow(s, pit) {
     bank[i < 5 ? 0 : 1] += count;
     cells[i] = 0;
   });
-  if (s.mode === 'kiln-single' || Math.min(...bank) < 5) {
+  s.positions = [];
+  if (s.mode === 'kiln-single') {
+    if (s.round === 1) {
+      s.firstBank = bank.slice();
+      s.round++;
+      s.last.note = '首盘 ' + bank.join(' 比 ') + ' · 上排先撒';
+      s.last.reset = true;
+      cells.fill(5);
+      bank.fill(0);
+      s.turn = 0; // finishTurn alternates to the upper row.
+      return;
+    }
+    const totals = bank.map((n, i) => n + s.firstBank[i]);
+    s.winner = totals[0] === totals[1] ? 3 : totals[0] > totals[1] ? 0 : 1;
+    s.reason = '两盘合计 ' + totals.join(' 比 ');
+    return;
+  }
+  if (Math.min(...bank) < 5) {
     s.winner = bank[0] === bank[1] ? 3 : bank[0] > bank[1] ? 0 : 1;
-    s.reason =
-      bank.join(' 比 ') +
-      ' · ' +
-      (s.mode === 'kiln-single' ? '比一比谁的籽多' : '不够五颗开下一盘');
+    s.reason = bank.join(' 比 ') + ' · ' + '不够五颗开下一盘';
     return;
   }
   s.round++;
@@ -57,7 +71,12 @@ export function sow(s, pit) {
       bank[side] -= 5;
     } else s.closed.push(i);
   }
-  s.last.note = '第 ' + s.round + ' 盘 · 划叉洞跳过不撒';
+  s.last.reset = true;
+  s.last.note =
+    '第 ' +
+    s.round +
+    ' 盘 · ' +
+    (s.closed.length ? '跳过 ' + s.closed.length + ' 个叉洞' : '全部洞开放');
 }
 
 export function submitHand(s, seat, value) {

@@ -67,7 +67,7 @@ const adminMigrations = [
   '010-courtyard-chess-control',
 ];
 const password = () => randomBytes(28).toString('hex');
-export async function fixture() {
+export async function fixture(now = Date.now) {
   const tag = 'creator-' + randomUUID();
   const managementKey = password(),
     runtimeKey = password();
@@ -196,6 +196,7 @@ export async function fixture() {
     const store = createCompetitionStore(
       runtime.db,
       new Map([cops, street, chess, rescue, chase, courtyard].map((rule) => [rule.id, rule])),
+      now,
     );
     const ranked = createRankedStore(
       runtime.db,
@@ -273,20 +274,33 @@ export async function fixture() {
      where game=${id} and player_id=${player} and (wallet->'expires'->>'tea-stickers')::bigint>${Date.now()} returning player_id`);
       assert.equal(expired.length, 1);
     };
-    return { close, manage, backend, expire };
+    const sweep = async (code) => {
+      await store.sweepRooms();
+      const rows = await runtime.db.execute(
+        sql`select data->>'status' as status from runtime.competition_rooms where code=${code}`,
+      );
+      return rows[0]?.status;
+    };
+    return { close, manage, backend, expire, sweep };
   } catch (error) {
     await close();
     throw error;
   }
 }
 
-export async function companion(api, id, nick) {
-  const request = async (path, body, token) => {
+export async function companion(
+  api,
+  id,
+  nick,
+  build = id === courtyard.id ? courtyard.version : undefined,
+) {
+  const request = async (path, body, token, version = build) => {
     assert.equal(new URL(api).hostname, '127.0.0.1');
     const response = await fetch(api + path, {
       method: body ? 'POST' : 'GET',
       headers: {
         ...(token ? { authorization: 'Bearer ' + token } : {}),
+        ...(version ? { 'X-Game-Build': version } : {}),
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -301,6 +315,8 @@ export async function companion(api, id, nick) {
   return {
     id: guest.playerId,
     call,
+    generic: (path, body) => request(path, body, guest.token),
+    withBuild: (version, key, body) => request('/games/' + id + key, body, guest.token, version),
     send: (text, recipientId) =>
       call('/club/messages', { requestId: randomUUID(), text, recipientId }),
   };

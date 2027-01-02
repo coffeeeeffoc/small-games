@@ -84,7 +84,9 @@ it.skipIf(!url)(
       const response = await app.inject({
         method: body ? 'POST' : 'GET',
         url: '/api/competition/v1' + (player ? '/games/' + game : '') + path,
-        headers: player ? { authorization: 'Bearer ' + player.token } : {},
+        headers: player
+          ? { authorization: 'Bearer ' + player.token, 'x-game-build': duel.version }
+          : {},
         ...(body ? { payload: body } : {}),
       });
       expect(response.statusCode, path + ' ' + response.body.slice(0, 280)).toBe(status);

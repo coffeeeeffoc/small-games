@@ -156,7 +156,12 @@ export class Online {
     if (!this.enabled || !this.client) throw Error('此包未开启联机');
     return this.client.request(
       path,
-      body === undefined ? {} : { body: JSON.stringify(body) },
+      {
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(this.id === 'courtyard-chess'
+          ? { headers: { 'X-Game-Build': this.c.g.multiplayerVersion } }
+          : {}),
+      },
       this.owner || undefined,
     );
   }

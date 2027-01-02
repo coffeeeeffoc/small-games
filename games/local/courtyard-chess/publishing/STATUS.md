@@ -1,5 +1,9 @@
 # 童年石子棋 · 上架资料
 
+**2027-01-03 · TapTap H5 规则与反馈更新**
+
+核对下方八类上架资料，沿用图标、宣传图、宣传视频与游戏录屏。补充[状态切换实拍](../docs/design/summer/turns-v2.jpg)、[联机实拍](../docs/design/summer/rooms-v2.jpg)和[本次审核路径](copy/taptap/review.md)。旧版截图保留作历史记录。H5 与服务器使用 `courtyard-v2`，旧版无请求头继续用 `courtyard-v1`。两版匹配队列隔离，16 关星数保留。
+
 **2026-12-30 · 哔哩哔哩小游戏 IAA 联调**
 
 测试包 v1.0.0（竖屏），独立 ZIP 的 SHA-256 前 12 位为 `dfa2f1b01191`。[联调批次与制品位置](../../../../docs/operations/bilibili-20261230.md) · [上架文案和试玩路径](copy/bilibili.md)。

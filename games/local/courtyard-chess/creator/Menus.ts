@@ -516,9 +516,9 @@ const choices: Record<string, [string, string]> = {
   'wolf-chain': ['连续跳吃', '3 狼 · 15 羊'],
   'wolf-pack': ['双狼连跳', '2 狼 · 24 羊'],
   'guns-air': ['隔空打', '3 对 15'],
-  'guns-screen': ['隔子打', '3 对 15'],
-  'guns-close': ['贴身吃', '2 对 12'],
-  'guns-cross': ['斜着打', '2 对 12'],
+  'guns-screen': ['隔子打', '2 对 18'],
+  'guns-close': ['双炮隔空', '2 对 12'],
+  'guns-cross': ['斜着打', '两条斜线'],
   'siege-grid': ['只走横竖', '2 炮 · 10 兵'],
   'siege-cross': ['也走斜线', '2 炮 · 10 兵'],
   'well-rows': ['上下对阵', '先走离井远的'],
@@ -537,12 +537,12 @@ const choices: Record<string, [string, string]> = {
   'ant-relay': ['接力连跳', '想停就能停'],
   'horn-three': ['堵住三次', '累计三次赢'],
   'horn-one': ['堵住一次', '一次就能赢'],
-  'mill-hot': ['不能补空位', '刚拿走的地方'],
+  'mill-hot': ['热窝禁放', '各放九颗'],
   'mill-fly': ['剩三颗能飞', '能飞到任意空位'],
   'nail-pair': ['并排吃', '我 · 我 · 你'],
   'nail-clamp': ['两边夹', '我 · 你 · 我'],
   'kiln-series': ['多盘接着玩', '五颗一洞重开'],
-  'kiln-single': ['一盘定输赢', '谁的籽多谁赢'],
+  'kiln-single': ['轮流先手', '两盘比总数'],
 };
 const levels = ['入门', '标准', '高手'];
 const sides = ['选一边', '选电脑难度'];
@@ -709,7 +709,7 @@ export function pickVariant(g: Game) {
     true,
     'left',
   );
-  v.text('每步 ' + rule.seconds + ' 秒', right - chip - 15, cy, 14, t.sub, timeW, true, 'right');
+  v.text('每回合 ' + rule.seconds + ' 秒', right - chip - 15, cy, 14, t.sub, timeW, true, 'right');
   const pressed = ui.squash('玩法说明');
   const chipY = cy + pressed * 2;
   v.box(right - chip - 10, chipY - 14, chip, 29, '#0C7760', 14, '#FFFEDD', 1.6);

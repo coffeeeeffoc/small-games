@@ -1,3 +1,4 @@
+import { courtyardGame, courtyardVersion, courtyardPuzzle } from './courtyard-release.js';
 import { gameBuildId } from './night-release.js';
 import { flightVersion, nullrangeGame } from './nullrange-release.js';
 /* eslint-disable max-lines -- Game routes share the same identity, input and version boundary. */
@@ -17,7 +18,8 @@ const runParams = (params: unknown) => z.object({ game: gameId, id: z.uuid() }).
 const build = (game: string, headers: Record<string, unknown>) =>
   game === 'night-overwatch'
     ? gameBuildId.optional().parse(headers['x-game-build'])
-    : flightVersion(game, headers['x-game-build']);
+    : (courtyardVersion(game, headers['x-game-build']) ??
+      flightVersion(game, headers['x-game-build']));
 const frame = z
   .object({ ticks: z.number().int().min(0).max(2400), input: z.record(z.string(), z.unknown()) })
   .strict();
@@ -178,8 +180,15 @@ export function registerGameRoutes(
     const auth = await player(request.headers.authorization);
     assertGameScope(auth, game);
     const flight = flightVersion(game, request.headers['x-game-build']);
+    const yard = courtyardVersion(game, request.headers['x-game-build']);
     return {
       ...definition(game),
+      ...(yard
+        ? {
+            version: courtyardPuzzle(yard),
+            versions: { ranked: courtyardPuzzle(yard), multiplayer: yard },
+          }
+        : {}),
       ...(flight
         ? {
             version: flight,
@@ -201,9 +210,14 @@ export function registerGameRoutes(
     assertGameScope(playerId, game);
     definition(game);
     const flight = flightVersion(game, request.headers['x-game-build']);
+    const yard = courtyardVersion(game, request.headers['x-game-build']);
     if (ranked.rules.get(game)?.boards.some((item) => item.id === board)) {
       if (game === 'night-overwatch') await store.prepareNightBoards(playerId);
-      const { key, rule, definition: boardDefinition } = ranked.boardFor(game, board, flight);
+      const {
+        key,
+        rule,
+        definition: boardDefinition,
+      } = ranked.boardFor(game, board, yard ? courtyardPuzzle(yard) : flight);
       const query = z
         .object({
           ruleVersion: z
@@ -238,9 +252,7 @@ export function registerGameRoutes(
     }
     if (!definition(game).boards.some((item) => item.id === board))
       throw new CompetitionError('BOARD_UNAVAILABLE', 404);
-    const versus = flight
-      ? await store.board(game, playerId, flight)
-      : await store.board(game, playerId);
+    const versus = await store.board(game, playerId, yard ?? flight);
     return { ...versus, boardType: board };
   });
   routes.post(
@@ -446,7 +458,9 @@ export function registerGameRoutes(
     return store.roomAction(await player(request.headers.authorization), code, 'get', {
       game,
       leaseId,
-      buildId: flightVersion(game, request.headers['x-game-build']),
+      buildId:
+        courtyardVersion(game, request.headers['x-game-build']) ??
+        flightVersion(game, request.headers['x-game-build']),
     });
   });
   for (const operation of [
@@ -517,6 +531,7 @@ export function registerGameRoutes(
           ...input,
           game,
           ...(game === nullrangeGame ||
+          game === courtyardGame ||
           operation === 'spectate' ||
           operation === 'rematch' ||
           operation === 'connect' ||

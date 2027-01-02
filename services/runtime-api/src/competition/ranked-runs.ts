@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- Ranked lifecycle keeps owner, receipt, and rule gates together. */
 import { gameIdleMs } from './inactivity.js';
 import { retainedRule, type NightRelease } from './night-release.js';
+import { courtyardGame, courtyardPuzzle } from './courtyard-release.js';
 import { nullrangeGame } from './nullrange-release.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { CompetitionError } from './types.js';
@@ -151,7 +152,11 @@ export function createRankedRuns(
       };
       const stored = await repository.create(run, auth, async (currentRelease = release) => {
         if (!rules.has(game)) throw new CompetitionError('GAME_UNAVAILABLE', 404);
-        if (!version || (game === nullrangeGame && buildId && version !== buildId))
+        if (
+          !version ||
+          (game === nullrangeGame && buildId && version !== buildId) ||
+          (game === courtyardGame && buildId && version !== courtyardPuzzle(buildId))
+        )
           throw new CompetitionError('RULE_VERSION_CHANGED');
         const { rule, definition, key } = boardFor(game, board, version);
         if (game === 'night-overwatch') currentRelease?.assertStart('ranked', version, buildId);

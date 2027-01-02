@@ -2,11 +2,11 @@ import { area, row, drawer, type Action } from '../../../../platforms/creator-cl
 import { cut, clamp } from '../../../../platforms/creator-club/src/Paint';
 import type { Game } from './Game';
 import { actor, castIndex, position, stone, teams } from './Stones';
-import { instruction, count, STOP } from '../rules/game.mjs';
+import { instruction, count, STOP, chant } from '../rules/game.mjs';
 import { puzzles } from '../rules/problems.mjs';
 import { glint, reading } from './Summer';
 import { example } from '../rules/examples.mjs';
-import { variant } from '../rules/catalog.mjs';
+import { variant, ruleLabel } from '../rules/catalog.mjs';
 
 const lessons = new Map<string, any[]>();
 export function lesson(g: Game, bookX: number, bookY: number, preview = false) {
@@ -66,7 +66,7 @@ export function lesson(g: Game, bookX: number, bookY: number, preview = false) {
   let font = wide || ww < 335 ? 14 : 16;
   const blocks = () => [
     reading(r.aim, infoW, font),
-    reading(r.how, infoW, font),
+    reading(ruleLabel(r.id) + ' · ' + r.how, infoW, font),
     full ? reading('比如　' + r.example, infoW - 13, font - 1) : [],
   ];
   const measure = () => {
@@ -171,6 +171,7 @@ export function lesson(g: Game, bookX: number, bookY: number, preview = false) {
     if (g.local)
       v.hit('收起教学', x, y, ww, hh, () => {
         g.intro = c.motion ? Math.min(550, g.intro) : 0;
+        if (!g.intro) g.startSignal();
         c.refresh();
       });
   }
@@ -349,7 +350,8 @@ function clock(g: Game, x: number, y: number, w: number) {
   const v = g.c.v,
     s = g.state;
   const n = Math.ceil(g.remaining / 1000);
-  const warn = n <= 5;
+  const warn = n <= 5 && n > 0 && s.winner === -1 && !g.intro && !g.c.frozen;
+  const flash = warn && g.c.motion && g.remaining % 1000 > 500;
   const pulse = warn && g.c.motion ? 1 + Math.sin(g.now * 12) * 0.04 : 1;
   let label =
     s.family === 'hill'
@@ -365,10 +367,43 @@ function clock(g: Game, x: number, y: number, w: number) {
             : '对方回合';
   if (g.kind === 'puzzle') label = '一步破局';
   if (s.winner !== -1) label = s.reason;
-  const color = warn ? '#AE281E' : s.family === 'hill' ? teams[g.mine] : teams[s.turn];
+  const opening =
+    !s.ply &&
+    !g.intro &&
+    !g.details &&
+    (g.local || (g.c.net.available && !g.c.net.room?.players.some((p) => p.disconnected))) &&
+    g.now - g.started < 1.5 &&
+    s.winner === -1;
+  if (opening) label = s.family === 'hill' ? '开局选子' : g.rules.roles[s.turn] + '先走';
+  const color = warn
+    ? flash
+      ? '#ED2818'
+      : '#991318'
+    : s.family === 'hill'
+      ? teams[g.mine]
+      : teams[s.turn];
   const hh = w < 161 ? 34 : 39;
   const done = s.winner !== -1;
   const size = w < 166 ? 14 : 17;
+  if (warn) {
+    v.box(
+      x - 4,
+      y - hh / 2 - 4,
+      w + 8,
+      hh + 8,
+      flash ? '#FF523A' : '#8B1816',
+      hh / 2 + 4,
+      '#FFDD85',
+      1.5,
+    );
+  }
+  if (opening) {
+    const age = (g.now - g.started) / 1.5;
+    v.box(x - 3, y - hh / 2 - 3, w + 6, hh + 6, '#F8A72A', hh / 2 + 3);
+    if (g.c.motion)
+      for (const side of [-1, 1])
+        glint(v, x + w / 2 + side * (w / 2 - 4), y - 10, 8 * Math.sin(age * Math.PI));
+  }
   v.box(x, y - hh / 2 + 2.8, w, hh, '#56210D', hh / 2);
   v.box(x, y - hh / 2, w, hh, color, hh / 2, warn ? '#FFE257' : '#FFE78F', 2);
   v.line(x + hh * 0.55, y - hh * 0.5 + 3, x + w - hh * 0.5, y - hh * 0.5 + 3, '#FFFFFF60', 1.3);
@@ -378,7 +413,7 @@ function clock(g: Game, x: number, y: number, w: number) {
     v.text(label, x + (w - group) * 0.5 + 3, y, size, '#FFFBE4', w - group - 6, true);
     const cx = x + w - group;
     v.image(
-      16,
+      warn ? 'bell' : opening ? 'flag' : 16,
       cx + group * 0.16,
       y,
       group * 0.34 * pulse,
@@ -386,7 +421,15 @@ function clock(g: Game, x: number, y: number, w: number) {
       '#FFFFFF',
       warn && g.c.motion ? Math.sin(g.now * 13) * 10 : 0,
     );
-    v.text(n + ' 秒', cx + group * 0.612, y, (size + 1) * pulse, '#FFF5AC', group * 0.61, true);
+    v.text(
+      n + ' 秒',
+      cx + group * 0.612,
+      y,
+      (size + (warn ? 5 : 1)) * pulse,
+      warn ? '#FFFFFF' : '#FFF5AC',
+      group * 0.61,
+      true,
+    );
   }
 }
 // The board describes the active seat. Turn its instructions into an
@@ -449,14 +492,38 @@ function status(g: Game, x: number, y: number, w: number) {
     else if (other && myTurn) hint = hill ? '选石子' : '请走棋';
     label = (other ? '对方掉线' : '我方掉线') + ' · ' + hint;
   }
+  const live = !offline && s.winner === -1 && c.page === 'play' && !g.details && !g.intro;
+  const placing = (s.family === 'mill' || s.family === 'square') && !s.take;
+  const moving = placing && !s.reserve.some(Boolean);
+  const transition = live && g.notice && !g.local;
+  const warning = live && s.last?.warning && !miss && !g.advice && g.selected < 0;
+  const song = live && s.family === 'cat' && !miss && !g.advice && !warning;
+  if (song)
+    label =
+      s.turn === g.mine
+        ? instruction(s)
+        : (g.bot ? '电脑' : '对方') + '正在走第 ' + (s.verse + 1) + '/' + chant(s).length + ' 步';
+  if (
+    live &&
+    !miss &&
+    !g.advice &&
+    !s.take &&
+    g.selected < 0 &&
+    s.family === 'horn' &&
+    s.key === 'three'
+  )
+    label =
+      '第 ' + s.round + ' 轮 · 封尖 ' + s.roundWins + '/3 · ' + (s.turn ? '牛抢底角' : '赶牛封尖');
+  if (warning) label = s.last.warning;
+  if (transition) label = g.notice === 'walk' ? '放完了 · 现在开始走子' : s.last.note;
   const compact = w < 238;
-  const special = !!g.advice || s.chain.length > 0 || !!s.take;
-  const dots = !compact && waiting && label === waiting ? 27 : 0;
-  const bubbleW = compact
-    ? w
-    : Math.min(w, Math.max(212, Math.ceil(label.length * 15.8 + 66 + dots)));
+  const special =
+    !!g.advice || s.chain.length > 0 || !!s.take || !!transition || !!warning || !!song;
+  const dots = !compact && !song && waiting && label === waiting ? 27 : 0;
+  const bubbleW =
+    compact || song ? w : Math.min(w, Math.max(212, Math.ceil(label.length * 15.8 + 66 + dots)));
   const at = x + (w - bubbleW) * 0.5;
-  const icon = compact ? 0 : 45;
+  const icon = compact ? (transition || moving ? 30 : 0) : 45;
   const height = compact ? 37 : 42;
   const bounce = c.motion && !compact ? Math.sin(g.now * 3.8) * 1.25 : 0;
   const bold = offline ? '#FFFDF0' : miss ? '#882411' : special ? '#743300' : v.t.ink;
@@ -470,29 +537,133 @@ function status(g: Game, x: number, y: number, w: number) {
     offline ? '#FFF0BA' : miss ? '#B3441A' : v.t.edge,
   );
   if (icon) {
-    const face = offline
-      ? 'plane'
-      : miss || g.advice
-        ? 'bulb'
-        : dots && g.bot
-          ? 'robot'
-          : actor(s.family, s.turn, castIndex(c.equip['皮肤']));
+    const face = transition
+      ? 'flag'
+      : warning
+        ? 'bell'
+        : offline
+          ? 'plane'
+          : miss || g.advice
+            ? 'bulb'
+            : dots && g.bot
+              ? 'robot'
+              : actor(s.family, s.turn, castIndex(c.equip['皮肤']));
     const age = miss && c.motion ? clamp((g.now - miss.at) / 0.36, 0, 1) : 1;
     const tilt = 20 * Math.sin(age * Math.PI * 4) * (1 - age);
-    v.image(face, at + 20, y - 1 + bounce, icon, icon, '#FFFFFF', bounce * 3 + tilt);
+    if (moving && live && !miss && !g.advice && !warning)
+      moveIcon(g, at + icon * 0.53, y, icon * 0.9);
+    else v.image(face, at + icon * 0.48, y - 1 + bounce, icon, icon, '#FFFFFF', bounce * 3 + tilt);
   }
   if (dots)
     for (let i = 0; i < 3; i++) {
       const rise = c.motion ? Math.max(0, Math.sin(g.now * 9 - i * 1.2)) : 0;
       v.dot(at + bubbleW - 33 + 9 * i, y + 2 - 5 * rise, 2.6 + rise * 0.7, bold);
     }
-  const width = bubbleW - (compact ? 13 : 60 + dots);
+  const width = bubbleW - icon - 13 - dots;
+  if (song) {
+    const words = chant(s);
+    const cx = x + (w + icon) / 2,
+      pitch = Math.min(22, (w - icon - 12) / words.length);
+    for (let i = 0; i < words.length; i++) {
+      const px = cx + (i - (words.length - 1) / 2) * pitch;
+      if (i === s.verse) v.box(px - pitch / 2, y - 18, pitch, 18, '#AD3318', 5);
+      v.text(
+        words[i],
+        px,
+        y - 9,
+        14,
+        i === s.verse ? '#FFFFFF' : i < s.verse ? '#856038' : '#542307',
+        pitch,
+        true,
+      );
+    }
+    v.text(label, cx, y + 9, compact ? 12 : 14, '#5E2B0B', width, true);
+    return;
+  }
   const parts = compact ? reading(label, width, 13) : [label];
   if (compact && parts.length === 2) {
     parts.forEach((message, i) =>
-      v.text(message, x + w * 0.5, y - 8 + i * 16, 13, bold, width, true),
+      v.text(message, x + (w + icon) * 0.5, y - 8 + i * 16, 13, bold, width, true),
     );
   } else v.text(label, x + (w - dots) / 2 + icon * 0.39, y, compact ? 13 : 15, bold, width, true);
+}
+function moveIcon(g: Game, x: number, y: number, d: number) {
+  const v = g.c.v;
+  const pulse = g.c.motion ? Math.sin(g.now * 5) * 0.05 : 0;
+  const dx = d * 0.32;
+  v.line(x - dx, y, x + dx, y, '#784315', d * 0.09);
+  v.dot(x + dx, y, d * 0.15, '#FFF3C3', '#784315', 2);
+  stone(v, g.state.family, g.state.turn, g.c.equip['皮肤'], x - dx + pulse * d, y, d * 0.54, 0, 0);
+  v.path([x - d * 0.03, y - d * 0.2, x + d * 0.23, y, x - d * 0.03, y + d * 0.2], '#06735D');
+}
+function roundCard(g: Game) {
+  const { c, state: s, notice } = g,
+    v = c.v;
+  const walk = notice === 'walk',
+    horn = s.family === 'horn';
+  const title = walk
+    ? '放子结束，开始走子'
+    : notice === 'repeat'
+      ? '本轮重新摆棋'
+      : horn
+        ? '封尖成功！'
+        : '这盘撒完了';
+  const b = drawer(c, title, 354, 285);
+  const cx = b.cx,
+    cy = b.y + 41;
+  const bounce = c.motion ? Math.sin(clamp(g.moveTime / 0.52, 0, 1) * Math.PI) * 6 : 0;
+  if (walk) moveIcon(g, cx, cy - bounce, 96);
+  else if (horn && s.key === 'three') {
+    for (let i = 0; i < 3; i++) {
+      const filled = i < s.roundWins;
+      const x = cx + (i - 1) * 67;
+      v.dot(x, cy, 27, filled ? '#FFBC42' : '#F3DEB1', '#8F5126', 2);
+      v.image(
+        filled ? 'medal' : 'flag',
+        x,
+        cy - (filled ? bounce : 0),
+        49,
+        49,
+        filled ? '#FFFFFF' : '#A57A56A0',
+      );
+    }
+  } else v.image('flag', cx, cy - bounce, 72, 72);
+  const line1 = walk
+    ? '手中已无棋子 · 选棋再点空位'
+    : horn && s.key === 'three'
+      ? '已封尖 ' + s.roundWins + ' / 3 次 · 还差 ' + (3 - s.roundWins) + ' 次'
+      : s.last.note;
+  const line2 = walk
+    ? s.family === 'mill'
+      ? s.key === 'fly'
+        ? '沿线走，剩三子可飞到任意空点'
+        : '沿线挪一步，拆开再合也能取子'
+      : '横竖走一步，成方或成龙取子'
+    : horn
+      ? notice === 'repeat'
+        ? s.key === 'three'
+          ? '局面重复三次，保留已得分'
+          : '这次试试换条路走'
+        : '第 ' + s.round + ' 轮 · 小牛到底角仍能获胜'
+      : g.rules.roles[s.turn] + '先撒';
+  v.text(line1, cx, b.y + 96, 18, v.t.bad, b.w, true);
+  v.text(line2, cx, b.y + 124, 15, v.t.ink, b.w, true);
+  v.button(
+    '继续对局',
+    walk
+      ? '开始走子'
+      : notice === 'repeat'
+        ? '重来这一轮'
+        : horn
+          ? '开始第 ' + s.round + ' 轮'
+          : '开始下一盘',
+    b.x,
+    b.bottom - 51,
+    b.w,
+    51,
+    () => g.dismissNotice(),
+    'hot',
+  );
 }
 function openRules(g: Game) {
   g.details = true;
@@ -645,6 +816,10 @@ export function playPage(g: Game) {
       status(g, 16, (by + size + ph + 14 + h - 67) / 2, w - 32);
     }
     tools(g, 14, h - 57, w - 28);
+  }
+  if (g.local && g.notice && c.page === 'play' && s.winner === -1) {
+    roundCard(g);
+    return;
   }
   if (g.curtain && c.page === 'play') {
     const b = drawer(c, '把手机交给' + g.rules.roles[g.handSeat], 340, 222);

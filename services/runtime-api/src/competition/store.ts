@@ -11,6 +11,7 @@ import {
   sweepIdleRooms,
 } from './inactivity.js';
 import { publishedNightRelease, retainedRule, type NightRelease } from './night-release.js';
+import { courtyardGame } from './courtyard-release.js';
 import { nullrangeGame } from './nullrange-release.js';
 import {
   createHash,
@@ -125,7 +126,7 @@ export function createCompetitionStore(
     return rule;
   }
   function clientRule(game: string, buildId?: string, currentRelease = release) {
-    if (game === nullrangeGame) return ruleFor(game, buildId);
+    if (game === nullrangeGame || game === courtyardGame) return ruleFor(game, buildId);
     if (game !== 'night-overwatch' || !currentRelease) return ruleFor(game);
     const version = currentRelease.client(buildId)?.multiplayer;
     if (!version) throw new CompetitionError('RULE_VERSION_CHANGED');
@@ -648,7 +649,7 @@ export function createCompetitionStore(
   async function activeRoom(tx: Database | Tx, game: string, playerId: string, epoch?: number) {
     const rows = await tx.execute(sql`select data from runtime.competition_rooms
       where data->>'game'=${game} and data->>'status' in ('waiting','playing') and expires_at>${now()}
-      ${game === 'night-overwatch' ? sql`` : sql`and data->>'version'=${ruleFor(game).version}`}
+      ${game === 'night-overwatch' || game === courtyardGame ? sql`` : sql`and data->>'version'=${ruleFor(game).version}`}
       ${epoch === undefined ? sql`` : sql`and coalesce((data->>'killEpoch')::bigint,0)=${epoch}`}
       and exists(select 1 from jsonb_array_elements(data->'players') p where p->>'id'=${playerId} and coalesce((p->>'takenOver')::boolean,false)=false)
       order by data->>'createdAt' desc limit 1 for update`);
@@ -1476,7 +1477,10 @@ export function createCompetitionStore(
         await assertResourceAuth(tx, auth, room.game, now());
       if (policy && policy.gameId !== room.game) throw new CompetitionError('WRONG_GAME');
       if (input.game && room.game !== input.game) throw new CompetitionError('WRONG_GAME', 409);
-      if (room.game === nullrangeGame && input.buildId && input.buildId !== room.version)
+      if (
+        (room.game === courtyardGame || (room.game === nullrangeGame && input.buildId)) &&
+        input.buildId !== room.version
+      )
         throw new CompetitionError('RULE_VERSION_CHANGED');
       if (input.createdAt !== undefined && room.createdAt !== input.createdAt)
         throw new CompetitionError('INVITATION_NOT_FOUND', 404);
@@ -1729,7 +1733,9 @@ export function createCompetitionStore(
               mode: room.mode,
               role: member.role,
               initiative: room.initiative,
-              ...(room.game === nullrangeGame ? { buildId: room.version } : {}),
+              ...(room.game === nullrangeGame || room.game === courtyardGame
+                ? { buildId: room.version }
+                : {}),
             },
             tx,
           );
@@ -1869,6 +1875,10 @@ export function createCompetitionStore(
           rule,
         ]),
       );
+      // Old clients still play timed games while the new build is in review.
+      for (const { previous } of rules.values()) {
+        if (previous?.turnClock) sweepRules.set(`${previous.id}:${previous.version}`, previous);
+      }
       for (const rule of sweepRules.values()) {
         if (rule.turnClock) {
           await db.transaction(async (tx) => {

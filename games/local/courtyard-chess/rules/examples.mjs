@@ -20,9 +20,9 @@ export function example(mode) {
       break;
     case 'guns':
       if (k === 'screen') arrange([0, 1], [3, 14, 18, 20], [0, 3]);
-      else if (k === 'cross') arrange([0, 6], [12, 8, 4, 10], [0, 12]);
+      else if (k === 'cross') arrange([20, 23], [12, 8, 4, 10], [20, 12]);
       else if (k === 'close') {
-        arrange([0, 15], [1, 5, 13, 21], [1, 0]);
+        arrange([0, 4], [1, 3, 5, 8], [8, 9]);
         s.turn = 1;
       } else arrange([0, 24], [2, 7, 10, 14], [0, 2]);
       break;
@@ -42,7 +42,7 @@ export function example(mode) {
       }
       break;
     case 'cat':
-      arrange([1, 5], [0, 7], [5, 6]);
+      arrange([2, 4], [0, 7], [2, 1], [4, 5], [5, 6]);
       break;
     case 'dragon':
       if (k === 'grid') arrange([0, 1, 2, 8], [10, 14, 19, 20], [8, 3]);

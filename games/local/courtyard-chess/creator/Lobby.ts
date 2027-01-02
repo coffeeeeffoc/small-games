@@ -126,7 +126,7 @@ export function meeting(g: Game) {
   const seat = familyMode.roles[room.you];
   const code = (room.locked ? '密码房 ' : '房号 ') + room.code;
   v.text(
-    pair ? '你是' + seat + ' · 每步 ' + seconds : code,
+    pair ? '你是' + seat + ' · 每回合 ' + seconds : code,
     centre,
     offer.y + hh * 0.795,
     16,
@@ -182,7 +182,17 @@ export function settlement(g: Game) {
   const tied = seat === 3 || r.title === '本局和棋';
   const won = r.won && !tied;
   const short = v.h < 442;
-  const title = online ? (tied ? '平局' : won ? '赢啦！' : '下次再战') : r.title;
+  const title = online
+    ? seat === 2
+      ? '东家先到 · 双方平分'
+      : tied
+        ? '本局和棋'
+        : won
+          ? '赢啦！'
+          : '惜败一局'
+    : tied
+      ? '本局和棋'
+      : r.title;
   const b = drawer(c, title, short ? 524 : 389, short ? 364 : 419);
   const portrait = short ? area(b.x, b.y, b.w * 0.34, b.h - 56) : area(b.x, b.y, b.w, 156);
   const info = short
@@ -218,7 +228,7 @@ export function settlement(g: Game) {
         '#FFFFFF',
         -9 - wave * 4,
       );
-    if (!short && elapsed < 1.65) {
+    if (c.motion && !short && elapsed < 1.65) {
       for (let i = 0; i < 14; i++) {
         const age = ((elapsed + i * 0.17) % 1.65) / 1.65;
         const x = b.cx + (i % 2 ? 1 : -1) * b.w * (0.362 + 0.087 * Math.sin(i * 2 + age * 7));

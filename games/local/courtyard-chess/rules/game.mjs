@@ -22,7 +22,7 @@ export function create(mode) {
     family,
     key,
     cells,
-    turn: 0,
+    turn: mode === 'horn-one' ? 1 : 0,
     winner: -1,
     reason: '',
     ply: 0,
@@ -71,12 +71,11 @@ function walk(s, b, from) {
   for (const ray of b.rays[from]) {
     const [n, j] = ray;
     if (!a[n] && !s.chain.length) add(n);
-    if (f === 'guns' && me === 2 && key !== 'air' && a[n] === enemy) add(n, n);
     if (j === undefined) continue;
     if (f === 'ant' && a[n] && !a[j] && !s.chain.includes(j)) add(j);
     const hop = (f === 'wolf' && me === 1) || (f === 'gourd' && key === 'hop');
     if (hop && a[n] === enemy && !a[j]) add(j, n);
-    if (f === 'guns' && me === 1 && ['screen', 'cross'].includes(key)) {
+    if (f === 'guns' && me === 1 && key === 'screen') {
       // Any piece can serve as a screen, but two screens stop the shot.
       const pieces = ray.filter((p) => a[p]);
       if (pieces.length >= 2 && a[pieces[1]] === enemy) add(pieces[1], pieces[1]);
@@ -132,7 +131,7 @@ function nail(s, b, to) {
     me = 1 + s.turn;
   const targets = new Set();
   for (const row of b.tracks) {
-    if (!row.includes(to)) continue;
+    if (!row.includes(to) || (s.key === 'pair' && row.every((p) => s.cells[p]))) continue;
     for (const path of [row, row.slice().reverse()]) {
       for (let j = 0; j + 2 < path.length; j++) {
         const [a, m, c] = path.slice(j, j + 3);
@@ -167,7 +166,6 @@ function material(s) {
   if (['wolf', 'guns', 'siege'].includes(f)) {
     if (count(s, 1) < 3)
       end(s, 0, f === 'wolf' ? '羊只剩两只' : f === 'siege' ? '小兵只剩两人' : '小炮只剩两门');
-    else if (!count(s, 0)) end(s, 1, '大炮全部被吃');
   }
   if (f === 'nail' && count(s, 1 - s.turn) < 2) end(s, s.turn, '吃掉了对方三颗棋');
   // In the hot-point game even a lone piece may escape or block a path.
@@ -184,6 +182,14 @@ function material(s) {
       );
   }
 }
+function resetHorn(s, note) {
+  const next = create(s.mode);
+  s.cells = next.cells;
+  s.turn = next.turn;
+  s.positions = [];
+  s.last.note = note;
+  s.last.reset = true;
+}
 function finishTurn(s, b) {
   const f = s.family;
   s.turn = 1 - s.turn;
@@ -199,14 +205,13 @@ function finishTurn(s, b) {
   }
   if (!s.reserve.some(Boolean)) s.hot = [];
   if (!legal(s).length) {
-    if (f === 'horn' && s.turn === 1 && s.cells[0] === 2 && s.key === 'three' && s.roundWins < 2) {
+    if (f === 'horn' && s.turn === 1 && s.cells[0] === 2) {
       s.roundWins++;
+      if (s.key === 'one' || s.roundWins === 3)
+        return end(s, 0, s.key === 'one' ? '小牛被封在尖角' : '三次封住牛角尖');
+      if (s.serial >= 240) return end(s, DRAW, '已走满 240 手，未封尖三次');
       s.round++;
-      s.cells = create(s.mode).cells;
-      s.turn = 0;
-      s.positions = [];
-      s.last.note = '围住牛角 ' + s.roundWins + ' 次，再赶！';
-      return;
+      return resetHorn(s, '第 ' + s.roundWins + ' 次封尖成功');
     }
     if (f === 'kiln') return end(s, DRAW, '无洞可撒');
     return end(s, 1 - s.turn, count(s, s.turn) ? '无路可走' : '棋子已被吃光');
@@ -220,10 +225,22 @@ function finishTurn(s, b) {
     s.hot.join(','),
   ].join('/');
   s.positions.push(position);
-  if (s.positions.filter((k) => k === position).length >= 3) return end(s, DRAW, '三次相同局面');
+  const repetitions = s.positions.filter((k) => k === position).length;
+  if (repetitions === 2)
+    s.last.warning = f === 'horn' ? '再重复一次，本轮重摆' : '再重复这个局面将和棋';
+  if (repetitions >= 3) {
+    if (f === 'horn' && s.serial < 240) {
+      s.last.repeated = true;
+      return resetHorn(s, '三次重复，本轮重摆');
+    }
+    return end(s, DRAW, '同一方走棋时，局面重复三次');
+  }
   if (s.positions.length > 32) s.positions.shift();
   const limit = f === 'kiln' ? 600 : f === 'cat' ? 24 : 240;
-  if (s.serial >= limit) end(s, DRAW, f === 'cat' ? '各唱十二轮，握手言和' : '到达本局手数上限');
+  if (s.serial >= limit)
+    end(s, DRAW, f === 'cat' ? '各唱十二轮，握手言和' : '已走满 ' + limit + ' 手');
+  else if (limit - s.serial <= (f === 'cat' ? 2 : 10))
+    s.last.warning = '再走 ' + (limit - s.serial) + ' 回合未胜则和棋';
 }
 
 // Only canonical legal moves perform captures. Never trust a client-supplied
@@ -283,7 +300,7 @@ export function play(s, input, random = (n) => Math.floor(Math.random() * n)) {
     }
   }
   if (f === 'cat') {
-    const limit = s.key === 'chant' ? 8 : 4;
+    const limit = chant(s).length;
     s.verse++;
     if (!legal({ ...s, turn: 1 - side, verse: 0 }).length) return end(s, side, '双子被围');
     if (s.verse < limit) return;
@@ -291,6 +308,21 @@ export function play(s, input, random = (n) => Math.floor(Math.random() * n)) {
   finishTurn(s, b);
 }
 
+export function chant(s) {
+  return s.key === 'chant' ? '鸡毛蒜皮小猫钓鱼' : '小猫钓鱼';
+}
+// Each short edge has exactly two exits, one for each stone.
+export function fishExits(s, side) {
+  for (const [a, b, c, d] of [
+    [0, 7, 1, 6],
+    [3, 4, 2, 5],
+    [8, 9, 1, 2],
+    [10, 11, 6, 5],
+  ]) {
+    if (s.cells[a] === side + 1 && s.cells[b] === side + 1) return [c, d];
+  }
+  return [];
+}
 export function instruction(s) {
   if (s.winner !== -1) return s.reason;
   if (s.take)
@@ -300,11 +332,26 @@ export function instruction(s) {
   if (s.family === 'hill') return '选 1 到 3 颗，等大家一起亮出来';
   if (s.family === 'kiln') return '点自己一排有籽的小洞';
   if (s.family === 'cat') {
-    const rhyme = s.key === 'chant' ? '鸡毛蒜皮小猫钓鱼' : '小猫钓鱼';
-    return rhyme[s.verse] + ' · 本轮还走 ' + (rhyme.length - s.verse) + ' 步';
+    const length = chant(s).length;
+    const hint = fishExits(s, 1 - s.turn).length
+      ? '封住圈出的出口'
+      : fishExits(s, s.turn).length
+        ? '快离开短边'
+        : '可换棋，堵两子';
+    return '第 ' + (s.verse + 1) + '/' + length + ' 步 · ' + hint;
   }
-  if (s.family === 'horn' && s.key === 'three')
-    return '已围 ' + s.roundWins + ' / 3 次 · 小牛抢底边';
+  if (s.family === 'horn')
+    return '第 ' + s.round + ' 轮 · ' + (s.turn ? '小牛抢底角' : '封住尖角两侧');
+  if (s.family === 'mill')
+    return s.key === 'fly' && count(s, s.turn) === 3
+      ? '飞子 · 可跳到任意空点'
+      : '走子 · 选棋再沿线挪一步';
+  if (s.family === 'guns' || s.family === 'siege')
+    return s.turn
+      ? '贴住封路，围到大炮无路可走'
+      : s.key === 'screen'
+        ? '隔一颗棋，打第二颗小炮'
+        : '中间空一格，跳过去吃子';
   return '点自己的棋，再点亮起的位置';
 }
 

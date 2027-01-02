@@ -10,17 +10,19 @@ import { home, pickFamily, pickVariant, tryBoard } from './Menus';
 import { meeting, settlement, tips, help } from './Lobby';
 import { actor, stone } from './Stones';
 
+// The 16 existing star slots remain compatible across rules versions.
+const progressVersion = 'yard-puzzles-v1';
 const validate = (value: any) => {
   if (
     !value ||
-    value.version !== puzzleVersion ||
+    value.version !== progressVersion ||
     Object.keys(value).length !== 2 ||
     !Array.isArray(value.stars) ||
     value.stars.length !== puzzles.length ||
     value.stars.some((n, i) => ![0, 1, 2].includes(n) || (n && i > 0 && !value.stars[i - 1]))
   )
     throw Error('棋谱进度无法识别');
-  return { version: puzzleVersion, stars: [...value.stars] };
+  return { version: progressVersion, stars: [...value.stars] };
 };
 const score = (value: any) => validate(value).stars.filter((n) => n === 2).length;
 export class Game extends Match {
@@ -93,6 +95,8 @@ export class Game extends Match {
   recipient = '';
   lessonAt = 0;
   private frame = 0;
+  private waitingRoom = '';
+  private arrivals = 0;
   constructor(c: Club) {
     super(c);
   }
@@ -188,7 +192,7 @@ export class Game extends Match {
   }
   exportProgress() {
     return validate({
-      version: puzzleVersion,
+      version: progressVersion,
       stars: puzzles.map((_, i) => this.stars('tactics', i + 1)),
     });
   }
@@ -230,6 +234,17 @@ export class Game extends Match {
     this.moveTime += dt;
     this.now += dt;
     this.ui.step();
+    const room = c.net.room;
+    if (room?.status === 'waiting' && !room.quickMatch) {
+      if (this.waitingRoom !== room.code || room.players.length > this.arrivals) {
+        c.sound('match');
+        c.toast(
+          this.waitingRoom !== room.code ? '已进入房间 · ' + room.code : '棋友到啦，准备开局',
+        );
+      }
+      this.waitingRoom = room.code;
+      this.arrivals = room.players.length;
+    } else this.waitingRoom = '';
     if (c.page === 'create' && c.tab !== 'invite') this.recipient = '';
     if (c.online && c.frozen && this.intro > 0)
       this.intro = Math.max(0, c.net.room.startedAt - c.net.now);
@@ -317,6 +332,12 @@ export class Game extends Match {
       waiting: this.c.page === 'matching' || this.c.net.room?.status === 'waiting',
       reveal: this.reveals,
       tutorial: this.intro,
+      notice: this.notice,
+      reserve: s?.reserve,
+      round: s?.round,
+      roundWins: s?.roundWins,
+      verse: s?.verse,
+      take: s?.take,
       details: this.details,
       curtain: this.curtain,
       nodes: this.nodes,

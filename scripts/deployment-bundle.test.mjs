@@ -503,6 +503,7 @@ test('runtime-only bundles can load the actual Flick multiplayer rule and its co
       'services/runtime-api/rules/frozen/night-v16-v9',
       'services/runtime-api/rules/frozen/night-v17-v10',
       'services/runtime-api/rules/frozen/nullrange-v1',
+      'services/runtime-api/rules/frozen/courtyard-v1',
       'services/runtime-api/rules/tetracube-ranked.mjs',
       'services/runtime-api/rules/tetracube.mjs',
       'services/runtime-api/rules/skybound.mjs',

@@ -1,3 +1,4 @@
+import { courtyardVersion } from './courtyard-release.js';
 import type { FastifyInstance } from 'fastify';
 import { registerCors } from '@coffeeeeffoc/service-kit';
 import { readCompetitionCors } from '../config.js';
@@ -115,7 +116,11 @@ export async function registerCompetition(
           .string()
           .max(80)
           .parse((request.params as { game: string }).game);
-        return store.board(game, await player(request.headers.authorization));
+        return store.board(
+          game,
+          await player(request.headers.authorization),
+          courtyardVersion(game, request.headers['x-game-build']),
+        );
       });
       registerRunRoutes(routes, store, player);
       if (ranked) registerGameRoutes(routes, store, ranked, player);

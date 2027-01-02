@@ -1,18 +1,18 @@
 import { create, play, command, legal, copyPosition } from './game.mjs';
 
-export const puzzleVersion = 'yard-puzzles-v1';
+export const puzzleVersion = 'yard-puzzles-v2';
 export const puzzles = [
   ['双钉靠边', 'nail-pair', [0, 5, 10], [2, 15]],
-  ['贴身反击', 'guns-close', [7], [1, 6, 12, 16], 1],
+  ['双炮合围', 'guns-close', [0, 4], [1, 3, 5, 8], 1],
   ['合围井口', 'well-rows', [0, 1], [3, 4]],
   ['横排成龙', 'dragon-grid', [0, 1, 2, 8], [10, 14, 19, 20]],
   ['小牛回家', 'horn-one', [5, 7], [8], 1],
   ['隔空取子', 'siege-grid', [14, 21], [4, 6, 17]],
-  ['斜线飞跃', 'wolf-plain', [4, 12, 24], [6, 19, 21]],
+  ['斜线飞跃', 'wolf-chain', [4, 12, 24], [6, 19, 21]],
   ['合拢双钳', 'nail-clamp', [4, 11, 2], [5, 13]],
   ['借力搬家', 'ant-single', [0, 1, 3, 14], [9, 15, 20, 23]],
   ['堵住两角', 'cat-short', [1, 5], [0, 7]],
-  ['斜架开炮', 'guns-cross', [20, 24], [16, 12, 9]],
+  ['斜线开炮', 'guns-cross', [20, 24], [6, 12, 9]],
   ['葫芦关门', 'gourd-hop', [14, 17, 23], [16]],
   ['方阵取子', 'square-short', [0, 1, 5, 7], [3, 9, 10, 22]],
   ['三子连珠', 'mill-hot', [0, 2, 3, 5, 7, 9], [4, 6, 20]],

@@ -69,6 +69,9 @@ export class Match {
   moveTime = 1;
   private beforeDrag?: { selected: number; advice: { from: number; to: number } | null };
   private aiWait = 0;
+  notice: 'walk' | 'round' | 'repeat' | '' = '';
+  private placing = false;
+  started = -10;
   private lastTick = -1;
   private lastAlarm = 0;
   private suggestions = new Map<string, { from: number; to: number }>();
@@ -110,6 +113,7 @@ export class Match {
       !this.state ||
       c.frozen ||
       this.details ||
+      (this.notice && this.local) ||
       this.curtain ||
       this.state.winner !== -1 ||
       this.intro > 0 ||
@@ -142,6 +146,9 @@ export class Match {
     return this.cachedMoves;
   }
   reset() {
+    this.notice = '';
+    this.placing = false;
+    this.started = -10;
     this.handSeat = 0;
     this.curtain = false;
     this.details = false;
@@ -165,6 +172,8 @@ export class Match {
     this.kind = kind;
     this.lastRoom = '';
     this.state = restored?.state ?? (kind === 'puzzle' ? challenge(level) : create(mode));
+    this.placing = restored?.placing ?? this.state.reserve.some(Boolean);
+    this.notice = ['walk', 'round', 'repeat'].includes(restored?.notice) ? restored.notice : '';
     this.side = kind === 'puzzle' ? this.state.turn : side;
     this.level = level;
     this.selected = this.state.chain[this.state.chain.length - 1] ?? -1;
@@ -176,7 +185,7 @@ export class Match {
     c.sound('start');
   }
   get saved() {
-    const value = this.c.data.options.yard?.local;
+    let value = this.c.data.options.yard?.local;
     if (
       !value ||
       !['practice', 'pass'].includes(value.kind) ||
@@ -188,6 +197,15 @@ export class Match {
       return null;
     try {
       const check = create(value.state.mode);
+      // Older screen-cannon saves use five files. Keep their stones and turn
+      // when extending the board at the right and top.
+      if (check.mode === 'guns-screen' && value.state.cells?.length === 25) {
+        const cells = Array(36).fill(0);
+        value.state.cells.forEach((n, i) => {
+          cells[(Math.floor(i / 5) + 1) * 6 + (i % 5)] = n;
+        });
+        value = { ...value, state: { ...value.state, cells, last: null, positions: [] } };
+      }
       if (
         ![0, 1].includes(value.side) ||
         ![0, 1, 2].includes(value.skill) ||
@@ -231,6 +249,8 @@ export class Match {
         side: this.side,
         skill: this.skill,
         clock: this.clock,
+        placing: this.placing,
+        notice: this.notice,
       };
     }
     void this.c.save.write();
@@ -250,7 +270,8 @@ export class Match {
   }
   online(room: any, start: boolean) {
     if (!room.state) return;
-    if (start || this.lastRoom !== room.code) {
+    const entering = start || this.lastRoom !== room.code;
+    if (entering) {
       this.reset();
       this.kind = 'network';
       this.c.mode = room.mode;
@@ -260,14 +281,31 @@ export class Match {
       this.lastRoom = room.code;
       this.c.sound('match');
     }
-    const changed = this.state && room.state.ply !== this.state.ply;
+    if (entering)
+      this.placing =
+        room.state.reserve.some(Boolean) || !!(room.state.take && room.state.last?.from === -1);
+    const changed = !entering && this.state && room.state.ply !== this.state.ply;
     this.state = room.state;
+    const waiting = this.intro > 0;
     this.intro = Math.max(0, room.startedAt - this.c.net.now);
+    if (!entering && waiting && !this.intro && this.state.winner === -1) this.startSignal();
     if (changed) {
       this.animateMove();
       if (this.state.chain.length) this.selected = this.state.chain[this.state.chain.length - 1];
     }
-    if (this.state.winner !== -1) this.details = false;
+    if (this.state.winner !== -1) {
+      this.details = false;
+      this.notice = '';
+    }
+  }
+  dismissNotice() {
+    this.notice = '';
+    this.persist();
+    this.c.refresh();
+  }
+  startSignal() {
+    this.started = this.now;
+    this.c.sound('chime');
   }
   private animateMove() {
     this.lastState = null;
@@ -280,6 +318,17 @@ export class Match {
       s = this.state,
       last = s.last;
     if (!last) return;
+    // Wait until the final placement's captures (including board clearing) are complete.
+    this.notice = '';
+    if (s.winner === -1) {
+      if (this.placing && !s.reserve.some(Boolean) && !s.take) {
+        this.placing = false;
+        this.notice = 'walk';
+      } else if (last.reset) {
+        this.notice = last.repeated ? 'repeat' : 'round';
+      }
+    }
+    if (this.notice) c.sound(this.notice === 'repeat' ? 'wood' : 'chime');
     const capture = last.removed.length > 0;
     c.sound(moveSound(s.family, last.side, capture, c.equip['皮肤'], c.equip['音效']));
     if (capture && c.data.vibrate) c.vibrateMove();
@@ -417,6 +466,8 @@ export class Match {
   undo() {
     if (!this.canUndo()) return;
     this.state = this.undoList.pop();
+    this.placing = this.state.reserve.some(Boolean) || !!(this.state.take && this.state.hot.length);
+    this.notice = '';
     this.moveTime = 1;
     this.lastState = null;
     this.advice = null;
@@ -487,12 +538,12 @@ export class Match {
     if (this.intro > 0) {
       const left = this.local ? this.intro - dt * 1000 : this.c.net.room.startedAt - this.c.net.now;
       this.intro = Math.max(0, left);
-      if (!this.intro) this.c.sound('chime');
+      if (!this.intro) this.startSignal();
       this.c.refresh();
       return;
     }
     if (this.local) {
-      if (this.details) return;
+      if (this.details || this.notice) return;
       this.clock -= dt * 1000;
       if (this.clock <= 0) {
         s.winner =
@@ -520,6 +571,8 @@ export class Match {
         this.persist();
       }
     }
+    if (!this.local && this.notice && (this.moveTime > 2.5 || this.remaining <= 5000))
+      this.notice = '';
     const seconds = Math.ceil(this.remaining / 1000);
     if (this.input && seconds <= 5 && seconds > 0 && seconds !== this.lastAlarm) {
       this.lastAlarm = seconds;
